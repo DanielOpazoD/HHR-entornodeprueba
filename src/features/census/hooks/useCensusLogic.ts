@@ -23,7 +23,7 @@ export const useCensusLogic = (currentDateString: string) => {
   // Only the empty-day prompt uses the copy source, and it mounts once the day is confirmed empty.
   // `!beds` alone is also true while the day is still loading, on every cold start.
   const { bootstrapPhase } = useDailyRecordStatus();
-  const promptState = useCensusPromptState(
+  const copySource = useCensusPromptState(
     currentDateString,
     !beds && bootstrapPhase === 'confirmed_empty'
   );
@@ -38,8 +38,7 @@ export const useCensusLogic = (currentDateString: string) => {
     beds,
     staff,
     stats,
-    previousRecordAvailable: promptState.previousRecordAvailable,
-    previousRecordDate: promptState.previousRecordDate,
+    copySource,
     createDay,
   };
 };

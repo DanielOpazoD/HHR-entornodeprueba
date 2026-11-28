@@ -51,8 +51,8 @@ describe('useCensusLogic', () => {
       })
     );
     vi.mocked(censusPromptStateHook.useCensusPromptState).mockReturnValue({
-      previousRecordAvailable: true,
-      previousRecordDate: '2025-01-09',
+      status: 'available',
+      date: '2025-01-09',
     });
   });
 
@@ -89,43 +89,9 @@ describe('useCensusLogic', () => {
     });
   });
 
-  describe('Previous Day Check', () => {
-    it('should check for previous day on mount', () => {
-      renderHook(() => useCensusLogic('2025-01-10'));
-
-      expect(censusPromptStateHook.useCensusPromptState).toHaveBeenCalledWith('2025-01-10', false);
-    });
-
-    it('should set previousRecordAvailable when previous exists', () => {
-      const { result } = renderHook(() => useCensusLogic('2025-01-10'));
-
-      expect(result.current.previousRecordAvailable).toBe(true);
-      expect(result.current.previousRecordDate).toBe('2025-01-09');
-    });
-
-    it('should set previousRecordAvailable to false when no previous', () => {
-      vi.mocked(censusPromptStateHook.useCensusPromptState).mockReturnValueOnce({
-        previousRecordAvailable: false,
-        previousRecordDate: undefined,
-      });
-
-      const { result } = renderHook(() => useCensusLogic('2025-01-10'));
-
-      expect(result.current.previousRecordAvailable).toBe(false);
-    });
-  });
-
-  describe('Error Resilience', () => {
-    it('should fallback to no previous record when previous day lookup fails', () => {
-      vi.mocked(censusPromptStateHook.useCensusPromptState).mockReturnValueOnce({
-        previousRecordAvailable: false,
-        previousRecordDate: undefined,
-      });
-      const { result } = renderHook(() => useCensusLogic('2025-01-10'));
-
-      expect(result.current.previousRecordAvailable).toBe(false);
-      expect(result.current.previousRecordDate).toBeUndefined();
-    });
+  it('exposes the copy source for the selected census day', () => {
+    const { result } = renderHook(() => useCensusLogic('2025-01-10'));
+    expect(result.current.copySource).toEqual({ status: 'available', date: '2025-01-09' });
   });
 
   describe('Actions', () => {

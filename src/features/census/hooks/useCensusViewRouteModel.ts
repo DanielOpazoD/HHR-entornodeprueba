@@ -48,8 +48,7 @@ export const useCensusViewRouteModel = ({
       selectedDay,
       selectedMonth,
       currentDateString,
-      previousRecordAvailable: viewModel.previousRecordAvailable,
-      previousRecordDate: viewModel.previousRecordDate,
+      copySource: viewModel.copySource,
       onCreateDay: viewModel.createDay,
       readOnly,
     });
@@ -60,8 +59,7 @@ export const useCensusViewRouteModel = ({
     selectedDay,
     selectedMonth,
     viewModel.createDay,
-    viewModel.previousRecordAvailable,
-    viewModel.previousRecordDate,
+    viewModel.copySource,
   ]);
 
   const registerContentProps = useMemo(() => {
