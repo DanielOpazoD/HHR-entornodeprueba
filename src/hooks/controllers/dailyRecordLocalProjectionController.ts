@@ -1,3 +1,4 @@
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
@@ -19,9 +20,6 @@ const isProjectionOnlyPath = (path: string): boolean => {
     segments.some(segment => RAYEN_OWNED_FIELDS.has(segment))
   );
 };
-
-const hasSameSerializableValue = (left: unknown, right: unknown): boolean =>
-  left === right || JSON.stringify(left) === JSON.stringify(right);
 
 const BED_SCOPED_PATH = /^beds\.([^.]+)(?:\.(clinicalCrib)(?:\.|$)|(?:\.|$))/;
 
@@ -54,7 +52,7 @@ export const rebaseLocalProjectionOntoNewerRecord = (
     if (
       !isProjectionOnlyPath(path) &&
       canProjectPathOntoRecord(path, confirmedRecord, newerRecord) &&
-      !hasSameSerializableValue(confirmed[path], projection[path])
+      !arePatchValuesDeepEqual(confirmed[path], projection[path])
     ) {
       patch[path] = projection[path];
     }
