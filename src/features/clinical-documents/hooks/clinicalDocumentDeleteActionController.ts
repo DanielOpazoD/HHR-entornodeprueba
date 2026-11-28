@@ -67,6 +67,7 @@ export const deleteClinicalDocumentFromWorkspace = async ({
   try {
     const result = await executeDeleteClinicalDocument(document.id, hospitalId, {
       deletedBy,
+      episodeKey: document.episodeKey,
       templateId: document.templateId,
       documentTitle: document.title,
       patientRut: patient.rut,
