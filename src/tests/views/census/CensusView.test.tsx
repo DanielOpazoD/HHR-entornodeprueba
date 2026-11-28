@@ -90,8 +90,7 @@ describe('CensusView', () => {
   type CensusViewModel = ReturnType<typeof useCensusViewModel>;
   const baseViewModel = {
     beds: null,
-    previousRecordAvailable: false,
-    previousRecordDate: undefined,
+    copySource: { status: 'missing' as const },
     createDay: vi.fn(),
     stats: null,
     marginStyle: {},

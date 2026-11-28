@@ -56,6 +56,25 @@ describe('dailyRecordLocalProjectionController', () => {
     expect(result.beds.R1.clinicalCrib?.devices).toEqual(['CVC']);
   });
 
+  it('keeps a newer event and a pending edit when only event property order differs', () => {
+    const day = DataFactory.createMockDailyRecord('2026-08-29');
+    const event = { id: 'A', name: 'A', date: day.date, createdAt: day.date + 'T07:00:00Z' };
+    const { id, ...details } = event;
+    const confirmed = DataFactory.createMockPatient('R1', {
+      clinicalEpisodeId: 'episode-a',
+      clinicalEvents: [event],
+    });
+    const withBed = (bed: typeof confirmed) => ({ ...day, beds: { ...day.beds, R1: bed } });
+    const newerEvents = [event, { ...event, id: 'B' }];
+    const result = rebaseLocalProjectionOntoNewerRecord(
+      withBed(confirmed),
+      withBed({ ...confirmed, pathology: 'Edición local', clinicalEvents: [{ ...details, id }] }),
+      withBed({ ...confirmed, clinicalEvents: newerEvents })
+    );
+    expect(result.beds.R1.clinicalEvents).toEqual(newerEvents);
+    expect(result.beds.R1.pathology).toBe('Edición local');
+  });
+
   it('does not roll an optimistic mutation back over a different realtime revision', () => {
     const optimistic = DataFactory.createMockDailyRecord('2026-08-29', {
       lastUpdated: '2026-08-29T10:00:00.000Z',

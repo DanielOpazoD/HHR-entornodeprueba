@@ -1,3 +1,4 @@
+import type { CensusCopySource } from '../hooks/censusPromptController';
 import type { BedDefinition } from '@/types/domain/beds';
 import type { Statistics } from '@/types/domain/statistics';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -18,8 +19,7 @@ export interface BuildEmptyDayPromptPropsParams {
   selectedDay: number;
   selectedMonth: number;
   currentDateString: string;
-  previousRecordAvailable: boolean;
-  previousRecordDate: string | undefined;
+  copySource: CensusCopySource;
   onCreateDay: (sourceDate: string) => Promise<boolean>;
   readOnly: boolean;
   emptyStateDiagnostic?: CensusEmptyStateDiagnostic;
@@ -46,8 +46,7 @@ export const buildEmptyDayPromptProps = ({
   selectedDay,
   selectedMonth,
   currentDateString,
-  previousRecordAvailable,
-  previousRecordDate,
+  copySource,
   onCreateDay,
   readOnly,
   emptyStateDiagnostic,
@@ -55,8 +54,7 @@ export const buildEmptyDayPromptProps = ({
   selectedDay,
   selectedMonth,
   currentDateString,
-  previousRecordAvailable,
-  previousRecordDate,
+  copySource,
   onCreateDay,
   readOnly,
   ...(emptyStateDiagnostic ? { emptyStateDiagnostic } : {}),

@@ -1,5 +1,4 @@
-import { ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
-import { createDexieSyncQueueStore } from './dexieSyncQueueStore';
+import { ensureDbReady, hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { resolveCudyrOwningCensusDay } from '@/domain/evaluationScales/importedCudyr';
 import type { CudyrArchiveOutboxPayload } from '@/types/domain/cudyrHistory';
@@ -13,23 +12,24 @@ export const readPendingCudyrEpisodes = async () => {
   if (!owner || !generation) return [];
   session.check();
   await ensureDbReady();
-  const rows = await createDexieSyncQueueStore().listAll(owner);
   session.check();
-  return rows
-    .filter(
-      row => row.ownerKey === owner && row.type === 'ARCHIVE_CUDYR' && row.status !== 'RETIRED'
-    )
-    .map(row => {
-      const request = (row.payload as CudyrArchiveOutboxPayload).request;
-      return {
-        clinicalEpisodeId:
-          request.capture?.clinicalEpisodeId || request.evaluations[0]?.clinicalEpisodeId || '',
-        dates: [
-          ...new Set([
-            request.authorityDate,
-            ...request.evaluations.map(item => resolveCudyrOwningCensusDay(item.recordedAt) || ''),
-          ]),
-        ],
-      };
-    });
+  const rows = await hospitalDB.syncQueue
+    .where('[ownerKey+type]')
+    .equals([owner, 'ARCHIVE_CUDYR'])
+    .filter(row => row.status !== 'RETIRED')
+    .toArray();
+  session.check();
+  return rows.map(row => {
+    const request = (row.payload as CudyrArchiveOutboxPayload).request;
+    return {
+      clinicalEpisodeId:
+        request.capture?.clinicalEpisodeId || request.evaluations[0]?.clinicalEpisodeId || '',
+      dates: [
+        ...new Set([
+          request.authorityDate,
+          ...request.evaluations.map(item => resolveCudyrOwningCensusDay(item.recordedAt) || ''),
+        ]),
+      ],
+    };
+  });
 };
