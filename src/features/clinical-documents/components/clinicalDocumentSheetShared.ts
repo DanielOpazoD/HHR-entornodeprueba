@@ -1,3 +1,4 @@
+import type { AttachmentReadFailure } from '../hooks/useClinicalAttachmentList';
 import type { ClinicalDocumentIeehDraft } from '@/features/clinical-documents/contracts/ieehContracts';
 import type {
   ClinicalDocumentRecord,
@@ -110,6 +111,8 @@ export interface ClinicalDocumentSheetAttachmentsBinding {
   patientItems: ClinicalAttachmentRecord[];
   isLoading: boolean;
   isLoadingPatient: boolean;
+  episodeReadFailure?: AttachmentReadFailure | null;
+  patientReadFailure?: AttachmentReadFailure | null;
   isUploading: boolean;
   uploadStatusMessage: string | null;
   onUpload: (file: File) => Promise<void> | void;
