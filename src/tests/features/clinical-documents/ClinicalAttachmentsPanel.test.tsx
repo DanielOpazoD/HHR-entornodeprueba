@@ -36,6 +36,32 @@ const buildAttachment = (
 });
 
 describe('ClinicalAttachmentsPanel', () => {
+  it('keeps the available history visible and retries an unavailable episode without reporting it empty', () => {
+    const retry = vi.fn();
+    render(
+      <ClinicalAttachmentsPanel
+        canEdit={false}
+        currentEpisodeKey="episode-1"
+        attachments={[]}
+        patientAttachments={[buildAttachment({ episodeKey: 'prior' })]}
+        isLoading={false}
+        isLoadingPatientAttachments={false}
+        episodeReadFailure={{ message: 'Lectura fallida', retry }}
+        isUploading={false}
+        uploadStatusMessage={null}
+        onUploadAttachment={vi.fn()}
+        onDeleteAttachment={vi.fn()}
+        onRenameAttachment={vi.fn()}
+        onRegenerateAttachmentAccess={vi.fn()}
+        onSuggestAttachmentName={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Informe externo.pdf')).toBeVisible();
+    expect(screen.queryByText('Sin archivos del episodio.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar archivos del episodio' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it('presents storage files as episode files with contextual scope', async () => {
     const onUploadAttachment = vi.fn(async () => undefined);
     const onDeleteAttachment = vi.fn(async () => undefined);

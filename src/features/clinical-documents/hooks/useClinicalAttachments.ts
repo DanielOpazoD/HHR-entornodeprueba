@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import {
   executeDeleteClinicalAttachment,
@@ -18,9 +18,20 @@ import type { ClinicalAttachmentRecord } from '@/features/clinical-documents/con
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { useLatestRef } from '@/hooks/useLatestRef';
 
+import { useClinicalAttachmentList, type AttachmentReadScope } from './useClinicalAttachmentList';
+
 type UpdateAttachments = (items: ClinicalAttachmentRecord[]) => ClinicalAttachmentRecord[];
 
-const EMPTY_ATTACHMENTS: ClinicalAttachmentRecord[] = [];
+const listEpisode = (scope: AttachmentReadScope) =>
+  executeListClinicalAttachmentsByEpisode({
+    episodeKey: scope.episodeKey,
+    hospitalId: scope.hospitalId,
+  });
+const listPatient = (scope: AttachmentReadScope) =>
+  executeListClinicalAttachmentsByPatient({
+    patientRut: scope.patientRut,
+    hospitalId: scope.hospitalId,
+  });
 
 interface ClinicalAttachmentNotificationPort {
   success: (title: string, message?: string) => void;
@@ -51,29 +62,22 @@ export const useClinicalAttachments = ({
   const scope = useMemo(
     () => ({
       hospitalId,
-      selectedEpisodeKey,
-      selectedPatientRut,
+      episodeKey: selectedEpisodeKey ?? '',
+      patientRut: selectedPatientRut ?? '',
       key: JSON.stringify([hospitalId, selectedEpisodeKey, selectedPatientRut]),
     }),
     [hospitalId, selectedEpisodeKey, selectedPatientRut]
   );
   const selection = useMemo(() => ({ scope, documentId }), [scope, documentId]);
   const activeSelection = useRef<typeof selection | null>(null);
-  const pendingRead = useRef<{ key: string; updates: UpdateAttachments[] } | null>(null);
-  const [result, setResult] = useState<{
-    scope: typeof scope;
-    attachments: ClinicalAttachmentRecord[];
-    patientAttachments: ClinicalAttachmentRecord[];
-    isLoading: boolean;
-  } | null>(null);
+  const readScope = scope.episodeKey && scope.patientRut ? scope : null;
+  const episodeList = useClinicalAttachmentList(readScope, listEpisode);
+  const patientList = useClinicalAttachmentList(readScope, listPatient);
+  const { update: updateEpisodeList } = episodeList;
+  const { update: updatePatientList, items: patientAttachments } = patientList;
   const [upload, setUpload] = useState<{ selection: typeof selection; message: string } | null>(
     null
   );
-  const current = result?.scope === scope ? result : null;
-  const attachments = current?.attachments ?? EMPTY_ATTACHMENTS;
-  const patientAttachments = current?.patientAttachments ?? EMPTY_ATTACHMENTS;
-  const isLoadingAttachments =
-    Boolean(selectedEpisodeKey && selectedPatientRut) && (!current || current.isLoading);
   const isUploadingAttachment = upload?.selection === selection;
   const uploadStatusMessage = isUploadingAttachment ? upload.message : null;
   const notifyRef = useLatestRef(notify);
@@ -102,78 +106,12 @@ export const useClinicalAttachments = ({
     return actionLabels[policy.action];
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    const read = { key: scope.key, updates: [] as UpdateAttachments[] };
-    const { hospitalId, selectedEpisodeKey, selectedPatientRut } = scope;
-
-    const run = async () => {
-      if (!selectedEpisodeKey || !selectedPatientRut) {
-        return;
-      }
-      pendingRead.current = read;
-      setResult({ scope, attachments: [], patientAttachments: [], isLoading: true });
-      const [outcome, patientOutcome] = await Promise.all([
-        executeListClinicalAttachmentsByEpisode({
-          episodeKey: selectedEpisodeKey,
-          hospitalId,
-        }),
-        executeListClinicalAttachmentsByPatient({
-          patientRut: selectedPatientRut,
-          hospitalId,
-        }),
-      ]);
-      if (cancelled) return;
-      if (pendingRead.current === read) pendingRead.current = null;
-      setResult(current => (current?.scope === scope ? { ...current, isLoading: false } : current));
-      if (outcome.status === 'failed') {
-        notifyRef.current.error(
-          'No se pudieron cargar archivos del episodio',
-          outcome.userSafeMessage
-        );
-        return;
-      }
-      if (patientOutcome.status === 'failed') {
-        notifyRef.current.error(
-          'No se pudieron cargar archivos del paciente',
-          patientOutcome.userSafeMessage
-        );
-        return;
-      }
-      // Deliberately display valid partial results; a visual partial state awaits a product decision.
-      setResult({
-        scope,
-        attachments: read.updates.reduce((items, update) => update(items), outcome.data),
-        patientAttachments: read.updates.reduce(
-          (items, update) => update(items),
-          patientOutcome.data
-        ),
-        isLoading: false,
-      });
-    };
-
-    void run();
-
-    return () => {
-      cancelled = true;
-      if (pendingRead.current === read) pendingRead.current = null;
-    };
-  }, [scope, notifyRef]);
-
   const updateAttachmentLists = useCallback(
     (update: UpdateAttachments) => {
-      if (pendingRead.current?.key === scope.key) pendingRead.current.updates.push(update);
-      setResult(current =>
-        current?.scope.key === scope.key
-          ? {
-              ...current,
-              attachments: update(current.attachments),
-              patientAttachments: update(current.patientAttachments),
-            }
-          : current
-      );
+      updateEpisodeList(update);
+      updatePatientList(update);
     },
-    [scope]
+    [updateEpisodeList, updatePatientList]
   );
 
   const uploadAttachment = useCallback(
@@ -392,11 +330,13 @@ export const useClinicalAttachments = ({
   );
 
   return {
-    attachments,
+    attachments: episodeList.items,
     patientAttachments,
     otherEpisodeAttachments,
-    isLoadingAttachments,
-    isLoadingPatientAttachments: isLoadingAttachments,
+    isLoadingAttachments: episodeList.loading,
+    isLoadingPatientAttachments: patientList.loading,
+    episodeReadFailure: episodeList.failure,
+    patientReadFailure: patientList.failure,
     isUploadingAttachment,
     uploadStatusMessage,
     uploadAttachment,
