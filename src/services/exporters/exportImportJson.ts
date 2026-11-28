@@ -153,8 +153,3 @@ export const importDataJSONDetailed = async (file: File): Promise<JsonImportResu
     };
   }
 };
-
-export const importDataJSON = async (file: File): Promise<boolean> => {
-  const result = await importDataJSONDetailed(file);
-  return result.success;
-};

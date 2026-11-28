@@ -2,10 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   exportDataJSONWithResult,
   exportDataCSVWithResult,
-  importDataJSON,
-  importDataJSONWithResult,
-  importDataJSONDetailed,
 } from '@/services/exporters/exportService';
+import { executeImportJsonBackup } from '@/application/backup-export/backupExportMaintenanceUseCases';
 import * as backupStorage from '@/services/repositories/dailyRecordBackupImportWriteService';
 import * as recordStorage from '@/services/storage/indexeddb/indexedDbRecordService';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
@@ -117,7 +115,7 @@ describe('exportService', () => {
     });
   });
 
-  describe('importDataJSON', () => {
+  describe('importing a JSON backup', () => {
     it('imports valid JSON data', async () => {
       const validData = { '2025-01-01': mockRecord };
       vi.mocked(backupStorage.saveBackupImport).mockResolvedValue([]);
@@ -125,26 +123,13 @@ describe('exportService', () => {
       const file = new File([JSON.stringify(validData)], 'backup.json', {
         type: 'application/json',
       });
-      const result = await importDataJSON(file);
+      const result = await executeImportJsonBackup(file);
 
-      expect(result).toBe(true);
+      expect(result).toMatchObject({ status: 'success', data: { importedCount: 1 } });
       expect(backupStorage.saveBackupImport).toHaveBeenCalledWith(
         [expect.objectContaining({ date: '2025-01-01' })],
         ['2025-01-01']
       );
-    });
-
-    it('returns a typed success for valid JSON imports', async () => {
-      const validData = { '2025-01-01': mockRecord };
-      vi.mocked(backupStorage.saveBackupImport).mockResolvedValue([]);
-
-      const file = new File([JSON.stringify(validData)], 'backup.json', {
-        type: 'application/json',
-      });
-      const result = await importDataJSONWithResult(file);
-
-      expect(result.status).toBe('success');
-      expect(result.data.imported).toBe(true);
     });
 
     it('blocks JSON import when strict local persistence rejects the batch', async () => {
@@ -158,7 +143,7 @@ describe('exportService', () => {
         const file = new File([JSON.stringify(validData)], 'backup.json', {
           type: 'application/json',
         });
-        const result = await importDataJSONDetailed(file);
+        const { data: result } = await executeImportJsonBackup(file);
 
         expect(result.success).toBe(false);
         expect(result.outcome).toBe('blocked');
@@ -176,12 +161,9 @@ describe('exportService', () => {
       const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
 
       const file = new File(['[{"invalid": true}]'], 'backup.json');
-      const result = await importDataJSON(file);
+      const result = await executeImportJsonBackup(file);
 
-      // Service no longer renders UI; it returns false through the outcome
-      // contract and the caller (executeImportJsonBackup → UI consumer)
-      // presents the failure via useNotification.
-      expect(result).toBe(false);
+      expect(result.status).toBe('failed');
       expect(alertSpy).not.toHaveBeenCalled();
     });
 
@@ -203,7 +185,7 @@ describe('exportService', () => {
       const file = new File([JSON.stringify(repairedData)], 'backup.json', {
         type: 'application/json',
       });
-      const result = await importDataJSONDetailed(file);
+      const { data: result } = await executeImportJsonBackup(file);
 
       expect(result.success).toBe(true);
       expect(result.outcome).toBe('repaired');

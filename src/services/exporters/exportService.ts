@@ -6,11 +6,6 @@ import {
   describeIncompleteClinicalDerivedBackup,
 } from '@/services/exporters/clinicalDerivedBackupSection';
 import { CLINICAL_DERIVED_BACKUP_SECTION } from '@/constants/clinicalDerived';
-import {
-  importDataJSON as importDataJSONFile,
-  importDataJSONDetailed as importDataJSONDetailedFile,
-  JsonImportResult,
-} from '@/services/exporters/exportImportJson';
 import type {
   DailyRecordCsvExportState,
   DailyRecordDateRef,
@@ -64,39 +59,4 @@ export const exportDataCSVWithResult = (
   const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
   downloadBlob(blob, `Censo_HangaRoa_${record.date}.csv`);
   return createApplicationSuccess({ exported: true });
-};
-
-export const importDataJSON = async (file: File): Promise<boolean> => {
-  const result = await importDataJSONWithResult(file);
-  return result.status === 'success' ? result.data.imported : false;
-};
-
-export const importDataJSONDetailed = async (file: File): Promise<JsonImportResult> => {
-  return importDataJSONDetailedFile(file);
-};
-
-export const importDataJSONWithResult = async (
-  file: File
-): Promise<ApplicationOutcome<{ imported: boolean }>> => {
-  try {
-    const imported = await importDataJSONFile(file);
-    if (!imported) {
-      return createApplicationFailed({ imported: false }, [
-        {
-          kind: 'validation',
-          message: 'No se pudo importar el respaldo JSON.',
-          userSafeMessage: 'No se pudo importar el respaldo JSON.',
-        },
-      ]);
-    }
-    return createApplicationSuccess({ imported: true });
-  } catch (error) {
-    return createApplicationFailed({ imported: false }, [
-      {
-        kind: 'unknown',
-        message: error instanceof Error ? error.message : 'No se pudo importar el respaldo JSON.',
-        userSafeMessage: 'No se pudo importar el respaldo JSON.',
-      },
-    ]);
-  }
 };

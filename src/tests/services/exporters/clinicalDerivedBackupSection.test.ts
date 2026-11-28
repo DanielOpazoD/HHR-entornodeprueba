@@ -51,10 +51,8 @@ vi.mock('@/services/repositories/dailyRecordBackupImportWriteService', () => ({
     return [];
   },
 }));
-import {
-  exportDataJSONWithResult,
-  importDataJSONDetailed,
-} from '@/services/exporters/exportService';
+import { exportDataJSONWithResult } from '@/services/exporters/exportService';
+import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
 import {
   exportMonthRecordsWithOutcome,
   exportYearToDateRecordsWithOutcome,

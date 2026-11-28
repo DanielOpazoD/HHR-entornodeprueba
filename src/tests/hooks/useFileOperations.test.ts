@@ -24,7 +24,6 @@ vi.mock('@/services/exporters/exportService', () => ({
     data: { exported: true },
     issues: [],
   }),
-  importDataJSON: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/application/backup-export/backupExportMaintenanceUseCases', () => ({
