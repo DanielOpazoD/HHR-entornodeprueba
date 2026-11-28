@@ -54,7 +54,11 @@ export const holdsDailyRecordProjection = (task: SyncTask, date: string): boolea
  * left to keep: it is released here with its payload untouched, so the server's day can be read
  * and the next edit gets its own task. Any other write without its copy still fails closed.
  */
-export const listDailyRecordProjectionHolders = async (date: string): Promise<SyncTask[]> => {
+export const listDailyRecordProjectionHolders = async (
+  date: string,
+  // When supplied, this is the existence check already made in the same transaction.
+  hasStoredDay?: boolean
+): Promise<SyncTask[]> => {
   const holders = (
     await hospitalDB.syncQueue.where('key').equals(`daily:${date}`).toArray()
   ).filter(task => holdsDailyRecordProjection(task, date));
@@ -65,7 +69,7 @@ export const listDailyRecordProjectionHolders = async (date: string): Promise<Sy
         !QUARANTINED_TASK_STATES.has(task.status) ||
         (task.payload as { date?: unknown } | null | undefined)?.date !== date
     ) ||
-    (await hospitalDB.dailyRecords.get(date))
+    (hasStoredDay ?? Boolean(await hospitalDB.dailyRecords.get(date)))
   ) {
     return holders;
   }

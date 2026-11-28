@@ -73,20 +73,29 @@ export const admitsPointRead = (
     : arePatchValuesDeepEqual(stored, base.record) ||
       (candidate !== null && arePatchValuesDeepEqual(stored, candidate));
 
-export const inspectIndexedDbAdmission = async (
-  date: string,
+const decideLocalAdmission = (
+  stored: DailyRecord | null,
+  hasHolders: boolean,
   expectedBase?: LocalRecordBase,
   candidate: DailyRecord | null = null
-): Promise<LocalRecordAdmission> => {
-  const holders = await listDailyRecordProjectionHolders(date);
-  const stored = (await db.dailyRecords.get(date)) ?? null;
-  if (holders.length) {
+): LocalRecordAdmission => {
+  if (hasHolders) {
     if (!stored) throw new Error('No existe la copia local de una escritura pendiente.');
     return { status: 'retained_pending', record: stored };
   }
   return expectedBase && !admitsPointRead(expectedBase, stored, candidate)
     ? { status: 'superseded', stored }
     : { status: 'admitted', record: stored };
+};
+
+export const inspectIndexedDbAdmission = async (
+  date: string,
+  expectedBase?: LocalRecordBase,
+  candidate: DailyRecord | null = null
+): Promise<LocalRecordAdmission> => {
+  const stored = (await db.dailyRecords.get(date)) ?? null;
+  const holders = await listDailyRecordProjectionHolders(date, stored !== null);
+  return decideLocalAdmission(stored, holders.length > 0, expectedBase, candidate);
 };
 
 export const inspectLocalRecordAdmission = async (
@@ -144,10 +153,10 @@ export const admitLocalRecords = async (
             decisions.push({ date: record.date, status: 'superseded', record: stored });
             continue;
           }
-          const admission: LocalRecordAdmission =
-            queuedKeys.has(`daily:${record.date}`) || expectedBase
-              ? await inspectIndexedDbAdmission(record.date, expectedBase, record)
-              : { status: 'admitted', record: stored };
+          const holders = queuedKeys.has(`daily:${record.date}`)
+            ? await listDailyRecordProjectionHolders(record.date, stored !== null)
+            : [];
+          const admission = decideLocalAdmission(stored, holders.length > 0, expectedBase, record);
           if (admission.status === 'admitted') {
             if (serverConfirmed === false && stored) {
               decisions.push({ date: record.date, status: 'admitted', record: stored });
@@ -170,8 +179,8 @@ export const admitLocalRecords = async (
             // A confirmed server day shows under the writes still pending on it (SAVE-01).
             const composition =
               remoteRecord && serverConfirmed !== false && candidate.composeOverRemote
-                ? await composeServerDayWithPending(
-                    record.date,
+                ? composeServerDayWithPending(
+                    holders,
                     record,
                     admission.record,
                     candidate.composeOverRemote
