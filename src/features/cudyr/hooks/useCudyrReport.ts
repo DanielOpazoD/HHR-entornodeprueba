@@ -1,6 +1,6 @@
 import { recordCudyrOperation } from '@/features/cudyr/report/cudyrOperationTelemetry';
 import { readCudyrReadView, saveCudyrReadView } from '@/features/cudyr/report/cudyrReadView';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
@@ -192,9 +192,16 @@ export const useCudyrReport = (
     void load(initialDate.slice(0, 7) + '-01', initialDate, true);
     return () => active.current?.abort();
   }, [initialDate, load, revisionDate, revisionVersion, loader, scope]);
+  // A report already closed when it was generated cannot cross another deadline.
+  const watchDeadline = useMemo(() => {
+    if (!refreshWindow || !data) return false;
+    const asOf = new Date(data.generatedAt);
+    if (!Number.isFinite(asOf.getTime())) return false;
+    return data.coverage.some(day => resolveCudyrPendingStatus(day.date, asOf).phase !== 'overdue');
+  }, [refreshWindow, data]);
   // Crossing the application deadline requires a real read, not a newer label on old data.
   useEffect(() => {
-    if (!refreshWindow) return;
+    if (!watchDeadline) return;
     const attempted = new Set<string>();
     const timer = window.setInterval(() => {
       const current = visibleData.current;
@@ -211,6 +218,6 @@ export const useCudyrReport = (
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [refreshWindow, load]);
+  }, [watchDeadline, load]);
   return { data, busy, error, load };
 };
