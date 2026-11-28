@@ -1,3 +1,4 @@
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
@@ -17,7 +18,7 @@ export const getPathValue = (source: unknown, path: string): unknown =>
 
 /** Structural inequality where `null`, `undefined` and an absent value are the same. */
 export const valuesDiffer = (left: unknown, right: unknown): boolean =>
-  JSON.stringify(left ?? null) !== JSON.stringify(right ?? null);
+  !arePatchValuesDeepEqual(left ?? null, right ?? null);
 
 export const hasOwnPatchPath = (patch: DailyRecordPatch, path: string): boolean =>
   Object.prototype.hasOwnProperty.call(patch, path);

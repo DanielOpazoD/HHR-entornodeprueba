@@ -191,8 +191,9 @@ const createCensusWorld = (date = CLINICAL_TODAY, previousRecordDate?: string) =
               selectedDay: Number(date.slice(-2)),
               selectedMonth: 8,
               currentDateString: date,
-              previousRecordAvailable: Boolean(world.previousRecordDate),
-              previousRecordDate: world.previousRecordDate,
+              copySource: world.previousRecordDate
+                ? { status: 'available', date: world.previousRecordDate }
+                : { status: 'missing' },
               emptyStateDiagnostic: {
                 source: date === CLINICAL_TODAY ? 'remote_missing' : 'date_mismatch',
                 message: 'No hay censo para esta fecha.',
@@ -661,8 +662,10 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
                 selectedDay: Number(date.slice(-2)),
                 selectedMonth: 8,
                 currentDateString: date,
-                previousRecordAvailable: true,
-                previousRecordDate: date === CLINICAL_TODAY ? '2026-09-09' : '2026-09-07',
+                copySource: {
+                  status: 'available',
+                  date: date === CLINICAL_TODAY ? '2026-09-09' : '2026-09-07',
+                },
                 emptyStateDiagnostic: { source: 'date_mismatch', message: 'No hay censo.' },
                 onCreateDay: async () => {
                   hasRecord[date] = true;

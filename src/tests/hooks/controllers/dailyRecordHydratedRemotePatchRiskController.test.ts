@@ -5,6 +5,21 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { PatientStatus } from '@/types/domain/patientClassification';
 
 describe('dailyRecordHydratedRemotePatchRiskController', () => {
+  it('distinguishes a reordered discharge object from a changed discharge', () => {
+    const previousRecord = DataFactory.createMockDailyRecord('2026-05-16');
+    const discharge = DataFactory.createMockDischarge({ id: 'alta-a', time: '08:00' });
+    previousRecord.discharges = [discharge];
+    const { id, ...details } = discharge;
+    const risk = (time: string) =>
+      classifyHydratedRemotePatchRisk({
+        attemptedPatch: { 'beds.R1.pathology': 'Edición local' },
+        previousRecord,
+        hydratedRecord: { ...previousRecord, discharges: [{ ...details, time, id }] },
+      });
+    expect(risk('08:00')).toBe('independent_field');
+    expect(risk('09:00')).toBe('movement_changed');
+  });
+
   it('allows independent clinical fields after remote hydration', () => {
     const previousRecord = DataFactory.createMockDailyRecord('2026-05-16');
     const hydratedRecord = DataFactory.createMockDailyRecord('2026-05-16');

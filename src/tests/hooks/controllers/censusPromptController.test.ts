@@ -1,67 +1,28 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
-import {
-  executeLoadCensusPromptDataController,
-  INITIAL_CENSUS_PROMPT_STATE,
-  resolvePreviousDayState,
-} from '@/features/census/hooks/censusPromptController';
+import { expect, it, vi } from 'vitest';
+import { readPreviousCensus } from '@/features/census/hooks/censusPromptController';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { createUnavailableDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
+import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';
 
-describe('censusPromptController', () => {
-  it('exposes stable initial prompt state', () => {
-    expect(INITIAL_CENSUS_PROMPT_STATE).toEqual({
-      previousRecordAvailable: false,
-      previousRecordDate: undefined,
-    });
-  });
-
-  it('resolves previous day state from nullable record', () => {
-    expect(resolvePreviousDayState('2026-02-13', null)).toEqual({
-      previousRecordAvailable: false,
-      previousRecordDate: undefined,
-    });
-
-    expect(
-      resolvePreviousDayState('2026-02-13', DataFactory.createMockDailyRecord('2026-02-12'))
-    ).toEqual({
-      previousRecordAvailable: true,
-      previousRecordDate: '2026-02-12',
-    });
-  });
-
-  it('ignores an older record as the previous day source', () => {
-    expect(
-      resolvePreviousDayState('2026-02-13', DataFactory.createMockDailyRecord('2026-02-10'))
-    ).toEqual({
-      previousRecordAvailable: false,
-      previousRecordDate: undefined,
-    });
-  });
-
-  it('loads prompt state from the previous day read', async () => {
-    const getPreviousDay = vi
-      .fn()
-      .mockResolvedValue(DataFactory.createMockDailyRecord('2026-02-12'));
-    const result = await executeLoadCensusPromptDataController({
-      currentDateString: '2026-02-13',
-      getPreviousDay,
-    });
-
-    expect(getPreviousDay).toHaveBeenCalledExactlyOnceWith('2026-02-13');
-    expect(result).toEqual({
-      previousRecordAvailable: true,
-      previousRecordDate: '2026-02-12',
-    });
-  });
-
-  it('keeps the copy unavailable when the previous day read fails', async () => {
-    const result = await executeLoadCensusPromptDataController({
-      currentDateString: '2026-02-13',
-      getPreviousDay: vi.fn().mockRejectedValue(new Error('prev failed')),
-    });
-    expect(result).toEqual({
-      previousRecordAvailable: false,
-      previousRecordDate: undefined,
-    });
-  });
+const yesterday = '2026-02-12';
+const missing = {
+  ...createNotFoundDailyRecordReadResult(yesterday, 'missing'),
+  serverConfirmed: true,
+};
+it.each([
+  [missing, 'missing'],
+  [{ ...missing, serverConfirmed: false }, 'unavailable'],
+  [createUnavailableDailyRecordReadResult(yesterday), 'unavailable'],
+  [{ ...missing, record: DataFactory.createMockDailyRecord('2026-02-10') }, 'unavailable'],
+  [{ ...missing, record: DataFactory.createMockDailyRecord(yesterday) }, 'available'],
+] as const)('requires proof of the adjacent source or its absence (%#)', async (remote, status) => {
+  const reader = {
+    getLocalForDate: vi.fn().mockResolvedValue(null),
+    getForDateWithMeta: vi.fn().mockResolvedValue(remote),
+  };
+  expect(await readPreviousCensus('2026-02-13', reader)).toEqual(
+    status === 'available' ? { status, date: yesterday } : { status }
+  );
+  expect(reader.getForDateWithMeta).toHaveBeenCalledExactlyOnceWith(yesterday);
 });
