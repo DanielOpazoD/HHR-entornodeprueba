@@ -1,8 +1,6 @@
-import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
-import { holdsDailyRecordProjection } from './dexieSyncQueueQuarantine';
 
 /** Puts the paths of the writes still pending on a day on top of the server's version of it. */
 export type PendingPathsOverRemote = (remote: DailyRecord, pending: SyncTask[]) => DailyRecord;
@@ -35,16 +33,16 @@ const ownedContent = (record: DailyRecord) => ({
  * and the read must not present it as confirmed. A composed day keeps the stored copy's version,
  * the one its pending writes were written against; when it differs from the stored copy only in
  * what this computer derives (FHIR), the stored copy is that day and is not rewritten, so the next
- * edit still meets the copy it was made on. Read in the caller's `rw` transaction.
+ * edit still meets the copy it was made on. The caller supplies the holders read in its transaction.
  */
-export const composeServerDayWithPending = async (
-  date: string,
+export const composeServerDayWithPending = (
+  holders: readonly SyncTask[],
   remote: DailyRecord,
   stored: DailyRecord,
   compose: PendingPathsOverRemote
-): Promise<{ record: DailyRecord } | { kept: 'not_composable' }> => {
-  const pending = (await hospitalDB.syncQueue.where('key').equals(`daily:${date}`).toArray())
-    .filter(task => holdsDailyRecordProjection(task, date) && task.status !== 'RETIRED')
+): { record: DailyRecord } | { kept: 'not_composable' } => {
+  const pending = holders
+    .filter(task => task.status !== 'RETIRED')
     .sort((left, right) => (left.id ?? 0) - (right.id ?? 0));
   try {
     const composed = { ...compose(remote, pending), lastUpdated: stored.lastUpdated };

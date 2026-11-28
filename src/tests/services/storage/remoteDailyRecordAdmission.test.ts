@@ -84,6 +84,39 @@ describe.each([syncRecordsRange, hydrateRangeRecords])('batch reader %s', read =
   });
 });
 
+it.each([false, true])(
+  'reads a stored day once and materializes only its queued writes (pending: %s)',
+  async pending => {
+    const stored = day('2026-04-01');
+    await hospitalDB.dailyRecords.put(stored);
+    if (pending)
+      await hospitalDB.syncQueue.add({
+        opId: 'synthetic-pending-read',
+        key: 'daily:' + stored.date,
+        status: 'PENDING',
+        type: 'UPDATE_DAILY_RECORD',
+        payload: stored,
+        timestamp: 1,
+        retryCount: 0,
+      });
+    const dayReads = vi.spyOn(hospitalDB.dailyRecords, 'get');
+    const payloadReads = vi.spyOn(asDexieDatabase(hospitalDB).Collection.prototype, 'toArray');
+    const [decision] = await persistence.admitRemoteDailyRecords([
+      {
+        record: stored,
+        remoteRecord: stored,
+        expectedBase: { kind: 'stored', record: stored },
+      },
+    ]);
+    expect(decision.status).toEqual(pending ? 'retained_pending' : 'admitted');
+    expect(decision.record).toEqual(stored);
+    expect([dayReads.mock.calls.length, payloadReads.mock.calls.length]).toEqual([
+      1,
+      pending ? 1 : 0,
+    ]);
+  }
+);
+
 it('exposes one decision per date with separate remote evidence', async () => {
   const record = day('2026-04-01');
   const remoteRecord = { ...record, medicalHandoffNovedades: 'Evidencia remota sintética' };
