@@ -1,40 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  executeLoadCensusPromptDataController,
-  INITIAL_CENSUS_PROMPT_STATE,
-  type CensusPromptState,
+  readPreviousCensus,
+  type CensusCopySource,
+  type PreviousCensusRead,
 } from '@/features/census/hooks/censusPromptController';
 import { defaultDailyRecordReadPort } from '@/application/ports/dailyRecordPort';
-import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import {
   DAILY_RECORD_STORE_CHANGED_EVENT,
   type DailyRecordStoreChangedEventDetail,
   isDailyRecordStoreChangeRelevantToCensusPrompt,
 } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 
-// The empty-day prompt only offers to copy yesterday, so it reads that one day, from the device
-// first. Listing the recent window used to download up to 35 whole census days for one answer.
-// A device copy that cannot be read is not «no day»: the server read answers instead.
-const readYesterday = (currentDateString: string) => {
-  const yesterday = getPreviousDay(currentDateString);
-  const readServer = () => defaultDailyRecordReadPort.getForDate(yesterday);
-  return defaultDailyRecordReadPort
-    .getLocalForDate(yesterday)
-    .then(record => record ?? readServer(), readServer);
-};
-
 export const useCensusPromptState = (
   currentDateString: string,
   enabled = true
-): CensusPromptState => {
-  // A new demand interval must not expose results cached before it was disabled.
-  const scope = useMemo(() => ({ currentDateString, enabled }), [currentDateString, enabled]);
-  const [loaded, setLoaded] = useState<{
-    scope: object;
-    state: CensusPromptState;
-  } | null>(null);
+): CensusCopySource => {
   const [reloadVersion, setReloadVersion] = useState(0);
-  const requestIdRef = useRef(0);
+  const retry = useCallback(() => setReloadVersion(version => version + 1), []);
+  // A different day, a new demand interval or a retry cannot reuse an earlier answer.
+  const scope = useMemo(
+    () => ({ currentDateString, enabled, reloadVersion }),
+    [currentDateString, enabled, reloadVersion]
+  );
+  const [loaded, setLoaded] = useState<{ scope: typeof scope; state: PreviousCensusRead } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') {
@@ -47,35 +37,24 @@ export const useCensusPromptState = (
         return;
       }
 
-      setReloadVersion(currentVersion => currentVersion + 1);
+      retry();
     };
 
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, handleStoreChanged);
     return () => window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, handleStoreChanged);
-  }, [currentDateString, enabled]);
+  }, [currentDateString, enabled, retry]);
 
   useEffect(() => {
-    const requestId = ++requestIdRef.current;
-    let isDisposed = false;
-    if (!enabled) return;
-
-    void (async () => {
-      const nextPromptState = await executeLoadCensusPromptDataController({
-        currentDateString,
-        getPreviousDay: readYesterday,
-      });
-
-      if (isDisposed || requestId !== requestIdRef.current) {
-        return;
-      }
-
-      setLoaded({ scope, state: nextPromptState });
-    })();
-
+    if (!scope.enabled) return;
+    let disposed = false;
+    void readPreviousCensus(scope.currentDateString, defaultDailyRecordReadPort).then(state => {
+      if (!disposed) setLoaded({ scope, state });
+    });
     return () => {
-      isDisposed = true;
+      disposed = true;
     };
-  }, [currentDateString, enabled, reloadVersion, scope]);
+  }, [scope]);
 
-  return enabled && loaded?.scope === scope ? loaded.state : INITIAL_CENSUS_PROMPT_STATE;
+  if (loaded?.scope !== scope) return { status: 'loading' };
+  return loaded.state.status === 'unavailable' ? { status: 'unavailable', retry } : loaded.state;
 };

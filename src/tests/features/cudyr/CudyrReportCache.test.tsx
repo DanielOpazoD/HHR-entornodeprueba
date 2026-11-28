@@ -1,3 +1,4 @@
+import * as pendingPolicy from '@/domain/cudyr/cudyrPending';
 import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
 import { readCudyrReadView, saveCudyrReadView } from '@/features/cudyr/report/cudyrReadView';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -161,6 +162,39 @@ it('retains the visible cached report if Firebase is unavailable on reopening', 
   const second = renderHook(() => useCudyrReport('2026-10-06', loader));
   await waitFor(() => expect(second.result.current.error).toBe('Sin conexión'));
   expect(second.result.current.data?.to).toBe('2026-10-06');
+});
+
+it('stops checking deadlines after navigating to an already closed month', async () => {
+  vi.useFakeTimers();
+  const status = vi.spyOn(pendingPolicy, 'resolveCudyrPendingStatus');
+  try {
+    vi.setSystemTime(new Date('2026-10-03T11:59:30-05:00'));
+    const loader = vi.fn(async (from: string, to: string) => ({
+      ...dataset(from, to),
+      generatedAt: new Date().toISOString(),
+      coverage: Array.from({ length: Number(to.slice(-2)) }, (_, index) => ({
+        date: from.slice(0, 8) + String(index + 1).padStart(2, '0'),
+        state: 'disponible' as const,
+        lastSyncedAt: '',
+        runId: '',
+      })),
+    }));
+    const view = renderHook(({ date }) => useCudyrReport(date, loader, undefined, true), {
+      initialProps: { date: '2026-10-03' },
+    });
+    await act(async () => {});
+    view.rerender({ date: '2026-09-30' });
+    await act(async () => {});
+    expect(view.result.current.data?.coverage).toHaveLength(30);
+    status.mockClear();
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(status).not.toHaveBeenCalled();
+    expect(loader).toHaveBeenCalledTimes(2);
+    view.unmount();
+  } finally {
+    status.mockRestore();
+    vi.useRealTimers();
+  }
 });
 
 it.each([

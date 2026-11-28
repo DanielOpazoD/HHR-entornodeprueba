@@ -12,7 +12,7 @@ const { local, remote, previous, dates } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: {
     getLocalForDate: local,
-    getForDate: remote,
+    getForDateWithMeta: remote,
     getPreviousDay: previous,
     getAvailableDates: dates,
   },
@@ -36,49 +36,59 @@ describe('census prompt reads only yesterday, on demand', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     local.mockResolvedValue({ date: '2026-02-14' });
-    remote.mockResolvedValue(null);
+    remote.mockResolvedValue({
+      date: '2026-02-14',
+      record: null,
+      serverConfirmed: true,
+      conflictSummary: { kind: 'remote_missing' },
+    });
   });
 
   it('never lists census dates nor scans for an earlier day', async () => {
     const view = renderHook(() => useCensusPromptState('2026-02-15'));
-    await waitFor(() => expect(view.result.current.previousRecordAvailable).toBe(true));
+    await waitFor(() => expect(view.result.current.status).toBe('available'));
     expect(dates).not.toHaveBeenCalled();
     expect(previous).not.toHaveBeenCalled();
   });
 
   it('answers from the device when yesterday is local, without a server read', async () => {
     const view = renderHook(() => useCensusPromptState('2026-02-15'));
-    await waitFor(() => expect(view.result.current.previousRecordDate).toBe('2026-02-14'));
+    await waitFor(() =>
+      expect(view.result.current).toEqual({ status: 'available', date: '2026-02-14' })
+    );
     expect(local).toHaveBeenCalledExactlyOnceWith('2026-02-14');
     expect(remote).not.toHaveBeenCalled();
   });
 
   it('reads only yesterday from the server when the device lacks it', async () => {
     local.mockResolvedValue(null);
-    remote.mockResolvedValue({ date: '2026-02-14' });
+    remote.mockResolvedValue({ record: { date: '2026-02-14' } });
     const view = renderHook(() => useCensusPromptState('2026-02-15'));
-    await waitFor(() => expect(view.result.current.previousRecordAvailable).toBe(true));
+    await waitFor(() => expect(view.result.current.status).toBe('available'));
     expect(remote).toHaveBeenCalledExactlyOnceWith('2026-02-14');
   });
 
   it('asks the server when the device cannot read yesterday', async () => {
     local.mockRejectedValue(new Error('synthetic device read failure'));
-    remote.mockResolvedValue({ date: '2026-02-14' });
+    remote.mockResolvedValue({ record: { date: '2026-02-14' } });
     const view = renderHook(() => useCensusPromptState('2026-02-15'));
-    await waitFor(() => expect(view.result.current.previousRecordAvailable).toBe(true));
+    await waitFor(() => expect(view.result.current.status).toBe('available'));
     expect(remote).toHaveBeenCalledExactlyOnceWith('2026-02-14');
   });
 
-  it.each([
-    ['yesterday does not exist anywhere', () => remote.mockResolvedValue(null)],
-    ['the server read fails', () => remote.mockRejectedValue(new Error('synthetic offline'))],
-  ])('offers no copy when %s', async (_case, arrange) => {
+  it('offers a retry after a failed read and enables copying after recovery', async () => {
     local.mockResolvedValue(null);
-    arrange();
+    remote
+      .mockRejectedValueOnce(new Error('synthetic offline'))
+      .mockResolvedValueOnce({ record: { date: '2026-02-14' } });
     const view = renderHook(() => useCensusPromptState('2026-02-15'));
-    await waitFor(() => expect(remote).toHaveBeenCalledOnce());
-    expect(view.result.current.previousRecordAvailable).toBe(false);
-    expect(view.result.current.previousRecordDate).toBeUndefined();
+    await waitFor(() => expect(view.result.current.status).toBe('unavailable'));
+    act(() => {
+      if (view.result.current.status === 'unavailable') view.result.current.retry();
+    });
+    await waitFor(() =>
+      expect(view.result.current).toEqual({ status: 'available', date: '2026-02-14' })
+    );
   });
 
   it('does not read on populated mount, reload or date changes', async () => {
@@ -103,7 +113,7 @@ describe('census prompt reads only yesterday, on demand', () => {
       initialProps: { enabled: false },
     });
     view.rerender({ enabled: true });
-    await waitFor(() => expect(view.result.current.previousRecordAvailable).toBe(true));
+    await waitFor(() => expect(view.result.current.status).toBe('available'));
     expect(local).toHaveBeenCalledTimes(1);
     view.rerender({ enabled: false });
     await act(async () => {
@@ -113,12 +123,12 @@ describe('census prompt reads only yesterday, on demand', () => {
     const fresh = deferred<{ date: string } | null>();
     local.mockImplementationOnce(() => fresh.promise);
     view.rerender({ enabled: true });
-    expect(view.result.current.previousRecordAvailable).toBe(false);
+    expect(view.result.current.status).not.toBe('available');
     await act(async () => {
       fresh.resolve(null);
     });
     expect(local).toHaveBeenCalledTimes(2);
-    expect(view.result.current.previousRecordAvailable).toBe(false);
+    expect(view.result.current.status).not.toBe('available');
   });
 
   it('ignores a response from a disabled or older day and exposes no stale copy date', async () => {
@@ -132,17 +142,19 @@ describe('census prompt reads only yesterday, on demand', () => {
     await act(async () => {
       old.resolve({ date: '2026-02-14' });
     });
-    expect(view.result.current.previousRecordAvailable).toBe(false);
+    expect(view.result.current.status).not.toBe('available');
     view.rerender({ date: '2026-02-16', enabled: true });
     await act(async () => {
       current.resolve({ date: '2026-02-15' });
     });
-    await waitFor(() => expect(view.result.current.previousRecordDate).toBe('2026-02-15'));
+    await waitFor(() =>
+      expect(view.result.current).toEqual({ status: 'available', date: '2026-02-15' })
+    );
   });
 
   it('ignores current-day writes and refreshes after yesterday changes', async () => {
     const view = renderHook(() => useCensusPromptState('2026-02-15'));
-    await waitFor(() => expect(view.result.current.previousRecordAvailable).toBe(true));
+    await waitFor(() => expect(view.result.current.status).toBe('available'));
     expect(local).toHaveBeenCalledTimes(1);
     await act(async () => {
       window.dispatchEvent(
@@ -156,7 +168,7 @@ describe('census prompt reads only yesterday, on demand', () => {
     await act(async () => {
       changed();
     });
-    await waitFor(() => expect(view.result.current.previousRecordAvailable).toBe(false));
+    await waitFor(() => expect(view.result.current.status).not.toBe('available'));
     expect(local).toHaveBeenCalledTimes(2);
   });
 
@@ -167,10 +179,12 @@ describe('census prompt reads only yesterday, on demand', () => {
       initialProps: { date: '2026-02-15' },
     });
     view.rerender({ date: '2026-02-16' });
-    await waitFor(() => expect(view.result.current.previousRecordDate).toBe('2026-02-15'));
+    await waitFor(() =>
+      expect(view.result.current).toEqual({ status: 'available', date: '2026-02-15' })
+    );
     await act(async () => {
       old.resolve({ date: '2026-02-14' });
     });
-    expect(view.result.current.previousRecordDate).toBe('2026-02-15');
+    expect(view.result.current).toEqual({ status: 'available', date: '2026-02-15' });
   });
 });

@@ -24,8 +24,7 @@ describe('censusViewController', () => {
       selectedDay: 14,
       selectedMonth: 2,
       currentDateString: '2026-03-14',
-      previousRecordAvailable: true,
-      previousRecordDate: '2026-03-13',
+      copySource: { status: 'available', date: '2026-03-13' },
       onCreateDay,
       readOnly: false,
       emptyStateDiagnostic: {
@@ -38,8 +37,7 @@ describe('censusViewController', () => {
       selectedDay: 14,
       selectedMonth: 2,
       currentDateString: '2026-03-14',
-      previousRecordAvailable: true,
-      previousRecordDate: '2026-03-13',
+      copySource: { status: 'available', date: '2026-03-13' },
       onCreateDay,
       readOnly: false,
       emptyStateDiagnostic: {
@@ -89,8 +87,7 @@ describe('censusViewController', () => {
       selectedDay: 14,
       selectedMonth: 2,
       currentDateString: '2026-03-14',
-      previousRecordAvailable: true,
-      previousRecordDate: '2026-03-13',
+      copySource: { status: 'available', date: '2026-03-13' },
       onCreateDay: vi.fn(),
       readOnly: false,
     });
