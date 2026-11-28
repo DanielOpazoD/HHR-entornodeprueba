@@ -1,6 +1,9 @@
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
-import { fetchSyslabExamDetails } from '@/services/laboratory/syslabService';
+import {
+  fetchSyslabExamDetails,
+  fetchSyslabPdfArrayBuffer,
+} from '@/services/laboratory/syslabService';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 import type { AnalysisViewTab, LabAnalysisData } from '@/types/domain/labAnalyticsTypes';
 import type { ProgressState } from '../types/labViewerTypes';
@@ -22,6 +25,7 @@ import {
 } from '../controllers/labViewerController';
 import { saveLabResults } from '../services/labFirestoreService';
 import { enrichMicrobiologyDetailsFromPdf } from '../services/labMicrobiologyPdfService';
+import { extractPdfText } from '../services/labPdfTextSupport';
 import { enrichUrineRatioDetailsFromPdf } from '../services/labUrinePdfService';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
@@ -161,14 +165,24 @@ export const useLabViewerAnalysis = ({
       }
 
       setProgress({ pct: 85, text: 'Comprobando resultados complementarios...' });
+      const pdfTexts = new Map<string, Promise<string>>();
+      const readPdfText = (link: string) => {
+        const existing = pdfTexts.get(link);
+        if (existing) return existing;
+        const reading = fetchSyslabPdfArrayBuffer(link).then(extractPdfText);
+        pdfTexts.set(link, reading);
+        return reading;
+      };
       const microbiologyEnrichedDetails = await enrichMicrobiologyDetailsFromPdf(
         data.data,
-        examList
+        examList,
+        readPdfText
       );
       if (!isCurrent()) return;
       const enrichedDetails = await enrichUrineRatioDetailsFromPdf(
         microbiologyEnrichedDetails,
-        examList
+        examList,
+        readPdfText
       );
       if (!isCurrent()) {
         return;
