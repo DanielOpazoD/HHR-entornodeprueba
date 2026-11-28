@@ -20,10 +20,6 @@ vi.mock('firebase/firestore', async importOriginal => ({
   collection: vi.fn(),
   query: vi.fn(),
 }));
-vi.mock('@/services/exporters/exportImportJson', () => ({
-  importDataJSON: vi.fn(),
-  importDataJSONDetailed: vi.fn(),
-}));
 vi.mock('@/services/exporters/exportDownload', () => ({ downloadBlob: mocks.download }));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ success: mocks.success, error: mocks.error, warning: vi.fn() }),
