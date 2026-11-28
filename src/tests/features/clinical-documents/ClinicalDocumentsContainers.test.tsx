@@ -68,7 +68,7 @@ describe('ClinicalDocuments containers', () => {
     );
   });
 
-  it('refreshes the census document badges once when the workspace closes', () => {
+  it('keeps the census badge query fresh after a read-only visit', () => {
     const invalidate = vi.spyOn(appQueryClient, 'invalidateQueries').mockResolvedValue();
     const props = {
       onClose: vi.fn(),
@@ -84,9 +84,8 @@ describe('ClinicalDocuments containers', () => {
 
       view.rerender(<ClinicalDocumentsModal {...props} isOpen={false} />);
       view.rerender(<ClinicalDocumentsModal {...props} isOpen={false} />);
-      expect(invalidate).toHaveBeenCalledExactlyOnceWith({
-        queryKey: ['clinicalDocuments', 'presenceByBed'],
-      });
+      view.unmount();
+      expect(invalidate).not.toHaveBeenCalled();
     } finally {
       invalidate.mockRestore();
     }
