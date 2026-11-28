@@ -24,9 +24,17 @@ export const arePatchValuesDeepEqual = (a: unknown, b: unknown): boolean => {
 
   const aRecord = a as Record<string, unknown>;
   const bRecord = b as Record<string, unknown>;
-  const keys = new Set([...Object.keys(aRecord), ...Object.keys(bRecord)]);
-  for (const key of keys) {
+  for (const key of Object.keys(aRecord)) {
     if (!arePatchValuesDeepEqual(aRecord[key], bRecord[key])) return false;
+  }
+  // Object.keys already covered the enumerable fields on the left.
+  for (const key of Object.keys(bRecord)) {
+    if (
+      !Object.prototype.propertyIsEnumerable.call(aRecord, key) &&
+      !arePatchValuesDeepEqual(aRecord[key], bRecord[key])
+    ) {
+      return false;
+    }
   }
   return true;
 };
