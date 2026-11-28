@@ -41,6 +41,7 @@ const renderPrompt = (
     onReady?: () => void;
     readOnly?: boolean;
     previousRecordDate?: string;
+    onRetry?: () => void;
   } = {}
 ) =>
   render(
@@ -48,8 +49,11 @@ const renderPrompt = (
       selectedDay={Number(date.slice(-2))}
       selectedMonth={Number(date.slice(5, 7)) - 1}
       currentDateString={date}
-      previousRecordAvailable={true}
-      previousRecordDate={options.previousRecordDate ?? '2026-09-22'}
+      copySource={
+        options.onRetry
+          ? { status: 'unavailable', retry: options.onRetry }
+          : { status: 'available', date: options.previousRecordDate ?? '2026-09-22' }
+      }
       onCreateDay={options.onCreateDay ?? vi.fn().mockResolvedValue(true)}
       onRayenBootstrapReady={options.onReady ?? vi.fn()}
       readOnly={options.readOnly}
@@ -85,6 +89,18 @@ describe('EmptyDayPrompt · una acción para iniciar desde Eloísa', () => {
     expect(screen.getByRole('button')).toBeDisabled();
     expect(onCreateDay).not.toHaveBeenCalled();
     expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('retries only the source read when yesterday could not be checked', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-24T17:00:00Z'));
+    const onRetry = vi.fn();
+    const onCreateDay = vi.fn();
+    renderPrompt('2026-09-24', { source: 'remote_missing', onRetry, onCreateDay });
+    expect(screen.getByRole('button', { name: 'Copiar pacientes del 23' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Reintentar/ }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(onCreateDay).not.toHaveBeenCalled();
   });
 
   it('copies the adjacent census before starting the Eloísa import', async () => {

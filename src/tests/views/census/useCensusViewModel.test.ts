@@ -23,8 +23,7 @@ describe('useCensusViewModel', () => {
         activeExtraBeds: [],
       },
       stats: null,
-      previousRecordAvailable: false,
-      previousRecordDate: undefined,
+      copySource: { status: 'missing' as const },
       createDay: vi.fn(),
     } as ReturnType<typeof useCensusLogic>);
     vi.mocked(useTableConfig).mockReturnValue({ config: { pageMargin: 24 } } as ReturnType<
@@ -48,8 +47,7 @@ describe('useCensusViewModel', () => {
         activeExtraBeds: ['E1'],
       },
       stats: null,
-      previousRecordAvailable: false,
-      previousRecordDate: undefined,
+      copySource: { status: 'missing' as const },
       createDay: vi.fn(),
     } as ReturnType<typeof useCensusLogic>);
     vi.mocked(useTableConfig).mockReturnValue({ config: { pageMargin: 20 } } as ReturnType<
