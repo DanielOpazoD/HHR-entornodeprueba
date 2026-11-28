@@ -1,3 +1,4 @@
+import type { AttachmentReadFailure } from '../hooks/useClinicalAttachmentList';
 import React, { useRef } from 'react';
 import { FolderOpen, Upload } from 'lucide-react';
 
@@ -12,6 +13,8 @@ interface ClinicalAttachmentsPanelProps {
   patientAttachments: ClinicalAttachmentRecord[];
   isLoading: boolean;
   isLoadingPatientAttachments: boolean;
+  episodeReadFailure?: AttachmentReadFailure | null;
+  patientReadFailure?: AttachmentReadFailure | null;
   isUploading: boolean;
   uploadStatusMessage: string | null;
   onUploadAttachment: (file: File) => Promise<void> | void;
@@ -76,6 +79,15 @@ const ClinicalAttachmentSection: React.FC<{
   </div>
 );
 
+const AttachmentRetry = ({ failure, label }: { failure: AttachmentReadFailure; label: string }) => (
+  <div className="mt-2 text-xs">
+    <span role="status">{failure.message}</span>{' '}
+    <button type="button" className="underline" onClick={failure.retry}>
+      {label}
+    </button>
+  </div>
+);
+
 export const ClinicalAttachmentsPanel: React.FC<ClinicalAttachmentsPanelProps> = ({
   canEdit,
   currentDocumentId,
@@ -84,6 +96,8 @@ export const ClinicalAttachmentsPanel: React.FC<ClinicalAttachmentsPanelProps> =
   patientAttachments,
   isLoading,
   isLoadingPatientAttachments,
+  episodeReadFailure,
+  patientReadFailure,
   isUploading,
   uploadStatusMessage,
   onUploadAttachment,
@@ -152,7 +166,10 @@ export const ClinicalAttachmentsPanel: React.FC<ClinicalAttachmentsPanelProps> =
         <p className="mt-2 text-xs text-slate-500">Cargando archivos del episodio...</p>
       )}
 
-      {!isLoading && (
+      {episodeReadFailure && (
+        <AttachmentRetry failure={episodeReadFailure} label="Reintentar archivos del episodio" />
+      )}
+      {((!isLoading && !episodeReadFailure) || attachments.length > 0) && (
         <ClinicalAttachmentSection
           title="Archivos disponibles"
           description="Imágenes, PDF, DOCX u otros respaldos clínicos guardados en Storage."
@@ -167,12 +184,17 @@ export const ClinicalAttachmentsPanel: React.FC<ClinicalAttachmentsPanelProps> =
         />
       )}
 
-      {(isLoadingPatientAttachments || otherEpisodeAttachments.length > 0) && (
+      {(isLoadingPatientAttachments ||
+        patientReadFailure ||
+        otherEpisodeAttachments.length > 0) && (
         <div className="mt-3 border-t border-slate-200 pt-2">
           {isLoadingPatientAttachments && (
             <p className="mt-1 text-xs text-slate-500">Cargando otros episodios del paciente...</p>
           )}
-          {!isLoadingPatientAttachments && otherEpisodeAttachments.length > 0 && (
+          {patientReadFailure && (
+            <AttachmentRetry failure={patientReadFailure} label="Reintentar otros episodios" />
+          )}
+          {otherEpisodeAttachments.length > 0 && (
             <ClinicalAttachmentSection
               title="Otros episodios del paciente"
               description="Archivos de otras hospitalizaciones del mismo RUT."

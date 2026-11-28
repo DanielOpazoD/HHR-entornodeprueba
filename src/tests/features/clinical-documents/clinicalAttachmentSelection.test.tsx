@@ -118,10 +118,64 @@ describe('useClinicalAttachments selection isolation', () => {
       expect(result.current.attachments).toEqual([attachment]);
       expect(result.current.patientAttachments).toEqual([attachment]);
       expect(result.current.isLoadingAttachments).toBe(false);
-      expect(notify.error).toHaveBeenCalledWith(
-        expect.stringContaining('No se pudieron cargar archivos'),
-        'Lectura fallida'
+      const failure =
+        scope === 'episode' ? result.current.episodeReadFailure : result.current.patientReadFailure;
+      expect(failure?.message).toBe('Lectura fallida');
+    }
+  );
+
+  it.each(['episode', 'patient'] as const)(
+    'shows the available list immediately and retries only the failed %s read',
+    async scope => {
+      const failing = vi.mocked(
+        scope === 'episode'
+          ? executeListClinicalAttachmentsByEpisode
+          : executeListClinicalAttachmentsByPatient
       );
+      const available = vi.mocked(
+        scope === 'episode'
+          ? executeListClinicalAttachmentsByPatient
+          : executeListClinicalAttachmentsByEpisode
+      );
+      const success = { status: 'success' as const, data: [attachment], issues: [] };
+      available.mockResolvedValueOnce(success);
+      let finish!: (
+        value: Awaited<ReturnType<typeof executeListClinicalAttachmentsByEpisode>>
+      ) => void;
+      failing
+        .mockImplementationOnce(
+          () =>
+            new Promise(resolve => {
+              finish = resolve;
+            })
+        )
+        .mockResolvedValueOnce(success);
+      const { result } = renderHook(() =>
+        useClinicalAttachments({
+          selectedDocument: document,
+          hospitalId: 'hhr',
+          canEdit: false,
+          user,
+          role: 'doctor_urgency',
+          notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+        })
+      );
+      const availableFiles = () =>
+        scope === 'episode' ? result.current.patientAttachments : result.current.attachments;
+      const failure = () =>
+        scope === 'episode' ? result.current.episodeReadFailure : result.current.patientReadFailure;
+      await waitFor(() => expect(availableFiles()).toEqual([attachment]));
+      await act(async () =>
+        finish({ status: 'failed', data: [], issues: [], userSafeMessage: 'Lectura fallida' })
+      );
+      expect(availableFiles()).toEqual([attachment]);
+      expect(failure()?.message).toBe('Lectura fallida');
+      await act(async () => failure()?.retry());
+      expect(result.current.attachments).toEqual([attachment]);
+      expect(result.current.patientAttachments).toEqual([attachment]);
+      expect(failure()).toBeNull();
+      expect(available).toHaveBeenCalledTimes(1);
+      expect(failing).toHaveBeenCalledTimes(2);
     }
   );
 
