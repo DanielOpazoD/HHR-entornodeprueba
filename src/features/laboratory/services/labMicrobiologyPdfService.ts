@@ -1,6 +1,5 @@
-import { fetchSyslabPdfArrayBuffer } from '@/services/laboratory/syslabService';
 import type { LabResultRow, SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';
-import { extractPdfText, normalizePdfText } from './labPdfTextSupport';
+import { normalizePdfText } from './labPdfTextSupport';
 
 const CULTURE_PATTERN = /(CULTIVO CORRIENTE|ATB BACILOS|ANTIBIOGRAMA)/i;
 const HEMOCULTURE_PATTERN = /HEMOCULTIVO/i;
@@ -174,7 +173,8 @@ const dedupeFindings = (findings: LabResultRow[]): LabResultRow[] => {
 
 export const enrichMicrobiologyDetailsFromPdf = async (
   details: SyslabExamDetail[],
-  examList: SyslabExamItem[]
+  examList: SyslabExamItem[],
+  readPdfText: (link: string) => Promise<string>
 ): Promise<SyslabExamDetail[]> => {
   const detailMap = new Map(details.map(detail => [detail.url, detail]));
   const enriched = await Promise.all(
@@ -185,8 +185,7 @@ export const enrichMicrobiologyDetailsFromPdf = async (
       }
 
       try {
-        const buffer = await fetchSyslabPdfArrayBuffer(exam.link);
-        const text = await extractPdfText(buffer);
+        const text = await readPdfText(exam.link);
         const fallbackFindings = parseMicrobiologyFindingsFromPdfText(text);
         if (fallbackFindings.length === 0) return detail;
 

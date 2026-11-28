@@ -1,22 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/services/laboratory/syslabService', () => ({
-  fetchSyslabPdfArrayBuffer: vi.fn(),
-}));
-
-vi.mock('@/features/laboratory/services/labPdfTextSupport', async importOriginal => {
-  const original =
-    await importOriginal<typeof import('@/features/laboratory/services/labPdfTextSupport')>();
-  return {
-    ...original,
-    extractPdfText: vi.fn(),
-  };
-});
-
 import type { SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';
-import { fetchSyslabPdfArrayBuffer } from '@/services/laboratory/syslabService';
-import { extractPdfText } from '@/features/laboratory/services/labPdfTextSupport';
 import {
   enrichUrineRatioDetailsFromPdf,
   parseUrineRatioFindingsFromPdfText,
@@ -96,8 +81,7 @@ describe('labUrinePdfService', () => {
       ],
     };
 
-    vi.mocked(fetchSyslabPdfArrayBuffer).mockResolvedValue(new ArrayBuffer(0));
-    vi.mocked(extractPdfText).mockResolvedValue(`
+    const readPdfText = vi.fn().mockResolvedValue(`
       QUIMICA/ORINA
       Resultado Unidad Valor de Referencia
       Rel. Proteinuria/Creatininuria : 136,2 < 200,0
@@ -107,7 +91,7 @@ describe('labUrinePdfService', () => {
       Relacion Albumina/Creatininuri : 238,9 < 30,0
     `);
 
-    const enriched = await enrichUrineRatioDetailsFromPdf([detail], [exam]);
+    const enriched = await enrichUrineRatioDetailsFromPdf([detail], [exam], readPdfText);
 
     expect(enriched[0].findings).toEqual(
       expect.arrayContaining([
