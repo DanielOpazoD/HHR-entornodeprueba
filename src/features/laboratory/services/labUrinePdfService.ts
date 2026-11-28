@@ -1,7 +1,6 @@
-import { fetchSyslabPdfArrayBuffer } from '@/services/laboratory/syslabService';
 import type { LabResultRow, SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';
 import { normalizeAnalysisName } from '../controllers/labFormattingController';
-import { extractPdfText, normalizePdfText } from './labPdfTextSupport';
+import { normalizePdfText } from './labPdfTextSupport';
 
 const URINE_SECTION_HEADINGS = [
   { section: 'QUIMICA/ORINA', pattern: /^QUIMICA\/ORINA$/i },
@@ -133,7 +132,8 @@ const shouldFetchUrineRatioPdfFallback = (
 
 export const enrichUrineRatioDetailsFromPdf = async (
   details: SyslabExamDetail[],
-  examList: SyslabExamItem[]
+  examList: SyslabExamItem[],
+  readPdfText: (link: string) => Promise<string>
 ): Promise<SyslabExamDetail[]> =>
   Promise.all(
     details.map(async detail => {
@@ -143,8 +143,7 @@ export const enrichUrineRatioDetailsFromPdf = async (
       }
 
       try {
-        const buffer = await fetchSyslabPdfArrayBuffer(exam.link);
-        const pdfText = await extractPdfText(buffer);
+        const pdfText = await readPdfText(exam.link);
         const ratioFindings = parseUrineRatioFindingsFromPdfText(pdfText);
         if (ratioFindings.length === 0) {
           return detail;
