@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-import { executePersistClinicalDocumentDraft } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { QueryObserver } from '@tanstack/react-query';
+import { queryClient, queryKeys } from '@/config/queryClient';
+import {
+  executeCreateClinicalDocumentDraft,
+  executeDeleteClinicalDocument,
+  executePersistClinicalDocumentDraft,
+} from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import type { ClinicalDocumentPort } from '@/application/ports/clinicalDocumentPort';
 
@@ -58,6 +64,75 @@ const buildDraft = () => {
 };
 
 describe('clinicalDocumentUseCases', () => {
+  it('updates the observed count on confirmed writes even if the initial read completes late', async () => {
+    const draft = buildDraft();
+    const date = draft.sourceDailyRecordDate;
+    let count = 0;
+    let finishFirst!: (value: number) => void;
+    const read = vi
+      .fn(async () => count)
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishFirst = resolve;
+          })
+      );
+    const observe = (episodeKey: string, queryFn: () => Promise<number>) =>
+      new QueryObserver(queryClient, {
+        queryKey: [...queryKeys.clinicalDocuments.presence, date, episodeKey],
+        queryFn,
+      });
+    const target = observe(draft.episodeKey, read);
+    const otherRead = vi.fn(async () => 2);
+    const stopTarget = target.subscribe(() => {});
+    const stopOther = observe('other-episode', otherRead).subscribe(() => {});
+    const writeAuditEvent = vi.fn(async () => ({
+      status: 'success' as const,
+      data: null,
+      issues: [],
+    }));
+    const clinicalDocumentPort = {
+      createDraft: async () => {
+        count++;
+        return draft;
+      },
+      delete: async () => {
+        count--;
+      },
+      saveDraft: async () => draft,
+    } as unknown as ClinicalDocumentPort;
+    try {
+      await executeCreateClinicalDocumentDraft(draft, 'hhr', { clinicalDocumentPort });
+      await vi.waitFor(() => expect(target.getCurrentResult().data).toBe(1));
+      finishFirst(0);
+      await executePersistClinicalDocumentDraft(draft, 'hhr', actor, 'manual', {
+        clinicalDocumentPort,
+      });
+      await executeDeleteClinicalDocument(
+        draft.id,
+        'hhr',
+        { deletedBy: actor.email, episodeKey: draft.episodeKey },
+        {
+          clinicalDocumentPort,
+          writeAuditEvent: async () => ({ status: 'failed', data: null, issues: [] }),
+        }
+      );
+      expect(target.getCurrentResult().data).toBe(1);
+      expect(read).toHaveBeenCalledTimes(2);
+      await executeDeleteClinicalDocument(
+        draft.id,
+        'hhr',
+        { deletedBy: actor.email, episodeKey: draft.episodeKey },
+        { clinicalDocumentPort, writeAuditEvent }
+      );
+      await vi.waitFor(() => expect(target.getCurrentResult().data).toBe(0));
+      expect(otherRead).toHaveBeenCalledTimes(1);
+    } finally {
+      stopTarget();
+      stopOther();
+      queryClient.clear();
+    }
+  });
   it('persists version metadata with changed section ids and section snapshots', async () => {
     const saveDraft = vi.fn(async record => record);
     const port = {

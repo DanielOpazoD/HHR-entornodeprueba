@@ -1,3 +1,5 @@
+import { queryClient, queryKeys } from '@/config/queryClient';
+import type { QueryFilters } from '@tanstack/react-query';
 import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
@@ -32,6 +34,7 @@ interface ClinicalDocumentUseCaseDependencies {
 export interface DeleteClinicalDocumentAuditContext {
   /** Verified actor performing the deletion. Required: a fail-closed delete must not synthesize one. */
   deletedBy: string;
+  episodeKey: string;
   templateId?: string;
   documentTitle?: string;
   patientRut?: string;
@@ -67,6 +70,18 @@ const appendVersionAudit = (
   };
 };
 
+// The census presence key contains the day followed by the episodes shown on it.
+const refreshPresenceForEpisode = async (episodeKey: string) => {
+  const prefix = queryKeys.clinicalDocuments.presence;
+  const filters: QueryFilters = {
+    queryKey: prefix,
+    predicate: query => query.queryKey.slice(prefix.length + 1).includes(episodeKey),
+  };
+  // An initial read may still carry the count from before the write.
+  await queryClient.cancelQueries(filters);
+  await queryClient.invalidateQueries(filters);
+};
+
 export const executeCreateClinicalDocumentDraft = async (
   record: ClinicalDocumentRecord,
   hospitalId: string,
@@ -75,6 +90,7 @@ export const executeCreateClinicalDocumentDraft = async (
   const clinicalDocumentPort = dependencies.clinicalDocumentPort || defaultClinicalDocumentPort;
   try {
     const saved = await clinicalDocumentPort.createDraft(record, hospitalId);
+    void refreshPresenceForEpisode(saved.episodeKey);
     return createApplicationSuccess(saved);
   } catch (error) {
     return createApplicationFailed(null, [
@@ -182,6 +198,7 @@ export const executeDeleteClinicalDocument = async (
 
   try {
     await clinicalDocumentPort.delete(documentId, hospitalId);
+    void refreshPresenceForEpisode(auditContext.episodeKey);
     return createApplicationSuccess(null);
   } catch (error) {
     return createApplicationFailed(null, [

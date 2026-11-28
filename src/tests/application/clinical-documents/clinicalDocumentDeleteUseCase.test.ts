@@ -18,7 +18,12 @@ describe('executeDeleteClinicalDocument (fail-closed)', () => {
     const outcome = await executeDeleteClinicalDocument(
       'doc-1',
       'hhr',
-      { deletedBy: 'admin@h.cl', templateId: 'epicrisis', documentTitle: 'Epicrisis' },
+      {
+        episodeKey: 'episode-1',
+        deletedBy: 'admin@h.cl',
+        templateId: 'epicrisis',
+        documentTitle: 'Epicrisis',
+      },
       { clinicalDocumentPort: port, writeAuditEvent }
     );
 
@@ -49,7 +54,7 @@ describe('executeDeleteClinicalDocument (fail-closed)', () => {
     const outcome = await executeDeleteClinicalDocument(
       'doc-1',
       'hhr',
-      { deletedBy: 'admin@h.cl' },
+      { episodeKey: 'episode-1', deletedBy: 'admin@h.cl' },
       { clinicalDocumentPort: port, writeAuditEvent }
     );
 
