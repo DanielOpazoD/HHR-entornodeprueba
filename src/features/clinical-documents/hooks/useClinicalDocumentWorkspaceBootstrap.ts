@@ -8,13 +8,14 @@ import type {
 } from '@/domain/clinical-documents/entities';
 import { listActiveClinicalDocumentTemplates } from '@/features/clinical-documents/controllers/clinicalDocumentTemplateController';
 import { buildClinicalDocumentEpisodeContext } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
-import { hydrateClinicalDocumentRecord } from '@/domain/clinical-documents/compatibility';
 import { subscribeClinicalDocumentsByEpisodeKeys } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import {
   resolveNextSelectedClinicalDocumentId,
   resolveSelectedClinicalTemplateId,
   filterClinicalDocumentsForCurrentEpisode,
 } from './clinicalDocumentWorkspaceBootstrapSupport';
+
+const EMPTY_DOCUMENTS: ClinicalDocumentRecord[] = [];
 
 interface UseClinicalDocumentWorkspaceBootstrapParams {
   patient: ClinicalDocumentsWorkspacePatientContract;
@@ -31,6 +32,8 @@ export interface ClinicalDocumentWorkspaceBootstrapState {
   selectedTemplateId: string;
   setSelectedTemplateId: React.Dispatch<React.SetStateAction<string>>;
   documents: ClinicalDocumentRecord[];
+  readStatus: 'loading' | 'ready' | 'error';
+  retryDocuments: () => void;
   selectedDocumentId: string | null;
   setSelectedDocumentId: React.Dispatch<React.SetStateAction<string | null>>;
   episode: ReturnType<typeof buildClinicalDocumentEpisodeContext>;
@@ -49,7 +52,9 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
   const [documentsState, setDocumentsState] = useState<{
     episodeKey: string;
     documents: ClinicalDocumentRecord[];
-  }>({ episodeKey: '', documents: [] });
+    status: ClinicalDocumentWorkspaceBootstrapState['readStatus'];
+  }>({ episodeKey: '', documents: [], status: 'loading' });
+  const [readAttempt, setReadAttempt] = useState(0);
   const [selectedDocumentState, setSelectedDocumentState] = useState<{
     episodeKey: string;
     id: string | null;
@@ -68,8 +73,14 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
     return resolveSelectedClinicalTemplateId(templates, selectedTemplateId);
   }, [selectedTemplateId, templates]);
 
-  const documents =
-    documentsState.episodeKey === episode.episodeKey ? documentsState.documents : [];
+  const readKey = JSON.stringify([hospitalId, episode.episodeKey]);
+  const currentRead = canRead && documentsState.episodeKey === readKey;
+  const documents = currentRead ? documentsState.documents : EMPTY_DOCUMENTS;
+  const readStatus = currentRead ? documentsState.status : 'loading';
+  const retryDocuments = () => {
+    setDocumentsState(previous => ({ ...previous, status: 'loading' }));
+    setReadAttempt(previous => previous + 1);
+  };
   const selectedDocumentId =
     selectedDocumentState.episodeKey === episode.episodeKey ? selectedDocumentState.id : null;
 
@@ -90,18 +101,28 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
       return;
     }
 
+    let active = true;
     const unsubscribe = subscribeClinicalDocumentsByEpisodeKeys(
       episodeKeys,
-      docs => {
-        const hydrated = docs.map(hydrateClinicalDocumentRecord);
+      (docs, confirmed = true) => {
+        if (!active) return;
         const currentEpisodeDocuments = filterClinicalDocumentsForCurrentEpisode({
-          documents: hydrated,
+          documents: docs,
           currentEpisodeKey: episode.episodeKey,
           allowedEpisodeKeys: episodeKeys,
           currentPatientRut: patient.rut,
         });
+        if (!confirmed && currentEpisodeDocuments.length === 0) {
+          setDocumentsState(previous =>
+            previous.episodeKey === readKey
+              ? { ...previous, status: 'loading' }
+              : { episodeKey: readKey, documents: EMPTY_DOCUMENTS, status: 'loading' }
+          );
+          return;
+        }
         setDocumentsState({
-          episodeKey: episode.episodeKey,
+          episodeKey: readKey,
+          status: confirmed ? 'ready' : 'loading',
           documents: currentEpisodeDocuments,
         });
         setSelectedDocumentState(previousState => {
@@ -113,19 +134,45 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
           };
         });
       },
-      hospitalId
+      hospitalId,
+      {
+        onError: error => {
+          if (!active) return;
+          const restricted =
+            'code' in error &&
+            (error.code === 'permission-denied' || error.code === 'unauthenticated');
+          setDocumentsState(previous => ({
+            episodeKey: readKey,
+            status: 'error',
+            documents: !restricted && previous.episodeKey === readKey ? previous.documents : [],
+          }));
+          if (restricted) setSelectedDocumentState({ episodeKey: episode.episodeKey, id: null });
+        },
+      }
     );
 
     return () => {
+      active = false;
       unsubscribe();
     };
-  }, [canRead, episode.episodeKey, episodeKeys, hospitalId, isActive, patient.rut]);
+  }, [
+    canRead,
+    episode.episodeKey,
+    episodeKeys,
+    hospitalId,
+    isActive,
+    patient.rut,
+    readAttempt,
+    readKey,
+  ]);
 
   return {
     templates,
     selectedTemplateId: resolvedSelectedTemplateId,
     setSelectedTemplateId,
     documents,
+    readStatus,
+    retryDocuments,
     selectedDocumentId,
     setSelectedDocumentId,
     episode,
