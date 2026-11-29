@@ -43,8 +43,6 @@ const isIgnorableWorkerShutdownImportError = (error: unknown): boolean => {
 
 const appLogger = createScopedLogger('App');
 
-const FIRESTORE_RUNTIME_POLL_MS = 250;
-
 const resolveAppLoadingPhase = (auth: AuthContextType): 'bootstrapping' | 'rehydrating' => {
   if (
     auth.sessionState.status === 'authenticating' ||
@@ -115,38 +113,21 @@ const useSyncFirestoreStatus = (remoteSyncState: AuthContextType['remoteSyncStat
       }
     };
 
-    if (syncState()) {
-      return;
-    }
-
     // Only wait for Firestore initialization when remote sync is actually enabled.
-    if (remoteSyncState.mode !== 'enabled') {
-      return;
-    }
+    if (syncState() || remoteSyncState.mode !== 'enabled') return;
 
-    const readyFirestore = defaultFirebaseConfigRuntimeAdapter.readyFirestore;
-    if (readyFirestore && typeof readyFirestore.then === 'function') {
-      void readyFirestore
-        .then(() => {
-          syncState();
-        })
-        .catch(() => {
-          // Firestore initialization errors are already logged by firebaseConfig.
-        });
-      return () => {
-        active = false;
-      };
-    }
-
-    const intervalId = window.setInterval(() => {
-      if (syncState()) {
-        window.clearInterval(intervalId);
+    void defaultFirebaseConfigRuntimeAdapter.readyFirestore.then(
+      () => {
+        syncState();
+      },
+      () => {
+        // firebaseConfig already logs the error. The repositories can use their local copies.
+        if (active) setFirestoreSyncState({ mode: 'local_only', reason: 'runtime_unavailable' });
       }
-    }, FIRESTORE_RUNTIME_POLL_MS);
+    );
 
     return () => {
       active = false;
-      window.clearInterval(intervalId);
     };
   }, [remoteSyncState]);
 };
