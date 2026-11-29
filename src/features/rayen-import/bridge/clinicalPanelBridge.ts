@@ -55,6 +55,7 @@ export interface RayenClinicalPanelResult {
   error?: string;
   documents?: RayenPatientDocument[];
   documentError?: string;
+  documentsDeferred?: boolean;
 }
 
 const EMPTY_CARE_PLAN: RayenClinicalPanelCarePlan = {
@@ -86,7 +87,7 @@ export const requestClinicalPanel = (
   encId: string,
   timeoutMs = 30000,
   signal?: AbortSignal,
-  options?: { historyFrom: string }
+  options?: { historyFrom?: string; section?: 'clinical' | 'documents' }
 ): Promise<RayenClinicalPanelResult> => {
   if (signal?.aborted) {
     return Promise.resolve(panelFailure('Consulta del panel clínico cancelada.'));
@@ -100,7 +101,7 @@ export const requestClinicalPanel = (
     prefix: 'clinical-panel',
     requestType: RAYEN_CLINICAL_PANEL_REQUEST_TYPE,
     resultType: RAYEN_CLINICAL_PANEL_RESULT_TYPE,
-    payload: { encId, ...(options ? { historyFrom: options.historyFrom } : {}) },
+    payload: { encId, ...options },
     timeoutMs,
     signal,
     // Cancels the HHR wait; the extension may finish its read in the background.
@@ -131,6 +132,7 @@ export const requestClinicalPanel = (
           })
         : undefined,
       documentError: typeof data.documentError === 'string' ? data.documentError : undefined,
+      ...(data.documentsDeferred === true ? { documentsDeferred: true } : {}),
     }),
   });
 };

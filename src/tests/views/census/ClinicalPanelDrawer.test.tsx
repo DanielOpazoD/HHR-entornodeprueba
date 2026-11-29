@@ -215,7 +215,9 @@ describe('ClinicalPanelDrawer', () => {
     renderDrawer('H1C2');
 
     await waitFor(() => expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument());
-    expect(mocks.request).toHaveBeenCalledWith('141121', undefined, expect.any(AbortSignal));
+    expect(mocks.request).toHaveBeenCalledWith('141121', undefined, expect.any(AbortSignal), {
+      section: 'clinical',
+    });
     expect(screen.queryByText('Entrega médica: controlar laboratorio.')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Entregas (1)' }));

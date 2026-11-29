@@ -43,6 +43,69 @@ describe('clinical panel snapshot ownership', () => {
     mocks.timing.mockReset();
   });
 
+  it('shows the panel before asking for documents and reads them when the manager opens', async () => {
+    const list = deferred();
+    mocks.request
+      .mockResolvedValueOnce({ ...payload('panel'), documents: undefined, documentsDeferred: true })
+      .mockReturnValueOnce(list.promise);
+    const { result, rerender } = renderHook(
+      ({ open }) => useClinicalPanelSnapshot('episode-a', open),
+      { initialProps: { open: false } }
+    );
+
+    await waitFor(() => expect(result.current.state.phase).toBe('ready'));
+    expect(result.current.documentState.phase).toBe('deferred');
+    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(
+      'episode-a',
+      undefined,
+      expect.any(AbortSignal),
+      { section: 'clinical' }
+    );
+
+    rerender({ open: true });
+    expect(result.current.state.phase).toBe('ready');
+    expect(result.current.documentState.phase).toBe('loading');
+    expect(mocks.request).toHaveBeenLastCalledWith(
+      'episode-a',
+      undefined,
+      expect.any(AbortSignal),
+      { section: 'documents' }
+    );
+    await act(async () => list.resolve(payload('current-documents')));
+    expect(result.current.documentState).toMatchObject({
+      phase: 'ready',
+      documents: [{ id: 'current-documents' }],
+    });
+    rerender({ open: false });
+    rerender({ open: true });
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+  });
+
+  it('aborts a deferred listing when the user changes the episode', async () => {
+    const stale = deferred();
+    mocks.request
+      .mockResolvedValueOnce({ ...payload('panel'), documents: undefined, documentsDeferred: true })
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce(payload('new-episode'));
+    const { result, rerender } = renderHook(
+      ({ episode }) => useClinicalPanelSnapshot(episode, true),
+      {
+        initialProps: { episode: 'episode-a' },
+      }
+    );
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+    const signal = mocks.request.mock.calls[1][2] as AbortSignal;
+
+    rerender({ episode: 'episode-b' });
+    expect(signal.aborted).toBe(true);
+    await act(async () => stale.resolve(payload('old-episode')));
+
+    expect(result.current.documentState).toMatchObject({
+      phase: 'ready',
+      documents: [{ id: 'new-episode' }],
+    });
+  });
+
   it('discards a late read and clears documents when the session changes in the same episode', async () => {
     const stale = deferred();
     const next = deferred();

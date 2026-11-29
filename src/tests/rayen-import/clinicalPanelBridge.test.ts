@@ -50,6 +50,35 @@ describe('clinical panel request lifetime', () => {
     expect((await pending).error).toBeTruthy();
   });
 
+  it('forwards the requested section and keeps a deferred document list distinct from an empty one', async () => {
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const reply = (index: number, content: object) =>
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: {
+            type: RAYEN_CLINICAL_PANEL_RESULT_TYPE,
+            reqId: post.mock.calls[index][0].reqId,
+            ...content,
+          },
+        })
+      );
+    const clinical = requestClinicalPanel('episode-a', undefined, undefined, {
+      section: 'clinical',
+    });
+    expect(post.mock.calls[0][0]).toMatchObject({ encId: 'episode-a', section: 'clinical' });
+    reply(0, { events: [], documentsDeferred: true });
+    expect(await clinical).toMatchObject({ documents: undefined, documentsDeferred: true });
+
+    const documents = requestClinicalPanel('episode-a', undefined, undefined, {
+      section: 'documents',
+    });
+    expect(post.mock.calls[1][0]).toMatchObject({ encId: 'episode-a', section: 'documents' });
+    reply(1, { documents: [] });
+    expect(await documents).toMatchObject({ documents: [] });
+  });
+
   it('does not dispatch an already cancelled request', async () => {
     const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const controller = new AbortController();

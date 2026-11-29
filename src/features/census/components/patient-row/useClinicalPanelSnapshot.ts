@@ -19,13 +19,15 @@ export type PanelState =
   | { phase: 'ready'; panel: ClinicalPanel };
 
 export type DocumentState =
-  | { phase: 'loading' }
+  | { phase: 'loading' | 'deferred' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; documents: RayenPatientDocument[] };
 
 const documentStateFrom = (result: RayenClinicalPanelResult): DocumentState => {
   if (result.documentError) return { phase: 'error', message: result.documentError };
   if (result.documents) return { phase: 'ready', documents: result.documents };
+  if (result.documentsDeferred) return { phase: 'deferred' };
+  if (result.error) return { phase: 'error', message: result.error };
   return {
     phase: 'error',
     message: 'La extensión instalada es anterior al Gestor documental. Recárgala en Chrome.',
@@ -37,7 +39,7 @@ const panelStateFrom = (result: RayenClinicalPanelResult): PanelState =>
     ? { phase: 'error', message: result.error }
     : { phase: 'ready', panel: parseClinicalPanel(result.events, result.carePlan) };
 
-export const useClinicalPanelSnapshot = (clinicalEpisodeId: string) => {
+export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpen = false) => {
   const generation = useSessionEpoch();
   const [snapshot, setSnapshot] = useState<{
     generation: number;
@@ -60,7 +62,9 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string) => {
     const startedAt = dailyActionNow();
     const isSessionShown = sessionEpochGuard(generation);
     pending.current = request;
-    void requestClinicalPanel(clinicalEpisodeId, undefined, request.controller.signal)
+    void requestClinicalPanel(clinicalEpisodeId, undefined, request.controller.signal, {
+      section: 'clinical',
+    })
       .then(result => {
         if (pending.current !== request || request.controller.signal.aborted || !isSessionShown())
           return;
@@ -110,9 +114,36 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string) => {
 
   // Never expose the previous patient's text during the render before effect cleanup.
   const sameEpisode = snapshot.episode === clinicalEpisodeId && snapshot.generation === generation;
+  const shouldReadDocuments =
+    documentsOpen && sameEpisode && snapshot.documentState.phase === 'deferred';
+  useEffect(() => {
+    if (!shouldReadDocuments) return;
+    const controller = new AbortController();
+    const isSessionShown = sessionEpochGuard(generation);
+    const show = (documentState: DocumentState) => {
+      if (controller.signal.aborted || !isSessionShown()) return;
+      setSnapshot(previous =>
+        previous.generation === generation &&
+        previous.episode === clinicalEpisodeId &&
+        previous.documentState.phase === 'deferred'
+          ? { ...previous, documentState }
+          : previous
+      );
+    };
+    void requestClinicalPanel(clinicalEpisodeId, undefined, controller.signal, {
+      section: 'documents',
+    })
+      .then(result => show(documentStateFrom(result)))
+      .catch(() =>
+        show({ phase: 'error', message: 'No se pudo cargar el listado de documentos.' })
+      );
+    return () => controller.abort();
+  }, [shouldReadDocuments, clinicalEpisodeId, generation]);
+
   return {
     state: sameEpisode ? snapshot.state : { phase: 'loading' as const },
-    documentState: sameEpisode ? snapshot.documentState : { phase: 'loading' as const },
+    documentState:
+      sameEpisode && !shouldReadDocuments ? snapshot.documentState : { phase: 'loading' as const },
     reload,
   };
 };
