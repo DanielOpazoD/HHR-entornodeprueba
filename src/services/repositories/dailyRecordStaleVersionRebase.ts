@@ -265,7 +265,7 @@ export const attemptStaleVersionRebaseRetry = async <TResult>({
   date: string;
   hooks: StaleVersionRebaseRetryHooks<TResult>;
   readRemoteConfirmedRecord?: () => Promise<DailyRecord | null>;
-}): Promise<{ result: TResult | void } | null> => {
+}): Promise<{ result: TResult | void } | { confirmedRecord?: DailyRecord }> => {
   if (
     !hooks.retryRemoteWriteOnStaleVersion ||
     !hooks.canRebaseStaleVersionConflict ||
@@ -273,16 +273,15 @@ export const attemptStaleVersionRebaseRetry = async <TResult>({
     !(writeError instanceof Error) ||
     writeError.name !== 'ConcurrencyError'
   ) {
-    return null;
+    return {};
   }
 
   const freshRemoteRecord = await readRemoteConfirmedRecord();
-  if (
-    !isValidRemoteAuthorityRecord(freshRemoteRecord, date) ||
-    !hooks.canRebaseStaleVersionConflict(freshRemoteRecord, writeError)
-  ) {
-    return null;
+  if (!isValidRemoteAuthorityRecord(freshRemoteRecord, date)) return {};
+  if (!hooks.canRebaseStaleVersionConflict(freshRemoteRecord, writeError)) {
+    return { confirmedRecord: freshRemoteRecord };
   }
 
+  // A new send may change the server. Its recovery needs evidence after this attempt.
   return { result: await hooks.retryRemoteWriteOnStaleVersion(freshRemoteRecord) };
 };

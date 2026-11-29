@@ -12,6 +12,7 @@ import { hasSameValuesAtPaths } from '@/services/repositories/conflictResolution
 import { prepareFirestorePartialData } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
+import type { ResolveAlreadyAppliedRemoteRecord } from './dailyRecordRemotePersistenceState';
 
 interface ManualClinicalCribCreationIntent {
   bedId: string;
@@ -22,7 +23,7 @@ interface ManualClinicalCribCreationIntent {
 export interface GuardedDailyRecordPatchPolicy {
   remoteAuthorityPatch: DailyRecordPatch;
   buildLocalAdoptionPatch: (authoritativeRecord: DailyRecord) => DailyRecordPatch;
-  resolveAlreadyAppliedRemoteRecord?: (error: unknown) => Promise<DailyRecord | null>;
+  resolveAlreadyAppliedRemoteRecord?: ResolveAlreadyAppliedRemoteRecord;
   requireConfirmedRecord: boolean;
   requireAtomicCas: boolean;
   remoteAuthorityFirst: boolean;
@@ -262,11 +263,14 @@ export const buildGuardedDailyRecordPatchPolicy = ({
     options.intentionalBedClear || manualClinicalCribCreation || options.specialtyIntent
   );
   const resolveAlreadyAppliedRemoteRecord = guardedCommand
-    ? async (error: unknown): Promise<DailyRecord | null> => {
+    ? async (
+        error: unknown,
+        confirmedConflictRecord?: DailyRecord
+      ): Promise<DailyRecord | null> => {
         const isAmbiguousRemoteOutcome = classifySyncError(error).category === 'network';
         if (!(error instanceof ConcurrencyError) && !isAmbiguousRemoteOutcome) return null;
 
-        const remoteRecord = await readRemoteRecord();
+        const remoteRecord = confirmedConflictRecord ?? (await readRemoteRecord());
         if (options.specialtyIntent) {
           return isSpecialtyDecisionAlreadyApplied(
             options.specialtyIntent,
