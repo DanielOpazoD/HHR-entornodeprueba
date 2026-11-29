@@ -1,8 +1,8 @@
 import { recordCudyrOperation } from '@/features/cudyr/report/cudyrOperationTelemetry';
 import { readCudyrReadView, saveCudyrReadView } from '@/features/cudyr/report/cudyrReadView';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
-import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
+import { cudyrApplicationClosesAt } from '@/domain/cudyr/cudyrPending';
 import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
 import { cudyrReportCache, cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
 import { authoringSessionScope } from '@/services/session/authoringSession';
@@ -192,32 +192,42 @@ export const useCudyrReport = (
     void load(initialDate.slice(0, 7) + '-01', initialDate, true);
     return () => active.current?.abort();
   }, [initialDate, load, revisionDate, revisionVersion, loader, scope]);
-  // A report already closed when it was generated cannot cross another deadline.
-  const watchDeadline = useMemo(() => {
-    if (!refreshWindow || !data) return false;
-    const asOf = new Date(data.generatedAt);
-    if (!Number.isFinite(asOf.getTime())) return false;
-    return data.coverage.some(day => resolveCudyrPendingStatus(day.date, asOf).phase !== 'overdue');
-  }, [refreshWindow, data]);
-  // Crossing the application deadline requires a real read, not a newer label on old data.
+  // A deadline changes what the server can verify, so refresh the report once at each closure.
+  const generatedAt = data?.generatedAt;
+  const from = data?.from;
+  const to = data?.to;
+  const coverage = data?.coverage;
   useEffect(() => {
-    if (!watchDeadline) return;
-    const attempted = new Set<string>();
-    const timer = window.setInterval(() => {
-      const current = visibleData.current;
-      if (!current) return;
-      const newlyClosed = current.coverage.filter(
-        day =>
-          resolveCudyrPendingStatus(day.date, new Date(current.generatedAt)).phase !== 'overdue' &&
-          resolveCudyrPendingStatus(day.date).phase === 'overdue' &&
-          !attempted.has(day.date)
-      );
-      if (newlyClosed.length) {
-        newlyClosed.forEach(day => attempted.add(day.date));
-        void load(current.from, current.to);
+    if (!refreshWindow || !coverage || !generatedAt || !from || !to) return;
+    const generated = Date.parse(generatedAt);
+    let deadlines = coverage
+      .map(day => cudyrApplicationClosesAt(day.date))
+      .filter(deadline => deadline > generated)
+      .sort((a, b) => a - b);
+    if (!deadlines.length) return;
+
+    let timer: number | undefined;
+    const checkDeadline = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (deadlines[0] !== undefined && deadlines[0] <= now) {
+        deadlines = deadlines.filter(deadline => deadline > now);
+        void load(from, to);
       }
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [watchDeadline, load]);
+      const next = deadlines[0];
+      if (next !== undefined) {
+        timer = window.setTimeout(checkDeadline, Math.min(next - now, 2_147_483_647));
+      }
+    };
+    checkDeadline();
+    document.addEventListener('visibilitychange', checkDeadline);
+    window.addEventListener('focus', checkDeadline);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', checkDeadline);
+      window.removeEventListener('focus', checkDeadline);
+    };
+  }, [refreshWindow, coverage, generatedAt, from, to, load]);
   return { data, busy, error, load };
 };
