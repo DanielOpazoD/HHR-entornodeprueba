@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildCiRuntimeObservedProfile } from './ciRuntimeTelemetrySupport.mjs';
 import { getGitReportState } from './gitReportState.mjs';
-import { buildUnitShardBalanceReport } from './unitShardBalanceSupport.mjs';
+import { resolveCurrentUnitShardBalance } from './unitShardBalanceSupport.mjs';
 import {
   patternExcludesFile,
   resolveUnitSuiteExcludePatterns,
@@ -151,7 +151,7 @@ const readE2eOperationalSignal = root => {
 
 const readUnitShardBalanceSignal = root => {
   try {
-    const report = buildUnitShardBalanceReport(root);
+    const report = resolveCurrentUnitShardBalance(root, { excludeCriticalCoverage: true }).report;
     return {
       totalFiles: report.summary.totalFiles,
       shardCount: report.summary.shardCount,

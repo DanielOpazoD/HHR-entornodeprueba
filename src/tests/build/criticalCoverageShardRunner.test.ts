@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import { buildRequiredCiSuites } from '../../../scripts/testExecutionManifestSupport.mjs';
+import { discoverUnitTestFiles } from '../../../scripts/unitShardBalanceSupport.mjs';
 import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
 
 const runner = path.resolve('scripts/run-critical-coverage.mjs');
@@ -64,6 +66,9 @@ it('merges both shard reports without running tests again and propagates failure
     '-c',
     'vitest.critical-coverage.config.ts',
     '--merge-reports=reports/critical-coverage-blobs',
+    '--reporter=default',
+    '--reporter=json',
+    '--outputFile=reports/execution/critical-coverage.raw.json',
   ]);
   expect(run(root, ['--merge-shards'], 8).status).toBe(8);
 });
@@ -82,7 +87,9 @@ it('waits for all same-run shards before enforcing the original coverage gate', 
   ]);
   expect(
     jobs['critical-coverage-report'].steps.some(
-      step => step.run === 'node scripts/run-critical-coverage.mjs --merge-shards'
+      step =>
+        step.run?.includes('--capture vitest --suite critical-coverage') &&
+        step.run?.includes('-- npm run test:coverage:critical -- --merge-shards')
     )
   ).toBe(true);
   const downloads = jobs['critical-coverage-report'].steps.filter(step =>
@@ -105,4 +112,15 @@ it('waits for all same-run shards before enforcing the original coverage gate', 
         'node scripts/report-critical-coverage.mjs && node scripts/check-critical-coverage.mjs'
     )
   ).toBe(true);
+});
+
+it('requires evidence for the original unit inventory once across coverage and unit shards', () => {
+  const root = process.cwd();
+  const suites = buildRequiredCiSuites(root);
+  const coverage = suites.find(suite => suite.suiteId === 'critical-coverage');
+  expect(coverage?.job).toBe('critical-coverage-report');
+  expect(coverage?.files.length).toBeGreaterThan(0);
+  const units = suites.filter(suite => suite.suiteId.startsWith('unit-'));
+  const files = [coverage, ...units].flatMap(suite => suite?.files ?? []);
+  expect(files.sort()).toEqual(discoverUnitTestFiles(root).sort());
 });

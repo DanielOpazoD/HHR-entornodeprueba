@@ -3,12 +3,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  buildUnitShardBalanceReport,
+  resolveCurrentUnitShardBalance,
   formatUnitShardRuntimeProfileMarkdown,
 } from './unitShardBalanceSupport.mjs';
 
 const root = process.cwd();
-const report = buildUnitShardBalanceReport(root, {
+const { report } = resolveCurrentUnitShardBalance(root, {
+  excludeCriticalCoverage: true,
   useLocalMeasurements: process.argv.includes('--measured'),
 });
 const reportDir = path.join(root, 'reports');
