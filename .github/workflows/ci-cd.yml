@@ -782,7 +782,7 @@ jobs:
     name: build-budget
     runs-on: ubuntu-24.04
     # Runs immediately after ci-scope alongside the other release gates; every
-    # downstream consumer (smoke lanes, Lighthouse, post-merge) reuses this dist.
+    # downstream consumer (smoke lanes, post-merge) reuses this dist.
     needs: [ci-scope]
     if: needs.ci-scope.outputs.scope == 'full'
 
@@ -1186,37 +1186,6 @@ jobs:
             test-results/census-interactions/**
           retention-days: 30
           if-no-files-found: warn
-
-  lighthouse-ci:
-    # Performance instrumentation. Warn-only — assertions in lighthouserc.json
-    # use "warn" severity so this job surfaces trends in the PR/run summary
-    # without blocking releases. Promote individual assertions to "error"
-    # only once the team has agreed on a budget that the current bundle
-    # actually meets.
-    name: lighthouse-ci
-    runs-on: ubuntu-latest
-    needs: [build]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-
-      # Measure the exact bundle already validated by build-budget in this run.
-      - name: Download validated production build
-        uses: actions/download-artifact@v7
-        with:
-          name: dist
-          path: dist
-
-      - name: Run Lighthouse CI
-        uses: treosh/lighthouse-ci-action@v12
-        with:
-          configPath: ./lighthouserc.json
-          uploadArtifacts: true
-          temporaryPublicStorage: true
 
   ci-runtime-telemetry:
     name: ci-runtime-telemetry

@@ -40,6 +40,7 @@ playwright-report/
 test-results/
 # Machine reports are generated per run and uploaded as CI artifacts; none is tracked.
 reports/
+.lighthouseci/
 lint_output.txt
 test-results.json
 firestore-debug.log

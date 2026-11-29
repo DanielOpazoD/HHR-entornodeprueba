@@ -63,7 +63,6 @@ const artifactsFor = (
 const greenJobs = (overrides: Record<string, string> = {}) => {
   const jobs = [
     ...REQUIRED_PR_JOBS.map(name => ({ name, conclusion: 'success' })),
-    { name: 'lighthouse-ci', conclusion: 'success' },
     { name: 'postmerge-evidence', conclusion: 'skipped' },
   ].map(job => ({ ...job, conclusion: overrides[job.name] ?? job.conclusion }));
   return { total_count: jobs.length, jobs };
@@ -180,7 +179,7 @@ describe('main reuses the evidence of the pull request run that tested its tree'
       'docs-only run that skipped the gates',
       { jobs: { 100: greenJobs({ 'unit-risk': 'skipped' }) } },
     ],
-    ['failed job', { jobs: { 100: greenJobs({ 'lighthouse-ci': 'failure' }) } }],
+    ['failed job', { jobs: { 100: greenJobs({ 'e2e-critical lane 1': 'failure' }) } }],
     [
       'truncated job list',
       { jobs: { 100: { ...greenJobs(), total_count: REQUIRED_PR_JOBS.length + 5 } } },
