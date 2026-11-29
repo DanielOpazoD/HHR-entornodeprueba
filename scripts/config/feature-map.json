@@ -526,7 +526,7 @@
         "src/tests/rayen-import/RayenDayBootstrapButton.test.tsx",
         "src/tests/rayen-import/RayenImportButton.bootstrap.test.tsx",
         "src/tests/views/census/censusEloisaBootstrap.integration.test.tsx",
-        "e2e/eloisa-day-bootstrap-critical.spec.ts › waits for a confirmed empty day and keeps the previous census available",
+        "e2e/eloisa-day-bootstrap-critical.spec.ts › blocks creation on retry and keeps the previous census available offline",
         "e2e/eloisa-day-bootstrap-critical.spec.ts › does not let extension readiness bypass the remote census check"
       ],
       "rules": ["CEN-01", "CEN-02", "SRC-01", "SAVE-01"]
