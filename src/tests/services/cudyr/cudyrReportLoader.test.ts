@@ -20,7 +20,10 @@ const ports = () => ({
   readAudit: vi.fn(async () => ({ entries: [], nextCursor: null })),
   readPending: vi.fn(async () => []),
 });
-vi.mock('@/services/storage/firestore', () => ({ getRecordFromFirestoreDetailed: vi.fn() }));
+vi.mock('@/services/storage/firestore', () => ({
+  getRecordFromFirestoreDetailed: vi.fn(),
+  getRecordsRangeFromFirestore: vi.fn(),
+}));
 vi.mock('@/services/cudyr/cudyrHistoryService', () => ({
   readCudyrHistory: vi.fn(),
   readCudyrCaptures: vi.fn(),
@@ -138,9 +141,38 @@ describe('persisted-only report loader', () => {
     expect(result.rows[0].hospitalAdmissionSource).toContain('Flujo del Paciente');
     expect(result.rows[0].bedHistory).toHaveLength(3);
   });
+  it('uses one confirmed range for 31 days and keeps the point-read results', async () => {
+    const from = '2026-10-01';
+    const to = '2026-10-31';
+    const missingDate = '2026-10-07';
+    const p = {
+      ...ports(),
+      readRecord: vi.fn(async (date: string) =>
+        date === missingDate
+          ? { status: 'missing' as const, record: null }
+          : { status: 'resolved' as const, record: reportRecord(date) }
+      ),
+    };
+    const perDay = await loadCudyrReport(from, to, undefined, p);
+    expect(p.readRecord).toHaveBeenCalledTimes(31);
+    p.readRecord.mockClear();
+
+    const records = cudyrReportDates(from, to)
+      .filter(date => date !== missingDate)
+      .map(date => reportRecord(date));
+    const readRecordRange = vi.fn().mockResolvedValue(records);
+    const byRange = await loadCudyrReport(from, to, undefined, { ...p, readRecordRange });
+    expect(readRecordRange).toHaveBeenCalledExactlyOnceWith(from, to);
+    expect(p.readRecord).not.toHaveBeenCalled();
+    expect(byRange.coverage).toEqual(perDay.coverage);
+    expect(byRange.rows).toEqual(perDay.rows);
+    expect(byRange.coverage.find(day => day.date === missingDate)?.state).toBe('sin_censo');
+  });
+
   it('separates absent censuses, failed days and archive read failures without manufacturing patient-days', async () => {
     const p: typeof cudyrReportLoaderPorts = {
       ...ports(),
+      readRecordRange: vi.fn().mockRejectedValue(new Error('synthetic range read failure')),
       readRecord: vi
         .fn()
         .mockResolvedValueOnce({ status: 'missing', record: null })
