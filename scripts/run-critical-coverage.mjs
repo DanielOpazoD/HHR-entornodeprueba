@@ -35,7 +35,14 @@ if (requested.length > 0) {
       );
       process.exit(1);
     }
-    args = ['-c', 'vitest.critical-coverage.config.ts', `--merge-reports=${blobDirectory}`];
+    args = [
+      '-c',
+      'vitest.critical-coverage.config.ts',
+      `--merge-reports=${blobDirectory}`,
+      '--reporter=default',
+      '--reporter=json',
+      '--outputFile=reports/execution/critical-coverage.raw.json',
+    ];
   } else {
     console.error('[critical-coverage] Expected --shard=1/2, --shard=2/2, or --merge-shards.');
     process.exit(1);

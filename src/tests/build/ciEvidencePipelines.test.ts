@@ -41,10 +41,12 @@ export const EVIDENCE_PIPELINES: Record<string, Matcher[]> = {
   'critical-coverage-report': [
     download('critical-coverage-shard-1'),
     download('critical-coverage-shard-2'),
-    run('node scripts/run-critical-coverage.mjs --merge-shards'),
+    run('--capture vitest --suite critical-coverage'),
+    run('npm run test:coverage:critical -- --merge-shards'),
     run('node scripts/report-critical-coverage.mjs'),
     run('node scripts/check-critical-coverage.mjs'),
     upload('critical-coverage'),
+    upload('test-execution-evidence-critical-coverage'),
   ],
   'clinical-sync-release-gate': [
     run('npm run test:clinical-sync-simulator'),

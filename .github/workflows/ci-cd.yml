@@ -312,7 +312,12 @@ jobs:
           path: reports/critical-coverage-blobs
 
       - name: Merge coverage without rerunning tests
-        run: node scripts/run-critical-coverage.mjs --merge-shards
+        run: >-
+          node scripts/report-test-execution-manifest.mjs
+          --capture vitest --suite critical-coverage
+          --report reports/execution/critical-coverage.raw.json
+          --output reports/execution/critical-coverage.evidence.json
+          -- npm run test:coverage:critical -- --merge-shards
 
       - name: Generate and enforce critical coverage artifact
         run: node scripts/report-critical-coverage.mjs && node scripts/check-critical-coverage.mjs
@@ -323,6 +328,16 @@ jobs:
         with:
           name: critical-coverage
           path: reports/critical-coverage.*
+          retention-days: 30
+
+      - name: Upload critical coverage execution evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-execution-evidence-critical-coverage
+          path: reports/execution/critical-coverage.evidence.json
+          overwrite: true
+          if-no-files-found: error
           retention-days: 30
 
   quality-static-base:
@@ -455,6 +470,7 @@ jobs:
           --report reports/execution/unit-${{ matrix.shard }}.raw.json
           --output reports/execution/unit-${{ matrix.shard }}.evidence.json
           -- npm run test:ci:unit:shard -- ${{ matrix.shard }}/4
+          --exclude-critical-coverage
           --reporter=default --reporter=json
           --outputFile=reports/execution/unit-${{ matrix.shard }}.raw.json
         env:
@@ -512,7 +528,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Prove critical risk packs are included in the unit suite
+      - name: Prove critical risk packs are included in the unit inventory
         run: npm run check:ci-risk-pack-membership
 
       - name: Enforce test runtime governance contract
@@ -523,7 +539,7 @@ jobs:
 
       - name: Enforce test run contract
         run: |
-          echo "Unit/integration test suite completed through unit-risk-shards (without emulator-only suites)."
+          echo "Unit/integration tests ran in unit-risk-shards or critical-coverage-shards."
           echo "Critical risk packs remain covered by check:ci-risk-pack-membership."
           echo "Firestore rules + emulator sync/UI suites are enforced in dedicated firestore-rules job."
 

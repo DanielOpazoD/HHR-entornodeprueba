@@ -8,7 +8,7 @@ import {
   formatCiRuntimeObservedProfileMarkdown,
 } from './ciRuntimeTelemetrySupport.mjs';
 import { getGitReportState } from './gitReportState.mjs';
-import { buildUnitShardBalanceReport } from './unitShardBalanceSupport.mjs';
+import { resolveCurrentUnitShardBalance } from './unitShardBalanceSupport.mjs';
 
 const DEFAULT_INPUT_PATH = 'reports/ci-runtime-observed-input.json';
 const OUTPUT_JSON_PATH = 'reports/ci-runtime-observed-profile.json';
@@ -57,7 +57,9 @@ try {
   const input = readJsonIfExists(inputPath);
   const jobs = readObservedJobsInput(input);
   const inputSource = readObservedInputSource(input);
-  const estimatedProfile = buildUnitShardBalanceReport(root);
+  const estimatedProfile = resolveCurrentUnitShardBalance(root, {
+    excludeCriticalCoverage: true,
+  }).report;
   const profile = {
     ...buildCiRuntimeObservedProfile({
       jobs,

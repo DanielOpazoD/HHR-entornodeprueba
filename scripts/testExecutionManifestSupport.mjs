@@ -10,7 +10,7 @@ import {
   PREVIEW_SMOKE_SCRIPT,
   readPreviewSmokeSpecs,
 } from './previewSmokeLaneSupport.mjs';
-import { buildUnitShardBalanceReport } from './unitShardBalanceSupport.mjs';
+import { resolveCurrentUnitShardBalance } from './unitShardBalanceSupport.mjs';
 
 const git = (root, args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -326,8 +326,21 @@ export const collectE2eOwnershipIssues = (files, ownership, root) => {
 
 export const buildRequiredCiSuites = root => {
   const scripts = readJson(root, 'package.json').scripts;
-  const shards = buildUnitShardBalanceReport(root).shards;
+  const {
+    report: { shards },
+    coverageFiles,
+  } = resolveCurrentUnitShardBalance(root, {
+    excludeCriticalCoverage: true,
+  });
   return [
+    {
+      suiteId: 'critical-coverage',
+      job: 'critical-coverage-report',
+      kind: 'vitest',
+      script: 'test:coverage:critical',
+      args: ['--', '--merge-shards'],
+      files: coverageFiles,
+    },
     ...shards.map(shard => ({
       suiteId: `unit-${shard.index}`,
       job: 'unit-risk-shards',
@@ -337,6 +350,7 @@ export const buildRequiredCiSuites = root => {
       args: [
         '--',
         `${shard.index}/${shards.length}`,
+        '--exclude-critical-coverage',
         '--reporter=default',
         '--reporter=json',
         `--outputFile=reports/execution/unit-${shard.index}.raw.json`,

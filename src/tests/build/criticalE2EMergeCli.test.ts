@@ -80,7 +80,7 @@ const fixture = (attempts: Record<string, number> = { '1': 1, '2': 1, '3': 1 }) 
       identity,
       sourceUnchanged: true,
       ci: { runId: '123', runAttempt: String(attempts[lane]), job: suite.job },
-      command: ['npm', 'run', suite.script, ...('args' in suite ? suite.args : [])],
+      command: ['npm', 'run', suite.script, ...(suite.args ?? [])],
       exitCode: 0,
       report,
     });

@@ -364,6 +364,10 @@ Para evaluar un workflow, usar su artifact `ci-runtime-telemetry`, generado al t
 los jobs; sin procedencia verificable no atribuir la medición al run actual.
 
 El artifact `reports/test-runtime-governance.md` muestra budgets, PR vs nightly y señales de fixtures duplicadas para reducir tiempo con datos sin perder cobertura clínica crítica.
+En CI cada archivo unitario se acredita una vez. Los archivos seleccionados para cobertura crítica
+se verifican con el informe combinado de las dos corridas de cobertura. Los cuatro shards unitarios
+ejecutan el resto y el manifiesto exige ambos inventarios en la misma corrida.
+
 El balance de los 4 `unit-risk-shards` vive en `scripts/config/unit-shard-balance.json`; `npm run report:unit-shard-runtime-profile` lo muestra en `reports/unit-shard-runtime-profile.md`, que no se versiona. El grupo de calidad `tests` lo valida dentro de `check:test-runtime-governance`, sin una segunda evaluación independiente. Para comprobar solo el balance sigue disponible `npm run check:unit-shard-balance`.
 Si un shard se vuelve dominante, correr `npm run profile:unit-shard-runtime`, revisar los archivos lentos del reporte y ajustar `perFileOverheadMs`, `durationHints`, `affinityGroups` o `lockedAssignments`; no mover tests clínicos PR-critical a nightly para maquillar runtime.
 El runtime observado de GitHub Actions se evidencia en el artefacto `ci-runtime-observed-profile` de cada corrida y se valida con `npm run check:ci-runtime-telemetry`. En PR lo captura `ci-runtime-telemetry`, con permisos mínimos `actions: read`/`contents: read`, después de los gates principales. El collector `npm run collect:ci-runtime-observed-input` usa `GITHUB_RUN_ID`, `GITHUB_REPOSITORY` y `GITHUB_TOKEN` para escribir `reports/ci-runtime-observed-input.json`; luego el reporte compara esos tiempos reales contra la estimación de `scripts/config/unit-shard-balance.json`. El job corre después de `unit-risk`, así que un shard que la API aún muestra en cola o en ejecución es un dato atrasado de GitHub: el collector relee hasta 2,5 minutos antes de entregar la última lectura al contrato.

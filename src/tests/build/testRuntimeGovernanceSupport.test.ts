@@ -75,6 +75,10 @@ describe('test runtime governance support', () => {
     for (let index = 1; index <= 4; index += 1) {
       fs.writeFileSync(path.join(root, `src/tests/synthetic${index}.test.ts`), 'export {};');
     }
+    fs.writeFileSync(
+      path.join(root, 'scripts/config/critical-coverage-thresholds.json'),
+      JSON.stringify({ zones: {} })
+    );
     const balancePath = path.join(root, 'scripts/config/unit-shard-balance.json');
     const balance = JSON.parse(fs.readFileSync(balancePath, 'utf8'));
     Object.assign(balance, {

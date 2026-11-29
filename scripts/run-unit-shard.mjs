@@ -8,17 +8,20 @@ import {
 
 const root = process.cwd();
 const rawArgs = process.argv.slice(2);
+const excludeCriticalCoverage = rawArgs.includes('--exclude-critical-coverage');
 
 let requestedShard;
 let passthroughArgs;
 try {
-  ({ requestedShard, passthroughArgs } = parseUnitShardRunArguments(rawArgs));
+  ({ requestedShard, passthroughArgs } = parseUnitShardRunArguments(
+    rawArgs.filter(arg => arg !== '--exclude-critical-coverage')
+  ));
 } catch (error) {
   console.error(`[unit-shard] ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 }
 
-const { report, issues } = resolveCurrentUnitShardBalance(root);
+const { report, issues } = resolveCurrentUnitShardBalance(root, { excludeCriticalCoverage });
 if (issues.length > 0) {
   console.error('[unit-shard] Balance contract failed:');
   for (const issue of issues) {
