@@ -4,10 +4,7 @@ import { useVersionCheck } from '@/app-shell/bootstrap/useVersionCheck';
 import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { useStorageMigration } from '@/hooks/useStorageMigration';
-import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
-import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import { hasRecentAuthenticatedSessionHint } from '@/services/auth/authStorageHints';
-import { createScopedLogger } from '@/services/utils/loggerScope';
 import { useAuth, type AuthContextType } from '@/context/AuthContext';
 
 export type AppBootstrapState =
@@ -36,13 +33,6 @@ interface BuildAppBootstrapStateParams {
   hasRecentAuthenticatedSessionHint?: boolean;
 }
 
-const isIgnorableWorkerShutdownImportError = (error: unknown): boolean => {
-  const message = String(error);
-  return message.includes('[vitest-worker]: Closing rpc while "fetch" was pending');
-};
-
-const appLogger = createScopedLogger('App');
-
 const resolveAppLoadingPhase = (auth: AuthContextType): 'bootstrapping' | 'rehydrating' => {
   if (
     auth.sessionState.status === 'authenticating' ||
@@ -67,70 +57,6 @@ const shouldKeepSameTabRefreshRehydrating = ({
   auth.sessionState.status === 'unauthenticated' &&
   Boolean(hasRecentAuthenticatedSessionHint) &&
   auth.authRuntime.bootstrapPending;
-
-const resolveSyncedFirestoreState = (
-  remoteSyncState: AuthContextType['remoteSyncState'],
-  isFirestoreReady: boolean
-): AuthContextType['remoteSyncState'] => {
-  if (remoteSyncState.mode !== 'enabled') {
-    return remoteSyncState;
-  }
-
-  if (isFirestoreReady) {
-    return {
-      mode: 'enabled',
-      reason: 'ready',
-    };
-  }
-
-  return {
-    mode: 'bootstrapping',
-    reason: 'auth_connecting',
-  };
-};
-
-const useSyncFirestoreStatus = (remoteSyncState: AuthContextType['remoteSyncState']) => {
-  React.useEffect(() => {
-    let active = true;
-    const syncState = () => {
-      if (!active) {
-        return true;
-      }
-
-      try {
-        const nextState = resolveSyncedFirestoreState(
-          remoteSyncState,
-          defaultFirebaseConfigRuntimeAdapter.getOptionalDb() !== null
-        );
-        setFirestoreSyncState(nextState);
-        return nextState.mode === 'enabled';
-      } catch (error) {
-        if (isIgnorableWorkerShutdownImportError(error)) {
-          return true;
-        }
-        appLogger.error('Failed to sync Firestore status', error);
-        return true;
-      }
-    };
-
-    // Only wait for Firestore initialization when remote sync is actually enabled.
-    if (syncState() || remoteSyncState.mode !== 'enabled') return;
-
-    void defaultFirebaseConfigRuntimeAdapter.readyFirestore.then(
-      () => {
-        syncState();
-      },
-      () => {
-        // firebaseConfig already logs the error. The repositories can use their local copies.
-        if (active) setFirestoreSyncState({ mode: 'local_only', reason: 'runtime_unavailable' });
-      }
-    );
-
-    return () => {
-      active = false;
-    };
-  }, [remoteSyncState]);
-};
 
 export const buildAppBootstrapState = ({
   auth,
@@ -175,7 +101,6 @@ export const useAppBootstrapState = (openingDay: string): AppBootstrapState => {
   useStorageMigration({ enabled: !auth.isLoading && auth.isAuthenticated });
   useVersionCheck();
   useStalenessGuard();
-  useSyncFirestoreStatus(auth.remoteSyncState);
 
   const dateNav = useDateNavigation(openingDay);
 

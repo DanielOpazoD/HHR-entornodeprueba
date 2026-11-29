@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import type { AuthUser } from '@/types/authRoleTypes';
+import { AuthProvider } from '@/context/AuthProvider';
+import {
+  getFirestoreSyncState,
+  setFirestoreEnabled,
+} from '@/services/repositories/repositoryConfig';
 
 const {
   mockUseAuth,
@@ -28,8 +33,14 @@ const {
   };
 });
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => mockUseAuth(),
+vi.unmock('@/context/AuthContext');
+vi.unmock('@/context/AuthProvider');
+vi.mock('@/hooks/useAuthClaimRefreshScheduler', () => ({ useAuthClaimRefreshScheduler: vi.fn() }));
+vi.mock('@/hooks/useAuthState', () => ({
+  useAuthState: () => {
+    const auth: AuthContextType = mockUseAuth();
+    return { ...auth, authLoading: auth.isLoading, handleLogout: auth.signOut };
+  },
 }));
 
 vi.mock('@/hooks/useDateNavigation', () => ({
@@ -44,9 +55,16 @@ vi.mock('@/hooks/useStorageMigration', () => ({
   useStorageMigration: (...args: unknown[]) => mockUseStorageMigration(...args),
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  setFirestoreSyncState: (...args: unknown[]) => mockSetFirestoreSyncState(...args),
-}));
+vi.mock('@/services/repositories/repositoryConfig', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/services/repositories/repositoryConfig')>();
+  return {
+    ...actual,
+    setFirestoreSyncState: (state: Parameters<typeof actual.setFirestoreSyncState>[0]) => {
+      mockSetFirestoreSyncState(state);
+      actual.setFirestoreSyncState(state);
+    },
+  };
+});
 
 vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
   defaultFirebaseConfigRuntimeAdapter: mockRuntimeAdapter,
@@ -79,8 +97,20 @@ const createAuthState = (overrides: Partial<AuthContextType> = {}): AuthContextT
             reason: 'auth_unavailable',
           });
 
+  const currentUser: AuthUser | null =
+    overrides.currentUser ??
+    (overrides.isAuthenticated
+      ? {
+          uid: 'synthetic-user',
+          email: 'synthetic@example.invalid',
+          displayName: 'Synthetic user',
+          role: 'admin',
+        }
+      : null);
   return {
-    sessionState: { status: 'unauthenticated', user: null },
+    sessionState: currentUser
+      ? { status: 'authorized', user: currentUser }
+      : { status: 'unauthenticated', user: null },
     authRuntime: {
       sessionStatus: 'unauthenticated',
       authLoading: false,
@@ -93,8 +123,8 @@ const createAuthState = (overrides: Partial<AuthContextType> = {}): AuthContextT
       runtimeState: 'ok',
       issues: [],
     },
-    currentUser: null,
-    authorizedUser: null,
+    currentUser,
+    authorizedUser: currentUser,
     role: 'viewer',
     isLoading: false,
     isAuthenticated: false,
@@ -126,9 +156,13 @@ const createDateNavigation = (
   ...overrides,
 });
 
+const renderAppBootstrap = () =>
+  renderHook(() => useAppBootstrapState('2026-03-27'), { wrapper: AuthProvider });
+
 describe('useAppBootstrapState', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setFirestoreEnabled(true);
     window.sessionStorage.clear();
     window.localStorage.clear();
     mockGetOptionalDb.mockReturnValue(null);
@@ -146,7 +180,7 @@ describe('useAppBootstrapState', () => {
       })
     );
 
-    const { result } = renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
     expect(result.current.status).toBe('loading');
     expect(result.current.phase).toBe('rehydrating');
@@ -171,7 +205,7 @@ describe('useAppBootstrapState', () => {
       })
     );
 
-    const { result } = renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
     expect(result.current.status).toBe('unauthenticated');
     await waitFor(() =>
@@ -204,7 +238,7 @@ describe('useAppBootstrapState', () => {
       })
     );
 
-    const { result } = renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
     expect(result.current.status).toBe('loading');
     expect(result.current.phase).toBe('rehydrating');
@@ -213,7 +247,7 @@ describe('useAppBootstrapState', () => {
   it('opens the normal sign-in gate for an old medical signature link', () => {
     window.history.replaceState(null, '', '/?mode=signature&date=27-03-2026&token=synthetic');
     try {
-      const { result } = renderHook(() => useAppBootstrapState('2026-03-27'));
+      const { result } = renderAppBootstrap();
 
       expect(result.current.status).toBe('unauthenticated');
       expect(result.current.phase).toBe('local_only');
@@ -223,7 +257,7 @@ describe('useAppBootstrapState', () => {
   });
 
   it('returns unauthenticated when there is no active session', () => {
-    const { result } = renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
     expect(result.current.status).toBe('unauthenticated');
     expect(result.current.phase).toBe('local_only');
@@ -258,7 +292,7 @@ describe('useAppBootstrapState', () => {
     );
     mockGetOptionalDb.mockReturnValue({ name: 'db' } as never);
 
-    const { result } = renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
     expect(result.current.status).toBe('authenticated');
     expect(result.current.phase).toBe('authenticated');
@@ -294,7 +328,7 @@ describe('useAppBootstrapState', () => {
       })
     );
 
-    renderHook(() => useAppBootstrapState('2026-03-27'));
+    renderAppBootstrap();
 
     expect(mockSetFirestoreSyncState).toHaveBeenCalledWith({
       mode: 'bootstrapping',
@@ -327,16 +361,16 @@ describe('useAppBootstrapState', () => {
       })
     );
 
-    renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
-    expect(mockSetFirestoreSyncState).toHaveBeenCalledWith({
-      mode: 'bootstrapping',
-      reason: 'auth_connecting',
-    });
+    expect(result.current.auth.remoteSyncStatus).toBe('bootstrapping');
 
     await act(async () => rejectFirestore(new Error('Synthetic runtime failure')));
 
-    expect(mockSetFirestoreSyncState).toHaveBeenLastCalledWith({
+    expect(result.current.status).toBe('authenticated');
+    expect(result.current.auth.remoteSyncStatus).toBe('local_only');
+    expect(result.current.auth.remoteSyncState).toBe(getFirestoreSyncState());
+    expect(getFirestoreSyncState()).toEqual({
       mode: 'local_only',
       reason: 'runtime_unavailable',
     });
@@ -368,8 +402,9 @@ describe('useAppBootstrapState', () => {
       })
     );
 
-    renderHook(() => useAppBootstrapState('2026-03-27'));
+    const { result } = renderAppBootstrap();
 
+    expect(result.current.auth.remoteSyncStatus).toBe('bootstrapping');
     expect(setIntervalSpy).not.toHaveBeenCalled();
     expect(mockSetFirestoreSyncState).toHaveBeenCalledWith({
       mode: 'bootstrapping',
@@ -385,6 +420,7 @@ describe('useAppBootstrapState', () => {
         reason: 'ready',
       })
     );
+    expect(result.current.auth.remoteSyncStatus).toBe('ready');
     setIntervalSpy.mockRestore();
   });
 
@@ -399,7 +435,7 @@ describe('useAppBootstrapState', () => {
       mockUseAuth.mockReturnValue(
         createAuthState({ isAuthenticated: true, remoteSyncStatus: 'ready' })
       );
-      const { rerender } = renderHook(() => useAppBootstrapState('2026-03-27'));
+      const { rerender, result } = renderAppBootstrap();
       expect(mockSetFirestoreSyncState).toHaveBeenLastCalledWith({
         mode: 'bootstrapping',
         reason: 'auth_connecting',
@@ -412,13 +448,15 @@ describe('useAppBootstrapState', () => {
       await act(async () => finishFirestore());
 
       expect(mockSetFirestoreSyncState).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('unauthenticated');
+      expect(result.current.auth.remoteSyncStatus).toBe('local_only');
     }
   );
 
   it('does not poll Firestore while unauthenticated in local_only mode', () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
 
-    renderHook(() => useAppBootstrapState('2026-03-27'));
+    renderAppBootstrap();
 
     expect(setIntervalSpy).not.toHaveBeenCalled();
     setIntervalSpy.mockRestore();

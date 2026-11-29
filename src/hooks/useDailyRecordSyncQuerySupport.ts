@@ -110,6 +110,7 @@ export const useRemoteDailyRecordSync = (
 
 interface UseTodayEmptyDailyRecordRecoveryParams {
   bootstrapPhase: DailyRecordBootstrapPhase;
+  remoteSyncStatus: RemoteSyncRuntimeStatus;
   isFetching?: boolean;
   currentDateString: string;
   record: DailyRecord | null;
@@ -118,6 +119,7 @@ interface UseTodayEmptyDailyRecordRecoveryParams {
 
 export const useTodayEmptyDailyRecordRecovery = ({
   bootstrapPhase,
+  remoteSyncStatus,
   isFetching = false,
   currentDateString,
   record,
@@ -135,7 +137,7 @@ export const useTodayEmptyDailyRecordRecovery = ({
 
     // The primary read already owns this answer. Starting recovery here used
     // to duplicate the request and trigger another refetch before showing Moa.
-    if (isFetching) return;
+    if (isFetching || remoteSyncStatus !== 'ready') return;
     const todayDateString = getTodayISO();
 
     if (
@@ -184,7 +186,7 @@ export const useTodayEmptyDailyRecordRecovery = ({
           }
         );
       });
-  }, [bootstrapPhase, isFetching, currentDateString, record, runRemoteSync]);
+  }, [bootstrapPhase, remoteSyncStatus, isFetching, currentDateString, record, runRemoteSync]);
 };
 
 interface UsePostDeployRecentRecordRefreshParams {

@@ -69,6 +69,8 @@ export const useDailyRecordQuery = (
   const query = useQuery<DailyRecordQueryResult>({
     ...createDailyRecordQueryOptions(dailyRecord, date, queryClient, shouldSyncFromRemote),
     enabled: !!date,
+    // IndexedDB remains readable when TanStack Query pauses remote requests.
+    networkMode: shouldSyncFromRemote ? 'online' : 'always',
     // Negative cache entries must be revalidated on every visit. Another workstation
     // may have created this census since the previous confirmed absence.
     staleTime: query => {
