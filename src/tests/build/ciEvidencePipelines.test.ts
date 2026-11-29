@@ -66,6 +66,7 @@ export const EVIDENCE_PIPELINES: Record<string, Matcher[]> = {
     run('node scripts/merge-critical-e2e-lanes.mjs'),
     run('node scripts/report-e2e-operational-metrics.mjs'),
     upload('flow-performance-evidence'),
+    run('for evidence in reports/execution/*.evidence.json'),
     run('npm run report:test-execution-manifest'),
     upload('test-execution-manifest'),
     download('critical-coverage'),

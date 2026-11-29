@@ -3,7 +3,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { getCriticalCoverageTestTargets } from './criticalCoverageSupport.mjs';
+import { getCriticalCoverageTestTargets } from './criticalCoverageConfig.mjs';
 
 const root = process.cwd();
 const vitestEntry = path.join(root, 'node_modules', 'vitest', 'vitest.mjs');

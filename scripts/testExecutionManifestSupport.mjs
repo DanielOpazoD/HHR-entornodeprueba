@@ -362,6 +362,7 @@ export const buildRequiredCiSuites = root => {
       job: 'rules-emulator',
       kind: 'vitest',
       script: 'test:storage-rules:ci',
+      args: [],
       files: ['src/tests/security/storage-rules.test.ts'],
       allowSkipped: false,
     },
@@ -380,6 +381,7 @@ export const buildRequiredCiSuites = root => {
       job: 'e2e-critical-lanes',
       kind: 'playwright',
       script: 'test:e2e:cudyr-flow:ci',
+      args: [],
       files: selectLiteralE2eFiles(root, 'test:e2e:cudyr-flow', scripts),
     },
     {
@@ -388,6 +390,7 @@ export const buildRequiredCiSuites = root => {
       job: 'e2e-critical-lanes',
       kind: 'playwright',
       script: 'test:e2e:flow-performance:built',
+      args: [],
       files: selectLiteralE2eFiles(root, 'test:e2e:flow-performance:built', scripts),
     },
   ];

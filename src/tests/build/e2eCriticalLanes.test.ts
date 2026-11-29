@@ -39,7 +39,7 @@ const records = () =>
     identity,
     sourceUnchanged: true,
     ci: { ...ci, job: suite.job },
-    command: ['npm', 'run', suite.script, ...('args' in suite ? suite.args : [])],
+    command: ['npm', 'run', suite.script, ...suite.args],
     exitCode: 0,
     report: {
       suites: suite.files.map((file: string) => ({

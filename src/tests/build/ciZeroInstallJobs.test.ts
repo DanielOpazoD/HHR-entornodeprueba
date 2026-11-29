@@ -103,6 +103,7 @@ it('collects, reports and checks telemetry without installing application depend
       'ciRuntimeTelemetrySupport.mjs',
       'gitReportState.mjs',
       'unitShardBalanceSupport.mjs',
+      'criticalCoverageConfig.mjs',
     ]) {
       fs.copyFileSync(path.join('scripts', file), path.join(root, 'scripts', file));
     }
@@ -116,7 +117,11 @@ it('collects, reports and checks telemetry without installing application depend
         durationHints: [{ globs: ['src/tests/**'], estimatedDurationMs: 120 }],
       })
     );
-    for (const name of ['a', 'b', 'c', 'd']) {
+    fs.writeFileSync(
+      path.join(root, 'scripts/config/critical-coverage-thresholds.json'),
+      JSON.stringify({ zones: { census: { tests: ['src/tests/covered.test.ts'] } } })
+    );
+    for (const name of ['a', 'b', 'c', 'd', 'covered']) {
       fs.writeFileSync(path.join(root, `src/tests/${name}.test.ts`), '// synthetic');
     }
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));

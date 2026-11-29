@@ -27,7 +27,11 @@ const writeTempInput = (content: string) => {
       durationHints: [{ globs: ['src/tests/**'], estimatedDurationMs: 20 }],
     })
   );
-  for (const name of ['a', 'b', 'c', 'd']) {
+  fs.writeFileSync(
+    path.join(workspace, 'scripts/config/critical-coverage-thresholds.json'),
+    JSON.stringify({ zones: { census: { tests: ['src/tests/covered.test.ts'] } } })
+  );
+  for (const name of ['a', 'b', 'c', 'd', 'covered']) {
     fs.writeFileSync(path.join(workspace, `src/tests/${name}.test.ts`), '// synthetic');
   }
   const filePath = path.join(workspace, 'ci-runtime-observed-input.json');

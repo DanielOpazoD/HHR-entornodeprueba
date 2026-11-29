@@ -6,10 +6,8 @@ import path from 'node:path';
 import { loadConfigFromFile } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  buildCriticalCoverageReport,
-  getCriticalCoverageTestTargets,
-} from '../../../scripts/criticalCoverageSupport.mjs';
+import { buildCriticalCoverageReport } from '../../../scripts/criticalCoverageSupport.mjs';
+import { getCriticalCoverageTestTargets } from '../../../scripts/criticalCoverageConfig.mjs';
 
 vi.mock('../../../scripts/gitReportState.mjs', () => ({
   getGitReportState: () => ({ gitSha: 'synthetic', gitDirty: false }),

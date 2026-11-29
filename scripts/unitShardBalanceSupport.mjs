@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getGitReportState } from './gitReportState.mjs';
-import { getCriticalCoverageTestTargets } from './criticalCoverageSupport.mjs';
+import { getCriticalCoverageTestTargets } from './criticalCoverageConfig.mjs';
 
 const CONFIG_PATH = 'scripts/config/unit-shard-balance.json';
 const RAW_VITEST_PROFILE_PATH = 'reports/unit-shard-vitest-profile.json';
