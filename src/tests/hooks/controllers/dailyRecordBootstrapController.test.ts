@@ -78,7 +78,7 @@ describe('dailyRecordBootstrapController', () => {
         },
         gracePeriodExpired: false,
       })
-    ).toBe('local_only');
+    ).toBe('remote_record_timeout');
   });
 
   it('marks only pending phases as recoverable bootstrap states', () => {

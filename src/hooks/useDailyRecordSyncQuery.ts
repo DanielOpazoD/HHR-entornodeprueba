@@ -113,7 +113,7 @@ export const useDailyRecordSyncQuery = (
 
   const isRecordPending = isRecordFetching || recordFetchStatus === 'paused';
   const bootstrapPhase: DailyRecordBootstrapPhase = resolveDailyRecordBootstrapPhase({
-    remoteSyncStatus: effectiveRemoteSyncStatus,
+    remoteSyncStatus,
     currentDateString,
     isError: isRecordError,
     isFetching: isRecordPending,
@@ -129,6 +129,7 @@ export const useDailyRecordSyncQuery = (
 
   useTodayEmptyDailyRecordRecovery({
     bootstrapPhase,
+    remoteSyncStatus,
     isFetching: isRecordPending,
     currentDateString,
     record,
