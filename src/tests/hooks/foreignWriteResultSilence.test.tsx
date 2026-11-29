@@ -156,9 +156,9 @@ async function runCase(outcome: string, change: boolean, whole: boolean) {
   });
   setDailyRecordQueryData(client, date, base);
   const repository = buildMockDailyRecordRepository();
-  repository.updatePartialDetailed = (first, second, options) =>
+  repository.updatePartial = (first, second, options) =>
     updatePartialDetailed(first, second, authoredOptions(options ?? {}));
-  repository.saveDetailed = (first, second, options) =>
+  repository.save = (first, second, options) =>
     saveDetailed(first, second, authoredOptions(options ?? {}));
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>

@@ -26,7 +26,7 @@ export type PreviousDayCleanupOutcome =
 
 type CleanupRepository = Pick<
   DailyRecordRepositoryPort,
-  'getAuthoritativeForDate' | 'updatePartialDetailed'
+  'getAuthoritativeForDate' | 'updatePartial'
 >;
 
 const MOVEMENT_KEYS = ['discharges', 'transfers', 'cma'] as const;
@@ -85,7 +85,7 @@ export const cleanInvalidEpisodeFromPreviousDay = async ({
       const occupant = current.beds[bedId];
       if (occupant?.clinicalEpisodeId !== clinicalEpisodeId) continue;
       assertDailyRecordWriteAccepted(
-        await repository.updatePartialDetailed(day, buildClearPatientPatches(current, bedId), {
+        await repository.updatePartial(day, buildClearPatientPatches(current, bedId), {
           requireConfirmedRecord: true,
           requireRemoteAuthorityFirst: true,
           optimisticRemoteConfirmed: true,
@@ -112,7 +112,7 @@ export const cleanInvalidEpisodeFromPreviousDay = async ({
         ),
       } as DailyRecord;
       assertDailyRecordWriteAccepted(
-        await repository.updatePartialDetailed(
+        await repository.updatePartial(
           day,
           buildAtomicPatientMovementPatch({ updatedRecord, movementKey: key, sourceBedIds: [] }),
           { requireConfirmedRecord: true, requireRemoteAuthorityFirst: true }

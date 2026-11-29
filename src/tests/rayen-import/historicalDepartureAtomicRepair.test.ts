@@ -6,20 +6,14 @@ import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
 } from '@/features/rayen-import/domain/previousDayCorrections';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
-import { saveDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordSavePersistenceController';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 
 const { evaluateDailyRecordClinicalAuthority } = createRequire(import.meta.url)(
   '../../../functions/lib/dailyRecordClinicalAuthorityPolicy.js'
 );
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn(),
-}));
-vi.mock('@/hooks/controllers/dailyRecordSavePersistenceController', () => ({
-  saveDailyRecordWithCompatibility: vi.fn(),
-}));
+const updatePartial = vi.fn<DailyRecordRepositoryPort['updatePartial']>();
+const save = vi.fn<DailyRecordRepositoryPort['save']>();
 const setup = (recoverChild: boolean) => {
   const mother = DataFactory.createMockPatient('R4', {
     patientName: 'Madre Sintética',
@@ -56,6 +50,8 @@ const setup = (recoverChild: boolean) => {
     ],
   });
   const repository = {
+    updatePartial,
+    save,
     getAuthoritativeForDate: vi.fn().mockResolvedValue(historical),
     getLocalForDateWithMeta: vi
       .fn()
@@ -100,7 +96,7 @@ const setup = (recoverChild: boolean) => {
 describe('historical departure repair before the previous-night CUDYR batch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(saveDailyRecordWithCompatibility).mockImplementation(async (_port, record) => ({
+    vi.mocked(save).mockImplementation(async record => ({
       date: record.date,
       savedHere: true,
       state: 'confirmed',
@@ -125,9 +121,9 @@ describe('historical departure repair before the previous-night CUDYR batch', ()
         () => 'unused',
         { actor: 'Operador sintético', syncRunId: 'run-1' }
       );
-      expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
-      expect(saveDailyRecordWithCompatibility).toHaveBeenCalledTimes(1);
-      const [, saved, version, options] = vi.mocked(saveDailyRecordWithCompatibility).mock.calls[0];
+      expect(updatePartial).not.toHaveBeenCalled();
+      expect(save).toHaveBeenCalledTimes(1);
+      const [saved, version, options] = vi.mocked(save).mock.calls[0];
       expect(version).toBe(historical.lastUpdated);
       expect(options).toMatchObject({
         rayenStructuralWriteGuard: true,

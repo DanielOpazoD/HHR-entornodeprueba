@@ -6,7 +6,6 @@ import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
 } from '@/features/rayen-import/domain/previousDayCorrections';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 import {
   historicalRecord,
@@ -15,9 +14,6 @@ import {
   resetPreviousDayAdmissionFixtures,
 } from './previousDayAdmissionCorrections.fixtures';
 
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn(),
-}));
 beforeEach(resetPreviousDayAdmissionFixtures);
 afterEach(() => vi.useRealTimers());
 
@@ -27,7 +23,7 @@ it('reoffers diagnosis after a queued admission reaches the server, without over
   diff.admissions[0].patient.clinicalCrib!.pathology = 'Newborn diagnosis';
   let remote = structuredClone(historicalRecord);
   const port = { ...repository, getAuthoritativeForDate: vi.fn(async () => remote) };
-  vi.mocked(patchDailyRecordWithCompatibility).mockImplementation(async (_port, date, patch) => {
+  vi.mocked(repository.updatePartial).mockImplementation(async (date, patch) => {
     remote = applyPatches(remote, patch);
     return {
       date,
@@ -67,19 +63,17 @@ it('copies diagnosis through a separate clinical patch after confirming the hist
   let remote = structuredClone(historicalRecord);
   const port = { ...repository, getAuthoritativeForDate: vi.fn(async () => remote) };
   const patches: Record<string, unknown>[] = [];
-  vi.mocked(patchDailyRecordWithCompatibility).mockImplementation(
-    async (_port, date, patch, options) => {
-      expect(options?.baseRecord).toBe(remote);
-      patches.push(patch);
-      remote = applyPatches(remote, patch);
-      return {
-        date,
-        savedHere: true,
-        state: 'confirmed',
-        localCopy: 'current',
-      };
-    }
-  );
+  vi.mocked(repository.updatePartial).mockImplementation(async (date, patch, options) => {
+    expect(options?.baseRecord).toBe(remote);
+    patches.push(patch);
+    remote = applyPatches(remote, patch);
+    return {
+      date,
+      savedHere: true,
+      state: 'confirmed',
+      localCopy: 'current',
+    };
+  });
   const plan = await computePreviousDayEdits(port, diff, '2026-07-26', false);
   await expect(
     fileCrossDayCorrections(
@@ -115,18 +109,16 @@ it('persists a server-missing admission even when the local merged read already 
     getForDateWithMeta: vi.fn(),
   };
   port.getForDateWithMeta.mockResolvedValue({ record: local });
-  vi.mocked(patchDailyRecordWithCompatibility).mockImplementation(
-    async (_port, date, patch, options) => {
-      expect(options?.baseRecord).toBe(remote);
-      remote = applyPatches(remote, patch);
-      return {
-        date,
-        savedHere: true,
-        state: 'confirmed',
-        localCopy: 'current',
-      };
-    }
-  );
+  vi.mocked(repository.updatePartial).mockImplementation(async (date, patch, options) => {
+    expect(options?.baseRecord).toBe(remote);
+    remote = applyPatches(remote, patch);
+    return {
+      date,
+      savedHere: true,
+      state: 'confirmed',
+      localCopy: 'current',
+    };
+  });
   const plan = await computePreviousDayEdits(port, motherAndNewbornDiff, '2026-07-26', false);
   expect(plan.edits).toHaveLength(1);
   await expect(
@@ -140,7 +132,7 @@ it('persists a server-missing admission even when the local merged read already 
       { syncRunId: 'divergent-local' }
     )
   ).resolves.toEqual({ confirmed: 1, durablyQueued: 0, omitted: [] });
-  expect(patchDailyRecordWithCompatibility).toHaveBeenCalledTimes(1);
+  expect(repository.updatePartial).toHaveBeenCalledTimes(1);
   expect(port.getForDateWithMeta).not.toHaveBeenCalled();
   expect(
     (await computePreviousDayEdits(port, motherAndNewbornDiff, '2026-07-26', false)).edits
@@ -180,7 +172,7 @@ it('does not fall back to local state when the authoritative confirmation read f
     )
   ).rejects.toThrow('server unavailable');
   expect(port.getForDate).not.toHaveBeenCalled();
-  expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+  expect(repository.updatePartial).not.toHaveBeenCalled();
 });
 
 it.each([false, true])(
@@ -225,7 +217,7 @@ it.each([false, true])(
       },
     };
     vi.mocked(repository.getForDate).mockImplementation(async () => persisted);
-    vi.mocked(patchDailyRecordWithCompatibility).mockImplementation(async (_port, _day, patch) => {
+    vi.mocked(repository.updatePartial).mockImplementation(async (_day, patch) => {
       const json = JSON.stringify(patch);
       for (const field of RAYEN_OWNED_CLINICAL_FIELDS) {
         expect(json).not.toContain(`"${field}"`);
@@ -251,7 +243,7 @@ it.each([false, true])(
         { syncRunId: 'test-run' }
       )
     ).resolves.toEqual({ confirmed: 1, durablyQueued: 0, omitted: [] });
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledTimes(1);
+    expect(repository.updatePartial).toHaveBeenCalledTimes(1);
     expect(record.beds.R1.vitalSigns).toEqual(clinical.vitalSigns);
     expect(diff.admissions[0].patient.vitalSigns).toEqual(clinical.vitalSigns);
     expect((await computePreviousDayEdits(repository, diff, '2026-07-26', false)).edits).toEqual(

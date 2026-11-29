@@ -28,14 +28,12 @@ export const createMockDailyRecordRepositoryPort = (
   getPreviousDayWithMeta: vi
     .fn<DailyRecordRepositoryPort['getPreviousDayWithMeta']>()
     .mockResolvedValue(createUnavailableDailyRecordReadResult('2026-01-01')),
-  updatePartial: vi.fn<DailyRecordRepositoryPort['updatePartial']>(),
-  save: vi.fn<DailyRecordRepositoryPort['save']>(),
   delete: vi.fn<DailyRecordRepositoryPort['delete']>().mockResolvedValue(undefined),
   adoptAuthoritativeRecord: vi
     .fn<DailyRecordRepositoryPort['adoptAuthoritativeRecord']>()
     .mockImplementation(async record => record),
-  saveDetailed: vi.fn<DailyRecordRepositoryPort['saveDetailed']>(),
-  updatePartialDetailed: vi.fn<DailyRecordRepositoryPort['updatePartialDetailed']>(),
+  save: vi.fn<DailyRecordRepositoryPort['save']>(),
+  updatePartial: vi.fn<DailyRecordRepositoryPort['updatePartial']>(),
   subscribeDetailed: vi
     .fn<DailyRecordRepositoryPort['subscribeDetailed']>()
     .mockReturnValue(() => undefined),

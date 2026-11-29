@@ -8,16 +8,12 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import type { ApplyResult } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import {
   historicalRecord,
   motherAndNewbornDiff,
   repository,
 } from './previousDayAdmissionCorrections.fixtures';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn(),
-}));
 const record = (lastUpdated: string): DailyRecord =>
   ({
     date: '2026-07-16',
@@ -201,7 +197,7 @@ describe('applyConfirmedRayenImport', () => {
   it('retries an accepted previous-day correction after a concurrent revision', async () => {
     const conflict = new Error('El registro ha sido modificado por otro usuario.');
     conflict.name = 'ConcurrencyError';
-    vi.mocked(patchDailyRecordWithCompatibility)
+    vi.mocked(repository.updatePartial)
       .mockResolvedValueOnce({
         date: '2026-07-25',
         savedHere: false,
@@ -233,7 +229,7 @@ describe('applyConfirmedRayenImport', () => {
     const replanDiff = vi.fn();
     const onRetry = vi.fn();
     const finalizeHistoricalDischarges = vi.fn(async (applied: ApplyResult) => {
-      expect(patchDailyRecordWithCompatibility).toHaveBeenCalledTimes(2);
+      expect(repository.updatePartial).toHaveBeenCalledTimes(2);
       return applied;
     });
 
@@ -263,7 +259,7 @@ describe('applyConfirmedRayenImport', () => {
       historicalCorrectionsPending: false,
     });
 
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledTimes(2);
+    expect(repository.updatePartial).toHaveBeenCalledTimes(2);
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(applyDiff).toHaveBeenCalledTimes(1);
     expect(replanDiff).not.toHaveBeenCalled();
@@ -273,7 +269,7 @@ describe('applyConfirmedRayenImport', () => {
   it('preserves the confirmed selected day when historical corrections exhaust retries', async () => {
     const conflict = new Error('El registro ha sido modificado por otro usuario.');
     conflict.name = 'ConcurrencyError';
-    vi.mocked(patchDailyRecordWithCompatibility)
+    vi.mocked(repository.updatePartial)
       .mockReset()
       .mockResolvedValue({
         date: '2026-07-25',
@@ -325,12 +321,12 @@ describe('applyConfirmedRayenImport', () => {
         historicalCorrectionsPending: false,
       },
     });
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledTimes(3);
+    expect(repository.updatePartial).toHaveBeenCalledTimes(3);
   });
 
   it('reports a non-durable historical validation failure without losing the selected-day commit', async () => {
     const historicalFailure = new Error('El día histórico quedó firmado durante la corrección.');
-    vi.mocked(patchDailyRecordWithCompatibility)
+    vi.mocked(repository.updatePartial)
       .mockReset()
       .mockResolvedValue({
         date: '2026-07-25',
@@ -381,11 +377,11 @@ describe('applyConfirmedRayenImport', () => {
         historicalCorrectionsPending: false,
       },
     });
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledOnce();
+    expect(repository.updatePartial).toHaveBeenCalledOnce();
   });
 
   it('marks a historical correction pending only after its exact outbox write is durable', async () => {
-    vi.mocked(patchDailyRecordWithCompatibility)
+    vi.mocked(repository.updatePartial)
       .mockReset()
       .mockResolvedValue({
         savedHere: true,
@@ -433,7 +429,7 @@ describe('applyConfirmedRayenImport', () => {
       appliedDiff: acceptedDiff,
       historicalCorrectionsPending: true,
     });
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledOnce();
+    expect(repository.updatePartial).toHaveBeenCalledOnce();
     expect(finalizeHistoricalDischarges).not.toHaveBeenCalled();
   });
 
@@ -461,7 +457,7 @@ describe('applyConfirmedRayenImport', () => {
     const stale = { ...historicalRecord, date: '2026-07-26', lastUpdated: 'stale' };
     const fresh = { ...stale, lastUpdated: 'fresh' };
     const applyDiff = vi.fn().mockRejectedValueOnce(conflict);
-    vi.mocked(patchDailyRecordWithCompatibility)
+    vi.mocked(repository.updatePartial)
       .mockReset()
       .mockResolvedValue({} as never);
 
@@ -492,6 +488,6 @@ describe('applyConfirmedRayenImport', () => {
     });
 
     expect(applyDiff).toHaveBeenCalledOnce();
-    expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+    expect(repository.updatePartial).not.toHaveBeenCalled();
   });
 });

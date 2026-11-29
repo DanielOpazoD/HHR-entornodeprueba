@@ -31,9 +31,7 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
     getMonthRecords: vi.fn(),
     initializeDay: vi.fn(),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     deleteDay: vi.fn(),
     copyPatientToDateDetailed: vi.fn(),
@@ -43,8 +41,8 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordPorts,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordPorts.updatePartialDetailed,
-    save: mockDailyRecordPorts.saveDetailed,
+    updatePartial: mockDailyRecordPorts.updatePartial,
+    save: mockDailyRecordPorts.save,
     delete: mockDailyRecordPorts.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordPorts,
@@ -216,7 +214,7 @@ const setupRecordStore = (record: DailyRecord) => {
     buildReadResult(recordsMap[requestedDate] ?? null)
   );
   mockDailyRecordPorts.getAuthoritativeForDate.mockImplementation(mockDailyRecordPorts.getForDate);
-  mockDailyRecordPorts.updatePartialDetailed.mockImplementation(async (requestedDate, patch) => {
+  mockDailyRecordPorts.updatePartial.mockImplementation(async (requestedDate, patch) => {
     if (recordsMap[requestedDate]) {
       recordsMap[requestedDate] = applyPatches(recordsMap[requestedDate], patch);
     }
@@ -227,7 +225,7 @@ const setupRecordStore = (record: DailyRecord) => {
       localCopy: 'current',
     };
   });
-  mockDailyRecordPorts.saveDetailed.mockImplementation(async recordToSave => {
+  mockDailyRecordPorts.save.mockImplementation(async recordToSave => {
     recordsMap[recordToSave.date] = recordToSave;
     return {
       date: recordToSave.date,
@@ -239,7 +237,7 @@ const setupRecordStore = (record: DailyRecord) => {
 };
 
 const expectPatchWrite = () => {
-  expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalled();
+  expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
 };
 
 const expectPatchKeepsAvailableBed = (patch: DailyRecordPatch, bedId: string): void => {
@@ -489,7 +487,7 @@ describe('useDailyRecord census action matrix', () => {
       wrapper: createWrapper(),
     });
     await waitFor(() => expect(result.current.record).not.toBeNull());
-    mockDailyRecordPorts.updatePartialDetailed.mockClear();
+    mockDailyRecordPorts.updatePartial.mockClear();
 
     await act(async () => {
       await testCase.run(result.current, initialRecord);
@@ -499,7 +497,7 @@ describe('useDailyRecord census action matrix', () => {
       (testCase.expectWrite ?? expectPatchWrite)();
     });
 
-    const writeCall = mockDailyRecordPorts.updatePartialDetailed.mock.calls[0];
+    const writeCall = mockDailyRecordPorts.updatePartial.mock.calls[0];
     if (writeCall) {
       const [, patch, options] = writeCall;
       expect(options).toEqual(

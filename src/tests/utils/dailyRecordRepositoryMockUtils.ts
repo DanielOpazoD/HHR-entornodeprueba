@@ -3,19 +3,15 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { vi } from 'vitest';
 import { deepClone } from '@/utils/deepClone';
+import type { DailyRecordWritePort } from '@/application/ports/dailyRecordPort';
 
-interface DailyRecordRepositoryMockLike {
+interface DailyRecordRepositoryMockLike extends Pick<
+  DailyRecordWritePort,
+  'save' | 'updatePartial'
+> {
   getForDate: (date: string) => Promise<DailyRecord | null>;
   getForDateWithMeta?: (date: string, syncFromRemote?: boolean) => Promise<unknown>;
   getAuthoritativeForDate?: (date: string) => Promise<DailyRecord>;
-  save: (record: DailyRecord) => Promise<void>;
-  saveDetailed?: (record: DailyRecord) => Promise<unknown>;
-  updatePartial: (date: string, partial: DailyRecordPatch) => Promise<void>;
-  updatePartialDetailed?: (
-    date: string,
-    partial: DailyRecordPatch,
-    options?: { requireConfirmedRecord?: boolean }
-  ) => Promise<unknown>;
   initializeDay?: (date: string, copyFromDate?: string) => Promise<unknown>;
 }
 
@@ -61,43 +57,26 @@ export const wireStatefulDailyRecordRepoMock = (
     });
   }
 
-  vi.mocked(repo.save).mockImplementation(async (record: DailyRecord) => {
+  vi.mocked(repo.save).mockImplementation(async record => {
     options.setCurrentRecord(cloneRecord(record));
+    return { date: record.date, savedHere: true, state: 'local', cause: 'stored' };
   });
 
-  if (repo.saveDetailed) {
-    vi.mocked(repo.saveDetailed).mockImplementation(async (record: DailyRecord) => {
-      options.setCurrentRecord(cloneRecord(record));
-      return null;
-    });
-  }
-
   vi.mocked(repo.updatePartial).mockImplementation(
-    async (_date: string, partial: DailyRecordPatch) => {
+    async (date: string, partial: DailyRecordPatch, writeOptions) => {
       const currentRecord = options.getCurrentRecord();
-      if (!currentRecord) return;
+      if (!currentRecord) return { date, savedHere: false, state: 'not_saved', reason: 'blocked' };
       const nextRecord = applyPatches(cloneRecord(currentRecord), partial);
       options.setCurrentRecord(nextRecord);
+      return writeOptions?.requireConfirmedRecord
+        ? {
+            date,
+            savedHere: true,
+            state: 'confirmed',
+            localCopy: 'current',
+            confirmedRecord: cloneRecord(nextRecord),
+          }
+        : { date, savedHere: true, state: 'local', cause: 'stored' };
     }
   );
-
-  if (repo.updatePartialDetailed) {
-    vi.mocked(repo.updatePartialDetailed).mockImplementation(
-      async (date: string, partial: DailyRecordPatch, writeOptions) => {
-        const currentRecord = options.getCurrentRecord();
-        if (!currentRecord) return null;
-        const nextRecord = applyPatches(cloneRecord(currentRecord), partial);
-        options.setCurrentRecord(nextRecord);
-        return writeOptions?.requireConfirmedRecord
-          ? {
-              date,
-              savedHere: true,
-              state: 'confirmed',
-              localCopy: 'current',
-              confirmedRecord: cloneRecord(nextRecord),
-            }
-          : null;
-      }
-    );
-  }
 };

@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
   ensureFreshDailyRecordQuery: mocks.ensureFresh,
-  patchDailyRecordWithCompatibility: mocks.patch,
 }));
 vi.mock('@/features/rayen-import/domain/applyNursingShiftProposal', () => ({
   reconcileNursingShiftProposal: (_record: unknown, proposal: unknown) => proposal,
@@ -54,7 +53,7 @@ const renderActions = () => {
       setError,
       currentRecordRef: { current: day },
       isAdmin: false,
-      dailyRecord: buildMockDailyRecordRepository(),
+      dailyRecord: { ...buildMockDailyRecordRepository(), updatePartial: mocks.patch },
       queryClient: new QueryClient(),
     })
   );

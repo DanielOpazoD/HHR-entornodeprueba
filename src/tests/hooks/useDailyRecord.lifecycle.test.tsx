@@ -13,15 +13,13 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
-    save: vi.fn().mockResolvedValue(undefined),
-    saveDetailed: vi.fn().mockResolvedValue({
+    save: vi.fn().mockResolvedValue({
       date: '2025-01-01',
       savedHere: true,
       state: 'confirmed',
       localCopy: 'current',
     }),
-    updatePartial: vi.fn().mockResolvedValue(undefined),
-    updatePartialDetailed: vi.fn().mockResolvedValue({
+    updatePartial: vi.fn().mockResolvedValue({
       date: '2025-01-01',
       savedHere: true,
       state: 'confirmed',
@@ -68,9 +66,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
     getMonthRecords: mockDailyRecordPorts.getMonthRecords,
     initializeDay: mockDailyRecordPorts.initializeDay,
     save: mockDailyRecordPorts.save,
-    saveDetailed: mockDailyRecordPorts.saveDetailed,
     updatePartial: mockDailyRecordPorts.updatePartial,
-    updatePartialDetailed: mockDailyRecordPorts.updatePartialDetailed,
     subscribeDetailed: vi.fn(() => vi.fn()),
     deleteDay: mockDailyRecordPorts.delete,
     copyPatientToDateDetailed: mockDailyRecordPorts.copyPatientToDateDetailed,
@@ -144,7 +140,7 @@ describe('useDailyRecord lifecycle', () => {
       }
     });
 
-    vi.mocked(repo.updatePartialDetailed).mockImplementation(async (date, partial) => {
+    vi.mocked(repo.updatePartial).mockImplementation(async (date, partial) => {
       if (recordsMap[date]) {
         recordsMap[date] = applyPatches(recordsMap[date], partial);
       }
@@ -160,7 +156,7 @@ describe('useDailyRecord lifecycle', () => {
       recordsMap[record.date] = record;
     });
 
-    vi.mocked(repo.saveDetailed).mockImplementation(async record => {
+    vi.mocked(repo.save).mockImplementation(async record => {
       recordsMap[record.date] = record;
       return {
         date: record.date,

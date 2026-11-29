@@ -164,8 +164,6 @@ export interface DailyRecordRepositoryPort extends DailyRecordReadPort, DailyRec
     record: DailyRecord,
     alreadyAppliedPatch?: DailyRecordPatch
   ) => Promise<DailyRecord>;
-  saveDetailed: typeof saveDailyRecord;
-  updatePartialDetailed: typeof updatePartialDailyRecord;
   subscribeDetailed: (
     date: string,
     callback: (result: DailyRecordReadResult) => void,
@@ -218,8 +216,6 @@ export const defaultDailyRecordRepositoryPort: DailyRecordRepositoryPort = {
   ...defaultDailyRecordReadPort,
   ...defaultDailyRecordWritePort,
   adoptAuthoritativeRecord: adoptAuthoritativeDailyRecord,
-  saveDetailed: saveDailyRecord,
-  updatePartialDetailed: updatePartialDailyRecord,
   subscribeDetailed: (date, callback, onFailure) =>
     createLazySubscription(date, callback, onFailure),
   deleteDay: deleteDailyRecord,

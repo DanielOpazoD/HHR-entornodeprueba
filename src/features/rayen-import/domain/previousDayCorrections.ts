@@ -16,7 +16,6 @@ import { applyCrossDayDiff, type CrossDayEntry } from './applyCrossDayDiff';
 import { isOccupied } from './applyCensusImportDiff';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
 import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type {
@@ -334,7 +333,7 @@ export const fileCrossDayCorrections = async (
     let onlyQueued = false;
     for (const patch of correction.patches) {
       const queued = isHistoricalPatchOnlyQueued(
-        await patchDailyRecordWithCompatibility(port, correction.day, patch, {
+        await port.updatePartial(correction.day, patch, {
           authoringSession: captureAuthoringSession(),
           baseRecord: correction.record,
         })
@@ -388,7 +387,7 @@ export const fileCrossDayCorrections = async (
         const patch = missingPatch;
         if (!Object.keys(patch).length) continue;
         const queued = isHistoricalPatchOnlyQueued(
-          await patchDailyRecordWithCompatibility(port, correction.day, patch, {
+          await port.updatePartial(correction.day, patch, {
             authoringSession: captureAuthoringSession(),
             baseRecord: confirmedRecord,
           })

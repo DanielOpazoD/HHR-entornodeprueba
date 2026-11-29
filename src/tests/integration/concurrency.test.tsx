@@ -13,10 +13,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => () => {}),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
     getPreviousDay: vi.fn(),
@@ -30,8 +28,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -82,7 +80,7 @@ describe('Concurrency Handling Integration', () => {
 
   it('should handle ConcurrencyError correctly', async () => {
     // Setup: Repository throws ConcurrencyError on save
-    vi.mocked(mockDailyRecordRepositoryPort.saveDetailed).mockRejectedValue(
+    vi.mocked(mockDailyRecordRepositoryPort.save).mockRejectedValue(
       new ConcurrencyError('Remote is newer')
     );
 

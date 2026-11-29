@@ -213,7 +213,7 @@ const runSync = async (route: Route, handover: Handover) => {
         result: await write(record, 'structure'),
       }),
       checkpointRepository: {
-        updatePartialDetailed: async (_date: string, patch: Partial<DailyRecord>) =>
+        updatePartial: async (_date: string, patch: Partial<DailyRecord>) =>
           write({ ...((await days.get(date)) as DailyRecord), ...patch }, 'checkpoint'),
       },
       loadLocalRecord: async () => ({
