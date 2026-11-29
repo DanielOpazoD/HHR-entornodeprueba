@@ -20,6 +20,7 @@ export const RULE_ASSETS = {
       'rules/firestore/26-rayen-import-policy-helpers.rules',
       'rules/firestore/30-daily-record-write-helpers.rules',
       'rules/firestore/40-hospitals.rules',
+      'rules/firestore/45-nurse-templates.rules',
       'rules/firestore/50-global-rules.rules',
     ],
   },

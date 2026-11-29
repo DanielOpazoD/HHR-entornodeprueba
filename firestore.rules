@@ -589,6 +589,27 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    function hasNurseTemplatesSession(userId) {
+      let authTime = request.auth.token.get('auth_time', 0);
+      return request.auth != null && request.auth.uid == userId && userId.matches('hhrn_[a-f0-9-]{36}') &&
+        hasManagedAccount() && managedAccount().status == 'active' &&
+        managedAccount().get('credentialOperation', null) == null &&
+        request.auth.token.get('hhrAccountVersion', -1) == managedAccount().version &&
+        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
+        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
+    }
+    function isValidNurseTemplate(data) {
+      return data.keys().hasOnly(['title', 'body', 'createdAt', 'updatedAt']) &&
+        data.keys().hasAll(['title', 'body', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 80 &&
+        data.body is string && data.body.size() > 0 && data.body.size() <= 4000 &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    match /nurse_templates/{userId}/items/{itemId} {
+      allow read, delete: if hasNurseTemplatesSession(userId);
+      allow create, update: if hasNurseTemplatesSession(userId) && itemId.matches('[A-Za-z0-9_-]{8,40}') &&
+        isValidNurseTemplate(request.resource.data);
+    }
     match /hospitals/{hospitalId}/dailyRecords/{date}/specialtyDecisions/{decisionId} {
       allow read: if canReadClinicalData();
       allow create, update, delete: if false;

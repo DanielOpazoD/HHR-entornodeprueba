@@ -538,6 +538,29 @@ Cada comprobación periódica de 60 segundos invalida esa reutilización y consu
 de nuevo, aunque otro consumidor haya actualizado el rol recientemente. El límite
 absoluto de 12 horas se comprueba antes de reutilizar cualquier resultado.
 
+### Plantillas personales de enfermería de la extensión (decisión del responsable, 28-11-2026)
+
+La extensión de Eloísa guarda las plantillas de texto de cada enfermero en
+`nurse_templates/{uid}/items/{id}` (`rules/firestore/45-nurse-templates.rules`). Es la
+**única excepción** al plazo de doce horas de la sesión individual: el responsable decidió
+que el enfermero ingrese con su RUT y clave HHR una sola vez por equipo, y no en cada turno.
+
+- La sesión la abre la extensión con el mismo camino que HHR (`signInWithRut`, luego
+  `signInWithEmailAndPassword`) y conserva el token de renovación de Firebase en el
+  almacenamiento de la extensión, vinculado al usuario de Eloísa de ese equipo. La clave
+  no se guarda.
+- Las reglas exigen lo mismo que `hasCurrentManagedSession()` (cuenta `active`, sin operación
+  de credenciales en curso, `hhrAccountVersion` vigente y proveedor `password`), salvo el
+  límite de `auth_time`. Cambiar la clave, suspender o retirar la cuenta corta el acceso.
+- Sólo el propio UID `hhrn_` lee y escribe sus plantillas; ni otra cuenta ni un administrador
+  las ven. Cada plantilla tiene sólo `title` (≤ 80), `body` (≤ 4000), `createdAt` y `updatedAt`.
+- No contienen datos de pacientes por diseño: lo que cambia por paciente se escribe como campo
+  (`{PA}`, `{fecha}`) y la ficha lo rellena al insertarla.
+- Todo lo demás (shell, datos clínicos, `userSettings`) conserva las doce horas.
+
+Rollback: borrar el fragmento y su entrada en `scripts/rulesSourceSupport.mjs` y en
+`scripts/config/firestore-rules-governance.json`; la colección queda sin acceso por la regla final.
+
 ## Transición y recuperación administrativa
 
 El panel mantiene Google y permite crear, activar, suspender, retirar, recuperar y
