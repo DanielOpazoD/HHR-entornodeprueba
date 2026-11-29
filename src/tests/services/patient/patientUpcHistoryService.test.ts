@@ -171,8 +171,26 @@ describe('patient UPC history reader', () => {
     expect(getRecordsRangeFromFirestore).toHaveBeenCalledWith('2026-09-01', '2026-09-04', {
       requireServer: true,
     });
+    expect(getRecordsRange).not.toHaveBeenCalled();
     expect(result.warning).toBeNull();
     expect(result.entries.map(e => e.evaluationId)).toEqual(['remote']);
+  });
+  it('reads a long stay from the server without scanning local records', async () => {
+    const from = '2026-08-01';
+    const to = '2026-08-31';
+    const remote = Array.from({ length: 31 }, (_, index) =>
+      record(`remote-${index}`, `2026-08-${String(index + 1).padStart(2, '0')}`)
+    );
+    vi.mocked(getRecordsRangeFromFirestore).mockResolvedValue(remote);
+
+    const result = await loadPatientUpcHistory({ ...patient, admissionDate: from }, to);
+
+    expect(getRecordsRangeFromFirestore).toHaveBeenCalledExactlyOnceWith(from, to, {
+      requireServer: true,
+    });
+    expect(result.warning).toBeNull();
+    expect(result.entries).toHaveLength(31);
+    expect(getRecordsRange).not.toHaveBeenCalled();
   });
   it('excludes local-only days and the open census snapshot after a successful server read', async () => {
     vi.mocked(getRecordsRange).mockResolvedValue([record('deleted-day', '2026-09-03')]);
@@ -185,6 +203,7 @@ describe('patient UPC history reader', () => {
     vi.mocked(getRecordsRange).mockResolvedValue([record('local')]);
     const result = await loadPatientUpcHistory(patient, '2026-09-04');
     expect(result).toEqual({ entries: [], warning: null });
+    expect(getRecordsRange).not.toHaveBeenCalled();
   });
   it('reports partial history on remote failure and preserves locally available snapshots', async () => {
     vi.mocked(getRecordsRange).mockResolvedValue([record('local')]);
@@ -192,6 +211,17 @@ describe('patient UPC history reader', () => {
     const result = await loadPatientUpcHistory(patient, '2026-09-04');
     expect(result.warning).toMatch(/parcial/);
     expect(result.entries).toHaveLength(2);
+    expect(getRecordsRange).toHaveBeenCalledExactlyOnceWith('2026-09-01', '2026-09-04');
+  });
+  it('uses the local range when Firestore is disabled', async () => {
+    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    vi.mocked(getRecordsRange).mockResolvedValue([record('local')]);
+
+    const result = await loadPatientUpcHistory(patient, '2026-09-04');
+
+    expect(getRecordsRangeFromFirestore).not.toHaveBeenCalled();
+    expect(result.entries.map(item => item.evaluationId)).toContain('local');
+    expect(result.warning).toMatch(/parcial/);
   });
   it('does not scan all records when the admission anchor is missing', async () => {
     const result = await loadPatientUpcHistory(

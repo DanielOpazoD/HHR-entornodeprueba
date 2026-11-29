@@ -86,21 +86,21 @@ export const loadPatientUpcHistory = async (patient: Patient, throughDate: strin
         'Solo se muestra el registro actual: falta una fecha de ingreso o identidad que permita unir la hospitalización.',
     };
   }
-  const localPromise = getRecordsRange(start, throughDate);
-  const remoteEnabled = isFirestoreEnabled();
-  const remotePromise = remoteEnabled
-    ? getRecordsRangeFromFirestore(start, throughDate, { requireServer: true })
-    : Promise.reject(new Error('Remote disabled'));
-  const [local, remote] = await Promise.allSettled([localPromise, remotePromise]);
-  if (remote.status === 'fulfilled') {
+  const confirmedRecords = isFirestoreEnabled()
+    ? await getRecordsRangeFromFirestore(start, throughDate, { requireServer: true }).catch(
+        () => undefined
+      )
+    : undefined;
+  if (confirmedRecords) {
     // A successful strict read is authoritative, including absent/deleted days.
     // The open census snapshot may be stale and must not reintroduce evaluations.
     return {
-      entries: collectPatientUpcHistory(remote.value, { ...patient, upcChecklist: undefined }),
+      entries: collectPatientUpcHistory(confirmedRecords, { ...patient, upcChecklist: undefined }),
       warning: null,
     };
   }
-  if (local.status === 'rejected') {
+  const localRecords = await getRecordsRange(start, throughDate).catch(() => undefined);
+  if (!localRecords) {
     return {
       entries: checklistUpcHistory(patient.upcChecklist),
       warning:
@@ -108,7 +108,7 @@ export const loadPatientUpcHistory = async (patient: Patient, throughDate: strin
     };
   }
   return {
-    entries: collectPatientUpcHistory(local.value, patient),
+    entries: collectPatientUpcHistory(localRecords, patient),
     warning:
       'Historial parcial: no se pudo consultar el servidor. Se muestran las evaluaciones disponibles localmente.',
   };
