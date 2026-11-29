@@ -93,7 +93,7 @@ export const createReminderRepository = ({
     const remindersCollection = getRemindersCollectionRef(runtime);
     let active = true;
     let snapshotSeq = 0;
-    let lastConfirmedIds = new Set<string>();
+    let lastConfirmedIds: Set<string> | undefined;
 
     const reportInvalidRecords = (invalidCount: number) => {
       reminderObservability.recordEvent('subscribe_reminders', 'degraded', {
@@ -147,27 +147,25 @@ export const createReminderRepository = ({
         }
 
         const nextIds = new Set(reminders.map(item => item.id));
-        const hasRemovedId = [...lastConfirmedIds].some(id => !nextIds.has(id));
-        const needsServerSettlement = hasMetadata && isLiveFirestoreInstance(runtime.firestore);
+        // The first verification establishes a baseline. Firestore may leave out a
+        // pending local deletion without marking the remaining documents as pending.
+        const mayHaveRemovedId =
+          !lastConfirmedIds || [...lastConfirmedIds].some(id => !nextIds.has(id));
+        const verifyAgainstServer =
+          hasMetadata &&
+          isLiveFirestoreInstance(runtime.firestore) &&
+          (hasPendingWrites || reminders.length === 0 || mayHaveRemovedId);
 
-        if (!needsServerSettlement) {
+        if (!verifyAgainstServer) {
           lastConfirmedIds = nextIds;
           callback(reminders);
           return;
         }
 
-        const verifyAgainstServer = hasPendingWrites || reminders.length === 0 || hasRemovedId;
-
         void (async () => {
           try {
             await waitForPendingWrites(runtime.firestore);
             if (!active || snapshotSeq !== seq) return;
-
-            if (!verifyAgainstServer) {
-              lastConfirmedIds = nextIds;
-              callback(reminders);
-              return;
-            }
 
             const verified = await getDocsFromServer(remindersCollection);
             if (!active || snapshotSeq !== seq) return;
