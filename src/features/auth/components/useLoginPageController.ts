@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   isPopupCancellationAuthError,
   isPopupOpenFailureAuthError,
@@ -36,13 +36,6 @@ const POPUP_RECOVERY_GRACE_MS = 1800;
 const POPUP_RECOVERY_POLL_MS = 100;
 const POPUP_CANCELLATION_SETTLE_MS = 500;
 const loginPageLogger = createScopedLogger('LoginPage');
-
-const runPostLoginRoutePreload = (preload?: () => Promise<unknown>) => {
-  if (!preload) return;
-  void preload().catch(err => {
-    loginPageLogger.warn('Default post-login preload failed', err);
-  });
-};
 
 const waitForRecoverablePopupResolution = async (): Promise<boolean> => {
   const hasResolvedSession = () => getCurrentAuthSessionState().status !== 'unauthenticated';
@@ -97,7 +90,7 @@ export interface LoginPageInitialAuthError {
 export const useLoginPageController = (
   onLoginSuccess: () => void,
   initialAuthError?: LoginPageInitialAuthError | null,
-  onPreloadPostLoginRoute?: () => Promise<unknown>
+  onPreloadPostLoginRoute?: () => void
 ): LoginPageControllerState => {
   const [error, setError] = useState<string | null>(initialAuthError?.message ?? null);
   const [errorCode, setErrorCode] = useState<string | null>(initialAuthError?.code ?? null);
@@ -105,41 +98,10 @@ export const useLoginPageController = (
   const [backgroundMode, setBackgroundMode] = useState<LoginBackgroundMode>(
     resolveInitialLoginBackgroundMode
   );
-  const preloadPostLoginRouteRef = useRef(onPreloadPostLoginRoute);
-  useEffect(() => {
-    preloadPostLoginRouteRef.current = onPreloadPostLoginRoute;
-  }, [onPreloadPostLoginRoute]);
-
   useEffect(() => {
     // Warm Firebase auth while the user reads the login screen. Functions
     // stays deferred until an online callable request.
     executeGoogleSignInWarmup();
-
-    // Prefetch the post-login shell/route chunks on idle time so the
-    // transition into the app after a successful login is instant, without
-    // competing with the login screen's own first paint.
-    const warmDefaultPostLoginRoute = () =>
-      runPostLoginRoutePreload(preloadPostLoginRouteRef.current);
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    let idleHandle: number | undefined;
-    let timeoutHandle: number | undefined;
-    if (typeof idleWindow.requestIdleCallback === 'function') {
-      idleHandle = idleWindow.requestIdleCallback(warmDefaultPostLoginRoute);
-    } else {
-      timeoutHandle = window.setTimeout(warmDefaultPostLoginRoute, 1_500);
-    }
-
-    return () => {
-      if (idleHandle !== undefined && typeof idleWindow.cancelIdleCallback === 'function') {
-        idleWindow.cancelIdleCallback(idleHandle);
-      }
-      if (timeoutHandle !== undefined) {
-        window.clearTimeout(timeoutHandle);
-      }
-    };
   }, []);
 
   if (
@@ -190,15 +152,17 @@ export const useLoginPageController = (
     markPerf('auth-login:click');
 
     try {
-      const outcome = await (authPerfAttemptId !== undefined
-        ? executeGoogleSignIn(credential, authPerfAttemptId)
-        : credential
-          ? executeGoogleSignIn(credential)
-          : executeGoogleSignIn());
+      const attempt =
+        authPerfAttemptId !== undefined
+          ? executeGoogleSignIn(credential, authPerfAttemptId)
+          : credential
+            ? executeGoogleSignIn(credential)
+            : executeGoogleSignIn();
+      onPreloadPostLoginRoute?.();
+      const outcome = await attempt;
       if (outcome.status === 'success') {
         finishAuthPerfAttempt(outcome.data.status === 'authorized' ? 'authorized' : 'failed');
         clearGoogleLoginAttemptHint();
-        runPostLoginRoutePreload(preloadPostLoginRouteRef.current);
         onLoginSuccess();
         return;
       }

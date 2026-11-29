@@ -3,12 +3,6 @@
 // Heavy components intentionally live behind lazy entrypoints so this barrel can
 // be imported statically without pulling the component tree into the
 // authenticated-shell chunk.
-type LoadCensusChunk = () => Promise<unknown>;
-
-export const preloadCensusComponentsChunk = (
-  loadCensusComponents: LoadCensusChunk = () => import('./census-view')
-): Promise<unknown> => loadCensusComponents();
-
 export { CensusOperationalStateBanner } from './components/CensusOperationalStateBanner';
 export { resolveCensusOperationalState } from './controllers/censusOperationalStateController';
 export type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';

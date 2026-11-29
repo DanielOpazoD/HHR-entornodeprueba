@@ -151,6 +151,8 @@ export const createHandleLogout =
 
     clearConfirmedAuthRole();
     clearRecentAuthenticatedSessionHint();
+    // A refresh can happen while the audit still uses the Firebase user in memory.
+    clearPersistedFirebaseAuthState();
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem('hhr_e2e_bootstrap_user');
@@ -167,7 +169,7 @@ export const createHandleLogout =
 
     // 2. Close the audit connection while still signed in: Firestore authenticates a write when
     //    it is sent, so an end event racing sign-out could be rejected. The whole step, loading
-    //    the audit module included, is bounded: sign-out never waits on it. Anything undelivered
+    //    the audit module included, is bounded. Anything undelivered
     //    stays queued on the device for the next sign-in.
     // Who is leaving is fixed before any wait: a late callback must not end the next person's
     // connection.

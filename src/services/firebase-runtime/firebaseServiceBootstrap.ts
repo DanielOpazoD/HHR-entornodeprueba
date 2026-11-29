@@ -6,6 +6,8 @@ import {
   shouldUseSingleTabFirestoreCache,
 } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 import { firebaseBootstrapLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
+import { hasRecentManualLogout } from '@/services/auth/authLogoutState';
+import { clearPersistedFirebaseAuthState } from '@/services/auth/authStorageHints';
 
 export interface FirebaseBootstrapResult {
   app: FirebaseApp;
@@ -117,6 +119,9 @@ export const initializeFirebaseCore = async (
   ]);
 
   const app = initializeApp(config);
+
+  // The outgoing document may have persisted a refreshed token while finishing its audit.
+  if (hasRecentManualLogout()) clearPersistedFirebaseAuthState();
 
   // Initialize Auth directly with tab-scoped session persistence (falling back
   // to in-memory if sessionStorage is blocked). This ensures closing the tab

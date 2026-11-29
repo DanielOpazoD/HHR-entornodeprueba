@@ -80,9 +80,12 @@ describe('chunkingPolicy', () => {
         '/repo/node_modules/react/index.js',
       ],
       '/repo/src/shared/runtime/perfAudit.ts': [],
+      '/repo/src/App.tsx': ['/repo/src/config/queryClient.ts'],
+      '/repo/src/config/queryClient.ts': [],
       '/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx': [
         '/repo/src/shared/runtime/perfAudit.ts',
         '/repo/src/services/storage/sync/index.ts',
+        '/repo/src/config/queryClient.ts',
       ],
     };
     const graph = {
@@ -94,6 +97,7 @@ describe('chunkingPolicy', () => {
     // The entry module stays in the entry chunk; Vite drops an entry chunk left with only CSS.
     expect(chunkForModule('/repo/src/index.tsx', graph)).toBeUndefined();
     expect(chunkForModule('/repo/src/shared/runtime/perfAudit.ts', graph)).toBe('app-bootstrap');
+    expect(chunkForModule('/repo/src/config/queryClient.ts', graph)).toBe('App');
     expect(chunkForModule('/repo/node_modules/react/index.js', graph)).toBe('vendor-react');
     expect(chunkForModule('/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx', graph)).toBe(
       'app-authenticated-shell'
@@ -471,6 +475,7 @@ describe('chunkingPolicy', () => {
 
   it('loads the initial census route from a dedicated view entrypoint instead of the modal-heavy public-components barrel', () => {
     const lazyViewsSource = readSource('src/views/LazyViews.ts');
+    const censusLoaderSource = readSource('src/views/censusRouteLoader.ts');
     const censusRouteSource = readSource('src/views/CensusRouteView.tsx');
     const censusPublicSource = readSource('src/features/census/public.ts');
     const censusViewBlock = lazyViewsSource.slice(
@@ -478,12 +483,13 @@ describe('chunkingPolicy', () => {
       lazyViewsSource.indexOf('export const CensusEmailConfigModal')
     );
 
-    expect(lazyViewsSource).toContain("import('./CensusRouteView')");
+    expect(censusViewBlock).toContain('lazyWithRetry(loadCensusRouteView)');
+    expect(censusLoaderSource).toContain("import('./CensusRouteView')");
     expect(censusViewBlock).not.toContain('@/features/census/public-components');
     expect(censusRouteSource).toContain('@/features/census/census-view');
     expect(censusRouteSource).toContain('@/features/handoff/medical-handoff-spreadsheet');
     expect(censusRouteSource).not.toMatch(/from ['"]@\/features\/handoff['"]/);
-    expect(censusPublicSource).toContain("import('./census-view')");
+    expect(censusPublicSource).not.toContain('./components/CensusView');
     expect(censusPublicSource).not.toContain("import('./public-components')");
   });
 

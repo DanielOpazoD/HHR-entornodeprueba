@@ -331,6 +331,10 @@ decisión rechazada ni inventa ausencia local.
 
 ## Sesión
 
+- Al cerrar una sesión se retira su copia de autenticación de la pestaña antes de esperar la
+  auditoría. Una recarga durante un cierre manual vuelve al acceso y no restaura esa cuenta.
+  Si se vuelve a ingresar en la misma página, el censo abre en el día clínico que correspondía al
+  cerrar, igual que al volver al acceso desde otra sección.
 - Una corrida clínica se detiene si cambia el propietario o la generación de sesión. Conserva lo
   confirmado y la cola durable; una corrida interrumpida exige una captura nueva, sin reanudación
   ni avisos de sesión. Al cambiar de sesión solo se recupera la entrega de turno de enfermería;
