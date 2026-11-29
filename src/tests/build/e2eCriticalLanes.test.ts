@@ -168,10 +168,15 @@ it('preserves execution and performance artifact names and extraction paths for 
   const diagnostics = aggregate.steps.find(
     step => step.with?.name === 'e2e-critical-emulator-artifacts'
   );
-  for (const suite of ['critical', 'flow', 'cudyr'])
-    expect(String(diagnostics?.with?.path).split('\n')).toContain(
-      `reports/execution/${suite}.evidence.json`
-    );
+  const diagnosticPaths = String(diagnostics?.with?.path).trim().split('\n');
+  expect(diagnosticPaths).toEqual([
+    'reports/e2e/**',
+    '!reports/e2e/preview-blobs/**',
+    '!reports/e2e/preview-bootstrap/**',
+    'reports/execution/critical.evidence.json',
+    'reports/execution/flow.evidence.json',
+    'reports/execution/cudyr.evidence.json',
+  ]);
   const evidence = aggregate.steps.find(step => step.with?.pattern === 'test-execution-evidence-*');
   expect(evidence?.with).toEqual({
     pattern: 'test-execution-evidence-*',
