@@ -45,33 +45,35 @@ describe('censusStorageService', () => {
     vi.clearAllMocks();
   });
 
-  it('returns true when metadata exists for expected census path', async () => {
-    listAllMock.mockResolvedValue({
-      items: [{ name: '19-02-2026 - Censo Diario.xlsx' }],
-    });
+  it('queries just the exact daily file to confirm the backup exists', async () => {
+    const filePath = 'censo-diario/2026/02/19-02-2026 - Censo Diario.xlsx';
+    getMetadataMock.mockResolvedValue({ fullPath: filePath });
 
-    const exists = await checkCensusExists('2026-02-19');
+    await expect(checkCensusExists('2026-02-19')).resolves.toBe(true);
 
-    expect(exists).toBe(true);
-    expect(refMock).toHaveBeenCalledWith({}, 'censo-diario/2026/02');
+    expect(refMock).toHaveBeenCalledWith({}, filePath);
+    expect(getMetadataMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ fullPath: filePath })
+    );
+    expect(listAllMock).not.toHaveBeenCalled();
   });
 
-  it('returns false on expected lookup miss', async () => {
-    listAllMock.mockResolvedValue({
-      items: [{ name: '18-02-2026 - Censo Diario.xlsx' }],
+  it('reports missing when the exact backup object does not exist', async () => {
+    getMetadataMock.mockRejectedValue({ code: 'storage/object-not-found' });
+
+    await expect(checkCensusExistsDetailed('2026-02-19')).resolves.toEqual({
+      exists: false,
+      status: 'missing',
     });
-
-    const exists = await checkCensusExists('2026-02-19');
-
-    expect(exists).toBe(false);
   });
 
   it('returns detailed restricted status on unauthorized lookup', async () => {
-    listAllMock.mockRejectedValue({ code: 'storage/unauthorized' });
+    getMetadataMock.mockRejectedValue({ code: 'storage/unauthorized' });
 
-    const exists = await checkCensusExistsDetailed('2026-02-19');
-
-    expect(exists).toEqual({ exists: false, status: 'restricted' });
+    await expect(checkCensusExistsDetailed('2026-02-19')).resolves.toEqual({
+      exists: false,
+      status: 'restricted',
+    });
   });
 
   it('returns false for invalid input date without crashing', async () => {
