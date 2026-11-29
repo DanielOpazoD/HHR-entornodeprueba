@@ -11,9 +11,10 @@ import {
   fetchSyslabExamDetails,
   searchSyslabExams,
 } from '@/services/laboratory/syslabService';
-import { onSessionChange } from '@/services/session/sessionStorageTransition';
+import { isSyslabExtensionLink } from '@/services/laboratory/syslabExtensionBridge';
+import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { LabAnalysisData } from '@/types/domain/labAnalyticsTypes';
-import type { SyslabExamItem } from '@/types/domain/labExamTypes';
+import type { LabResultRow, SyslabExamItem } from '@/types/domain/labExamTypes';
 import { buildAnalysisData } from '../controllers/labAnalyticsController';
 import { parseDateDDMMYYYY } from '../controllers/labFormattingController';
 import { useSyslabAccess, type SyslabAccessModel } from './useSyslabAccess';
@@ -68,13 +69,32 @@ interface UseSyslabHospitalizationReportsParams {
 /** Reports of one hospitalization; under the laboratory namespace of the query cache. */
 const HOSPITALIZATION_KEY = ['laboratory', 'hospitalization'] as const;
 
+type LinkedExam = SyslabExamItem & { link: string };
+type ConfirmedFindings = Record<string, LabResultRow[]>;
+
+/** A renewed opaque link still names the same report in its original transport. */
+const reportKey = (exam: LinkedExam) =>
+  JSON.stringify([
+    isSyslabExtensionLink(exam.link)
+      ? 'extension'
+      : exam.link.startsWith('hhr-syslab-remote://report/')
+        ? 'remote'
+        : exam.link,
+    exam.id,
+    exam.date,
+    exam.time,
+    exam.origin,
+    exam.exams,
+  ]);
+
 /** Reports of this hospitalization: with a link, and not before the admission day. */
 const filterHospitalizationExams = (
   items: SyslabExamItem[] | undefined,
   admissionDate: string
-): SyslabExamItem[] =>
+): LinkedExam[] =>
   (items ?? []).filter(
-    exam => exam.link && (!admissionDate || parseDateDDMMYYYY(exam.date) >= admissionDate)
+    (exam): exam is LinkedExam =>
+      Boolean(exam.link) && (!admissionDate || parseDateDDMMYYYY(exam.date) >= admissionDate)
   );
 
 // Several people share one computer: a new Eloísa session forgets every hospitalization read,
@@ -132,37 +152,80 @@ export const useSyslabHospitalizationReports = ({
     () => filterHospitalizationExams(list.data, admissionDate),
     [list.data, admissionDate]
   );
-  const examIds = exams.map(exam => exam.id).join(',');
+  const reportsKey = useMemo(() => JSON.stringify(exams.map(reportKey)), [exams]);
+  const scopeKey = [...HOSPITALIZATION_KEY, generation, rutBody, episodeId, admissionDate];
+  const confirmedKey = [...scopeKey, 'confirmed-findings'];
+  const analysisKey = [...scopeKey, 'analysis', reportsKey];
 
   const analysis = useQuery<HospitalizationAnalysis, Error>({
-    queryKey: [...HOSPITALIZATION_KEY, generation, 'analysis', rutBody, episodeId, examIds],
+    queryKey: analysisKey,
     enabled: listFresh && exams.length > 0,
     // Reports already read do not change; reports Syslab could not deliver are asked again.
     staleTime: query => (query.state.data?.pending ? SYSLAB_LIST_REUSE_MS : Infinity),
     gcTime: SYSLAB_LIST_RETENTION_MS,
     retry: false,
     queryFn: async ({ signal }): Promise<HospitalizationAnalysis> => {
-      // Links come from the list as cached now, not from the render that started this read, so a
-      // retry after renewing the list never asks for links that already expired.
+      const isSessionShown = sessionEpochGuard(generation);
+      const isCurrent = () => isSessionShown() && !signal.aborted;
+      // A retry after renewing the list uses the current links, not the expired batch.
       const current = filterHospitalizationExams(
         queryClient.getQueryData<SyslabExamItem[]>(listKey),
         admissionDate
       );
-      setProgress({ completed: 0, total: current.length });
-      const response = await fetchSyslabExamDetails(
-        current.map(exam => exam.link as string),
-        {
-          isCurrent: () => !signal.aborted,
+      if (!isCurrent() || JSON.stringify(current.map(reportKey)) !== reportsKey) {
+        throw new Error('Análisis cancelado.');
+      }
+      const cached = episodeId
+        ? queryClient.getQueryData<ConfirmedFindings>(confirmedKey)
+        : undefined;
+      const missing = current.filter(exam => !cached?.[reportKey(exam)]);
+      const completed = current.length - missing.length;
+      const links = [...new Set(missing.map(exam => exam.link))];
+      let pendingLinks: string[] = [];
+      const confirmed: ConfirmedFindings = { ...cached };
+
+      if (links.length > 0) {
+        setProgress({ completed, total: current.length });
+        const response = await fetchSyslabExamDetails(links, {
+          isCurrent,
           onProgress: value => {
-            if (!signal.aborted) setProgress(value);
+            if (isCurrent())
+              setProgress({
+                ...value,
+                completed: completed + value.completed,
+                total: current.length,
+              });
           },
+        });
+        if (!isCurrent()) throw new Error('Análisis cancelado.');
+        if (!response.success)
+          throw new Error(response.error || 'No se pudieron leer los informes.');
+        pendingLinks = response.omittedUrls ?? [];
+        const findingsByLink = new Map(response.data.map(detail => [detail.url, detail.findings]));
+        const newlyConfirmed: ConfirmedFindings = {};
+        for (const exam of missing) {
+          const findings = findingsByLink.get(exam.link);
+          if (findings) newlyConfirmed[reportKey(exam)] = findings;
         }
-      );
-      if (!response.success) throw new Error(response.error || 'No se pudieron leer los informes.');
+        Object.assign(confirmed, newlyConfirmed);
+        if (episodeId)
+          queryClient.setQueryData<ConfirmedFindings>(confirmedKey, previous => ({
+            ...previous,
+            ...newlyConfirmed,
+          }));
+      }
+      const detailsByLink = new Map<string, LabResultRow[]>();
+      for (const exam of current) {
+        const findings = confirmed[reportKey(exam)];
+        if (findings) detailsByLink.set(exam.link, findings);
+      }
       return {
-        analysis: buildAnalysisData(response.data, current),
-        pending: response.omittedUrls?.length ?? 0,
-        pendingLinks: response.omittedUrls ?? [],
+        analysis: buildAnalysisData(
+          Array.from(detailsByLink, ([url, findings]) => ({ url, findings })),
+          current
+        ),
+        pending: pendingLinks.length,
+        pendingLinks,
       };
     },
   });
@@ -199,13 +262,24 @@ export const useSyslabHospitalizationReports = ({
         : '';
 
   const retry = (): void => {
+    const isSessionShown = sessionEpochGuard(generation);
+    if (!isSessionShown()) return;
     if (access.state !== 'connected') {
       void access.refresh();
       return;
     }
     // A failed read may come from expired links: renew the list first, then read again.
-    void list.refetch().then(() => {
-      if (analysis.isError) void analysis.refetch();
+    void list.refetch().then(result => {
+      if (!isSessionShown() || !result.isSuccess || (!analysis.isError && !analysis.data?.pending))
+        return;
+      const renewed = filterHospitalizationExams(result.data, admissionDate);
+      // A changed selection starts its own read. Recheck this one if only the links changed.
+      if (JSON.stringify(renewed.map(reportKey)) === reportsKey) {
+        void queryClient.invalidateQueries(
+          { queryKey: analysisKey, exact: true },
+          { cancelRefetch: false }
+        );
+      }
     });
   };
 
