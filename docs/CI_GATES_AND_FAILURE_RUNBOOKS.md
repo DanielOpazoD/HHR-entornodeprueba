@@ -245,7 +245,7 @@ las huellas de sus entradas. La procedencia del preview se compara con el id y e
 intento de la corrida de la PR, no con los del push a `main`: una PR verde en su intento 2
 sirve aunque `main` corra en el intento 1, y un productor de un intento posterior al de esa
 corrida sigue rechazado. Los demás artefactos de la evidencia (confianza, cobertura,
-telemetría de CI, rendimiento del censo, Lighthouse) se leen de la corrida de la PR que
+telemetría de CI, rendimiento del censo) se leen de la corrida de la PR que
 nombra `ci-summary`.
 
 ### Jobs exclusivos de `main`
@@ -719,9 +719,8 @@ Push validations use a unique run ID, preserving every `main` and `develop` run
 sin cancelación del segundo ante un fallo del primero. Sólo la rama lint guarda
 `node_modules` inmediatamente después de `npm ci`. Ambos deben aprobar antes
 de generar la evidencia que consume la compilación.
-`quality-static-governance-snapshots`, `build-budget` y `lighthouse-ci` reutilizan
-esa instalación mediante `.github/actions/setup-ci-dependencies`; sus dependencias
-entre jobs, pruebas y umbrales permanecen iguales. La clave exige imagen/revisión del runner, sistema,
+`quality-static-governance-snapshots` y `build-budget` reutilizan esa instalación
+mediante `.github/actions/setup-ci-dependencies`. La clave exige imagen/revisión del runner, sistema,
 arquitectura, versión exacta de Node, manifiesto, lockfile, configuración npm y
 versión de la propia acción. No se aceptan coincidencias por prefijo.
 
@@ -736,7 +735,20 @@ etapas consecutivas consumía aproximadamente 55–66 segundos por etapa. Compar
 los tiempos del paso `Setup CI dependencies` y del workflow completo, separando
 la primera instalación de las restauraciones; una reducción del paso no garantiza
 igual reducción global si otra rama pasa a dominar el tiempo. Reversión: reemplazar
-la acción por `setup-node` + `npm ci` en esos cuatro jobs y retirar su acción local.
+la acción por `setup-node` + `npm ci` en esos jobs y retirar su acción local.
+
+### Lighthouse a demanda
+
+Para auditar la pantalla de inicio en Chrome o Chromium, compila la versión que quieras medir y
+ejecuta Lighthouse desde la raíz del repositorio.
+
+```sh
+npm run build
+npx --yes @lhci/cli@0.16.1 autorun --config=./lighthouserc.json
+```
+
+El informe de los tres recorridos queda en `.lighthouseci/reports/`. Las pruebas de rendimiento de
+inicio de sesión y censo siguen en CI mediante `e2e/startup-performance-budget.spec.ts`.
 
 ### Una sola validación de vista previa
 
@@ -783,7 +795,7 @@ y el carril más lento en revisiones equivalentes; si un carril pasa de ~5 min,
 reequilibrar en `previewSmokeLaneSupport.mjs`.
 
 Un solo build de vista previa: `build-budget` compila una vez desde `ci-scope` sin
-esperar snapshots de gobernanza y los carriles de vista previa, Lighthouse y
+esperar snapshots de gobernanza. Los carriles de vista previa y
 `postmerge-evidence` reutilizan el mismo artefacto `dist`.
 
 Owner: CI HHR. Reversión: devolver el paso `npm run ci:preview-smoke:built` y la

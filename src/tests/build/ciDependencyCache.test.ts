@@ -359,10 +359,8 @@ it('reuses exact dependencies across compatible jobs with one PR-phase writer pe
       true
     );
     const checkoutIndex = job.steps.findIndex(step => /^actions\/checkout@/i.test(step.uses ?? ''));
-    const firstCommandIndex = job.steps.findIndex(
-      step =>
-        /\b(?:npm|npx|node)\b/.test(step.run ?? '') ||
-        /^treosh\/lighthouse-ci-action@/i.test(step.uses ?? '')
+    const firstCommandIndex = job.steps.findIndex(step =>
+      /\b(?:npm|npx|node)\b/.test(step.run ?? '')
     );
     expect(checkoutIndex, jobName).toBeGreaterThanOrEqual(0);
     expect(setupIndex, jobName).toBeGreaterThan(checkoutIndex);

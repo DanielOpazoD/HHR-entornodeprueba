@@ -155,13 +155,7 @@ describe('check-main-only-jobs.mjs', () => {
   });
 });
 
-// Every job ci-summary does not need, directly or through another job, is outside the
-// required check: nothing fails when it is skipped. Each one is either checked by
-// main-only-jobs or listed here because it also runs on pull requests, where its absence
-// shows in the pull request itself. No condition is parsed: a new job is classified by
-// where it hangs, however its `if` is spelled.
-const OUTSIDE_CI_SUMMARY_ON_PULL_REQUESTS = ['lighthouse-ci'];
-
+// Traverse the workflow so every job outside the required check is accounted for.
 const jobsOutsideCiSummary = (jobs: Record<string, WorkflowJob>): string[] => {
   const required = new Set(['ci-strict-summary']);
   const visit = (id: string) => {
@@ -183,13 +177,9 @@ describe('the main-only-jobs job in ci-cd.yml', () => {
   ).jobs;
   const checker = jobs['main-only-jobs'];
 
-  it('checks every job outside ci-summary that does not also run on pull requests', () => {
-    expect(jobsOutsideCiSummary(jobs)).toEqual(
-      [...MAIN_ONLY_JOBS, ...OUTSIDE_CI_SUMMARY_ON_PULL_REQUESTS, 'main-only-jobs'].sort()
-    );
+  it('checks every job outside ci-summary', () => {
+    expect(jobsOutsideCiSummary(jobs)).toEqual([...MAIN_ONLY_JOBS, 'main-only-jobs'].sort());
     expect(jobNeeds(checker).sort()).toEqual(['ci-strict-summary', ...MAIN_ONLY_JOBS].sort());
-    for (const id of OUTSIDE_CI_SUMMARY_ON_PULL_REQUESTS)
-      expect(jobs[id].if ?? '', id).not.toMatch(/github\.(ref|ref_name|event_name)/);
   });
 
   it.each([

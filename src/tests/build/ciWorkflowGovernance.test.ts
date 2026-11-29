@@ -5,13 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
 
 import {
-  collectArtifactDownloads,
   collectArtifactUploads,
   collectCiArtifactContractIssues,
-  collectTransitiveNeeds,
   parseWorkflowJobs,
 } from '../../../scripts/ciArtifactContractSupport.mjs';
-import { parseWorkflow } from './workflowYamlTestSupport';
 
 const readText = (relativePath: string) =>
   fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8');
@@ -307,48 +304,6 @@ describe('CI artifact contracts', () => {
 
     expect(collectCiArtifactContractIssues(reformat(String(document)))).toContain(
       'postmerge-evidence: must verify "preview-bootstrap-artifacts" from producer "final-confidence-and-readiness".'
-    );
-  });
-
-  it('runs Lighthouse against the validated dist from the same workflow without rebuilding', () => {
-    const jobs = parseWorkflowJobs(ciWorkflow);
-    const lighthouse = jobs.get('lighthouse-ci');
-    const downloads = collectArtifactDownloads(jobs).filter(job => job.jobName === 'lighthouse-ci');
-    const uploads = collectArtifactUploads(jobs).filter(artifact => artifact.name === 'dist');
-
-    expect(lighthouse).toBeDefined();
-    expect(uploads).toHaveLength(1);
-    expect(uploads[0]).toMatchObject({ jobName: 'build', path: 'dist/' });
-    expect(collectTransitiveNeeds(jobs, 'lighthouse-ci')).toContain('build');
-    expect(downloads).toHaveLength(1);
-    expect(downloads[0]).toMatchObject({ name: 'dist', path: 'dist' });
-    // Same-run artifact: no cross-run or cross-repository download inputs.
-    for (const input of ['run-id', 'repository', 'artifact-ids'])
-      expect(downloads[0].with).not.toHaveProperty(input);
-
-    const job = parseWorkflow(ciWorkflow).jobs['lighthouse-ci'];
-    const auditIndex = job.steps.findIndex(step =>
-      step.uses?.startsWith('treosh/lighthouse-ci-action@')
-    );
-    expect(downloads[0].stepIndex).toBeLessThan(auditIndex);
-    expect(job.steps.some(step => step.run?.includes('npm run build'))).toBe(false);
-    expect(
-      [job, ...job.steps].some(
-        entry => (entry as { 'continue-on-error'?: unknown })['continue-on-error'] === true
-      )
-    ).toBe(false);
-    expect(job.steps.some(step => step.uses === './.github/actions/setup-ci-dependencies')).toBe(
-      true
-    );
-    expect(job.steps[auditIndex].with).toMatchObject({
-      configPath: './lighthouserc.json',
-      uploadArtifacts: true,
-    });
-
-    const config = JSON.parse(readText('lighthouserc.json'));
-    expect(config.ci.collect.numberOfRuns).toBe(3);
-    expect(config.ci.collect.startServerCommand).toBe(
-      'npm run preview -- --port 4173 --host 127.0.0.1'
     );
   });
 
