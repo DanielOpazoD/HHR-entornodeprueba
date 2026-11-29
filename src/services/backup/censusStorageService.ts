@@ -251,14 +251,13 @@ export const listCensusFilesInMonthWithReport = createListFilesInMonthWithReport
 >({
   storageRoot: STORAGE_ROOT,
   parseFilePath,
-  mapToFile: (item, metadata, downloadUrl, parsed) => {
+  mapToFile: (item, metadata, parsed) => {
     const [year, month, day] = parsed.date.split('-');
     const displayName = `${day}-${month}-${year} - Censo Diario.xlsx`;
 
     return {
       name: displayName,
       fullPath: item.fullPath,
-      downloadUrl,
       date: parsed.date,
       createdAt: metadata.customMetadata?.uploadedAt || metadata.timeCreated,
       size: metadata.size,

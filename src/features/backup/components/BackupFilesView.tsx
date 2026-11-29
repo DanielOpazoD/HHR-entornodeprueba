@@ -99,12 +99,13 @@ export const BackupFilesView: React.FC<BackupFilesViewProps> = ({
         />
       </div>
 
-      <BackupFilesPreview
-        previewFile={previewFile}
-        selectedBackupType={selectedBackupType}
-        onClose={() => setPreviewFile(null)}
-        onDownload={handlers.handleDownload}
-      />
+      {previewFile && (
+        <BackupFilesPreview
+          previewFile={previewFile}
+          selectedBackupType={selectedBackupType}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
     </div>
   );
 };

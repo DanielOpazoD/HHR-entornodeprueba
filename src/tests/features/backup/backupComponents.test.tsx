@@ -8,16 +8,24 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 
 import { BackupFilesToolbar } from '@/features/backup/components/internal/BackupFilesToolbar';
 import { BackupFilesContent } from '@/features/backup/components/internal/BackupFilesContent';
+import { BackupFilesPreview } from '@/features/backup/components/internal/BackupFilesPreview';
 import { FolderCard, Breadcrumbs } from '@/features/backup/components/internal/BackupDriveItems';
 import { formatFileSize, type BaseStoredFile, type StoredPdfFile } from '@/types/backupArtifacts';
 import type { BackupItem } from '@/hooks/backupFileBrowserContracts';
 import { formatBackupShiftLabel } from '@/shared/backup/backupPresentation';
 import { SHIFT_TYPE_CONFIG } from '@/types/backup';
+import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
+
+vi.mock('@/services/backup/backupStorageRuntimeSupport', () => ({
+  readBackupDownloadUrl: vi.fn(),
+}));
 
 // ─── Utility: formatFileSize ────────────────────────────────────────
 
@@ -227,7 +235,6 @@ describe('BackupFilesContent', () => {
   const handoffFile = (date: string, shiftType: 'day' | 'night'): StoredPdfFile => ({
     name: `Entrega sintética ${date} ${shiftType}.pdf`,
     fullPath: `entregas-enfermeria/2026/03/${date}-${shiftType}.pdf`,
-    downloadUrl: `https://example.test/${date}-${shiftType}.pdf`,
     date,
     createdAt: `${date}T12:00:00.000Z`,
     size: 2048,
@@ -312,7 +319,6 @@ describe('BackupFilesContent', () => {
     const censusFile: BaseStoredFile = {
       name: 'Censo sintético 2026-03-15.xlsx',
       fullPath: 'censo-diario/2026/03/2026-03-15.xlsx',
-      downloadUrl: 'https://example.test/censo-2026-03-15.xlsx',
       date: '2026-03-15',
       createdAt: '2026-03-15T12:00:00.000Z',
       size: 2048,
@@ -342,5 +348,60 @@ describe('BackupFilesContent', () => {
     expect(screen.queryByRole('button', { name: /2025/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /2026/ }));
     expect(onOpenFolder).toHaveBeenCalledWith(matching.data);
+  });
+});
+
+describe('BackupFilesPreview', () => {
+  const file: StoredPdfFile = {
+    name: 'Entrega de prueba.pdf',
+    fullPath: 'entregas-enfermeria/2026/03/15-03-2026 - Turno Largo.pdf',
+    date: '2026-03-15',
+    createdAt: '2026-03-15T12:00:00.000Z',
+    size: 2048,
+    shiftType: 'day',
+  };
+
+  it('opens only the selected PDF and reuses its link for the preview download', async () => {
+    const url = 'https://example.test/backup.pdf';
+    let resolveLink!: (value: string) => void;
+    vi.mocked(readBackupDownloadUrl).mockReturnValueOnce(
+      new Promise(resolve => (resolveLink = resolve))
+    );
+    const { wrapper } = createQueryClientTestWrapper();
+    const open = vi.spyOn(defaultBrowserWindowRuntime, 'open').mockReturnValue(null);
+    try {
+      render(
+        <BackupFilesPreview previewFile={file} selectedBackupType="handoff" onClose={vi.fn()} />,
+        { wrapper }
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('Abriendo respaldo');
+      expect(screen.queryByTitle(file.name)).toBeNull();
+      expect(readBackupDownloadUrl).toHaveBeenCalledExactlyOnceWith(
+        file.fullPath,
+        expect.any(Function)
+      );
+
+      await act(async () => resolveLink(url));
+      expect(await screen.findByTitle(file.name)).toHaveAttribute('src', `${url}#toolbar=0`);
+      fireEvent.click(screen.getByRole('button', { name: 'Descargar' }));
+      expect(open).toHaveBeenCalledExactlyOnceWith(url, '_blank', 'noopener,noreferrer');
+      expect(readBackupDownloadUrl).toHaveBeenCalledTimes(1);
+    } finally {
+      open.mockRestore();
+      vi.mocked(readBackupDownloadUrl).mockClear();
+    }
+  });
+
+  it('shows the file access error without attempting to display a preview', async () => {
+    vi.mocked(readBackupDownloadUrl).mockRejectedValueOnce(
+      new Error('No tienes acceso al archivo de respaldo.')
+    );
+    const { wrapper } = createQueryClientTestWrapper();
+    render(
+      <BackupFilesPreview previewFile={file} selectedBackupType="handoff" onClose={vi.fn()} />,
+      { wrapper }
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tienes acceso al archivo');
+    expect(screen.queryByTitle(file.name)).toBeNull();
   });
 });

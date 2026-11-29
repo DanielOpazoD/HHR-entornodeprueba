@@ -14,6 +14,7 @@ import {
   createPdfStorageService,
   listFilesInMonthWithReport,
 } from '@/services/backup/pdfStorageService';
+import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
 import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 
 vi.mock('firebase/storage', () => ({
@@ -98,7 +99,6 @@ describe('pdfStorageService file contracts', () => {
       {
         name,
         fullPath: item.fullPath,
-        downloadUrl,
         date: '2026-01-03',
         shiftType,
         createdAt: uploadedAt,
@@ -108,7 +108,7 @@ describe('pdfStorageService file contracts', () => {
     expect(ref).toHaveBeenCalledExactlyOnceWith(storage, 'entregas-enfermeria/2026/01');
     expect(listAll).toHaveBeenCalledExactlyOnceWith({ fullPath: 'entregas-enfermeria/2026/01' });
     expect(getMetadata).toHaveBeenCalledExactlyOnceWith(item);
-    expect(getDownloadURL).toHaveBeenCalledExactlyOnceWith(item);
+    expect(getDownloadURL).not.toHaveBeenCalled();
   });
 
   it('keeps valid files, reports unparsed names and falls back to the storage timestamp', async () => {
@@ -131,7 +131,6 @@ describe('pdfStorageService file contracts', () => {
       {
         name: valid.name,
         fullPath: valid.fullPath,
-        downloadUrl,
         date: '2026-01-03',
         shiftType: 'day',
         createdAt: uploadedAt,
@@ -139,5 +138,36 @@ describe('pdfStorageService file contracts', () => {
       },
     ]);
     expect(result.report).toMatchObject({ skippedUnparsed: 1, timedOut: false });
+  });
+
+  it('lists 30 backups and resolves a link only for the chosen file', async () => {
+    const items = Array.from({ length: 30 }, (_, index) =>
+      storedReference(`2026-01-${String(index + 1).padStart(2, '0')}_turno-largo.pdf`)
+    );
+    vi.mocked(listAll).mockResolvedValue({ items, prefixes: [] });
+
+    const result = await listFilesInMonthWithReport('2026', '01', runtime);
+
+    expect(result.files.map(file => file.fullPath)).toEqual(
+      items.map(item => item.fullPath).reverse()
+    );
+    expect(getMetadata).toHaveBeenCalledTimes(30);
+    expect(getDownloadURL).not.toHaveBeenCalled();
+
+    const [chosen] = result.files;
+    await expect(readBackupDownloadUrl(chosen.fullPath, () => true, runtime)).resolves.toBe(
+      downloadUrl
+    );
+    expect(getDownloadURL).toHaveBeenCalledExactlyOnceWith({ fullPath: chosen.fullPath });
+  });
+
+  it.each([
+    ['storage/object-not-found', 'El archivo ya no está disponible'],
+    ['storage/unauthorized', 'No tienes acceso al archivo'],
+  ])('reports %s while resolving the chosen file', async (code, message) => {
+    vi.mocked(getDownloadURL).mockRejectedValueOnce({ code });
+    await expect(
+      readBackupDownloadUrl(storedReference('synthetic.pdf').fullPath, () => true, runtime)
+    ).rejects.toThrow(message);
   });
 });

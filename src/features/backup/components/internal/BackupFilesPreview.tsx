@@ -1,8 +1,14 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 
+import { BaseModal } from '@/components/shared/BaseModal';
 import { PdfViewerModal } from '@/features/backup/components/PdfViewerModal';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import type { BackupType } from '@/hooks/backupFileBrowserContracts';
-import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
+import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import type { BaseStoredFile } from '@/types/backupArtifacts';
 
 const ExcelViewerModal = React.lazy(() =>
   import('@/features/backup/components/ExcelViewerModal').then(module => ({
@@ -11,30 +17,51 @@ const ExcelViewerModal = React.lazy(() =>
 );
 
 interface BackupFilesPreviewProps {
-  previewFile: BaseStoredFile | StoredPdfFile | null;
+  previewFile: BaseStoredFile;
   selectedBackupType: BackupType;
   onClose: () => void;
-  onDownload: (file: BaseStoredFile | StoredPdfFile) => void;
 }
 
 export const BackupFilesPreview: React.FC<BackupFilesPreviewProps> = ({
   previewFile,
   selectedBackupType,
   onClose,
-  onDownload,
 }) => {
-  if (!previewFile) {
-    return null;
+  const generation = useSessionEpoch();
+  const isCurrent = sessionEpochGuard(generation);
+  const link = useQuery({
+    queryKey: ['backups', 'preview', generation, previewFile.fullPath],
+    queryFn: ({ signal }) =>
+      readBackupDownloadUrl(previewFile.fullPath, () => isCurrent() && !signal.aborted),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always',
+  });
+  const url = link.data;
+  if (!url) {
+    return (
+      <BaseModal isOpen onClose={onClose} title={previewFile.name}>
+        {link.isError ? (
+          <p role="alert">{link.error.message}</p>
+        ) : (
+          <p role="status">Abriendo respaldo…</p>
+        )}
+      </BaseModal>
+    );
   }
 
+  const onDownload = () => {
+    if (isCurrent()) defaultBrowserWindowRuntime.open(url, '_blank', 'noopener,noreferrer');
+  };
   if (previewFile.name.endsWith('.xlsx')) {
     return (
       <React.Suspense fallback={null}>
         <ExcelViewerModal
           fileName={previewFile.name}
-          downloadUrl={previewFile.downloadUrl}
+          downloadUrl={url}
           onClose={onClose}
-          onDownload={() => onDownload(previewFile)}
+          onDownload={onDownload}
           canDownload={true}
           subtitle={
             selectedBackupType === 'census'
@@ -49,9 +76,9 @@ export const BackupFilesPreview: React.FC<BackupFilesPreviewProps> = ({
   return (
     <PdfViewerModal
       fileName={previewFile.name}
-      url={previewFile.downloadUrl}
+      url={url}
       onClose={onClose}
-      onDownload={() => onDownload(previewFile)}
+      onDownload={onDownload}
     />
   );
 };

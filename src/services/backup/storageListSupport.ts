@@ -9,12 +9,7 @@ export interface MonthInfo {
 export interface ListFilesConfig<T, TParsed extends { date: string } = { date: string }> {
   storageRoot: string;
   parseFilePath: (path: string) => TParsed | null;
-  mapToFile: (
-    item: StorageReference,
-    metadata: FullMetadata,
-    downloadUrl: string,
-    parsed: TParsed
-  ) => T;
+  mapToFile: (item: StorageReference, metadata: FullMetadata, parsed: TParsed) => T;
 }
 
 export interface StorageListResult<T> {

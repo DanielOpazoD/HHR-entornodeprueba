@@ -12,18 +12,24 @@ import {
 import { presentBackupListingOutcome } from '@/hooks/controllers/backupStorageOutcomeController';
 import type { BackupFolder, BackupType } from '@/hooks/backupFileBrowserContracts';
 import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 
 export const useBackupFileBrowser = (initialBackupType: BackupType = 'handoff') => {
   const { success, warning, info, error: notifyError } = useNotification();
   const { confirm } = useConfirmDialog();
   const { role } = useAuth();
+  const generation = useSessionEpoch();
   const canDelete = canUseAdminMaintenanceActions(role);
   const lastReportSignatureRef = useRef('');
   const [selectedBackupType, setSelectedBackupType] = useState<BackupType>(initialBackupType);
   const [path, setPath] = useState<string[]>(() => buildInitialBackupBrowserPath());
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
-  const [previewFile, setPreviewFile] = useState<BaseStoredFile | StoredPdfFile | null>(null);
+  const [preview, setPreview] = useState<{ file: BaseStoredFile; generation: number } | null>(null);
+  const setPreviewFile = useCallback(
+    (file: BaseStoredFile | StoredPdfFile | null) => setPreview(file ? { file, generation } : null),
+    [generation]
+  );
 
   const handleFolderClick = useCallback((folderData: BackupFolder) => {
     if (folderData.type === 'year') {
@@ -69,6 +75,7 @@ export const useBackupFileBrowser = (initialBackupType: BackupType = 'handoff') 
     selectedBackupType,
     path,
     role,
+    generation,
     items,
     refetch,
     notifications: {
@@ -112,7 +119,7 @@ export const useBackupFileBrowser = (initialBackupType: BackupType = 'handoff') 
     setViewMode,
     searchQuery,
     setSearchQuery,
-    previewFile,
+    previewFile: preview?.generation === generation ? preview.file : null,
     listingIncomplete: Boolean(listingOutcome && listingOutcome.status !== 'success'),
     setPreviewFile,
     items,

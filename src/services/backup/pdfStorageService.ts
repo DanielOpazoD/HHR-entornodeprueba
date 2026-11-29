@@ -306,10 +306,9 @@ export const listFilesInMonthWithReport = createListFilesInMonthWithReport<
 >({
   storageRoot: STORAGE_ROOT,
   parseFilePath,
-  mapToFile: (item, metadata, downloadUrl, parsed) => ({
+  mapToFile: (item, metadata, parsed) => ({
     name: item.name,
     fullPath: item.fullPath,
-    downloadUrl,
     date: parsed.date,
     shiftType: parsed.shiftType,
     createdAt: metadata.customMetadata?.uploadedAt || metadata.timeCreated,
