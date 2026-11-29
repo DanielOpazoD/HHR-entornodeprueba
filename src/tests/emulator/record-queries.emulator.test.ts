@@ -152,6 +152,21 @@ describeEmulator('record queries against the real server', () => {
     ).toEqual([]);
   });
 
+  it('reads a confirmed range by day ID, including a legacy record without a date field', async () => {
+    await seed([
+      ['2026-02-01', record('2026-02-01')],
+      ['2026-02-14', { beds: {}, lastUpdated: '2026-02-14T12:00:00Z' }],
+      ['2026-03-01', record('2026-03-01')],
+    ]);
+    const rows = await getRecordsRangeFromFirestore('2026-02-01', '2026-02-28', {
+      requireServer: true,
+      byDocumentId: true,
+    });
+    expect(rows.map(row => row.date)).toEqual(['2026-02-01', '2026-02-14']);
+    const legacy = await getRecordFromFirestoreDetailed('2026-02-14', { source: 'server' });
+    expect(legacy).toMatchObject({ status: 'resolved', record: rows[1] });
+  });
+
   it('paginates tied dates without losing documents and excludes missing date fields', async () => {
     const ids = Array.from({ length: 21 }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`);
     await seed(ids.map(id => [id, { ...record('2026-03-01'), lastUpdated: `${id}T12:00:00Z` }]));
