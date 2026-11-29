@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { usePatchDailyRecordMutation, useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
@@ -43,6 +43,7 @@ const recoveredCount = () => getOperationalTelemetrySummary().dailyRecordRecover
 
 afterEach(async () => {
   cleanup();
+  onlineManager.setOnline(true);
   clearPendingDailyRecordPatchesForTests();
   resetDailyRecordFreshnessGateForTests();
   await hospitalDB.dailyRecords.clear();
@@ -143,6 +144,38 @@ async function openConfirmedDay() {
     },
   };
 }
+
+it.each([true, false])(
+  'shares the reconnect read with a simultaneous null snapshot (confirmed: %s)',
+  async serverConfirmed => {
+    const census = await openConfirmedDay();
+    let confirm!: (value: ReturnType<typeof confirmed>) => void;
+    const next = new Promise<ReturnType<typeof confirmed>>(resolve => {
+      confirm = resolve;
+    });
+    const remote = confirmed('12', 'cambio de otro equipo');
+    census.read.mockClear().mockReturnValueOnce(next).mockResolvedValue(remote);
+
+    act(() => onlineManager.setOnline(false));
+    await act(async () => onlineManager.setOnline(true));
+    await waitFor(() => expect(census.read).toHaveBeenCalledTimes(1));
+    await act(async () => census.emit(empty()));
+    const reads = census.read.mock.calls.length;
+    await act(async () =>
+      confirm(
+        serverConfirmed
+          ? remote
+          : createDailyRecordReadResult(date, record('10', 'local'), 'indexeddb')
+      )
+    );
+
+    expect(reads).toBe(1);
+    await waitFor(() =>
+      expect(census.shown()).toEqual({ value: 'cambio de otro equipo', confirmed: true })
+    );
+    expect(census.read).toHaveBeenCalledTimes(serverConfirmed ? 1 : 2);
+  }
+);
 
 it('keeps the day unconfirmed after a failed read and reads the newer day when remote returns', async () => {
   const census = await openConfirmedDay();
