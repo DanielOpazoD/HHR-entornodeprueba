@@ -9,7 +9,7 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 }));
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
-import { projectPatientHistoryRecord } from '@/features/census/services/patientHistoryRecordLoader';
+import { loadPatientHistoryRecords } from '@/features/census/services/patientHistoryRecordLoader';
 
 const record = (date: string) =>
   DataFactory.createMockDailyRecord(date, {
@@ -154,28 +154,50 @@ describe('complete paged patient history', () => {
     expect(mocks.local).not.toHaveBeenCalled();
   });
 
-  it('projects only movement fields while preserving crib identity and tombstones without mutating source', () => {
+  it('retains only matching occupants and active movements without copying clinical snapshots', async () => {
     const original = record('2026-01-01');
-    original.beds.R1.clinicalCrib = {
-      ...DataFactory.createMockPatient('R1-cuna'),
-      rut: 'child',
-      admissionDate: '2026-01-01',
-    };
+    original.beds.R1.clinicalCrib = DataFactory.createMockPatient('R1-cuna', {
+      rut: 'unrelated-1',
+    });
+    original.beds.R2 = DataFactory.createMockPatient('R2', {
+      rut: 'unrelated-2',
+      clinicalCrib: DataFactory.createMockPatient('R2-cuna', { rut: 'synthetic-1' }),
+    });
+    original.beds.R3 = DataFactory.createMockPatient('R3', { rut: 'unrelated-3' });
     original.discharges = [
       DataFactory.createMockDischarge({
+        rut: 'synthetic-1',
         originalData: original.beds.R1,
         deletedAt: '2026-01-02T10:00:00Z',
       }),
+      DataFactory.createMockDischarge({ rut: 'unrelated-3', originalData: original.beds.R3 }),
     ];
-    original.transfers = [DataFactory.createMockTransfer({ originalData: original.beds.R1 })];
+    original.transfers = [
+      DataFactory.createMockTransfer({ rut: 'synthetic-1', originalData: original.beds.R1 }),
+      DataFactory.createMockTransfer({ rut: 'unrelated-3', originalData: original.beds.R3 }),
+    ];
     const copy = structuredClone(original);
-    const projected = projectPatientHistoryRecord(original);
-    expect(projected.beds.R1.clinicalCrib?.rut).toBe('child');
-    expect(projected.discharges[0].deletedAt).toBe(original.discharges[0].deletedAt);
-    expect(projected.beds.R1).not.toHaveProperty('vitalSigns');
-    expect(projected.discharges[0]).not.toHaveProperty('originalData');
+    mocks.pages.mockImplementation(async function* () {
+      yield [original];
+    });
+    const {
+      records: [projected],
+    } = await loadPatientHistoryRecords('synthetic-1', {
+      forceFullRemoteHydration: true,
+    });
+
+    expect(projected.beds).toMatchObject([
+      { bedId: 'R1', patient: { patientName: original.beds.R1.patientName }, crib: null },
+      {
+        bedId: 'R2',
+        patient: null,
+        crib: { patientName: original.beds.R2.clinicalCrib?.patientName },
+      },
+    ]);
+    expect(projected.beds[0].patient).not.toHaveProperty('vitalSigns');
+    expect(projected.discharges).toHaveLength(0);
+    expect(projected.transfers).toHaveLength(1);
     expect(projected.transfers[0]).not.toHaveProperty('originalData');
     expect(original).toEqual(copy);
-    expect(JSON.stringify(projected).length).toBeLessThan(JSON.stringify(original).length);
   });
 });
