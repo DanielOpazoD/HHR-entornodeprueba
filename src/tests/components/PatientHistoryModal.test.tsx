@@ -118,6 +118,30 @@ describe('PatientHistoryModal', () => {
     await act(async () => resolveOld({ history: resolvedHistory, source: 'server' }));
     expect(screen.queryByText('2d')).not.toBeInTheDocument();
   });
+
+  it('reloads the history when the same digits belong to a different document type', async () => {
+    vi.mocked(getPatientMovementHistoryDetailed).mockImplementation(async (_document, options) => ({
+      history: options?.documentType === 'RUT' ? resolvedHistory : null,
+      source: 'server',
+    }));
+    const { rerender } = render(
+      <PatientHistoryModal isOpen onClose={() => {}} patientRut="10001226" documentType="RUT" />
+    );
+    expect(await screen.findByText('2d')).toBeInTheDocument();
+
+    rerender(
+      <PatientHistoryModal
+        isOpen
+        onClose={() => {}}
+        patientRut="10001226"
+        documentType="Pasaporte"
+      />
+    );
+    expect(
+      await screen.findByText('No se encontró historial para este paciente.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('2d')).not.toBeInTheDocument();
+  });
   it.each(['close', 'change patient'])(
     'stops requesting more history pages on %s',
     async action => {

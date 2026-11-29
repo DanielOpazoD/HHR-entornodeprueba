@@ -62,6 +62,59 @@ describe('complete paged patient history', () => {
     expect(mocks.local).not.toHaveBeenCalled();
   });
 
+  it('keeps a RUT and a numeric passport separate across beds, cribs and departures', async () => {
+    const rut = '1.000.122-6';
+    const passport = '10001226';
+    const admittedRut = record('2026-01-01');
+    const admittedPassport = record('2026-01-02');
+    const transferredRut = record('2026-01-03');
+    const dischargedPassport = record('2026-01-04');
+    const rutPatient = DataFactory.createMockPatient('R1', {
+      rut,
+      documentType: 'RUT',
+      admissionDate: admittedRut.date,
+    });
+    const passportPatient = DataFactory.createMockPatient('R1-cuna', {
+      rut: passport,
+      documentType: 'Pasaporte',
+      admissionDate: admittedPassport.date,
+    });
+    admittedRut.beds = { R1: rutPatient };
+    admittedPassport.beds.R1.rut = '';
+    admittedPassport.beds.R1.clinicalCrib = passportPatient;
+    transferredRut.beds = {};
+    transferredRut.transfers = [DataFactory.createMockTransfer({ rut, bedId: 'R1' })];
+    dischargedPassport.beds = {};
+    dischargedPassport.discharges = [
+      DataFactory.createMockDischarge({
+        rut: passport,
+        bedId: 'R1-cuna',
+        originalData: passportPatient,
+      }),
+    ];
+    mocks.pages.mockImplementation(async function* () {
+      yield [dischargedPassport, transferredRut];
+      yield [admittedPassport, admittedRut];
+    });
+
+    const rutHistory = await getPatientMovementHistoryDetailed(rut, {
+      documentType: 'RUT',
+      forceFullRemoteHydration: true,
+    });
+    const passportHistory = await getPatientMovementHistoryDetailed(passport, {
+      documentType: 'Pasaporte',
+      forceFullRemoteHydration: true,
+    });
+    expect(rutHistory.history?.movements).toMatchObject([
+      { date: admittedRut.date, type: 'admission', bedId: 'R1' },
+      { date: transferredRut.date, type: 'transfer', bedId: 'R1' },
+    ]);
+    expect(passportHistory.history?.movements).toMatchObject([
+      { date: admittedPassport.date, type: 'admission', bedId: 'R1-cuna' },
+      { date: dischargedPassport.date, type: 'discharge', bedId: 'R1-cuna' },
+    ]);
+  });
+
   it('discards partial server pages and labels the local fallback explicitly', async () => {
     mocks.pages.mockImplementation(async function* () {
       yield [record('2026-01-01')];

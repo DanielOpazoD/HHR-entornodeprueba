@@ -10,6 +10,7 @@ import { Clock, Loader2, MapPin, LogOut, Ambulance, ArrowRight, Home } from 'luc
 import clsx from 'clsx';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { MovementType } from '@/features/census/services/patientHistoryService';
+import type { PatientData } from '@/types/domain/patient';
 import { formatHandoffVerboseDate } from '@/shared/handoff/handoffPresentation';
 import { usePatientMovementHistory } from '@/features/census/hooks/usePatientMovementHistory';
 
@@ -17,6 +18,7 @@ interface PatientHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   patientRut: string;
+  documentType?: PatientData['documentType'];
   patientName?: string;
   admissionDate?: string;
   throughDate?: string;
@@ -68,6 +70,7 @@ export const PatientHistoryModal: React.FC<PatientHistoryModalProps> = ({
   isOpen,
   onClose,
   patientRut,
+  documentType,
   patientName,
   admissionDate,
   throughDate,
@@ -84,6 +87,7 @@ export const PatientHistoryModal: React.FC<PatientHistoryModalProps> = ({
   } = usePatientMovementHistory({
     isOpen,
     patientRut,
+    documentType,
     admissionDate,
     throughDate,
   });

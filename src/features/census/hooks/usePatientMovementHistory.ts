@@ -5,12 +5,14 @@ import {
 } from '@/features/census/services/patientHistoryService';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import type { PatientData } from '@/types/domain/patient';
 
 const patientHistoryLogger = createScopedLogger('PatientHistoryModal');
 
 interface UsePatientMovementHistoryParams {
   isOpen: boolean;
   patientRut: string;
+  documentType?: PatientData['documentType'];
   admissionDate?: string;
   throughDate?: string;
 }
@@ -29,6 +31,7 @@ export interface UsePatientMovementHistoryResult {
 export const usePatientMovementHistory = ({
   isOpen,
   patientRut,
+  documentType,
   admissionDate,
   throughDate,
 }: UsePatientMovementHistoryParams): UsePatientMovementHistoryResult => {
@@ -39,7 +42,7 @@ export const usePatientMovementHistory = ({
   const [retryCount, setRetryCount] = useState(0);
   const [fullHistoryContext, setFullHistoryContext] = useState<string | null>(null);
 
-  const contextKey = JSON.stringify([patientRut, admissionDate, throughDate]);
+  const contextKey = JSON.stringify([patientRut, documentType, admissionDate, throughDate]);
   const showFullHistory = fullHistoryContext === contextKey;
   const hasPeriod = Boolean(admissionDate && throughDate);
 
@@ -47,6 +50,7 @@ export const usePatientMovementHistory = ({
     useChangedOnRender([
       isOpen,
       patientRut,
+      documentType,
       retryCount,
       admissionDate,
       throughDate,
@@ -70,6 +74,7 @@ export const usePatientMovementHistory = ({
         try {
           const result = await getPatientMovementHistoryDetailed(patientRut, {
             signal,
+            ...(documentType ? { documentType } : {}),
             ...(admissionDate && throughDate && !showFullHistory
               ? { dateRange: { startDate: admissionDate, endDate: throughDate } }
               : { forceFullRemoteHydration: true }),
@@ -98,7 +103,7 @@ export const usePatientMovementHistory = ({
     return () => {
       controller.abort();
     };
-  }, [isOpen, patientRut, retryCount, admissionDate, throughDate, showFullHistory]);
+  }, [isOpen, patientRut, documentType, retryCount, admissionDate, throughDate, showFullHistory]);
 
   return {
     history,

@@ -1,7 +1,11 @@
 import type { DailyRecordPatientHistoryState } from '@/types/domain/dailyRecordSlices';
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import type { PatientData } from '@/types/domain/patient';
-import type { DischargeData, TransferData } from '@/types/domain/movements';
+import {
+  resolveMovementDocumentType,
+  type DischargeData,
+  type TransferData,
+} from '@/types/domain/movements';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
 import {
   getAllRecords,
@@ -15,6 +19,7 @@ import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
 export interface PatientHistoryLoadOptions {
+  documentType?: PatientData['documentType'];
   dateRange?: { startDate: string; endDate: string };
   hospitalizationHints?: HospitalizationEvent[];
   lastAdmission?: string;
@@ -26,31 +31,35 @@ export interface PatientHistoryLoadOptions {
 
 type HistoryPatient = Pick<
   PatientData,
-  'rut' | 'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime'
+  'rut' | 'documentType' | 'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime'
 > & {
   clinicalCrib?: Pick<
     NonNullable<PatientData['clinicalCrib']>,
-    'rut' | 'patientName' | 'admissionDate'
+    'rut' | 'documentType' | 'patientName' | 'admissionDate'
   >;
 };
+
+type HistoryMovementDocument = Pick<PatientData, 'documentType'>;
 export interface PatientHistoryRecord {
   date: string;
   beds: Record<string, HistoryPatient>;
-  discharges: Pick<
-    DischargeData,
-    'rut' | 'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType' | 'deletedAt'
-  >[];
-  transfers: Pick<
-    TransferData,
-    | 'rut'
-    | 'bedId'
-    | 'bedName'
-    | 'bedType'
-    | 'time'
-    | 'evacuationMethod'
-    | 'receivingCenter'
-    | 'deletedAt'
-  >[];
+  discharges: (HistoryMovementDocument &
+    Pick<
+      DischargeData,
+      'rut' | 'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType' | 'deletedAt'
+    >)[];
+  transfers: (HistoryMovementDocument &
+    Pick<
+      TransferData,
+      | 'rut'
+      | 'bedId'
+      | 'bedName'
+      | 'bedType'
+      | 'time'
+      | 'evacuationMethod'
+      | 'receivingCenter'
+      | 'deletedAt'
+    >)[];
 }
 
 /** History never retains full clinical snapshots or mutates the editable census cache. */
@@ -63,6 +72,7 @@ export const projectPatientHistoryRecord = (
       key,
       {
         rut: patient.rut,
+        documentType: patient.documentType,
         patientName: patient.patientName,
         admissionDate: patient.admissionDate,
         admissionOrigin: patient.admissionOrigin,
@@ -71,6 +81,7 @@ export const projectPatientHistoryRecord = (
           ? {
               clinicalCrib: {
                 rut: patient.clinicalCrib.rut,
+                documentType: patient.clinicalCrib.documentType,
                 patientName: patient.clinicalCrib.patientName,
                 admissionDate: patient.clinicalCrib.admissionDate,
               },
@@ -79,9 +90,11 @@ export const projectPatientHistoryRecord = (
       },
     ])
   ),
-  discharges: (record.discharges ?? []).map(
-    ({ rut, bedId, bedName, bedType, time, status, dischargeType, deletedAt }) => ({
+  discharges: (record.discharges ?? []).map(movement => {
+    const { rut, bedId, bedName, bedType, time, status, dischargeType, deletedAt } = movement;
+    return {
       rut,
+      documentType: resolveMovementDocumentType(movement),
       bedId,
       bedName,
       bedType,
@@ -89,11 +102,14 @@ export const projectPatientHistoryRecord = (
       status,
       dischargeType,
       deletedAt,
-    })
-  ),
-  transfers: (record.transfers ?? []).map(
-    ({ rut, bedId, bedName, bedType, time, evacuationMethod, receivingCenter, deletedAt }) => ({
+    };
+  }),
+  transfers: (record.transfers ?? []).map(movement => {
+    const { rut, bedId, bedName, bedType, time, evacuationMethod, receivingCenter, deletedAt } =
+      movement;
+    return {
       rut,
+      documentType: resolveMovementDocumentType(movement),
       bedId,
       bedName,
       bedType,
@@ -101,8 +117,8 @@ export const projectPatientHistoryRecord = (
       evacuationMethod,
       receivingCenter,
       deletedAt,
-    })
-  ),
+    };
+  }),
 });
 
 const resolveLatestAdmissionDateHint = (options?: PatientHistoryLoadOptions): string | null => {

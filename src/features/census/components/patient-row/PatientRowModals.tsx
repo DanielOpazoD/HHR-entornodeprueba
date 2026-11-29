@@ -190,6 +190,7 @@ export const PatientRowModals: React.FC<PatientRowModalsProps> = ({
             isOpen={showHistory}
             onClose={onCloseHistory}
             patientRut={historyPatientRut}
+            documentType={data.documentType}
             patientName={historyPatientName}
             admissionDate={data.admissionDate}
             throughDate={currentDateString}

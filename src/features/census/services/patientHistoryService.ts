@@ -2,7 +2,7 @@
  * Patient History Service
  *
  * Retrieves the movement history of a patient across all daily records.
- * Searches by RUT to find all beds, discharges, and transfers.
+ * Searches by document and type across beds, cribs, discharges, and transfers.
  */
 
 import {
@@ -14,6 +14,8 @@ export type { PatientHistoryLoadOptions } from './patientHistoryRecordLoader';
 import { BEDS } from '@/constants/beds';
 import { getActiveMovements } from '@/domain/movements/movementTombstonePolicy';
 import { diffCalendarDays } from '@/utils/clinicalDateUtils';
+import { documentIdentityKey } from '@/utils/rutUtils';
+import type { PatientData } from '@/types/domain/patient';
 
 // ============================================================================
 // Types
@@ -60,17 +62,6 @@ function getBedType(bedId: string): string {
   return bed?.type || 'MEDIA';
 }
 
-/**
- * Normalize RUT for comparison (removes dots, dashes, leading zeros)
- */
-function normalizeRut(rut: string): string {
-  if (!rut) return '';
-  return rut
-    .replace(/[.\-\s]/g, '')
-    .toLowerCase()
-    .replace(/^0+/, '');
-}
-
 export interface PatientHistoryReadResult {
   history: PatientHistoryResult | null;
   source: 'server' | 'local' | 'local-only';
@@ -82,14 +73,19 @@ export async function getPatientMovementHistoryDetailed(
 ): Promise<PatientHistoryReadResult> {
   if (!rut || rut.trim().length < 3) throw new Error('Invalid patient identifier');
   const { records, source } = await loadPatientHistoryRecords(options);
-  return { history: collectPatientMovementHistory(rut, records), source };
+  return { history: collectPatientMovementHistory(rut, options?.documentType, records), source };
 }
 
 function collectPatientMovementHistory(
   rut: string,
+  documentType: PatientData['documentType'],
   records: PatientHistoryRecord[]
 ): PatientHistoryResult | null {
-  const normalizedRut = normalizeRut(rut);
+  // Keep the history's legacy leading-zero tolerance for RUTs. Passport keys carry their type.
+  const key = documentIdentityKey(rut, documentType).replace(/^0+/, '');
+  if (!key) return null;
+  const matchesDocument = (patient: Pick<PatientData, 'rut' | 'documentType'>) =>
+    documentIdentityKey(patient.rut, patient.documentType).replace(/^0+/, '') === key;
   const allRecords = Object.fromEntries(records.map(record => [record.date, record]));
 
   // Sort records by date (oldest first for timeline)
@@ -115,9 +111,7 @@ function collectPatientMovementHistory(
 
     // 1. Check active beds
     for (const [bedId, patient] of Object.entries(record.beds)) {
-      if (!patient?.rut) continue;
-
-      if (normalizeRut(patient.rut) === normalizedRut) {
+      if (matchesDocument(patient)) {
         if (!patientName && patient.patientName) patientName = patient.patientName;
         const patientAdmissionDate = patient.admissionDate || date;
         if (patientAdmissionDate) openEpisodeAdmissionDate ||= patientAdmissionDate;
@@ -154,7 +148,7 @@ function collectPatientMovementHistory(
       }
 
       // Check clinical crib
-      if (patient.clinicalCrib?.rut && normalizeRut(patient.clinicalCrib.rut) === normalizedRut) {
+      if (patient.clinicalCrib && matchesDocument(patient.clinicalCrib)) {
         if (!patientName && patient.clinicalCrib.patientName)
           patientName = patient.clinicalCrib.patientName;
         const cribAdmissionDate = patient.clinicalCrib.admissionDate || date;
@@ -193,7 +187,7 @@ function collectPatientMovementHistory(
 
     // 2. Check discharges/transfers (these end a session)
     for (const discharge of getActiveMovements(record.discharges)) {
-      if (normalizeRut(discharge.rut) === normalizedRut) {
+      if (matchesDocument(discharge)) {
         observeStayDay(date);
         movements.push({
           date,
@@ -210,7 +204,7 @@ function collectPatientMovementHistory(
     }
 
     for (const transfer of getActiveMovements(record.transfers)) {
-      if (normalizeRut(transfer.rut) === normalizedRut) {
+      if (matchesDocument(transfer)) {
         observeStayDay(date);
         movements.push({
           date,
