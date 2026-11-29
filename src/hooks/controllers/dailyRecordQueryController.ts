@@ -29,8 +29,10 @@ import {
 import {
   createPointReadPublication,
   publishDailyRecordQueryData,
+  retainedPointReadPublication,
 } from '@/hooks/controllers/dailyRecordPointReadPublication';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 
 type DailyRecordReader = Pick<DailyRecordRepositoryPort, 'getForDateWithMeta'>;
 type DailyRecordSubscriber = Pick<
@@ -179,6 +181,7 @@ export const createDailyRecordSubscription = (
   let isSubscriptionActive = true;
   let realtimeRevision = 0;
   const queryKey = getDailyRecordQueryKey(date);
+  const isSessionCurrent = sessionEpochGuard();
 
   const applyResolvedQueryResult = (result: DailyRecordQueryResult) =>
     queryClient.setQueryData(queryKey, result);
@@ -205,15 +208,38 @@ export const createDailyRecordSubscription = (
     );
   };
 
-  const reconcileNullRealtimeRecord = (previousResult: DailyRecordQueryResult) => {
+  const reconcileNullRealtimeRecord = (
+    previousResult: DailyRecordQueryResult,
+    canReusePointRead: boolean
+  ) => {
     const recoveryRevision = realtimeRevision;
-    const recoveryQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
+    const recoveryQuery = queryClient
+      .getQueryCache()
+      .find<DailyRecordQueryResult>({ queryKey, exact: true });
     const recoveryState = recoveryQuery?.state;
-    const ownsRecovery = () =>
+    const isCurrentRecovery = () =>
       isSubscriptionActive &&
+      isSessionCurrent() &&
       recoveryRevision === realtimeRevision &&
-      queryClient.getQueryCache().find({ queryKey, exact: true }) === recoveryQuery &&
-      recoveryQuery?.state === recoveryState;
+      queryClient.getQueryCache().find({ queryKey, exact: true }) === recoveryQuery;
+    const inFlightRead =
+      canReusePointRead && recoveryState?.fetchStatus === 'fetching'
+        ? recoveryQuery?.promise
+        : undefined;
+    if (inFlightRead) {
+      // Reconnect and the freshness gate already use this query. Only recover separately
+      // if that read finishes without confirming the day.
+      const recoverIfUnconfirmed = (read?: DailyRecordQueryResult) => {
+        if (!isCurrentRecovery()) return;
+        if (read && isServerConfirmedRead(read) && !retainedPointReadPublication(read)) return;
+        const current = queryClient.getQueryData<DailyRecordQueryResult>(queryKey);
+        if (current?.record) reconcileNullRealtimeRecord(current, false);
+      };
+      void inFlightRead.then(recoverIfUnconfirmed, () => recoverIfUnconfirmed());
+      return;
+    }
+
+    const ownsRecovery = () => isCurrentRecovery() && recoveryQuery?.state === recoveryState;
     const read = dailyRecord.getForDateWithMeta(date);
 
     void read
@@ -327,7 +353,7 @@ export const createDailyRecordSubscription = (
       return;
     }
 
-    reconcileNullRealtimeRecord(previousResult);
+    reconcileNullRealtimeRecord(previousResult, !result.runtime.serverConfirmed);
   };
 
   const stop = dailyRecord.subscribeDetailed(
