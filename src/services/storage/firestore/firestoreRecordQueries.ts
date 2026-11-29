@@ -227,14 +227,15 @@ export class UnconfirmedDailyRecordRangeError extends Error {}
 export const getRecordsRangeFromFirestore = async (
   startDate: string,
   endDate: string,
-  options: { requireServer?: boolean } = {}
+  options: { requireServer?: boolean; byDocumentId?: boolean } = {}
 ): Promise<DailyRecord[]> => {
   try {
+    const key = options.byDocumentId ? documentId() : 'date';
     const q = query(
       getRecordsCollection(),
-      where('date', '>=', startDate),
-      where('date', '<=', endDate),
-      orderBy('date', 'asc')
+      where(key, '>=', startDate),
+      where(key, '<=', endDate),
+      orderBy(key, 'asc')
     );
 
     const querySnapshot = await (options.requireServer ? getDocsFromServer(q) : getDocs(q));
@@ -243,7 +244,16 @@ export const getRecordsRangeFromFirestore = async (
         'No se pudo confirmar el período con el servidor. Reintente con conexión.'
       );
     }
-    return mapFirestoreRecords(querySnapshot.docs, docToRecord);
+    const records = mapFirestoreRecords(querySnapshot.docs, docToRecord);
+    if (
+      options.byDocumentId &&
+      querySnapshot.docs.some((document, index) => records[index]?.date !== document.id)
+    ) {
+      throw new UnconfirmedDailyRecordRangeError(
+        'El período contiene un registro que requiere verificación por fecha.'
+      );
+    }
+    return records;
   } catch (error) {
     if (!(error instanceof UnconfirmedDailyRecordRangeError))
       logFirestoreQueryError('getRecordsRange', error, { startDate, endDate });
