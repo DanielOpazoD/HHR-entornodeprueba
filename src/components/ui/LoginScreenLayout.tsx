@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, MoonStar, SunMedium } from 'lucide-react';
+import { LockKeyhole, MoonStar, SunMedium } from 'lucide-react';
 import {
   type LoginBackgroundMode,
   resolveLoginBackgroundImage,
@@ -151,53 +151,52 @@ export const LoginCardFrame: React.FC<{ children: React.ReactNode }> = ({ childr
 
 export const LoginAccessPending = ({
   title = 'Validando tu acceso…',
-  hint = 'Comprobando tu acceso. Un momento, por favor.',
+  hint = 'Estamos comprobando los permisos de tu cuenta.',
+  testId,
 }: {
   title?: string;
   hint?: string;
+  testId?: string;
 }) => (
   <div
     role="status"
-    aria-live="polite"
     aria-atomic="true"
-    className="flex h-full flex-col items-center justify-center gap-4 rounded-xl border border-teal-200 bg-white/95 px-5 text-center shadow-sm backdrop-blur-sm"
+    data-testid={testId}
+    className="flex h-full items-center rounded-xl border border-stone-300/80 bg-[#fffcf7] px-5 py-4 shadow-[0_8px_24px_-18px_rgba(23,62,58,0.35)]"
   >
-    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-800/10 text-teal-800">
-      <Loader2 className="h-6 w-6 motion-safe:animate-spin" aria-hidden="true" />
-    </span>
-    <div>
-      <p className="text-base font-semibold text-teal-950">{title}</p>
-      <p className="mt-1 text-xs leading-5 text-teal-900">{hint}</p>
+    <div className="mx-auto w-full max-w-64">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-teal-800/10 bg-teal-800/10 text-teal-800">
+          <LockKeyhole className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-5 text-slate-950">{title}</p>
+          <p className="mt-1 text-xs leading-5 text-stone-600">{hint}</p>
+        </div>
+      </div>
+      <div aria-hidden="true" className="mt-4 h-0.5 overflow-hidden rounded-full bg-stone-200">
+        <div
+          data-testid="login-access-progress"
+          className="h-full w-1/3 rounded-full bg-teal-700/60 motion-safe:animate-login-access"
+        />
+      </div>
     </div>
   </div>
 );
 
-export type LoginShellLoadingPhase = 'preparing' | 'validating';
+export type LoginShellLoadingPhase = 'preparing' | 'validating' | 'closing';
 
-const LoginStartupPreparingPanel = () => (
-  <div
-    role="status"
-    aria-live="polite"
-    aria-atomic="true"
-    className="flex h-full flex-col items-center justify-center gap-3.5 rounded-xl border border-stone-300/80 bg-white/80 px-5 text-center shadow-[0_8px_24px_-18px_rgba(23,62,58,0.35)]"
-  >
-    <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200/90 bg-[#f3efe6] p-2">
-      <img
-        src="/images/logos/logo_HHR.svg"
-        alt=""
-        className="h-full w-full object-contain opacity-90"
-        width="28"
-        height="28"
-      />
-    </span>
-    <div>
-      <p className="text-sm font-semibold text-slate-900">Preparando pantalla de acceso…</p>
-      <p className="mt-1 text-xs leading-5 text-stone-600">
-        Un momento, cargando el ingreso seguro de HHR.
-      </p>
-    </div>
-  </div>
-);
+const LOADING_MESSAGES = {
+  preparing: {
+    title: 'Preparando pantalla de acceso…',
+    hint: 'Enseguida podrás ingresar con tu cuenta.',
+  },
+  validating: {},
+  closing: {
+    title: 'Cerrando sesión…',
+    hint: 'Enseguida volverás a la pantalla de acceso.',
+  },
+};
 
 /**
  * Startup preparation and post-submit validation share the exact `h-64` form slot
@@ -209,9 +208,9 @@ export const LoginAccessLoadingPlaceholder = ({
 }: {
   phase?: LoginShellLoadingPhase;
 }) => (
-  <div className="space-y-4" aria-busy="true">
+  <div className="space-y-4">
     <div className="h-64">
-      {phase === 'validating' ? <LoginAccessPending /> : <LoginStartupPreparingPanel />}
+      <LoginAccessPending {...LOADING_MESSAGES[phase]} />
     </div>
     <div
       className="flex items-start gap-4 border-t border-stone-200 pt-3 text-xs text-stone-600"

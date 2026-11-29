@@ -185,16 +185,21 @@ export const establishNursingSession = async (
   });
 };
 
-export const accountErrorMessage = (error: unknown): string => {
+export const accountErrorMessage = (error: unknown, action?: 'sign-in'): string => {
   if (!navigator.onLine) return 'Sin conexión.';
   if (isFunctionsReloadRequired())
     return 'Recarga la aplicación para restablecer el acceso. Los cambios pendientes se conservan.';
   const code = (error as { code?: string })?.code;
+  if (code === 'functions/resource-exhausted') return 'Demasiados intentos. Espera unos minutos.';
+  if (action === 'sign-in') {
+    return code && REGIONAL_SIGN_IN_FALLBACK_CODES.has(code)
+      ? 'El acceso no está disponible en este momento. Inténtalo nuevamente.'
+      : 'No se pudo validar el acceso. Revisa tu RUT y tu contraseña e inténtalo de nuevo.';
+  }
   if (code === 'functions/unavailable')
     return 'La recuperación por correo no está disponible ahora. Contacta al administrador.';
   if (code === 'functions/invalid-argument')
     return 'Revisa el correo y la clave: mínimo 6 caracteres, una mayúscula y un número.';
-  if (code === 'functions/resource-exhausted') return 'Demasiados intentos. Espera unos minutos.';
   if (code === 'functions/failed-precondition')
     return 'Vuelve a ingresar para administrar accesos.';
   if (code === 'functions/already-exists')

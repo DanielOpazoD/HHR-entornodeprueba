@@ -43,6 +43,10 @@ const loadDailyRecordSyncService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRepositorySyncService')
 );
 
+/** Load the read code while credentials are checked. Each actual read still requires admission. */
+export const preloadDailyRecordReadPath = () =>
+  Promise.all([loadDailyRecordReadService(), loadDailyRecordSyncService()]);
+
 const loadDailyRecordDeletionService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordDeletionService')
 );

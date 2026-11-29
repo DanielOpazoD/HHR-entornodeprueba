@@ -20,6 +20,7 @@ interface Props {
   onSuccess: () => void;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onPreloadPostLoginRoute?: () => void;
 }
 type Mode = 'login' | 'activation' | 'setup' | 'request' | 'reset';
 
@@ -27,7 +28,12 @@ const HELP_ACTION_CLASS =
   'text-teal-800 underline decoration-teal-800/35 underline-offset-4 transition hover:text-teal-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700';
 const LABEL_CLASS = 'block font-medium text-slate-800';
 
-export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }: Props) {
+export default function NursingAccessForm({
+  onSuccess,
+  disabled,
+  onBusyChange,
+  onPreloadPostLoginRoute,
+}: Props) {
   const usernameHintId = useId();
   const mounted = useRef(true);
   useEffect(() => {
@@ -88,7 +94,7 @@ export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }:
         : mode === 'reset'
           ? 'resetNursingPassword'
           : 'signInWithRut';
-      const result = await establishNursingSession(
+      const attempt = establishNursingSession(
         action,
         {
           rut,
@@ -103,6 +109,8 @@ export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }:
         },
         () => mounted.current
       );
+      onPreloadPostLoginRoute?.();
+      const result = await attempt;
       if (!mounted.current) return;
       setPassword('');
       setConfirmation('');
@@ -117,7 +125,9 @@ export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }:
       setChallengeId('');
       onSuccess();
     } catch (failure) {
-      if (mounted.current) setError(accountErrorMessage(failure));
+      if (mounted.current) {
+        setError(accountErrorMessage(failure, mode === 'login' ? 'sign-in' : undefined));
+      }
     } finally {
       if (mounted.current) setBusy(false);
       onBusyChange?.(false);
@@ -126,12 +136,12 @@ export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }:
   const locked = busy || disabled;
   const input = LOGIN_INPUT_CLASS;
   return (
-    <div className="relative">
+    <div className="grid">
       <form
         onSubmit={submit}
         aria-busy={busy}
         autoComplete="off"
-        className="space-y-3 text-sm text-slate-800"
+        className={`col-start-1 row-start-1 space-y-3 text-sm text-slate-800 ${busy ? 'invisible' : ''}`}
         aria-label="Ingreso con usuario y contraseña"
       >
         {mode !== 'login' && (
@@ -157,6 +167,7 @@ export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }:
             className={input}
             value={rut}
             onChange={e => setRut(rutUsername(e.target.value))}
+            onFocus={mode === 'login' ? onPreloadPostLoginRoute : undefined}
             autoComplete="off"
             aria-describedby={usernameHintId}
             placeholder="Ej. 111111111"
@@ -324,7 +335,7 @@ export default function NursingAccessForm({ onSuccess, disabled, onBusyChange }:
         )}
       </form>
       {busy && (
-        <div className="absolute inset-0 z-10">
+        <div className="col-start-1 row-start-1">
           <LoginAccessPending
             title={mode === 'request' ? 'Enviando código de recuperación…' : undefined}
             hint={

@@ -1,69 +1,42 @@
-import { resolveModuleFromPathname } from '@/hooks/controllers/appStateNavigationController';
-import type { ModuleType } from '@/constants/navigationConfig';
-import { preloadCensusComponentsChunk } from '@/features/census';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { resolveInitialModuleFromLocation } from '@/hooks/controllers/appStateNavigationController';
+import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+import { loadCensusRouteView } from '@/views/censusRouteLoader';
 
-type LoadRouteComponents = () => Promise<unknown>;
+type LoadRuntime = () => Promise<unknown>;
 
-export interface AuthenticatedRoutePreloadOptions {
-  pathname: string | undefined;
-  loadCensusComponents?: LoadRouteComponents;
-  loadCensusRegisterContent?: LoadRouteComponents;
-}
+const loadAuthenticatedShell = createCachedRuntimeLoader(() =>
+  import('@/app-shell/runtime/AuthenticatedAppShell').then(module => ({
+    default: module.AuthenticatedAppShell,
+  }))
+);
 
-export interface AuthenticatedShellPreloadOptions {
-  loadAuthenticatedShell?: LoadRouteComponents;
-}
+export const LazyAuthenticatedAppShell = lazyWithRetry(loadAuthenticatedShell);
 
-const defaultLoadAuthenticatedShell: LoadRouteComponents = () =>
-  import('@/app-shell/runtime/AuthenticatedAppShell');
+const logger = createScopedLogger('AuthenticatedRoutePreload');
 
-const defaultLoadCensusComponents: LoadRouteComponents = () => preloadCensusComponentsChunk();
-
-const normalizePathname = (pathname: string | undefined): string =>
-  (pathname ?? '/').replace(/^\/+|\/+$/g, '');
-
-const resolvePreloadModuleFromPathname = (pathname: string | undefined): ModuleType | null => {
-  const normalizedPath = normalizePathname(pathname);
-  if (normalizedPath === 'censo') {
-    return 'CENSUS';
-  }
-  return resolveModuleFromPathname(pathname);
-};
-
-export const shouldPreloadAuthenticatedShellForPathname = (
-  pathname: string | undefined
-): boolean => {
-  const normalizedPath = normalizePathname(pathname);
-  if (!normalizedPath || normalizedPath === 'login') {
-    return false;
-  }
-  return resolvePreloadModuleFromPathname(pathname) !== null;
-};
-
-export const preloadAuthenticatedShellChunk = async ({
-  loadAuthenticatedShell = defaultLoadAuthenticatedShell,
-}: AuthenticatedShellPreloadOptions = {}): Promise<void> => {
-  await loadAuthenticatedShell();
-};
-
-export const preloadAuthenticatedRouteChunk = async ({
+export const preloadAuthenticatedRoute = ({
   pathname,
-  loadCensusComponents = defaultLoadCensusComponents,
-}: AuthenticatedRoutePreloadOptions): Promise<void> => {
-  if (resolvePreloadModuleFromPathname(pathname) !== 'CENSUS') {
-    return;
-  }
-
-  await loadCensusComponents();
+  search,
+  loadShell = loadAuthenticatedShell,
+  loadCensus = loadCensusRouteView,
+  loadReadPath,
+}: {
+  pathname: string;
+  search: string;
+  loadShell?: LoadRuntime;
+  loadCensus?: LoadRuntime;
+  loadReadPath?: LoadRuntime;
+}): Promise<unknown> => {
+  const shell = loadShell();
+  if (resolveInitialModuleFromLocation({ pathname, search }) !== 'CENSUS') return shell;
+  return Promise.all([shell, loadCensus(), loadReadPath?.()]);
 };
 
-export const preloadDefaultPostLoginRoute = async ({
-  loadAuthenticatedShell = defaultLoadAuthenticatedShell,
-  loadCensusComponents = defaultLoadCensusComponents,
-}: {
-  loadAuthenticatedShell?: LoadRouteComponents;
-  loadCensusComponents?: LoadRouteComponents;
-  loadCensusRegisterContent?: LoadRouteComponents;
-} = {}): Promise<void> => {
-  await Promise.all([loadAuthenticatedShell(), loadCensusComponents()]);
+export const preloadPostLoginRoute = (loadReadPath?: LoadRuntime): void => {
+  const { pathname, search } = window.location;
+  void preloadAuthenticatedRoute({ pathname, search, loadReadPath }).catch(() => {
+    logger.info('Authenticated route preload deferred until it is needed');
+  });
 };

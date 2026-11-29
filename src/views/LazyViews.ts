@@ -3,14 +3,11 @@
  * Loaded on-demand when the user navigates to them
  */
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { loadCensusRouteView } from './censusRouteLoader';
 
 // Census route entrypoint. Keep it narrower than the modal-heavy
 // public-components barrel so /censo can show the table sooner.
-export const CensusView = lazyWithRetry(() =>
-  import('./CensusRouteView').then(module => ({
-    default: module.CensusRouteView,
-  }))
-);
+export const CensusView = lazyWithRetry(loadCensusRouteView);
 
 export const CensusEmailConfigModal = lazyWithRetry(() =>
   import('@/features/census/public-components').then(module => ({

@@ -135,26 +135,37 @@ const LOGIN_FORBIDDEN_CHUNKS = [
   'vendor-firebase-firestore-',
   'vendor-localdb-',
 ];
-const entryHtml = fs.readFileSync(path.join(process.cwd(), 'dist', 'index.html'), 'utf8');
-const startupChunks = new Set(
-  [...entryHtml.matchAll(/<script type="module"[^>]*src="\/assets\/([^"]+)"/g)].map(m => m[1])
-);
-for (const file of startupChunks) {
-  const filePath = path.join(assetsDir, file);
-  if (!fs.existsSync(filePath)) continue;
-  const content = fs.readFileSync(filePath, 'utf8');
-  for (const dep of extractAssetChunkImports(content).static) {
-    if (fs.existsSync(path.join(assetsDir, dep))) {
-      startupChunks.add(dep);
+const collectStaticChunks = roots => {
+  const chunks = new Set(roots);
+  for (const file of chunks) {
+    const filePath = path.join(assetsDir, file);
+    if (!fs.existsSync(filePath)) continue;
+    const content = fs.readFileSync(filePath, 'utf8');
+    for (const dep of extractAssetChunkImports(content).static) {
+      if (fs.existsSync(path.join(assetsDir, dep))) chunks.add(dep);
     }
   }
-}
-const forbiddenStartup = [...startupChunks].filter(file =>
-  LOGIN_FORBIDDEN_CHUNKS.some(prefix => file.startsWith(prefix))
+  return chunks;
+};
+const entryHtml = fs.readFileSync(path.join(process.cwd(), 'dist', 'index.html'), 'utf8');
+const startupChunks = collectStaticChunks(
+  [...entryHtml.matchAll(/<script type="module"[^>]*src="\/assets\/([^"]+)"/g)].map(m => m[1])
 );
-if (forbiddenStartup.length > 0) {
+const loginChunks = collectStaticChunks(jsFiles.filter(file => file.startsWith('App-')));
+// App can use local storage for authentication; the clinical workspace and Firestore load separately.
+const forbiddenStartup = new Set([
+  ...[...startupChunks].filter(file =>
+    LOGIN_FORBIDDEN_CHUNKS.some(prefix => file.startsWith(prefix))
+  ),
+  ...[...loginChunks].filter(file =>
+    ['app-authenticated-shell-', 'vendor-firebase-firestore-'].some(prefix =>
+      file.startsWith(prefix)
+    )
+  ),
+]);
+if (forbiddenStartup.size > 0) {
   console.error(
-    `[chunk-graph] ❌ The entry statically loads ${forbiddenStartup.join(', ')} before the login screen paints.\n` +
+    `[chunk-graph] ❌ The login startup statically loads ${[...forbiddenStartup].join(', ')}.\n` +
       '  Import the module that pulls it with import() where the action happens, or keep the\n' +
       '  startup claim in scripts/config/chunkingPolicy.ts first so manual chunks cannot absorb it.\n'
   );

@@ -11,7 +11,10 @@ import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
 // Initialize errorService and operationalTelemetryRecorder so global handlers and sinks are active.
 import '@/services/utils/errorService';
 import '@/services/observability/operationalTelemetryRecorder';
-import { preloadDefaultPostLoginRoute } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
+import {
+  LazyAuthenticatedAppShell,
+  preloadPostLoginRoute,
+} from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
 import { VersionProvider } from '@/context/VersionContext';
 import { VersionMismatchOverlay } from '@/components/shared/VersionMismatchOverlay';
 import {
@@ -38,9 +41,11 @@ import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/config/queryClient';
 import { useAppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState';
-import { AuthenticatedAppShell } from '@/app-shell/runtime/AuthenticatedAppShell';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { preloadDailyRecordReadPath } from '@/application/ports/dailyRecordPort';
+
+const preparePostLogin = () => preloadPostLoginRoute(preloadDailyRecordReadPath);
 
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider>
@@ -168,7 +173,7 @@ function App({ openingDay }: { openingDay: string }) {
       <LoginPage
         onLoginSuccess={() => setLoginCompletionPending(true)}
         initialAuthError={initialAuthError}
-        onPreloadPostLoginRoute={preloadDefaultPostLoginRoute}
+        onPreloadPostLoginRoute={preparePostLogin}
       />
     );
   }
@@ -206,9 +211,14 @@ function App({ openingDay }: { openingDay: string }) {
   return (
     <VersionedAppShell>
       <React.Suspense
-        fallback={<BootstrapRouteChrome day={bootstrapState.dateNav.currentDateString} />}
+        fallback={
+          <BootstrapRouteChrome
+            day={bootstrapState.dateNav.currentDateString}
+            onLogout={bootstrapState.auth.signOut}
+          />
+        }
       >
-        <AuthenticatedAppShell auth={bootstrapState.auth} dateNav={bootstrapState.dateNav} />
+        <LazyAuthenticatedAppShell auth={bootstrapState.auth} dateNav={bootstrapState.dateNav} />
       </React.Suspense>
     </VersionedAppShell>
   );

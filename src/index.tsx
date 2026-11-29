@@ -18,11 +18,7 @@ import { InitialLoadingScreen } from '@/components/ui/InitialLoadingScreen';
 import { BootstrapRouteChrome } from '@/app-shell/bootstrap/BootstrapCensusChrome';
 import { resolveOpeningCensusDay } from '@/app-shell/bootstrap/openingCensusDay';
 import { resolvePreMountLoadingScreenDecision } from '@/app-shell/bootstrap/appShellLoadingPolicy';
-import {
-  preloadAuthenticatedRouteChunk,
-  preloadAuthenticatedShellChunk,
-  shouldPreloadAuthenticatedShellForPathname,
-} from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
+import { preloadPostLoginRoute } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
 import { mountFirebaseConfigWarning } from '@/services/firebase-runtime/firebaseStartupDiagnostics';
 import { reportCaughtRenderError } from '@/services/observability/renderCrashReporter';
 import { createScopedLogger } from '@/services/utils/loggerScope';
@@ -73,16 +69,8 @@ const renderBootstrapLoadingScreen = () => {
   const loadingScreenDecision = resolvePreMountLoadingScreenDecision({
     pathname,
   });
-  const shouldPreloadAuthenticatedShell =
-    loadingScreenDecision.renderBootstrapRouteChrome ||
-    shouldPreloadAuthenticatedShellForPathname(pathname);
-
-  if (shouldPreloadAuthenticatedShell) {
-    void preloadAuthenticatedShellChunk();
-    void preloadAuthenticatedRouteChunk({ pathname });
-  }
-
   if (loadingScreenDecision.renderBootstrapRouteChrome) {
+    preloadPostLoginRoute();
     root.render(
       <React.StrictMode>
         <BootstrapRouteChrome day={openingDay} />

@@ -1272,7 +1272,8 @@
         "src/tests/features/auth/LoginPageCard.test.tsx",
         "src/tests/features/auth/useLoginPageController.test.ts",
         "e2e/auth-login-resilience.spec.ts › shows stable RUT loading feedback until rejection and permits retry",
-        "e2e/auth-login-resilience.spec.ts › popup blocked surfaces a clear error and stays on login"
+        "e2e/auth-login-resilience.spec.ts › popup blocked surfaces a clear error and stays on login",
+        "e2e/census-remote-performance.spec.ts › measures authenticated census readiness after a real emulator read"
       ],
       "rules": []
     },
@@ -1298,7 +1299,8 @@
         "src/tests/hooks/useInactivityLogout.test.tsx",
         "src/tests/services/auth/sessionActivityMonitor.test.ts",
         "src/tests/services/storage/sessionLogoutQueuePreservation.test.ts",
-        "e2e/auth-login-resilience.spec.ts › manual logout preserves the original owned send for review instead of deleting it"
+        "e2e/auth-login-resilience.spec.ts › manual logout preserves the original owned send for review instead of deleting it",
+        "e2e/census-remote-performance.spec.ts › measures authenticated census readiness after a real emulator read"
       ],
       "rules": ["SAVE-03"]
     }

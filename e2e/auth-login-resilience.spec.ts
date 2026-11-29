@@ -85,7 +85,14 @@ test.describe('Auth login resilience matrix', () => {
       releaseModule = resolve;
     });
     const appModuleUrl = /\/(?:assets\/App-[^/]+\.js|src\/App\.tsx)(?:\?.*)?$/;
+    const workspaceUrl =
+      /\/(?:assets\/app-authenticated-shell-[^/]+\.js|src\/app-shell\/runtime\/AuthenticatedAppShell\.tsx)(?:\?.*)?$/;
     let moduleRequested = false;
+    let workspaceRequested = false;
+    const observeWorkspaceRequest = (request: { url: () => string }) => {
+      if (workspaceUrl.test(request.url())) workspaceRequested = true;
+    };
+    page.on('request', observeWorkspaceRequest);
     await page.route(appModuleUrl, async route => {
       moduleRequested = true;
       await moduleReady;
@@ -122,8 +129,12 @@ test.describe('Auth login resilience matrix', () => {
         'style',
         wallpaper || ''
       );
+      expect(workspaceRequested).toBe(false);
+      await username.focus();
+      await expect.poll(() => workspaceRequested).toBe(true);
     } finally {
       releaseModule();
+      page.off('request', observeWorkspaceRequest);
       await page.unroute(appModuleUrl);
     }
   });
@@ -152,17 +163,18 @@ test.describe('Auth login resilience matrix', () => {
       }
       calls += 1;
       await reply;
+      const malformedResponse = calls === 1;
       await route.fulfill({
-        status: 403,
+        status: malformedResponse ? 400 : 403,
         headers,
         contentType: 'application/json',
-        body: JSON.stringify({
-          error: { status: 'PERMISSION_DENIED', message: 'Acceso sintético rechazado.' },
-        }),
+        json: malformedResponse
+          ? { error: { message: 'Bad Request', type: null, code: null, param: null }, status: 400 }
+          : { error: { status: 'PERMISSION_DENIED', message: 'Acceso sintético rechazado.' } },
       });
     });
     try {
-      const form = page.getByRole('form', { name: 'Ingreso con usuario y contraseña' });
+      const form = page.locator('form[aria-label="Ingreso con usuario y contraseña"]');
       const username = page.getByLabel('Usuario', { exact: true });
       const password = page.getByLabel('Contraseña', { exact: true });
       await username.fill('111111111');
@@ -176,6 +188,10 @@ test.describe('Auth login resilience matrix', () => {
       await expect(page.getByTestId('login-google-button')).toBeDisabled();
       await expect.poll(() => calls).toBe(1);
       expect(await form.boundingBox()).toEqual(before);
+      await expect(status.getByTestId('login-access-progress')).toHaveCSS(
+        'animation-name',
+        'login-access'
+      );
       for (const width of [1366, 375]) {
         await page.setViewportSize({ width, height: 768 });
         await expect(status).toBeInViewport({ ratio: 1 });
@@ -186,10 +202,12 @@ test.describe('Auth login resilience matrix', () => {
       }
       await page.emulateMedia({ reducedMotion: 'reduce' });
       expect(
-        await status.locator('svg').evaluate(element => getComputedStyle(element).animationName)
+        await status
+          .getByTestId('login-access-progress')
+          .evaluate(element => getComputedStyle(element).animationName)
       ).toBe('none');
       finish();
-      await expect(form.getByRole('alert')).toBeVisible();
+      await expect(form.getByRole('alert')).toHaveText(/No se pudo validar el acceso/);
       await expect(status).toHaveCount(0);
       await expect(username).toBeEnabled();
       await expect(password).toHaveValue('Synthetic example 1');
