@@ -1,7 +1,6 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import type { OperationalOutcomeLike } from '@/services/observability/operationalTelemetryContracts';
-import type { SyncQueueTelemetry } from '@/services/storage/sync';
+import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
 export const POST_DEPLOY_RECENT_RECORD_REFRESH_KEY = 'hhr_post_deploy_recent_record_refresh_v1';
@@ -18,8 +17,6 @@ export interface PostDeployRecentRecordRefreshMarker {
 
 export type PostDeployRecentRecordRefreshStatus =
   | 'no_marker'
-  | 'skipped_queue_unavailable'
-  | 'skipped_queue_not_empty'
   | 'interrupted'
   | 'completed'
   | 'failed';
@@ -28,7 +25,6 @@ export interface PostDeployRecentRecordRefreshResult {
   status: PostDeployRecentRecordRefreshStatus;
   dates: string[];
   marker: PostDeployRecentRecordRefreshMarker | null;
-  queueTelemetry?: SyncQueueTelemetry;
   error?: unknown;
 }
 
@@ -42,10 +38,7 @@ interface ExecutePostDeployRecentRecordRefreshParams {
   todayDateString?: string;
   readMarker?: () => PostDeployRecentRecordRefreshMarker | null;
   clearMarker?: () => void;
-  readSyncQueueTelemetry?: () => Promise<SyncQueueTelemetry>;
-  /** Resolves false when the day stays, because a pending write holds it. */
-  deleteLocalRecord?: (date: string) => Promise<boolean>;
-  syncRemoteRecord: (date: string) => Promise<OperationalOutcomeLike & { reason?: string }>;
+  readRemoteRecord: (date: string) => Promise<DailyRecordQueryResult>;
 }
 
 const canUseBrowserStorage = (): boolean =>
@@ -141,9 +134,6 @@ export const clearPostDeployRecentRecordRefreshMarker = (): void => {
   localStorage.removeItem(POST_DEPLOY_RECENT_RECORD_REFRESH_KEY);
 };
 
-const hasPendingLocalSyncWork = (telemetry: SyncQueueTelemetry): boolean =>
-  telemetry.pending > 0 || telemetry.failed > 0 || telemetry.conflict > 0 || telemetry.retrying > 0;
-
 const recordPostDeployRefreshTelemetry = (
   status: Exclude<PostDeployRecentRecordRefreshStatus, 'no_marker'>,
   result: Omit<PostDeployRecentRecordRefreshResult, 'status'>
@@ -166,15 +156,6 @@ const recordPostDeployRefreshTelemetry = (
               createdAt: result.marker.createdAt,
             }
           : null,
-        queue: result.queueTelemetry
-          ? {
-              pending: result.queueTelemetry.pending,
-              failed: result.queueTelemetry.failed,
-              conflict: result.queueTelemetry.conflict,
-              retrying: result.queueTelemetry.retrying,
-              readState: result.queueTelemetry.readState,
-            }
-          : null,
       },
     },
     { allowSuccess: true }
@@ -185,11 +166,7 @@ export const executePostDeployRecentRecordRefresh = async ({
   todayDateString = getTodayISO(),
   readMarker = readPostDeployRecentRecordRefreshMarker,
   clearMarker = clearPostDeployRecentRecordRefreshMarker,
-  // Loaded on use: this module is part of startup, and the queue loads Firestore.
-  readSyncQueueTelemetry = async () =>
-    (await import('@/services/storage/sync')).getSyncQueueTelemetry(),
-  deleteLocalRecord,
-  syncRemoteRecord,
+  readRemoteRecord,
 }: ExecutePostDeployRecentRecordRefreshParams): Promise<PostDeployRecentRecordRefreshResult> => {
   const session = guardAuthoringSession();
   const isCurrentSession = () => session.isCurrent();
@@ -211,48 +188,13 @@ export const executePostDeployRecentRecordRefresh = async ({
   });
 
   try {
-    if (!isCurrentSession()) return interrupted();
-    const queueTelemetry = await readSyncQueueTelemetry();
-    if (!isCurrentSession()) return interrupted();
-    if (queueTelemetry.readState !== 'ok') {
-      const result = {
-        status: 'skipped_queue_unavailable' as const,
-        dates,
-        marker,
-        queueTelemetry,
-      };
-      recordPostDeployRefreshTelemetry(result.status, result);
-      return result;
-    }
-
-    const skipQueueNotEmpty = () => {
-      const result = {
-        status: 'skipped_queue_not_empty' as const,
-        dates,
-        marker,
-        queueTelemetry,
-      };
-      recordPostDeployRefreshTelemetry(result.status, result);
-      return result;
-    };
-
-    if (hasPendingLocalSyncWork(queueTelemetry)) return skipQueueNotEmpty();
-
-    const deleteUnheld =
-      deleteLocalRecord ??
-      (await import('@/services/storage/indexeddb/indexedDbRecordService')).deleteUnheldRecord;
     for (const date of dates) {
-      // The telemetry above is already old, and leaves out other owners' work.
       if (!isCurrentSession()) return interrupted();
-      const deleted = await deleteUnheld(date);
+      // Use the same read and admission as the open census, including pending edits.
+      const { runtime } = await readRemoteRecord(date);
       if (!isCurrentSession()) return interrupted();
-      if (!deleted) return skipQueueNotEmpty();
-      const outcome = await syncRemoteRecord(date);
-      if (!isCurrentSession()) return interrupted();
-      // A day with no census on the server was read correctly: that is an answer, not a failure.
-      const answered = outcome.status === 'success' || outcome.reason === 'missing_remote_record';
-      if (!answered) {
-        const result = { status: 'failed' as const, dates, marker, queueTelemetry };
+      if (!runtime.serverConfirmed) {
+        const result = { status: 'failed' as const, dates, marker };
         recordPostDeployRefreshTelemetry(result.status, result);
         return result;
       }
@@ -264,7 +206,6 @@ export const executePostDeployRecentRecordRefresh = async ({
       status: 'completed' as const,
       dates,
       marker,
-      queueTelemetry,
     };
     recordPostDeployRefreshTelemetry(result.status, result);
     return result;
