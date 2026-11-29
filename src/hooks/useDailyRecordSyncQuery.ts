@@ -43,7 +43,10 @@ import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyn
 import { presentDailyRecordRefreshOutcome } from '@/hooks/controllers/dailyRecordRefreshOutcomeController';
 import { dailyRecordSyncLogger } from '@/hooks/hookLoggers';
 import { dailyRecordObservability } from '@/services/repositories/dailyRecordOperationalTelemetry';
-import { setDailyRecordQueryData } from '@/hooks/controllers/dailyRecordQueryController';
+import {
+  fetchRemoteDailyRecordQuery,
+  setDailyRecordQueryData,
+} from '@/hooks/controllers/dailyRecordQueryController';
 import { DailyRecordFreshnessGateError } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
 import {
@@ -125,7 +128,11 @@ export const useDailyRecordSyncQuery = (
   useCensusBootstrapPerf(currentDateString, bootstrapPhase);
   useCensusDayChangeTiming(currentDateString, record?.date, bootstrapPhase);
 
-  const runRemoteSync = useRemoteDailyRecordSync(dailyRecord);
+  const readRemoteRecord = useCallback(
+    (date: string) => fetchRemoteDailyRecordQuery(queryClient, dailyRecord, date),
+    [queryClient, dailyRecord]
+  );
+  const runRemoteSync = useRemoteDailyRecordSync(readRemoteRecord);
 
   useTodayEmptyDailyRecordRecovery({
     bootstrapPhase,
@@ -138,7 +145,7 @@ export const useDailyRecordSyncQuery = (
 
   usePostDeployRecentRecordRefresh({
     remoteSyncStatus: effectiveRemoteSyncStatus,
-    runRemoteSync,
+    readRemoteRecord,
   });
 
   // 3. Status Mapping

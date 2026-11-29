@@ -19,19 +19,19 @@ afterEach(() => {
   setSessionGeneration(null);
 });
 
-it.each(['failed', 'interrupted', 'skipped_queue_not_empty', 'skipped_queue_unavailable'] as const)(
+it.each(['failed', 'interrupted'] as const)(
   'allows a later ready evaluation after %s without retrying in a loop',
   async status => {
     const execute = vi.mocked(executePostDeployRecentRecordRefresh);
     execute
       .mockResolvedValueOnce({ status, dates: [], marker: null })
       .mockResolvedValue({ status: 'completed', dates: [], marker: null });
-    const runRemoteSync = vi.fn(async () => ({ status: 'success' as const }));
+    const readRemoteRecord = vi.fn();
     const { rerender } = renderHook(
       ({ ready }) =>
         usePostDeployRecentRecordRefresh({
           remoteSyncStatus: ready ? 'ready' : 'local_only',
-          runRemoteSync,
+          readRemoteRecord,
         }),
       { initialProps: { ready: true } }
     );
@@ -56,8 +56,10 @@ it('evaluates a retained marker in a fresh session and ignores the old completio
         })
     )
     .mockResolvedValue({ status: 'completed', dates: [], marker: null });
-  const runRemoteSync = vi.fn(async () => ({ status: 'success' as const }));
-  renderHook(() => usePostDeployRecentRecordRefresh({ remoteSyncStatus: 'ready', runRemoteSync }));
+  const readRemoteRecord = vi.fn();
+  renderHook(() =>
+    usePostDeployRecentRecordRefresh({ remoteSyncStatus: 'ready', readRemoteRecord })
+  );
   await act(async () => {
     setSessionGeneration('synthetic-B');
   });

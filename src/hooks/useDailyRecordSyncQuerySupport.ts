@@ -5,8 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DailyRecordReadPort } from '@/application/ports/dailyRecordPort';
-import { fetchRemoteDailyRecordQuery } from '@/hooks/controllers/dailyRecordQueryController';
+import type { SyncDailyRecordInput } from '@/application/daily-record/syncDailyRecordUseCase';
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import { shouldAttemptTodayEmptyRecovery } from '@/hooks/controllers/dailyRecordBootstrapController';
@@ -92,21 +91,14 @@ export const useDeferredRemoteHydration = (
 };
 
 /** Reads one day from the server once, through its query, and says how the read went. */
-export const useRemoteDailyRecordSync = (
-  dailyRecord: Pick<DailyRecordReadPort, 'getForDateWithMeta'>
-) => {
-  const queryClient = useQueryClient();
-  return useCallback(
+export const useRemoteDailyRecordSync = (read: SyncDailyRecordInput['read']) =>
+  useCallback(
     async (date: string) => {
       const { executeSyncDailyRecord } = await loadSyncDailyRecordUseCase();
-      return executeSyncDailyRecord({
-        date,
-        read: readDate => fetchRemoteDailyRecordQuery(queryClient, dailyRecord, readDate),
-      });
+      return executeSyncDailyRecord({ date, read });
     },
-    [dailyRecord, queryClient]
+    [read]
   );
-};
 
 interface UseTodayEmptyDailyRecordRecoveryParams {
   bootstrapPhase: DailyRecordBootstrapPhase;
@@ -191,12 +183,12 @@ export const useTodayEmptyDailyRecordRecovery = ({
 
 interface UsePostDeployRecentRecordRefreshParams {
   remoteSyncStatus: RemoteSyncRuntimeStatus;
-  runRemoteSync: (date: string) => Promise<OperationalOutcomeLike>;
+  readRemoteRecord: (date: string) => Promise<DailyRecordQueryResult>;
 }
 
 export const usePostDeployRecentRecordRefresh = ({
   remoteSyncStatus,
-  runRemoteSync,
+  readRemoteRecord,
 }: UsePostDeployRecentRecordRefreshParams) => {
   const sessionEpoch = useSessionEpoch();
   const attemptedMarkerSignatureRef = useRef<string | null>(null);
@@ -220,7 +212,7 @@ export const usePostDeployRecentRecordRefresh = ({
     // Each day is read once through its query, so the census shows it without another read.
     void executePostDeployRecentRecordRefresh({
       readMarker: () => marker,
-      syncRemoteRecord: runRemoteSync,
+      readRemoteRecord,
     }).then(result => {
       if (
         result.status !== 'completed' &&
@@ -229,5 +221,5 @@ export const usePostDeployRecentRecordRefresh = ({
         attemptedMarkerSignatureRef.current = null;
       }
     });
-  }, [remoteSyncStatus, runRemoteSync, sessionEpoch]);
+  }, [remoteSyncStatus, readRemoteRecord, sessionEpoch]);
 };

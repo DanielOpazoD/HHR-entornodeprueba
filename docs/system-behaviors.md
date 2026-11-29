@@ -141,7 +141,10 @@ El sistema detecta automáticamente cuando hay una nueva versión desplegada y a
    - la UI marca al cliente como desactualizado;
    - y se exige recarga/actualización para evitar corrupción.
 6. El usuario ve la nueva versión sin necesidad de "borrar datos del sitio"
-7. Tras la recarga por deploy, la limpieza selectiva de registros diarios locales ocurre solo si la cola de sincronización está legible y sin trabajo pendiente, fallido, en conflicto o reintentando. Si hay trabajo local no resuelto, no se borran registros locales.
+7. Tras la recarga por deploy, hoy y ayer se refrescan por la lectura habitual del censo. La
+   copia local sigue disponible si el servidor falla o confirma que no tiene el día. Si el
+   servidor entrega el día, la lectura conserva las ediciones pendientes según SAVE-01.
+   La marca se retira cuando ambas lecturas quedan confirmadas.
 
 ### Archivos Relacionados
 
