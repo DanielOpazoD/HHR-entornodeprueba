@@ -48,7 +48,7 @@ import {
   buildFreshRebaseBase,
   getRemoteLastUpdated,
   isWholeRecordTask,
-  mergeRevalidatedRecord,
+  validateMergedRecord,
   prepareNursingHandoffRecoveryTask,
   runE2ESyncTransport,
   shouldRevalidateAgainstRemote,
@@ -192,11 +192,18 @@ const resolveRecordForSyncTask = async (
 
   if (!canRebasePatch)
     assertNoSamePathRemoteMutation(task, remoteData, remoteRecord, record, applied);
-  const revalidatedRecord = mergeRevalidatedRecord(
-    remoteRecord,
-    record,
-    task.syncContract?.changedPaths
-  );
+  const changed = normalizeChangedPaths(task.syncContract?.changedPaths);
+  // The captured bases prove these edits are independent. Apply the named values to the
+  // stored day so a remote-priority merge cannot acknowledge an age it left unchanged.
+  const merged = canRebasePatch
+    ? applyPatches(
+        remoteRecord,
+        Object.fromEntries(
+          changed.map(path => [path, getValueAtPath(record, path)])
+        ) as DailyRecordPatch
+      )
+    : resolveDailyRecordConflict(remoteRecord, record, { changedPaths: changed });
+  const revalidatedRecord = validateMergedRecord(remoteRecord, record, merged);
 
   return {
     record: revalidatedRecord,

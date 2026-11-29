@@ -5,7 +5,6 @@ import {
   ConcurrencyError,
   createDailyRecordBaseReviewError,
 } from '@/services/storage/syncErrorCatalog';
-import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import { normalizeChangedPaths } from '@/services/repositories/conflictResolutionUtils';
 import { evaluateDailyRecordConflictPostMergeInvariants } from '@/services/repositories/dailyRecordConflictPostMergeInvariantChecker';
 import {
@@ -160,14 +159,11 @@ export const prepareNursingHandoffRecoveryTask = (task: SyncTask): SyncTask => {
   };
 };
 
-export const mergeRevalidatedRecord = (
+export const validateMergedRecord = (
   remoteRecord: DailyRecord,
   record: DailyRecord,
-  changedPaths: string[] | undefined
+  mergedRecord: DailyRecord
 ): DailyRecord => {
-  const mergedRecord = resolveDailyRecordConflict(remoteRecord, record, {
-    changedPaths,
-  });
   const postMergeInvariants = evaluateDailyRecordConflictPostMergeInvariants({
     remote: remoteRecord,
     local: record,

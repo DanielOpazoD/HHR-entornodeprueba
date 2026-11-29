@@ -1,7 +1,10 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
 import {
   getValueAtPath,
+  hasSameComparableValue,
   hasSameValuesAtPaths,
   normalizeChangedPaths,
 } from '@/services/repositories/conflictResolutionUtils';
@@ -43,14 +46,64 @@ export const capturePatchBaseContext = (record: DailyRecord): Record<string, unk
       )
   );
 
-/**
- * Keep the narrow automatic lane out of identity changes, movements and handoff writes. The census
- * marks every diagnosis edit as manual (`diagnosisManualOverride`), so that flag travels with it.
- */
-const isOrdinaryClinicalPatchPath = (path: string): boolean =>
-  /^beds\.[^.]+\.(?:clinicalCrib\.)?(?:pathology|status|diagnosisManualOverride|diagnosisManualOverrideBase)$/.test(
-    path
+const SCALAR_REPLAY_FIELDS = new Set([
+  'pathology',
+  'status',
+  'diagnosisManualOverride',
+  'diagnosisManualOverrideBase',
+  'age',
+]);
+
+const hasVerifiedClinicalTarget = (
+  path: string,
+  paths: string[],
+  local: DailyRecord,
+  remote: DailyRecord
+): boolean => {
+  const [, slot, bedId, crib, field] = /^(beds\.([^.]+)(\.clinicalCrib)?)\.(.+)$/.exec(path) ?? [];
+  if (!slot || !bedId || !field) return false;
+  const localBed = local.beds[bedId];
+  const remoteBed = remote.beds[bedId];
+  const pending = crib ? localBed?.clinicalCrib : localBed;
+  const stored = crib ? remoteBed?.clinicalCrib : remoteBed;
+  if (
+    typeof pending?.rut !== 'string' ||
+    !pending.rut.trim() ||
+    !stored ||
+    !resolveAccreditedClinicalEpisodeId(pending) ||
+    (crib && !resolveAccreditedClinicalEpisodeId(localBed))
+  ) {
+    return false;
+  }
+  if (SCALAR_REPLAY_FIELDS.has(field)) return true;
+
+  const device = /^deviceDetails\.([^.]+)\.note$/.exec(field)?.[1];
+  if (device) {
+    const installation = pending.deviceDetails?.[device];
+    const confirmed = stored.deviceDetails?.[device];
+    if (
+      !pending.devices?.includes(device) ||
+      !installation?.installationDate ||
+      installation.installationDate !== confirmed?.installationDate ||
+      installation.removalDate ||
+      confirmed.removalDate
+    ) {
+      return false;
+    }
+  } else if (!RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS.some(name => name === field)) {
+    return false;
+  }
+
+  // A detail or history edit depends on the other device fields too. Either the task has their
+  // original values, or they must still match its copy. An intervening removal or new instance
+  // makes that base unsafe even if the note text itself stayed the same.
+  return RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS.every(
+    name =>
+      (device && name === 'deviceDetails') ||
+      paths.includes(`${slot}.${name}`) ||
+      hasSameComparableValue(pending[name], stored[name])
   );
+};
 
 const hasOriginalPatchContext = (
   context: Record<string, unknown> | undefined,
@@ -83,15 +136,10 @@ export const hasUnchangedPatchBase = (
       (resolveRecordBaseRevision(remote) ?? -1) >= task.syncContract.baseRevision) &&
     base &&
     paths.length &&
-    paths.every(path => {
-      if (!isOrdinaryClinicalPatchPath(path) || !Object.hasOwn(base, path)) return false;
-      const slot = path.slice(0, path.lastIndexOf('.'));
-      return ['rut', 'clinicalEpisodeId'].every(field => {
-        const value = getValueAtPath(local, `${slot}.${field}`);
-        return typeof value === 'string' && value.trim().length > 0;
-      });
-    }) &&
+    paths.every(
+      path => Object.hasOwn(base, path) && hasVerifiedClinicalTarget(path, paths, local, remote)
+    ) &&
     hasOriginalPatchContext(task.patchBaseContext, local, remote) &&
-    hasSameValuesAtPaths(remote, Object.fromEntries(paths.map(path => [path, base?.[path]])))
+    hasSameValuesAtPaths(remote, Object.fromEntries(paths.map(path => [path, base[path]])))
   );
 };

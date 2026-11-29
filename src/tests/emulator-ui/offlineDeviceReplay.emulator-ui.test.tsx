@@ -23,6 +23,7 @@ import { useDevicesCellController } from '@/features/census/components/patient-r
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
 import { processSyncQueue } from '@/services/storage/sync';
+import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -38,6 +39,7 @@ import {
   setFirestoreSyncState,
 } from '@/services/repositories/repositoryConfig';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
+import type { DeviceInstance } from '@/types/domain/devices';
 import type { PatientData } from '@/types/domain/patient';
 
 /**
@@ -185,13 +187,21 @@ afterAll(async () => {
 });
 
 type Holder = 'bed' | 'crib';
+const installedCvc: DeviceInstance = {
+  id: 'synthetic-cvc',
+  type: 'CVC',
+  installationDate: date,
+  note: 'observación inicial',
+  status: 'Active',
+  createdAt: 1,
+  updatedAt: 1,
+};
 
 /**
  * This computer's census on the server's day, with the devices cell of R4 (bed or crib).
- * `localWithoutSng`: R4 has CVC and SNG with confirmed notes, and this computer's copy of the same
- * version never got the SNG detail.
+ * The partial-details fixture has a confirmed SNG note this copy never read.
  */
-const censusHere = async (holder: Holder, localWithoutSng = false) => {
+const censusHere = async (holder: Holder, fixture?: 'installed-cvc' | 'partial-details') => {
   await env.clearFirestore();
   await clearSessionScopedClientState('manual');
   await hospitalDB.dailyRecords.clear();
@@ -207,12 +217,22 @@ const censusHere = async (holder: Holder, localWithoutSng = false) => {
   const day: DailyRecord = JSON.parse(
     JSON.stringify(preparePatchedRecordPersistence(base(), date, {}).record)
   );
-  if (localWithoutSng) {
+  if (fixture === 'partial-details') {
     day.beds.R4.devices = ['CVC', 'SNG'];
     day.beds.R4.deviceDetails = { CVC: { note: 'base' }, SNG: { note: 'observación confirmada' } };
   }
+  if (fixture === 'installed-cvc') {
+    const patient = holder === 'bed' ? day.beds.R4 : day.beds.R4.clinicalCrib!;
+    patient.devices = ['CVC'];
+    patient.deviceDetails = {
+      CVC: { note: installedCvc.note, installationDate: installedCvc.installationDate },
+    };
+    patient.deviceInstanceHistory = [
+      { ...installedCvc, clinicalEpisodeId: patient.clinicalEpisodeId },
+    ];
+  }
   await admin.doc(dayPath).set(day);
-  if (localWithoutSng) delete day.beds.R4.deviceDetails?.SNG;
+  if (fixture === 'partial-details') delete day.beds.R4.deviceDetails?.SNG;
   await reconcileAuthorizedSessionOwner('user:synthetic-B');
   await hospitalDB.dailyRecords.put(day);
   client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: 0 } } });
@@ -273,7 +293,15 @@ const censusHere = async (holder: Holder, localWithoutSng = false) => {
       await hook.result.current.patchRecord({ [night]: text } as DailyRecordPatch);
     });
   };
-  return { hook, addDevice, editNightNote };
+  const editCvcNote = async (note: string) => {
+    await act(async () => {
+      hook.result.current.cell.handleDeviceConfigChange(null, {
+        CVC: { installationDate: installedCvc.installationDate, note },
+      });
+      expect(await gesture).toBe(true);
+    });
+  };
+  return { hook, addDevice, editNightNote, editCvcNote };
 };
 
 const devicesOf = (record: DailyRecord | undefined | null, holder: Holder) =>
@@ -346,7 +374,7 @@ it('online, the same gesture reaches the server as a patch', async () => {
 it.each(['online', 'offline'] as const)(
   'a detail named for one device keeps the other confirmed details (%s)',
   async mode => {
-    const census = await censusHere('bed', true);
+    const census = await censusHere('bed', 'partial-details');
     try {
       if (mode === 'offline') setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
       await act(async () => {
@@ -364,6 +392,87 @@ it.each(['online', 'offline'] as const)(
         SNG: { note: 'observación confirmada' },
       });
       expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    } finally {
+      census.hook.unmount();
+    }
+  },
+  60_000
+);
+
+it.each(['diagnosis', 'retirement', 'new crib occupant'] as const)(
+  'an offline note from the devices cell meets a concurrent %s',
+  async scenario => {
+    const holder = scenario === 'new crib occupant' ? 'crib' : 'bed';
+    const slot = holder === 'crib' ? 'beds.R4.clinicalCrib' : 'beds.R4';
+    const census = await censusHere(holder, 'installed-cvc');
+    try {
+      setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
+      await census.editCvcNote('observación sin conexión');
+      const [queued] = await hospitalDB.syncQueue.toArray();
+      expect(queued.syncContract?.changedPaths).toEqual(
+        expect.arrayContaining([`${slot}.deviceDetails`, `${slot}.deviceInstanceHistory`])
+      );
+      const day = await server();
+      const concurrentChange =
+        scenario === 'diagnosis'
+          ? { 'beds.R4.pathology': 'DIAGNÓSTICO SINTÉTICO' }
+          : scenario === 'retirement'
+            ? {
+                'beds.R4.devices': [],
+                'beds.R4.deviceDetails': {},
+                'beds.R4.deviceInstanceHistory': [
+                  {
+                    ...day.beds.R4.deviceInstanceHistory?.[0],
+                    removalDate: date,
+                    status: 'Removed',
+                  },
+                ],
+              }
+            : {
+                [slot]: {
+                  ...createEmptyPatient('R4'),
+                  patientName: 'RN SINTÉTICO B',
+                  rut: '33333333-3',
+                  clinicalEpisodeId: 'synthetic-other-crib-episode',
+                },
+              };
+      await admin.doc(dayPath).update({
+        ...concurrentChange,
+        lastUpdated: new Date().toISOString(),
+        'meta.revision': (resolveRecordBaseRevision(day) ?? 0) + 1,
+      });
+      const beforeReplay = await server();
+
+      await networkBack();
+
+      const stored = await server();
+      const tasks = await hospitalDB.syncQueue.toArray();
+      if (scenario === 'diagnosis') {
+        expect(stored.beds.R4.pathology).toBe('DIAGNÓSTICO SINTÉTICO');
+        expect(stored.beds.R4.deviceDetails?.CVC.note).toBe('observación sin conexión');
+        expect(stored.beds.R4.deviceInstanceHistory).toEqual([
+          expect.objectContaining({
+            id: installedCvc.id,
+            status: 'Active',
+            note: installedCvc.note,
+          }),
+        ]);
+        expect(tasks).toEqual([]);
+      } else {
+        expect(stored).toEqual(beforeReplay);
+        expect(tasks).toEqual(
+          scenario === 'new crib occupant'
+            ? []
+            : [
+                expect.objectContaining({
+                  status: 'CONFLICT',
+                  payload: queued.payload,
+                  patchBaseValues: queued.patchBaseValues,
+                  syncContract: queued.syncContract,
+                }),
+              ]
+        );
+      }
     } finally {
       census.hook.unmount();
     }
