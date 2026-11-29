@@ -11,10 +11,8 @@ const { repository } = vi.hoisted(() => ({
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
     getPreviousDay: vi.fn(),
@@ -63,8 +61,8 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: repository,
   defaultDailyRecordWritePort: {
-    updatePartial: repository.updatePartialDetailed,
-    save: repository.saveDetailed,
+    updatePartial: repository.updatePartial,
+    save: repository.save,
     delete: repository.deleteDay,
   },
   defaultDailyRecordRepositoryPort: repository,
@@ -125,7 +123,7 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult()
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.saveDetailed).mockResolvedValue({
+    vi.mocked(defaultDailyRecordRepositoryPort.save).mockResolvedValue({
       date: mockDate,
       savedHere: true,
       state: 'confirmed',
@@ -154,7 +152,7 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
   });
 
   it('emits exactly one non-committal notice when a patch fails completely', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockRejectedValueOnce(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockRejectedValueOnce(
       new Error('storage unavailable')
     );
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
@@ -178,7 +176,7 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
   });
 
   it('emits exactly one rejection notice when a resolved save outcome is blocked', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.saveDetailed).mockResolvedValueOnce({
+    vi.mocked(defaultDailyRecordRepositoryPort.save).mockResolvedValueOnce({
       date: mockDate,
       savedHere: false,
       state: 'not_saved',

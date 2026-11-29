@@ -32,9 +32,7 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => {
       return () => {};
     }),
@@ -51,8 +49,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -215,7 +213,7 @@ describe('Critical Integration Paths', () => {
     });
 
     // 3. Verify Repository Update (Persistence)
-    expect(mockDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
   });
 
   it('FLOW 2: Patient Discharge (Alta)', async () => {
@@ -253,7 +251,7 @@ describe('Critical Integration Paths', () => {
     await waitFor(() =>
       expect(result.current.record?.beds['bed-1'].patientName).toBe('Maria Silva')
     );
-    vi.mocked(mockDailyRecordRepositoryPort.updatePartialDetailed).mockClear();
+    vi.mocked(mockDailyRecordRepositoryPort.updatePartial).mockClear();
 
     // 1. Execute Discharge
     await act(async () => {
@@ -274,8 +272,8 @@ describe('Critical Integration Paths', () => {
     expect(result.current.record?.discharges[0].patientName).toBe('Maria Silva');
 
     // 4. Verify Persistence through one atomic patch
-    expect(mockDailyRecordRepositoryPort.saveDetailed).not.toHaveBeenCalled();
-    expect(mockDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.save).not.toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       expect.objectContaining({
         discharges: expect.arrayContaining([
@@ -324,6 +322,6 @@ describe('Critical Integration Paths', () => {
     });
 
     // 3. Expect Partial Update
-    expect(mockDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
   });
 });

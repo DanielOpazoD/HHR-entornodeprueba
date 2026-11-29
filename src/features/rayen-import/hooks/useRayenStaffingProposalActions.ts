@@ -2,10 +2,7 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
-import {
-  ensureFreshDailyRecordQuery,
-  patchDailyRecordWithCompatibility,
-} from '@/hooks/controllers/dailyRecordMutationFreshnessController';
+import { ensureFreshDailyRecordQuery } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import {
   isDailyRecordWriteRejectedResult,
   toDailyRecordWriteError,
@@ -107,13 +104,11 @@ export const useRayenStaffingProposalActions = ({
           'La dotación clínica ya está sincronizada o cambió mientras revisabas la propuesta. Revisa la asignación actual.'
         );
       }
-      const result = await patchDailyRecordWithCompatibility(
-        dailyRecord,
-        proposal.censusDate,
-        patch,
-        { baseRecord: fresh.record, authoringSession: captureAuthoringSession() }
-      );
-      if (result && isDailyRecordWriteRejectedResult(result)) {
+      const result = await dailyRecord.updatePartial(proposal.censusDate, patch, {
+        baseRecord: fresh.record,
+        authoringSession: captureAuthoringSession(),
+      });
+      if (isDailyRecordWriteRejectedResult(result)) {
         throw toDailyRecordWriteError(result, 'El guardado fue bloqueado.');
       }
       await ensureFreshDailyRecordQuery(

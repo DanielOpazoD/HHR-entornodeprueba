@@ -302,8 +302,7 @@ const globalDailyRecordRepositoryPortMock = {
   delete: vi.fn(),
   getPreviousDay: vi.fn(),
   getPreviousDayWithMeta: vi.fn(),
-  save: vi.fn(),
-  saveDetailed: vi.fn().mockResolvedValue({
+  save: vi.fn().mockResolvedValue({
     date: '2026-01-01',
     savedHere: true,
     state: 'confirmed',
@@ -323,8 +322,7 @@ const globalDailyRecordRepositoryPortMock = {
     sourceCompatibilityIntensity: 'none',
     sourceMigrationRulesApplied: [],
   }),
-  updatePartial: vi.fn().mockResolvedValue(undefined),
-  updatePartialDetailed: vi.fn().mockResolvedValue({
+  updatePartial: vi.fn().mockResolvedValue({
     date: '2026-01-01',
     savedHere: true,
     state: 'confirmed',
@@ -340,8 +338,8 @@ vi.mock('@/services/repositories/CatalogRepository', () => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: globalDailyRecordRepositoryPortMock,
   defaultDailyRecordWritePort: {
-    updatePartial: globalDailyRecordRepositoryPortMock.updatePartialDetailed,
-    save: globalDailyRecordRepositoryPortMock.saveDetailed,
+    updatePartial: globalDailyRecordRepositoryPortMock.updatePartial,
+    save: globalDailyRecordRepositoryPortMock.save,
     delete: globalDailyRecordRepositoryPortMock.deleteDay,
   },
   defaultDailyRecordRepositoryPort: globalDailyRecordRepositoryPortMock,

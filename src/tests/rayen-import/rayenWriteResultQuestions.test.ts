@@ -71,7 +71,7 @@ describe('Rayen: is the structural census settled?', () => {
 describe('Rayen: does a cross-day patch only wait in this computer?', () => {
   it('an accepted patch counts as applied', () => {
     expect(isHistoricalPatchOnlyQueued(confirmed)).toBe(false);
-    expect(isHistoricalPatchOnlyQueued(null)).toBe(false);
+    expect(isHistoricalPatchOnlyQueued(storedHere)).toBe(false);
   });
 
   it('a server-confirmed patch whose local copy lagged still counts as applied', () => {
@@ -107,7 +107,7 @@ describe('Rayen: a historical occupancy correction needs the server', () => {
   it('a save stored only on this computer is not a reconciled historical census', async () => {
     const base = DataFactory.createMockDailyRecord(DATE);
     const repository = buildMockDailyRecordRepository();
-    vi.mocked(repository.saveDetailed).mockResolvedValue(storedHere);
+    vi.mocked(repository.save).mockResolvedValue(storedHere);
 
     await expect(persistHistoricalOccupancyCorrection(repository, base, base)).rejects.toThrow(
       'No se confirmó la conciliación del censo histórico.'

@@ -35,9 +35,7 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     subscribeDetailed: vi.fn<DailyRecordRepositoryPort['subscribeDetailed']>(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
@@ -52,8 +50,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -168,13 +166,13 @@ describe('DailyRecord Sync Integration', () => {
     mockDailyRecordRepositoryPort.save.mockImplementation((record: DailyRecord) =>
       mockSave(record)
     );
-    mockDailyRecordRepositoryPort.saveDetailed.mockImplementation((record: DailyRecord) =>
+    mockDailyRecordRepositoryPort.save.mockImplementation((record: DailyRecord) =>
       mockSave(record)
     );
     mockDailyRecordRepositoryPort.updatePartial.mockImplementation(
       (date: string, partial: DailyRecordPatch) => mockUpdatePartial(date, partial)
     );
-    mockDailyRecordRepositoryPort.updatePartialDetailed.mockImplementation(
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(
       (date: string, partial: DailyRecordPatch) => mockUpdatePartial(date, partial)
     );
     mockDailyRecordRepositoryPort.subscribeDetailed.mockImplementation((date, cb) => {
@@ -290,7 +288,7 @@ describe('DailyRecord Sync Integration', () => {
       await result.current.saveAndUpdate(newRecord);
     });
 
-    expect(mockDailyRecordRepositoryPort.saveDetailed).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
       newRecord,
       '2024-12-28T12:00:00.000Z',
       expect.objectContaining({ authoringSession: expect.objectContaining({ ownerKey: null }) })

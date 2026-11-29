@@ -53,7 +53,9 @@ export const resolveDailyRecordBootstrapPhase = ({
     return 'confirmed_empty';
   }
 
-  if (isError || gracePeriodExpired) return 'remote_record_timeout';
+  const hasSettledLocalMiss =
+    remoteSyncStatus === 'local_only' && sameDate && runtime && !isFetching;
+  if (isError || gracePeriodExpired || hasSettledLocalMiss) return 'remote_record_timeout';
 
   if (remoteSyncStatus === 'bootstrapping') {
     return 'remote_runtime_bootstrapping';
@@ -63,7 +65,7 @@ export const resolveDailyRecordBootstrapPhase = ({
     return 'local_only';
   }
 
-  return gracePeriodExpired ? 'remote_record_timeout' : 'remote_record_bootstrapping';
+  return 'remote_record_bootstrapping';
 };
 
 export const shouldAttemptTodayEmptyRecovery = ({

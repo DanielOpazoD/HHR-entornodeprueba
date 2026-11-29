@@ -98,7 +98,7 @@ const setup = async (emptyCrib = false) => {
     };
   };
   const save = vi.fn(async (record: DailyRecord) => accept(record));
-  const checkpoint = vi.fn<DailyRecordRepositoryPort['updatePartialDetailed']>(
+  const checkpoint = vi.fn<DailyRecordRepositoryPort['updatePartial']>(
     async (_date, patch) => accept({ ...remote, ...patch }).result
   );
   const queryClient = new QueryClient();
@@ -107,7 +107,7 @@ const setup = async (emptyCrib = false) => {
       ensureRun: () => run,
       applyRunToRecord: stamp,
       saveDailyRecord: save,
-      checkpointRepository: { updatePartialDetailed: checkpoint },
+      checkpointRepository: { updatePartial: checkpoint },
       queryClient,
       loadAuthoritativeRecord: async () => remote,
       loadLocalRecord: async () => ({
@@ -131,7 +131,7 @@ const setup = async (emptyCrib = false) => {
       syncRunId: run.id,
     }),
   ];
-  const patch = vi.fn<DailyRecordRepositoryPort['updatePartialDetailed']>(
+  const patch = vi.fn<DailyRecordRepositoryPort['updatePartial']>(
     async (targetDate, value, options) => {
       expect(options?.intentionalBedClear?.confirmedOccupant.clinicalEpisodeId).toBe(
         departed.clinicalEpisodeId
@@ -161,7 +161,7 @@ const setup = async (emptyCrib = false) => {
     getAuthoritativeForDate: vi.fn<DailyRecordRepositoryPort['getAuthoritativeForDate']>(
       async day => (day === date ? remote : history)
     ),
-    updatePartialDetailed: patch,
+    updatePartial: patch,
   };
   return {
     applied,

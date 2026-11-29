@@ -8,7 +8,6 @@ import {
   applyConfirmedRayenImport,
   hasSkippedPreviousDayCorrections,
 } from '@/features/rayen-import/hooks/confirmRayenImport';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import { resolveIsNewAdmissionForRecord } from '@/features/census/controllers/patientRowIndicatorsController';
 import type { ApplyResult } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
@@ -20,10 +19,6 @@ import {
   resetPreviousDayAdmissionFixtures,
 } from './previousDayAdmissionCorrections.fixtures';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
-
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn(),
-}));
 
 const row: EgresoReportRow = {
   run: '12.345.678-5',
@@ -153,7 +148,7 @@ describe('resolved historical synchronization', () => {
     'persists only automatic admissions and finalizes already-filed departures (remote=%s)',
     async updatedRemotely => {
       resetPreviousDayAdmissionFixtures();
-      vi.mocked(patchDailyRecordWithCompatibility).mockResolvedValue({
+      vi.mocked(repository.updatePartial).mockResolvedValue({
         date: '2026-07-25',
         savedHere: true,
         ...(updatedRemotely
@@ -200,11 +195,9 @@ describe('resolved historical synchronization', () => {
       });
       expect(result.historicalCorrectionsPending).toBe(!updatedRemotely);
       expect(finalizeHistoricalDischarges).toHaveBeenCalledTimes(1);
-      expect(patchDailyRecordWithCompatibility).toHaveBeenCalled();
+      expect(repository.updatePartial).toHaveBeenCalled();
       expect(
-        vi
-          .mocked(patchDailyRecordWithCompatibility)
-          .mock.calls.every(call => call[1] === '2026-07-25')
+        vi.mocked(repository.updatePartial).mock.calls.every(call => call[0] === '2026-07-25')
       ).toBe(true);
       expect(
         hasSkippedPreviousDayCorrections({ ...diff, previousDayEdits: plan.edits }, false)

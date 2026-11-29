@@ -197,7 +197,6 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         }
         return;
       }
-      if (!payload.result) return;
       const result = payload.result;
       if (result.state !== 'confirmed') {
         // A queued clinical-events edit is the base for this tab's next edit, but is not an ACK.

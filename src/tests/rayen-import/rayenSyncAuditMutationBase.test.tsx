@@ -77,8 +77,8 @@ const queryResult = (value: DailyRecord | null) =>
 const mountTab = (cache: DailyRecord, visible: DailyRecord, runId = 'R2') => {
   const dailyRecord = {
     ...buildMockDailyRecordRepository(),
-    updatePartialDetailed: vi.fn<DailyRecordRepositoryPort['updatePartialDetailed']>(
-      (date, patch, options) => updatePartialDetailed(date, patch, authoredOptions(options ?? {}))
+    updatePartial: vi.fn<DailyRecordRepositoryPort['updatePartial']>((date, patch, options) =>
+      updatePartialDetailed(date, patch, authoredOptions(options ?? {}))
     ),
     getForDateWithMeta: vi.fn(async () =>
       createDailyRecordReadResult(
@@ -279,7 +279,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
     const { hook, dailyRecord, queryClient } = mountTab(stale, stale);
     const entered = deferred();
     const release = deferred();
-    dailyRecord.updatePartialDetailed.mockImplementationOnce(async (...args) => {
+    dailyRecord.updatePartial.mockImplementationOnce(async (...args) => {
       const [date, patch, options] = args;
       const authored = authoredOptions(options ?? {});
       entered.resolve();
@@ -357,7 +357,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
 
     const dailyRecord = {
       ...buildMockDailyRecordRepository(),
-      updatePartialDetailed: vi.fn<DailyRecordRepositoryPort['updatePartialDetailed']>(
+      updatePartial: vi.fn<DailyRecordRepositoryPort['updatePartial']>(
         (targetDate, patch, options) =>
           updatePartialDetailed(targetDate, patch, authoredOptions(options ?? {}))
       ),

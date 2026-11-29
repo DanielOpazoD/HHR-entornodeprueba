@@ -87,7 +87,7 @@ const setupHook = () => {
   clients.push(client);
   setDailyRecordQueryData(client, date, base);
   const repository = buildMockDailyRecordRepository();
-  repository.saveDetailed = (first, second, options) =>
+  repository.save = (first, second, options) =>
     actualSave(first, second, authoredOptions(options ?? {}));
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -301,7 +301,7 @@ it('same session still sees a real IndexedDB failure', async () => {
 });
 
 it('the lazy production port keeps the author before loading the repository', async () => {
-  const write = defaultDailyRecordRepositoryPort.saveDetailed(
+  const write = defaultDailyRecordRepositoryPort.save(
     { ...base, nursesDayShift: ['SYNTHETIC A'] },
     undefined,
     { authoringSession: captureAuthoringSession(), baseRecord: base }

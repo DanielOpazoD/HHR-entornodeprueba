@@ -2,10 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
-import type {
-  PartialUpdateDailyRecordOptions,
-  SaveDailyRecordOptions,
-} from '@/services/repositories/contracts/dailyRecordCommands';
+import type { SaveDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
 import { createDailyRecordQueryOptions } from '@/hooks/controllers/dailyRecordQueryController';
 import {
   DailyRecordFreshnessGateError,
@@ -14,7 +11,6 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { didDailyRecordFreshnessHydrateNewerRemote } from '@/hooks/controllers/dailyRecordFreshnessHydrationController';
 import { PENDING_DAILY_RECORD_PATCH_TTL_MS } from '@/hooks/controllers/dailyRecordPendingPatchController';
-import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
 import {
@@ -53,19 +49,6 @@ export interface SaveDailyRecordMutationInput {
   rayenStructuralWriteGuard?: boolean;
   dailyRecordWriteLease?: SaveDailyRecordOptions['dailyRecordWriteLease'];
 }
-
-export const patchDailyRecordWithCompatibility = async (
-  dailyRecord: DailyRecordRepositoryPort,
-  date: string,
-  partial: DailyRecordPatch,
-  options: PartialUpdateDailyRecordOptions
-): Promise<DailyRecordWriteResult | null> => {
-  if (typeof dailyRecord.updatePartialDetailed === 'function') {
-    return dailyRecord.updatePartialDetailed(date, partial, options);
-  }
-  await dailyRecord.updatePartial(date, partial, options);
-  return null;
-};
 
 export const releasePendingPatchAfterFallbackTtl = (release: () => void): void => {
   const timer = globalThis.setTimeout(release, PENDING_DAILY_RECORD_PATCH_TTL_MS);

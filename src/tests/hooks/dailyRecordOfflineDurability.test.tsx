@@ -101,14 +101,14 @@ const setupHook = () => {
   setDailyRecordQueryData(client, date, base);
   const repository = buildMockDailyRecordRepository();
   // El port delega sin simular al repositorio real; cuenta entradas a mutationFn.
-  repository.updatePartialDetailed = async (...args) => {
+  repository.updatePartial = async (...args) => {
     const [date, patch, options] = args;
     const authored = authoredOptions(options ?? {});
     persistCalls++;
     await writeGate;
     return actualWrite(date, patch, authored);
   };
-  repository.saveDetailed = (first, second, options) =>
+  repository.save = (first, second, options) =>
     actualSave(first, second, authoredOptions(options ?? {}));
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>

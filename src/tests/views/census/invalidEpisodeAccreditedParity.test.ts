@@ -118,7 +118,7 @@ const runBedAction = async (
           now,
           repository: {
             getAuthoritativeForDate: async () => yesterday,
-            updatePartialDetailed: async (_day, patch) => {
+            updatePartial: async (_day, patch) => {
               Object.keys(patch)
                 .filter(path => /^beds\.[^.]+$/.test(path))
                 .forEach(path => clearedYesterday.push(path.slice('beds.'.length)));
