@@ -576,4 +576,132 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     'RECHECK semantic %s',
     recheckSemantic
   );
+
+  it.each(['independent', 'same field', 'new occupant'] as const)(
+    'an offline age correction meets a concurrent change in %s',
+    async scenario => {
+      const base = baseRecord();
+      base.beds.R1.age = '40';
+      await admin.doc(dayPath).set(base);
+      await hospitalDB.dailyRecords.put(base);
+      setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
+      const saved = await actor('A', () =>
+        updatePartialDetailed(
+          date,
+          { 'beds.R1.age': '51' },
+          {
+            authoringSession: captureAuthoringSession(),
+            baseRecord: base,
+          }
+        )
+      );
+      expect(saved).toMatchObject({ state: 'local', savedHere: true });
+      const [queued] = await hospitalDB.syncQueue.toArray();
+      if (scenario === 'new occupant') {
+        await admin.doc(dayPath).update({
+          'beds.R1': {
+            ...base.beds.R1,
+            age: '32',
+            rut: '33333333-3',
+            clinicalEpisodeId: 'synthetic-replacement',
+          },
+          lastUpdated: new Date().toISOString(),
+          'meta.revision': 2,
+        });
+      } else {
+        await patch(
+          'B',
+          scenario === 'same field'
+            ? { 'beds.R1.age': '52' }
+            : {
+                'beds.R2.pathology': 'SYNTHETIC SECOND BED',
+              }
+        );
+      }
+      const storedBeforeReplay = (await admin.doc(dayPath).get()).data();
+
+      setFirestoreEnabled(true);
+      await publish();
+
+      const stored = (await admin.doc(dayPath).get()).data();
+      const tasks = await hospitalDB.syncQueue.toArray();
+      if (scenario === 'independent') {
+        expect(stored?.beds.R1.age).toBe('51');
+        expect(stored?.beds.R2.pathology).toBe('SYNTHETIC SECOND BED');
+        expect(tasks).toEqual([]);
+      } else {
+        expect(stored).toEqual(storedBeforeReplay);
+        expect(tasks).toEqual(
+          scenario === 'new occupant'
+            ? []
+            : [
+                expect.objectContaining({
+                  status: 'CONFLICT',
+                  payload: queued.payload,
+                  patchBaseValues: queued.patchBaseValues,
+                  syncContract: queued.syncContract,
+                }),
+              ]
+        );
+      }
+    }
+  );
+
+  it.each(['independent', 'new installation'] as const)(
+    'an offline note at a single device path meets a concurrent change in %s',
+    async scenario => {
+      const base = baseRecord();
+      base.beds.R1.devices = ['CVC'];
+      base.beds.R1.deviceDetails = { CVC: { installationDate: date, note: 'BASE' } };
+      const instance = {
+        id: 'synthetic-installation',
+        type: 'CVC',
+        installationDate: date,
+        status: 'Active' as const,
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      base.beds.R1.deviceInstanceHistory = [instance];
+      await admin.doc(dayPath).set(base);
+      await hospitalDB.dailyRecords.put(base);
+      setFirestoreSyncState({ mode: 'local_only', reason: 'offline' });
+      const saved = await actor('A', () =>
+        updatePartialDetailed(
+          date,
+          { 'beds.R1.deviceDetails.CVC.note': 'SYNTHETIC DEVICE NOTE' },
+          { authoringSession: captureAuthoringSession(), baseRecord: base }
+        )
+      );
+      expect(saved).toMatchObject({ state: 'local', savedHere: true });
+      await patch(
+        'B',
+        scenario === 'independent'
+          ? { 'beds.R2.pathology': 'SYNTHETIC SECOND BED' }
+          : {
+              'beds.R1.deviceInstanceHistory': [
+                { ...instance, status: 'Removed', removalDate: date },
+                { ...instance, id: 'synthetic-replacement-installation' },
+              ],
+            }
+      );
+      const beforeReplay = (await admin.doc(dayPath).get()).data();
+
+      setFirestoreEnabled(true);
+      await publish();
+
+      const stored = (await admin.doc(dayPath).get()).data();
+      const tasks = await hospitalDB.syncQueue.toArray();
+      if (scenario === 'independent') {
+        expect(stored?.beds.R1.deviceDetails.CVC).toEqual({
+          installationDate: date,
+          note: 'SYNTHETIC DEVICE NOTE',
+        });
+        expect(stored?.beds.R2.pathology).toBe('SYNTHETIC SECOND BED');
+        expect(tasks).toEqual([]);
+      } else {
+        expect(stored).toEqual(beforeReplay);
+        expect(tasks).toEqual([expect.objectContaining({ status: 'CONFLICT' })]);
+      }
+    }
+  );
 });

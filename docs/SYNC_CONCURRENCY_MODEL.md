@@ -182,10 +182,11 @@ latest mutation marker does not by itself acknowledge the other mutations.
    day it holds. A recreated day uses absent stored values for the same check: a day write never
    publishes a note it did not write.
 4. **Clinical authority** — `evaluateDailyRecordClinicalAuthority` must not block.
-5. **Publish** — the save callable, whose response must carry the committed record. A merged
-   task still sends its own base, so the callable refuses it while the stored day is newer and the
-   task stays queued (a known limit: it is held, not lost). The client no longer sends shadow
-   dry-run validations.
+5. **Publish** — the save callable, whose response must carry the committed record. Diagnosis,
+   status, age and device edits with verified bases apply only their changed paths to the stored
+   day and send its version and revision. A device edit also checks the related device fields so a
+   concurrent removal or replacement cannot be overwritten. Other merged tasks send their original
+   base and stay queued when the callable refuses it. The client no longer sends shadow dry runs.
 6. **Acknowledge** — `completeClaimedSyncTask` deletes the task and,
    when no other task for that date is unresolved, adopts the authoritative record into IndexedDB,
    all in the same Dexie transaction.

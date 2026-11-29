@@ -370,14 +370,13 @@ it.each([false, true])(
           task => (task.payload as DailyRecord).beds.R4.devices
         )
       ).toEqual([['CVC']]);
-      // The resend meets the patient another computer changed and is held as a conflict, as it is
-      // without any read in between (evidence/W14/H1B/recheck3): out of this unit. What this unit
-      // owns is that neither edit is lost from the send.
       if (followup) {
         await replay();
-        const [held] = await hospitalDB.syncQueue.toArray();
-        expect((held.payload as DailyRecord).beds.R4.devices).toEqual(['CVC']);
-        expect((held.payload as DailyRecord)[night]).toBe('segunda edición');
+        const stored = await server();
+        expect(stored.beds.R4.devices).toEqual(['CVC']);
+        expect(stored.beds.R4.age).toBe('52');
+        expect(stored[night]).toBe('segunda edición');
+        expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
       }
     } finally {
       c.hook.unmount();
