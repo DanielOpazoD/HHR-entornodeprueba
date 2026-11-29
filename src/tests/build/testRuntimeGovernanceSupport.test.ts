@@ -51,6 +51,7 @@ const copyGovernedFiles = (root: string): void => {
   for (const relative of [
     ...governedWorkflows(),
     'scripts/config/unit-shard-balance.json',
+    'scripts/config/guardrail-governance.json',
     'src/tests/services/storage/syncQueueLoad.test.ts',
   ]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
@@ -172,6 +173,16 @@ describe('test runtime governance support', () => {
     fs.writeFileSync(ciPath, reformatted.toString({ indent: 4 }));
     expect(collectTestRuntimeGovernanceIssues(root)).toContain(
       'unit-risk-shards: CI matrix must keep four explicit shards.'
+    );
+
+    const qualityPath = path.join(root, 'scripts/config/guardrail-governance.json');
+    const quality = JSON.parse(fs.readFileSync(qualityPath, 'utf8'));
+    quality.qualityAggregate.checks = quality.qualityAggregate.checks.filter(
+      (check: { id: string }) => check.id !== 'check:test-runtime-governance'
+    );
+    fs.writeFileSync(qualityPath, JSON.stringify(quality));
+    expect(collectTestRuntimeGovernanceIssues(root)).toContain(
+      'CI must enforce check:test-runtime-governance through check:quality.'
     );
   });
 
