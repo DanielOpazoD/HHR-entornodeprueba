@@ -22,6 +22,7 @@ import {
   recoverAlreadyAppliedRemoteWrite,
   storedHere,
   toWriteError,
+  type ResolveAlreadyAppliedRemoteRecord,
 } from '@/services/repositories/dailyRecordRemotePersistenceState';
 import {
   attemptStaleVersionRebaseRetry,
@@ -99,7 +100,7 @@ interface RemoteRecordAdoption {
    * state. When that can be proven from a fresh authoritative read, adopt that exact record instead
    * of treating an idempotent command as a failed write.
    */
-  resolveAlreadyAppliedRemoteRecord?: (error: unknown) => Promise<DailyRecord | null>;
+  resolveAlreadyAppliedRemoteRecord?: ResolveAlreadyAppliedRemoteRecord;
   /** Reconciles a confirmed guarded record with any exact pending local outbox projection. */
   adoptRemoteAuthorityRecord?: (record: DailyRecord) => Promise<DailyRecord>;
 }
@@ -176,6 +177,7 @@ export const persistLocalAndAttemptRemoteSync = async ({
       throw new Error('La autoridad remota no está disponible para esta escritura clínica.');
     }
     let remoteResult: RemoteAuthorityWriteResult | void;
+    let confirmedConflictRecord: DailyRecord | undefined;
     try {
       try {
         remoteResult = await remoteWrite();
@@ -194,7 +196,10 @@ export const persistLocalAndAttemptRemoteSync = async ({
           },
           readRemoteConfirmedRecord,
         });
-        if (!rebased) throw writeError;
+        if (!('result' in rebased)) {
+          confirmedConflictRecord = rebased.confirmedRecord;
+          throw writeError;
+        }
         remoteResult = rebased.result;
       }
     } catch (error) {
@@ -204,6 +209,7 @@ export const persistLocalAndAttemptRemoteSync = async ({
         date,
         current: result,
         resolveAlreadyAppliedRemoteRecord,
+        confirmedConflictRecord,
         adoptAlreadyAppliedRemoteRecord: adoptRemoteAuthorityRecord,
       });
       if (alreadyApplied) return alreadyApplied;
@@ -269,9 +275,7 @@ export const persistLocalAndAttemptRemoteSync = async ({
         hooks: { retryRemoteWriteOnStaleVersion, canRebaseStaleVersionConflict },
         readRemoteConfirmedRecord,
       });
-      if (!rebased) {
-        throw writeError;
-      }
+      if (!('result' in rebased)) throw writeError;
       remoteResult = rebased.result;
     }
     result = confirmedByServer(result);

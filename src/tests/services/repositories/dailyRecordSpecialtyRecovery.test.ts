@@ -184,6 +184,7 @@ describe('manual specialty authority and recovery', () => {
       storage.write.mockRejectedValue(conflict);
       await expect(save(base, intent)).rejects.toBe(conflict);
       expect(storage.write).toHaveBeenCalledTimes(1);
+      expect(storage.read).toHaveBeenCalledTimes(1);
       expect(storage.adopt).not.toHaveBeenCalled();
       expect(storage.queue).not.toHaveBeenCalled();
     }
@@ -210,6 +211,34 @@ describe('manual specialty authority and recovery', () => {
       expect(storage.queue).not.toHaveBeenCalled();
     }
   );
+
+  it('reads the server again when a version retry loses its response', async () => {
+    const base = makeBase();
+    const intent = makeIntent();
+    let remote = {
+      ...structuredClone(base),
+      meta: { revision: 3 },
+      lastUpdated: `${date}T09:40:00.000Z`,
+    };
+    storage.read.mockImplementation(async () => remote);
+    storage.write
+      .mockRejectedValueOnce(new ConcurrencyError('revision changed', 'version_mismatch'))
+      .mockImplementationOnce(
+        async (_date, _patch, _expected, options: DailyRecordPartialWriteOptions) => {
+          remote = commit(remote, intent, options.syncContract!.mutationId!);
+          throw new Error('network response lost');
+        }
+      );
+
+    const result = await save(base, intent);
+
+    expect(result.state).toBe('confirmed');
+    expect(result.confirmedRecord).toEqual(remote);
+    expect(storage.read).toHaveBeenCalledTimes(2);
+    expect(storage.write).toHaveBeenCalledTimes(2);
+    expect(storage.adopt).toHaveBeenCalledWith(remote, expect.any(Function));
+    expect(storage.queue).not.toHaveBeenCalled();
+  });
 
   it.each(['decision', 'episode', 'date', 'source', 'scalar'] as const)(
     'does not claim a lost response succeeded with a different receipt %s',

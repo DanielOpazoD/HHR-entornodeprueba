@@ -54,6 +54,11 @@ export const isValidRemoteAuthorityRecord = (
     candidate.lastUpdated
   );
 
+export type ResolveAlreadyAppliedRemoteRecord = (
+  error: unknown,
+  confirmedConflictRecord?: DailyRecord
+) => Promise<DailyRecord | null>;
+
 /**
  * A guarded write that lost its race can still be the one the server holds. `null`: not proven,
  * the caller treats the write as failed.
@@ -63,19 +68,21 @@ export const recoverAlreadyAppliedRemoteWrite = async ({
   date,
   current,
   resolveAlreadyAppliedRemoteRecord,
+  confirmedConflictRecord,
   adoptAlreadyAppliedRemoteRecord,
 }: {
   error: unknown;
   date: string;
   current: DailyRecordWriteResult;
-  resolveAlreadyAppliedRemoteRecord?: (error: unknown) => Promise<DailyRecord | null>;
+  resolveAlreadyAppliedRemoteRecord?: ResolveAlreadyAppliedRemoteRecord;
+  confirmedConflictRecord?: DailyRecord;
   adoptAlreadyAppliedRemoteRecord?: (record: DailyRecord) => Promise<DailyRecord>;
 }): Promise<RemoteWriteStep | null> => {
   if (!resolveAlreadyAppliedRemoteRecord) return null;
 
   let alreadyAppliedRecord: DailyRecord | null = null;
   try {
-    const candidate = await resolveAlreadyAppliedRemoteRecord(error);
+    const candidate = await resolveAlreadyAppliedRemoteRecord(error, confirmedConflictRecord);
     alreadyAppliedRecord = isValidRemoteAuthorityRecord(candidate, date) ? candidate : null;
   } catch (resolutionError) {
     logger.warn('Could not verify whether the guarded write was already applied', resolutionError);

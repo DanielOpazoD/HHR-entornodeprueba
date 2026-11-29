@@ -165,7 +165,7 @@ describe('guarded remote-first daily-record persistence', () => {
     });
 
     expect(result).toBe('continue');
-    expect(resolveAlreadyAppliedRemoteRecord).toHaveBeenCalledWith(rejection);
+    expect(resolveAlreadyAppliedRemoteRecord).toHaveBeenCalledWith(rejection, undefined);
     expect(adoptRemoteAuthorityRecord).toHaveBeenCalledWith(authoritativeRecord);
     expect(saveToIndexedDBMock).not.toHaveBeenCalled();
     expect(onRemoteFailure).not.toHaveBeenCalled();
