@@ -85,6 +85,7 @@ describe('ReminderRepository subscription cache, schema, and pending-write hones
 
     capture.next?.({ metadata: { fromCache: false, hasPendingWrites: false }, docs: [] });
     await vi.waitFor(() => expect(callback).toHaveBeenCalledWith([]));
+    expect(mocks.getDocsFromServer).toHaveBeenCalledExactlyOnceWith('reminders-col');
   });
 
   it('routes non-empty cached snapshots to onCachedSnapshot instead of confirmed callback', () => {
@@ -137,6 +138,47 @@ describe('ReminderRepository subscription cache, schema, and pending-write hones
     expect(onError).toHaveBeenCalledWith(expect.any(Error), 'invalid_record');
   });
 
+  it('publishes confirmed additions while a separate write is still pending', async () => {
+    const capture: { next: ((snapshot: unknown) => void) | null } = { next: null };
+    mocks.onSnapshot.mockImplementation((_query, _options, next) => {
+      capture.next = next;
+      return vi.fn();
+    });
+    const callback = vi.fn();
+    createReminderRepository({ runtime: createLiveRuntime() }).subscribe(callback);
+
+    const metadata = { fromCache: false, hasPendingWrites: false };
+    const existing = { id: sampleReminder.id, data: () => sampleReminder };
+    mocks.getDocsFromServer.mockResolvedValueOnce({ metadata, docs: [existing] });
+    capture.next?.({ metadata, docs: [existing] });
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledWith([sampleReminder]));
+    let settleWrite!: () => void;
+    mocks.waitForPendingWrites.mockClear().mockReturnValue(
+      new Promise<void>(resolve => {
+        settleWrite = resolve;
+      })
+    );
+    mocks.getDocsFromServer.mockClear();
+
+    const added = { ...sampleReminder, id: 'rem-2', title: 'Aviso nuevo' };
+
+    capture.next?.({
+      metadata,
+      docs: [existing, { id: added.id, data: () => added }],
+    });
+
+    expect(callback).toHaveBeenLastCalledWith(expect.arrayContaining([sampleReminder, added]));
+    expect(mocks.waitForPendingWrites).not.toHaveBeenCalled();
+    expect(mocks.getDocsFromServer).not.toHaveBeenCalled();
+
+    mocks.getDocsFromServer.mockResolvedValueOnce({ metadata, docs: [existing] });
+    capture.next?.({ metadata, docs: [existing] });
+    expect(callback).toHaveBeenLastCalledWith(expect.arrayContaining([sampleReminder, added]));
+    settleWrite();
+    await vi.waitFor(() => expect(callback).toHaveBeenLastCalledWith([sampleReminder]));
+    expect(mocks.getDocsFromServer).toHaveBeenCalledExactlyOnceWith('reminders-col');
+  });
+
   it('waits for pending local deletions to settle before ever announcing an empty feed', async () => {
     const capture: { next: ((snapshot: unknown) => void) | null } = { next: null };
     mocks.onSnapshot.mockImplementation((_query, _options, next) => {
@@ -161,6 +203,10 @@ describe('ReminderRepository subscription cache, schema, and pending-write hones
     expect(callback).not.toHaveBeenCalled();
 
     mocks.waitForPendingWrites.mockResolvedValue(undefined);
+    mocks.getDocsFromServer.mockResolvedValueOnce({
+      metadata: { fromCache: false, hasPendingWrites: false },
+      docs: [{ id: sampleReminder.id, data: () => sampleReminder }],
+    });
     capture.next?.({
       metadata: { fromCache: false, hasPendingWrites: false },
       docs: [{ id: sampleReminder.id, data: () => sampleReminder }],
