@@ -51,8 +51,20 @@ const initialBatch = '00000000-0000-4000-8000-000000000001';
 const renewedBatch = '00000000-0000-4000-8000-000000000002';
 const reportLink = (id: string, batch = initialBatch) =>
   `hhr-syslab-extension://batch/${batch}/exam/${id}`;
-const older = buildExam({ id: '1', link: reportLink('1'), date: '03/11/2026', time: '07:40:00' });
-const newer = buildExam({ id: '2', link: reportLink('2'), date: '06/11/2026', time: '09:00:00' });
+const older = buildExam({
+  id: '1',
+  link: reportLink('1'),
+  date: '03/11/2026',
+  time: '07:40:00',
+  validationSignature: 'Creatinina (V)',
+});
+const newer = buildExam({
+  id: '2',
+  link: reportLink('2'),
+  date: '06/11/2026',
+  time: '09:00:00',
+  validationSignature: 'Creatinina (V)',
+});
 const detailsFor = (links: string[]) => ({
   success: true,
   data: links.map(url =>
@@ -106,6 +118,7 @@ describe('useSyslabHospitalizationReports', () => {
         link: reportLink(String(index + 1)),
         date: `${String(index + 1).padStart(2, '0')}/11/2026`,
         time: '08:00:00',
+        validationSignature: 'Creatinina (V)',
       })
     );
     const renewed = initial.map(exam => ({ ...exam, link: reportLink(exam.id, renewedBatch) }));
@@ -175,6 +188,53 @@ describe('useSyslabHospitalizationReports', () => {
     await waitFor(() => expect(result.current.phase).toBe('ready'));
 
     expect(mocks.details.mock.calls.map(([links]) => links)).toEqual([[older.link], [older.link]]);
+  });
+
+  it('reads the same order again when Syslab validates more tests', async () => {
+    const pending = { ...older, validationSignature: 'Creatinina (V)|Urea (P)' };
+    const validated = {
+      ...older,
+      link: reportLink('1', renewedBatch),
+      validationSignature: 'Creatinina (V)|Urea (V)',
+    };
+    mocks.search
+      .mockResolvedValueOnce({ success: true, data: [pending] })
+      .mockResolvedValueOnce({ success: true, data: [validated] });
+    const { wrapper } = createQueryClientTestWrapper();
+    const { result } = renderHook(() => useSyslabHospitalizationReports(defaultParams), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+
+    act(() => result.current.retry());
+    await waitFor(() =>
+      expect(mocks.details.mock.calls.map(([links]) => links)).toEqual([
+        [pending.link],
+        [validated.link],
+      ])
+    );
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    expect(result.current.phase).toBe('ready');
+  });
+
+  it('does not carry unversioned results from an older transport into a renewed selection', async () => {
+    const legacy = { ...older, validationSignature: undefined };
+    const renewed = { ...legacy, link: reportLink('1', renewedBatch) };
+    mocks.search
+      .mockResolvedValueOnce({ success: true, data: [legacy] })
+      .mockResolvedValueOnce({ success: true, data: [renewed, newer] });
+    const { wrapper } = createQueryClientTestWrapper();
+    const { result } = renderHook(() => useSyslabHospitalizationReports(defaultParams), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.analysis?.examDates).toHaveLength(2));
+    expect(mocks.details.mock.calls.map(([links]) => links)).toEqual([
+      [legacy.link],
+      [renewed.link, newer.link],
+    ]);
   });
 
   it('shows cached reports while Syslab access is checking, yet holds downloads with refreshing=true', async () => {

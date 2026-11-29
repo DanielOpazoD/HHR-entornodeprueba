@@ -54,8 +54,7 @@ const NO_PENDING_LINKS: string[] = [];
 
 interface HospitalizationAnalysis {
   analysis: LabAnalysisData;
-  pending: number;
-  pendingLinks: string[];
+  pendingReports: string[];
 }
 
 interface UseSyslabHospitalizationReportsParams {
@@ -85,6 +84,7 @@ const reportKey = (exam: LinkedExam) =>
     exam.time,
     exam.origin,
     exam.exams,
+    exam.validationSignature,
   ]);
 
 /** Reports of this hospitalization: with a link, and not before the admission day. */
@@ -161,7 +161,7 @@ export const useSyslabHospitalizationReports = ({
     queryKey: analysisKey,
     enabled: listFresh && exams.length > 0,
     // Reports already read do not change; reports Syslab could not deliver are asked again.
-    staleTime: query => (query.state.data?.pending ? SYSLAB_LIST_REUSE_MS : Infinity),
+    staleTime: query => (query.state.data?.pendingReports.length ? SYSLAB_LIST_REUSE_MS : Infinity),
     gcTime: SYSLAB_LIST_RETENTION_MS,
     retry: false,
     queryFn: async ({ signal }): Promise<HospitalizationAnalysis> => {
@@ -181,7 +181,7 @@ export const useSyslabHospitalizationReports = ({
       const missing = current.filter(exam => !cached?.[reportKey(exam)]);
       const completed = current.length - missing.length;
       const links = [...new Set(missing.map(exam => exam.link))];
-      let pendingLinks: string[] = [];
+      let pendingLinks: ReadonlySet<string> = new Set();
       const confirmed: ConfirmedFindings = { ...cached };
 
       if (links.length > 0) {
@@ -200,15 +200,18 @@ export const useSyslabHospitalizationReports = ({
         if (!isCurrent()) throw new Error('Análisis cancelado.');
         if (!response.success)
           throw new Error(response.error || 'No se pudieron leer los informes.');
-        pendingLinks = response.omittedUrls ?? [];
+        pendingLinks = new Set(response.omittedUrls);
         const findingsByLink = new Map(response.data.map(detail => [detail.url, detail.findings]));
         const newlyConfirmed: ConfirmedFindings = {};
         for (const exam of missing) {
           const findings = findingsByLink.get(exam.link);
-          if (findings) newlyConfirmed[reportKey(exam)] = findings;
+          if (!findings) continue;
+          const key = reportKey(exam);
+          confirmed[key] = findings;
+          // Older transports may omit validation state for results that can still change.
+          if (/\((?:V|P)\)/.test(exam.validationSignature ?? '')) newlyConfirmed[key] = findings;
         }
-        Object.assign(confirmed, newlyConfirmed);
-        if (episodeId)
+        if (episodeId && Object.keys(newlyConfirmed).length > 0)
           queryClient.setQueryData<ConfirmedFindings>(confirmedKey, previous => ({
             ...previous,
             ...newlyConfirmed,
@@ -224,11 +227,16 @@ export const useSyslabHospitalizationReports = ({
           Array.from(detailsByLink, ([url, findings]) => ({ url, findings })),
           current
         ),
-        pending: pendingLinks.length,
-        pendingLinks,
+        pendingReports: current.filter(exam => pendingLinks.has(exam.link)).map(reportKey),
       };
     },
   });
+  const pendingReports = analysis.data?.pendingReports;
+  const pendingLinks = useMemo(() => {
+    if (!pendingReports?.length) return NO_PENDING_LINKS;
+    const keys = new Set(pendingReports);
+    return [...new Set(exams.filter(exam => keys.has(reportKey(exam))).map(exam => exam.link))];
+  }, [exams, pendingReports]);
 
   // A hospitalization already read in this Eloísa session can show immediately while Syslab access
   // is re-checked on remount; `refreshing` stays true so downloads still wait for session + freshness.
@@ -270,7 +278,7 @@ export const useSyslabHospitalizationReports = ({
     }
     // A failed read may come from expired links: renew the list first, then read again.
     void list.refetch().then(result => {
-      if (!isSessionShown() || !result.isSuccess || (!analysis.isError && !analysis.data?.pending))
+      if (!isSessionShown() || !result.isSuccess || (!analysis.isError && !pendingReports?.length))
         return;
       const renewed = filterHospitalizationExams(result.data, admissionDate);
       // A changed selection starts its own read. Recheck this one if only the links changed.
@@ -290,8 +298,8 @@ export const useSyslabHospitalizationReports = ({
     progress: phase === 'reading' ? progress : null,
     exams,
     analysis: analysis.data?.analysis ?? null,
-    pending: analysis.data?.pending ?? 0,
-    pendingLinks: analysis.data?.pendingLinks ?? NO_PENDING_LINKS,
+    pending: pendingLinks.length,
+    pendingLinks,
     refreshing:
       servingCache || list.isFetching || analysis.isFetching || (list.isSuccess && list.isStale),
     retry,
