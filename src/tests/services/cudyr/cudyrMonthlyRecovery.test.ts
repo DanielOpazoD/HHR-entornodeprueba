@@ -5,6 +5,8 @@ import {
   recoverCudyrMonthlyReports,
 } from '@/features/cudyr/recovery/cudyrMonthlyRecovery';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
+import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
+import { reportInput, reportRecord } from './reportFixtures';
 vi.mock('@/services/cudyr/cudyrSupplementFile', () => ({ readCudyrSupplementFile: vi.fn() }));
 vi.mock('@/services/cudyr/cudyrSupplementService', () => ({
   importCudyrSupplement: vi.fn(),
@@ -40,6 +42,75 @@ const setup = () => ({
 const run = (ports: ReturnType<typeof setup>, signal = new AbortController().signal) =>
   recoverCudyrMonthlyReports('2026-08', signal, vi.fn(), ports as never, now);
 describe('monthly documentary recovery', () => {
+  it.each([
+    { issues: [], reads: 1 },
+    { issues: ['Documentary issue'], reads: 2 },
+  ])(
+    'uses $reads HHR reads for a 28-night period with archived sources and issues $issues',
+    async ({ issues, reads }) => {
+      const ports = setup();
+      const now = new Date('2026-11-29T19:00:00Z');
+      const from = '2026-11-01';
+      const last = '2026-11-28';
+      const pending = '2026-11-26';
+      const dataset = buildCudyrReport(
+        reportInput({
+          from,
+          to: last,
+          generatedAt: now.toISOString(),
+          records: [reportRecord(pending)],
+          coverage: Array.from({ length: 28 }, (_, i) => ({
+            date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+            state: 'disponible' as const,
+            lastSyncedAt: '',
+            runId: '',
+          })),
+        })
+      );
+      ports.readCensus
+        .mockResolvedValueOnce({ ...dataset, readIncomplete: false, issues })
+        .mockResolvedValue(dataset);
+      const observedAt = '2026-11-28T21:00:00Z';
+      const versions = [stored('2026-11', observedAt)];
+      ports.load.mockResolvedValue(versions);
+      const census = {
+        load: vi.fn().mockResolvedValue(
+          [pending, '2026-11-27'].map(date => ({
+            date,
+            observedAt,
+            importedAt: observedAt,
+          }))
+        ),
+        readFile: vi.fn(),
+        save: vi.fn(),
+      };
+      const signal = new AbortController().signal;
+      const result = await recoverCudyrMonthlyReports(
+        '2026-11',
+        signal,
+        vi.fn(),
+        { ...ports, census } as never,
+        now
+      );
+
+      expect(result).toMatchObject({
+        through: last,
+        pendingDays: 1,
+        recovered: 0,
+        reused: 1,
+        reports: versions,
+        remainingDays: [pending],
+      });
+      expect(ports.fetchReport).not.toHaveBeenCalled();
+      expect(ports.save).not.toHaveBeenCalled();
+      expect(census.save).not.toHaveBeenCalled();
+      expect(ports.readCensus.mock.calls).toEqual(
+        Array.from({ length: reads }, () => [from, last, signal])
+      );
+      expect(ports.load).toHaveBeenCalledExactlyOnceWith(from, '2026-11-29', signal);
+    }
+  );
+
   it('verifies the newest source capture even when an older report was imported later', async () => {
     const ports = setup();
     const recent = { ...stored('2026-08', '2026-09-03T18:00:00Z'), id: 'recent' };
@@ -134,6 +205,8 @@ describe('monthly documentary recovery', () => {
     expect(await run(ports)).toMatchObject({ reused: 1, recovered: 1 });
     expect(ports.fetchReport).toHaveBeenCalledTimes(1);
     expect(ports.fetchReport.mock.calls[0][0]).toBe('2026-09');
+    expect(ports.load).toHaveBeenCalledTimes(2);
+    expect(ports.readCensus.mock.calls.filter(([from]) => from === '2026-08-01')).toHaveLength(2);
   });
   it('does not reuse manual imports or pre-noon captures as a final source receipt', async () => {
     const ports = setup();
