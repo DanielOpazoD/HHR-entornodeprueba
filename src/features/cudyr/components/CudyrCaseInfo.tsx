@@ -42,6 +42,12 @@ export const CudyrCaseInfo = ({ row }: { row: CudyrReportRow }) => (
         {row.monthlyEvidence.sourcePatientName}. Fila {row.monthlyEvidence.sourceRow} del informe.
       </p>
     )}
+    {row.monthlyEvidence?.identityMatch === 'episode_document_correction' && (
+      <p className="mt-2 text-xs text-slate-500">
+        La fila {row.monthlyEvidence.sourceRow} de Eloísa corresponde al documento anterior de este
+        episodio.
+      </p>
+    )}
     {row.warnings.map(warning => (
       <p key={warning} className="mt-1 text-xs text-amber-800">
         {warning}

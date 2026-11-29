@@ -2,10 +2,18 @@
 import { describe, it, expect } from 'vitest';
 import { applyCudyrMonthlySources } from '@/services/cudyr/cudyrMonthlyProjection';
 import { buildCudyrReport, cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
-import { confirmedReportInput, reportRecord, reportPatient } from './reportFixtures';
+import {
+  confirmedReportInput,
+  reportCapture,
+  reportInput,
+  reportObservation,
+  reportRecord,
+  reportPatient,
+} from './reportFixtures';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import { cudyrControlStatus } from '@/features/cudyr/report/cudyrDailyControl';
+import { verifyCudyrMonthlySources } from '@/features/cudyr/recovery/cudyrMonthlyVerification';
 const make = () => {
   const data = buildCudyrReport(
     confirmedReportInput({ records: [reportRecord('2026-10-02', { R1: reportPatient() })] })
@@ -35,6 +43,67 @@ const make = () => {
   return { data, source };
 };
 describe('official monthly CUDYR projection', () => {
+  it.each([undefined, 'legacy_ep_synthetic', 'synthetic-episode'])(
+    'confirms one application after a document correction, with stored episode %s',
+    clinicalEpisodeId => {
+      const { source } = make();
+      const current = reportPatient({
+        rut: 'P246801357',
+        documentType: 'Pasaporte',
+        clinicalEpisodeId,
+        documentManualOverride: true,
+      });
+      const observation = reportObservation({ captureCensusDate: '2026-10-02' });
+      observation.captureContexts[0].rut = current.rut;
+      observation.captureContexts[0].documentType = 'Pasaporte';
+      const older = reportCapture({ censusDate: '2026-10-01', observationIds: [] });
+      older.captureContexts[0].rut = '12.345.678-5';
+      older.captureContexts[0].documentType = 'RUT';
+      source.report.patients[0].document = older.captureContexts[0].rut;
+      const records = [reportRecord('2026-10-02', { R1: current })];
+      const data = buildCudyrReport(
+        reportInput({
+          from: '2026-10-02',
+          to: '2026-10-02',
+          generatedAt: '2026-11-02T20:00:00Z',
+          records,
+          observations: [observation],
+          captures: [older],
+          sourcePolicy: 'eloisa_only',
+        })
+      );
+
+      const resolved = applyCudyrMonthlySources(data, [source]);
+
+      expect(resolved.rows).toHaveLength(1);
+      expect(resolved.rows[0]).toMatchObject({
+        clinicalEpisodeId: 'synthetic-episode',
+        episodeInDailyCensus: clinicalEpisodeId === 'synthetic-episode',
+        rut: current.rut,
+        bedId: 'R1',
+        cudyrStatus: 'registrado',
+        evaluationCount: 1,
+        evaluation: {
+          category: 'C2',
+          dependencyScore: 9,
+          riskScore: 8,
+          authorId: observation.evaluation.authorId,
+          recordedAt: observation.evaluation.recordedAt,
+        },
+        monthlyEvidence: {
+          state: 'found',
+          reportId: source.id,
+          identityMatch: 'episode_document_correction',
+        },
+      });
+      expect(verifyCudyrMonthlySources(resolved, [source]).checks).toEqual([
+        expect.objectContaining({ result: 'C2', state: 'found', needsReview: false }),
+      ]);
+      expect(resolved.observations).toEqual([observation]);
+      expect(records[0].beds.R1.clinicalEpisodeId).toBe(clinicalEpisodeId);
+    }
+  );
+
   it.each(['category', 'blank', 'missing patient'])(
     'resolves a late October 26 query from historical evidence (%s), without current occupancy',
     kind => {

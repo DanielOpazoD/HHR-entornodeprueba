@@ -9,6 +9,7 @@ import type { CudyrSupplementDay, CudyrSupplementPatient } from '@/types/domain/
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
 const sourceDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: CLINICAL_TIME_ZONE,
@@ -26,9 +27,10 @@ export {
   cudyrNameKey,
   cudyrFullNameKey,
 } from '@/domain/cudyr/cudyrSourceIdentity';
-import { cudyrDocumentKey } from '@/domain/cudyr/cudyrSourceIdentity';
+import { cudyrDocumentKey, cudyrFullNameKey } from '@/domain/cudyr/cudyrSourceIdentity';
 import { createCudyrIdentityResolver, cudyrOrderedIdentity } from './cudyrNameReconciliation';
 import { resolveRepeatedMonthlyEpisodes } from './cudyrMonthlyEpisodeLink';
+import { collectCudyrArchiveFacts, cudyrTypedIdentity } from './cudyrReportFacts';
 export const isEloisaCudyr = (source: string) => /elo[ií]sa/i.test(source);
 /** A justified administrative contingency: it stays authoritative over Eloísa's cell for its row. */
 export const isAuthorizedCudyrAdminAdjustment = (
@@ -62,6 +64,7 @@ interface MonthlySourcePass {
   latest: Map<string, ArchivedCudyrSupplement>;
   positiveVersions: Map<string, string>;
   positiveCategories: Map<string, Set<string>>;
+  archivedIdentities: Map<string, Set<string>>;
 }
 
 /** What one report row says about its patient's identity in this report and in the census. */
@@ -191,16 +194,49 @@ const isCurrentMonthlyCell = (pass: MonthlySourcePass, { archive, patient, cell 
     ? pass.positiveVersions.get(positiveCellKey(pass.identity, patient, cell)) === archive.id
     : pass.latest.get(archive.month)?.id === archive.id;
 
-/** CUD-06/CUD-10: one original application time wins over the date-only night-shift rule. */
-const monthlyCellDay = (pass: MonthlySourcePass, id: string, cell: CudyrSupplementDay) => {
-  const matching = pass.rows.filter(
-    r =>
-      pass.identity(r.rut, r.patientName) === id &&
-      cudyrApplicationSourceDate(r.evaluation?.recordedAt) === cell.sourceDate
+const archivedIdentitiesForCorrections = (input: CudyrReportDataset) => {
+  const episodes = new Set(
+    input.rows
+      .filter(row => row.documentManualOverride && row.clinicalEpisodeId)
+      .map(row => row.clinicalEpisodeId)
   );
-  const matchedRow = matching.length === 1 ? matching[0] : undefined;
-  const date = matchedRow ? matchedRow.date : previousCensusIsoDay(cell.sourceDate);
-  return { matching, date };
+  const byEpisode = new Map<string, Set<string>>();
+  if (!episodes.size) return byEpisode;
+  for (const { patient } of collectCudyrArchiveFacts(input.observations, input.captures)) {
+    const episode = resolveAccreditedClinicalEpisodeId(patient);
+    if (!episode || !episodes.has(episode)) continue;
+    const identity = cudyrTypedIdentity(patient);
+    if (!identity) continue;
+    const identities = byEpisode.get(episode) || new Set<string>();
+    identities.add(identity);
+    byEpisode.set(episode, identities);
+  }
+  return byEpisode;
+};
+
+/** A former document may confirm the very same positive application. A blank or a different
+ * category keeps its own evidence and cannot replace an episode's preserved result. */
+const matchesCorrectedEpisode = (
+  pass: MonthlySourcePass,
+  { patient, cell }: MonthlyCell,
+  row: CudyrReportRow
+) => {
+  if (
+    !row.documentManualOverride ||
+    !row.evaluation ||
+    !cell.category ||
+    !isEloisaCudyr(row.evaluation.source) ||
+    row.evaluation.category !== cell.category ||
+    cudyrFullNameKey(patient.patientName) !== cudyrFullNameKey(row.patientName) ||
+    cudyrApplicationSourceDate(row.evaluation.recordedAt) !== cell.sourceDate
+  )
+    return false;
+  const identity = cudyrTypedIdentity({ rut: patient.document, patientName: patient.patientName });
+  return Boolean(
+    identity &&
+    identity !== cudyrTypedIdentity(row) &&
+    pass.archivedIdentities.get(row.clinicalEpisodeId)?.has(identity)
+  );
 };
 
 /** A blank in another stay is not contrary evidence to this day's proven positive owner. */
@@ -303,12 +339,18 @@ const monthlyRecoveredRow = (
  */
 const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
   const { archive, who, cell } = at;
-  const { matching, date } = monthlyCellDay(pass, who.id, cell);
+  const matches = (row: CudyrReportRow) =>
+    pass.identity(row.rut, row.patientName) === who.id || matchesCorrectedEpisode(pass, at, row);
+  // CUD-06/CUD-10: an original application time wins over the date-only night-shift rule.
+  const matching = pass.rows.filter(
+    row =>
+      matches(row) && cudyrApplicationSourceDate(row.evaluation?.recordedAt) === cell.sourceDate
+  );
+  const match = matching.length === 1 ? matching[0] : undefined;
+  const date = match?.date ?? previousCensusIsoDay(cell.sourceDate);
   const { from, to } = pass.input;
   if (date < from || date > to || !monthlySourceIsFinal(archive, date, pass.now)) return undefined;
-  const candidates = pass.rows.filter(
-    r => r.date === date && pass.identity(r.rut, r.patientName) === who.id
-  );
+  const candidates = pass.rows.filter(row => row.date === date && matches(row));
   if (!cell.category && who.duplicated && blankBelongsToOtherStay(at, candidates)) return undefined;
   const resolvedRepeat = isResolvedRepeat(at, candidates);
   const ambiguous =
@@ -328,14 +370,15 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
     row = monthlyRecoveredRow(at, date, ambiguous);
     pass.rows.push(row);
   }
-  return { row, resolvedRepeat };
+  return { row, resolvedRepeat, documentCorrection: matchesCorrectedEpisode(pass, at, row) };
 };
 
 /** SRC-02: where the cell came from, and how its report identity was matched to the census. */
 const monthlyCellEvidence = (
   { archive, patient, cell }: MonthlyCell,
   row: CudyrReportRow,
-  resolvedRepeat: boolean
+  resolvedRepeat: boolean,
+  documentCorrection: boolean
 ): MonthlyEvidence => ({
   reportId: archive.id,
   sourceDate: cell.sourceDate,
@@ -343,13 +386,18 @@ const monthlyCellEvidence = (
   state: cell.category ? 'found' : 'absent',
   sourceRow: patient.sourceRow,
   ...(resolvedRepeat ? { linkMethod: 'episode_timeline' as const } : {}),
-  ...(cudyrOrderedIdentity(row.rut, row.patientName) !==
-  cudyrOrderedIdentity(patient.document, patient.patientName)
+  ...(documentCorrection
     ? {
-        identityMatch: 'census_name_normalization' as const,
+        identityMatch: 'episode_document_correction' as const,
         sourcePatientName: patient.patientName,
       }
-    : {}),
+    : cudyrOrderedIdentity(row.rut, row.patientName) !==
+        cudyrOrderedIdentity(patient.document, patient.patientName)
+      ? {
+          identityMatch: 'census_name_normalization' as const,
+          sourcePatientName: patient.patientName,
+        }
+      : {}),
 });
 
 /** CUD-01: a reviewed contingency remains authoritative; source evidence stays visible separately. */
@@ -407,14 +455,15 @@ const recordMonthlyCell = (
   pass: MonthlySourcePass,
   at: MonthlyCell,
   row: CudyrReportRow,
-  resolvedRepeat: boolean
+  resolvedRepeat: boolean,
+  documentCorrection: boolean
 ) => {
   const { archive, cell } = at;
   if (cell.category && pass.latest.get(archive.month)?.id !== archive.id)
     row.warnings.push(
       'Resultado oficial conservado de un informe anterior; la versión posterior no aporta categoría para esta identidad y día.'
     );
-  const evidence = monthlyCellEvidence(at, row, resolvedRepeat);
+  const evidence = monthlyCellEvidence(at, row, resolvedRepeat, documentCorrection);
   row.monthlyEvidence = evidence;
   if (isAuthorizedCudyrAdminAdjustment(row.evaluation)) keepAuthorizedAdjustment(row, cell);
   else if (cell.category) applyMonthlyCategory(pass, at, cell.category, row, evidence);
@@ -447,6 +496,7 @@ export const applyCudyrMonthlySources = (
     rows,
     identity,
     latest,
+    archivedIdentities: archivedIdentitiesForCorrections(input),
     ...collectPositiveCells(verified, identity, now),
   };
   for (const archive of verified) {
@@ -457,7 +507,14 @@ export const applyCudyrMonthlySources = (
         const at: MonthlyCell = { archive, repeatedLinks, patient, who, cell };
         if (!isCurrentMonthlyCell(pass, at)) continue;
         const located = locateMonthlyCellRow(pass, at);
-        if (located) recordMonthlyCell(pass, at, located.row, located.resolvedRepeat);
+        if (located)
+          recordMonthlyCell(
+            pass,
+            at,
+            located.row,
+            located.resolvedRepeat,
+            located.documentCorrection
+          );
       }
     }
   }

@@ -33,7 +33,8 @@ export const verifyCudyrMonthlySources = (
         r =>
           identity(r.rut, r.patientName) === identity(patient.document, patient.patientName) ||
           Boolean(
-            r.verifiedContext &&
+            (r.verifiedContext ||
+              r.monthlyEvidence?.identityMatch === 'episode_document_correction') &&
             r.monthlyEvidence?.reportId === archive.id &&
             r.monthlyEvidence.sourceRow === patient.sourceRow
           )

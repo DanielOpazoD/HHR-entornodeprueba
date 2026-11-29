@@ -6,6 +6,7 @@ import { CudyrMovementsDialog } from './CudyrMovementsDialog';
 import type { CudyrReportRow } from '@/types/domain/cudyrReport';
 import { CUDYR_GROUP_LABELS } from '@/services/cudyr/cudyrReportPresentation';
 import { cudyrControlStatus, cudyrCompactMoment } from '@/features/cudyr/report/cudyrDailyControl';
+import { cudyrDailyExclusionTarget } from '@/services/cudyr/cudyrReportFacts';
 
 const resolveCategoryBadgeClass = (category: string): string => {
   const group = category.trim().charAt(0).toUpperCase();
@@ -19,9 +20,11 @@ const resolveCategoryBadgeClass = (category: string): string => {
 export const CudyrDailyTable = ({
   rows,
   onReview,
+  canEditExclusions,
 }: {
   rows: CudyrReportRow[];
   onReview: (key: string) => void;
+  canEditExclusions: boolean;
 }) => {
   const [sourceKey, setSourceKey] = useState('');
   const sourceRow = rows.find(row => row.key === sourceKey);
@@ -179,10 +182,12 @@ export const CudyrDailyTable = ({
                   <button
                     type="button"
                     onClick={() => onReview(row.key)}
-                    aria-label={`${row.exclusion?.reason ? 'Editar' : 'Agregar'} excepción manual de ${row.patientName}`}
-                    title={
-                      row.exclusion?.reason ? 'Editar excepción manual' : 'Agregar excepción manual'
+                    aria-label={
+                      canEditExclusions && cudyrDailyExclusionTarget(row)
+                        ? `${row.exclusion?.reason ? 'Editar' : 'Agregar'} excepción manual de ${row.patientName}`
+                        : `Ver detalle de elegibilidad de ${row.patientName}`
                     }
+                    title="Elegibilidad y excepción CUDYR"
                     className={`rounded p-1 text-teal-800 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${row.exclusion?.reason ? 'bg-amber-50 ring-1 ring-amber-200' : ''}`}
                   >
                     <SlidersHorizontal size={15} aria-hidden="true" />

@@ -26,6 +26,7 @@ import { CudyrArchiveStatus } from './CudyrArchiveStatus';
 import { CudyrMonthlyRecovery } from './CudyrMonthlyRecovery';
 import { CudyrDailyTable } from './CudyrDailyTable';
 import { CudyrExclusionDialog } from './CudyrExclusionDialog';
+import { cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
 const CudyrReportExplorer = lazyWithRetry(() => import('./CudyrReportExplorer'));
 
 export const CudyrView = ({
@@ -52,6 +53,13 @@ export const CudyrView = ({
   const [filter, setFilter] = useState('all');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const canEditExclusions = Boolean(
+    data &&
+    !data.readViewSnapshot &&
+    !error &&
+    !cudyrReportReadIncomplete(data) &&
+    canCorrectCudyrDischarge({ role, readOnly })
+  );
   const {
     visibleRows,
     filterCounts,
@@ -327,7 +335,13 @@ export const CudyrView = ({
           Leyendo información guardada en HHR…
         </p>
       ) : (
-        data && <CudyrDailyTable rows={visibleRows} onReview={setSelected} />
+        data && (
+          <CudyrDailyTable
+            rows={visibleRows}
+            onReview={setSelected}
+            canEditExclusions={canEditExclusions}
+          />
+        )
       )}
       <footer className="flex flex-wrap items-start gap-x-5 gap-y-2 text-[11px] text-slate-500">
         <ul className="flex flex-wrap gap-x-5 gap-y-1">
@@ -372,7 +386,7 @@ export const CudyrView = ({
         <CudyrExclusionDialog
           key={`${currentUser?.uid}:${role}:${selectedRow.key}:${selectedRow.exclusion?.revision || 0}`}
           row={selectedRow}
-          canEdit={canCorrectCudyrDischarge({ role, readOnly }) && !data?.issues.length}
+          canEdit={canEditExclusions}
           onClose={() => setSelected('')}
           onSaved={() => refresh()}
         />
