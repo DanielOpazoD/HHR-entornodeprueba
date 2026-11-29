@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
@@ -23,7 +23,7 @@ const {
     mockGetOptionalDb,
     mockRuntimeAdapter: {
       getOptionalDb: () => mockGetOptionalDb(),
-      readyFirestore: undefined as Promise<unknown> | undefined,
+      readyFirestore: Promise.resolve() as Promise<unknown>,
     },
   };
 });
@@ -132,7 +132,7 @@ describe('useAppBootstrapState', () => {
     window.sessionStorage.clear();
     window.localStorage.clear();
     mockGetOptionalDb.mockReturnValue(null);
-    mockRuntimeAdapter.readyFirestore = undefined;
+    mockRuntimeAdapter.readyFirestore = Promise.resolve();
     mockUseAuth.mockReturnValue(createAuthState());
     mockUseDateNavigation.mockReturnValue(createDateNavigation());
   });
@@ -302,7 +302,11 @@ describe('useAppBootstrapState', () => {
     });
   });
 
-  it('keeps Firestore in bootstrapping until the runtime exposes db for an authenticated session', async () => {
+  it('uses local synchronization mode when Firestore initialization fails', async () => {
+    let rejectFirestore!: (error: Error) => void;
+    mockRuntimeAdapter.readyFirestore = new Promise<void>((_, reject) => {
+      rejectFirestore = reject;
+    });
     const currentUser: AuthUser = {
       uid: 'user-1',
       email: 'admin@hospital.cl',
@@ -330,14 +334,12 @@ describe('useAppBootstrapState', () => {
       reason: 'auth_connecting',
     });
 
-    mockGetOptionalDb.mockReturnValue({ name: 'db' } as never);
+    await act(async () => rejectFirestore(new Error('Synthetic runtime failure')));
 
-    await waitFor(() =>
-      expect(mockSetFirestoreSyncState).toHaveBeenCalledWith({
-        mode: 'enabled',
-        reason: 'ready',
-      })
-    );
+    expect(mockSetFirestoreSyncState).toHaveBeenLastCalledWith({
+      mode: 'local_only',
+      reason: 'runtime_unavailable',
+    });
   });
 
   it('reacts immediately to readyFirestore without polling intervals', async () => {
@@ -385,6 +387,33 @@ describe('useAppBootstrapState', () => {
     );
     setIntervalSpy.mockRestore();
   });
+
+  it.each(['ready', 'failed'])(
+    'keeps the signed-out state when the previous session’s runtime settles as %s',
+    async outcome => {
+      let finishFirestore!: () => void;
+      mockRuntimeAdapter.readyFirestore = new Promise<void>((resolve, reject) => {
+        finishFirestore =
+          outcome === 'ready' ? resolve : () => reject(new Error('Synthetic failure'));
+      });
+      mockUseAuth.mockReturnValue(
+        createAuthState({ isAuthenticated: true, remoteSyncStatus: 'ready' })
+      );
+      const { rerender } = renderHook(() => useAppBootstrapState('2026-03-27'));
+      expect(mockSetFirestoreSyncState).toHaveBeenLastCalledWith({
+        mode: 'bootstrapping',
+        reason: 'auth_connecting',
+      });
+
+      mockUseAuth.mockReturnValue(createAuthState());
+      rerender();
+      mockSetFirestoreSyncState.mockClear();
+      mockGetOptionalDb.mockReturnValue({ name: 'db' } as never);
+      await act(async () => finishFirestore());
+
+      expect(mockSetFirestoreSyncState).not.toHaveBeenCalled();
+    }
+  );
 
   it('does not poll Firestore while unauthenticated in local_only mode', () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
