@@ -1,5 +1,6 @@
 import { getNextDay, NIGHT_SHIFT_START_MINUTES } from '@/utils/clinicalDayUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
 
 export type CudyrPendingPhase = 'scheduled' | 'application_window' | 'overdue';
 
@@ -9,6 +10,7 @@ export interface CudyrPendingStatus {
   detail: string;
 }
 
+const CUDYR_APPLICATION_END_HOUR = 12;
 const CUDYR_WAITING_LABEL = 'Programado · turno noche';
 
 const rapaNuiClock = (now: Date): { day: string; minutes: number } => {
@@ -21,6 +23,9 @@ const formatIsoDay = (isoDay: string): string => {
   const [year, month, day] = isoDay.split('-');
   return `${day}-${month}-${year}`;
 };
+
+export const cudyrApplicationClosesAt = (censusIsoDay: string): number =>
+  clinicalWallClockToDate(getNextDay(censusIsoDay), `${CUDYR_APPLICATION_END_HOUR}:00`).getTime();
 
 /** Human status for an eligible census patient whose CUDYR has no valid result for that night. */
 export const resolveCudyrPendingStatus = (
@@ -43,7 +48,7 @@ export const resolveCudyrPendingStatus = (
   }
   if (
     current.day === censusIsoDay ||
-    (current.day === applicationDay && current.minutes < 12 * 60)
+    (current.day === applicationDay && current.minutes < CUDYR_APPLICATION_END_HOUR * 60)
   ) {
     return {
       phase: 'application_window',

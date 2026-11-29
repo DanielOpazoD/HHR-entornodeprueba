@@ -166,7 +166,7 @@ it('retains the visible cached report if Firebase is unavailable on reopening', 
 
 it('stops checking deadlines after navigating to an already closed month', async () => {
   vi.useFakeTimers();
-  const status = vi.spyOn(pendingPolicy, 'resolveCudyrPendingStatus');
+  const status = vi.spyOn(pendingPolicy, 'cudyrApplicationClosesAt');
   try {
     vi.setSystemTime(new Date('2026-10-03T11:59:30-05:00'));
     const loader = vi.fn(async (from: string, to: string) => ({
@@ -198,13 +198,18 @@ it('stops checking deadlines after navigating to an already closed month', async
 });
 
 it.each([
-  [true, '2026-10-02'],
-  [false, '2026-10-02'],
-  [true, '2026-10-03'],
+  [true, '2026-10-02', false],
+  [false, '2026-10-02', false],
+  [true, '2026-10-03', false],
+  [true, '2026-10-03', true],
 ] as const)(
-  'rereads Firebase on covered deadline when enabled=%s while viewing %s',
-  async (refreshWindow, selectedDate) => {
+  'rereads Firebase on covered deadline with refresh=%s, date=%s, suspended=%s',
+  async (refreshWindow, selectedDate, suspended) => {
     vi.useFakeTimers();
+    let visibility: DocumentVisibilityState = 'visible';
+    const visible = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockImplementation(() => visibility);
     try {
       vi.setSystemTime(new Date('2026-10-03T11:59:59-05:00'));
       const loader = vi.fn().mockImplementation(async (from, to) => ({
@@ -228,7 +233,21 @@ it.each([
       );
       await act(async () => {});
       expect(result.current.data?.rows[0].applicationPending).toBe(true);
-      await act(async () => vi.advanceTimersByTime(1000));
+      if (suspended) {
+        visibility = 'hidden';
+        document.dispatchEvent(new Event('visibilitychange'));
+        vi.setSystemTime(new Date('2026-10-03T12:04:00-05:00'));
+        await act(async () => vi.advanceTimersByTime(2000));
+        expect(loader).toHaveBeenCalledTimes(1);
+        visibility = 'visible';
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          window.dispatchEvent(new Event('focus'));
+        });
+        await act(async () => vi.advanceTimersByTime(2000));
+      } else {
+        await act(async () => vi.advanceTimersByTime(1000));
+      }
       expect(result.current.data?.rows[0].applicationPending).toBe(!refreshWindow);
       if (!refreshWindow)
         expect(result.current.data?.generatedAt).toBe(
@@ -237,6 +256,7 @@ it.each([
       expect(loader).toHaveBeenCalledTimes(refreshWindow ? 2 : 1);
       unmount();
     } finally {
+      visible.mockRestore();
       vi.useRealTimers();
     }
   }
