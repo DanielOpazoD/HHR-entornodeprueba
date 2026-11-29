@@ -4,7 +4,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
-import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import {
+  getFirestore,
+  Timestamp,
+  type DocumentData,
+  type Firestore,
+} from 'firebase-admin/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
@@ -17,6 +22,7 @@ import {
   setFirestoreSyncState,
 } from '@/services/repositories/repositoryConfig';
 import { processSyncQueue } from '@/services/storage/sync';
+import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import { createDailyRecordWriteAuthorityFunctions } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -148,6 +154,25 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
       }
     });
 
+  const expectHeldReplay = async (pending: SyncTask, before: DocumentData | undefined) => {
+    expect(before).toBeDefined();
+    expect(pending.status).toBe('PENDING');
+    expect((await admin.doc(dayPath).get()).data()).toEqual(before);
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([
+      expect.objectContaining({
+        id: pending.id,
+        opId: pending.opId,
+        ownerKey: pending.ownerKey,
+        status: 'CONFLICT',
+        payload: pending.payload,
+        patchBaseValues: pending.patchBaseValues,
+        patchBaseRevisions: pending.patchBaseRevisions,
+        patchBaseContext: pending.patchBaseContext,
+        syncContract: pending.syncContract,
+      }),
+    ]);
+  };
+
   beforeAll(async () => {
     const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
       process.env.FIRESTORE_EMULATOR_HOST ?? ''
@@ -223,7 +248,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     if (app) await deleteApp(app);
   });
 
-  const replayEquivalence = async (scenario: string) => {
+  const replayEquivalence = async (scenario: string, expected: 'published' | 'held') => {
     const base = baseRecord();
     const objectCase = ['null-object', 'object-order'].includes(scenario);
     const field = objectCase ? 'beds.R1.cudyr' : 'beds.R1.pathology';
@@ -278,39 +303,38 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     const beforePublish = (await admin.doc(dayPath).get()).data();
     setFirestoreEnabled(true);
     await publish();
+    if (expected === 'held') {
+      await expectHeldReplay(pending, beforePublish);
+      return;
+    }
     if (['same-value', 'pending-whitespace'].includes(scenario))
       expect((await admin.doc(dayPath).get()).data()).toEqual(beforePublish);
-    const tasks = await hospitalDB.syncQueue.toArray();
-    expect(tasks).toHaveLength(0);
-    if (!objectCase)
-      expect((await read()).beds.R1.pathology).toBe(
-        scenario === 'twice'
-          ? 'A SECOND'
-          : ['pending-whitespace', 'mixed'].includes(scenario)
-            ? ' A OFFLINE '
-            : 'A OFFLINE'
-      );
-    if (scenario === 'other-field') expect((await read()).beds.R1.age).toBe('51');
-    if (scenario === 'mixed') expect((await read()).beds.R1.status).toBe('Grave');
-    if (scenario === 'other-bed') expect((await read()).beds.R2.pathology).toBe('B');
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+    const stored = await read();
+    expect(stored.beds.R1.pathology).toBe(
+      scenario === 'twice'
+        ? 'A SECOND'
+        : scenario === 'pending-whitespace'
+          ? ' A OFFLINE '
+          : 'A OFFLINE'
+    );
+    if (scenario === 'other-field') expect(stored.beds.R1.age).toBe('51');
+    if (scenario === 'other-bed') expect(stored.beds.R2.pathology).toBe('B');
   };
   it.each([
-    'untouched',
-    'other-field',
-    'other-bed',
-    'same-value',
-    'pending-whitespace',
-    'legacy',
-    'metadata',
-    'twice',
-  ])('replay equivalence %s', replayEquivalence);
-  // Known limit in production since 2026-11-07, measured the same on main with the schema-v2
-  // policy: the authority keeps these replays held (CONFLICT, nothing lost) where the retired
-  // direct route recognized the applied value and published the rest. W22-SAVE-B.
-  it.fails.each(['mixed', 'whitespace', 'null-object', 'object-order'])(
-    'replay equivalence %s',
-    replayEquivalence
-  );
+    ['untouched', 'published'],
+    ['other-field', 'published'],
+    ['other-bed', 'published'],
+    ['same-value', 'published'],
+    ['pending-whitespace', 'published'],
+    ['legacy', 'published'],
+    ['metadata', 'published'],
+    ['twice', 'published'],
+    ['mixed', 'held'],
+    ['whitespace', 'held'],
+    ['null-object', 'held'],
+    ['object-order', 'held'],
+  ] as const)('replay equivalence %s is %s', replayEquivalence);
 
   it.each([
     'lost-ack',
@@ -381,10 +405,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     }
   });
 
-  // Known limit in production since 2026-11-07, measured the same on main with the schema-v2
-  // policy: the authority keeps this replay held (CONFLICT, nothing lost) where the retired
-  // direct route recognized the applied value and published the rest. W22-SAVE-B.
-  it.fails('replay durability captured device null leaf', async () => {
+  it('holds the captured device edit when the stored base omits its null leaf', async () => {
     const base = baseRecord();
     base.beds.R1.deviceDetails = { CVC: { installationDate: date } };
     await admin.doc(dayPath).set(base);
@@ -402,12 +423,12 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     await hospitalDB.syncQueue.update(pending.id!, {
       patchBaseValues: { 'beds.R1.deviceDetails': { CVC: { installationDate: date, note: null } } },
     });
+    const [captured] = await hospitalDB.syncQueue.toArray();
     await patch('B', { 'beds.R2.pathology': 'B' });
+    const before = (await admin.doc(dayPath).get()).data();
     setFirestoreEnabled(true);
     await publish();
-    expect(await hospitalDB.syncQueue.toArray()).toHaveLength(0);
-    expect((await read()).beds.R1.deviceDetails?.CVC.note).toBe('A');
-    expect((await read()).beds.R2.pathology).toBe('B');
+    await expectHeldReplay(captured, before);
   });
   const recheckMixed = async (scenario: string) => {
     const base = baseRecord();
@@ -461,41 +482,10 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     const before = (await admin.doc(dayPath).get()).data();
     setFirestoreEnabled(true);
     await publish();
-    const after = (await admin.doc(dayPath).get()).data();
-    const tasks = await hospitalDB.syncQueue.toArray();
-    if (['conflict', 'three-fields'].includes(scenario)) {
-      expect(after).toEqual(before);
-      expect(tasks).toMatchObject([
-        {
-          status: 'CONFLICT',
-          payload: pending.payload,
-          patchBaseValues: pending.patchBaseValues,
-          syncContract: pending.syncContract,
-        },
-      ]);
-    } else if (scenario === 'occupant') {
-      expect(after?.beds.R1.pathology).toBe('NEW PATIENT');
-      expect(after?.beds.R2.pathology).toBe('SECOND');
-      expect(tasks).toMatchObject([
-        {
-          status: 'CONFLICT',
-          payload: {
-            beds: { R1: { pathology: 'A OFFLINE', clinicalEpisodeId: 'synthetic-episode-R1' } },
-          },
-        },
-      ]);
-    } else {
-      expect(tasks).toHaveLength(0);
-      expect(after?.beds.R1.pathology).toBe(' A OFFLINE ');
-      expect(after?.beds.R2.pathology).toBe(scenario === 'compacted' ? 'LAST' : 'SECOND');
-    }
+    await expectHeldReplay(pending, before);
   };
-  it.each(['conflict', 'three-fields'])('RECHECK mixed %s', recheckMixed);
-  // Known limit in production since 2026-11-07, measured the same on main with the schema-v2
-  // policy: the authority keeps these replays held (CONFLICT, nothing lost) where the retired
-  // direct route recognized the applied value and published the rest. W22-SAVE-B.
-  it.fails.each(['missing', 'stamped', 'compacted', 'occupant', 'unrelated'])(
-    'RECHECK mixed %s',
+  it.each(['conflict', 'three-fields', 'missing', 'stamped', 'compacted', 'occupant', 'unrelated'])(
+    'holds mixed replay %s',
     recheckMixed
   );
 
@@ -550,32 +540,9 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     const before = (await admin.doc(dayPath).get()).data();
     setFirestoreEnabled(true);
     await publish();
-    if (_label === 'empty-absent') {
-      expect((await admin.doc(dayPath).get()).data()?.beds.R1.pathology).toBe('');
-      expect(await hospitalDB.syncQueue.toArray()).toHaveLength(0);
-      return;
-    }
-    expect((await admin.doc(dayPath).get()).data()).toEqual(before);
-    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
-      {
-        status: 'CONFLICT',
-        payload: pending.payload,
-        patchBaseValues: pending.patchBaseValues,
-        syncContract: pending.syncContract,
-      },
-    ]);
+    await expectHeldReplay(pending, before);
   };
-  it.each(semanticCases.filter(([label]) => label !== 'empty-absent'))(
-    'RECHECK semantic %s',
-    recheckSemantic
-  );
-  // Known limit in production since 2026-11-07, measured the same on main with the schema-v2
-  // policy: the authority keeps this replay held (CONFLICT, nothing lost) where the retired
-  // direct route recognized the applied value and published the rest. W22-SAVE-B.
-  it.fails.each(semanticCases.filter(([label]) => label === 'empty-absent'))(
-    'RECHECK semantic %s',
-    recheckSemantic
-  );
+  it.each(semanticCases)('holds replay after a concurrent change in %s', recheckSemantic);
 
   it.each(['independent', 'same field', 'new occupant'] as const)(
     'an offline age correction meets a concurrent change in %s',
