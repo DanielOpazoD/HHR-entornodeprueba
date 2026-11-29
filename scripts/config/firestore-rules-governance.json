@@ -57,6 +57,12 @@
       "reason": "contiene rutas hospitalarias persistentes y subcolecciones sensibles"
     },
     {
+      "path": "rules/firestore/45-nurse-templates.rules",
+      "ownerAreaId": "auth",
+      "risk": "high",
+      "reason": "plantillas personales de enfermería: solo la propia cuenta individual activa, sin el plazo de doce horas"
+    },
+    {
       "path": "rules/firestore/50-global-rules.rules",
       "ownerAreaId": "sync",
       "risk": "high",
