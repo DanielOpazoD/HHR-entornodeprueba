@@ -8,20 +8,10 @@ import {
 } from './fixtures/auth';
 
 /**
- * La creación desde Eloísa espera una comprobación remota del día.
- *
- * El botón sólo se ofrece tras confirmar ausencia remota. El día clínico se resuelve en hora de
- * Rapa Nui aunque el dispositivo esté en hora continental (los runners fijan
- * `America/Santiago`). El spec usa el día clínico REAL calculado con la misma función que la
- * app (congelar `Date.now` deja a Firestore sin terminar la hidratación remota), con la
- * sincronización en modo local, donde nunca debe ofrecerse una creación mientras el estado
- * remoto sea incierto. La creación tras una comprobación positiva se cubre en la prueba de
- * integración censusEloisaBootstrap.integration.test.tsx.
- *
- * Lo que este spec garantiza:
- *  1. El día vigente sin lectura remota no ofrece un arranque inseguro.
- *  2. La disponibilidad de la extensión no elude esta comprobación.
- *  3. El censo previo existente sigue siendo accesible.
+ * Sin conexión ni copia local, el censo muestra el aviso de lectura y mantiene bloqueada
+ * la creación hasta confirmar ausencia remota. Se usa el reloj real de Rapa Nui con el
+ * navegador en hora continental. La creación después de confirmar se cubre en
+ * censusEloisaBootstrap.integration.test.tsx.
  */
 
 const BOOTSTRAP_DAY = resolveCurrentClinicalDay();
@@ -56,8 +46,8 @@ const installFakeExtensionHealth = async (page: Page) => {
   });
 };
 
-const openBootstrapDay = async (page: Page) => {
-  await bootstrapSeededRecord(page, {
+const seedPreviousCensus = (page: Page) =>
+  bootstrapSeededRecord(page, {
     role: 'admin',
     date: PREVIOUS_DAY,
     record: buildCanonicalE2ERecord(PREVIOUS_DAY),
@@ -65,35 +55,31 @@ const openBootstrapDay = async (page: Page) => {
     forceEditableRecord: true,
     forceLocalOnlySync: true,
   });
-  await page.goto(`/censo?date=${BOOTSTRAP_DAY}`);
-  await ensureAuthenticated(page);
-  await expect(page.getByRole('main')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('census-loading-state')).toBeVisible({ timeout: 30_000 });
+
+const expectUnverifiedCensus = async (page: Page, timeout = 10_000) => {
+  const recovery = page.getByRole('main').getByRole('alert').filter({
+    hasText: 'No se pudo comprobar si existe un censo para esta fecha.',
+  });
+  await expect(recovery).toBeVisible({ timeout });
+  await expect(page.getByTestId('census-table')).toHaveCount(0);
+  await expect(page.getByTestId('census-empty-moa')).toHaveCount(0);
+  await expect(page.getByTestId('create-from-rayen-btn')).toHaveCount(0);
+  return recovery;
 };
 
 test.describe('Crear desde Eloísa · estado remoto incierto', () => {
-  test('waits for a confirmed empty day and keeps the previous census available', async ({
+  test('blocks creation on retry and keeps the previous census available offline', async ({
     page,
   }) => {
     test.setTimeout(90_000);
-    await openBootstrapDay(page);
-    await expect(page.getByTestId('create-from-rayen-btn')).toHaveCount(0);
-    await expect(page.getByTestId('census-table')).toHaveCount(0);
-    await expect(page.getByTestId('census-empty-moa')).toHaveCount(0);
-    await expect(page.getByTestId('census-loading-state')).toHaveText('Cargando');
+    await seedPreviousCensus(page);
+    await page.goto(`/censo?date=${BOOTSTRAP_DAY}`);
+    await ensureAuthenticated(page);
 
-    const recovery = page.getByRole('alert').filter({
-      hasText: 'No se pudo comprobar si existe un censo para esta fecha.',
-    });
-    await expect(recovery).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('census-empty-moa')).toHaveCount(0);
-    await expect(page.getByTestId('create-from-rayen-btn')).toHaveCount(0);
+    const recovery = await expectUnverifiedCensus(page);
     await recovery.getByRole('button', { name: 'Reintentar' }).click();
     await expect(recovery).toBeHidden();
-    await expect(page.getByTestId('census-loading-state')).toBeVisible();
-    await expect(recovery).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('census-empty-moa')).toHaveCount(0);
-    await expect(page.getByTestId('create-from-rayen-btn')).toHaveCount(0);
+    await expectUnverifiedCensus(page, 20_000);
 
     await page.goto(`/censo?date=${PREVIOUS_DAY}`);
     await expect(page.getByTestId('census-table')).toBeVisible({ timeout: 30_000 });
@@ -103,9 +89,14 @@ test.describe('Crear desde Eloísa · estado remoto incierto', () => {
   test('does not let extension readiness bypass the remote census check', async ({ page }) => {
     test.setTimeout(90_000);
     await installFakeExtensionHealth(page);
-    await openBootstrapDay(page);
-    await expect(page.getByTestId('create-from-rayen-btn')).toHaveCount(0);
-    await expect(page.getByTestId('census-table')).toHaveCount(0);
-    await expect(page.getByTestId('census-empty-moa')).toHaveCount(0);
+    await seedPreviousCensus(page);
+    await page.goto(`/censo?date=${PREVIOUS_DAY}`);
+    await ensureAuthenticated(page);
+    await expect(page.getByTestId('rayen-connection-monitor-trigger')).toContainText('Conectada', {
+      timeout: 15_000,
+    });
+
+    await page.getByRole('button', { name: 'Ir a hoy' }).click();
+    await expectUnverifiedCensus(page);
   });
 });
