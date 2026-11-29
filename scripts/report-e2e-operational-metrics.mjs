@@ -13,7 +13,6 @@ const defaultInput = process.env.PLAYWRIGHT_JSON_OUTPUT || 'reports/e2e/playwrig
 const inputPath = positional[0] || defaultInput;
 const outputJsonPath = positional[1] || 'reports/e2e/critical-operational-metrics.json';
 const outputMarkdownPath = positional[2] || 'reports/e2e/critical-operational-summary.md';
-const historyDirPath = positional[3] || process.env.E2E_HISTORY_DIR || 'reports/e2e/history';
 const thresholdsPath =
   process.env.E2E_THRESHOLDS_CONFIG || 'scripts/config/e2e-operational-thresholds.json';
 const baselinePath = process.env.E2E_BASELINE_METRICS_PATH || '';
@@ -38,7 +37,6 @@ const defaultThresholds = {
   maxRetriesUsed: 2,
   maxDurationMs: 480000,
   maxDurationRegressionPct: 20,
-  historyWindow: 10,
 };
 
 const loadedThresholds = readJsonSafe(thresholdsPath) || {};
@@ -127,38 +125,6 @@ const isComparableBaseline = (candidate, current) =>
   Number.isFinite(candidate.durationMs) &&
   candidate.durationMs > 0;
 
-const computeBaselineFromHistory = (historyDir, current) => {
-  if (!fs.existsSync(historyDir)) return null;
-
-  const historyFiles = fs
-    .readdirSync(historyDir)
-    .filter(file => file.endsWith('.json'))
-    .map(file => path.join(historyDir, file))
-    .map(filePath => ({
-      filePath,
-      payload: readJsonSafe(filePath),
-      mtimeMs: fs.statSync(filePath).mtimeMs,
-    }))
-    .filter(entry => isComparableBaseline(entry.payload, current))
-    .sort((a, b) => b.mtimeMs - a.mtimeMs)
-    .slice(0, thresholds.historyWindow)
-    .map(entry => entry.payload);
-
-  if (historyFiles.length === 0) return null;
-
-  const avg = (field, fallback = 0) => {
-    const sum = historyFiles.reduce((acc, item) => acc + Number(item[field] || fallback), 0);
-    return sum / historyFiles.length;
-  };
-
-  return {
-    source: `history(${historyFiles.length})`,
-    durationMs: Math.round(avg('durationMs')),
-    flaky: Number(avg('flaky').toFixed(2)),
-    retriesUsed: Number(avg('retriesUsed').toFixed(2)),
-  };
-};
-
 const evaluateThresholds = metrics => {
   const violations = [...evidenceIssues];
   const warnings = [...metrics.warnings];
@@ -220,13 +186,6 @@ const writeOutputs = metrics => {
   ensureDirFor(outputJsonPath);
   fs.writeFileSync(outputJsonPath, JSON.stringify(metrics, null, 2));
 
-  fs.mkdirSync(historyDirPath, { recursive: true });
-  const historyFilePath = path.join(
-    historyDirPath,
-    `critical-operational-metrics-${metrics.generatedAt.replace(/[:.]/g, '-')}.json`
-  );
-  fs.writeFileSync(historyFilePath, JSON.stringify(metrics, null, 2));
-
   const lines = [
     '# E2E Operational Metrics',
     '',
@@ -251,9 +210,9 @@ const writeOutputs = metrics => {
   if (metrics.baseline) {
     lines.push('', '## Baseline', '');
     lines.push(`- Source: ${metrics.baseline.source}`);
-    lines.push(`- Avg duration: ${toSeconds(metrics.baseline.durationMs)} s`);
-    lines.push(`- Avg flaky: ${metrics.baseline.flaky}`);
-    lines.push(`- Avg retries: ${metrics.baseline.retriesUsed}`);
+    lines.push(`- Duration: ${toSeconds(metrics.baseline.durationMs)} s`);
+    lines.push(`- Flaky: ${metrics.baseline.flaky}`);
+    lines.push(`- Retries: ${metrics.baseline.retriesUsed}`);
     if (typeof metrics.durationRegressionPct === 'number') {
       lines.push(`- Current duration regression: ${metrics.durationRegressionPct}%`);
     }
@@ -477,12 +436,10 @@ if (isComparableBaseline(explicitBaseline, metrics)) {
     flaky: Number(explicitBaseline.flaky || 0),
     retriesUsed: Number(explicitBaseline.retriesUsed || 0),
   };
-} else {
-  metrics.baseline = computeBaselineFromHistory(historyDirPath, metrics);
-  if (baselinePath)
-    metrics.warnings.push(
-      'Explicit E2E baseline is incomplete or covers a different test cohort; using comparable history only.'
-    );
+} else if (baselinePath) {
+  metrics.warnings.push(
+    'The E2E baseline is incomplete or covers a different test cohort. Comparison skipped.'
+  );
 }
 
 const evaluatedMetrics = evaluateThresholds(metrics);

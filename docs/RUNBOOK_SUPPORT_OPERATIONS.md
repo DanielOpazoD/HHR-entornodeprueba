@@ -160,8 +160,8 @@ Criterio de cierre:
   - Revisar `flaky`, `retriesUsed` y `durationMs` antes de aprobar release si hubo incidentes de estabilidad.
   - Umbrales operativos definidos en `scripts/config/e2e-operational-thresholds.json`.
   - El gate operativo con `--enforce` bloquea evidencia ausente, inválida, vacía o no limpia y `maxFlaky`; duración y reintentos siguen como advertencia operativa. Los informes JSON y Markdown se conservan incluso ante un fallo.
-  - El baseline compara sólo ejecuciones completas, sin fallos ni flakiness y de la misma cohorte (archivo, ruta del título, proyecto y resultado final, incluyendo omisiones). Historial legacy sin `suiteFingerprint` se conserva pero no se usa para inferir regresiones; un baseline explícito incompatible genera una advertencia y usa únicamente historial comparable.
-  - Artefacto en GitHub Actions: `e2e-critical-emulator-artifacts`.
+  - Cada ejecución reemplaza sus informes JSON y Markdown. Para comparar el rendimiento, indica un JSON anterior con `E2E_BASELINE_METRICS_PATH`. Se comparan ejecuciones completas y limpias con el mismo conjunto de pruebas, navegador y resultados finales. Una referencia incompatible genera una advertencia y se omite la comparación.
+  - El informe conjunto está en `e2e-critical-emulator-artifacts`. Para capturas y trazas de un carril, abre su artefacto `e2e-critical-lane-<intento>-<carril>`. El informe de vista previa está en `preview-bootstrap-artifacts`.
 
 ## Evidencia Mínima para Escalar a Ingeniería
 

@@ -58,14 +58,7 @@ const runMetrics = (root: string, inputPath: string, baselinePath = '') => {
   const stepSummaryPath = path.join(root, 'step-summary.md');
   const result = spawnSync(
     process.execPath,
-    [
-      'scripts/report-e2e-operational-metrics.mjs',
-      inputPath,
-      outputPath,
-      summaryPath,
-      historyPath,
-      '--enforce',
-    ],
+    ['scripts/report-e2e-operational-metrics.mjs', inputPath, outputPath, summaryPath, '--enforce'],
     {
       cwd: process.cwd(),
       encoding: 'utf8',
@@ -73,13 +66,13 @@ const runMetrics = (root: string, inputPath: string, baselinePath = '') => {
         ...process.env,
         GITHUB_STEP_SUMMARY: stepSummaryPath,
         E2E_BASELINE_METRICS_PATH: baselinePath,
+        E2E_HISTORY_DIR: historyPath,
       },
     }
   );
   return {
     result,
     metrics: JSON.parse(fs.readFileSync(outputPath, 'utf8')) as Record<string, unknown>,
-    history: fs.readdirSync(historyPath),
     summary: fs.readFileSync(summaryPath, 'utf8'),
     stepSummary: fs.readFileSync(stepSummaryPath, 'utf8'),
   };
@@ -100,7 +93,7 @@ describe('E2E operational metrics report', () => {
     writeReport(performancePath, [['passed']]);
     const performanceBefore = fs.readFileSync(performancePath, 'utf8');
 
-    const { result, metrics, history, summary, stepSummary } = runMetrics(root, criticalPath);
+    const { result, metrics, summary, stepSummary } = runMetrics(root, criticalPath);
 
     expect(result.status).toBe(1);
     expect(metrics.source).toBe(criticalPath);
@@ -108,7 +101,7 @@ describe('E2E operational metrics report', () => {
     expect(metrics.flaky).toBe(1);
     expect(metrics.status).toBe('fail');
     expect(metrics.baseline).toBeNull();
-    expect(history).toHaveLength(1);
+    expect(fs.existsSync(path.join(root, 'history'))).toBe(false);
     expect(summary).toContain('- Status: FAIL');
     expect(stepSummary.match(/# E2E Operational Metrics/g)).toHaveLength(1);
     expect(fs.readFileSync(performancePath, 'utf8')).toBe(performanceBefore);
@@ -119,14 +112,14 @@ describe('E2E operational metrics report', () => {
     const criticalPath = path.join(root, 'critical-playwright-report.json');
     writeReport(criticalPath, [['passed'], ['passed']]);
 
-    const { result, metrics, history, summary, stepSummary } = runMetrics(root, criticalPath);
+    const { result, metrics, summary, stepSummary } = runMetrics(root, criticalPath);
 
     expect(result.status).toBe(0);
     expect(metrics.totalTests).toBe(2);
     expect(metrics.flaky).toBe(0);
     expect(metrics.status).toBe('pass');
     expect(metrics.baseline).toBeNull();
-    expect(history).toHaveLength(1);
+    expect(fs.existsSync(path.join(root, 'history'))).toBe(false);
     expect(summary).toContain('- Status: PASS');
     expect(stepSummary.match(/# E2E Operational Metrics/g)).toHaveLength(1);
   });
@@ -259,38 +252,36 @@ describe('E2E operational metrics report', () => {
     }
   );
 
-  it('ignores failed, invalid, legacy and different-cohort history before averaging', () => {
+  it.each([
+    { status: 'fail' },
+    { failed: 1 },
+    { timedOut: 1 },
+    { interrupted: 1 },
+    { flaky: 1 },
+    { passed: 0 },
+    { durationMs: null },
+    { durationMs: -1 },
+    { totalTests: 2 },
+    { suiteFingerprint: 'other-suite' },
+    { suiteFingerprint: undefined },
+    { reportFound: false },
+  ])('ignores an incomplete or incompatible baseline %j', override => {
     const root = makeRoot();
     const input = path.join(root, 'report.json');
     writeReport(input, [['passed']]);
     const earlier = runMetrics(root, input);
-    const rejected = [
-      { status: 'fail' },
-      { failed: 1 },
-      { timedOut: 1 },
-      { interrupted: 1 },
-      { flaky: 1 },
-      { passed: 0 },
-      { durationMs: null },
-      { durationMs: -1 },
-      { totalTests: 2 },
-      { suiteFingerprint: 'other-suite' },
-      { suiteFingerprint: undefined },
-      { reportFound: false },
-    ];
-    for (const [index, override] of rejected.entries()) {
-      fs.writeFileSync(
-        path.join(root, 'history', `invalid-${index}.json`),
-        JSON.stringify({ ...earlier.metrics, durationMs: 50000, ...override })
-      );
-    }
-    const { result, metrics } = runMetrics(root, input);
+    const explicit = path.join(root, 'baseline.json');
+    fs.writeFileSync(
+      explicit,
+      JSON.stringify({ ...earlier.metrics, durationMs: 50000, ...override })
+    );
+    const { result, metrics } = runMetrics(root, input, explicit);
     expect(result.status).toBe(0);
-    expect(metrics.baseline).toMatchObject({ source: 'history(1)', durationMs: 100 });
-    expect(metrics.durationRegressionPct).toBe(0);
+    expect(metrics.baseline).toBeNull();
+    expect(metrics.status).toBe('warn');
   });
 
-  it('rejects an explicit different-project baseline and falls back to comparable history', () => {
+  it('rejects an explicit baseline from a different browser', () => {
     const root = makeRoot();
     const input = path.join(root, 'report.json');
     writeReport(input, [['passed']]);
@@ -353,24 +344,26 @@ describe('E2E operational metrics report', () => {
     expect(metrics.suiteFingerprint).toBe(earlier.metrics.suiteFingerprint);
   });
 
-  it('compares against earlier history before adding the current execution once', () => {
+  it('leaves previous history alone and compares only against a supplied file', () => {
     const root = makeRoot();
     const criticalPath = path.join(root, 'critical-playwright-report.json');
     writeReport(criticalPath, [['passed'], ['passed']]);
     const earlier = runMetrics(root, criticalPath);
-    fs.writeFileSync(
-      path.join(root, 'history', earlier.history[0]),
-      JSON.stringify({ ...earlier.metrics, durationMs: 100 })
-    );
-    fs.writeFileSync(path.join(root, 'step-summary.md'), '');
+    const history = path.join(root, 'history');
+    fs.mkdirSync(history, { recursive: true });
+    const filename = 'critical-operational-metrics-2026-11-28T12-00-00-000Z.json';
+    const snapshot = path.join(history, filename);
+    const snapshotContents = JSON.stringify({ ...earlier.metrics, durationMs: 100 });
+    fs.writeFileSync(snapshot, snapshotContents);
 
-    const { result, metrics, history, stepSummary } = runMetrics(root, criticalPath);
+    expect(runMetrics(root, criticalPath).metrics.baseline).toBeNull();
+    const { result, metrics } = runMetrics(root, criticalPath, snapshot);
 
     expect(result.status).toBe(0);
-    expect(metrics.baseline).toMatchObject({ source: 'history(1)', durationMs: 100 });
+    expect(metrics.baseline).toMatchObject({ source: snapshot, durationMs: 100 });
     expect(metrics.durationRegressionPct).toBe(100);
-    expect(history).toHaveLength(2);
-    expect(stepSummary.match(/# E2E Operational Metrics/g)).toHaveLength(1);
+    expect(fs.readdirSync(history)).toEqual([filename]);
+    expect(fs.readFileSync(snapshot, 'utf8')).toBe(snapshotContents);
   });
 });
 

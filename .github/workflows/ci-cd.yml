@@ -1060,7 +1060,7 @@ jobs:
           overwrite: true
           retention-days: 14
 
-      # reports/execution keeps the merged critical, flow and CUDYR evidence the manifest reads.
+      # Keep the merged evidence. The lane artifacts and preview outputs are already uploaded.
       - name: Upload E2E critical artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -1068,12 +1068,11 @@ jobs:
           name: e2e-critical-emulator-artifacts
           path: |
             reports/e2e/**
+            !reports/e2e/preview-blobs/**
+            !reports/e2e/preview-bootstrap/**
             reports/execution/critical.evidence.json
             reports/execution/flow.evidence.json
             reports/execution/cudyr.evidence.json
-            playwright-report/**
-            test-results/**
-            reports/critical-lanes/**
           retention-days: 14
 
       # The manifest needs only the merged lanes, so it is still built when the preview failed.
