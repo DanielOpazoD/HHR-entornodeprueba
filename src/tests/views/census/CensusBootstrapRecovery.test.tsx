@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const mount = (read: () => Promise<string>, failed = false) => {
+const mount = (read: () => Promise<string>) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
@@ -21,7 +21,8 @@ const mount = (read: () => Promise<string>, failed = false) => {
     if (query.data === 'confirmed_empty' && !query.isFetching && !query.isError)
       return <button>Copiar</button>;
     if (query.data === 'record') return <p>Censo existente</p>;
-    return <CensusBootstrapRecovery date="2026-10-19" failed={failed || query.isError} />;
+    const failed = query.isError || (query.data === 'unconfirmed' && !query.isFetching);
+    return <CensusBootstrapRecovery date="2026-10-19" failed={failed} />;
   };
   render(
     <QueryClientProvider client={client}>
@@ -77,6 +78,20 @@ it('keeps copying blocked after failure and after a retry that never settles', a
   expect(screen.getByText('Comprobando')).toBeInTheDocument();
   await advance(15_000);
   expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  expect(screen.queryByText('Copiar')).not.toBeInTheDocument();
+  client.clear();
+});
+
+it('shows a completed but unconfirmed retry without waiting for the deadline', async () => {
+  vi.useFakeTimers();
+  const read = vi.fn().mockResolvedValue('unconfirmed');
+  const client = mount(read);
+  await advance(10);
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await advance(10);
+
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('alert')).toBeInTheDocument();
   expect(screen.queryByText('Copiar')).not.toBeInTheDocument();
   client.clear();
 });

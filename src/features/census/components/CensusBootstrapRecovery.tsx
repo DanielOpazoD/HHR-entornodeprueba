@@ -6,31 +6,15 @@ import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
 /** A deadline changes presentation only; it never grants permission to create a day. */
 export const CensusBootstrapRecovery = ({ date, failed }: { date: string; failed: boolean }) => {
   const queryClient = useQueryClient();
-  const [attempt, setAttempt] = useState(0);
-  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+  const [deadlineReached, setDeadlineReached] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    const fail = () => {
-      if (active) setFailedAttempt(attempt);
-    };
-    const timeout = window.setTimeout(fail, 15_000);
-    if (attempt > 0) {
-      // Cancel a stuck read and re-read only this date. No sync/write/copy action.
-      void queryClient
-        .resetQueries(
-          { queryKey: queryKeys.dailyRecord.byDate(date), exact: true },
-          { throwOnError: true }
-        )
-        .catch(fail);
-    }
-    return () => {
-      active = false;
-      window.clearTimeout(timeout);
-    };
-  }, [attempt, date, queryClient]);
+    if (failed || deadlineReached) return;
+    const timeout = window.setTimeout(() => setDeadlineReached(true), 15_000);
+    return () => window.clearTimeout(timeout);
+  }, [failed, deadlineReached]);
 
-  if (!(failed && attempt === 0) && failedAttempt !== attempt) {
+  if (!failed && !deadlineReached) {
     return <CensusLoadingState />;
   }
 
@@ -47,7 +31,13 @@ export const CensusBootstrapRecovery = ({ date, failed }: { date: string; failed
       <button
         type="button"
         className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-white"
-        onClick={() => setAttempt(value => value + 1)}
+        onClick={() => {
+          setDeadlineReached(false);
+          void queryClient.resetQueries({
+            queryKey: queryKeys.dailyRecord.byDate(date),
+            exact: true,
+          });
+        }}
       >
         Reintentar
       </button>

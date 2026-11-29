@@ -56,11 +56,11 @@ const seedPreviousCensus = (page: Page) =>
     forceLocalOnlySync: true,
   });
 
-const expectUnverifiedCensus = async (page: Page, timeout = 10_000) => {
+const expectUnverifiedCensus = async (page: Page) => {
   const recovery = page.getByRole('main').getByRole('alert').filter({
     hasText: 'No se pudo comprobar si existe un censo para esta fecha.',
   });
-  await expect(recovery).toBeVisible({ timeout });
+  await expect(recovery).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('census-table')).toHaveCount(0);
   await expect(page.getByTestId('census-empty-moa')).toHaveCount(0);
   await expect(page.getByTestId('create-from-rayen-btn')).toHaveCount(0);
@@ -78,8 +78,7 @@ test.describe('Crear desde Eloísa · estado remoto incierto', () => {
 
     const recovery = await expectUnverifiedCensus(page);
     await recovery.getByRole('button', { name: 'Reintentar' }).click();
-    await expect(recovery).toBeHidden();
-    await expectUnverifiedCensus(page, 20_000);
+    await expectUnverifiedCensus(page);
 
     await page.goto(`/censo?date=${PREVIOUS_DAY}`);
     await expect(page.getByTestId('census-table')).toBeVisible({ timeout: 30_000 });
