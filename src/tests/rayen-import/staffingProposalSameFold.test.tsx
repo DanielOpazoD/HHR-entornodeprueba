@@ -17,7 +17,6 @@ import { useRayenStaffingProposalActions } from '@/features/rayen-import/hooks/u
 const spies = vi.hoisted(() => ({ fresh: vi.fn(), patch: vi.fn() }));
 vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
   ensureFreshDailyRecordQuery: spies.fresh,
-  patchDailyRecordWithCompatibility: spies.patch,
 }));
 
 const date = '2026-11-12';
@@ -108,13 +107,13 @@ describe.each(['nurse', 'tens'] as const)(
           setError: vi.fn(),
           currentRecordRef: { current: record },
           isAdmin: true,
-          dailyRecord: buildMockDailyRecordRepository(),
+          dailyRecord: { ...buildMockDailyRecordRepository(), updatePartial: spies.patch },
           queryClient: new QueryClient(),
         })
       );
       expect(await result.current.confirm()).toBe(true);
       expect(spies.patch).toHaveBeenCalledTimes(1);
-      const written = spies.patch.mock.calls[0]?.[2]?.[slot] as string[];
+      const written = spies.patch.mock.calls[0]?.[1]?.[slot] as string[];
       expect(written).toContain('Luz Peña');
       if (nurse) expect(written).not.toContain('Luz Pena');
     });

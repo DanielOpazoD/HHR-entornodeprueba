@@ -23,8 +23,8 @@ const { ports } = vi.hoisted(() => ({
     getForDateWithMeta: vi.fn(),
     getAuthoritativeForDate: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
-    updatePartialDetailed: vi.fn(),
-    saveDetailed: vi.fn(),
+    updatePartial: vi.fn(),
+    save: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     deleteDay: vi.fn(),
     copyPatientToDateDetailed: vi.fn(),
@@ -34,8 +34,8 @@ const { ports } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: ports,
   defaultDailyRecordWritePort: {
-    updatePartial: ports.updatePartialDetailed,
-    save: ports.saveDetailed,
+    updatePartial: ports.updatePartial,
+    save: ports.save,
     delete: ports.deleteDay,
   },
   defaultDailyRecordRepositoryPort: ports,
@@ -120,7 +120,7 @@ describe('editing one census bed', () => {
     ports.getForDate.mockImplementation(async () => stored);
     ports.getAuthoritativeForDate.mockImplementation(async () => stored);
     ports.getForDateWithMeta.mockImplementation(async () => readResult(stored));
-    ports.updatePartialDetailed.mockImplementation(async (_date, patch) => {
+    ports.updatePartial.mockImplementation(async (_date, patch) => {
       stored = applyPatches(stored, patch);
       return { date, savedHere: true, state: 'confirmed', localCopy: 'current' };
     });

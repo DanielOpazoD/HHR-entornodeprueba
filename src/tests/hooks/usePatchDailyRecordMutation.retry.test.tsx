@@ -81,7 +81,7 @@ describe('daily record patch retry ownership', () => {
       'El paciente de R1 cambió. Recarga.',
       'semantic_conflict'
     );
-    vi.mocked(dailyRecord.updatePartialDetailed).mockImplementation(async () => {
+    vi.mocked(dailyRecord.updatePartial).mockImplementation(async () => {
       expect(
         queryClient.getQueryData<{ record: typeof displayed }>(getDailyRecordQueryKey(date))?.record
           .beds.R1.clinicalEvents
@@ -100,7 +100,7 @@ describe('daily record patch retry ownership', () => {
     await act(async () => {
       await expect(result.current.mutateAsync(partial)).rejects.toBe(conflict);
     });
-    expect(dailyRecord.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(dailyRecord.updatePartial).toHaveBeenCalledWith(
       date,
       partial,
       expect.objectContaining({
@@ -133,7 +133,7 @@ describe('daily record patch retry ownership', () => {
       clinicalEpisodeId: 'synthetic-episode-r1',
     };
     const dailyRecord = buildMockDailyRecordRepository();
-    vi.mocked(dailyRecord.updatePartialDetailed).mockRejectedValue(error);
+    vi.mocked(dailyRecord.updatePartial).mockRejectedValue(error);
     const queryClient = createTestQueryClient({
       defaultOptions: { mutations: { retry: 1, retryDelay: 0 } },
     });
@@ -193,8 +193,8 @@ describe('daily record patch retry ownership', () => {
       ).resolves.toBe(false);
     });
 
-    expect(dailyRecord.updatePartialDetailed).toHaveBeenCalledTimes(1);
-    expect(dailyRecord.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(dailyRecord.updatePartial).toHaveBeenCalledTimes(1);
+    expect(dailyRecord.updatePartial).toHaveBeenCalledWith(
       date,
       { 'beds.R1.specialty': Specialty.CIRUGIA },
       expect.objectContaining({

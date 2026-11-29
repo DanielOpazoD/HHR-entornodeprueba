@@ -8,6 +8,7 @@
 
 import React, { ReactNode, useMemo } from 'react';
 import { useAuthState } from '@/hooks/useAuthState';
+import { useFirestoreSyncState } from '@/hooks/useFirestoreSyncState';
 import { useAuthClaimRefreshScheduler } from '@/hooks/useAuthClaimRefreshScheduler';
 import {
   buildAuthContextValue,
@@ -66,9 +67,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     ]
   );
 
+  const firestoreSyncState = useFirestoreSyncState(normalizedAuthState.remoteSyncState);
   const value = useMemo<AuthContextType>(
-    () => buildAuthContextValue(normalizedAuthState, authState.logoutPrompt),
-    [normalizedAuthState, authState.logoutPrompt]
+    () =>
+      buildAuthContextValue(
+        {
+          ...normalizedAuthState,
+          remoteSyncState: firestoreSyncState,
+          remoteSyncStatus:
+            firestoreSyncState.mode === 'enabled' ? 'ready' : firestoreSyncState.mode,
+        },
+        authState.logoutPrompt
+      ),
+    [normalizedAuthState, firestoreSyncState, authState.logoutPrompt]
   );
 
   useAuthClaimRefreshScheduler({

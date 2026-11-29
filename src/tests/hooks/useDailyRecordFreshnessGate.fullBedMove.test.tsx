@@ -77,7 +77,7 @@ describe('daily record freshness gate full-bed move patches', () => {
         repairApplied: false,
       })
     );
-    vi.mocked(dailyRecord.updatePartialDetailed).mockResolvedValue({
+    vi.mocked(dailyRecord.updatePartial).mockResolvedValue({
       date,
       savedHere: true,
       state: 'confirmed',
@@ -117,7 +117,7 @@ describe('daily record freshness gate full-bed move patches', () => {
       await expect(result.current.mutateAsync(movePatch as never)).resolves.toBeDefined();
     });
 
-    expect(dailyRecord.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(dailyRecord.updatePartial).toHaveBeenCalledWith(
       date,
       movePatch,
       expect.objectContaining({

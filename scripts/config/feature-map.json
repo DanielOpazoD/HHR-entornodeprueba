@@ -45,6 +45,10 @@
           "decides": "Mientras la sesión carga o se rehidrata no se abre el censo; solo con sesión autenticada el día elegido pasa a la aplicación."
         },
         {
+          "at": "src/hooks/useFirestoreSyncState.ts › useFirestoreSyncState",
+          "decides": "La sesión habilita la espera de Firestore; el censo y los repositorios usan el mismo resultado. Si Firestore falla se usa la copia local y, si falta, se indica que el día no pudo comprobarse."
+        },
+        {
           "at": "src/app-shell/runtime/useAuthenticatedAppRuntime.ts › useAuthenticatedAppRuntime",
           "decides": "Entrega el día elegido y el estado de la conexión remota al registro diario; «Ir a hoy» vuelve al día clínico del hospital."
         },
@@ -522,7 +526,7 @@
         "src/tests/rayen-import/RayenDayBootstrapButton.test.tsx",
         "src/tests/rayen-import/RayenImportButton.bootstrap.test.tsx",
         "src/tests/views/census/censusEloisaBootstrap.integration.test.tsx",
-        "e2e/eloisa-day-bootstrap-critical.spec.ts › waits for a confirmed empty day and keeps the previous census available",
+        "e2e/eloisa-day-bootstrap-critical.spec.ts › blocks creation on retry and keeps the previous census available offline",
         "e2e/eloisa-day-bootstrap-critical.spec.ts › does not let extension readiness bypass the remote census check"
       ],
       "rules": ["CEN-01", "CEN-02", "SRC-01", "SAVE-01"]

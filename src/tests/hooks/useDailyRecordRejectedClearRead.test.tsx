@@ -21,10 +21,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getAuthoritativeForDate: vi.fn(),
     adoptAuthoritativeRecord: vi.fn(async record => record),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
     getPreviousDay: vi.fn(),
@@ -43,8 +41,8 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -183,7 +181,7 @@ describe('authoritative reads after rejected clears', () => {
         expect(result.current.record?.beds.R3.patientName).toBe(local.beds.R1.patientName);
         expect(result.current.record?.beds.R3.pathology).toBe('Accepted local work');
       }
-      expect(mockDailyRecordRepositoryPort.updatePartialDetailed).not.toHaveBeenCalled();
+      expect(mockDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
       const olderLocal = {
         ...local,
         beds: { ...local.beds, R1: { ...local.beds.R1, pathology: 'Older local work' } },
@@ -197,7 +195,7 @@ describe('authoritative reads after rejected clears', () => {
     vi.clearAllMocks();
     mockDailyRecordRepositoryPort.getForDateWithMeta.mockReset();
     mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockReset();
-    mockDailyRecordRepositoryPort.updatePartialDetailed.mockReset();
+    mockDailyRecordRepositoryPort.updatePartial.mockReset();
     mockExecuteSyncDailyRecord.mockResolvedValue({
       success: true,
       data: { date: mockDate, outcome: 'clean', record: null },

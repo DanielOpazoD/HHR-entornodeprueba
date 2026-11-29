@@ -116,7 +116,7 @@ const isAuthRuntimeSnapshot = (value: unknown): value is AuthRuntimeSnapshot =>
   typeof value.isOnline === 'boolean' &&
   typeof value.bootstrapPending === 'boolean' &&
   typeof value.pendingAgeMs === 'number' &&
-  isRecord(value.budgetProfile) &&
+  typeof value.budgetProfile === 'string' &&
   typeof value.timeoutMs === 'number' &&
   typeof value.runtimeState === 'string' &&
   Array.isArray(value.issues);

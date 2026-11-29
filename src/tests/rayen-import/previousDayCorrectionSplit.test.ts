@@ -7,21 +7,12 @@ import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
 } from '@/features/rayen-import/domain/previousDayCorrections';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import {
   historicalRecord,
   motherAndNewbornDiff,
   repository,
   resetPreviousDayAdmissionFixtures,
 } from './previousDayAdmissionCorrections.fixtures';
-
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn().mockResolvedValue({
-    savedHere: true,
-    state: 'confirmed',
-    localCopy: 'current',
-  }),
-}));
 
 const mixedDiff = (): CensusImportDiff => ({
   ...motherAndNewbornDiff,
@@ -72,9 +63,9 @@ describe('fileCrossDayCorrections · escrituras puras por día', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
 
-    const calls = vi.mocked(patchDailyRecordWithCompatibility).mock.calls;
+    const calls = vi.mocked(repository.updatePartial).mock.calls;
     expect(calls.length).toBe(2);
-    for (const [, day, patch] of calls) {
+    for (const [day, patch] of calls) {
       expect(day).toBe('2026-07-25');
       const keys = Object.keys(patch as Record<string, unknown>).sort();
       const touchesBeds = keys.some(key => key.startsWith('beds.'));
@@ -82,8 +73,8 @@ describe('fileCrossDayCorrections · escrituras puras por día', () => {
       expect(touchesBeds && touchesOtherFields).toBe(false);
       expect(keys).not.toContain('lastUpdated');
     }
-    const movementsCall = calls.find(([, , patch]) => 'discharges' in (patch as object));
-    expect(Object.keys(movementsCall![2] as Record<string, unknown>).sort()).toEqual([
+    const movementsCall = calls.find(([, patch]) => 'discharges' in (patch as object));
+    expect(Object.keys(movementsCall![1] as Record<string, unknown>).sort()).toEqual([
       'cma',
       'discharges',
       'transfers',
@@ -139,8 +130,8 @@ describe('fileCrossDayCorrections · escrituras puras por día', () => {
     );
 
     const movementPatch = vi
-      .mocked(patchDailyRecordWithCompatibility)
-      .mock.calls.find(([, , patch]) => 'discharges' in (patch as object))?.[2] as {
+      .mocked(repository.updatePartial)
+      .mock.calls.find(([, patch]) => 'discharges' in (patch as object))?.[1] as {
       discharges: DailyRecord['discharges'];
     };
     expect(movementPatch.discharges).toHaveLength(2);
@@ -214,8 +205,8 @@ describe('fileCrossDayCorrections · escrituras puras por día', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
     const movementPatch = vi
-      .mocked(patchDailyRecordWithCompatibility)
-      .mock.calls.find(([, , patch]) => 'discharges' in (patch as object))?.[2] as {
+      .mocked(repository.updatePartial)
+      .mock.calls.find(([, patch]) => 'discharges' in (patch as object))?.[1] as {
       discharges: DailyRecord['discharges'];
     };
     expect(movementPatch.discharges).toHaveLength(2);
@@ -266,7 +257,7 @@ describe('fileCrossDayCorrections · escrituras puras por día', () => {
     );
 
     expect(result).toEqual({ confirmed: 0, durablyQueued: 0, omitted: [] });
-    expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+    expect(repository.updatePartial).not.toHaveBeenCalled();
   });
 
   it('omite el ingreso histórico cuando la cama del día previo la ocupa otro paciente (caso NEO1)', async () => {
@@ -311,6 +302,6 @@ describe('fileCrossDayCorrections · escrituras puras por día', () => {
     );
 
     expect(result).toEqual({ confirmed: 0, durablyQueued: 0, omitted: [] });
-    expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+    expect(repository.updatePartial).not.toHaveBeenCalled();
   });
 });

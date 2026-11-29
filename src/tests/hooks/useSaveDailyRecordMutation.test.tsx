@@ -42,7 +42,7 @@ const startSave = async () => {
   const repository = buildMockDailyRecordRepository();
   const entered = deferred<void>();
   const response = deferred<DailyRecordWriteResult>();
-  vi.mocked(repository.saveDetailed).mockImplementation(() => {
+  vi.mocked(repository.save).mockImplementation(() => {
     entered.resolve();
     return response.promise;
   });

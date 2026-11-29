@@ -287,7 +287,7 @@ it('archivar en el censo previo conserva el día y la hora incluso tras reintent
       hasPendingWrites: false,
       writeState: 'none',
     }),
-    updatePartialDetailed: async (date: string, patch: Partial<DailyRecord>) => {
+    updatePartial: async (date: string, patch: Partial<DailyRecord>) => {
       const before = await getRecordForDateStrict(date);
       expect(before).toBeTruthy();
       const saved = await saveRecordStrict({ ...before!, ...patch });

@@ -16,10 +16,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getAuthoritativeForDate: vi.fn(),
     adoptAuthoritativeRecord: vi.fn(async record => record),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
     getPreviousDay: vi.fn(),
@@ -38,8 +36,8 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -130,7 +128,7 @@ describe('remote-confirmed UPC journal', () => {
     };
     const write = createDeferred<DailyRecordWriteResult>();
     mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(occupied));
-    mockDailyRecordRepositoryPort.updatePartialDetailed.mockImplementation(() => write.promise);
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
     });
@@ -143,7 +141,7 @@ describe('remote-confirmed UPC journal', () => {
       );
     });
     await waitFor(() =>
-      expect(mockDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+      expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
         mockDate,
         { 'beds.R1.upcChecklist': checklist },
         expect.objectContaining({
@@ -172,7 +170,7 @@ describe('remote-confirmed UPC journal', () => {
     const occupied = DataFactory.createMockDailyRecord(mockDate, { ...mockRecord, beds });
     const write = createDeferred<DailyRecordWriteResult>();
     mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(occupied));
-    mockDailyRecordRepositoryPort.updatePartialDetailed.mockReturnValue(write.promise);
+    mockDailyRecordRepositoryPort.updatePartial.mockReturnValue(write.promise);
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
     });
@@ -209,9 +207,9 @@ describe('remote-confirmed UPC journal', () => {
       });
     });
     await waitFor(() =>
-      expect(mockDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(1)
+      expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1)
     );
-    const [, patch, options] = mockDailyRecordRepositoryPort.updatePartialDetailed.mock.calls[0];
+    const [, patch, options] = mockDailyRecordRepositoryPort.updatePartial.mock.calls[0];
     expect(Object.keys(patch).filter(key => key.endsWith('.upcChecklist'))).toHaveLength(4);
     expect(options).toMatchObject({
       baseRecord: occupied,
@@ -240,6 +238,6 @@ describe('remote-confirmed UPC journal', () => {
       expect(await saving).toBe(true);
     });
     expect(await screen.findAllByText('Cambio guardado')).toHaveLength(1);
-    expect(mockDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(1);
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1);
   });
 });

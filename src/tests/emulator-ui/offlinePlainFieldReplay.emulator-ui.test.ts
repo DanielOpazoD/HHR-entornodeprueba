@@ -331,15 +331,17 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     expect((await read()).lastUpdated).toBe(writtenByA.lastUpdated);
   });
 
-  it('still sends a bed field with its base version, never by the per-field check', async () => {
+  it('publishes an independent bed field through clinical authority', async () => {
     await offlineEditThenReconnect([{ 'beds.R1.age': '41' }], {
       handoffNovedadesNightShift: 'NOCHE A',
     });
 
     expect(calls.fieldTransaction).toBe(0);
     expect(calls.authority).toBeGreaterThan(0);
-    expect((await read()).beds.R1.age).toBe('40');
-    expect((await queue()).map(task => task.status)).toEqual(['CONFLICT']);
+    const stored = await read();
+    expect(stored.beds.R1.age).toBe('41');
+    expect(stored.handoffNovedadesNightShift).toBe('NOCHE A');
+    expect(await queue()).toEqual([]);
   });
 
   // Another person signs in on this computer while B's edit is on its way (shared computers).

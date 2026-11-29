@@ -15,10 +15,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getAuthoritativeForDate: vi.fn(),
     adoptAuthoritativeRecord: vi.fn(async record => record),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
     getPreviousDay: vi.fn(),
@@ -37,8 +35,8 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -95,7 +93,7 @@ describe('definitive bed clear conflict retry', () => {
     vi.clearAllMocks();
     mockDailyRecordRepositoryPort.getForDateWithMeta.mockReset();
     mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockReset();
-    mockDailyRecordRepositoryPort.updatePartialDetailed.mockReset();
+    mockDailyRecordRepositoryPort.updatePartial.mockReset();
     mockExecuteSyncDailyRecord.mockResolvedValue({
       success: true,
       data: { date: mockDate, outcome: 'clean', record: null },
@@ -139,7 +137,7 @@ describe('definitive bed clear conflict retry', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
       buildReadResult(remotelyVisibleRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed)
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial)
       .mockRejectedValueOnce(new ConcurrencyError('remote changed'))
       .mockImplementationOnce(async () => {
         remotelyVisibleRecord = clearedRecord;
@@ -178,9 +176,9 @@ describe('definitive bed clear conflict retry', () => {
       );
     });
 
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(2);
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(2);
     expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenLastCalledWith(
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenLastCalledWith(
       mockDate,
       expect.objectContaining({ 'beds.R1': expect.any(Object) }),
       expect.objectContaining({
@@ -248,7 +246,7 @@ describe('definitive bed clear conflict retry', () => {
         );
       })
     ).rejects.toThrow('La cama cambió desde que se confirmó la limpieza');
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
     expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
   });
 
@@ -308,7 +306,7 @@ describe('definitive bed clear conflict retry', () => {
         );
       })
     ).rejects.toThrow('La cama cambió desde que se confirmó la limpieza');
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
     expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
   });
 });

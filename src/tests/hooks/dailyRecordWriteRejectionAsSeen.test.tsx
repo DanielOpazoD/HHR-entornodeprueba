@@ -54,10 +54,8 @@ const port = vi.hoisted(() => ({
   getLocalForDateWithMeta: vi.fn(),
   adoptAuthoritativeRecord: vi.fn(async (record: unknown) => record),
   save: vi.fn(),
-  saveDetailed: vi.fn(),
   subscribeDetailed: vi.fn(() => vi.fn()),
   updatePartial: vi.fn(),
-  updatePartialDetailed: vi.fn(),
   initializeDay: vi.fn(),
   delete: vi.fn(),
   deleteDay: vi.fn(),
@@ -72,8 +70,8 @@ const notices = vi.hoisted(() => [] as string[][]);
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: port,
   defaultDailyRecordWritePort: {
-    updatePartial: port.updatePartialDetailed,
-    save: port.saveDetailed,
+    updatePartial: port.updatePartial,
+    save: port.save,
   },
   defaultDailyRecordRepositoryPort: port,
 }));
@@ -183,7 +181,7 @@ beforeEach(async () => {
   onlineManager.setOnline(true);
   await resetParityWorld();
   // The repository behind the port is the shipped one; the census reads this computer's row.
-  port.updatePartialDetailed.mockImplementation((date, patch, options) =>
+  port.updatePartial.mockImplementation((date, patch, options) =>
     writeService.updatePartialDetailed(date, patch, authoredOptions(options ?? {}))
   );
   port.getForDateWithMeta.mockImplementation(async () =>
@@ -308,8 +306,8 @@ const sendDuringSessionEnd = async (options?: ApplyDailyRecordPatchOptions) => {
     expect(census.result.current.record?.handoffNovedadesNightShift).toBe(BEFORE)
   );
   let shownToAuthorDuringSend: unknown;
-  const shippedWrite = port.updatePartialDetailed.getMockImplementation()!;
-  port.updatePartialDetailed.mockImplementation(async (...args) => {
+  const shippedWrite = port.updatePartial.getMockImplementation()!;
+  port.updatePartial.mockImplementation(async (...args) => {
     shownToAuthorDuringSend = shownNote(client);
     lastWrite.result = await shippedWrite(...args);
     return lastWrite.result;

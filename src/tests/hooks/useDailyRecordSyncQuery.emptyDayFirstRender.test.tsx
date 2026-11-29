@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
@@ -12,6 +12,9 @@ import {
 } from '@/services/repositories/contracts/dailyRecordQueries';
 import { readDailyRecordQuery } from '@/tests/utils/readDailyRecordQuery';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
+import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { DataFactory } from '@/tests/factories/DataFactory';
 
 // The real port, repository subscription and query controller; only the Firestore SDK
 // listener, the local database and the server read are synthetic.
@@ -80,7 +83,15 @@ const settle = async () => {
 /** Opens the day as CensusView does and records what every render would hand it. */
 const openDay = async (
   remoteRead: () => Promise<DailyRecordReadResult>,
-  seed?: (client: QueryClient) => Promise<void>
+  {
+    seed,
+    remoteSyncStatus = 'ready',
+    localRecord,
+  }: {
+    seed?: (client: QueryClient) => Promise<void>;
+    remoteSyncStatus?: RemoteSyncRuntimeStatus;
+    localRecord?: DailyRecord;
+  } = {}
 ) => {
   let sdkEmit: SdkEmit = () => {
     throw new Error('listener not installed');
@@ -96,9 +107,11 @@ const openDay = async (
   repository = {
     ...port,
     getForDateWithMeta: vi.fn(async (_date: string, syncFromRemote?: boolean) =>
-      syncFromRemote === false
-        ? createNotFoundDailyRecordReadResult(date, 'not_requested')
-        : remoteRead()
+      syncFromRemote !== false
+        ? remoteRead()
+        : localRecord
+          ? createDailyRecordReadResult(date, localRecord, 'indexeddb')
+          : createNotFoundDailyRecordReadResult(date, 'not_requested')
     ),
   } as DailyRecordRepositoryPort;
   const client = new QueryClient({
@@ -111,7 +124,7 @@ const openDay = async (
   );
   const view = renderHook(
     () => {
-      const state = useDailyRecordSyncQuery(date, 'ready');
+      const state = useDailyRecordSyncQuery(date, remoteSyncStatus);
       renders.push({ bootstrapPhase: state.bootstrapPhase, syncStatus: state.syncStatus });
       return state;
     },
@@ -144,6 +157,7 @@ describe('opening a day without census', () => {
   });
   afterEach(() => {
     cleanup();
+    onlineManager.setOnline(true);
     vi.useRealTimers();
     mocks.subscribe.mockReset();
   });
@@ -168,7 +182,7 @@ describe('opening a day without census', () => {
           new Promise(resolve => {
             answerServer = resolve;
           }),
-        seed
+        { seed }
       );
       // The SDK's persistent cache knows this target, so the listener answers from cache first.
       await day.emit(fromCache);
@@ -178,6 +192,25 @@ describe('opening a day without census', () => {
 
       expect(day.view.result.current.bootstrapPhase).toBe('confirmed_empty');
       expect(day.failureRenders()).toEqual([]);
+      day.client.clear();
+    }
+  );
+
+  it.each(['with a copy', 'without a copy'])(
+    'settles the local read %s with the remote runtime unavailable',
+    async scenario => {
+      const localRecord =
+        scenario === 'with a copy' ? DataFactory.createMockDailyRecord(date) : undefined;
+      const remoteRead = vi.fn(async () => unavailable());
+      onlineManager.setOnline(false);
+      const day = await openDay(remoteRead, { remoteSyncStatus: 'local_only', localRecord });
+
+      expect(day.view.result.current.record).toEqual(localRecord ?? null);
+      expect(day.view.result.current.bootstrapPhase).toBe(
+        localRecord ? 'record_ready' : 'remote_record_timeout'
+      );
+      expect(remoteRead).not.toHaveBeenCalled();
+      expect(mocks.subscribe).not.toHaveBeenCalled();
       day.client.clear();
     }
   );

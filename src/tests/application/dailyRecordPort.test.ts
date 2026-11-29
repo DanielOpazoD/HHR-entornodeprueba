@@ -75,16 +75,12 @@ describe('dailyRecordPort lazy facade', () => {
       patientName: 'Ana',
     });
     await defaultDailyRecordWritePort.save({ date: '2026-04-10' } as never);
-    await defaultDailyRecordRepositoryPort.saveDetailed(
-      { date: '2026-04-11' } as never,
-      'revision-1',
-      {
-        authoringSession: captureAuthoringSession(),
-        requireConfirmedRecord: true,
-        rayenStructuralWriteGuard: true,
-      }
-    );
-    await defaultDailyRecordRepositoryPort.updatePartialDetailed(
+    await defaultDailyRecordRepositoryPort.save({ date: '2026-04-11' } as never, 'revision-1', {
+      authoringSession: captureAuthoringSession(),
+      requireConfirmedRecord: true,
+      rayenStructuralWriteGuard: true,
+    });
+    await defaultDailyRecordRepositoryPort.updatePartial(
       '2026-04-11',
       {
         patientName: 'Beto',

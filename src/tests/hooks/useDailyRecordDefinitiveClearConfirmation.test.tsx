@@ -13,16 +13,14 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getForDateWithMeta: vi.fn(),
     getAuthoritativeForDate: vi.fn(),
     adoptAuthoritativeRecord: vi.fn(async record => record),
-    save: vi.fn().mockResolvedValue(undefined),
-    saveDetailed: vi.fn().mockResolvedValue({
+    save: vi.fn().mockResolvedValue({
       date: '2025-12-27',
       savedHere: true,
       state: 'confirmed',
       localCopy: 'current',
     }),
     subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn().mockResolvedValue(undefined),
-    updatePartialDetailed: vi.fn().mockResolvedValue({
+    updatePartial: vi.fn().mockResolvedValue({
       date: '2025-12-27',
       savedHere: true,
       state: 'confirmed',
@@ -49,8 +47,8 @@ vi.mock('@/utils/dateCoreUtils', async () => {
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -175,7 +173,7 @@ describe('definitive bed clear confirmation', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
       buildReadResult(remoteWriteConfirmed ? clearedRecord : occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
 
@@ -208,10 +206,10 @@ describe('definitive bed clear confirmation', () => {
     });
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalled();
+      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
     });
     expect(result.current.record?.beds.R1.patientName).toBe('Paciente a limpiar');
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       { 'beds.R1': clearedRecord.beds.R1 },
       expect.objectContaining({
@@ -286,7 +284,7 @@ describe('definitive bed clear confirmation', () => {
       );
     });
 
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       expect.objectContaining({ 'beds.R1': expect.any(Object) }),
       expect.objectContaining({
@@ -319,7 +317,7 @@ describe('definitive bed clear confirmation', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
 
@@ -382,7 +380,7 @@ describe('definitive bed clear confirmation', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
 
@@ -445,7 +443,7 @@ describe('definitive bed clear confirmation', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
 

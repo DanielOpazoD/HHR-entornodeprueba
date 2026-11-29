@@ -18,14 +18,9 @@ import {
   fileCrossDayCorrections,
   verifyPreviousDayAdmissionPlacements,
 } from '@/features/rayen-import/domain/previousDayCorrections';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData } from '@/types/domain/movements';
 import type { PatientData } from '@/types/domain/patient';
-
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn().mockResolvedValue({}),
-}));
 
 // Ana has always held a passport whose digits form Bruno's RUT: two different people.
 const ANA_PASSPORT = 'P123456785';
@@ -63,8 +58,15 @@ const record = (date: string, extra: Partial<DailyRecord> = {}): DailyRecord => 
   ...extra,
 });
 
+const updatePartial = vi.fn<DailyRecordRepositoryPort['updatePartial']>(async date => ({
+  date,
+  savedHere: true,
+  state: 'confirmed',
+  localCopy: 'current',
+}));
 const portReturning = (read: (day: string) => DailyRecord | null) =>
   ({
+    updatePartial,
     getAuthoritativeForDate: vi.fn(async (day: string) => read(day)),
     getLocalForDateWithMeta: vi.fn(async () => ({
       record: null,
@@ -165,7 +167,7 @@ describe('previous-day corrections keep a passport apart from the RUT its digits
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-07-26T12:00:00Z'));
-    vi.mocked(patchDailyRecordWithCompatibility)
+    vi.mocked(updatePartial)
       .mockReset()
       .mockResolvedValue({} as never);
   });
@@ -242,7 +244,7 @@ describe('previous-day corrections keep a passport apart from the RUT its digits
           ? record(DAY, { beds: { H4C1: bruno({ bedId: 'H4C1' }) } })
           : record(DAY)
     );
-    vi.mocked(patchDailyRecordWithCompatibility).mockImplementation(async () => {
+    vi.mocked(updatePartial).mockImplementation(async () => {
       admissionConfirmed = true;
       return {} as never;
     });
@@ -260,8 +262,8 @@ describe('previous-day corrections keep a passport apart from the RUT its digits
       )
     ).rejects.toThrow('El paciente del ingreso histórico cambió antes de copiar el diagnóstico.');
     const writtenPaths = vi
-      .mocked(patchDailyRecordWithCompatibility)
-      .mock.calls.flatMap(call => Object.keys(call[2] as object));
+      .mocked(updatePartial)
+      .mock.calls.flatMap(call => Object.keys(call[1] as object));
     expect(writtenPaths).not.toContain('beds.H4C1.pathology');
   });
 

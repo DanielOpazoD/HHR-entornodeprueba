@@ -10,16 +10,14 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
   mockDailyRecordRepositoryPort: {
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
-    save: vi.fn().mockResolvedValue(undefined),
-    saveDetailed: vi.fn().mockResolvedValue({
+    save: vi.fn().mockResolvedValue({
       date: '2025-12-27',
       savedHere: true,
       state: 'confirmed',
       localCopy: 'current',
     }),
     subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn().mockResolvedValue(undefined),
-    updatePartialDetailed: vi.fn().mockResolvedValue({
+    updatePartial: vi.fn().mockResolvedValue({
       date: '2025-12-27',
       savedHere: true,
       state: 'confirmed',
@@ -46,8 +44,8 @@ vi.mock('@/utils/dateCoreUtils', async () => {
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -292,7 +290,7 @@ describe('useDailyRecordSyncQuery', () => {
     const updatedRecord = { ...mockRecord, lastUpdated: '2026-01-01T00:00:01.000Z' };
     await result.current.saveAndUpdate(updatedRecord);
 
-    expect(defaultDailyRecordRepositoryPort.saveDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
       updatedRecord,
       updatedRecord.lastUpdated,
       expect.objectContaining({ authoringSession: expect.objectContaining({ ownerKey: null }) })
@@ -315,7 +313,7 @@ describe('useDailyRecordSyncQuery', () => {
     await act(async () => {
       await result.current.saveAndUpdate(updatedRecord, baseRecord);
     });
-    expect(defaultDailyRecordRepositoryPort.saveDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
       updatedRecord,
       baseRecord.lastUpdated,
       expect.objectContaining({ baseRecord })

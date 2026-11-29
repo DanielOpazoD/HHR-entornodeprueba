@@ -20,9 +20,7 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     subscribeDetailed: vi.fn<DailyRecordRepositoryPort['subscribeDetailed']>(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
@@ -37,8 +35,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -118,13 +116,13 @@ describe('Sync UI Resilience Integration', () => {
     mockDailyRecordRepositoryPort.save.mockImplementation((record: DailyRecord) =>
       mockSave(record)
     );
-    mockDailyRecordRepositoryPort.saveDetailed.mockImplementation((record: DailyRecord) =>
+    mockDailyRecordRepositoryPort.save.mockImplementation((record: DailyRecord) =>
       mockSave(record)
     );
     mockDailyRecordRepositoryPort.updatePartial.mockImplementation((requestDate, partial) =>
       mockUpdatePartial(requestDate, partial)
     );
-    mockDailyRecordRepositoryPort.updatePartialDetailed.mockImplementation((requestDate, partial) =>
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation((requestDate, partial) =>
       mockUpdatePartial(requestDate, partial)
     );
     mockDailyRecordRepositoryPort.subscribeDetailed.mockImplementation((requestDate, callback) => {
