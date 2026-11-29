@@ -156,7 +156,7 @@ const switchToNextSession = async () => {
 const sendHeldEdit = async () => {
   setDailyRecordQueryData(client, date, recordWith(BEFORE));
   let answer!: (kind: Answer) => void;
-  vi.mocked(repository.updatePartialDetailed).mockImplementation(
+  vi.mocked(repository.updatePartial).mockImplementation(
     () =>
       new Promise<DailyRecordWriteResult>((resolve, reject) => {
         answer = kind => {
@@ -176,7 +176,7 @@ const sendHeldEdit = async () => {
       .catch(error => error);
   });
   held.push({ release: () => answer('rejected'), settled });
-  await waitFor(() => expect(repository.updatePartialDetailed).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(repository.updatePartial).toHaveBeenCalledTimes(1));
   expect(shown()).toBe(EDIT);
   return {
     answer: async (kind: Answer) => {
@@ -245,7 +245,7 @@ describe('a late answer after the session changed leaves the next session alone'
     held.push({ release: () => answerSecond?.(), settled: second });
     await switchToNextSession();
     setDailyRecordQueryData(client, date, recordWith(NEXT));
-    vi.mocked(repository.updatePartialDetailed).mockImplementation(
+    vi.mocked(repository.updatePartial).mockImplementation(
       () =>
         new Promise<DailyRecordWriteResult>(resolve => {
           answerSecond = () => resolve(answerOf('rejected'));
@@ -253,7 +253,7 @@ describe('a late answer after the session changed leaves the next session alone'
     );
 
     await first.answer('rejected');
-    await waitFor(() => expect(repository.updatePartialDetailed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(repository.updatePartial).toHaveBeenCalledTimes(2));
     // While A's second edit is on its way, B's census is not painted with it.
     expect(shown()).toBe(NEXT);
     await act(async () => {
@@ -300,7 +300,7 @@ describe('the session ends while the edit waits for running reads to stop', () =
       await switchToNextSession();
       setDailyRecordQueryData(client, date, recordWith(NEXT));
     });
-    vi.mocked(repository.updatePartialDetailed).mockResolvedValue(answerOf('rejected'));
+    vi.mocked(repository.updatePartial).mockResolvedValue(answerOf('rejected'));
     const { result } = renderHook(() => usePatchDailyRecordMutation(date), { wrapper });
 
     await act(async () => {

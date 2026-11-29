@@ -136,7 +136,7 @@ async function openConfirmedDay() {
     shown,
     read,
     emit,
-    write: vi.mocked(repository.updatePartialDetailed),
+    write: vi.mocked(repository.updatePartial),
     reconnect: () => {
       view.rerender(<Census remote={false} />);
       view.rerender(<Census remote />);

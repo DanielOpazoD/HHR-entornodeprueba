@@ -2,16 +2,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/hooks/applyHistoricalCudyr';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ImportedCudyr } from '@/types/domain/evaluationScores';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn(),
-}));
 
 const cudyr: ImportedCudyr = {
   category: 'C1',
@@ -84,7 +79,7 @@ describe('historical CUDYR remote authority', () => {
       ).rejects.toThrow('Firestore unavailable');
 
       expect(repository.getForDateWithMeta).not.toHaveBeenCalled();
-      expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+      expect(repository.updatePartial).not.toHaveBeenCalled();
     }
   );
 

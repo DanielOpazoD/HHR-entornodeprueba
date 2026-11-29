@@ -97,7 +97,7 @@ it.each([false, true])(
     if (withCrib) diff.admissions[0].patient.clinicalCrib!.pathology = 'Diagnóstico RN';
     else diff.admissions[0].patient.clinicalCrib = undefined;
     diff.admissions[0].patient.pathology = 'Diagnóstico de ingreso';
-    const updatePartialDetailed: DailyRecordRepositoryPort['updatePartialDetailed'] = vi.fn(
+    const updatePartial: DailyRecordRepositoryPort['updatePartial'] = vi.fn(
       async (date, patch, options) => {
         expect(options?.baseRecord).toBe(remote);
         const prepared = preparePatchedRecordPersistence(remote, date, patch);
@@ -142,7 +142,7 @@ it.each([false, true])(
     const port = {
       ...repository,
       getAuthoritativeForDate: vi.fn(async () => remote),
-      updatePartialDetailed,
+      updatePartial,
     };
     const plan = await computePreviousDayEdits(port, diff, '2026-07-26', true);
     expect(plan.edits).toHaveLength(1);
@@ -164,6 +164,6 @@ it.each([false, true])(
     expect((await computePreviousDayEdits(port, diff, '2026-07-26', true)).edits).toEqual([]);
     expect(remote.beds.H4C1.pathology).toBe('Diagnóstico de ingreso');
     if (withCrib) expect(remote.beds.H4C1.clinicalCrib?.pathology).toBe('Diagnóstico RN');
-    expect(updatePartialDetailed).toHaveBeenCalledTimes(withCrib ? 3 : 2);
+    expect(updatePartial).toHaveBeenCalledTimes(withCrib ? 3 : 2);
   }
 );

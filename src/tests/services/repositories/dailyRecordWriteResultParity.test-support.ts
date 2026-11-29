@@ -169,7 +169,7 @@ export const observeConsumers = async (
   const patch = write === 'patch';
   const feedback = patch ? resolvePatchOutcomeFeedback(result) : resolveSaveOutcomeFeedback(result);
   const repository = buildMockDailyRecordRepository();
-  vi.mocked(repository.saveDetailed).mockResolvedValue(result);
+  vi.mocked(repository.save).mockResolvedValue(result);
   return {
     aviso: feedback ? `${feedback.title}: ${feedback.message}` : 'sin aviso',
     // useDailyRecordSyncQuery.ts:182 / :260: the census flow continues or throws.

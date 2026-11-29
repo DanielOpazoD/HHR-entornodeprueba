@@ -12,16 +12,14 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
   mockDailyRecordRepositoryPort: {
     getForDate: vi.fn(),
     getForDateWithMeta: vi.fn(),
-    save: vi.fn().mockResolvedValue(undefined),
-    saveDetailed: vi.fn().mockResolvedValue({
+    save: vi.fn().mockResolvedValue({
       date: '2025-12-27',
       savedHere: true,
       state: 'confirmed',
       localCopy: 'current',
     }),
     subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn().mockResolvedValue(undefined),
-    updatePartialDetailed: vi.fn().mockResolvedValue({
+    updatePartial: vi.fn().mockResolvedValue({
       date: '2025-12-27',
       savedHere: true,
       state: 'confirmed',
@@ -48,8 +46,8 @@ vi.mock('@/utils/dateCoreUtils', async () => {
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -182,7 +180,7 @@ describe('definitive bed clear serialization', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
       buildReadResult(remotelyVisibleRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed)
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial)
       .mockImplementationOnce(() => clearWrite.promise)
       .mockImplementationOnce(() => newerWrite.promise);
 
@@ -201,7 +199,7 @@ describe('definitive bed clear serialization', () => {
       );
     });
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(1);
+      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1);
     });
 
     remotelyVisibleRecord = newerRecord;
@@ -211,7 +209,7 @@ describe('definitive bed clear serialization', () => {
         'beds.R1.pathology': 'Diagnóstico más reciente',
       });
     });
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(1);
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1);
     expect(result.current.record?.beds.R1.pathology).toBe('Diagnóstico inicial');
 
     clearWrite.resolve({
@@ -225,7 +223,7 @@ describe('definitive bed clear serialization', () => {
       await clearPromise;
     });
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(2);
+      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(2);
     });
 
     newerWrite.resolve({
@@ -280,7 +278,7 @@ describe('definitive bed clear serialization', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
       buildReadResult(remotelyVisibleRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
     const testRuntime = createQueryClientTestWrapper({
@@ -301,7 +299,7 @@ describe('definitive bed clear serialization', () => {
       );
     });
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalled();
+      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
     });
 
     act(() => {
@@ -351,7 +349,7 @@ describe('definitive bed clear serialization', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
       buildReadResult(remotelyVisibleRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed)
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial)
       .mockImplementationOnce(() => clearWrite.promise)
       .mockImplementationOnce(() => newerWrite.promise);
 
@@ -370,7 +368,7 @@ describe('definitive bed clear serialization', () => {
       );
     });
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(1);
+      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1);
     });
 
     let newerPromise!: Promise<void>;
@@ -379,7 +377,7 @@ describe('definitive bed clear serialization', () => {
         'beds.R1.pathology': 'Diagnóstico posterior',
       });
     });
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(1);
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1);
 
     remotelyVisibleRecord = clearedRecord;
     clearWrite.resolve({
@@ -393,7 +391,7 @@ describe('definitive bed clear serialization', () => {
       await clearPromise;
     });
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledTimes(2);
+      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(2);
     });
 
     newerWrite.reject(new Error('Fallo remoto posterior simulado'));

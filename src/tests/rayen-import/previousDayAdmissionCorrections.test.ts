@@ -8,7 +8,6 @@ import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
 } from '@/features/rayen-import/domain/previousDayCorrections';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import {
   historicalRecord,
   motherAndNewbornDiff,
@@ -16,16 +15,16 @@ import {
   resetPreviousDayAdmissionFixtures,
 } from './previousDayAdmissionCorrections.fixtures';
 
-vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', () => ({
-  patchDailyRecordWithCompatibility: vi.fn().mockResolvedValue({
-    savedHere: true,
-    state: 'local',
-    cause: 'stored',
-  }),
-}));
-
 describe('previous clinical-day admission corrections', () => {
-  beforeEach(resetPreviousDayAdmissionFixtures);
+  beforeEach(() => {
+    resetPreviousDayAdmissionFixtures();
+    vi.mocked(repository.updatePartial).mockImplementation(async date => ({
+      date,
+      savedHere: true,
+      state: 'local',
+      cause: 'stored',
+    }));
+  });
 
   afterEach(() => vi.useRealTimers());
 
@@ -163,8 +162,7 @@ describe('previous clinical-day admission corrections', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
 
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledWith(
-      repository,
+    expect(repository.updatePartial).toHaveBeenCalledWith(
       '2026-07-25',
       expect.objectContaining({
         'beds.H4C1.clinicalEpisodeId': '143100',
@@ -208,8 +206,7 @@ describe('previous clinical-day admission corrections', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
 
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledWith(
-      repository,
+    expect(repository.updatePartial).toHaveBeenCalledWith(
       '2026-07-25',
       expect.objectContaining({
         'beds.H4C1.clinicalEpisodeId': '143100',
@@ -257,8 +254,7 @@ describe('previous clinical-day admission corrections', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
 
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledWith(
-      repository,
+    expect(repository.updatePartial).toHaveBeenCalledWith(
       '2026-07-25',
       expect.objectContaining({
         'beds.H4C1.clinicalEpisodeId': '143100',
@@ -291,7 +287,7 @@ describe('previous clinical-day admission corrections', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
 
-    expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+    expect(repository.updatePartial).not.toHaveBeenCalled();
   });
 
   it('validates every affected day before writing any cross-day correction', async () => {
@@ -362,7 +358,7 @@ describe('previous clinical-day admission corrections', () => {
       )
     ).rejects.toThrow('fue firmado después de la revisión');
 
-    expect(patchDailyRecordWithCompatibility).not.toHaveBeenCalled();
+    expect(repository.updatePartial).not.toHaveBeenCalled();
   });
 
   it('does not infer a previous-day crib admission when its time is unknown', async () => {
@@ -425,8 +421,7 @@ describe('previous clinical-day admission corrections', () => {
       { actor: 'Enfermera prueba', syncRunId: 'sync-run' }
     );
 
-    expect(patchDailyRecordWithCompatibility).toHaveBeenCalledWith(
-      repository,
+    expect(repository.updatePartial).toHaveBeenCalledWith(
       '2026-07-25',
       expect.objectContaining({
         'beds.H4C2.clinicalCrib.clinicalEpisodeId': '143101',

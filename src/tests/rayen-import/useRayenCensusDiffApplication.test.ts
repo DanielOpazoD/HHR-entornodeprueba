@@ -21,7 +21,7 @@ type SaveDailyRecordFn = (
   baseRecord: DailyRecord
 ) => Promise<RayenCensusPersistencePayload>;
 
-type CheckpointDailyRecordFn = DailyRecordRepositoryPort['updatePartialDetailed'];
+type CheckpointDailyRecordFn = DailyRecordRepositoryPort['updatePartial'];
 
 const makeConfirmedResult = (confirmedRecord: DailyRecord): DailyRecordWriteResult => ({
   date: confirmedRecord.date,
@@ -101,7 +101,7 @@ describe('useRayenCensusDiffApplication', () => {
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord,
-        checkpointRepository: { updatePartialDetailed: vi.fn<CheckpointDailyRecordFn>() },
+        checkpointRepository: { updatePartial: vi.fn<CheckpointDailyRecordFn>() },
         queryClient,
         loadAuthoritativeRecord: vi.fn().mockResolvedValue(baseRecord),
         loadLocalRecord: vi.fn().mockResolvedValue({
@@ -167,7 +167,7 @@ describe('useRayenCensusDiffApplication', () => {
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord,
-        checkpointRepository: { updatePartialDetailed: checkpointDailyRecord },
+        checkpointRepository: { updatePartial: checkpointDailyRecord },
         queryClient,
         loadAuthoritativeRecord,
         loadLocalRecord: vi.fn().mockResolvedValue({
@@ -238,7 +238,7 @@ describe('useRayenCensusDiffApplication', () => {
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord: vi.fn<SaveDailyRecordFn>(),
-        checkpointRepository: { updatePartialDetailed: checkpointDailyRecord },
+        checkpointRepository: { updatePartial: checkpointDailyRecord },
         queryClient,
         loadAuthoritativeRecord,
         loadLocalRecord: vi.fn().mockResolvedValue({
@@ -324,7 +324,7 @@ describe('useRayenCensusDiffApplication', () => {
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord: vi.fn<SaveDailyRecordFn>(),
-        checkpointRepository: { updatePartialDetailed: checkpointDailyRecord },
+        checkpointRepository: { updatePartial: checkpointDailyRecord },
         queryClient,
         loadAuthoritativeRecord,
         loadLocalRecord: vi.fn().mockResolvedValue({
@@ -373,7 +373,7 @@ describe('useRayenCensusDiffApplication', () => {
         }),
         applyRunToRecord: record => ({ record }),
         saveDailyRecord: vi.fn<SaveDailyRecordFn>(),
-        checkpointRepository: { updatePartialDetailed: checkpointDailyRecord },
+        checkpointRepository: { updatePartial: checkpointDailyRecord },
         queryClient,
         loadAuthoritativeRecord: vi.fn().mockResolvedValue(changedRemote),
         loadLocalRecord: vi.fn().mockResolvedValue({
@@ -435,7 +435,7 @@ describe('useRayenCensusDiffApplication', () => {
         ensureRun: () => run,
         applyRunToRecord: () => ({ record: stamped }),
         saveDailyRecord,
-        checkpointRepository: { updatePartialDetailed: checkpointDailyRecord },
+        checkpointRepository: { updatePartial: checkpointDailyRecord },
         queryClient,
         loadAuthoritativeRecord: vi.fn().mockResolvedValue(baseRecord),
         loadLocalRecord: vi.fn().mockResolvedValue({
@@ -492,7 +492,7 @@ describe('useRayenCensusDiffApplication', () => {
         ensureRun: () => run,
         applyRunToRecord: () => ({ record: stamped }),
         saveDailyRecord,
-        checkpointRepository: { updatePartialDetailed: checkpointDailyRecord },
+        checkpointRepository: { updatePartial: checkpointDailyRecord },
         queryClient,
         loadAuthoritativeRecord: vi.fn().mockResolvedValue(baseRecord),
         loadLocalRecord: vi.fn().mockResolvedValue({

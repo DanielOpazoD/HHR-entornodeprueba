@@ -45,7 +45,7 @@ const hasConfirmedMovement = (record: DailyRecord, entry: DischargeEntry): boole
 /** Finish only reviewed historical removals whose movement is now authoritative on its real day. */
 export const finalizeRayenHistoricalDischarges = async (
   result: ConfirmedRayenCensusApplyResult,
-  repository: Pick<DailyRecordRepositoryPort, 'getAuthoritativeForDate' | 'updatePartialDetailed'>,
+  repository: Pick<DailyRecordRepositoryPort, 'getAuthoritativeForDate' | 'updatePartial'>,
   queryClient: QueryClient,
   clearHistoricalOccupants = false
 ): Promise<ConfirmedRayenCensusApplyResult> => {
@@ -114,7 +114,7 @@ export const finalizeRayenHistoricalDischarges = async (
             bedMode: patient.bedMode,
             location: patient.location,
           };
-          const write = await repository.updatePartialDetailed(fresh.date, patch, {
+          const write = await repository.updatePartial(fresh.date, patch, {
             baseRecord: fresh,
             intentionalBedClear: {
               bedId,
@@ -177,7 +177,7 @@ export const finalizeRayenHistoricalDischarges = async (
         bedMode: currentBed.bedMode,
         location: currentBed.location,
       };
-      const write = await repository.updatePartialDetailed(current.date, patch, {
+      const write = await repository.updatePartial(current.date, patch, {
         baseRecord: current,
         intentionalBedClear: intent,
         requireRemoteAuthorityFirst: true,

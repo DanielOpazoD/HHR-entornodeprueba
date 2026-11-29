@@ -85,7 +85,7 @@ describe('daily record remote freshness gate', () => {
       resolveRemoteRead = resolve;
     });
     vi.mocked(dailyRecord.getForDateWithMeta).mockReturnValue(remoteRead);
-    vi.mocked(dailyRecord.updatePartialDetailed).mockResolvedValue({
+    vi.mocked(dailyRecord.updatePartial).mockResolvedValue({
       date,
       savedHere: true,
       state: 'confirmed',
@@ -130,7 +130,7 @@ describe('daily record remote freshness gate', () => {
     await waitFor(() => {
       expect(dailyRecord.getForDateWithMeta).toHaveBeenCalledWith(date, true);
     });
-    expect(dailyRecord.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(dailyRecord.updatePartial).not.toHaveBeenCalled();
 
     await act(async () => {
       resolveRemoteRead!(
@@ -153,14 +153,14 @@ describe('daily record remote freshness gate', () => {
       await expect(mutationPromise).resolves.toBeDefined();
     });
 
-    expect(dailyRecord.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(dailyRecord.updatePartial).toHaveBeenCalledWith(
       date,
       {
         'beds.R1.status': PatientStatus.GRAVE,
       },
       expect.any(Object)
     );
-    const [, , baseOptions] = vi.mocked(dailyRecord.updatePartialDetailed).mock.calls[0] ?? [];
+    const [, , baseOptions] = vi.mocked(dailyRecord.updatePartial).mock.calls[0] ?? [];
     expect(baseOptions?.baseRecord?.lastUpdated).toBe('2026-05-16T10:30:00.000Z');
     expect(baseOptions?.baseRecord?.beds.R1.pathology).toBe('Diagnostico Firebase vigente');
     expect(baseOptions?.baseRecord?.beds.R1.status).toBe('');
@@ -192,7 +192,7 @@ describe('daily record remote freshness gate', () => {
         repairApplied: false,
       })
     );
-    vi.mocked(dailyRecord.updatePartialDetailed).mockResolvedValue({
+    vi.mocked(dailyRecord.updatePartial).mockResolvedValue({
       date,
       savedHere: true,
       state: 'confirmed',
@@ -221,7 +221,7 @@ describe('daily record remote freshness gate', () => {
       name: 'DailyRecordFreshnessGateError',
       message: 'Estamos verificando los últimos datos. Intente nuevamente en unos segundos.',
     });
-    expect(dailyRecord.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(dailyRecord.updatePartial).not.toHaveBeenCalled();
   });
 
   it('cancels the stale same-field attempt but allows a new edit after the refreshed record is visible', async () => {
@@ -258,7 +258,7 @@ describe('daily record remote freshness gate', () => {
         repairApplied: false,
       })
     );
-    vi.mocked(dailyRecord.updatePartialDetailed).mockResolvedValue({
+    vi.mocked(dailyRecord.updatePartial).mockResolvedValue({
       date,
       savedHere: true,
       state: 'confirmed',
@@ -303,19 +303,19 @@ describe('daily record remote freshness gate', () => {
       message: 'El censo se actualizó hace un momento. Intente nuevamente para continuar.',
       presentation: 'silent',
     });
-    expect(dailyRecord.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(dailyRecord.updatePartial).not.toHaveBeenCalled();
 
     await result.current.mutateAsync({
       'beds.R1.pathology': 'Diagnostico usuario despues de ver remoto',
     } as never);
-    expect(dailyRecord.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(dailyRecord.updatePartial).toHaveBeenCalledWith(
       date,
       expect.objectContaining({
         'beds.R1.pathology': 'Diagnostico usuario despues de ver remoto',
       }),
       expect.any(Object)
     );
-    const [, , baseOptions] = vi.mocked(dailyRecord.updatePartialDetailed).mock.calls[0] ?? [];
+    const [, , baseOptions] = vi.mocked(dailyRecord.updatePartial).mock.calls[0] ?? [];
     expect(baseOptions?.baseRecord?.lastUpdated).toBe('2026-05-16T10:30:00.000Z');
     expect(baseOptions?.baseRecord?.beds.R1.pathology).toBe('Diagnostico Firebase vigente');
   });

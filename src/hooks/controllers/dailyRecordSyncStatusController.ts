@@ -6,7 +6,7 @@ export interface DailyRecordMutationFlags {
   isPending: boolean;
   isError: boolean;
   isSuccess: boolean;
-  data?: { result: DailyRecordWriteResult | null };
+  data?: { result: DailyRecordWriteResult };
 }
 
 export const resolveDailyRecordSyncStatus = (

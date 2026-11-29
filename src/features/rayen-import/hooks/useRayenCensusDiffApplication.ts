@@ -68,7 +68,7 @@ interface RayenCensusDiffApplicationInput {
     writeLease: DailyRecordWriteLease,
     baseRecord: DailyRecord
   ) => Promise<RayenCensusPersistencePayload>;
-  checkpointRepository: Pick<DailyRecordRepositoryPort, 'updatePartialDetailed'>;
+  checkpointRepository: Pick<DailyRecordRepositoryPort, 'updatePartial'>;
   queryClient: QueryClient;
   loadAuthoritativeRecord: (date: string) => Promise<DailyRecord>;
   loadLocalRecord: (date: string) => Promise<LocalDailyRecordReadResult>;
@@ -146,7 +146,7 @@ export const useRayenCensusDiffApplication = ({
             const commitMetadataCheckpoint = async (base: DailyRecord) => {
               const checkpointStamped = applyRunToRecord(base, diff).record;
               session.check();
-              return checkpointRepository.updatePartialDetailed(
+              return checkpointRepository.updatePartial(
                 persistenceBase.date,
                 {
                   rayenSync: checkpointStamped.rayenSync,

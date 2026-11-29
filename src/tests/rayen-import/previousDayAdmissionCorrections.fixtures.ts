@@ -73,7 +73,14 @@ export const motherAndNewbornDiff: CensusImportDiff = {
 
 const getForDate = vi.fn(async (day: string) => (day === '2026-07-25' ? historicalRecord : null));
 
+const confirmedWrite = vi.fn<DailyRecordRepositoryPort['updatePartial']>(async date => ({
+  date,
+  savedHere: true,
+  state: 'confirmed',
+  localCopy: 'current',
+}));
 export const repository = {
+  updatePartial: confirmedWrite,
   getForDate,
   getAuthoritativeForDate: getForDate,
   getLocalForDateWithMeta: vi.fn(async () => ({
@@ -88,6 +95,7 @@ export const resetPreviousDayAdmissionFixtures = () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-07-26T12:00:00Z'));
   vi.clearAllMocks();
+  confirmedWrite.mockReset();
   vi.mocked(repository.getForDate).mockImplementation(async day =>
     day === '2026-07-25' ? historicalRecord : null
   );

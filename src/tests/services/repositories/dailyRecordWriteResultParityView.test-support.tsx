@@ -65,12 +65,12 @@ const mountWith = (
   vi.spyOn(freshness, 'ensureFreshDailyRecordSaveMutation').mockResolvedValue(undefined);
   // The shipped repository behind the port, as the app wires it.
   const repository = buildMockDailyRecordRepository();
-  repository.updatePartialDetailed = async (date, patch, options) => {
+  repository.updatePartial = async (date, patch, options) => {
     await beforeWrite?.();
     if (respond) return respond();
     return writeService.updatePartialDetailed(date, patch, authoredOptions(options ?? {}));
   };
-  repository.saveDetailed = async (record, version, options) => {
+  repository.save = async (record, version, options) => {
     await beforeWrite?.();
     return writeService.saveDetailed(record, version, authoredOptions(options ?? {}));
   };

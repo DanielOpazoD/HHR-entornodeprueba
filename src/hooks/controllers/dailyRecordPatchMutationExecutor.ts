@@ -20,7 +20,6 @@ import {
   isIntentionalBedClearAlreadyApplied,
   rebaseIntentionalBedClear,
 } from '@/hooks/controllers/intentionalBedClearController';
-import { patchDailyRecordWithCompatibility } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import {
   getDailyRecordPatchBaseRecord,
   rememberDailyRecordPatchBaseRecord,
@@ -141,7 +140,7 @@ export const executeDailyRecordPatchWrite = async ({
       : {}),
   });
   const write = (record: DailyRecord | undefined) =>
-    patchDailyRecordWithCompatibility(dailyRecord, date, writePatch, buildOptions(record));
+    dailyRecord.updatePartial(date, writePatch, buildOptions(record));
   const adoptAlreadyAppliedClear = async (record: DailyRecord) => {
     const intent = options?.intentionalBedClear;
     const appliedPatch = buildAppliedBedClearPatch(intent, record, partial);

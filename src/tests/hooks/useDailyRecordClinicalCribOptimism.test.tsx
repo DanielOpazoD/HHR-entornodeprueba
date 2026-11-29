@@ -16,10 +16,8 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     getAuthoritativeForDate: vi.fn(),
     adoptAuthoritativeRecord: vi.fn(async record => record),
     save: vi.fn(),
-    saveDetailed: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
     updatePartial: vi.fn(),
-    updatePartialDetailed: vi.fn(),
     initializeDay: vi.fn(),
     deleteDay: vi.fn(),
     getPreviousDay: vi.fn(),
@@ -38,8 +36,8 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
   defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartialDetailed,
-    save: mockDailyRecordRepositoryPort.saveDetailed,
+    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
+    save: mockDailyRecordRepositoryPort.save,
     delete: mockDailyRecordRepositoryPort.deleteDay,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
@@ -146,7 +144,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
 
@@ -175,7 +173,7 @@ describe('remote-confirmed clinical crib optimism', () => {
       mockDate,
       true
     );
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       { 'beds.R1.clinicalCrib': newCrib },
       expect.objectContaining({
@@ -223,7 +221,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
     vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).mockResolvedValue(
@@ -247,7 +245,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     await waitFor(() => {
       expect(result.current.record?.beds.R1.clinicalCrib?.clinicalEpisodeId).toBe('ep-new-crib');
     });
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       { 'beds.R1.clinicalCrib': newCrib },
       expect.objectContaining({
@@ -330,7 +328,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     await waitFor(() =>
       expect(result.current.record?.beds.R1.clinicalCrib?.clinicalEpisodeId).toBe('concurrent-crib')
     );
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
   });
 
   it('refreshes the parent-derived crib name after a safe authoritative rebase', async () => {
@@ -373,7 +371,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).mockResolvedValue(
       authoritativeRecord
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockResolvedValue({
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockResolvedValue({
       date: mockDate,
       savedHere: true,
       state: 'confirmed',
@@ -393,7 +391,7 @@ describe('remote-confirmed clinical crib optimism', () => {
       );
     });
 
-    expect(defaultDailyRecordRepositoryPort.updatePartialDetailed).toHaveBeenCalledWith(
+    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       {
         'beds.R1.clinicalCrib': expect.objectContaining({
@@ -424,7 +422,7 @@ describe('remote-confirmed clinical crib optimism', () => {
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartialDetailed).mockImplementation(
+    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
       () => write.promise
     );
 

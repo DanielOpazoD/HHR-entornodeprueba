@@ -34,7 +34,7 @@ const yesterday = (overrides: Partial<DailyRecord> = {}): DailyRecord =>
 
 const repositoryFor = (record: DailyRecord | null, accepted = true) => ({
   getAuthoritativeForDate: vi.fn(async () => record),
-  updatePartialDetailed: vi.fn(async () =>
+  updatePartial: vi.fn(async () =>
     accepted
       ? { date: '2026-11-04', savedHere: true, state: 'confirmed', localCopy: 'current' }
       : { date: '2026-11-04', savedHere: false, state: 'not_saved', reason: 'blocked' }
@@ -55,7 +55,7 @@ describe('cleanInvalidEpisodeFromPreviousDay', () => {
 
     expect(await clean(repository)).toEqual({ status: 'cleaned', day: '2026-11-04' });
 
-    const [bedCall, movementCall] = repository.updatePartialDetailed.mock.calls as unknown as [
+    const [bedCall, movementCall] = repository.updatePartial.mock.calls as unknown as [
       string,
       Record<string, unknown>,
       Record<string, unknown>,
@@ -96,7 +96,7 @@ describe('cleanInvalidEpisodeFromPreviousDay', () => {
       })
     ).toEqual({ status: 'not_applicable' });
     expect(early.getAuthoritativeForDate).not.toHaveBeenCalled();
-    expect(early.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(early.updatePartial).not.toHaveBeenCalled();
   });
 
   it('leaves past census days, days without the episode and missing days alone', async () => {
@@ -110,7 +110,7 @@ describe('cleanInvalidEpisodeFromPreviousDay', () => {
     expect(await clean(unrelated)).toEqual({ status: 'not_applicable' });
 
     expect(await clean(repositoryFor(null))).toEqual({ status: 'not_applicable' });
-    expect(unrelated.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(unrelated.updatePartial).not.toHaveBeenCalled();
   });
 
   it('does not touch a signed day or a newborn’s crib', async () => {
@@ -128,8 +128,8 @@ describe('cleanInvalidEpisodeFromPreviousDay', () => {
       day: '2026-11-04',
       reason: 'clinical_crib',
     });
-    expect(signed.updatePartialDetailed).not.toHaveBeenCalled();
-    expect(crib.updatePartialDetailed).not.toHaveBeenCalled();
+    expect(signed.updatePartial).not.toHaveBeenCalled();
+    expect(crib.updatePartial).not.toHaveBeenCalled();
   });
 
   it('reports a write the server did not accept', async () => {
