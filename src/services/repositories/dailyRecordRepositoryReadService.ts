@@ -284,14 +284,15 @@ export const getAvailableDates = async (): Promise<string[]> => {
 
 export const getMonthRecords = async (
   year: number,
-  monthZeroBased: number
+  monthZeroBased: number,
+  throughDate?: string
 ): Promise<DailyRecord[]> => {
   if (!isFirestoreEnabled()) {
     return [];
   }
 
   const { getMonthRecordsFromFirestore } = await loadFirestoreRecordQueries();
-  return getMonthRecordsFromFirestore(year, monthZeroBased);
+  return getMonthRecordsFromFirestore(year, monthZeroBased, throughDate);
 };
 
 export const getPreviousDay = async (date: string): Promise<DailyRecord | null> => {

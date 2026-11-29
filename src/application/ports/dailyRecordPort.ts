@@ -130,7 +130,11 @@ const adoptAuthoritativeDailyRecord = (
 export interface DailyRecordReadPort {
   getPreviousDay: (date: string) => Promise<DailyRecord | null>;
   getAvailableDates: () => Promise<string[]>;
-  getMonthRecords: (year: number, monthZeroBased: number) => Promise<DailyRecord[]>;
+  getMonthRecords: (
+    year: number,
+    monthZeroBased: number,
+    throughDate?: string
+  ) => Promise<DailyRecord[]>;
   getForDate: (date: string) => Promise<DailyRecord | null>;
   getForDateWithMeta: (date: string, syncFromRemote?: boolean) => Promise<DailyRecordReadResult>;
   /** Exact remote census used as the base for an optimistic structural CAS. */
@@ -181,8 +185,7 @@ export interface DailyRecordRepositoryPort extends DailyRecordReadPort, DailyRec
 export const defaultDailyRecordReadPort: DailyRecordReadPort = {
   getPreviousDay: date => withReadService(service => service.getPreviousDay(date)),
   getAvailableDates: () => withReadService(service => service.getAvailableDates()),
-  getMonthRecords: (year, monthZeroBased) =>
-    withReadService(service => service.getMonthRecords(year, monthZeroBased)),
+  getMonthRecords: (...args) => withReadService(service => service.getMonthRecords(...args)),
   getForDate: date => withReadService(service => service.getForDate(date)),
   getForDateWithMeta: (date, syncFromRemote = true) =>
     withReadService(service => service.getForDateWithMeta(date, syncFromRemote)),

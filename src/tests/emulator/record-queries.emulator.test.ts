@@ -152,6 +152,15 @@ describeEmulator('record queries against the real server', () => {
     ).toEqual([]);
   });
 
+  it('fetches only the first seven records of a 31-day month for the census email', async () => {
+    const dates = Array.from({ length: 31 }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`);
+    await seedDates(dates);
+    const month = await getMonthRecordsFromFirestore(2026, 2);
+    const throughSeventh = await getMonthRecordsFromFirestore(2026, 2, '2026-03-07');
+    expect(month.map(record => record.date)).toEqual(dates);
+    expect(throughSeventh).toEqual(month.slice(0, 7));
+  });
+
   it('paginates tied dates without losing documents and excludes missing date fields', async () => {
     const ids = Array.from({ length: 21 }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`);
     await seed(ids.map(id => [id, { ...record('2026-03-01'), lastUpdated: `${id}T12:00:00Z` }]));

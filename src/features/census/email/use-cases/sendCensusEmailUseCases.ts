@@ -109,11 +109,12 @@ export const executeSendCensusEmail = async (
       day: input.selectedDay,
     });
 
-    // Read the month first and initialize only the days it lacks: initializeDay on an existing day
-    // is one more full-day read, and a failed month read now stops before any day is created.
+    // Confirm the dates in the attachment before initializing any that are absent.
+    const throughDate = integrityDates.at(-1);
     const firstMonthRead = await dailyRecordReadPort.getMonthRecords(
       input.selectedYear,
-      input.selectedMonth
+      input.selectedMonth,
+      throughDate
     );
     const presentDates = new Set(firstMonthRead.map(record => record.date));
     let missingAny = false;
@@ -145,7 +146,11 @@ export const executeSendCensusEmail = async (
       nurseSignature: input.nurseSignature,
     });
     const monthRecords = missingAny
-      ? await dailyRecordReadPort.getMonthRecords(input.selectedYear, input.selectedMonth)
+      ? await dailyRecordReadPort.getMonthRecords(
+          input.selectedYear,
+          input.selectedMonth,
+          throughDate
+        )
       : firstMonthRead;
     const filteredRecords = resolveMonthRecordsForDelivery({
       monthRecords,

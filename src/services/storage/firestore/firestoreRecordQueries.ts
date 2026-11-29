@@ -269,11 +269,13 @@ export class CensusMonthUnavailableError extends Error {
  */
 export const getMonthRecordsFromFirestore = async (
   year: number,
-  month: number
+  month: number,
+  throughDate?: string
 ): Promise<DailyRecord[]> => {
   const { startDate, endDate } = buildFirestoreMonthDateRange(year, month);
   try {
-    return await getRecordsRangeFromFirestore(startDate, endDate, { requireServer: true });
+    const limit = throughDate && throughDate < endDate ? throughDate : endDate;
+    return await getRecordsRangeFromFirestore(startDate, limit, { requireServer: true });
   } catch (error) {
     throw new CensusMonthUnavailableError(year, month, error);
   }
