@@ -233,20 +233,31 @@ describe('sendCensusEmailUseCases', () => {
     });
     const month = ['01', '02', '03', '04', '05', '06'].map(d => day(`2026-03-${d}`));
 
-    it('reads the month once and initializes nothing when every day exists', async () => {
+    it('reads seven records from a 31-day month to send the same seven days', async () => {
+      const fullMonth = Array.from({ length: 31 }, (_, index) =>
+        day('2026-03-' + String(index + 1).padStart(2, '0'))
+      );
+      const through = '2026-03-07';
       const initializeDay = vi.fn();
-      const getMonthRecords = vi.fn().mockResolvedValue(month);
+      const getMonthRecords = vi.fn(async (_year: number, _month: number, cutoff?: string) =>
+        cutoff ? fullMonth.filter(record => record.date <= cutoff) : fullMonth
+      );
       const port = delivery();
 
-      const result = await executeSendCensusEmail(input, {
-        dailyRecordReadPort: { initializeDay, getMonthRecords },
-        censusEmailDeliveryPort: port as never,
-      });
+      const result = await executeSendCensusEmail(
+        { ...input, selectedDay: 7, currentDateString: through, record: day(through) },
+        {
+          dailyRecordReadPort: { initializeDay, getMonthRecords },
+          censusEmailDeliveryPort: port as never,
+        }
+      );
 
       expect(result.status).toBe('success');
       expect(initializeDay).not.toHaveBeenCalled();
-      expect(getMonthRecords).toHaveBeenCalledOnce();
-      expect(port.sendEmailWithResult).toHaveBeenCalledOnce();
+      expect(getMonthRecords).toHaveBeenCalledExactlyOnceWith(2026, 2, through);
+      expect(port.sendEmailWithResult).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ records: fullMonth.slice(0, 7) })
+      );
     });
 
     it('initializes only the missing days, in order, then sends the re-read month', async () => {
@@ -264,7 +275,10 @@ describe('sendCensusEmailUseCases', () => {
         ['2026-03-03', '2026-03-02', { requireConfirmedAbsence: true }],
         ['2026-03-04', '2026-03-03', { requireConfirmedAbsence: true }],
       ]);
-      expect(getMonthRecords).toHaveBeenCalledTimes(2);
+      expect(getMonthRecords.mock.calls).toEqual([
+        [2026, 2, '2026-03-06'],
+        [2026, 2, '2026-03-06'],
+      ]);
       const sent = port.sendEmailWithResult.mock.calls[0]?.[0] as { records: DailyRecord[] };
       expect(sent.records.map(r => r.date)).toContain('2026-03-04');
     });
