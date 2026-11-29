@@ -531,9 +531,6 @@ jobs:
       - name: Prove critical risk packs are included in the unit inventory
         run: npm run check:ci-risk-pack-membership
 
-      - name: Enforce test runtime governance contract
-        run: npm run check:test-runtime-governance
-
       - name: Generate test runtime governance evidence
         run: npm run report:test-runtime-governance
 

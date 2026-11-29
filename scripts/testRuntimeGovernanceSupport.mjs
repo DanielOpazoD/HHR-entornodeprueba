@@ -343,8 +343,14 @@ export const collectTestRuntimeGovernanceIssues = root => {
   if (!declaresName(ciWorkflow, 'test-runtime-governance')) {
     issues.push('CI must upload test-runtime-governance artifact.');
   }
-  if (!runsScript(ciCommands, 'check:test-runtime-governance')) {
-    issues.push('CI must enforce check:test-runtime-governance.');
+  const qualityJob = jobText(ciCommands, 'quality-static-groups');
+  const qualityChecks = readJson(root, 'scripts/config/guardrail-governance.json').qualityAggregate
+    .checks;
+  if (
+    !runsScript(qualityJob ?? '', 'check:quality') ||
+    !qualityChecks.some(check => check.id === 'check:test-runtime-governance')
+  ) {
+    issues.push('CI must enforce check:test-runtime-governance through check:quality.');
   }
   if (!runsScript(ciCommands, 'report:ci-runtime-observed-profile')) {
     issues.push('CI must generate observed CI runtime telemetry evidence in unit-risk.');
