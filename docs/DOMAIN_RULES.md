@@ -278,6 +278,14 @@ diaria, el reenvío y el archivo mensual. Esto no habilita `setAdminCudyrResult`
 solo de administrador, ni otros campos clínicos ni otros roles, y conserva la ventana de 48 horas
 (SAVE-04) para el resto del día.
 
+Una fila antigua sin episodio acreditado se une en el informe a un único episodio acreditado
+del archivo del mismo día si coinciden el documento de la persona con su tipo, el nombre completo,
+la cama o cuna y el ingreso con fecha y hora. La conciliación del informe no escribe el episodio en el censo. Si el censo registra
+una corrección manual de documento, el informe mensual con el documento anterior de ese episodio
+puede corroborar una aplicación de Eloísa de la misma categoría y día de aplicación. La excepción
+manual se guarda con el episodio del censo de ese día o con el identificador del egreso sin episodio
+que ya consta allí.
+
 ## Guardado y condición oficial
 
 | ID      | Comportamiento esperado                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Por qué                                                                  |

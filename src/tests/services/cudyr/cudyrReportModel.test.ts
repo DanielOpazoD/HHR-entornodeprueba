@@ -132,6 +132,33 @@ describe('CUDYR canonical report', () => {
     expect(data.rows).toHaveLength(4);
     expect(new Set(data.rows.map(row => row.key)).size).toBe(4);
   });
+  it.each(['other admission', 'other document type', 'two episodes'] as const)(
+    'leaves an unproven legacy bed apart with %s',
+    kind => {
+      const patient = reportPatient({ clinicalEpisodeId: undefined, rut: '12.345.678-5' });
+      const observation = reportObservation({ captureCensusDate: '2026-10-02' });
+      const context = observation.captureContexts[0];
+      context.rut = patient.rut;
+      context.documentType = kind === 'other document type' ? 'Pasaporte' : 'RUT';
+      if (kind === 'other admission') context.admissionTime = '10:01';
+      const other = reportObservation({
+        id: 'other-observation',
+        captureCensusDate: '2026-10-02',
+        evaluation: { ...observation.evaluation, clinicalEpisodeId: 'other-episode' },
+        captureContexts: [{ ...context, clinicalEpisodeId: 'other-episode' }],
+      });
+      const result = buildCudyrReport(
+        reportInput({
+          records: [reportRecord('2026-10-02', { R1: patient })],
+          observations: kind === 'two episodes' ? [observation, other] : [observation],
+        })
+      );
+      expect(result.rows.find(row => row.key.endsWith(':legacy:R1'))).toMatchObject({
+        clinicalEpisodeId: '',
+        episodeInDailyCensus: false,
+      });
+    }
+  );
   it('retains unidentified archive versions without manufacturing patient-day rows', () => {
     const observation = reportObservation();
     observation.evaluation.clinicalEpisodeId = '';

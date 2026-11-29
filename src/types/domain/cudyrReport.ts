@@ -82,13 +82,15 @@ export interface CudyrReportRow {
     checkedAt: string;
     sourceRow?: number;
     linkMethod?: 'episode_timeline';
-    identityMatch?: 'census_name_normalization';
+    identityMatch?: 'census_name_normalization' | 'episode_document_correction';
     sourcePatientName?: string;
     state: 'found' | 'absent' | 'conflict';
   };
   key: string;
   date: string;
   clinicalEpisodeId: string;
+  /** Whether the unchanged server census contains the episode and can authorize a daily exception. */
+  episodeInDailyCensus?: boolean;
   authorityDate: string;
   patientName: string;
   firstName: string;
@@ -96,6 +98,7 @@ export interface CudyrReportRow {
   secondLastName: string;
   rut: string;
   documentType: string;
+  documentManualOverride?: boolean;
   diagnosis: string;
   diagnosisCode: string;
   identitySource: string;

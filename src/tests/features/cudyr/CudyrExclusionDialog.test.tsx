@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CudyrExclusionDialog } from '@/features/cudyr/components/CudyrExclusionDialog';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
@@ -107,26 +108,44 @@ describe('daily exception dialog', () => {
     expect(await screen.findByText(/No se confirmó el guardado remoto/)).toBeTruthy();
   });
 
-  it('keeps an episode row unchanged: all reasons, sent by episode only', async () => {
+  it('accepts a reason and typed note and saves to the confirmed episode and day', async () => {
     open(row('Paciente Sintético'));
+    const user = userEvent.setup();
     expect(reasonOptions()).toEqual([
       'cma',
       'healthy_crib',
       'not_hospitalized',
       'under_eight_hours',
     ]);
-    fill('cma');
+    await user.selectOptions(screen.getByLabelText('Motivo de exclusión'), 'cma');
+    await user.type(screen.getByLabelText('Observación breve'), 'Documentado en origen.');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Guardar excepción' }));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
     const request = api.save.mock.calls[0][0];
-    expect(request).toMatchObject({ clinicalEpisodeId: 'synthetic-episode', reason: 'cma' });
+    expect(request).toMatchObject({
+      date: DAY,
+      clinicalEpisodeId: 'synthetic-episode',
+      reason: 'cma',
+      note: 'Documentado en origen.',
+    });
     expect(request).not.toHaveProperty('dischargeId');
   });
 
-  it('still blocks a bed row without episode', () => {
-    open(row('Cama sin episodio'));
-    expect(screen.getByRole('alert').textContent).toMatch(/Falta un episodio confirmado/);
+  it.each([
+    ['a bed without episode', () => row('Cama sin episodio')],
+    [
+      'an episode only supported by the archive',
+      () => ({ ...row('Paciente Sintético'), episodeInDailyCensus: false }),
+    ],
+  ] as const)('shows details without an edit form for %s', (_label, target) => {
+    open(target());
     expect(
-      (screen.getByRole('button', { name: 'Guardar excepción' }) as HTMLButtonElement).disabled
-    ).toBe(true);
+      screen.getByRole('dialog', { name: 'Detalle de elegibilidad CUDYR' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Falta un episodio confirmado/);
+    expect(screen.queryByLabelText('Motivo de exclusión')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Observación breve')).not.toBeInTheDocument();
+    expect(api.save).not.toHaveBeenCalled();
   });
 });

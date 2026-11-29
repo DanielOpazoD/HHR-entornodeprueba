@@ -3,6 +3,11 @@ import type { PatientData } from '@/types/domain/patient';
 import type { CudyrHistoryObservation } from '@/types/domain/cudyrHistory';
 import type { CudyrCaptureReceipt } from '@/types/domain/cudyrCapture';
 import type { CudyrReportMovement } from '@/types/domain/cudyrReport';
+import type { CudyrExclusionTarget } from '@/types/domain/cudyrExclusion';
+import { cudyrFullNameKey } from '@/domain/cudyr/cudyrSourceIdentity';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { documentIdentityKey } from '@/utils/rutUtils';
+import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import {
   cudyrModality,
   cudyrStatisticalGroup,
@@ -32,6 +37,72 @@ export interface CudyrReportFact {
 }
 const episodeKey = (date: string, episode: string | undefined, fallback: string) =>
   `${date}:${episode ? 'episode:' + episode : 'legacy:' + fallback}`;
+
+export const cudyrTypedIdentity = (
+  patient: Pick<ReportPatient, 'rut' | 'documentType' | 'patientName'>
+) => {
+  if (!/\d/.test(patient.rut || '')) return '';
+  const document = documentIdentityKey(
+    patient.rut,
+    patient.documentType === 'Pasaporte' ? 'Pasaporte' : undefined
+  );
+  const name = cudyrFullNameKey(patient.patientName || '');
+  return document && name ? JSON.stringify([document, name]) : '';
+};
+
+const censusSlot = ({ date, placement }: CudyrReportFact) =>
+  (placement.section === 'census' || placement.section === 'crib') && placement.bedId
+    ? JSON.stringify([date, placement.section, placement.bedId])
+    : '';
+
+/** ID-02: join a legacy bed to a same-day archive only with an exact person and admission.
+ * The identifier is derived for the report; the saved census is not modified. */
+export const reconcileCudyrLegacyCensusFacts = (
+  facts: CudyrReportFact[],
+  archived: CudyrReportFact[]
+): CudyrReportFact[] => {
+  if (!facts.some(fact => !resolveAccreditedClinicalEpisodeId(fact.patient) && censusSlot(fact)))
+    return facts;
+  const bySlot = new Map<string, CudyrReportFact[]>();
+  for (const fact of archived) {
+    const slot = censusSlot(fact);
+    if (!slot || !fact.contextIsDaily || !resolveAccreditedClinicalEpisodeId(fact.patient))
+      continue;
+    const contexts = bySlot.get(slot) || [];
+    contexts.push(fact);
+    bySlot.set(slot, contexts);
+  }
+  return facts.map(fact => {
+    const patient = fact.patient;
+    if (resolveAccreditedClinicalEpisodeId(patient)) return fact;
+    const contexts = bySlot.get(censusSlot(fact));
+    const identity = cudyrTypedIdentity(patient);
+    if (
+      !contexts ||
+      !identity ||
+      !isCalendarDate(patient.admissionDate || '') ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(patient.admissionTime || '')
+    )
+      return fact;
+    const episodes = new Set(
+      contexts
+        .filter(
+          ({ patient: archivedPatient }) =>
+            cudyrTypedIdentity(archivedPatient) === identity &&
+            archivedPatient.admissionDate === patient.admissionDate &&
+            archivedPatient.admissionTime === patient.admissionTime
+        )
+        .map(({ patient: archivedPatient }) => archivedPatient.clinicalEpisodeId)
+    );
+    const [episode] = episodes;
+    if (!episode || episodes.size !== 1) return fact;
+    return {
+      ...fact,
+      key: episodeKey(fact.date, episode, ''),
+      patient: { ...patient, clinicalEpisodeId: episode },
+    };
+  });
+};
 /** The stored discharge id behind a row built from one discharge without episode, else ''.
  * Read from the row key itself: never inferred from name or document. */
 export const cudyrEpisodelessDischargeId = (row: {
@@ -41,6 +112,17 @@ export const cudyrEpisodelessDischargeId = (row: {
 }) => {
   const prefix = episodeKey(row.date, undefined, 'discharges:');
   return !row.clinicalEpisodeId && row.key.startsWith(prefix) ? row.key.slice(prefix.length) : '';
+};
+
+export const cudyrDailyExclusionTarget = (
+  row: Parameters<typeof cudyrEpisodelessDischargeId>[0] & {
+    episodeInDailyCensus?: boolean;
+  }
+): CudyrExclusionTarget | null => {
+  if (row.clinicalEpisodeId && row.episodeInDailyCensus !== false)
+    return { clinicalEpisodeId: row.clinicalEpisodeId };
+  const dischargeId = cudyrEpisodelessDischargeId(row);
+  return dischargeId ? { dischargeId } : null;
 };
 const epicrisis = (patient: Pick<ReportPatient, 'dischargeVerification' | 'clinicalEpisodeId'>) => {
   const verification = patient.dischargeVerification;

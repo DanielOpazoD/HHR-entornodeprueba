@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   report: vi.fn(),
   recover: vi.fn(),
   recoveryWindow: vi.fn(),
+  review: vi.fn(),
 }));
 vi.mock('@/features/cudyr/recovery/cudyrMonthlyRecoveryPlan', () => ({
   monthlyRecoveryWindow: (...args: unknown[]) => mocks.recoveryWindow(...args),
@@ -26,9 +27,10 @@ vi.mock('@/context/AuthContext', () => ({
 }));
 vi.mock('@/features/cudyr/hooks/useCudyrReport', () => ({ useCudyrReport: () => mocks.report() }));
 vi.mock('@/features/cudyr/components/CudyrExclusionDialog', () => ({
-  CudyrExclusionDialog: ({ row }: { row: { patientName: string } }) => (
-    <div role="dialog">Revisando {row.patientName}</div>
-  ),
+  CudyrExclusionDialog: ({ row, canEdit }: { row: { patientName: string }; canEdit: boolean }) => {
+    mocks.review({ row, canEdit });
+    return <div role="dialog">Revisando {row.patientName}</div>;
+  },
 }));
 const fixture = () =>
   buildCudyrReport(
@@ -276,6 +278,20 @@ describe('CUDYR daily control', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('RN sintético');
     fireEvent.click(screen.getByRole('button', { name: 'Volver al censo' }));
     expect(mocks.ui.setCurrentModule).toHaveBeenCalledWith('CENSUS');
+  });
+  it('keeps exception editing on a confirmed census episode when another archive row needs review', () => {
+    const data = fixture();
+    data.readIncomplete = false;
+    data.issues = ['Un contexto documental requiere cotejo.'];
+    mocks.report.mockReturnValue({ data, busy: false, error: '', load: mocks.load });
+    render(<CudyrView ui={mocks.ui} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Agregar excepción manual de Paciente Sintético' })
+    );
+    expect(mocks.review).toHaveBeenLastCalledWith({
+      row: expect.objectContaining({ clinicalEpisodeId: 'synthetic-episode' }),
+      canEdit: true,
+    });
   });
   it('blocks downloads on incomplete exclusions and keeps read-only refresh without source writes', () => {
     mocks.report.mockReturnValue({

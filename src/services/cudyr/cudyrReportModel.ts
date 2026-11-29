@@ -21,6 +21,7 @@ import {
 import {
   collectCudyrDailyFacts,
   collectCudyrArchiveFacts,
+  reconcileCudyrLegacyCensusFacts,
   cudyrEpisodelessDischargeId,
   cudyrFactEpicrisis,
   type CudyrReportFact,
@@ -326,6 +327,7 @@ const buildCudyrReportRow = (
     clinicalEpisodeId: episode,
     authorityDate: first.authorityDate,
     ...patientFields(p),
+    ...(p.documentManualOverride === true ? { documentManualOverride: true } : {}),
     identitySource: first.identitySource,
     identitySourceDate: first.identitySourceDate,
     admissionEvidenceConflict: identityConflict,
@@ -370,9 +372,13 @@ const buildCudyrReportRow = (
 };
 
 export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset => {
-  const facts = input.records.flatMap(collectCudyrDailyFacts);
-  const known = new Set(facts.map(fact => fact.key));
+  const dailyFacts = input.records.flatMap(collectCudyrDailyFacts);
+  const censusEpisodes = new Set(
+    dailyFacts.filter(fact => fact.patient.clinicalEpisodeId).map(fact => fact.key)
+  );
   const archived = collectCudyrArchiveFacts(input.observations, input.captures);
+  const facts = reconcileCudyrLegacyCensusFacts(dailyFacts, archived);
+  const known = new Set(facts.map(fact => fact.key));
   facts.push(...archived.filter(fact => !known.has(fact.key)));
   const groups = new Map<string, [CudyrReportFact, ...CudyrReportFact[]]>();
   facts
@@ -400,7 +406,10 @@ export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset =>
   );
   const sources: CudyrRowSources = { input, facts, archived, placementsByEpisode, cutoffs };
   const rows = [...groups.entries()]
-    .map(([key, entries]) => buildCudyrReportRow(sources, key, entries))
+    .map(([key, entries]) => ({
+      ...buildCudyrReportRow(sources, key, entries),
+      episodeInDailyCensus: censusEpisodes.has(key),
+    }))
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) || a.bedId.localeCompare(b.bedId) || a.key.localeCompare(b.key)
