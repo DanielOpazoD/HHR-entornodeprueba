@@ -18,7 +18,10 @@ import { loadCudyrSupplements } from './cudyrSupplementService';
 import { applyCudyrMonthlySources } from './cudyrMonthlyProjection';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { readCudyrExclusions } from './cudyrExclusionService';
-import { getRecordFromFirestoreDetailed } from '@/services/storage/firestore';
+import {
+  getRecordFromFirestoreDetailed,
+  getRecordsRangeFromFirestore,
+} from '@/services/storage/firestore';
 import {
   readCudyrHistory,
   readCudyrCaptures,
@@ -51,6 +54,7 @@ export interface CudyrReportLoaderPorts {
     record: DailyRecordCudyrExportState | null;
     error?: unknown;
   }>;
+  readRecordRange?: (from: string, to: string) => Promise<DailyRecordCudyrExportState[]>;
   readHistory: typeof readCudyrHistory;
   readCaptures: typeof readCudyrCaptures;
   readEpisodeCaptures: typeof readCudyrEpisodeCaptures;
@@ -64,6 +68,8 @@ export interface CudyrReportLoaderPorts {
 }
 export const cudyrReportLoaderPorts: CudyrReportLoaderPorts = {
   readRecord: getRecordFromFirestoreDetailed,
+  readRecordRange: (from, to) =>
+    getRecordsRangeFromFirestore(from, to, { requireServer: true, byDocumentId: true }),
   readHistory: readCudyrHistory,
   readCaptures: readCudyrCaptures,
   readEpisodeCaptures: readCudyrEpisodeCaptures,
@@ -180,9 +186,40 @@ export const loadCudyrReport = async (
       input.issues.push(label + ': lectura incompleta. Vuelva a cargar el período.');
     }
   };
+  const addCoverage = (
+    date: string,
+    record: DailyRecordCudyrExportState | null,
+    failed = false
+  ) => {
+    if (record) records.push(record);
+    input.coverage.push({
+      date,
+      state: failed ? 'error' : record ? 'disponible' : 'sin_censo',
+      lastSyncedAt: record?.rayenSync?.at || '',
+      runId: record?.rayenSync?.runId || '',
+      recordVersion: record
+        ? `present:${record.lastUpdated || ''}:${record.rayenSync?.at || ''}:${record.cudyrUpdatedAt || ''}`
+        : 'missing',
+    });
+  };
   await Promise.all([
     (async () => {
-      // Bounded concurrency for daily server reads. Failed days are distinct from absent censuses.
+      check();
+      let range: DailyRecordCudyrExportState[] | undefined;
+      if (dates.length > 1 && ports.readRecordRange) {
+        try {
+          range = await ports.readRecordRange(from, to);
+        } catch {
+          // Individual reads still distinguish a failed day from a confirmed absence.
+          check();
+        }
+      }
+      if (range) {
+        check();
+        const byDate = new Map(range.map(record => [record.date, record]));
+        for (const date of dates) addCoverage(date, byDate.get(date) ?? null);
+        return;
+      }
       for (let index = 0; index < dates.length; index += 3) {
         check();
         const results = await Promise.all(
@@ -193,17 +230,7 @@ export const loadCudyrReport = async (
         );
         check();
         for (const { date, result } of results) {
-          if (result.record) records.push(result.record);
-          input.coverage.push({
-            date,
-            state:
-              result.status === 'failed' ? 'error' : result.record ? 'disponible' : 'sin_censo',
-            lastSyncedAt: result.record?.rayenSync?.at || '',
-            runId: result.record?.rayenSync?.runId || '',
-            recordVersion: result.record
-              ? `present:${result.record.lastUpdated || ''}:${result.record.rayenSync?.at || ''}:${result.record.cudyrUpdatedAt || ''}`
-              : 'missing',
-          });
+          addCoverage(date, result.record, result.status === 'failed');
         }
       }
     })(),
