@@ -17,6 +17,8 @@ import {
 } from '@/services/storage/firestore';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
+import { documentIdentityKey } from '@/utils/rutUtils';
 
 export interface PatientHistoryLoadOptions {
   documentType?: PatientData['documentType'];
@@ -31,95 +33,76 @@ export interface PatientHistoryLoadOptions {
 
 type HistoryPatient = Pick<
   PatientData,
-  'rut' | 'documentType' | 'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime'
-> & {
-  clinicalCrib?: Pick<
-    NonNullable<PatientData['clinicalCrib']>,
-    'rut' | 'documentType' | 'patientName' | 'admissionDate'
-  >;
-};
+  'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime'
+>;
+type HistoryCrib = Pick<NonNullable<PatientData['clinicalCrib']>, 'patientName' | 'admissionDate'>;
+type MatchesDocument = (rut: string | undefined, type?: PatientData['documentType']) => boolean;
 
-type HistoryMovementDocument = Pick<PatientData, 'documentType'>;
 export interface PatientHistoryRecord {
   date: string;
-  beds: Record<string, HistoryPatient>;
-  discharges: (HistoryMovementDocument &
-    Pick<
-      DischargeData,
-      'rut' | 'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType' | 'deletedAt'
-    >)[];
-  transfers: (HistoryMovementDocument &
-    Pick<
-      TransferData,
-      | 'rut'
-      | 'bedId'
-      | 'bedName'
-      | 'bedType'
-      | 'time'
-      | 'evacuationMethod'
-      | 'receivingCenter'
-      | 'deletedAt'
-    >)[];
+  beds: { bedId: string; patient: HistoryPatient | null; crib: HistoryCrib | null }[];
+  discharges: Pick<
+    DischargeData,
+    'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType'
+  >[];
+  transfers: Pick<
+    TransferData,
+    'bedId' | 'bedName' | 'bedType' | 'time' | 'evacuationMethod' | 'receivingCenter'
+  >[];
 }
 
-/** History never retains full clinical snapshots or mutates the editable census cache. */
-export const projectPatientHistoryRecord = (
-  record: DailyRecordPatientHistoryState
-): PatientHistoryRecord => ({
-  date: record.date,
-  beds: Object.fromEntries(
-    Object.entries(record.beds).map(([key, patient]) => [
-      key,
-      {
-        rut: patient.rut,
-        documentType: patient.documentType,
-        patientName: patient.patientName,
-        admissionDate: patient.admissionDate,
-        admissionOrigin: patient.admissionOrigin,
-        admissionTime: patient.admissionTime,
-        ...(patient.clinicalCrib
-          ? {
-              clinicalCrib: {
-                rut: patient.clinicalCrib.rut,
-                documentType: patient.clinicalCrib.documentType,
-                patientName: patient.clinicalCrib.patientName,
-                admissionDate: patient.clinicalCrib.admissionDate,
-              },
-            }
-          : {}),
-      },
-    ])
-  ),
-  discharges: (record.discharges ?? []).map(movement => {
-    const { rut, bedId, bedName, bedType, time, status, dischargeType, deletedAt } = movement;
-    return {
-      rut,
-      documentType: resolveMovementDocumentType(movement),
-      bedId,
-      bedName,
-      bedType,
-      time,
-      status,
-      dischargeType,
-      deletedAt,
-    };
-  }),
-  transfers: (record.transfers ?? []).map(movement => {
-    const { rut, bedId, bedName, bedType, time, evacuationMethod, receivingCenter, deletedAt } =
-      movement;
-    return {
-      rut,
-      documentType: resolveMovementDocumentType(movement),
-      bedId,
-      bedName,
-      bedType,
-      time,
-      evacuationMethod,
-      receivingCenter,
-      deletedAt,
-    };
-  }),
-});
+const projectPatientHistoryRecord = (
+  record: DailyRecordPatientHistoryState,
+  matchesDocument: MatchesDocument
+): PatientHistoryRecord => {
+  const beds: PatientHistoryRecord['beds'] = [];
+  for (const [bedId, patient] of Object.entries(record.beds)) {
+    const { clinicalCrib } = patient;
+    const matchedPatient = matchesDocument(patient.rut, patient.documentType)
+      ? {
+          patientName: patient.patientName,
+          admissionDate: patient.admissionDate,
+          admissionOrigin: patient.admissionOrigin,
+          admissionTime: patient.admissionTime,
+        }
+      : null;
+    const matchedCrib =
+      clinicalCrib && matchesDocument(clinicalCrib.rut, clinicalCrib.documentType)
+        ? { patientName: clinicalCrib.patientName, admissionDate: clinicalCrib.admissionDate }
+        : null;
+    if (matchedPatient || matchedCrib)
+      beds.push({ bedId, patient: matchedPatient, crib: matchedCrib });
+  }
+
+  const matchesMovement = (movement: DischargeData | TransferData) =>
+    !isMovementDeleted(movement) &&
+    matchesDocument(movement.rut, resolveMovementDocumentType(movement));
+
+  return {
+    date: record.date,
+    beds,
+    discharges: (record.discharges ?? [])
+      .filter(matchesMovement)
+      .map(({ bedId, bedName, bedType, time, status, dischargeType }) => ({
+        bedId,
+        bedName,
+        bedType,
+        time,
+        status,
+        dischargeType,
+      })),
+    transfers: (record.transfers ?? [])
+      .filter(matchesMovement)
+      .map(({ bedId, bedName, bedType, time, evacuationMethod, receivingCenter }) => ({
+        bedId,
+        bedName,
+        bedType,
+        time,
+        evacuationMethod,
+        receivingCenter,
+      })),
+  };
+};
 
 const resolveLatestAdmissionDateHint = (options?: PatientHistoryLoadOptions): string | null => {
   const admissionHint = (options?.hospitalizationHints ?? [])
@@ -166,8 +149,21 @@ const resolveRemoteHistoryRange = (
   };
 };
 
-export const loadPatientHistoryRecords = async (options?: PatientHistoryLoadOptions) => {
+// The history tolerates leading zeros in legacy RUTs. Passport keys carry their own prefix.
+const historyDocumentKey = (rut: string | undefined, type?: PatientData['documentType']) =>
+  documentIdentityKey(rut, type).replace(/^0+/, '');
+
+export const loadPatientHistoryRecords = async (
+  rut: string,
+  options?: PatientHistoryLoadOptions
+) => {
   options?.signal?.throwIfAborted();
+  const key = historyDocumentKey(rut, options?.documentType);
+  const matchesDocument: MatchesDocument = (value, type) =>
+    Boolean(key) && historyDocumentKey(value, type) === key;
+  const project = (record: DailyRecordPatientHistoryState) =>
+    projectPatientHistoryRecord(record, matchesDocument);
+
   const remoteRange = options?.forceFullRemoteHydration
     ? null
     : (options?.dateRange ?? resolveRemoteHistoryRange(options));
@@ -190,13 +186,13 @@ export const loadPatientHistoryRecords = async (options?: PatientHistoryLoadOpti
             await getRecordsRangeFromFirestore(remoteRange.startDate, remoteRange.endDate, {
               requireServer: true,
             })
-          ).map(projectPatientHistoryRecord)
+          ).map(project)
         );
         options?.signal?.throwIfAborted();
         options?.onProgress?.(records.length);
       } else {
         for await (const page of getRecordPagesFromFirestore(options?.signal)) {
-          records.push(...page.map(projectPatientHistoryRecord));
+          records.push(...page.map(project));
           options?.onProgress?.(records.length);
         }
       }
@@ -214,7 +210,7 @@ export const loadPatientHistoryRecords = async (options?: PatientHistoryLoadOpti
     : Object.values(await getAllRecords());
   options?.signal?.throwIfAborted();
   return {
-    records: records.map(projectPatientHistoryRecord),
+    records: records.map(project),
     source: remoteEnabled ? ('local' as const) : ('local-only' as const),
   };
 };

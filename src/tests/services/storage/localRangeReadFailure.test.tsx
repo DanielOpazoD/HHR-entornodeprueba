@@ -42,7 +42,7 @@ describe('failed real local range reads', () => {
     await expect(doStoredDaysHavePatientData([date])).rejects.toThrow('synthetic');
     await expect(fetchRecordsRangeSorted(date, date)).rejects.toThrow('synthetic');
     await expect(
-      loadPatientHistoryRecords({ dateRange: { startDate: date, endDate: date } })
+      loadPatientHistoryRecords('synthetic-1', { dateRange: { startDate: date, endDate: date } })
     ).rejects.toThrow('synthetic');
   });
   it('reports local UPC history unavailable while retaining the current evaluation', async () => {

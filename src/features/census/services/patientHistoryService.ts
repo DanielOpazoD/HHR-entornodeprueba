@@ -12,10 +12,7 @@ import {
 } from './patientHistoryRecordLoader';
 export type { PatientHistoryLoadOptions } from './patientHistoryRecordLoader';
 import { BEDS } from '@/constants/beds';
-import { getActiveMovements } from '@/domain/movements/movementTombstonePolicy';
 import { diffCalendarDays } from '@/utils/clinicalDateUtils';
-import { documentIdentityKey } from '@/utils/rutUtils';
-import type { PatientData } from '@/types/domain/patient';
 
 // ============================================================================
 // Types
@@ -72,20 +69,14 @@ export async function getPatientMovementHistoryDetailed(
   options?: PatientHistoryLoadOptions
 ): Promise<PatientHistoryReadResult> {
   if (!rut || rut.trim().length < 3) throw new Error('Invalid patient identifier');
-  const { records, source } = await loadPatientHistoryRecords(options);
-  return { history: collectPatientMovementHistory(rut, options?.documentType, records), source };
+  const { records, source } = await loadPatientHistoryRecords(rut, options);
+  return { history: collectPatientMovementHistory(rut, records), source };
 }
 
 function collectPatientMovementHistory(
   rut: string,
-  documentType: PatientData['documentType'],
   records: PatientHistoryRecord[]
 ): PatientHistoryResult | null {
-  // Keep the history's legacy leading-zero tolerance for RUTs. Passport keys carry their type.
-  const key = documentIdentityKey(rut, documentType).replace(/^0+/, '');
-  if (!key) return null;
-  const matchesDocument = (patient: Pick<PatientData, 'rut' | 'documentType'>) =>
-    documentIdentityKey(patient.rut, patient.documentType).replace(/^0+/, '') === key;
   const allRecords = Object.fromEntries(records.map(record => [record.date, record]));
 
   // Sort records by date (oldest first for timeline)
@@ -110,8 +101,8 @@ function collectPatientMovementHistory(
     if (!record) continue;
 
     // 1. Check active beds
-    for (const [bedId, patient] of Object.entries(record.beds)) {
-      if (matchesDocument(patient)) {
+    for (const { bedId, patient, crib } of record.beds) {
+      if (patient) {
         if (!patientName && patient.patientName) patientName = patient.patientName;
         const patientAdmissionDate = patient.admissionDate || date;
         if (patientAdmissionDate) openEpisodeAdmissionDate ||= patientAdmissionDate;
@@ -148,12 +139,11 @@ function collectPatientMovementHistory(
       }
 
       // Check clinical crib
-      if (patient.clinicalCrib && matchesDocument(patient.clinicalCrib)) {
-        if (!patientName && patient.clinicalCrib.patientName)
-          patientName = patient.clinicalCrib.patientName;
-        const cribAdmissionDate = patient.clinicalCrib.admissionDate || date;
+      if (crib) {
+        if (!patientName && crib.patientName) patientName = crib.patientName;
+        const cribAdmissionDate = crib.admissionDate || date;
         if (cribAdmissionDate) openEpisodeAdmissionDate ||= cribAdmissionDate;
-        observeStayDay(date, patient.clinicalCrib.admissionDate);
+        observeStayDay(date, crib.admissionDate);
 
         const cribBedId = `${bedId}-cuna`;
         const lastMove = movements[movements.length - 1];
@@ -186,38 +176,34 @@ function collectPatientMovementHistory(
     }
 
     // 2. Check discharges/transfers (these end a session)
-    for (const discharge of getActiveMovements(record.discharges)) {
-      if (matchesDocument(discharge)) {
-        observeStayDay(date);
-        movements.push({
-          date,
-          bedId: discharge.bedId,
-          bedName: discharge.bedName,
-          bedType: discharge.bedType,
-          type: 'discharge',
-          details: discharge.status === 'Fallecido' ? 'Fallecimiento' : discharge.dischargeType,
-          time: discharge.time,
-        });
-        isEpisodeOpen = false;
-        openEpisodeAdmissionDate = '';
-      }
+    for (const discharge of record.discharges) {
+      observeStayDay(date);
+      movements.push({
+        date,
+        bedId: discharge.bedId,
+        bedName: discharge.bedName,
+        bedType: discharge.bedType,
+        type: 'discharge',
+        details: discharge.status === 'Fallecido' ? 'Fallecimiento' : discharge.dischargeType,
+        time: discharge.time,
+      });
+      isEpisodeOpen = false;
+      openEpisodeAdmissionDate = '';
     }
 
-    for (const transfer of getActiveMovements(record.transfers)) {
-      if (matchesDocument(transfer)) {
-        observeStayDay(date);
-        movements.push({
-          date,
-          bedId: transfer.bedId,
-          bedName: transfer.bedName,
-          bedType: transfer.bedType,
-          type: 'transfer',
-          details: `${transfer.evacuationMethod} → ${transfer.receivingCenter}`,
-          time: transfer.time,
-        });
-        isEpisodeOpen = false;
-        openEpisodeAdmissionDate = '';
-      }
+    for (const transfer of record.transfers) {
+      observeStayDay(date);
+      movements.push({
+        date,
+        bedId: transfer.bedId,
+        bedName: transfer.bedName,
+        bedType: transfer.bedType,
+        type: 'transfer',
+        details: `${transfer.evacuationMethod} → ${transfer.receivingCenter}`,
+        time: transfer.time,
+      });
+      isEpisodeOpen = false;
+      openEpisodeAdmissionDate = '';
     }
   }
 
