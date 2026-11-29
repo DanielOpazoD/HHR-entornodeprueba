@@ -251,12 +251,14 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
           payload('Pediatría', 'second-decision', 3, 'first-decision'),
           auth
         );
+        const confirmed = (await db.doc(recordPath).get()).data();
         await expect(
           api.patchDailyRecordWithClinicalAuthority.run(
             payload('Traumatología', 'first-decision', 4, 'second-decision'),
             auth
           )
         ).rejects.toThrow(/already used/i);
+        expect((await db.doc(recordPath).get()).data()).toEqual(confirmed);
         const audits = await db.doc(recordPath).collection('specialtyDecisions').get();
         expect(audits.size).toBe(2);
         expect(audits.docs.find(doc => doc.id === 'first-decision')?.data().value).toBe('Cirugía');

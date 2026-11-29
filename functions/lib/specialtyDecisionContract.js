@@ -17,6 +17,7 @@ const SPECIALTIES = new Set([
 const TARGETS = ['bed', 'clinicalCrib'];
 const text = value => (typeof value === 'string' ? value.trim() : '');
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isValidSpecialtyDecisionId = value => /^[A-Za-z0-9_-]{1,120}$/.test(text(value));
 
 class SpecialtyDecisionError extends Error {
   constructor(code, message, reason) {
@@ -186,7 +187,7 @@ const protectSpecialtyDecisions = ({
         !patch ||
         !Object.prototype.hasOwnProperty.call(patch, scalarPath) ||
         patch[scalarPath] !== intent.value ||
-        !/^[A-Za-z0-9_-]{1,120}$/.test(text(mutationId)) ||
+        !isValidSpecialtyDecisionId(mutationId) ||
         !text(actorUid)
       ) {
         throw new SpecialtyDecisionError(
@@ -419,5 +420,6 @@ module.exports = {
   parseSpecialtyIntent,
   protectSpecialtyDecisions,
   getPatient,
+  isValidSpecialtyDecisionId,
   validExistingMeta,
 };

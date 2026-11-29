@@ -11,7 +11,11 @@ const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
 const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
 const { sanitizeLogValue } = require('./logging/redaction');
 const { collectClinicalEpisodeCoverage } = require('./dailyRecordClinicalAuthorityPolicy');
-const { protectSpecialtyDecisions, getPatient } = require('./specialtyDecisionContract');
+const {
+  protectSpecialtyDecisions,
+  getPatient,
+  isValidSpecialtyDecisionId,
+} = require('./specialtyDecisionContract');
 const { applyPendingSpecialtyRules, isCurrentRapaNuiDay } = require('./specialtyRules');
 const {
   assertTrustedSpecialtyAssignments,
@@ -157,6 +161,20 @@ const createPatchHandler =
           assertExpectedVersion({ snapshot, expectedLastUpdated });
         }
         assertExpectedRevision({ snapshot, syncContract });
+        // A manual decision uses its mutation ID. Start its audit lookup alongside the
+        // existing audits and defer its outcome until after the decision has been validated.
+        const manualDecisionAudit =
+          specialtyIntent?.kind === 'manual' &&
+          specialtyEpisodeEnabled() &&
+          isValidSpecialtyDecisionId(syncContract?.mutationId)
+            ? Promise.allSettled([
+                assertUnusedSpecialtyDecisionIds({
+                  transaction,
+                  docRef,
+                  decisions: [{ decisionId: syncContract.mutationId }],
+                }),
+              ])
+            : null;
         await assertTrustedSpecialtyAssignments({
           transaction,
           hospitalRef,
@@ -295,11 +313,13 @@ const createPatchHandler =
                 ],
               })
             : [];
-        await assertUnusedSpecialtyDecisionIds({
-          transaction,
-          docRef,
-          decisions: [...specialtyDecisions, ...automaticSpecialtyDecisions],
-        });
+        const decisions = [...specialtyDecisions, ...automaticSpecialtyDecisions];
+        if (manualDecisionAudit) {
+          const [check] = await manualDecisionAudit;
+          if (check.status === 'rejected') throw check.reason;
+        } else {
+          await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
+        }
         assertNoPatientErasures({
           snapshot,
           record: patchedRecord,
@@ -363,7 +383,7 @@ const createPatchHandler =
           const finalValue = readValueAtPath(patchedRecord, path);
           txnUpdate[path] = finalValue === undefined ? null : finalValue;
         });
-        [...specialtyDecisions, ...automaticSpecialtyDecisions].forEach(decision => {
+        decisions.forEach(decision => {
           transaction.set(
             docRef.collection('specialtyDecisions').doc(decision.decisionId),
             decision
