@@ -3,7 +3,7 @@
  * Handles uploading and managing Census Excel files in Firebase Storage
  */
 
-import { ref, uploadBytes, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL, deleteObject, getMetadata } from 'firebase/storage';
 import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import {
@@ -46,16 +46,6 @@ const generateCensusPath = (date: string): string => {
   const formattedDate = `${day}-${month}-${year}`;
   const filename = `${formattedDate} - Censo Diario.xlsx`;
   return `${STORAGE_ROOT}/${year}/${month}/${filename}`;
-};
-
-const generateCensusMonthPath = (date: string): string => {
-  const { year, month } = parseBackupDateParts(date, 'CensusStorage');
-  return `${STORAGE_ROOT}/${year}/${month}`;
-};
-
-const generateCensusFilename = (date: string): string => {
-  const { year, month, day } = parseBackupDateParts(date, 'CensusStorage');
-  return `${day}-${month}-${year} - Censo Diario.xlsx`;
 };
 
 /**
@@ -132,11 +122,8 @@ export const createCensusStorageService = (
       async (): Promise<StorageLookupResult> => {
         try {
           const storage = await resolveBackupStorage(runtime);
-          const monthRef = ref(storage, generateCensusMonthPath(date));
-          const expectedFilename = generateCensusFilename(date);
-          const result = await listAll(monthRef);
-          const exists = result.items.some(item => item.name === expectedFilename);
-          return createStorageLookupResult(exists, exists ? 'available' : 'missing');
+          await getMetadata(ref(storage, generateCensusPath(date)));
+          return createStorageLookupResult(true, 'available');
         } catch (error: unknown) {
           if (isExpectedStorageLookupMiss(error) || isBackupDateValidationError(error)) {
             return createStorageLookupResult(
