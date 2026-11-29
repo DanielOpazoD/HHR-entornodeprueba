@@ -1,83 +1,41 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import {
-  preloadAuthenticatedShellChunk,
-  preloadDefaultPostLoginRoute,
-  preloadAuthenticatedRouteChunk,
-  shouldPreloadAuthenticatedShellForPathname,
-} from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
+import { preloadAuthenticatedRoute } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
 
-describe('authenticatedRoutePreloadController', () => {
-  it('preloads the authenticated shell when requested by startup chrome', async () => {
-    const loadAuthenticatedShell = vi.fn().mockResolvedValue({});
+const createLoaders = () => ({
+  loadShell: vi.fn().mockResolvedValue(undefined),
+  loadCensus: vi.fn().mockResolvedValue(undefined),
+  loadReadPath: vi.fn().mockResolvedValue(undefined),
+});
 
-    await preloadAuthenticatedShellChunk({ loadAuthenticatedShell });
+describe('preloadAuthenticatedRoute', () => {
+  it.each(['/', '/login', '/census', '/censo'])(
+    'starts the shell, census route and repository code together for %s',
+    async pathname => {
+      const loaders = createLoaders();
+      let finishShell!: () => void;
+      loaders.loadShell.mockReturnValue(new Promise<void>(resolve => (finishShell = resolve)));
 
-    expect(loadAuthenticatedShell).toHaveBeenCalledTimes(1);
-  });
+      const ready = preloadAuthenticatedRoute({ pathname, search: '', ...loaders });
 
-  it('preloads the census entrypoint once for root and census refreshes', async () => {
-    const loadCensusComponents = vi.fn().mockResolvedValue({});
-    const loadCensusRegisterContent = vi.fn().mockResolvedValue({});
+      expect(loaders.loadShell).toHaveBeenCalledOnce();
+      expect(loaders.loadCensus).toHaveBeenCalledOnce();
+      expect(loaders.loadReadPath).toHaveBeenCalledOnce();
+      finishShell();
+      await ready;
+    }
+  );
 
-    await preloadAuthenticatedRouteChunk({
-      pathname: '/',
-      loadCensusComponents,
-      loadCensusRegisterContent,
-    });
-    await preloadAuthenticatedRouteChunk({
-      pathname: '/census',
-      loadCensusComponents,
-      loadCensusRegisterContent,
-    });
-    await preloadAuthenticatedRouteChunk({
-      pathname: '/censo',
-      loadCensusComponents,
-      loadCensusRegisterContent,
-    });
+  it.each([
+    ['/nursing-handoff', ''],
+    ['/', '?module=BACKUP_FILES'],
+  ])('prepares the shell for %s%s without preparing census code', async (pathname, search) => {
+    const loaders = createLoaders();
 
-    expect(loadCensusComponents).toHaveBeenCalledTimes(3);
-    expect(loadCensusRegisterContent).not.toHaveBeenCalled();
-  });
+    await preloadAuthenticatedRoute({ pathname, search, ...loaders });
 
-  it('does not preload census for non-census module refreshes', async () => {
-    const loadCensusComponents = vi.fn().mockResolvedValue({});
-    const loadCensusRegisterContent = vi.fn().mockResolvedValue({});
-
-    await preloadAuthenticatedRouteChunk({
-      pathname: '/nursing-handoff',
-      loadCensusComponents,
-      loadCensusRegisterContent,
-    });
-
-    expect(loadCensusComponents).not.toHaveBeenCalled();
-    expect(loadCensusRegisterContent).not.toHaveBeenCalled();
-  });
-
-  it('preloads the authenticated shell for known module deep links without pulling it into login', () => {
-    expect(shouldPreloadAuthenticatedShellForPathname('/censo')).toBe(true);
-    expect(shouldPreloadAuthenticatedShellForPathname('/census')).toBe(true);
-    expect(shouldPreloadAuthenticatedShellForPathname('/nursing-handoff')).toBe(true);
-    expect(shouldPreloadAuthenticatedShellForPathname('/medical-handoff')).toBe(false);
-    expect(shouldPreloadAuthenticatedShellForPathname('/transfer-management')).toBe(false);
-    expect(shouldPreloadAuthenticatedShellForPathname('/')).toBe(false);
-    expect(shouldPreloadAuthenticatedShellForPathname('/login')).toBe(false);
-    expect(shouldPreloadAuthenticatedShellForPathname('/unknown-route')).toBe(false);
-  });
-
-  it('preloads the authenticated shell and default census entrypoint from the login screen', async () => {
-    const loadAuthenticatedShell = vi.fn().mockResolvedValue({});
-    const loadCensusComponents = vi.fn().mockResolvedValue({});
-    const loadCensusRegisterContent = vi.fn().mockResolvedValue({});
-
-    await preloadDefaultPostLoginRoute({
-      loadAuthenticatedShell,
-      loadCensusComponents,
-      loadCensusRegisterContent,
-    });
-
-    expect(loadAuthenticatedShell).toHaveBeenCalledTimes(1);
-    expect(loadCensusComponents).toHaveBeenCalledTimes(1);
-    expect(loadCensusRegisterContent).not.toHaveBeenCalled();
+    expect(loaders.loadShell).toHaveBeenCalledOnce();
+    expect(loaders.loadCensus).not.toHaveBeenCalled();
+    expect(loaders.loadReadPath).not.toHaveBeenCalled();
   });
 });

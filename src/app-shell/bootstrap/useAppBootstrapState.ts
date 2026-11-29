@@ -6,6 +6,9 @@ import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { useStorageMigration } from '@/hooks/useStorageMigration';
 import { hasRecentAuthenticatedSessionHint } from '@/services/auth/authStorageHints';
 import { useAuth, type AuthContextType } from '@/context/AuthContext';
+import { getLogoutRevision } from '@/services/auth/authLogoutState';
+import { resolveCurrentClinicalDay } from '@/utils/clinicalDayUtils';
+import { resolveCensusDateSelection } from '@/components/layout/app-content/appContentCensusDateController';
 
 export type AppBootstrapState =
   | {
@@ -103,6 +106,17 @@ export const useAppBootstrapState = (openingDay: string): AppBootstrapState => {
   useStalenessGuard();
 
   const dateNav = useDateNavigation(openingDay);
+  const logoutRevision = getLogoutRevision();
+  const [seenLogoutRevision, setSeenLogoutRevision] = React.useState(logoutRevision);
+  if (!auth.isAuthenticated && seenLogoutRevision !== logoutRevision) {
+    setSeenLogoutRevision(logoutRevision);
+    const today = resolveCensusDateSelection(resolveCurrentClinicalDay());
+    if (today) {
+      dateNav.setSelectedYear(today.year);
+      dateNav.setSelectedMonth(today.month);
+      dateNav.setSelectedDay(today.day);
+    }
+  }
 
   return React.useMemo<AppBootstrapState>(
     () =>

@@ -1,23 +1,57 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { buildCanonicalE2ERecord } from './fixtures/auth';
+import type { CensusPerfSnapshot } from '../src/shared/runtime/censusPerfModel';
+import { resolveCurrentClinicalDay } from '../src/utils/clinicalDayUtils';
+
+type AuditWindow = Window & { __HHR_CENSUS_PERF__?: CensusPerfSnapshot };
 
 // Observational complement to census-startup.measurement.ts. This uses an actual
 // Firebase Auth session and a server-confirmed Firestore emulator document.
 // Development/Vite timings must not be compared with the production synthetic gate.
 const date = '2026-02-20';
-const email = 'census-performance@synthetic.invalid';
+const uid = `hhrn_${randomUUID()}`;
+const email = `${uid}@accounts.hhr.invalid`;
 const password = randomBytes(18).toString('base64url');
 const patientName = 'SYNTHETIC REMOTE CENSUS';
+const todayPatientName = 'SYNTHETIC CURRENT CENSUS';
 const projectId = 'demo-hhr-e2e';
 const firebaseConfig = {
   apiKey: 'fake',
   authDomain: 'demo-hhr.firebaseapp.com',
   projectId,
   appId: '1:1234567890:web:abcdef123456',
+};
+
+const waitForConfirmedCensus = async (page: Page, expectedName: string) => {
+  const input = page.locator(
+    '[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]'
+  );
+  await expect(input).toHaveValue(expectedName, { timeout: 30_000 });
+  await page.waitForFunction(() => {
+    const audit = (window as AuditWindow).__HHR_CENSUS_PERF__;
+    const events = audit?.visits.at(-1)?.events;
+    return (
+      Number.isFinite(events?.remote_confirmed) && Number.isFinite(events?.table_paint_opportunity)
+    );
+  });
+};
+
+const fillSignIn = async (page: Page) => {
+  await page.getByLabel('Usuario', { exact: true }).fill('111111111');
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  return page.getByRole('button', { name: 'Ingresar', exact: true });
+};
+
+const signOutToLogin = async (page: Page) => {
+  await page.getByTestId('authenticated-user-menu-button').click();
+  await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeEnabled();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId('census-table')).not.toBeAttached();
 };
 
 test('measures authenticated census readiness after a real emulator read', async ({
@@ -41,6 +75,7 @@ test('measures authenticated census readiness after a real emulator read', async
     initializeApp({ projectId }, 'census-remote-performance');
   const auth = getAuth(app);
   const db = getFirestore(app);
+  const today = resolveCurrentClinicalDay();
   const record = buildCanonicalE2ERecord(date);
   const beds = record.beds as Record<string, Record<string, unknown>>;
   beds.R1 = {
@@ -52,29 +87,31 @@ test('measures authenticated census readiness after a real emulator read', async
   };
 
   const user = await auth.createUser({
-    uid: `hhrn_${randomUUID()}`,
+    uid,
     email,
     password,
     emailVerified: true,
   });
   const accessRef = db.collection('hhr_account_access').doc(user.uid);
-  const recordRef = db
-    .collection('hospitals')
-    .doc('hanga_roa')
-    .collection('dailyRecords')
-    .doc(date);
+  const collection = db.collection('hospitals').doc('hanga_roa').collection('dailyRecords');
+  const recordRef = collection.doc(date);
+  const todayRecordRef = collection.doc(today);
+  const todayRecord = buildCanonicalE2ERecord(today, {
+    beds: { ...beds, R1: { ...beds.R1, patientName: todayPatientName } },
+  });
   try {
     // Password sessions require managed authority, not a legacy email-role grant.
     await auth.setCustomUserClaims(user.uid, { hhrAccountVersion: 1 });
     await Promise.all([
       accessRef.set({ status: 'active', role: 'nurse_hospital', version: 1 }),
       recordRef.set(record),
+      todayRecordRef.set(todayRecord),
     ]);
 
-    let roleLookups = 0;
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.pathname.endsWith('/checkUserRole')) {
+      const isSignIn = url.pathname.endsWith('/signInWithRut');
+      if (isSignIn || url.pathname.endsWith('/checkUserRole')) {
         const requestedHeaders = route.request().headers()['access-control-request-headers'];
         if (route.request().method() === 'OPTIONS') {
           return route.fulfill({
@@ -87,11 +124,15 @@ test('measures authenticated census readiness after a real emulator read', async
           });
         }
         if (route.request().method() !== 'POST') {
-          throw new Error('Unexpected role lookup method');
+          throw new Error('Unexpected account callable method');
         }
-        roleLookups += 1;
         return route.fulfill({
-          json: { result: { role: 'nurse_hospital' } },
+          json: {
+            result: {
+              role: 'nurse_hospital',
+              ...(isSignIn ? { credentialEmail: email, uid } : {}),
+            },
+          },
           headers: {
             'access-control-allow-origin': '*',
           },
@@ -105,76 +146,69 @@ test('measures authenticated census readiness after a real emulator read', async
       localStorage.setItem('hhr_perf_audit', '1');
       localStorage.setItem('hhr_firebase_config', JSON.stringify(config));
     }, firebaseConfig);
-    await page.goto('/');
-    await page.evaluate(
-      async ({ address, secret }) => {
-        const modulePath = '/e2e/fixtures/emulatorPasswordSignIn.ts';
-        const { signInWithEmulatorPassword } = await import(/* @vite-ignore */ modulePath);
-        await signInWithEmulatorPassword(address, secret);
-      },
-      { address: email, secret: password }
-    );
-    await expect.poll(() => roleLookups, { timeout: 30_000 }).toBeGreaterThan(0);
-
-    await page.goto(`/censo?date=${date}`);
-    const input = page
-      .locator('[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]')
-      .first();
-    await expect(input).toHaveValue(patientName, { timeout: 30_000 });
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const audit = (
-              window as Window & {
-                __HHR_CENSUS_PERF__?: {
-                  visits: Array<{ events: Record<string, number> }>;
-                };
-              }
-            ).__HHR_CENSUS_PERF__;
-            return (
-              audit?.visits.some(visit => Number.isFinite(visit.events.remote_confirmed)) ?? false
-            );
-          }),
-        { timeout: 30_000 }
-      )
-      .toBe(true);
-
+    await page.goto(`/?date=${date}`);
+    const submit = await fillSignIn(page);
+    await submit.evaluate(button => {
+      button.addEventListener('click', () => performance.mark('rut-submit'), { once: true });
+    });
+    await submit.click();
+    await waitForConfirmedCensus(page, patientName);
     const result = await page.evaluate(() => {
-      const audit = (
-        window as Window & {
-          __HHR_CENSUS_PERF__?: {
-            navigationEvents: Record<string, number>;
-            visits: Array<{ startedAt: number; events: Record<string, number> }>;
-          };
-        }
-      ).__HHR_CENSUS_PERF__;
+      const audit = (window as AuditWindow).__HHR_CENSUS_PERF__;
       const visit = audit?.visits.find(item => Number.isFinite(item.events.remote_confirmed));
-      if (!audit || !visit) throw new Error('No server-confirmed census visit');
+      const submittedAt = performance.getEntriesByName('rut-submit', 'mark')[0]?.startTime;
+      const remoteConfirmedAt = visit?.events.remote_confirmed;
+      const tablePaintAt = visit?.events.table_paint_opportunity;
+      if (
+        !audit ||
+        submittedAt === undefined ||
+        remoteConfirmedAt === undefined ||
+        tablePaintAt === undefined
+      ) {
+        throw new Error('No server-confirmed census in the original sign-in navigation');
+      }
       return {
         fixture: 'firebase-auth-and-firestore-emulator',
         build: 'vite-development',
-        authMeasured: 'managed-password-session-restore',
-        authorization: 'managed-firestore-rules-with-stubbed-role-callable',
+        authMeasured: 'managed-rut-sign-in',
+        authorization: 'managed-firestore-rules-with-stubbed-account-callables',
         remoteMeasured: true,
-        bootstrapToRemoteConfirmedMs:
-          visit.events.remote_confirmed - audit.navigationEvents['bootstrap:start'],
-        bootstrapToTablePaintMs:
-          visit.events.table_paint_opportunity - audit.navigationEvents['bootstrap:start'],
-        visitToRemoteConfirmedMs: visit.events.remote_confirmed - visit.startedAt,
+        submitToAuthorizedMs: audit.navigationEvents['auth:ready'] - submittedAt,
+        submitToRemoteConfirmedMs: remoteConfirmedAt - submittedAt,
+        submitToTablePaintMs: tablePaintAt - submittedAt,
+        authorizedToRemoteConfirmedMs: remoteConfirmedAt - audit.navigationEvents['auth:ready'],
       };
     });
-    expect(Number.isFinite(result.bootstrapToRemoteConfirmedMs)).toBe(true);
-    expect(Number.isFinite(result.bootstrapToTablePaintMs)).toBe(true);
-    expect(Number.isFinite(result.visitToRemoteConfirmedMs)).toBe(true);
-    expect(result.bootstrapToRemoteConfirmedMs).toBeGreaterThanOrEqual(0);
-    expect(result.bootstrapToTablePaintMs).toBeGreaterThanOrEqual(0);
-    expect(result.visitToRemoteConfirmedMs).toBeGreaterThanOrEqual(0);
+    expect(result.submitToRemoteConfirmedMs).toBeGreaterThanOrEqual(result.submitToAuthorizedMs);
+    expect(result.submitToTablePaintMs).toBeGreaterThanOrEqual(result.submitToAuthorizedMs);
+    expect(result.submitToAuthorizedMs).toBeGreaterThanOrEqual(0);
     await testInfo.attach('census-remote-performance.json', {
       body: JSON.stringify(result, null, 2),
       contentType: 'application/json',
     });
+
+    await page.reload();
+    await waitForConfirmedCensus(page, patientName);
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+
+    await signOutToLogin(page);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+
+    // The next session on the same workstation opens the hospital's current day.
+    await (await fillSignIn(page)).click();
+    await waitForConfirmedCensus(page, todayPatientName);
+    await expect(page).toHaveURL(new RegExp(`\\bdate=${today}$`));
+
+    await signOutToLogin(page);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeEnabled();
+    await expect(page.getByTestId('census-table')).not.toBeAttached();
   } finally {
-    await Promise.all([recordRef.delete(), accessRef.delete(), auth.deleteUser(user.uid)]);
+    await Promise.all([
+      recordRef.delete(),
+      todayRecordRef.delete(),
+      accessRef.delete(),
+      auth.deleteUser(user.uid),
+    ]);
   }
 });

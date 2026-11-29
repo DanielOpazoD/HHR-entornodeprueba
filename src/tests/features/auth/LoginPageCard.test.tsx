@@ -229,7 +229,7 @@ describe('LoginPageCard', () => {
       />
     );
 
-    expect(screen.getByText('Conectando con Google...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Conectando con Google...' })).toBeDisabled();
     expect(screen.getAllByText(AUTH_UI_COPY.popupPendingTitle)).toHaveLength(1);
     expect(screen.getByTestId('login-google-pending')).toHaveTextContent(
       AUTH_UI_COPY.popupPendingHint

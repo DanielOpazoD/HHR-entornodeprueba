@@ -33,8 +33,9 @@ describe('useLoginPageController', () => {
     expect(result.current.isDayGradient).toBe(false);
   });
 
-  it('keeps the login mount light and defers the post-login route preload', () => {
+  it('waits for sign-in intent before preloading the post-login route', () => {
     renderHook(() => useLoginPageController(vi.fn(), null, mockPreloadDefaultPostLoginRoute));
+    act(() => vi.runAllTimers());
 
     expect(mockPreloadDefaultPostLoginRoute).not.toHaveBeenCalled();
   });
@@ -94,10 +95,8 @@ describe('useLoginPageController', () => {
     });
 
     expect(mockExecuteGoogleSignIn).toHaveBeenCalledTimes(1);
-    // Preloaded on the successful sign-in and once more by the deferred idle
-    // warm-up scheduled at mount.
-    expect(mockPreloadDefaultPostLoginRoute).toHaveBeenCalledTimes(2);
-    expect(events).toEqual(['sign-in', 'preload', 'preload']);
+    expect(mockPreloadDefaultPostLoginRoute).toHaveBeenCalledOnce();
+    expect(events).toEqual(['sign-in', 'preload']);
     expect(onLoginSuccess).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBeNull();
     expect(result.current.isAnyLoading).toBe(false);

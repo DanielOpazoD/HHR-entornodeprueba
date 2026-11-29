@@ -147,4 +147,16 @@ describe('check-chunk-graph.mjs', () => {
       expect(result.stderr).toContain(chunk);
     }
   );
+
+  it('rejects an authenticated shell imported statically by the public App chunk', () => {
+    const result = runChunkGraph({
+      'entry.js': 'const app=()=>import("./App-1.js");',
+      'App-1.js': 'import"./shared-1.js";',
+      'shared-1.js': 'import"./app-authenticated-shell-1.js";',
+      'app-authenticated-shell-1.js': 'export const shell=true;',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('app-authenticated-shell-1.js');
+  });
 });

@@ -54,41 +54,43 @@ const clinicalDocumentsWorkspaceModules = new Set([
   '/src/features/clinical-documents/contracts/clinicalAttachmentRuntimeContracts.ts',
 ]);
 
-// Rollup also moves into a manual chunk every static dependency no other rule names. The
-// authenticated shell chunk thus took the utilities the entry shares with it, and the login screen
-// downloaded the shell and Firestore before its first paint. What the entry module imports
-// statically is claimed first, so manual chunks only take what startup does not need. The entry
-// module itself stays in the entry chunk: an entry chunk left with only CSS is dropped by Vite.
-const startupModulesByBuild = new WeakMap<Rollup.GetModuleInfo, ReadonlySet<string>>();
+// Reserve the two public startup graphs before Rollup can put shared dependencies in the
+// authenticated shell. The index entry itself stays in its own chunk for Vite's HTML integration.
+const startupModulesByBuild = new WeakMap<
+  Rollup.GetModuleInfo,
+  { bootstrap: ReadonlySet<string>; login: ReadonlySet<string> }
+>();
 
-const collectStartupModules = ({
-  getModuleIds,
-  getModuleInfo,
-}: Rollup.ManualChunkMeta): ReadonlySet<string> => {
-  const known = startupModulesByBuild.get(getModuleInfo);
-  if (known) return known;
-  const importsOf = (id: string) => getModuleInfo(id)?.importedIds ?? [];
-  const entryModules = new Set(
-    [...getModuleIds()].filter(id => getModuleInfo(id)?.isEntry).flatMap(importsOf)
-  );
-  const startup = new Set<string>();
-  const pending = [...entryModules];
-  for (const id of pending) {
+const staticImportsOf = (
+  modules: Iterable<string>,
+  importsOf: (id: string) => readonly string[]
+): Set<string> => {
+  const visited = new Set(modules);
+  for (const id of visited) {
     for (const imported of importsOf(id)) {
-      if (!entryModules.has(imported) && !startup.has(imported)) {
-        startup.add(imported);
-        pending.push(imported);
-      }
+      visited.add(imported);
     }
   }
+  return visited;
+};
+
+const collectStartupModules = ({ getModuleIds, getModuleInfo }: Rollup.ManualChunkMeta) => {
+  const known = startupModulesByBuild.get(getModuleInfo);
+  if (known) return known;
+
+  const importsOf = (id: string) => getModuleInfo(id)?.importedIds ?? [];
+  const modules = [...getModuleIds()];
+  const entries = modules.filter(id => getModuleInfo(id)?.isEntry).flatMap(importsOf);
+  const bootstrap = staticImportsOf(entries.flatMap(importsOf), importsOf);
+  for (const entry of entries) bootstrap.delete(entry);
+  const login = staticImportsOf(
+    modules.filter(id => /[/\\]src[/\\]App\.tsx$/.test(id)),
+    importsOf
+  );
+  const startup = { bootstrap, login };
   startupModulesByBuild.set(getModuleInfo, startup);
   return startup;
 };
-
-const isStartupAppModule = (moduleId: string, graph: Rollup.ManualChunkMeta): boolean =>
-  /\/src\/[^?]+\.tsx?(\?|$)/.test(moduleId) &&
-  !moduleId.includes('/node_modules/') &&
-  collectStartupModules(graph).has(moduleId);
 
 // Dynamic barrel entries whose chunks are online-only. Naming them via chunkFileNames keeps
 // Rollup's natural split intact (avoiding manualChunks dependency capture) while letting Workbox
@@ -127,7 +129,12 @@ export const chunkForModule = (
   graph?: Rollup.ManualChunkMeta
 ): string | undefined => {
   const normalizedId = moduleId.replace(/\\/g, '/');
-  if (graph && isStartupAppModule(moduleId, graph)) return 'app-bootstrap';
+  const inNodeModules = normalizedId.includes('/node_modules/');
+  const startup =
+    graph && !inNodeModules && /\/src\/[^?]+\.tsx?(\?|$)/.test(normalizedId)
+      ? collectStartupModules(graph)
+      : undefined;
+  if (startup?.bootstrap.has(moduleId)) return 'app-bootstrap';
   // Both delayed readers also serve the authenticated census. Give their shared storage code an
   // offline chunk of its own so a role-cache read does not have to load the application shell.
   if (
@@ -155,7 +162,6 @@ export const chunkForModule = (
   ) {
     return 'firestoreDatabaseProvider';
   }
-  const inNodeModules = normalizedId.includes('/node_modules/');
   const has = (fragment: string): boolean => normalizedId.includes(fragment);
 
   // Small runtime loaders and the shared extension bridge channel. Left to Rollup they
@@ -184,6 +190,8 @@ export const chunkForModule = (
 
   // The audit download needs Eloísa and the extension online; it stays out of offline startup.
   if (has('/src/features/audit-documents/')) return 'audit-documents';
+
+  if (startup?.login.has(moduleId)) return 'App';
 
   if (
     has('/src/components/layout/app-content/AppContentOverlays.tsx') ||

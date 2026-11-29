@@ -38,18 +38,18 @@ complementario de abajo usa proyecto demo y endpoints loopback, con contrato sep
 ## Comprobación complementaria con emuladores
 
 `npm run test:e2e:census-remote-performance` levanta Auth y Firestore locales con
-el proyecto `demo-hhr-e2e`. Crea una cuenta y un registro **sintéticos**, inicia
-sesión mediante Firebase Auth y exige que la fila aparezca tras una confirmación
-de servidor (`remote_confirmed`). La consulta de rol se responde con una función
-simulada porque este comando no levanta el emulador de Functions; la sesión Auth y
-la lectura Firestore sí usan sus emuladores. El test elimina usuario y documento
-al terminar. Bloquea peticiones del navegador fuera de loopback salvo la función
-de rol simulada.
+el proyecto `demo-hhr-e2e`. Crea una cuenta y dos registros **sintéticos**, ingresa
+desde el formulario RUT y espera una fila y su confirmación de servidor
+(`remote_confirmed`) en la misma navegación. Luego comprueba la recarga de la
+sesión y el regreso al ingreso, incluyendo volver a entrar en el día clínico de
+Rapa Nui. Las funciones de credenciales y rol se simulan. Firebase Auth y las
+lecturas de Firestore usan sus emuladores. El test elimina la cuenta y los
+registros al terminar y bloquea las peticiones externas del navegador.
 
-Adjunta al reporte `reports/e2e/census-remote-performance.json` de Playwright tres
-duraciones: inicio de bootstrap
-hasta confirmación remota, hasta oportunidad de pintura de la tabla e inicio de
-visita hasta confirmación remota. No guarda nombres, correos ni datos clínicos.
+El reporte `reports/e2e/census-remote-performance.json` de Playwright mide desde
+el envío del formulario hasta la sesión admitida, la confirmación remota y la
+oportunidad de pintura de la tabla. También mide desde la admisión hasta la
+confirmación remota. El reporte de tiempos contiene solo duraciones.
 Es **una muestra de diagnóstico**, en Vite development, sin presupuesto ni
 baseline; no se compara con los 30+30 casos sintéticos de producción. Su función
 es impedir que llamemos «lectura remota» a un fixture en memoria y ofrecer un

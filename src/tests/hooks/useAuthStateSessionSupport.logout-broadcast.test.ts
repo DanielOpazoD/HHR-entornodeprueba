@@ -7,6 +7,7 @@ import {
   setSessionGeneration,
 } from '@/services/session/sessionStorageTransition';
 import { clearSessionDailyRecords } from '@/services/session/sessionSyncQueuePreservation';
+import { defaultAuditPort } from '@/application/ports/auditPort';
 
 vi.mock('@/application/ports/auditPort', () => ({
   defaultAuditPort: { logUserLogout: vi.fn().mockResolvedValue(undefined) },
@@ -31,6 +32,7 @@ describe('createHandleLogout when the cross-tab channel fails', () => {
     localStorage.setItem('hhr_session_owner_v1', ownerKey);
     localStorage.setItem(SESSION_GENERATION_KEY, 'synthetic-generation');
     localStorage.setItem(persistedAuthKey, '{}');
+    sessionStorage.setItem(persistedAuthKey, '{}');
     sessionStorage.setItem('hhr_logged_this_session', 'true');
     setSessionGeneration('synthetic-generation');
     postMessage.mockImplementation(() => {
@@ -67,7 +69,19 @@ describe('createHandleLogout when the cross-tab channel fails', () => {
         setSessionState
       );
 
-      await expect(logout(reason)).resolves.toBeUndefined();
+      let finishAudit!: () => void;
+      vi.mocked(defaultAuditPort.logUserLogout).mockReturnValueOnce(
+        new Promise<void>(resolve => (finishAudit = resolve))
+      );
+      const finished = logout(reason);
+      try {
+        // A refresh at this point cannot restore the outgoing Firebase session.
+        expect(sessionStorage.getItem(persistedAuthKey)).toBeNull();
+        expect(signOut).not.toHaveBeenCalled();
+      } finally {
+        finishAudit();
+        await finished;
+      }
 
       expect(postMessage).toHaveBeenCalledOnce();
       expect(signOut).toHaveBeenCalledOnce();

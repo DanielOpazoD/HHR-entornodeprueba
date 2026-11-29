@@ -9,7 +9,7 @@ export interface LoginPageProps {
     message: string;
     code?: string | null;
   } | null;
-  onPreloadPostLoginRoute?: () => Promise<unknown>;
+  onPreloadPostLoginRoute?: () => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
@@ -40,6 +40,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         isAnyLoading={isAnyLoading || individualBusy}
         onIndividualLoginSuccess={onLoginSuccess}
         onIndividualBusyChange={setIndividualBusy}
+        onPreloadPostLoginRoute={onPreloadPostLoginRoute}
         isGoogleLoading={isGoogleLoading}
         error={error}
         errorCode={errorCode}

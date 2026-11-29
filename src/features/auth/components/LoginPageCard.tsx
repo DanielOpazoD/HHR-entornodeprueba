@@ -1,9 +1,9 @@
 import React, { useCallback, useState } from 'react';
 import { GoogleIdentitySignIn } from './GoogleIdentitySignIn';
-import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 
 import { useConfirmDialog } from '@/context/UIContext';
-import { LoginCardFrame } from '@/components/ui/LoginScreenLayout';
+import { LoginAccessPending, LoginCardFrame } from '@/components/ui/LoginScreenLayout';
 import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import NursingAccessForm from './NursingAccessForm';
@@ -11,6 +11,7 @@ import NursingAccessForm from './NursingAccessForm';
 interface LoginPageCardProps {
   onIndividualLoginSuccess?: () => void;
   onIndividualBusyChange?: (busy: boolean) => void;
+  onPreloadPostLoginRoute?: () => void;
   isDayGradient: boolean;
   isAnyLoading: boolean;
   isGoogleLoading: boolean;
@@ -45,6 +46,7 @@ const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
 export const LoginPageCard: React.FC<LoginPageCardProps> = ({
   onIndividualLoginSuccess,
   onIndividualBusyChange,
+  onPreloadPostLoginRoute,
   isAnyLoading,
   isGoogleLoading,
   error,
@@ -92,6 +94,7 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
             <NursingAccessForm
               onSuccess={onIndividualLoginSuccess}
               onBusyChange={onIndividualBusyChange}
+              onPreloadPostLoginRoute={onPreloadPostLoginRoute}
               disabled={isGoogleLoading || isReloading}
             />
           )}
@@ -116,14 +119,7 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
                   title="Ingresar con Google"
                   className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-60"
                 >
-                  {isGoogleLoading ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin text-teal-800" />
-                      <span className="sr-only">Conectando con Google...</span>
-                    </>
-                  ) : (
-                    <GoogleIcon className="h-5 w-5" />
-                  )}
+                  <GoogleIcon className="h-5 w-5" />
                 </button>
               )}
             </div>
@@ -146,7 +142,9 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
                   data-testid="login-reload-button"
                   className="mt-3 inline-flex items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-[11px] font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:text-stone-400"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${isReloading ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isReloading ? 'motion-safe:animate-spin' : ''}`}
+                  />
                   {isReloading ? 'Recargando…' : AUTH_UI_COPY.reloadApplicationAction}
                 </button>
                 {reloadError && (
@@ -160,20 +158,12 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
         </div>
 
         {isGoogleLoading && (
-          <div
-            data-testid="login-google-pending"
-            role="status"
-            aria-live="polite"
-            className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-center"
-          >
-            <p className="text-sm font-semibold text-teal-950">
-              {showIdentity ? 'Validando tu acceso…' : AUTH_UI_COPY.popupPendingTitle}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-teal-800 text-balance">
-              {showIdentity
-                ? 'Comprobando sesión y permisos de HHR.'
-                : AUTH_UI_COPY.popupPendingHint}
-            </p>
+          <div className="mt-4">
+            <LoginAccessPending
+              testId="login-google-pending"
+              title={showIdentity ? undefined : AUTH_UI_COPY.popupPendingTitle}
+              hint={showIdentity ? undefined : AUTH_UI_COPY.popupPendingHint}
+            />
           </div>
         )}
 

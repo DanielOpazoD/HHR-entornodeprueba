@@ -19,7 +19,11 @@ import {
   useOnlineStatus,
   useResolvedAuthBootstrap,
 } from '@/hooks/useAuthStateSupport';
-import { beginPendingLogout, hasRecentManualLogout } from '@/services/auth/authLogoutState';
+import {
+  beginPendingLogout,
+  hasRecentManualLogout,
+  markRecentManualLogout,
+} from '@/services/auth/authLogoutState';
 import { useSessionPermissionGuard } from '@/hooks/useSessionPermissionGuard';
 import { useNursingSessionMonitor } from '@/hooks/useNursingSessionMonitor';
 import { useLatestRef } from '@/hooks/useLatestRef';
@@ -261,6 +265,8 @@ export const useAuthState = (): UseAuthStateReturn => {
             setSessionState(createUnauthenticatedAuthSessionState());
             resetLocationToLoginRoute();
             clearRecentAuthenticatedSessionHint();
+            clearPersistedFirebaseAuthState();
+            if (message.reason === 'manual') markRecentManualLogout();
             await flushPendingAuditEventsBeforeSignOut();
             try {
               await signOut();

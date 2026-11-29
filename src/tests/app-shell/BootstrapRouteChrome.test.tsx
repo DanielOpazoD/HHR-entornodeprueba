@@ -189,7 +189,8 @@ describe('BootstrapRouteChrome', () => {
       });
 
       // Immediate visual feedback while the sign-out settles.
-      expect(screen.getByTestId('bootstrap-logout-overlay')).toHaveTextContent('Cerrando sesión');
+      expect(screen.getByTestId('login-loading-shell')).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent('Cerrando sesión');
 
       await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/'));
       expect(mockedAuthSessionSignOut).toHaveBeenCalled();

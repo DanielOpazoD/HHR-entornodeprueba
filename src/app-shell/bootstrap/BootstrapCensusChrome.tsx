@@ -2,10 +2,10 @@ import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { resolveCurrentClinicalDay } from '@/utils/clinicalDayUtils';
 import { CensusToolbarLoadingActions } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 import React from 'react';
-import { Loader2 } from 'lucide-react';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { Navbar } from '@/components/layout/Navbar';
 import { ViewLoader } from '@/components/ui/ViewLoader';
+import { LoginShellLoadingScreen } from '@/components/ui/InitialLoadingScreen';
 import { AuthContext, type AuthContextType, type UserRole } from '@/context/AuthContext';
 import { UIProvider } from '@/context/UIContext';
 import type { ModuleType } from '@/constants/navigationConfig';
@@ -17,7 +17,7 @@ import {
 import { shouldRenderDateStrip } from '@/components/layout/app-content/appContentVisibilityController';
 import { broadcastLogout } from '@/services/auth/authBroadcastChannel';
 import { recordAuditConnectionEndLocally } from '@/services/admin/auditSession/auditConnectionTracker';
-import { markRecentManualLogout } from '@/services/auth/authLogoutState';
+import { beginPendingLogout, markRecentManualLogout } from '@/services/auth/authLogoutState';
 import { signOut as firebaseSessionSignOut } from '@/services/auth/authSession';
 import { getConfirmedAuthRole } from '@/services/auth/authRoleLookup';
 import {
@@ -43,11 +43,13 @@ let bootstrapLogoutInFlight = false;
 const runBootstrapManualLogout = async (): Promise<void> => {
   if (bootstrapLogoutInFlight) return;
   bootstrapLogoutInFlight = true;
+  const finishLogout = beginPendingLogout();
   try {
     // Inside the try on purpose: a storage write can throw (private browsing
     // quota, blocked storage), and the user must still leave the shell.
     markRecentManualLogout();
     clearRecentAuthenticatedSessionHint();
+    clearPersistedFirebaseAuthState();
     // Firebase is not ready here: the end is kept on the device and sent at the next sign-in.
     recordAuditConnectionEndLocally(window.localStorage, 'manual', Date.now());
     broadcastLogout('manual');
@@ -68,24 +70,12 @@ const runBootstrapManualLogout = async (): Promise<void> => {
       }),
     ]);
   } finally {
-    window.location.replace('/');
+    finishLogout();
     bootstrapLogoutInFlight = false;
+    window.location.replace('/');
   }
 };
 
-const BootstrapLogoutOverlay: React.FC = () => (
-  <div
-    data-testid="bootstrap-logout-overlay"
-    role="status"
-    aria-live="polite"
-    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm"
-  >
-    <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-slate-900/90 px-6 py-4 shadow-2xl">
-      <Loader2 size={20} className="animate-spin text-sky-300" />
-      <span className="text-sm font-semibold text-white">Cerrando sesión…</span>
-    </div>
-  </div>
-);
 const noopSetNumber: React.Dispatch<React.SetStateAction<number>> = () => {};
 const noopImportJson: React.ChangeEventHandler<HTMLInputElement> = () => {};
 const BOOTSTRAP_CENSUS_VIEW_MODE = 'REGISTER' as const;
@@ -234,15 +224,19 @@ const buildBootstrapAuthContextValue = (
  * `day` is the census day this chrome shows: the opening day `src/index.tsx` fixed once (`resolveOpeningCensusDay`) for
  * this page load, or the census's own selected day once it runs.
  */
-export const BootstrapRouteChrome: React.FC<{ day: string }> = ({ day }) => {
+export const BootstrapRouteChrome: React.FC<{
+  day: string;
+  onLogout?: AuthContextType['signOut'];
+}> = ({ day, onLogout }) => {
   const bootstrapDate = toBootstrapDate(day);
   const [bootstrapModule] = React.useState(resolveBootstrapModule);
   const [persistedUser] = React.useState(readPersistedFirebaseAuthUser);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
-  const handleManualLogout = React.useCallback(async () => {
+  const handleBootstrapLogout = React.useCallback(async () => {
     setIsLoggingOut(true);
     await runBootstrapManualLogout();
   }, []);
+  const handleManualLogout = onLogout ?? handleBootstrapLogout;
   const authValue = React.useMemo(
     () => buildBootstrapAuthContextValue(persistedUser, handleManualLogout),
     [persistedUser, handleManualLogout]
@@ -260,11 +254,12 @@ export const BootstrapRouteChrome: React.FC<{ day: string }> = ({ day }) => {
   const canUseCensusChromeActions = bootstrapModule === 'CENSUS';
   const canUseHandoffPrintActions = shouldShowPrintButtonForModule(bootstrapModule);
 
+  if (isLoggingOut) return <LoginShellLoadingScreen phase="closing" />;
+
   return (
     <UIProvider>
       <AuthContext.Provider value={authValue}>
         <div className="min-h-screen bg-slate-100 font-sans flex flex-col print:bg-white print:p-0">
-          {isLoggingOut && <BootstrapLogoutOverlay />}
           <Navbar
             currentModule={bootstrapModule}
             setModule={noop}
