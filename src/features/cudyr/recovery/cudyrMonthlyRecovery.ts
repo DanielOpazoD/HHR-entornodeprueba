@@ -122,6 +122,7 @@ export const recoverCudyrMonthlyReports = async (
   const archived = await ports.load(period.from, period.next, signal);
   check();
   const lastPending = plan.dates.at(-1)!;
+  let sourcesMayHaveChanged = false;
   if (ports.census) {
     const existing = await ports.census.load(period.from, period.next, signal);
     check();
@@ -143,6 +144,7 @@ export const recoverCudyrMonthlyReports = async (
         continue;
       }
       onProgress({ reportMonth: date, status: 'reading' });
+      sourcesMayHaveChanged = true;
       try {
         const source = await ports.fetchReport(date.slice(0, 7), signal, date);
         check();
@@ -184,6 +186,7 @@ export const recoverCudyrMonthlyReports = async (
       continue;
     }
     onProgress({ reportMonth, status: 'reading' });
+    sourcesMayHaveChanged = true;
     try {
       await captureCudyrMonthlyReport(reportMonth, signal, guard, ports);
       result.recovered++;
@@ -201,7 +204,11 @@ export const recoverCudyrMonthlyReports = async (
     }
   }
   check();
-  const reports = await ports.load(period.from, period.next, signal);
+  // A response can be lost after a save, so reverify after any attempt to recover a source.
+  // When all sources were reused, the initial server reads already describe this run.
+  const reports = sourcesMayHaveChanged
+    ? await ports.load(period.from, period.next, signal)
+    : archived;
   check();
   // Include receipts created during this run, without admitting future timestamps.
   const completedAt = now.getTime() + Math.max(0, Date.now() - startedAt);
@@ -227,7 +234,10 @@ export const recoverCudyrMonthlyReports = async (
       .slice(0, 1);
   });
   try {
-    const census = await ports.readCensus(period.from, period.last, signal);
+    const census =
+      sourcesMayHaveChanged || baseline.issues.length
+        ? await ports.readCensus(period.from, period.last, signal)
+        : baseline;
     check();
     result.verificationResult = verifyCudyrMonthlySources(census, result.reports);
     // A partial read can complete on retry; only a complete one shows what is truly left.
