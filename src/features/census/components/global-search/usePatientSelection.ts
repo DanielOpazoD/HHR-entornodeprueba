@@ -125,6 +125,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
         const promise = loadPatientHistory()
           .then(historyModule =>
             historyModule.getPatientMovementHistoryDetailed(patient.rut, {
+              documentType: 'RUT',
               forceFullRemoteHydration: true,
               hospitalizationHints: patient.hospitalizations ?? [],
               lastAdmission: patient.lastAdmission,

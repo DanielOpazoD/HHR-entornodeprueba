@@ -95,7 +95,7 @@ describe('usePatientSelection', () => {
     expect(result.current.selectedPatient?.isLoadingHistory).toBe(false);
     expect(mockGetPatientMovementHistory).toHaveBeenCalledWith(
       basePatient.rut,
-      expect.objectContaining({ forceFullRemoteHydration: true })
+      expect.objectContaining({ documentType: 'RUT', forceFullRemoteHydration: true })
     );
   });
 

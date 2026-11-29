@@ -1,3 +1,5 @@
+import type { PatientData } from '@/types/domain/patient';
+
 /**
  * RUT/ID Validation Utilities
  * Pure functions for Chilean RUT validation.
@@ -115,15 +117,20 @@ export const isSameDocument = (left?: string, right?: string): boolean =>
     normalizeForeignDocument(left) === normalizeForeignDocument(right));
 
 /**
- * Map/Set key for a document: two keys are equal exactly when isSameDocument holds. A value
- * without any digit ("SIN RUT", "S/N", "RN") is a marker, not a document, and has no key, so
- * two people without a document are never grouped by it.
+ * Map/Set key for a document. A declared passport keeps its own namespace even when numeric.
+ * Without a declared passport, markers such as "SIN RUT", "S/N" and "RN" have no key.
  */
-export const documentIdentityKey = (value?: string): string => {
-  if (!/\d/.test(value ?? '')) return '';
-  return hasNonRutLetter(value ?? '')
-    ? `passport:${normalizeForeignDocument(value)}`
-    : normalizeRut(value);
+export const documentIdentityKey = (
+  value?: string,
+  documentType?: PatientData['documentType']
+): string => {
+  const text = value ?? '';
+  if (documentType !== 'Pasaporte' && !/\d/.test(text)) return '';
+  if (documentType === 'Pasaporte' || hasNonRutLetter(text)) {
+    const passport = normalizeForeignDocument(text);
+    return passport ? `passport:${passport}` : '';
+  }
+  return normalizeRut(text);
 };
 
 /**
