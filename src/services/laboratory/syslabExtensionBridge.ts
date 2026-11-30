@@ -231,6 +231,9 @@ export const searchSyslabThroughExtension = async (
           patientName: String(exam.patientName || ''),
           origin: String(exam.origin || ''),
           exams: Array.isArray(exam.exams) ? exam.exams.map(String) : [],
+          ...(typeof exam.validationSignature === 'string' && exam.validationSignature
+            ? { validationSignature: exam.validationSignature }
+            : {}),
         };
       }),
       ...(typeof response?.error === 'string' ? { error: response.error } : {}),

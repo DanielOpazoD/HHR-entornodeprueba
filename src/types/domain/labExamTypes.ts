@@ -19,6 +19,8 @@ export interface SyslabExamItem {
   patientName: string;
   origin: string;
   exams: string[];
+  /** The source's exam labels with their validation states. */
+  validationSignature?: string;
 }
 
 export type SyslabPdfDownloadPhase = 'validating' | 'merging' | 'downloading';
