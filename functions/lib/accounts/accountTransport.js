@@ -10,19 +10,38 @@ const nextLimitCounter = (data, limit, now) => {
 const limitFailure = () =>
   new HttpsError('resource-exhausted', 'Espera unos minutos antes de volver a intentar.');
 
-const rateLimit = async (firestore, context, key, readRef) => {
+/**
+ * @typedef {{ attempts?: number, beforeReadMs?: number, readMs?: number, afterReadMs?: number }} RateLimitTimings
+ */
+
+/**
+ * @param {import('firebase-admin/firestore').DocumentReference} [readRef]
+ * @param {RateLimitTimings} [timings]
+ */
+const rateLimit = async (firestore, context, key, readRef, timings) => {
   // Express supplies the platform-normalized address; never trust a body/header address.
   const ip = context?.rawRequest?.ip || context?.rawRequest?.socket?.remoteAddress || 'unknown';
   const limits = firestore.collection('hhr_account_rate_limits');
   const ipRef = limits.doc(digest(`ip:${ip}`));
   const accountRef = limits.doc(digest(`account:${key}`));
   const now = Date.now();
+  const startedAt = performance.now();
+  let attempts = 0;
+  let firstReadAt = startedAt;
+  let lastReadEndedAt = startedAt;
+  let readMs = 0;
   const result = await firestore.runTransaction(async tx => {
-    const [ipSnapshot, accountSnapshot, readSnapshot] = await tx.getAll(
-      ipRef,
-      accountRef,
-      ...(readRef ? [readRef] : [])
-    );
+    const readStartedAt = performance.now();
+    if (attempts === 0) firstReadAt = readStartedAt;
+    attempts += 1;
+    let snapshots;
+    try {
+      snapshots = await tx.getAll(ipRef, accountRef, ...(readRef ? [readRef] : []));
+    } finally {
+      lastReadEndedAt = performance.now();
+      readMs += lastReadEndedAt - readStartedAt;
+    }
+    const [ipSnapshot, accountSnapshot, readSnapshot] = snapshots;
     const nextIp = nextLimitCounter(ipSnapshot.data(), 100, now);
     if (!nextIp) return { allowed: false };
     tx.set(ipRef, nextIp);
@@ -33,6 +52,12 @@ const rateLimit = async (firestore, context, key, readRef) => {
     return { allowed: true, readSnapshot };
   });
   if (!result.allowed) throw limitFailure();
+  if (timings) {
+    timings.attempts = attempts;
+    timings.beforeReadMs = Math.round(firstReadAt - startedAt);
+    timings.readMs = Math.round(readMs);
+    timings.afterReadMs = Math.round(performance.now() - lastReadEndedAt);
+  }
   // A retried transaction must expose only the snapshot whose writes committed.
   return result.readSnapshot;
 };

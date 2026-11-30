@@ -120,6 +120,10 @@ describe('RUT sign-in reads without permission caching', () => {
     expect(f.auth.updateUser).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledExactlyOnceWith('rut_sign_in_timing', {
       rateLimitMs: expect.any(Number),
+      rateLimitAttempts: 1,
+      rateLimitBeforeReadMs: expect.any(Number),
+      rateLimitReadMs: expect.any(Number),
+      rateLimitAfterReadMs: expect.any(Number),
       initialPasswordMs: expect.any(Number),
       passwordVerificationMs: expect.any(Number),
       passwordRequestMs: 35,
