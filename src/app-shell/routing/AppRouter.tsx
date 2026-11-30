@@ -13,7 +13,6 @@ import type { UseUIStateReturn } from '@/hooks/useUIState';
 import type { ModuleType } from '@/constants/navigationConfig';
 import {
   type AppRouterShellState,
-  canRenderSimpleModuleRoute,
   resolveAppRouterContext,
   resolveCoreModuleRoute,
   resolveModuleReadOnly,
@@ -51,7 +50,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
       e2eEditableOverride,
     });
   const coreRoute = resolveCoreModuleRoute(currentModule);
-  const simpleRoute = resolveSimpleModuleRoute(currentModule);
+  const simpleRoute = resolveSimpleModuleRoute({ currentModule, role, visibleModules });
 
   return (
     <GlobalErrorBoundary>
@@ -72,17 +71,11 @@ export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
             })}
           </SectionErrorBoundary>
         )}
-        {simpleRoute &&
-          canRenderSimpleModuleRoute({
-            currentModule,
-            route: simpleRoute,
-            role,
-            visibleModules,
-          }) && (
-            <SectionErrorBoundary sectionName={simpleRoute.sectionName}>
-              {simpleRoute.render()}
-            </SectionErrorBoundary>
-          )}
+        {simpleRoute ? (
+          <SectionErrorBoundary sectionName={simpleRoute.sectionName}>
+            {simpleRoute.render()}
+          </SectionErrorBoundary>
+        ) : null}
       </Suspense>
     </GlobalErrorBoundary>
   );
