@@ -1,7 +1,7 @@
 import type { CesareanLabor, DeliveryRoute, PatientData } from '@/types/domain/patient';
 
 /**
- * DiagnosisInput - Free-text diagnosis input with Eloísa CIE-10 badge and clinical block editor
+ * Free-text diagnosis input with Eloísa CIE-10 badge.
  */
 
 import React from 'react';
@@ -18,7 +18,6 @@ import { PatientInputSchema } from '@/schemas/inputSchemas';
 
 import { BaseCellProps, DebouncedTextHandler } from './inputCellTypes';
 import { PatientEmptyCell } from './PatientEmptyCell';
-import { ClinicalInitialBlockEditor } from './ClinicalInitialBlockEditor';
 import { DiagnosisCodeBadge } from './DiagnosisCodeBadge';
 
 interface DiagnosisInputProps extends BaseCellProps {
@@ -44,8 +43,6 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
   const isGinecobstetricia = isGinecobstetriciaSpecialty(data.specialty);
   const canShowDeliveryRoute =
     isGinecobstetricia && isObstetricGinecobstetricia(data.ginecobstetriciaType);
-  const canShowClinicalInitialBlockEditor =
-    !readOnly && !isSubRow && !isEmpty && Boolean(data.patientName);
   const canShowRestoreEloisaDiagnosis =
     !readOnly &&
     isSubRow &&
@@ -54,13 +51,8 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
     Boolean(onMultipleUpdate);
   const freeTextRightPadding =
     data.cie10Code && canShowDeliveryRoute
-      ? canShowClinicalInitialBlockEditor
-        ? 'pr-32'
-        : 'pr-24'
-      : canShowDeliveryRoute ||
-          canShowClinicalInitialBlockEditor ||
-          data.cie10Code ||
-          canShowRestoreEloisaDiagnosis
+      ? 'pr-24'
+      : canShowDeliveryRoute || data.cie10Code || canShowRestoreEloisaDiagnosis
         ? 'pr-16'
         : undefined;
   const hasPathologyError =
@@ -93,23 +85,6 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
           disabled={readOnly}
           title={readOnlyReason}
         />
-
-        {canShowClinicalInitialBlockEditor && (
-          <ClinicalInitialBlockEditor
-            data={data}
-            alignRightClassName={
-              data.cie10Code
-                ? canShowDeliveryRoute
-                  ? 'right-24'
-                  : 'right-16'
-                : canShowDeliveryRoute
-                  ? 'right-7'
-                  : 'right-1'
-            }
-            onChange={onChange}
-            onMultipleUpdate={onMultipleUpdate}
-          />
-        )}
 
         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {canShowRestoreEloisaDiagnosis && (

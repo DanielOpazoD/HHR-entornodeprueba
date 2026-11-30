@@ -74,7 +74,6 @@ export const PatientInputClinicalSection: React.FC<
         currentDateString={shared.currentDateString}
         data={shared.data}
         readOnly={baseClinicalReadOnly}
-        onChange={handleDebouncedText}
         onMultipleUpdate={onChange.multiple}
         onDeliveryRouteChange={onChange.deliveryRoute}
       />

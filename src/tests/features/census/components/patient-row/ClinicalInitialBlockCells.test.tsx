@@ -20,7 +20,6 @@ describe('ClinicalInitialBlockCells', () => {
             <ClinicalInitialBlockCells
               currentDateString={date}
               data={data}
-              onChange={() => vi.fn()}
               onMultipleUpdate={vi.fn()}
             />
           </tr>
@@ -67,7 +66,6 @@ describe('ClinicalInitialBlockCells', () => {
                 cie10Code: 'Z34.9',
                 cie10Description: 'Supervisión de embarazo normal',
               })}
-              onChange={() => vi.fn()}
               onMultipleUpdate={vi.fn()}
               onDeliveryRouteChange={vi.fn()}
             />
@@ -77,6 +75,7 @@ describe('ClinicalInitialBlockCells', () => {
     );
 
     const diagnosis = screen.getByText('Embarazo de término');
+    expect(screen.getByText('Z34.9')).toBeInTheDocument();
     expect(diagnosis).toHaveClass('pr-32');
     expect(diagnosis).not.toHaveClass('pr-28', 'pr-14', 'pr-8');
   });
@@ -94,7 +93,6 @@ describe('ClinicalInitialBlockCells', () => {
                 patientName: 'Paciente Test',
                 pathology: longDiagnosis,
               })}
-              onChange={() => vi.fn()}
               onMultipleUpdate={vi.fn()}
             />
           </tr>

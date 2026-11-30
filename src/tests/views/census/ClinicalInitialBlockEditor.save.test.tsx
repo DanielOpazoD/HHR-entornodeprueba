@@ -11,7 +11,7 @@ const patient = DataFactory.createMockPatient('R1', {
   clinicalEpisodeId: 'synthetic-episode',
   specialty: 'Med Interna',
 });
-const props = { data: patient, currentDateString: '2026-01-03', onChange: () => vi.fn() };
+const props = { data: patient, currentDateString: '2026-01-03' };
 
 describe('clinical editor confirmed saves', () => {
   it('waits for confirmation without converting an untouched specialty into a manual decision', async () => {
@@ -23,7 +23,7 @@ describe('clinical editor confirmed saves', () => {
         })
     );
     render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Editar bloque clínico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
     fireEvent.change(screen.getByLabelText('Diagnóstico'), {
       target: { value: 'Diagnóstico sintético' },
     });
@@ -42,7 +42,7 @@ describe('clinical editor confirmed saves', () => {
     render(
       <ClinicalInitialBlockEditor {...props} onMultipleUpdate={vi.fn().mockResolvedValue(false)} />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Editar bloque clínico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
     fireEvent.change(screen.getByLabelText('Diagnóstico'), {
       target: { value: 'Borrador sintético' },
     });
@@ -65,7 +65,7 @@ describe('clinical editor confirmed saves', () => {
     const view = render(
       <ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Editar bloque clínico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     view.rerender(
       <ClinicalInitialBlockEditor
@@ -82,7 +82,7 @@ describe('clinical editor confirmed saves', () => {
     await act(async () => {
       reject(new Error('synthetic late rejection'));
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Editar bloque clínico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByLabelText('Diagnóstico')).toHaveValue('Nuevo diagnóstico');
   });
@@ -90,7 +90,7 @@ describe('clinical editor confirmed saves', () => {
   it('submits Otro without a free-text specialty description input', async () => {
     const onMultipleUpdate = vi.fn().mockResolvedValue(true);
     render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Editar bloque clínico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
     fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Otro' } });
     expect(screen.queryByLabelText('Describir especialidad')).toBeNull();
     await act(async () => {

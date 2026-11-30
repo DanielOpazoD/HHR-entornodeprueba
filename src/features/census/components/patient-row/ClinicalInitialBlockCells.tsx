@@ -7,10 +7,7 @@ import clsx from 'clsx';
 import { DiagnosisCodeBadge } from './DiagnosisCodeBadge';
 import { Settings2, X } from 'lucide-react';
 
-import type {
-  DebouncedTextHandler,
-  PatientInputChangeHandlers,
-} from '@/features/census/components/patient-row/inputCellTypes';
+import type { PatientInputChangeHandlers } from '@/features/census/components/patient-row/inputCellTypes';
 import { resolveDeliveryRoutePopoverPosition } from '@/features/census/controllers/deliveryRoutePopoverController';
 import {
   buildGinecobstetriciaTypePatch,
@@ -30,73 +27,9 @@ interface ClinicalInitialBlockCellsProps {
   data: PatientData;
   currentDateString?: string;
   readOnly?: boolean;
-  onChange: DebouncedTextHandler;
   onMultipleUpdate?: PatientInputChangeHandlers['multiple'];
   onDeliveryRouteChange?: PatientInputChangeHandlers['deliveryRoute'];
 }
-
-interface ClinicalInitialBlockCellButtonProps {
-  data: PatientData;
-  currentDateString?: string;
-  label: string;
-  value: string;
-  placeholder: string;
-  contentClassName?: string;
-  contentSuffix?: React.ReactNode;
-  triggerClassName?: string;
-  readOnly?: boolean;
-  onChange: DebouncedTextHandler;
-  onMultipleUpdate?: PatientInputChangeHandlers['multiple'];
-}
-
-const clinicalBlockButtonClassName = clsx(
-  // `min-h` en vez de `h`: el diagnóstico puede crecer a una segunda línea.
-  'census-inline-field min-h-7 w-full rounded border border-slate-200 bg-white px-2 text-left text-[13px] transition-colors',
-  'hover:border-medical-300 hover:bg-medical-50/40 focus:outline-none focus:ring-2 focus:ring-medical-500/20',
-  'disabled:cursor-default disabled:bg-slate-50 disabled:text-slate-500 disabled:hover:border-slate-200'
-);
-
-const ClinicalInitialBlockCellButton: React.FC<ClinicalInitialBlockCellButtonProps> = ({
-  data,
-  currentDateString,
-  label,
-  value,
-  placeholder,
-  contentClassName,
-  contentSuffix,
-  triggerClassName,
-  readOnly = false,
-  onChange,
-  onMultipleUpdate,
-}) => (
-  <ClinicalInitialBlockEditor
-    currentDateString={currentDateString}
-    data={data}
-    disabled={readOnly}
-    triggerAriaLabel={`${readOnly ? 'Ver' : 'Editar'} ${label}`}
-    triggerTitle={`${readOnly ? 'Ver' : 'Editar'} ${label}`}
-    triggerClassName={triggerClassName || clinicalBlockButtonClassName}
-    triggerContent={
-      <>
-        <span
-          className={clsx(
-            // Two readable lines on screen; activating the cell opens the full value.
-            'break-words leading-snug line-clamp-2',
-            contentClassName || (value ? 'text-slate-800' : 'text-slate-400 italic')
-          )}
-        >
-          {value || placeholder}
-        </span>
-        {contentSuffix}
-      </>
-    }
-    viewOnly={readOnly}
-    viewOnlyLabel={label.charAt(0).toUpperCase() + label.slice(1)}
-    viewOnlyValue={value}
-    onChange={onChange}
-    onMultipleUpdate={onMultipleUpdate}
-  />
-);
 
 interface GinecobstetriciaSubtypeControlProps {
   data: PatientData;
@@ -251,7 +184,6 @@ export const ClinicalInitialBlockCells: React.FC<ClinicalInitialBlockCellsProps>
   data,
   currentDateString,
   readOnly = false,
-  onChange,
   onMultipleUpdate,
   onDeliveryRouteChange,
 }) => {
@@ -276,19 +208,12 @@ export const ClinicalInitialBlockCells: React.FC<ClinicalInitialBlockCellsProps>
   return (
     <td className="census-diagnosis-cell py-0.5 px-1 border-r border-slate-200 min-w-[160px]">
       <div className="relative">
-        <ClinicalInitialBlockCellButton
+        <ClinicalInitialBlockEditor
           key={`diagnosis:${buildPatientRowSaveScopeKey(currentDateString, data)}`}
           currentDateString={currentDateString}
           data={data}
-          label="diagnóstico"
-          value={data.pathology || ''}
-          placeholder="Diagnóstico"
-          contentClassName={clsx(
-            data.pathology ? 'text-slate-800' : 'text-slate-400 italic',
-            diagnosisRightPadding
-          )}
+          diagnosisPaddingClassName={diagnosisRightPadding}
           readOnly={readOnly}
-          onChange={onChange}
           onMultipleUpdate={onMultipleUpdate}
         />
         <DiagnosisCodeBadge
