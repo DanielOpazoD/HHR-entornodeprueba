@@ -1,12 +1,15 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountFixture } from './nursingAccounts.test-support';
 
 const require = createRequire(import.meta.url);
 const {
   createAccountCredentials,
 } = require('../../../functions/lib/accounts/accountCredentials.js');
+const logger = createRequire(
+  require.resolve('../../../functions/lib/accounts/accountCredentials.js')
+)('firebase-functions/logger');
 const {
   beginInitialPassword,
 } = require('../../../functions/lib/accounts/accountInitialPassword.js');
@@ -29,6 +32,7 @@ const verifiedSession = () => ({
     auth_time: Date.parse('2026-10-20T03:00:00Z') / 1000,
     firebase: { sign_in_provider: 'password' },
   },
+  timings: { passwordRequestMs: 35, revocationCheckMs: 9 },
 });
 const setup = () => {
   const f = accountFixture();
@@ -85,6 +89,11 @@ const setup = () => {
 };
 
 describe('RUT sign-in reads without permission caching', () => {
+  beforeEach(() => {
+    vi.spyOn(logger, 'info').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it('uses one grouped counter/index read and only checks access after password verification', async () => {
     const f = setup();
     await expect(f.credentials.signInWithRut(input, f.context)).resolves.toEqual({
@@ -109,6 +118,27 @@ describe('RUT sign-in reads without permission caching', () => {
     });
     expect(f.auth.setCustomUserClaims).not.toHaveBeenCalled();
     expect(f.auth.updateUser).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith('rut_sign_in_timing', {
+      rateLimitMs: expect.any(Number),
+      initialPasswordMs: expect.any(Number),
+      passwordVerificationMs: expect.any(Number),
+      passwordRequestMs: 35,
+      revocationCheckMs: 9,
+      accountAccessMs: expect.any(Number),
+      totalMs: expect.any(Number),
+    });
+  });
+
+  it('returns the admitted role even when recording the timings fails', async () => {
+    const f = setup();
+    vi.mocked(logger.info).mockImplementationOnce(() => {
+      throw new Error('synthetic log failure');
+    });
+    await expect(f.credentials.signInWithRut(input, f.context)).resolves.toEqual({
+      credentialEmail: email,
+      uid,
+      role: 'nurse_hospital',
+    });
   });
 
   it.each([
@@ -190,6 +220,7 @@ describe('RUT sign-in reads without permission caching', () => {
       expect.objectContaining({ email: 'unknown-account@accounts.hhr.invalid' })
     );
     expect(f.events).toEqual(['provider']);
+    expect(logger.info).not.toHaveBeenCalled();
   });
 
   it('issues setup only for the exact initial numeric credential, without an Auth session', async () => {

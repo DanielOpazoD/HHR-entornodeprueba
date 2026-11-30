@@ -1,5 +1,6 @@
 const { resolveCurrentIndividualAccountRole } = require('./accountAccess');
 const { timingSafeEqual } = require('node:crypto');
+const logger = require('firebase-functions/logger');
 const { beginInitialPassword } = require('./accountInitialPassword');
 const {
   ACCESS,
@@ -123,10 +124,12 @@ const createAccountCredentials = ({
   };
 
   const signInWithRut = async (data, context) => {
+    const startedAt = performance.now();
     const rut = normalizeRut(data?.rut);
     const uid = (
       await rateLimit(firestore, context, digest(rut), firestore.collection(INDEX).doc(digest(rut)))
     )?.data()?.uid;
+    const limitsCheckedAt = performance.now();
     const initial = await beginInitialPassword({
       firestore,
       uid,
@@ -135,6 +138,7 @@ const createAccountCredentials = ({
       now,
     });
     if (initial) return initial;
+    const setupCheckedAt = performance.now();
     // Unknown accounts take the same password-provider path and return the same public error.
     const email = `${uid || 'unknown-account'}@accounts.hhr.invalid`;
     const verifiedSession = await passwordVerifier({
@@ -145,9 +149,24 @@ const createAccountCredentials = ({
       returnVerifiedSession: true,
     });
     if (!uid || uid !== verifiedSession.uid) throw genericFailure();
+    const passwordCheckedAt = performance.now();
     const account = (await firestore.collection(ACCESS).doc(uid).get()).data();
     const role = resolveCurrentIndividualAccountRole(account, { auth: verifiedSession }, now());
     if (role === 'unauthorized' || !role) throw genericFailure();
+    const accessCheckedAt = performance.now();
+    try {
+      logger.info('rut_sign_in_timing', {
+        rateLimitMs: Math.round(limitsCheckedAt - startedAt),
+        initialPasswordMs: Math.round(setupCheckedAt - limitsCheckedAt),
+        passwordVerificationMs: Math.round(passwordCheckedAt - setupCheckedAt),
+        passwordRequestMs: verifiedSession.timings?.passwordRequestMs,
+        revocationCheckMs: verifiedSession.timings?.revocationCheckMs,
+        accountAccessMs: Math.round(accessCheckedAt - passwordCheckedAt),
+        totalMs: Math.round(accessCheckedAt - startedAt),
+      });
+    } catch {
+      // The timing report must not change the result of a successful sign-in.
+    }
     // Claims are published only by serialized credential/admin transitions.
     // A delayed login must not overwrite a newer password/revocation version.
     return { credentialEmail: email, uid, role };
