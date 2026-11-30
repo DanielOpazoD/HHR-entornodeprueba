@@ -246,7 +246,14 @@ describe('ClinicalExplorerView', () => {
       'true'
     );
     await waitFor(() =>
-      expect(mocks.request).toHaveBeenLastCalledWith('ep-h1c1', undefined, expect.anything())
+      expect(mocks.request).toHaveBeenLastCalledWith(
+        'ep-h1c1',
+        undefined,
+        expect.any(AbortSignal),
+        {
+          section: 'clinical',
+        }
+      )
     );
     expect(within(list).getAllByRole('button')[1]).toHaveAttribute('aria-current', 'true');
   });
@@ -390,7 +397,14 @@ describe('ClinicalExplorerView', () => {
     );
     expect(await screen.findByLabelText('Fecha de indicaciones')).toHaveValue('2026-07-13');
     await screen.findByText('AMOXICILINA 500 mg');
-    expect(mocks.request).toHaveBeenLastCalledWith('ep-r1-new', undefined, expect.anything());
+    expect(mocks.request).toHaveBeenLastCalledWith(
+      'ep-r1-new',
+      undefined,
+      expect.any(AbortSignal),
+      {
+        section: 'clinical',
+      }
+    );
   });
 
   it('filters evolutions by profession and opens all of them from the combined view', async () => {

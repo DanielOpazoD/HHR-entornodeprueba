@@ -125,12 +125,15 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   onOpenClinicalExplorer,
   onClose,
 }) => {
-  const { state, documentState, reload } = useClinicalPanelSnapshot(clinicalEpisodeId);
   const [tab, setTab] = useState<PanelTab>('evolutions');
   const [profession, setProfession] = useState<EvolutionProfession>('medical');
   const [antecedentsEpisode, setAntecedentsEpisode] = useState<string | null>(null);
   const [evolutionView, setEvolutionView] = useState<EvolutionView>('notes');
   const [isDocumentManagerOpen, setIsDocumentManagerOpen] = useState(false);
+  const { state, documentState, reload } = useClinicalPanelSnapshot(
+    clinicalEpisodeId,
+    isDocumentManagerOpen
+  );
   const [isWide, setIsWide] = useState<boolean>(readClinicalPanelWidePreference);
   const drawerRef = useRef<HTMLDivElement>(null);
 
