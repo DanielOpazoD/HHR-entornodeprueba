@@ -59,6 +59,7 @@ const verifyPassword = async ({
     : 'https://identitytoolkit.googleapis.com/v1';
   let response;
   try {
+    const requestStartedAt = performance.now();
     response = await fetchImpl(
       `${base}/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
       {
@@ -70,10 +71,19 @@ const verifyPassword = async ({
     );
     if (!response.ok) throw genericFailure();
     const result = await response.json();
+    const tokenReceivedAt = performance.now();
     // A client API key is public, but never an authority for project/UID selection.
     const verified = await auth.verifyIdToken(result.idToken, true);
     if (verified.email !== email) throw genericFailure();
-    return returnVerifiedSession ? { uid: verified.uid, token: verified } : verified.uid;
+    if (!returnVerifiedSession) return verified.uid;
+    return {
+      uid: verified.uid,
+      token: verified,
+      timings: {
+        passwordRequestMs: Math.round(tokenReceivedAt - requestStartedAt),
+        revocationCheckMs: Math.round(performance.now() - tokenReceivedAt),
+      },
+    };
   } catch {
     // Do not propagate SDK/fetch errors: they can contain credentials or tokens.
     throw genericFailure();
