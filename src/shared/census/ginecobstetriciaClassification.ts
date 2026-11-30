@@ -15,14 +15,6 @@ export const clearDeliveryRouteFields = (): Pick<
   deliveryCesareanLabor: undefined,
 });
 
-export const clearGinecobstetriciaFields = (): Pick<
-  PatientData,
-  'ginecobstetriciaType' | 'deliveryRoute' | 'deliveryDate' | 'deliveryCesareanLabor'
-> => ({
-  ginecobstetriciaType: undefined,
-  ...clearDeliveryRouteFields(),
-});
-
 export const buildGinecobstetriciaTypePatch = (
   ginecobstetriciaType: GinecobstetriciaType
 ): Partial<PatientData> => ({

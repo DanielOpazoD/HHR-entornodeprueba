@@ -4,7 +4,7 @@ import { buildPatientRowSaveScopeKey } from '@/features/census/controllers/patie
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import { Check, RotateCcw, SquarePen, X } from 'lucide-react';
+import { Check, RotateCcw, X } from 'lucide-react';
 import { SPECIALTY_OPTIONS } from '@/constants/clinicalSpecialtyConstants';
 import { buildRestoreEloisaDiagnosisPatch } from '@/shared/census/diagnosisManualOverridePolicy';
 import { useStaffContext } from '@/context/StaffContext';
@@ -12,10 +12,7 @@ import { professionalSpecialtyToPatientSpecialty } from '@/services/staff/treati
 import { TreatingPhysicianSelect } from './TreatingPhysicianSelect';
 import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
-import type {
-  DebouncedTextHandler,
-  PatientRowSaveResult,
-} from '@/features/census/components/patient-row/inputCellTypes';
+import type { PatientRowSaveResult } from '@/features/census/components/patient-row/inputCellTypes';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
 import { resolveClinicalInitialBlockEditorPosition } from '@/features/census/controllers/clinicalInitialBlockEditorPosition';
 import {
@@ -27,32 +24,24 @@ import {
 interface ClinicalInitialBlockEditorProps {
   data: PatientData;
   currentDateString?: string;
-  disabled?: boolean;
-  viewOnly?: boolean;
-  viewOnlyLabel?: string;
-  viewOnlyValue?: string;
-  alignRightClassName?: string;
-  triggerAriaLabel?: string;
-  triggerClassName?: string;
-  triggerContent?: React.ReactNode;
-  triggerTitle?: string;
-  onChange: DebouncedTextHandler;
+  readOnly?: boolean;
+  diagnosisPaddingClassName?: string;
   onMultipleUpdate?: (fields: PatientRowPatientPatch) => PatientRowSaveResult;
 }
+
+const clinicalBlockButtonClassName = clsx(
+  'census-inline-field min-h-7 w-full rounded border border-slate-200 bg-white px-2 text-left text-[13px] transition-colors',
+  'hover:border-medical-300 hover:bg-medical-50/40 focus:outline-none focus:ring-2 focus:ring-medical-500/20'
+);
+
 export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProps> = ({
   data,
   currentDateString,
-  disabled = false,
-  viewOnly = false,
-  viewOnlyLabel = 'Diagnóstico',
-  viewOnlyValue,
-  alignRightClassName = 'right-1',
-  triggerAriaLabel = 'Editar bloque clínico',
-  triggerClassName,
-  triggerContent,
-  triggerTitle = 'Abrir bloque clínico',
+  readOnly = false,
+  diagnosisPaddingClassName,
   onMultipleUpdate,
 }) => {
+  const triggerLabel = readOnly ? 'Ver diagnóstico' : 'Editar diagnóstico';
   const scopeKey = buildPatientRowSaveScopeKey(currentDateString, data);
   const saveState = usePatientRowSaveState(scopeKey);
   const staffContext = useStaffContext();
@@ -70,15 +59,15 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
   );
   const closeEditor = useCallback(() => {
     setIsOpen(false);
-    if (viewOnly && popoverRef.current?.contains(document.activeElement)) {
+    if (readOnly && popoverRef.current?.contains(document.activeElement)) {
       triggerRef.current?.focus();
     }
-  }, [viewOnly]);
+  }, [readOnly]);
   useEffect(() => {
-    if (isOpen && viewOnly) {
+    if (isOpen && readOnly) {
       popoverRef.current?.querySelector('button')?.focus();
     }
-  }, [isOpen, viewOnly]);
+  }, [isOpen, readOnly]);
 
   const resolvePosition = useCallback(() => {
     const anchorRect = triggerRef.current?.getBoundingClientRect();
@@ -110,7 +99,7 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
   };
 
   const saveDraft = async () => {
-    if (disabled) return;
+    if (readOnly) return;
     const patch = buildClinicalInitialBlockPatch(draft, professionalsCatalog, data);
     if (draft.specialtyTouched && draft.specialtySelection === 'Otro') {
       patch.specialty = 'Otro' as PatientData['specialty'];
@@ -119,7 +108,7 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
   };
 
   const restoreEloisaDiagnosisSync = async () => {
-    if (disabled) return;
+    if (readOnly) return;
     if (await saveState.save(() => onMultipleUpdate?.(buildRestoreEloisaDiagnosisPatch()))) {
       setIsOpen(false);
     }
@@ -130,27 +119,24 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
       <button
         ref={triggerRef}
         type="button"
-        className={
-          triggerClassName ||
-          clsx(
-            'absolute top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white p-1 text-slate-500 shadow-sm transition-colors',
-            'hover:border-medical-300 hover:text-medical-700 focus:outline-none focus:ring-2 focus:ring-medical-500/20',
-            disabled && !viewOnly && 'cursor-not-allowed opacity-50',
-            alignRightClassName
-          )
-        }
-        title={viewOnly ? `Ver ${viewOnlyLabel.toLowerCase()}` : triggerTitle}
-        aria-label={triggerAriaLabel}
+        className={clinicalBlockButtonClassName}
+        title={triggerLabel}
+        aria-label={triggerLabel}
         onClick={event => {
           event.preventDefault();
           event.stopPropagation();
-          if (!disabled || viewOnly) {
-            openEditor();
-          }
+          openEditor();
         }}
-        disabled={disabled && !viewOnly}
       >
-        {triggerContent || <SquarePen size={12} />}
+        <span
+          className={clsx(
+            'break-words leading-snug line-clamp-2',
+            data.pathology ? 'text-slate-800' : 'text-slate-400 italic',
+            diagnosisPaddingClassName
+          )}
+        >
+          {data.pathology || 'Diagnóstico'}
+        </span>
       </button>
 
       {isOpen &&
@@ -186,15 +172,15 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
               <X size={13} />
             </button>
 
-            {viewOnly && (
-              <div className="space-y-2 p-3 pt-5" role="region" aria-label={viewOnlyLabel}>
-                <p className="text-[11px] font-semibold text-slate-600">{viewOnlyLabel}</p>
+            {readOnly && (
+              <div className="space-y-2 p-3 pt-5" role="region" aria-label="Diagnóstico">
+                <p className="text-[11px] font-semibold text-slate-600">Diagnóstico</p>
                 <p className="whitespace-pre-wrap break-words text-[13px] text-slate-800">
-                  {(viewOnlyValue ?? data.pathology) || 'Sin información registrada'}
+                  {data.pathology || 'Sin información registrada'}
                 </p>
               </div>
             )}
-            {!viewOnly && (
+            {!readOnly && (
               <fieldset disabled={saveState.isSaving} className="space-y-2 p-3 pt-4">
                 <TreatingPhysicianSelect
                   bedId={data.bedId}
