@@ -27,7 +27,11 @@ describe('private credential transport', () => {
         fetchImpl,
         returnVerifiedSession: true,
       })
-    ).resolves.toEqual({ uid: 'correct', token: { uid: 'correct', email } });
+    ).resolves.toEqual({
+      uid: 'correct',
+      token: { uid: 'correct', email },
+      timings: { passwordRequestMs: expect.any(Number), revocationCheckMs: expect.any(Number) },
+    });
     auth.verifyIdToken.mockResolvedValueOnce({ uid: 'other', email: 'other@accounts.hhr.invalid' });
     await expect(
       verifyPassword({ auth, email, password, apiKey: 'synthetic-key', fetchImpl })
