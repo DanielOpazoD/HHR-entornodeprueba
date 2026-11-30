@@ -41,7 +41,6 @@ const createRecord = (date: string): DailyRecord => ({
 const createStoredFile = (date: string): BaseStoredFile => ({
   name: `${date}.xlsx`,
   fullPath: date,
-  downloadUrl: `https://example.com/${date}`,
   date,
   createdAt: `${date}T00:00:00.000Z`,
   size: 1,

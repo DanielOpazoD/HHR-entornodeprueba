@@ -1,7 +1,6 @@
 export interface BaseStoredFile {
   name: string;
   fullPath: string;
-  downloadUrl: string;
   date: string;
   createdAt: string;
   size: number;

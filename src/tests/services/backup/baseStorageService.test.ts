@@ -149,10 +149,9 @@ describe('baseStorageService', () => {
       const config: BaseStorage.ListFilesConfig<TestFile> = {
         storageRoot: 'test-root',
         parseFilePath: () => ({ date: '2025-01-01' }),
-        mapToFile: (item, meta, url, parsed) => ({
+        mapToFile: (item, meta, parsed) => ({
           name: item.name,
           fullPath: item.fullPath,
-          downloadUrl: url,
           date: parsed.date as string,
           createdAt: meta.timeCreated,
           size: meta.size,
@@ -160,15 +159,13 @@ describe('baseStorageService', () => {
       };
       const listFiles = BaseStorage.createListFilesInMonthWithReport(config);
 
-      const { listAll, getMetadata, getDownloadURL } = await import('firebase/storage');
+      const { listAll, getMetadata } = await import('firebase/storage');
       vi.mocked(listAll).mockResolvedValueOnce(
         createListResult([], [{ name: 'file1.json', fullPath: 'root/2025/01/file1.json' }])
       );
       vi.mocked(getMetadata).mockResolvedValueOnce(
         createFullMetadata({ size: 100, timeCreated: '2025-01-01T00:00:00Z' })
       );
-      vi.mocked(getDownloadURL).mockResolvedValueOnce('http://download.com/file1');
-
       const { files } = await listFiles('2025', '01');
       expect(files).toHaveLength(1);
       expect(files[0].name).toBe('file1.json');

@@ -1,4 +1,4 @@
-import { getDownloadURL, getMetadata, listAll, ref, type StorageReference } from 'firebase/storage';
+import { getMetadata, listAll, ref, type StorageReference } from 'firebase/storage';
 import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import {
@@ -123,11 +123,11 @@ const createFileInfoMapper = <T extends BaseStoredFile, TParsed extends { date: 
 ) => {
   return async (item: StorageReference) => {
     try {
-      const [metadata, downloadUrl] = await Promise.all([getMetadata(item), getDownloadURL(item)]);
+      const metadata = await getMetadata(item);
       const parsed = config.parseFilePath(item.fullPath);
 
       if (parsed) {
-        return config.mapToFile(item, metadata, downloadUrl, parsed);
+        return config.mapToFile(item, metadata, parsed);
       }
 
       report.skippedUnparsed += 1;

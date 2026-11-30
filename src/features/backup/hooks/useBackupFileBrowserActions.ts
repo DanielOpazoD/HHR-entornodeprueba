@@ -10,6 +10,8 @@ import { executeRunMonthlyBackfill } from '@/application/backup-export/backupExp
 import { presentBackupExportOutcome } from '@/hooks/controllers/backupExportOutcomeController';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
+import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 
 interface MagicBackfillProgressState {
   completed: number;
@@ -32,6 +34,7 @@ interface UseBackupFileBrowserActionsParams {
   selectedBackupType: BackupType;
   path: string[];
   role?: string;
+  generation: number;
   items: Array<{ type: 'folder' | 'file'; data: unknown }>;
   refetch: () => Promise<unknown> | unknown;
   notifications: NotificationApi;
@@ -48,6 +51,7 @@ export const useBackupFileBrowserActions = ({
   selectedBackupType,
   path,
   role,
+  generation,
   items,
   refetch,
   notifications,
@@ -100,11 +104,40 @@ export const useBackupFileBrowserActions = ({
     [confirm, notifications, refetch, selectedBackupType]
   );
 
-  const handleDownload = useCallback((file: BaseStoredFile | StoredPdfFile) => {
-    if (file.downloadUrl) {
-      defaultBrowserWindowRuntime.open(file.downloadUrl, '_blank');
-    }
-  }, []);
+  const handleDownload = useCallback(
+    async (file: BaseStoredFile | StoredPdfFile) => {
+      const isCurrent = sessionEpochGuard(generation);
+      if (!isCurrent()) return;
+      // Keep the browser's click activation while Storage resolves the link.
+      const tab = defaultBrowserWindowRuntime.open('about:blank', '_blank');
+      if (!tab) {
+        notifications.error(
+          'No se pudo iniciar la descarga',
+          'Permite las ventanas emergentes e intenta nuevamente.'
+        );
+        return;
+      }
+      tab.opener = null;
+      tab.document.title = 'Preparando descarga…';
+      try {
+        const url = await readBackupDownloadUrl(file.fullPath, isCurrent);
+        if (isCurrent() && !tab.closed) {
+          tab.location.replace(url);
+          return;
+        }
+        tab.close();
+      } catch (error) {
+        tab.close();
+        if (isCurrent()) {
+          notifications.error(
+            'No se pudo iniciar la descarga',
+            error instanceof Error ? error.message : undefined
+          );
+        }
+      }
+    },
+    [generation, notifications]
+  );
 
   const handleMagicMonthBackfill = useCallback(async () => {
     if (!canUseAdminMaintenanceActions(role)) {

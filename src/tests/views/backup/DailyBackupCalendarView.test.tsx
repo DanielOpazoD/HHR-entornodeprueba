@@ -23,7 +23,6 @@ vi.mock('lucide-react', () => ({
 const file: BaseStoredFile = {
   name: '01-03-2026 - CUDYR.xlsx',
   fullPath: 'cudyr-backup/2026/03/01-03-2026 - CUDYR.xlsx',
-  downloadUrl: 'https://example.com/cudyr.xlsx',
   date: '2026-03-01',
   createdAt: '2026-03-01T08:00:00.000Z',
   size: 1200,

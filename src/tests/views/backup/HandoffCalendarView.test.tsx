@@ -38,7 +38,6 @@ const createMockFile = (
 ): StoredPdfFile => ({
   name: `${date.split('-').reverse().join('-')} - Turno ${shiftType === 'day' ? 'Largo' : 'Noche'}.pdf`,
   fullPath: `entregas-enfermeria/2026/01/${date.split('-').reverse().join('-')} - Turno ${shiftType === 'day' ? 'Largo' : 'Noche'}.pdf`,
-  downloadUrl: `https://example.com/${date}-${shiftType}.pdf`,
   date,
   shiftType,
   createdAt: `${date}T10:00:00Z`,

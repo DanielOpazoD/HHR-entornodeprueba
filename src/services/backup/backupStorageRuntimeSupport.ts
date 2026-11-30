@@ -1,7 +1,15 @@
-import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
+import { getDownloadURL, ref } from 'firebase/storage';
+import {
+  defaultBackupStorageRuntime,
+  type BackupStorageRuntime,
+} from '@/services/firebase-runtime/backupRuntime';
 import { classifyStorageError } from '@/services/backup/storageErrorPolicy';
 import type { StorageLookupResult } from '@/services/backup/storageLookupContracts';
-import { withStorageLookupTimeout } from '@/services/backup/storageLookupContracts';
+import {
+  withStorageDeadline,
+  withStorageLookupTimeout,
+} from '@/services/backup/storageLookupContracts';
+import { DEFAULT_FILES_TIMEOUT_MS } from '@/services/backup/storageListSupport';
 
 export type BackupStorageMutationStatus =
   | 'success'
@@ -20,6 +28,32 @@ export const resolveBackupStorage = async (
 ) => {
   await runtime.ready;
   return runtime.getStorage();
+};
+
+export const readBackupDownloadUrl = async (
+  fullPath: string,
+  isCurrent: () => boolean,
+  runtime: Pick<BackupStorageRuntime, 'ready' | 'getStorage'> = defaultBackupStorageRuntime
+): Promise<string> => {
+  const read = async () => {
+    const storage = await resolveBackupStorage(runtime);
+    if (!isCurrent()) throw new Error('Consulta cancelada.');
+    return getDownloadURL(ref(storage, fullPath));
+  };
+  try {
+    return await withStorageDeadline(read(), DEFAULT_FILES_TIMEOUT_MS, () => {
+      throw new Error('La consulta del enlace excedió el tiempo de espera.');
+    });
+  } catch (error) {
+    const category = classifyStorageError(error);
+    if (category === 'not_found') {
+      throw new Error('El archivo ya no está disponible en el respaldo.');
+    }
+    if (category === 'permission_denied' || category === 'unauthenticated') {
+      throw new Error('No tienes acceso al archivo de respaldo.');
+    }
+    throw new Error('No se pudo obtener el enlace del respaldo. Intenta nuevamente.');
+  }
 };
 
 export const createBackupMutationResultFromError = <T = null>(

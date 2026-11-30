@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import type { BaseStoredFile } from '@/types/backupArtifacts';
+import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 // Mock dependencies before importing the hook
 vi.mock('@/context/UIContext', () => ({
@@ -46,6 +49,10 @@ vi.mock('@/services/backup/censusStorageService', () => ({
 
 vi.mock('@/services/backup/cudyrStorageService', () => ({
   deleteCudyrFile: vi.fn(),
+}));
+
+vi.mock('@/services/backup/backupStorageRuntimeSupport', () => ({
+  readBackupDownloadUrl: vi.fn(),
 }));
 
 import { useBackupFileBrowser } from '@/features/backup/hooks/useBackupFileBrowser';
@@ -141,5 +148,46 @@ describe('useBackupFileBrowser', () => {
     });
 
     expect(result.current.path).toEqual(['2023']);
+  });
+
+  it('opens the download tab on the click and navigates when the selected link arrives', async () => {
+    const file: BaseStoredFile = {
+      name: 'Censo de prueba.xlsx',
+      fullPath: 'censo/2026/11/2026-11-29.xlsx',
+      date: '2026-11-29',
+      createdAt: '2026-11-29T12:00:00.000Z',
+      size: 4096,
+    };
+    const url = 'https://example.test/backup.xlsx';
+    let resolveLink!: (value: string) => void;
+    vi.mocked(readBackupDownloadUrl).mockReturnValueOnce(
+      new Promise(resolve => (resolveLink = resolve))
+    );
+    const tab = {
+      location: { replace: vi.fn() },
+      document: { title: '' },
+      closed: false,
+      opener: window,
+    };
+    const open = vi
+      .spyOn(defaultBrowserWindowRuntime, 'open')
+      .mockReturnValue(tab as unknown as Window);
+    try {
+      const { result } = renderHook(() => useBackupFileBrowser('census'));
+      const pending = result.current.handlers.handleDownload(file);
+      expect(open).toHaveBeenCalledExactlyOnceWith('about:blank', '_blank');
+      expect(tab.opener).toBeNull();
+      expect(tab.location.replace).not.toHaveBeenCalled();
+      expect(readBackupDownloadUrl).toHaveBeenCalledExactlyOnceWith(
+        file.fullPath,
+        expect.any(Function)
+      );
+
+      resolveLink(url);
+      await pending;
+      expect(tab.location.replace).toHaveBeenCalledExactlyOnceWith(url);
+    } finally {
+      open.mockRestore();
+    }
   });
 });
