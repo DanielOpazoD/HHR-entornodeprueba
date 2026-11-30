@@ -52,6 +52,9 @@ describe('atomic account and IP rate limits', () => {
     const f = setup();
     const lookupRef = f.firestore.collection(INDEX).doc('synthetic-index');
     f.documents.set(lookupRef.path, { uid: 'synthetic-account' });
+    const timings = {};
+    let clock = 100;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
     let commit: () => void = () => undefined;
     const pendingCommit = new Promise<void>(resolve => {
       commit = resolve;
@@ -63,14 +66,24 @@ describe('atomic account and IP rate limits', () => {
     const firestore = {
       ...f.firestore,
       runTransaction: async (callback: Parameters<typeof f.firestore.runTransaction>[0]) => {
-        const result = await f.firestore.runTransaction(callback);
+        clock = 105;
+        const result = await f.firestore.runTransaction(tx =>
+          callback({
+            ...tx,
+            getAll: async (...refs) => {
+              const snapshots = await tx.getAll(...refs);
+              clock = 119;
+              return snapshots;
+            },
+          })
+        );
         readCompleted();
         await pendingCommit;
         return result;
       },
     };
     let returned = false;
-    const result = rateLimit(firestore, context, accountKey, lookupRef).then(
+    const result = rateLimit(firestore, context, accountKey, lookupRef, timings).then(
       (snapshot: Awaited<ReturnType<typeof lookupRef.get>> | undefined) => {
         returned = true;
         return snapshot;
@@ -78,8 +91,11 @@ describe('atomic account and IP rate limits', () => {
     );
     await lookupRead;
     expect(returned).toBe(false);
+    expect(timings).toEqual({});
+    clock = 132;
     commit();
     expect((await result)?.data()).toEqual({ uid: 'synthetic-account' });
+    expect(timings).toEqual({ attempts: 1, beforeReadMs: 5, readMs: 14, afterReadMs: 13 });
     expect(f.batchReads).toEqual([[ipPath, accountPath, lookupRef.path]]);
     expect(f.documents.get(ipPath)).toEqual({ count: 1, until: windowEnd });
     expect(f.documents.get(accountPath)).toEqual({ count: 1, until: windowEnd });
@@ -113,8 +129,10 @@ describe('atomic account and IP rate limits', () => {
         return attempt('committed-account');
       },
     };
-    const result = await rateLimit(firestore, context, accountKey, lookupRef);
+    const timings = {};
+    const result = await rateLimit(firestore, context, accountKey, lookupRef, timings);
     expect(result?.data()).toEqual({ uid: 'committed-account' });
+    expect(timings).toMatchObject({ attempts: 2 });
     expect(batchReads).toEqual([
       [ipPath, accountPath, lookupRef.path],
       [ipPath, accountPath, lookupRef.path],
@@ -144,7 +162,11 @@ describe('atomic account and IP rate limits', () => {
           throw error;
         },
       };
-      await expect(rateLimit(firestore, context, accountKey, lookupRef)).rejects.toBe(error);
+      const timings = {};
+      await expect(rateLimit(firestore, context, accountKey, lookupRef, timings)).rejects.toBe(
+        error
+      );
+      expect(timings).toEqual({});
       expect(f.documents.has(ipPath)).toBe(false);
       expect(f.documents.has(accountPath)).toBe(false);
       if (failure === 'read') expect(writes).not.toHaveBeenCalled();

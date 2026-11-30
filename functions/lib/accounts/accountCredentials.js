@@ -126,8 +126,16 @@ const createAccountCredentials = ({
   const signInWithRut = async (data, context) => {
     const startedAt = performance.now();
     const rut = normalizeRut(data?.rut);
+    /** @type {import('./accountTransport').RateLimitTimings} */
+    const limitTimings = {};
     const uid = (
-      await rateLimit(firestore, context, digest(rut), firestore.collection(INDEX).doc(digest(rut)))
+      await rateLimit(
+        firestore,
+        context,
+        digest(rut),
+        firestore.collection(INDEX).doc(digest(rut)),
+        limitTimings
+      )
     )?.data()?.uid;
     const limitsCheckedAt = performance.now();
     const initial = await beginInitialPassword({
@@ -157,6 +165,10 @@ const createAccountCredentials = ({
     try {
       logger.info('rut_sign_in_timing', {
         rateLimitMs: Math.round(limitsCheckedAt - startedAt),
+        rateLimitAttempts: limitTimings.attempts,
+        rateLimitBeforeReadMs: limitTimings.beforeReadMs,
+        rateLimitReadMs: limitTimings.readMs,
+        rateLimitAfterReadMs: limitTimings.afterReadMs,
         initialPasswordMs: Math.round(setupCheckedAt - limitsCheckedAt),
         passwordVerificationMs: Math.round(passwordCheckedAt - setupCheckedAt),
         passwordRequestMs: verifiedSession.timings?.passwordRequestMs,
