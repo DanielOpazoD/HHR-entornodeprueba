@@ -56,10 +56,14 @@ describe('CI change scope governance', () => {
     const commandsOf = (jobName: string) =>
       jobs[jobName].steps.map(step => step.run ?? '').join('\n');
     expect(jobs['docs-scope-gate'].name).toBe('docs-scope-gate');
+    expect(jobs['docs-scope-gate'].if).toBe("needs.ci-scope.outputs.scope == 'docs-only'");
     expect(jobs['docs-scope-gate'].steps.map(step => step.run)).toContain(
       'npm run check:docs-drift && npm run check:operational-runbooks'
     );
     expect(jobs['functions-scope-gate'].name).toBe('functions-scope-gate');
+    expect(jobs['functions-scope-gate'].if).toBe(
+      "needs.ci-scope.outputs.scope == 'functions-only'"
+    );
     for (const command of [
       'npx vitest run src/tests/functions',
       'src/tests/build/firebaseFunctionDeployVerification.test.ts',
@@ -70,6 +74,8 @@ describe('CI change scope governance', () => {
     ])
       expect(commandsOf('functions-scope-gate')).toContain(command);
     expect(jobs['netlify-scope-gate'].name).toBe('netlify-scope-gate');
+    expect(jobs['netlify-scope-gate'].if).toBe("needs.ci-scope.outputs.scope == 'netlify-only'");
+    expect(jobs['tooling-scope-gate'].if).toBe("needs.ci-scope.outputs.scope == 'tooling-only'");
     for (const command of [
       'npx eslint --max-warnings 0 --no-warn-ignored',
       'npx prettier --check',

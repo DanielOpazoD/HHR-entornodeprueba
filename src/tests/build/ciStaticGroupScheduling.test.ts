@@ -10,20 +10,26 @@ const source = fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci-cd
 const assertScheduling = (workflow: string) => {
   const { jobs } = parseWorkflow(workflow);
   const groups = jobs['quality-static-groups'];
+  expect(jobs['quality-static']).toBeUndefined();
   expect(jobs['quality-static-governance-snapshots']).toBeUndefined();
   expect(jobs['quality-static-dependent-groups']).toBeUndefined();
   expect(jobNeeds(groups)).toEqual(['ci-scope']);
   expect(groups.if).toBe("needs.ci-scope.outputs.scope == 'full'");
   expect(groups.strategy).toBeUndefined();
-  expect(jobNeeds(jobs['quality-static']).sort()).toEqual(
-    ['critical-coverage-report', 'quality-static-base', 'quality-static-groups'].sort()
+  const summaryNeeds = jobNeeds(jobs['ci-strict-summary']);
+  expect(summaryNeeds).toEqual(
+    expect.arrayContaining([
+      'critical-coverage-report',
+      'quality-static-base',
+      'quality-static-groups',
+    ])
   );
   expect(groups.name).toBe('quality-static-groups');
   expect(groups.steps.some(step => step.run === 'npm run check:quality')).toBe(true);
 };
 
 describe('CI static group scheduling', () => {
-  it('runs lint, typecheck and build independently while keeping lint/typecheck blocking quality-static', () => {
+  it('runs lint, typecheck and build independently while keeping them blocking ci-summary directly', () => {
     const { jobs } = parseWorkflow(source);
     const base = jobs['quality-static-base'];
     expect(base.strategy?.matrix.check).toEqual(['lint', 'typecheck']);
@@ -36,8 +42,8 @@ describe('CI static group scheduling', () => {
           step.run.includes('--max-warnings 0')
       )
     ).toBe(true);
-    expect(jobNeeds(jobs['quality-static'])).toContain('quality-static-base');
-    expect(jobNeeds(jobs['quality-static'])).toContain('critical-coverage-report');
+    expect(jobNeeds(jobs['ci-strict-summary'])).toContain('quality-static-base');
+    expect(jobNeeds(jobs['ci-strict-summary'])).toContain('critical-coverage-report');
     expect(jobNeeds(jobs.build)).toEqual(['ci-scope']);
   });
   it('enforces noUncheckedIndexedAccess natively on production src, Netlify functions, and Cloud Functions in typecheck', () => {
@@ -90,7 +96,7 @@ describe('CI static group scheduling', () => {
   });
   it('rejects a removed scheduling dependency', () => {
     const workflow = parseWorkflow(source);
-    workflow.jobs['quality-static'].needs = ['quality-static-groups'];
+    workflow.jobs['ci-strict-summary'].needs = ['quality-static-groups'];
     expect(() => assertScheduling(stringify(workflow))).toThrow();
   });
 });

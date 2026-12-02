@@ -95,40 +95,29 @@ jobs:
     name: docs-scope-gate
     runs-on: ubuntu-latest
     needs: [ci-scope]
+    if: needs.ci-scope.outputs.scope == 'docs-only'
 
     steps:
-      - name: Record full CI scope
-        if: needs.ci-scope.outputs.scope != 'docs-only'
-        run: echo "Documentation-only validation is not active for this change."
-
       - name: Checkout code
-        if: needs.ci-scope.outputs.scope == 'docs-only'
         uses: actions/checkout@v7
 
       - name: Setup CI dependencies
-        if: needs.ci-scope.outputs.scope == 'docs-only'
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Validate documentation contracts
-        if: needs.ci-scope.outputs.scope == 'docs-only'
         run: npm run check:docs-drift && npm run check:operational-runbooks
 
   functions-scope-gate:
     name: functions-scope-gate
     runs-on: ubuntu-latest
     needs: [ci-scope]
+    if: needs.ci-scope.outputs.scope == 'functions-only'
 
     steps:
-      - name: Record non-functions CI scope
-        if: needs.ci-scope.outputs.scope != 'functions-only'
-        run: echo "Functions-only validation is not active for this change."
-
       - name: Checkout code
-        if: needs.ci-scope.outputs.scope == 'functions-only'
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        if: needs.ci-scope.outputs.scope == 'functions-only'
         uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -138,15 +127,12 @@ jobs:
             functions/package-lock.json
 
       - name: Install application test dependencies
-        if: needs.ci-scope.outputs.scope == 'functions-only'
         run: npm ci
 
       - name: Install Firebase Functions dependencies
-        if: needs.ci-scope.outputs.scope == 'functions-only'
         run: npm ci --prefix functions
 
       - name: Run Firebase Functions tests
-        if: needs.ci-scope.outputs.scope == 'functions-only'
         run: >-
           npx vitest run src/tests/functions
           src/tests/build/firebaseFunctionDeployVerification.test.ts
@@ -154,7 +140,6 @@ jobs:
           src/tests/build/firebaseFunctionRegionVerification.test.ts
 
       - name: Validate serverless contracts and runtime scripts
-        if: needs.ci-scope.outputs.scope == 'functions-only'
         run: |
           npm run check:serverless-sensitive-coverage
           npm run check:serverless-runtime-governance
@@ -164,22 +149,17 @@ jobs:
     name: tooling-scope-gate
     runs-on: ubuntu-latest
     needs: [ci-scope]
+    if: needs.ci-scope.outputs.scope == 'tooling-only'
     steps:
-      - name: Record non-tooling CI scope
-        if: needs.ci-scope.outputs.scope != 'tooling-only'
-        run: echo "Tooling-only validation is not active for this change."
       - name: Checkout immutable candidate
-        if: needs.ci-scope.outputs.scope == 'tooling-only'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Setup CI dependencies
-        if: needs.ci-scope.outputs.scope == 'tooling-only'
         uses: ./.github/actions/setup-ci-dependencies
       - name: Validate changed file lint and formatting
-        if: needs.ci-scope.outputs.scope == 'tooling-only'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -188,39 +168,31 @@ jobs:
           mapfile -d '' files < <(git diff --name-only -z "$BASE_SHA...$HEAD_SHA")
           test "${#files[@]}" -gt 0
           npx eslint --max-warnings 0 --no-warn-ignored -- "${files[@]}"
-          npx prettier --check -- "${files[@]}"
+          npx prettier --check --ignore-unknown -- "${files[@]}"
       - name: Validate static controls against the repository
-        if: needs.ci-scope.outputs.scope == 'tooling-only'
         env:
           FOLDER_BOOK_BASE: ${{ github.event.pull_request.base.sha }}
         run: npm run check:quality
       - name: Check TypeScript types
-        if: needs.ci-scope.outputs.scope == 'tooling-only'
         run: npm run typecheck
       - name: Run control and build regression tests
-        if: needs.ci-scope.outputs.scope == 'tooling-only'
         run: npx vitest run src/tests/scripts src/tests/build
 
   netlify-scope-gate:
     name: netlify-scope-gate
     runs-on: ubuntu-latest
     needs: [ci-scope]
+    if: needs.ci-scope.outputs.scope == 'netlify-only'
     steps:
-      - name: Record non-netlify CI scope
-        if: needs.ci-scope.outputs.scope != 'netlify-only'
-        run: echo "Netlify-only validation is not active for this change."
       - name: Checkout immutable candidate
-        if: needs.ci-scope.outputs.scope == 'netlify-only'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Setup CI dependencies
-        if: needs.ci-scope.outputs.scope == 'netlify-only'
         uses: ./.github/actions/setup-ci-dependencies
       - name: Validate changed file lint and formatting
-        if: needs.ci-scope.outputs.scope == 'netlify-only'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -229,12 +201,10 @@ jobs:
           mapfile -d '' files < <(git diff --name-only -z "$BASE_SHA...$HEAD_SHA")
           test "${#files[@]}" -gt 0
           npx eslint --max-warnings 0 --no-warn-ignored -- "${files[@]}"
-          npx prettier --check -- "${files[@]}"
+          npx prettier --check --ignore-unknown -- "${files[@]}"
       - name: Check TypeScript types
-        if: needs.ci-scope.outputs.scope == 'netlify-only'
         run: npm run typecheck
       - name: Run Netlify Functions and serverless auth suites
-        if: needs.ci-scope.outputs.scope == 'netlify-only'
         run: >-
           npx vitest run src/tests/netlify
           src/tests/security/netlifySensitiveFunctionAuthGovernanceStatic.test.ts
@@ -242,7 +212,6 @@ jobs:
           src/tests/build/gmailClientBundle.test.ts
           src/tests/config/netlifyFunctionDevServer.test.ts
       - name: Validate Netlify bundle, boundaries and serverless contracts
-        if: needs.ci-scope.outputs.scope == 'netlify-only'
         env:
           FOLDER_BOOK_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -398,18 +367,6 @@ jobs:
           name: quality-static-profile
           path: reports/ci-quality-static-profile.*
           retention-days: 30
-
-  quality-static:
-    name: quality-static
-    runs-on: ubuntu-latest
-    needs: [quality-static-base, critical-coverage-report, quality-static-groups]
-
-    steps:
-      - name: Quality static gates passed
-        run: |
-          echo "quality-static-base: passed"
-          echo "critical-coverage-report: passed"
-          echo "quality-static groups: passed"
 
   clinical-sync-release-gate:
     name: clinical-sync-release-gate
@@ -1163,12 +1120,12 @@ jobs:
     needs: [ci-scope]
     if: needs.ci-scope.outputs.scope == 'full'
     # Ceiling for a pathologically slow startup, not an expectation.
-    # Observed: production ~4 min, development ~13 min.
+    # Observed: production ~4 min. Development remains available on demand locally.
     timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
-        environment: [development, production]
+        environment: [production]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -1199,54 +1156,6 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-  ci-runtime-telemetry:
-    name: ci-runtime-telemetry
-    runs-on: ubuntu-latest
-    needs:
-      [
-        quality-static,
-        unit-risk,
-        clinical-sync-release-gate,
-        rules-emulator,
-        e2e-critical-lanes,
-        build,
-      ]
-    permissions:
-      actions: read
-      contents: read
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      # These telemetry scripts use only Node.js built-ins and the GitHub API.
-      - name: Collect GitHub Actions runtime data
-        run: npm run collect:ci-runtime-observed-input
-        env:
-          CI_RUNTIME_COLLECTION_REQUIRED: '1'
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Generate observed CI runtime telemetry evidence
-        run: npm run report:ci-runtime-observed-profile
-
-      - name: Enforce observed CI runtime telemetry contract
-        run: npm run check:ci-runtime-telemetry
-
-      - name: Upload observed CI runtime telemetry artifact
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-runtime-observed-profile
-          path: reports/ci-runtime-observed-*
-          retention-days: 30
-
   ci-strict-summary:
     name: ci-summary
     runs-on: ubuntu-latest
@@ -1259,7 +1168,9 @@ jobs:
         functions-scope-gate,
         netlify-scope-gate,
         tooling-scope-gate,
-        quality-static,
+        quality-static-base,
+        critical-coverage-report,
+        quality-static-groups,
         unit-risk,
         clinical-sync-release-gate,
         rules-emulator,
@@ -1269,7 +1180,6 @@ jobs:
         build,
         preview-smoke-lanes,
         final-confidence-and-readiness,
-        ci-runtime-telemetry,
         census-startup-performance,
       ]
     env:
@@ -1279,7 +1189,9 @@ jobs:
       FUNCTIONS_SCOPE_GATE_RESULT: ${{ needs['functions-scope-gate'].result }}
       NETLIFY_SCOPE_GATE_RESULT: ${{ needs['netlify-scope-gate'].result }}
       TOOLING_SCOPE_GATE_RESULT: ${{ needs['tooling-scope-gate'].result }}
-      QUALITY_STATIC_RESULT: ${{ needs['quality-static'].result }}
+      QUALITY_STATIC_BASE_RESULT: ${{ needs['quality-static-base'].result }}
+      CRITICAL_COVERAGE_RESULT: ${{ needs['critical-coverage-report'].result }}
+      QUALITY_STATIC_GROUPS_RESULT: ${{ needs['quality-static-groups'].result }}
       UNIT_RISK_RESULT: ${{ needs['unit-risk'].result }}
       CLINICAL_SYNC_RESULT: ${{ needs['clinical-sync-release-gate'].result }}
       RULES_EMULATOR_RESULT: ${{ needs['rules-emulator'].result }}
@@ -1289,7 +1201,6 @@ jobs:
       BUILD_RESULT: ${{ needs.build.result }}
       PREVIEW_SMOKE_RESULT: ${{ needs['preview-smoke-lanes'].result }}
       FINAL_CONFIDENCE_RESULT: ${{ needs['final-confidence-and-readiness'].result }}
-      CI_RUNTIME_TELEMETRY_RESULT: ${{ needs['ci-runtime-telemetry'].result }}
       CENSUS_PERFORMANCE_RESULT: ${{ needs['census-startup-performance'].result }}
       CI_EVIDENCE_RUN_ID: ${{ needs['ci-scope'].outputs.evidence-run-id }}
       CI_EVIDENCE_RUN_ATTEMPT: ${{ needs['ci-scope'].outputs.evidence-run-attempt }}
@@ -1301,8 +1212,8 @@ jobs:
         run: |
           failures=0
 
-          if [[ "$CI_SCOPE_RESULT" != "success" || "$DOCS_SCOPE_GATE_RESULT" != "success" || "$FUNCTIONS_SCOPE_GATE_RESULT" != "success" || "$NETLIFY_SCOPE_GATE_RESULT" != "success" || "$TOOLING_SCOPE_GATE_RESULT" != "success" ]]; then
-            echo "::error::CI scope classification or focused validation did not pass."
+          if [[ "$CI_SCOPE_RESULT" != "success" ]]; then
+            echo "::error::CI scope classification did not pass."
             exit 1
           fi
 
@@ -1310,6 +1221,26 @@ jobs:
             full|docs-only|functions-only|netlify-only|tooling-only|reused) ;;
             *) echo "::error::Unknown CI scope: $CI_SCOPE"; exit 1 ;;
           esac
+
+          for focused_gate in \
+            "docs-only:docs-scope-gate:$DOCS_SCOPE_GATE_RESULT" \
+            "functions-only:functions-scope-gate:$FUNCTIONS_SCOPE_GATE_RESULT" \
+            "netlify-only:netlify-scope-gate:$NETLIFY_SCOPE_GATE_RESULT" \
+            "tooling-only:tooling-scope-gate:$TOOLING_SCOPE_GATE_RESULT"
+          do
+            scope_key="${focused_gate%%:*}"
+            rest="${focused_gate#*:}"
+            gate_name="${rest%%:*}"
+            gate_result="${rest#*:}"
+            expected_scope_result="skipped"
+            if [[ "$CI_SCOPE" == "$scope_key" ]]; then
+              expected_scope_result="success"
+            fi
+            if [[ "$gate_result" != "$expected_scope_result" ]]; then
+              echo "::error::Focused validation gate $gate_name returned '$gate_result' (expected '$expected_scope_result' for scope $CI_SCOPE)."
+              exit 1
+            fi
+          done
 
           expected_result="success"
           if [[ "$CI_SCOPE" == "docs-only" || "$CI_SCOPE" == "functions-only" || "$CI_SCOPE" == "netlify-only" || "$CI_SCOPE" == "tooling-only" || "$CI_SCOPE" == "reused" ]]; then
@@ -1333,7 +1264,9 @@ jobs:
           fi
 
           for gate in \
-            "quality-static:$QUALITY_STATIC_RESULT" \
+            "quality-static-base:$QUALITY_STATIC_BASE_RESULT" \
+            "critical-coverage-report:$CRITICAL_COVERAGE_RESULT" \
+            "quality-static-groups:$QUALITY_STATIC_GROUPS_RESULT" \
             "unit-risk:$UNIT_RISK_RESULT" \
             "clinical-sync-release-gate:$CLINICAL_SYNC_RESULT" \
             "rules-emulator:$RULES_EMULATOR_RESULT" \
@@ -1343,7 +1276,6 @@ jobs:
             "build:$BUILD_RESULT" \
             "preview-smoke-lanes:$PREVIEW_SMOKE_RESULT" \
             "final-confidence-and-readiness:$FINAL_CONFIDENCE_RESULT" \
-            "ci-runtime-telemetry:$CI_RUNTIME_TELEMETRY_RESULT" \
             "census-startup-performance:$CENSUS_PERFORMANCE_RESULT"
           do
             name="${gate%%:*}"

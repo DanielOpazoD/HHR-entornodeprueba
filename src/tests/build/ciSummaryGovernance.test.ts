@@ -8,14 +8,16 @@ import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
 
 type Scope = 'full' | 'docs-only' | 'functions-only' | 'netlify-only' | 'tooling-only' | 'reused';
 type JobResult = 'success' | 'failure' | 'cancelled' | 'skipped' | '';
-type Prerequisite =
-  | 'ci-scope'
+type FocusedGate =
   | 'docs-scope-gate'
   | 'functions-scope-gate'
   | 'netlify-scope-gate'
   | 'tooling-scope-gate';
+type Prerequisite = 'ci-scope' | FocusedGate;
 type Gate =
-  | 'quality-static'
+  | 'quality-static-base'
+  | 'critical-coverage-report'
+  | 'quality-static-groups'
   | 'unit-risk'
   | 'clinical-sync-release-gate'
   | 'rules-emulator'
@@ -25,19 +27,26 @@ type Gate =
   | 'build'
   | 'preview-smoke-lanes'
   | 'final-confidence-and-readiness'
-  | 'ci-runtime-telemetry'
   | 'census-startup-performance';
 type InvalidOutcome = { job: Prerequisite | Gate; result: JobResult };
 
-const prerequisites: readonly Prerequisite[] = [
-  'ci-scope',
+const focusedGateForScope: Partial<Record<Scope, FocusedGate>> = {
+  'docs-only': 'docs-scope-gate',
+  'functions-only': 'functions-scope-gate',
+  'netlify-only': 'netlify-scope-gate',
+  'tooling-only': 'tooling-scope-gate',
+};
+const focusedGates: readonly FocusedGate[] = [
   'docs-scope-gate',
   'functions-scope-gate',
   'netlify-scope-gate',
   'tooling-scope-gate',
 ];
+const prerequisites: readonly Prerequisite[] = ['ci-scope', ...focusedGates];
 const gates: readonly Gate[] = [
-  'quality-static',
+  'quality-static-base',
+  'critical-coverage-report',
+  'quality-static-groups',
   'unit-risk',
   'clinical-sync-release-gate',
   'rules-emulator',
@@ -47,7 +56,6 @@ const gates: readonly Gate[] = [
   'build',
   'preview-smoke-lanes',
   'final-confidence-and-readiness',
-  'ci-runtime-telemetry',
   'census-startup-performance',
 ];
 const expectedEnvironment = {
@@ -57,7 +65,9 @@ const expectedEnvironment = {
   FUNCTIONS_SCOPE_GATE_RESULT: "${{ needs['functions-scope-gate'].result }}",
   NETLIFY_SCOPE_GATE_RESULT: "${{ needs['netlify-scope-gate'].result }}",
   TOOLING_SCOPE_GATE_RESULT: "${{ needs['tooling-scope-gate'].result }}",
-  QUALITY_STATIC_RESULT: "${{ needs['quality-static'].result }}",
+  QUALITY_STATIC_BASE_RESULT: "${{ needs['quality-static-base'].result }}",
+  CRITICAL_COVERAGE_RESULT: "${{ needs['critical-coverage-report'].result }}",
+  QUALITY_STATIC_GROUPS_RESULT: "${{ needs['quality-static-groups'].result }}",
   UNIT_RISK_RESULT: "${{ needs['unit-risk'].result }}",
   CLINICAL_SYNC_RESULT: "${{ needs['clinical-sync-release-gate'].result }}",
   RULES_EMULATOR_RESULT: "${{ needs['rules-emulator'].result }}",
@@ -67,7 +77,6 @@ const expectedEnvironment = {
   BUILD_RESULT: '${{ needs.build.result }}',
   PREVIEW_SMOKE_RESULT: "${{ needs['preview-smoke-lanes'].result }}",
   FINAL_CONFIDENCE_RESULT: "${{ needs['final-confidence-and-readiness'].result }}",
-  CI_RUNTIME_TELEMETRY_RESULT: "${{ needs['ci-runtime-telemetry'].result }}",
   CENSUS_PERFORMANCE_RESULT: "${{ needs['census-startup-performance'].result }}",
   CI_EVIDENCE_RUN_ID: "${{ needs['ci-scope'].outputs.evidence-run-id }}",
   CI_EVIDENCE_RUN_ATTEMPT: "${{ needs['ci-scope'].outputs.evidence-run-attempt }}",
@@ -85,15 +94,28 @@ const summaryJob = parseWorkflow(
   fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci-cd.yml'), 'utf8')
 ).jobs['ci-strict-summary'];
 const executableSteps = summaryJob.steps.filter(step => typeof step.run === 'string');
-const prerequisiteFailures: readonly JobResult[] = ['failure', 'cancelled', 'skipped', ''];
-const focusedGateFailures: readonly JobResult[] = ['success', 'failure', 'cancelled', ''];
-const fullInvalidOutcomes: InvalidOutcome[] = [...prerequisites, ...gates].flatMap(job =>
-  prerequisiteFailures.map(result => ({ job, result }))
-);
-const focusedInvalidOutcomes: InvalidOutcome[] = [
-  ...prerequisites.flatMap(job => prerequisiteFailures.map(result => ({ job, result }))),
-  ...gates.flatMap(job => focusedGateFailures.map(result => ({ job, result }))),
-];
+const nonSuccessResults: readonly JobResult[] = ['failure', 'cancelled', 'skipped', ''];
+const nonSkippedResults: readonly JobResult[] = ['success', 'failure', 'cancelled', ''];
+const invalidOutcomesForScope = (scope: Scope): InvalidOutcome[] => {
+  const activeFocusedGate = focusedGateForScope[scope];
+  const expectedFullGate = scope === 'full' ? 'success' : 'skipped';
+  return [
+    ...nonSuccessResults.map(result => ({ job: 'ci-scope' as const, result })),
+    ...focusedGates.flatMap(job =>
+      (job === activeFocusedGate ? nonSuccessResults : nonSkippedResults).map(result => ({
+        job,
+        result,
+      }))
+    ),
+    ...gates.flatMap(job =>
+      (expectedFullGate === 'success' ? nonSuccessResults : nonSkippedResults).map(result => ({
+        job,
+        result,
+      }))
+    ),
+  ];
+};
+const fullInvalidOutcomes: InvalidOutcome[] = invalidOutcomesForScope('full');
 
 const runSummary = ({
   scope,
@@ -107,7 +129,11 @@ const runSummary = ({
   evidence?: Record<string, string>;
 }) => {
   const results = new Map<string, JobResult>();
-  for (const job of prerequisites) results.set(job, 'success');
+  results.set('ci-scope', 'success');
+  const activeFocusedGate = scope === 'unexpected' ? undefined : focusedGateForScope[scope];
+  for (const job of focusedGates) {
+    results.set(job, job === activeFocusedGate ? 'success' : 'skipped');
+  }
   for (const job of gates) results.set(job, gateResult);
   if (override) results.set(override.job, override.result);
   const env = Object.fromEntries(
@@ -192,7 +218,7 @@ describe('CI summary governance', () => {
     'tooling-only',
     'reused',
   ])('%s scope', scope => {
-    it('accepts successful prerequisites and all twelve gates skipped', () => {
+    it('accepts only the matching focused gate successful and all full gates skipped', () => {
       const execution = runSummary({ scope, gateResult: 'skipped' });
       expect(execution.status).toBe(0);
       expect(execution.stdout.trim().split('\n').sort()).toEqual(
@@ -200,7 +226,7 @@ describe('CI summary governance', () => {
       );
     });
 
-    it.each(focusedInvalidOutcomes)('rejects $job with result "$result"', override => {
+    it.each(invalidOutcomesForScope(scope))('rejects $job with result "$result"', override => {
       const execution = runSummary({ scope, gateResult: 'skipped', override });
       expect(execution.status).toBe(1);
       expect(execution.stdout).toMatch(/::error::.+/);

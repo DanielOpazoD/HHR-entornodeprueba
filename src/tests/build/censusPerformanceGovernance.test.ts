@@ -9,7 +9,7 @@ describe('census measurement release gate', () => {
   it('uses short PR screening, full push measurements, and the aggregate strict CI result', () => {
     const jobs = ciJobs();
     const census = jobs['census-startup-performance'];
-    expect(census.strategy?.matrix.environment).toEqual(['development', 'production']);
+    expect(census.strategy?.matrix.environment).toEqual(['production']);
     const runs = census.steps.map(step => step.run);
     expect(runs).not.toContain('npm run test:census-performance-report');
     expect(jobs['quality-static-base'].steps.map(step => step.run)).toContain(

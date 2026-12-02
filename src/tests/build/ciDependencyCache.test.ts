@@ -444,10 +444,7 @@ it('publishes and reuses the exact ubuntu-24.04 dependency cache across nightly 
 
 it('preserves docs-only conditions and parallel cold-miss fallbacks without a producer barrier', () => {
   const { jobs } = parseWorkflow(workflow);
-  const docsSetup = jobs['docs-scope-gate'].steps.find(
-    step => step.uses === './.github/actions/setup-ci-dependencies'
-  );
-  expect(docsSetup?.if).toBe("needs.ci-scope.outputs.scope == 'docs-only'");
+  expect(jobs['docs-scope-gate'].if).toBe("needs.ci-scope.outputs.scope == 'docs-only'");
   const independent = [
     'docs-scope-gate',
     'netlify-scope-gate',

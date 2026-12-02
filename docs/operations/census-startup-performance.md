@@ -114,7 +114,7 @@ permanecen independientes y conservan su fixture y tamaño de muestra.
 El resultado es una señal de comparación, no un presupuesto de aprobación: cinco muestras no
 justifican un umbral estadístico y el doble `requestAnimationFrame` indica oportunidad de pintado,
 no presentación física de píxeles. CI lo adjunta al artefacto de performance de producción.
-CI ejecuta development y production y exige ambos en `ci-summary`. El archivo
+CI ejecuta `production` (con presupuestos e interacciones) y lo exige en `ci-summary`; `development` queda disponible bajo demanda en local. El archivo
 `e2e/census-startup.measurement.ts` solo se descubre con su configuración dedicada,
 no desde suites genéricas que usan otros servidores. Ejecutar desde raíz:
 
