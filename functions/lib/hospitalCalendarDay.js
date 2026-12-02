@@ -1,12 +1,7 @@
-const hospitalDayFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Pacific/Easter',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const HOSPITAL_TIME_ZONE = 'Pacific/Easter';
 
 const hospitalDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Pacific/Easter',
+  timeZone: HOSPITAL_TIME_ZONE,
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -16,15 +11,12 @@ const hospitalDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
-const hospitalCalendarDay = (instant = new Date()) => {
-  const parts = hospitalDayFormatter
-    .formatToParts(instant)
-    .reduce(
-      (result, part) => ({ ...result, [part.type]: part.value }),
-      /** @type {Record<string, string>} */ ({})
-    );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-};
+const hospitalEvolutionTimestampFormatter = new Intl.DateTimeFormat('es-CL', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: HOSPITAL_TIME_ZONE,
+  hourCycle: 'h23',
+});
 
 /** Hospital calendar date (`YYYY-MM-DD`), clock time (`HH:MM`) and numeric h/m/s in `Pacific/Easter`. */
 const hospitalDateTimeParts = (instant = new Date()) => {
@@ -39,6 +31,11 @@ const hospitalDateTimeParts = (instant = new Date()) => {
     second: Number(parts.second),
   };
 };
+
+const hospitalCalendarDay = (instant = new Date()) => hospitalDateTimeParts(instant).date;
+
+const formatHospitalEvolutionTimestamp = (instant = new Date()) =>
+  hospitalEvolutionTimestampFormatter.format(instant);
 
 // Rapa Nui midnight falls at 05:00 UTC in summer time and at 06:00 UTC in winter time.
 const HOSPITAL_MIDNIGHT_UTC_HOURS = [5, 6];
@@ -75,8 +72,10 @@ const addCalendarDays = (day, days) => {
 };
 
 module.exports = {
+  HOSPITAL_TIME_ZONE,
   addCalendarDays,
   calendarDayAtUtcNoon,
+  formatHospitalEvolutionTimestamp,
   hospitalCalendarDay,
   hospitalDateTimeParts,
   hospitalDayStart,

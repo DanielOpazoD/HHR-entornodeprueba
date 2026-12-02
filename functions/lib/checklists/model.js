@@ -1,5 +1,5 @@
 const { HttpsError } = require('firebase-functions/v2/https');
-const { isCalendarDay } = require('../hospitalCalendarDay');
+const { formatHospitalEvolutionTimestamp, isCalendarDay } = require('../hospitalCalendarDay');
 
 /** @returns {never} */
 const fail = (code, message) => {
@@ -183,12 +183,7 @@ function patientForEncounter(record, episode, identifier) {
 }
 
 function evolutionText(record) {
-  const when = new Intl.DateTimeFormat('es-CL', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Pacific/Easter',
-    hourCycle: 'h23',
-  }).format(new Date(record.savedAt));
+  const when = formatHospitalEvolutionTimestamp(new Date(record.savedAt));
   const subscoreLine =
     record.score?.subscores && Object.keys(record.score.subscores).length
       ? 'Subpuntajes: ' +

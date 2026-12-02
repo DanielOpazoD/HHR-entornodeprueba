@@ -1,6 +1,6 @@
 const functions = require('firebase-functions/v1');
 const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
-const { addCalendarDays } = require('./hospitalCalendarDay');
+const { HOSPITAL_TIME_ZONE, addCalendarDays } = require('./hospitalCalendarDay');
 const {
   isValidCalendarDay,
   historyRetentionCutoff,
@@ -92,7 +92,7 @@ const createDailyRecordHistoryFunctions = ({ firestore }) => ({
     .region('southamerica-east1')
     .runWith({ timeoutSeconds: 540, memory: '512MB' })
     .pubsub.schedule('30 4 * * *')
-    .timeZone('Pacific/Easter')
+    .timeZone(HOSPITAL_TIME_ZONE)
     .onRun(async () => {
       try {
         const counts = await runDailyRecordHistoryPrune({

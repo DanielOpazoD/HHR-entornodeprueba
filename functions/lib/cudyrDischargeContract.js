@@ -1,6 +1,6 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { createHash } = require('node:crypto');
-const { isCalendarDay } = require('./hospitalCalendarDay');
+const { HOSPITAL_TIME_ZONE, isCalendarDay } = require('./hospitalCalendarDay');
 const invalid = message => {
   throw new HttpsError('invalid-argument', message || 'Invalid CUDYR discharge correction.');
 };
@@ -31,10 +31,10 @@ const parseDischargeCorrection = data => {
     invalid();
   let actualDischarge = null;
   if (data.actualDischarge !== null) {
-    if (!data.actualDischarge || data.actualDischarge.timeZone !== 'Pacific/Easter') invalid();
+    if (!data.actualDischarge || data.actualDischarge.timeZone !== HOSPITAL_TIME_ZONE) invalid();
     actualDischarge = {
       date: dateOnly(data.actualDischarge.date),
-      timeZone: 'Pacific/Easter',
+      timeZone: HOSPITAL_TIME_ZONE,
       ...(data.actualDischarge.time !== undefined
         ? { time: timeOnly(data.actualDischarge.time) }
         : {}),
