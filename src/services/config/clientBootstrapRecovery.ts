@@ -234,42 +234,26 @@ export interface ClientBootstrapRecoveryOptions {
    * so the next check tries again. Startup omits it: nothing is in progress yet.
    */
   canReloadForNewVersion?: () => boolean;
+  /**
+   * Initial page boot runs only the local legacy `/sw.js` check before mounting React and runs
+   * `version.json` in the background, avoiding a blocking `no-store` round-trip on every refresh.
+   */
+  deferVersionCheck?: boolean;
 }
 
-const runClientBootstrapRecovery = async ({
+const DEFERRED_STARTUP_INTERACTION_EVENTS = ['pointerdown', 'keydown', 'input', 'submit'] as const;
+
+let pendingVersionCheck: Promise<ClientBootstrapRecoveryResult> | null = null;
+
+const runVersionRecoveryCheck = async ({
   canReloadForNewVersion = () => true,
-}: ClientBootstrapRecoveryOptions = {}): Promise<ClientBootstrapRecoveryResult> => {
-  if (!canUseBrowser()) {
-    return {
-      status: 'continue',
-      reason: null,
-    };
-  }
-
-  if (isLocalHost()) {
-    void unregisterServiceWorkers(() => true).catch(error => {
-      bootstrapRecoveryLogger.warn('Local service worker cleanup failed during bootstrap', error);
-    });
-    clearRecoveryAttempt();
-    return {
-      status: 'continue',
-      reason: 'local-dev',
-    };
-  }
-
-  const recoveryAttempt = readRecoveryAttempt();
-  const legacyWorkerCount = await unregisterServiceWorkers(isLegacyServiceWorkerRegistration);
-
-  if (legacyWorkerCount > 0) {
-    bootstrapRecoveryLogger.warn('Removed legacy service worker registrations', {
-      registrations: legacyWorkerCount,
-    });
-
-    if (recoveryAttempt !== 'legacy-sw') {
-      return performRecoveryReload('legacy-sw');
-    }
-  }
-
+  legacyWorkerCount,
+  recoveryAttempt,
+}: {
+  canReloadForNewVersion?: () => boolean;
+  legacyWorkerCount: number;
+  recoveryAttempt: BootstrapRecoveryReason | null;
+}): Promise<ClientBootstrapRecoveryResult> => {
   const serverVersion = (await fetchVersionInfo()) || getFallbackVersionInfo();
   if (!serverVersion) {
     if (legacyWorkerCount === 0) {
@@ -324,6 +308,118 @@ const runClientBootstrapRecovery = async ({
     status: 'continue',
     reason: null,
   };
+};
+
+const runSharedVersionRecoveryCheck = (params: {
+  canReloadForNewVersion?: () => boolean;
+  legacyWorkerCount: number;
+  recoveryAttempt: BootstrapRecoveryReason | null;
+}): Promise<ClientBootstrapRecoveryResult> => {
+  if (pendingVersionCheck) return pendingVersionCheck;
+  const check = runVersionRecoveryCheck(params);
+  pendingVersionCheck = check;
+  const release = () => {
+    if (pendingVersionCheck === check) pendingVersionCheck = null;
+  };
+  void check.then(release, release);
+  return check;
+};
+
+const scheduleDeferredStartupVersionCheck = ({
+  canReloadForNewVersion = () => true,
+  legacyWorkerCount,
+  recoveryAttempt,
+}: {
+  canReloadForNewVersion?: () => boolean;
+  legacyWorkerCount: number;
+  recoveryAttempt: BootstrapRecoveryReason | null;
+}): void => {
+  let userInteracted = false;
+  const onInteraction = () => {
+    userInteracted = true;
+  };
+  const listenerOptions = { capture: true, passive: true } as const;
+  const canAttachWindowListeners =
+    typeof window !== 'undefined' &&
+    typeof window.addEventListener === 'function' &&
+    typeof window.removeEventListener === 'function';
+
+  if (canAttachWindowListeners) {
+    DEFERRED_STARTUP_INTERACTION_EVENTS.forEach(eventName =>
+      window.addEventListener(eventName, onInteraction, listenerOptions)
+    );
+  }
+
+  const detach = () => {
+    if (!canAttachWindowListeners) return;
+    DEFERRED_STARTUP_INTERACTION_EVENTS.forEach(eventName =>
+      window.removeEventListener(eventName, onInteraction, listenerOptions)
+    );
+  };
+
+  void runSharedVersionRecoveryCheck({
+    canReloadForNewVersion: () => !userInteracted && canReloadForNewVersion(),
+    legacyWorkerCount,
+    recoveryAttempt,
+  })
+    .catch(error => {
+      bootstrapRecoveryLogger.warn('Deferred startup version check failed', error);
+    })
+    .finally(detach);
+};
+
+const runClientBootstrapRecovery = async ({
+  canReloadForNewVersion = () => true,
+  deferVersionCheck = false,
+}: ClientBootstrapRecoveryOptions = {}): Promise<ClientBootstrapRecoveryResult> => {
+  if (!canUseBrowser()) {
+    return {
+      status: 'continue',
+      reason: null,
+    };
+  }
+
+  if (isLocalHost()) {
+    void unregisterServiceWorkers(() => true).catch(error => {
+      bootstrapRecoveryLogger.warn('Local service worker cleanup failed during bootstrap', error);
+    });
+    clearRecoveryAttempt();
+    return {
+      status: 'continue',
+      reason: 'local-dev',
+    };
+  }
+
+  const recoveryAttempt = readRecoveryAttempt();
+  const legacyWorkerCount = await unregisterServiceWorkers(isLegacyServiceWorkerRegistration);
+
+  if (legacyWorkerCount > 0) {
+    bootstrapRecoveryLogger.warn('Removed legacy service worker registrations', {
+      registrations: legacyWorkerCount,
+    });
+
+    if (recoveryAttempt !== 'legacy-sw') {
+      return performRecoveryReload('legacy-sw');
+    }
+  }
+
+  if (deferVersionCheck) {
+    scheduleDeferredStartupVersionCheck({
+      canReloadForNewVersion,
+      legacyWorkerCount,
+      recoveryAttempt,
+    });
+    return {
+      status: 'continue',
+      reason: null,
+    };
+  }
+
+  return runSharedVersionRecoveryCheck({
+    canReloadForNewVersion,
+    legacyWorkerCount,
+    recoveryAttempt,
+  });
 };
 
 let pendingRecovery: Promise<ClientBootstrapRecoveryResult> | null = null;

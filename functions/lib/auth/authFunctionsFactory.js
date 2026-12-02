@@ -7,6 +7,7 @@ const {
 } = require('./authCallablePolicy');
 const { requireAuthenticatedEmail } = require('./authPolicies');
 const { sanitizeLogValue } = require('../logging/redaction');
+const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
 const applyRoleClaim = async (adminAuth, uid, role) => {
   const userRecord = await adminAuth.getUser(uid);
@@ -21,39 +22,8 @@ const applyRoleClaim = async (adminAuth, uid, role) => {
   await adminAuth.setCustomUserClaims(uid, nextClaims);
 };
 
-const createAuthFunctions = ({ auth, helpers }) => ({
-  onUserCreated: functions.auth.user().onCreate(async user => helpers.assignRole(user)),
-  setUserRole: functions.https.onCall(async (data, context) => {
-    await assertRoleMutationAccess({ context, resolveRoleForEmail: helpers.resolveRoleForEmail });
-
-    if (await helpers.isIndividualAccessEnabled()) {
-      throw new HttpsError(
-        'permission-denied',
-        'Los accesos se gestionan en Usuarios de enfermería.'
-      );
-    }
-    const { rawEmail, rawRole } = parseRoleMutationRequest(data);
-    const email = helpers.normalizeEmail(rawEmail);
-    const role = helpers.normalizeEmail(rawRole);
-    assertAssignableRole(email, role);
-
-    if (email.endsWith('@accounts.hhr.invalid')) {
-      throw new HttpsError(
-        'permission-denied',
-        'Gestiona esta identidad desde Usuarios de enfermería.'
-      );
-    }
-
-    try {
-      const userRecord = await auth.getUserByEmail(email);
-      await applyRoleClaim(auth, userRecord.uid, role);
-      return { success: true, message: `Role ${role} assigned to ${email}` };
-    } catch (error) {
-      console.error('Error setting role for user', sanitizeLogValue({ email, error }));
-      throw new HttpsError('internal', 'Failed to update user role');
-    }
-  }),
-  syncCurrentUserRoleClaim: functions.https.onCall(async (_data, context) => {
+const createAuthFunctions = ({ auth, helpers }) => {
+  const syncCurrentUserRoleClaimHandler = async (_data, context) => {
     const email = requireAuthenticatedEmail(context);
     const authContext = context.auth;
     if (!authContext) {
@@ -78,8 +48,9 @@ const createAuthFunctions = ({ auth, helpers }) => ({
       console.error('Error syncing role claim for user', sanitizeLogValue({ email, error }));
       throw new HttpsError('internal', 'Failed to sync current user role claim');
     }
-  }),
-  checkUserRole: functions.runWith({ memory: '1GB' }).https.onCall(async (_data, context) => {
+  };
+
+  const checkUserRoleHandler = async (_data, context) => {
     const email = requireAuthenticatedEmail(context);
 
     try {
@@ -92,8 +63,57 @@ const createAuthFunctions = ({ auth, helpers }) => ({
       );
       throw new HttpsError('internal', 'Error retrieving account permissions.');
     }
-  }),
-});
+  };
+
+  return {
+    onUserCreated: functions.auth.user().onCreate(async user => helpers.assignRole(user)),
+    setUserRole: functions.https.onCall(async (data, context) => {
+      await assertRoleMutationAccess({ context, resolveRoleForEmail: helpers.resolveRoleForEmail });
+
+      if (await helpers.isIndividualAccessEnabled()) {
+        throw new HttpsError(
+          'permission-denied',
+          'Los accesos se gestionan en Usuarios de enfermería.'
+        );
+      }
+      const { rawEmail, rawRole } = parseRoleMutationRequest(data);
+      const email = helpers.normalizeEmail(rawEmail);
+      const role = helpers.normalizeEmail(rawRole);
+      assertAssignableRole(email, role);
+
+      if (email.endsWith('@accounts.hhr.invalid')) {
+        throw new HttpsError(
+          'permission-denied',
+          'Gestiona esta identidad desde Usuarios de enfermería.'
+        );
+      }
+
+      try {
+        const userRecord = await auth.getUserByEmail(email);
+        await applyRoleClaim(auth, userRecord.uid, role);
+        return { success: true, message: `Role ${role} assigned to ${email}` };
+      } catch (error) {
+        console.error('Error setting role for user', sanitizeLogValue({ email, error }));
+        throw new HttpsError('internal', 'Failed to update user role');
+      }
+    }),
+    syncCurrentUserRoleClaim: functions.https.onCall(syncCurrentUserRoleClaimHandler),
+    syncCurrentUserRoleClaimSantiago: createSantiagoCallable(syncCurrentUserRoleClaimHandler, {
+      memory: '256MiB',
+      concurrency: 10,
+      maxInstances: 10,
+      timeoutSeconds: 60,
+    }),
+    checkUserRole: functions.runWith({ memory: '1GB' }).https.onCall(checkUserRoleHandler),
+    checkUserRoleSantiago: createSantiagoCallable(checkUserRoleHandler, {
+      memory: '512MiB',
+      cpu: 1,
+      concurrency: 20,
+      maxInstances: 10,
+      timeoutSeconds: 60,
+    }),
+  };
+};
 
 module.exports = {
   createAuthFunctions,

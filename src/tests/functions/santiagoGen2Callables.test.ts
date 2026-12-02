@@ -20,6 +20,7 @@ const {
 const {
   createRayenClinicalEnrichmentFunctions,
 } = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
+const { createAuthFunctions } = require('../../../functions/lib/auth/authFunctionsFactory.js');
 
 const createStubFirestore = () => {
   const doc = { collection: () => ({ doc: () => doc }) };
@@ -74,6 +75,7 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       const cudyrHistory = createCudyrHistoryFunctions({ firestore });
       const writeAuthority = createDailyRecordWriteAuthorityFunctions({ firestore });
       const rayenBatch = createRayenClinicalEnrichmentFunctions({ firestore });
+      const authFunctions = createAuthFunctions({ auth: {}, helpers: {} });
 
       const standard256 = [
         ['setAdminCudyrResultSantiago', adminCudyr.setAdminCudyrResultSantiago],
@@ -161,6 +163,35 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(rayenBatch.applyRayenClinicalEnrichmentBatch.__endpoint).toMatchObject({
         platform: 'gcfv1',
         region: ['us-central1', 'southamerica-east1'],
+        availableMemoryMb: 1024,
+      });
+
+      expect(authFunctions.checkUserRoleSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 512,
+        cpu: 1,
+        concurrency: 20,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+        callableTrigger: {},
+      });
+      expect(authFunctions.syncCurrentUserRoleClaimSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 256,
+        cpu: 'gcf_gen1',
+        concurrency: 10,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+        callableTrigger: {},
+      });
+      expect(authFunctions.checkUserRole.__endpoint).toMatchObject({
+        platform: 'gcfv1',
         availableMemoryMb: 1024,
       });
     }

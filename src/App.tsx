@@ -45,7 +45,12 @@ import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { preloadDailyRecordReadPath } from '@/application/ports/dailyRecordPort';
 
-const preparePostLogin = () => preloadPostLoginRoute(preloadDailyRecordReadPath);
+const preparePostLogin = () =>
+  preloadPostLoginRoute(preloadDailyRecordReadPath, () =>
+    import('@/services/firebase-runtime/firebaseConfig').then(module =>
+      module.ensureFirestoreReady()
+    )
+  );
 
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider>

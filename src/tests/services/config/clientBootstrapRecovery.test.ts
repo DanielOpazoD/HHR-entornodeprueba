@@ -307,4 +307,62 @@ describe('prepareClientBootstrap', () => {
       removeItemSpy.mockRestore();
     }
   });
+
+  it('does not block startup mount on version.json when deferVersionCheck is enabled', async () => {
+    const versionResponse = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(versionResponse.promise);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const result = await prepareClientBootstrap({ deferVersionCheck: true });
+
+    expect(result).toEqual({ status: 'continue', reason: null });
+    expect(mockReload).not.toHaveBeenCalled();
+
+    versionResponse.resolve(
+      new Response(JSON.stringify({ version: 'deploy-002' }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    await vi.waitFor(() => {
+      expect(mockReload).toHaveBeenCalledTimes(1);
+    });
+    expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
+  });
+
+  it('defers background startup version reload if the user interacts before version.json resolves', async () => {
+    const versionResponse = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(versionResponse.promise);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const result = await prepareClientBootstrap({ deferVersionCheck: true });
+    expect(result).toEqual({ status: 'continue', reason: null });
+
+    window.dispatchEvent(new Event('pointerdown'));
+
+    versionResponse.resolve(
+      new Response(JSON.stringify({ version: 'deploy-002' }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mockReload).not.toHaveBeenCalled();
+    expect(mockSetLocalStorageItem).not.toHaveBeenCalled();
+  });
+
+  it('still blocks and reloads for a legacy /sw.js even when deferVersionCheck is enabled', async () => {
+    const legacyRegistration = createRegistration('https://app.example.com/sw.js');
+    (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
+      legacyRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-002');
+
+    const result = await prepareClientBootstrap({ deferVersionCheck: true });
+
+    expect(result).toEqual({ status: 'reload', reason: 'legacy-sw' });
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

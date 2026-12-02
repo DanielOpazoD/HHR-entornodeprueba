@@ -50,22 +50,64 @@ export const resolveUserRoleClaim = async (firebaseUser: User): Promise<UserRole
   return isGeneralLoginRole(tokenRole) ? tokenRole : null;
 };
 
+const SANTIAGO_REGION = 'southamerica-west1';
+const SANTIAGO_CLAIM_SYNC_FALLBACK_COOLDOWN_MS = 5 * 60 * 1000;
+
+const resolvePreferredClaimSyncRegion = (): 'southamerica-west1' | 'us-central1' => {
+  const requested = import.meta.env.VITE_AUTH_FUNCTIONS_REGION;
+  if (requested === 'us-central1') return 'us-central1';
+  if (requested === SANTIAGO_REGION) return SANTIAGO_REGION;
+  return import.meta.env.VITE_FIREBASE_PROJECT_ID === 'hhr-pruebas'
+    ? SANTIAGO_REGION
+    : 'us-central1';
+};
+
 export const createAuthClaimSyncService = (
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime
-) => ({
-  syncCurrentUserRoleClaim: async (): Promise<{ role: UserRole | null }> => {
-    const functions = await functionsRuntime.getFunctions();
-    const { httpsCallable } = await import('firebase/functions');
-    const syncUserRoleClaim = httpsCallable<undefined, { role?: UserRole | null }>(
-      functions,
-      'syncCurrentUserRoleClaim'
-    );
-    const result = await syncUserRoleClaim();
-    return {
-      role: result.data?.role ?? null,
-    };
-  },
-});
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
+) => {
+  let santiagoFallbackUntilMs = 0;
+
+  return {
+    syncCurrentUserRoleClaim: async (): Promise<{ role: UserRole | null }> => {
+      const { httpsCallable } = await import('firebase/functions');
+      const shouldTrySantiago =
+        resolvePreferredClaimSyncRegion() === SANTIAGO_REGION &&
+        typeof functionsRuntime.getRegionalFunctions === 'function' &&
+        Date.now() >= santiagoFallbackUntilMs;
+
+      if (shouldTrySantiago) {
+        try {
+          const santiagoFunctions = await functionsRuntime.getRegionalFunctions!(SANTIAGO_REGION);
+          const syncSantiago = httpsCallable<undefined, { role?: UserRole | null }>(
+            santiagoFunctions,
+            'syncCurrentUserRoleClaimSantiago'
+          );
+          const result = await syncSantiago();
+          return {
+            role: result.data?.role ?? null,
+          };
+        } catch (error) {
+          const code = (error as { code?: string } | null)?.code;
+          if (code === 'functions/permission-denied' || code === 'functions/unauthenticated') {
+            throw error;
+          }
+          santiagoFallbackUntilMs = Date.now() + SANTIAGO_CLAIM_SYNC_FALLBACK_COOLDOWN_MS;
+        }
+      }
+
+      const functions = await functionsRuntime.getFunctions();
+      const syncUserRoleClaim = httpsCallable<undefined, { role?: UserRole | null }>(
+        functions,
+        'syncCurrentUserRoleClaim'
+      );
+      const result = await syncUserRoleClaim();
+      return {
+        role: result.data?.role ?? null,
+      };
+    },
+  };
+};
 
 const authClaimSyncService = createAuthClaimSyncService();
 export const syncCurrentUserRoleClaim = authClaimSyncService.syncCurrentUserRoleClaim;

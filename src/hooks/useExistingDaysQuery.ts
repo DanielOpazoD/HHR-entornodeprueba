@@ -4,7 +4,7 @@
  * Resolves race conditions when changing months and provides a centralized cache.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
 import {
@@ -21,6 +21,17 @@ interface UseExistingDaysQueryOptions {
   enabled?: boolean;
 }
 
+const EXISTING_DAYS_IDLE_TIMEOUT_MS = 300;
+
+type BrowserWindowWithIdleCallback = Window & {
+  requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+  cancelIdleCallback?: (handle: number) => void;
+};
+
+const supportsIdleCallback = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof (window as BrowserWindowWithIdleCallback).requestIdleCallback === 'function';
+
 /**
  * Hook to calculate which days in the selected month have patient data.
  * @param selectedYear - The year selected in navigation
@@ -33,6 +44,32 @@ export const useExistingDaysQuery = (
 ) => {
   const queryClient = useQueryClient();
   const enabled = options.enabled ?? true;
+  // Yield the initial full-month IndexedDB scan until the browser finishes painting today's
+  // census; once unlocked, month switches and live store updates run immediately.
+  const [idleReady, setIdleReady] = useState<boolean>(() => !supportsIdleCallback());
+
+  useEffect(() => {
+    if (!enabled || idleReady) {
+      return;
+    }
+
+    const browserWindow = window as BrowserWindowWithIdleCallback;
+    const scheduleIdle = browserWindow.requestIdleCallback;
+    if (!scheduleIdle) {
+      const timeoutId = window.setTimeout(() => setIdleReady(true), 0);
+      return () => window.clearTimeout(timeoutId);
+    }
+
+    const handle = scheduleIdle(
+      () => {
+        setIdleReady(true);
+      },
+      { timeout: EXISTING_DAYS_IDLE_TIMEOUT_MS }
+    );
+    return () => {
+      browserWindow.cancelIdleCallback?.(handle);
+    };
+  }, [enabled, idleReady]);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') {
@@ -94,7 +131,7 @@ export const useExistingDaysQuery = (
         throw error;
       }
     },
-    enabled,
+    enabled: enabled && idleReady,
     staleTime: 1000 * 60 * 5,
   });
 };

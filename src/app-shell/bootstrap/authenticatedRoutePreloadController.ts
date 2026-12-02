@@ -22,21 +22,29 @@ export const preloadAuthenticatedRoute = ({
   loadShell = loadAuthenticatedShell,
   loadCensus = loadCensusRouteView,
   loadReadPath,
+  warmFirestore,
 }: {
   pathname: string;
   search: string;
   loadShell?: LoadRuntime;
   loadCensus?: LoadRuntime;
   loadReadPath?: LoadRuntime;
+  warmFirestore?: LoadRuntime;
 }): Promise<unknown> => {
   const shell = loadShell();
-  if (resolveInitialModuleFromLocation({ pathname, search }) !== 'CENSUS') return shell;
-  return Promise.all([shell, loadCensus(), loadReadPath?.()]);
+  const firestore = warmFirestore?.();
+  if (resolveInitialModuleFromLocation({ pathname, search }) !== 'CENSUS') {
+    return firestore ? Promise.all([shell, firestore]) : shell;
+  }
+  return Promise.all([shell, loadCensus(), loadReadPath?.(), firestore]);
 };
 
-export const preloadPostLoginRoute = (loadReadPath?: LoadRuntime): void => {
+export const preloadPostLoginRoute = (
+  loadReadPath?: LoadRuntime,
+  warmFirestore?: LoadRuntime
+): void => {
   const { pathname, search } = window.location;
-  void preloadAuthenticatedRoute({ pathname, search, loadReadPath }).catch(() => {
+  void preloadAuthenticatedRoute({ pathname, search, loadReadPath, warmFirestore }).catch(() => {
     logger.info('Authenticated route preload deferred until it is needed');
   });
 };
