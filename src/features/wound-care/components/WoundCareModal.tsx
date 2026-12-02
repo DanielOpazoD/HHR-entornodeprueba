@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Camera, QrCode, RefreshCw } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import {
   executeUpdatePhotoDescription,
   type EpisodeContext,
@@ -19,10 +21,15 @@ import { generateConsentPdf } from '../services/consentPdfGenerator';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { WoundCareToast } from './WoundCareToast';
 import { WoundCareErrorBoundary } from './WoundCareErrorBoundary';
-import { WoundCareMobileQrPanel } from './WoundCareMobileQrPanel';
 import { WoundCareEpisodeSection } from './WoundCareEpisodeSection';
 import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+
+const LazyWoundCareMobileQrPanel = lazyWithRetry(() =>
+  import('./WoundCareMobileQrPanel').then(module => ({
+    default: module.WoundCareMobileQrPanel,
+  }))
+);
 
 interface WoundCareRetryAlertProps {
   message: string;
@@ -79,6 +86,7 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
   episodeContext,
   readOnly = false,
 }) => {
+  const isMobileQrUploadEnabled = useFeatureFlag('WOUND_CARE_MOBILE_UPLOAD');
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [showMobileQr, setShowMobileQr] = useState(false);
@@ -318,27 +326,33 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
                       {!readOnly && (
                         <div className="mt-3 inline-flex items-center gap-1.5">
                           <PhotoUploadButton onFileSelected={handleFileSelected} />
-                          <button
-                            type="button"
-                            onClick={() => setShowMobileQr(current => !current)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-md transition-colors"
-                          >
-                            <QrCode className="w-3.5 h-3.5" />
-                            <span>Ver QR</span>
-                          </button>
+                          {isMobileQrUploadEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => setShowMobileQr(current => !current)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-md transition-colors"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>Ver QR</span>
+                            </button>
+                          )}
                         </div>
                       )}
-                      {showMobileQr && !readOnly && (
+                      {isMobileQrUploadEnabled && showMobileQr && !readOnly && (
                         <div className="mt-3 text-left">
-                          <WoundCareMobileQrPanel episodeContext={episodeContext} />
+                          <Suspense fallback={null}>
+                            <LazyWoundCareMobileQrPanel episodeContext={episodeContext} />
+                          </Suspense>
                         </div>
                       )}
                     </div>
                   )
                 ) : (
                   <>
-                    {showMobileQr && !readOnly && (
-                      <WoundCareMobileQrPanel episodeContext={episodeContext} />
+                    {isMobileQrUploadEnabled && showMobileQr && !readOnly && (
+                      <Suspense fallback={null}>
+                        <LazyWoundCareMobileQrPanel episodeContext={episodeContext} />
+                      </Suspense>
                     )}
                     {episodes.map(group => (
                       <WoundCareEpisodeSection
@@ -357,7 +371,11 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
                           if (!consentUploadBlocked) setShowConsentModal(true);
                         }}
                         onPrintConsent={handlePrintConsent}
-                        onShowMobileQr={() => setShowMobileQr(current => !current)}
+                        onShowMobileQr={
+                          isMobileQrUploadEnabled
+                            ? () => setShowMobileQr(current => !current)
+                            : undefined
+                        }
                       />
                     ))}
                   </>
