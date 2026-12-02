@@ -100,7 +100,7 @@ const createAuthFunctions = ({ auth, helpers }) => {
     syncCurrentUserRoleClaim: functions.https.onCall(syncCurrentUserRoleClaimHandler),
     syncCurrentUserRoleClaimSantiago: createSantiagoCallable(syncCurrentUserRoleClaimHandler, {
       memory: '256MiB',
-      concurrency: 10,
+      concurrency: 1,
       maxInstances: 10,
       timeoutSeconds: 60,
     }),

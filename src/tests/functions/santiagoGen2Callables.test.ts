@@ -184,11 +184,20 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
         serviceAccountEmail: expectedSa,
         availableMemoryMb: 256,
         cpu: 'gcf_gen1',
-        concurrency: 10,
+        concurrency: 1,
         minInstances: 0,
         maxInstances: 10,
         timeoutSeconds: 60,
         callableTrigger: {},
+      });
+      // Cloud Run Gen 2 rejects concurrency > 1 with less than 1 full CPU.
+      const concurrentCallable = createSantiagoCallable(async () => ({ ok: true }), {
+        memory: '256MiB',
+        concurrency: 5,
+      });
+      expect(concurrentCallable.__endpoint).toMatchObject({
+        concurrency: 5,
+        cpu: 1,
       });
       expect(authFunctions.checkUserRole.__endpoint).toMatchObject({
         platform: 'gcfv1',
