@@ -209,6 +209,9 @@ export const UserAvatarModal: React.FC<UserAvatarModalProps> = ({
         </div>
 
         <input
+          id="user-avatar-upload-input"
+          name="userAvatarFile"
+          aria-label="Seleccionar imagen de perfil"
           ref={inputRef}
           type="file"
           accept="image/png,image/jpeg,image/webp,image/*"

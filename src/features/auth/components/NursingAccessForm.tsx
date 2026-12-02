@@ -164,6 +164,8 @@ export default function NursingAccessForm({
         <label className={LABEL_CLASS}>
           Usuario
           <input
+            id="nursing-access-rut"
+            name="rut"
             className={input}
             value={rut}
             onChange={e => setRut(rutUsername(e.target.value))}
@@ -185,6 +187,8 @@ export default function NursingAccessForm({
           <label className={LABEL_CLASS}>
             {mode === 'reset' ? 'Código de recuperación' : 'Código privado de activación'}
             <input
+              id="nursing-access-code"
+              name="accessCode"
               className={input}
               value={code}
               onChange={e => setCode(e.target.value)}
@@ -246,6 +250,8 @@ export default function NursingAccessForm({
           <label className={LABEL_CLASS}>
             Correo de recuperación
             <input
+              id="nursing-access-email"
+              name="email"
               className={input}
               type="email"
               value={email}
