@@ -8,6 +8,7 @@ import { chunkForModule } from '../../../scripts/config/chunkingPolicy';
 import {
   assertPrecacheStaticImports,
   createPrecacheGraphGuard,
+  filterPrecacheManifestByAllowlist,
   PRECACHE_STATIC_IMPORT_EXCEPTIONS,
 } from '../../../scripts/config/pwaPrecacheGraph';
 
@@ -226,4 +227,58 @@ it.each([
     expect(() => assertPrecacheStaticImports(chunks, urls)).toThrow(missing);
     quick.imports.pop();
   }
+});
+
+describe('allowlist precache filter', () => {
+  it('excludes unallowlisted online chunks and stray workers by default while keeping allowlisted JS and CSS closures', () => {
+    const chunks = [
+      {
+        fileName: 'assets/App-abc.js',
+        imports: ['assets/shared-abc.js'],
+        isEntry: true,
+        viteMetadata: { importedCss: new Set(['assets/index-abc.css']) },
+      },
+      { fileName: 'assets/shared-abc.js', imports: [], isEntry: false },
+      {
+        fileName: 'assets/index-handoff.js',
+        facadeModuleId: '/repo/src/features/handoff/index.ts',
+        imports: ['assets/shared-abc.js'],
+        isEntry: false,
+        viteMetadata: { importedCss: new Set(['assets/handoff-abc.css']) },
+      },
+      {
+        fileName: 'assets/index-unallowlistedOnlineFeature.js',
+        facadeModuleId: '/repo/src/features/prescriptions/index.ts',
+        imports: ['assets/shared-abc.js'],
+        isEntry: false,
+        viteMetadata: { importedCss: new Set(['assets/online-only.css']) },
+      },
+      { fileName: 'assets/CudyrView-abc.js', imports: [], isEntry: false },
+    ];
+    const manifest = [
+      { url: 'index.html' },
+      { url: 'offline.html' },
+      { url: 'sw.js' },
+      { url: 'document-scanner/jscanify-worker.js' },
+      { url: 'assets/App-abc.js' },
+      { url: 'assets/shared-abc.js' },
+      { url: 'assets/index-abc.css' },
+      { url: 'assets/index-handoff.js' },
+      { url: 'assets/handoff-abc.css' },
+      { url: 'assets/index-unallowlistedOnlineFeature.js' },
+      { url: 'assets/online-only.css' },
+      { url: 'assets/CudyrView-abc.js' },
+    ];
+
+    const filtered = filterPrecacheManifestByAllowlist(chunks, manifest, ['App']);
+    expect(filtered.map(entry => entry.url)).toEqual([
+      'index.html',
+      'offline.html',
+      'assets/App-abc.js',
+      'assets/shared-abc.js',
+      'assets/index-abc.css',
+      'assets/index-handoff.js',
+      'assets/handoff-abc.css',
+    ]);
+  });
 });
