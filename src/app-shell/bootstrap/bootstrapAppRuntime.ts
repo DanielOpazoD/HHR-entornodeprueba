@@ -7,6 +7,7 @@ import {
   type ClientBootstrapRecoveryOptions,
   type ClientBootstrapRecoveryResult,
 } from '@/services/config/clientBootstrapRecovery';
+import { repairClientStorageKeepingPendingWork } from '@/services/storage/indexeddb/indexedDbMaintenanceService';
 import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import type {
@@ -167,8 +168,6 @@ export const resolveFirebaseBootstrapRuntime = async (
       bootstrapRuntimeLogger.warn(
         'Detected local browser storage corruption during bootstrap; repairing without touching pending work'
       );
-      const { repairClientStorageKeepingPendingWork } =
-        await import('@/services/storage/indexeddb/indexedDbMaintenanceService');
       await repairClientStorageKeepingPendingWork();
       return {
         status: 'reload',
