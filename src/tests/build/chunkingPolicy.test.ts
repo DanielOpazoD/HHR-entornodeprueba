@@ -517,6 +517,9 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/node_modules/firebase/functions/dist/index.mjs')).toBe(
       'vendor-firebase-functions'
     );
+    expect(chunkForModule('/repo/node_modules/firebase/app-check/dist/index.mjs')).toBe(
+      'vendor-firebase-app-check'
+    );
     for (const shared of [
       'src/services/runtime/createCachedRuntimeLoader.ts',
       'src/services/pdf/pdfJsTextRuntime.ts',

@@ -28,6 +28,9 @@ const clientEnvSchema = z.object({
   VITE_FIREBASE_STORAGE_BUCKET: isDevMode ? nonEmpty : optionalStr,
   VITE_FIREBASE_MESSAGING_SENDER_ID: isDevMode ? nonEmpty : optionalStr,
   VITE_FIREBASE_APP_ID: isDevMode ? nonEmpty : optionalStr,
+  VITE_FIREBASE_APP_CHECK_SITE_KEY: optionalStr,
+  VITE_FIREBASE_APP_CHECK_PROVIDER: z.optional(z.enum(['recaptcha-v3', 'recaptcha-enterprise'])),
+  VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: optionalStr,
 
   /* ── AI providers (local dev keys) ──────────────────────────────── */
   VITE_LOCAL_GEMINI_API_KEY: optionalStr,
@@ -89,12 +92,15 @@ export function validateClientEnv(): ClientEnvValidationResult {
     VITE_FIREBASE_STORAGE_BUCKET: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
     VITE_FIREBASE_MESSAGING_SENDER_ID: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
+    VITE_FIREBASE_APP_CHECK_SITE_KEY: import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY,
+    VITE_FIREBASE_APP_CHECK_PROVIDER: import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER,
     // The provider name is not a secret and stays validated in every build.
     VITE_LOCAL_AI_PROVIDER: import.meta.env.VITE_LOCAL_AI_PROVIDER,
     // Developer-machine secrets: a production build drops these reads, so a value present in the
     // build environment never reaches the published bundle.
     ...(import.meta.env.DEV
       ? {
+          VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: import.meta.env.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN,
           VITE_LOCAL_GEMINI_API_KEY: import.meta.env.VITE_LOCAL_GEMINI_API_KEY,
           VITE_LOCAL_OPENAI_API_KEY: import.meta.env.VITE_LOCAL_OPENAI_API_KEY,
           VITE_LOCAL_ANTHROPIC_API_KEY: import.meta.env.VITE_LOCAL_ANTHROPIC_API_KEY,

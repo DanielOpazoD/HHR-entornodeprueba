@@ -431,6 +431,11 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
   },
   { glob: '**/assets/computeWorker-*.js', reason: 'Same policy as the entry above.' },
   { glob: '**/assets/jpeg-*.js', reason: 'Same policy as the entry above.' },
+  {
+    glob: '**/assets/vendor-firebase-app-check-*.js',
+    reason:
+      'Firebase App Check (reCAPTCHA attestation) requires live connectivity and is loaded lazily only when a site key is configured.',
+  },
   { glob: '**/*.wasm', reason: 'Same policy as the entry above.', pattern: '^assets/.*\\.wasm$' },
 ]);
 
