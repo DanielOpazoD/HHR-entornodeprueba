@@ -24,7 +24,7 @@ describe('clinical editor confirmed saves', () => {
     );
     render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />);
     fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
-    fireEvent.change(await screen.findByLabelText('Diagnóstico'), {
+    fireEvent.change(screen.getByLabelText('Diagnóstico'), {
       target: { value: 'Diagnóstico sintético' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -43,7 +43,7 @@ describe('clinical editor confirmed saves', () => {
       <ClinicalInitialBlockEditor {...props} onMultipleUpdate={vi.fn().mockResolvedValue(false)} />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
-    fireEvent.change(await screen.findByLabelText('Diagnóstico'), {
+    fireEvent.change(screen.getByLabelText('Diagnóstico'), {
       target: { value: 'Borrador sintético' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -66,7 +66,7 @@ describe('clinical editor confirmed saves', () => {
       <ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Guardar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     view.rerender(
       <ClinicalInitialBlockEditor
         {...props}
@@ -83,15 +83,15 @@ describe('clinical editor confirmed saves', () => {
       reject(new Error('synthetic late rejection'));
     });
     fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
-    expect(await screen.findByLabelText('Diagnóstico')).toHaveValue('Nuevo diagnóstico');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Diagnóstico')).toHaveValue('Nuevo diagnóstico');
   });
 
   it('submits Otro without a free-text specialty description input', async () => {
     const onMultipleUpdate = vi.fn().mockResolvedValue(true);
     render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />);
     fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
-    fireEvent.change(await screen.findByLabelText('Especialidad'), { target: { value: 'Otro' } });
+    fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Otro' } });
     expect(screen.queryByLabelText('Describir especialidad')).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));

@@ -103,7 +103,7 @@ describe('PatientInputCells', () => {
     expect(screen.queryByDisplayValue(/DE|ES|CU/)).not.toBeInTheDocument();
   });
 
-  it('uses the clinical block panel as the primary editor for diagnosis and specialty (status decoupled)', async () => {
+  it('uses the clinical block panel as the primary editor for diagnosis and specialty (status decoupled)', () => {
     vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
 
     const data = DataFactory.createMockPatient('R1');
@@ -142,12 +142,12 @@ describe('PatientInputCells', () => {
     expect(screen.queryByDisplayValue(PatientStatus.ESTABLE)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /editar diagnóstico/i }));
-    expect(await screen.findByLabelText('Cerrar bloque clínico')).toHaveClass(
+    expect(screen.queryByText('Bloque clínico')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Cerrar bloque clínico')).toHaveClass(
       'absolute',
       'right-2',
       'top-2'
     );
-    expect(screen.queryByText('Bloque clínico')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Diagnóstico'), {
       target: { value: 'Neumonia' },
     });
@@ -208,7 +208,7 @@ describe('PatientInputCells', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('saves the initial clinical block for a newly created patient in one patch', async () => {
+  it('saves the initial clinical block for a newly created patient in one patch', () => {
     vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
 
     const data = DataFactory.createMockPatient('R1', {
@@ -246,7 +246,7 @@ describe('PatientInputCells', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /editar diagnóstico/i }));
-    fireEvent.change(await screen.findByLabelText('Diagnóstico'), {
+    fireEvent.change(screen.getByLabelText('Diagnóstico'), {
       target: { value: 'Infeccion urinaria' },
     });
     fireEvent.change(screen.getByLabelText('Especialidad'), {
@@ -263,7 +263,7 @@ describe('PatientInputCells', () => {
     expect(onChange.text).not.toHaveBeenCalledWith('specialty');
   });
 
-  it('submits Otro without a free-text specialty description input in the clinical block panel', async () => {
+  it('submits Otro without a free-text specialty description input in the clinical block panel', () => {
     vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
 
     const data = DataFactory.createMockPatient('R1');
@@ -300,7 +300,7 @@ describe('PatientInputCells', () => {
 
     // La especialidad ya no tiene celda propia: se edita desde el editor de Diagnóstico.
     fireEvent.click(screen.getByRole('button', { name: /editar diagnóstico/i }));
-    fireEvent.change(await screen.findByLabelText('Especialidad'), {
+    fireEvent.change(screen.getByLabelText('Especialidad'), {
       target: { value: Specialty.OTRO },
     });
 

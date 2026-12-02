@@ -109,8 +109,6 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'PatientRowModals',
   'PatientActionMenuPanel',
   'CensusEmptyBedAdmissionModals',
-  'ClinicalAccessRadialMenu',
-  'ClinicalInitialBlockPopover',
   'DeliveryRoutePopoverPanel',
   'DeviceHistoryModal',
   'DeviceMenu',

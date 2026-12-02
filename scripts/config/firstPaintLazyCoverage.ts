@@ -95,12 +95,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Consultation mode opens on request and reads online sources; the census stays mounted behind it.',
   'src/features/census/components/clinical-explorer/clinicalExplorerDownloadBundle':
     'The explorer download loads its PDF/ZIP tools only when a person presses «Descargar»; a failure is shown in its dialog.',
-  'src/features/census/components/patient-row/ClinicalAccessRadialMenu':
-    'Patient clinical access ring opens on demand when clicking the row access button.',
   'src/features/census/components/patient-row/ClinicalAlertsModal':
     'Eloísa chart alerts open on request.',
-  'src/features/census/components/patient-row/ClinicalInitialBlockPopover':
-    'Diagnosis and treating-physician popover opens on demand when clicking a row diagnosis.',
   'src/features/census/components/patient-row/ClinicalPanelAntecedents':
     'Part of the online clinical drawer.',
   'src/features/census/components/patient-row/ClinicalPanelDrawer':
