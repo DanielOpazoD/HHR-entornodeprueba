@@ -4,11 +4,13 @@ import path from 'path';
 import { defineConfig, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import viteCompression from 'vite-plugin-compression';
 import { VitePWA } from 'vite-plugin-pwa';
 import { chunkFileNameForChunk, chunkForModule } from './scripts/config/chunkingPolicy';
 import { createPrecacheGraphGuard } from './scripts/config/pwaPrecacheGraph';
-import { ONLINE_ONLY_ASSET_GLOBS } from './scripts/config/onlineOnlyAssets.mjs';
+import {
+  ONLINE_ONLY_ASSET_GLOBS,
+  ONLINE_ONLY_PRECACHE_PATTERNS,
+} from './scripts/config/onlineOnlyAssets.mjs';
 import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
 import { netlifyFunctionDevServerPlugin } from './scripts/config/netlifyFunctionDevServer';
 import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
@@ -50,6 +52,9 @@ function excelJsRuntimeAssetPlugin(): Plugin {
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production';
   const precacheGraph = createPrecacheGraphGuard();
+  const onlineOnlyPreloadRegexes = ONLINE_ONLY_PRECACHE_PATTERNS.map(
+    pattern => new RegExp(pattern)
+  );
   const isNetlifyLocalDev =
     process.env.NETLIFY_LOCAL === 'true' ||
     process.env.NETLIFY === 'true' ||
@@ -146,24 +151,6 @@ export default defineConfig(({ mode }) => {
           type: 'module',
         },
       }),
-      // Gzip compression for production builds
-      isProduction &&
-        viteCompression({
-          algorithm: 'gzip',
-          ext: '.gz',
-          threshold: 10240, // Only compress files > 10KB
-          verbose: false,
-          deleteOriginFile: false,
-        }),
-      // Brotli compression (better ratio than gzip)
-      isProduction &&
-        viteCompression({
-          algorithm: 'brotliCompress',
-          ext: '.br',
-          threshold: 10240,
-          verbose: false,
-          deleteOriginFile: false,
-        }),
     ].filter(Boolean),
     define: {
       'import.meta.env.VITE_E2E_MODE': JSON.stringify(process.env.VITE_E2E_MODE || 'false'),
@@ -173,9 +160,24 @@ export default defineConfig(({ mode }) => {
       ),
     },
     build: {
-      // Prefer true lazy loading over speculative preload for heavy feature chunks.
-      // This keeps PDF/Excel vendors out of the critical bootstrap path.
-      modulePreload: false,
+      // Preload direct static dependencies in parallel on high-RTT links (Rapa Nui 3G/satellite)
+      // while keeping online-only/heavy vendors (Excel, PDF, DICOM, HEIC, Moa, Rayen) strictly lazy.
+      modulePreload: {
+        polyfill: false,
+        resolveDependencies: (_url, deps, { hostType }) =>
+          deps.filter(dep => {
+            if (onlineOnlyPreloadRegexes.some(pattern => pattern.test(dep))) {
+              return false;
+            }
+            if (
+              hostType === 'html' &&
+              (dep.includes('vendor-firebase-firestore-') || dep.includes('vendor-localdb-'))
+            ) {
+              return false;
+            }
+            return true;
+          }),
+      },
       commonjsOptions: {
         include: [/node_modules/, /functions\/lib\/minsal\/.*\.js$/],
       },
@@ -195,9 +197,6 @@ export default defineConfig(({ mode }) => {
           drop_debugger: isProduction,
           passes: isProduction ? 2 : 1,
           pure_funcs: isProduction ? ['console.log', 'console.debug'] : [],
-        },
-        mangle: {
-          safari10: true,
         },
       },
       // Target modern browsers for smaller output

@@ -25,44 +25,62 @@ const resolveReadyPromise = (): Promise<unknown> =>
     ? (firebaseConfig as { firebaseReady: Promise<unknown> }).firebaseReady
     : Promise.resolve();
 
-const resolveFirestoreReadyPromise = (): Promise<unknown> =>
-  'firestoreReady' in firebaseConfig
-    ? (firebaseConfig as { firestoreReady: Promise<unknown> }).firestoreReady
-    : resolveReadyPromise();
+const resolveFirestoreReadyPromise = (): Promise<unknown> => {
+  const configNamespace = firebaseConfig as Record<string, unknown>;
+  if (typeof configNamespace.ensureFirestoreReady === 'function') {
+    return (configNamespace.ensureFirestoreReady as () => Promise<unknown>)();
+  }
+  if (configNamespace.firestoreReady instanceof Promise) {
+    return configNamespace.firestoreReady;
+  }
+  return resolveReadyPromise();
+};
 
 export const createFirebaseConfigRuntimeAdapter = (
   overrides: Partial<FirebaseConfigRuntimeAdapter> = {}
-): FirebaseConfigRuntimeAdapter => ({
-  ready: resolveReadyPromise(),
-  readyFirestore: resolveFirestoreReadyPromise(),
-  getApp: () => {
-    const app = (firebaseConfig as { app?: FirebaseApp }).app;
-    if (!app) {
-      throw new Error('Firebase app instance is not available yet.');
-    }
-    return app;
-  },
-  getOptionalApp: () => (firebaseConfig as { app?: FirebaseApp }).app ?? null,
-  getAuth: () => {
-    const auth = (firebaseConfig as { auth?: Auth }).auth;
-    if (!auth) {
-      throw new Error('Auth instance is not available yet.');
-    }
-    return auth;
-  },
-  getOptionalAuth: () => (firebaseConfig as { auth?: Auth }).auth ?? null,
-  getDb: () => {
-    const db = (firebaseConfig as { db?: Firestore }).db;
-    if (!db) {
-      throw new Error('Firestore instance is not available yet.');
-    }
-    return db;
-  },
-  getOptionalDb: () => (firebaseConfig as { db?: Firestore }).db ?? null,
-  getFunctions: () => firebaseConfig.getFunctionsInstance(),
-  getRegionalFunctions: region => firebaseConfig.getRegionalFunctionsInstance(region),
-  getStorage: () => firebaseConfig.getStorageInstance(),
-  ...overrides,
-});
+): FirebaseConfigRuntimeAdapter => {
+  const hasReadyFirestoreOverride = Object.prototype.hasOwnProperty.call(
+    overrides,
+    'readyFirestore'
+  );
+  const { readyFirestore: readyFirestoreOverride, ...restOverrides } = overrides;
+
+  return {
+    ready: resolveReadyPromise(),
+    get readyFirestore() {
+      return hasReadyFirestoreOverride
+        ? (readyFirestoreOverride as Promise<unknown>)
+        : resolveFirestoreReadyPromise();
+    },
+    getApp: () => {
+      const app = (firebaseConfig as { app?: FirebaseApp }).app;
+      if (!app) {
+        throw new Error('Firebase app instance is not available yet.');
+      }
+      return app;
+    },
+    getOptionalApp: () => (firebaseConfig as { app?: FirebaseApp }).app ?? null,
+    getAuth: () => {
+      const auth = (firebaseConfig as { auth?: Auth }).auth;
+      if (!auth) {
+        throw new Error('Auth instance is not available yet.');
+      }
+      return auth;
+    },
+    getOptionalAuth: () => (firebaseConfig as { auth?: Auth }).auth ?? null,
+    getDb: () => {
+      const db = (firebaseConfig as { db?: Firestore }).db;
+      if (!db) {
+        throw new Error('Firestore instance is not available yet.');
+      }
+      return db;
+    },
+    getOptionalDb: () => (firebaseConfig as { db?: Firestore }).db ?? null,
+    getFunctions: () => firebaseConfig.getFunctionsInstance(),
+    getRegionalFunctions: region => firebaseConfig.getRegionalFunctionsInstance(region),
+    getStorage: () => firebaseConfig.getStorageInstance(),
+    ...restOverrides,
+  };
+};
 
 export const defaultFirebaseConfigRuntimeAdapter = createFirebaseConfigRuntimeAdapter();
