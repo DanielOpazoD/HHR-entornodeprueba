@@ -3,10 +3,25 @@ import { recordOperationalErrorTelemetry } from '@/services/observability/operat
 
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 
+export const MAX_LOCAL_AUDIT_LOGS = 2000;
+
+export const pruneExcessAuditLogs = async (
+  maxEntries: number = MAX_LOCAL_AUDIT_LOGS
+): Promise<number> => {
+  if (typeof db.auditLogs.count !== 'function') return 0;
+  const total = await db.auditLogs.count();
+  if (total <= maxEntries) return 0;
+  const oldest = await db.auditLogs.orderBy('timestamp').toArray();
+  const toDelete = oldest.slice(0, total - maxEntries);
+  await Promise.all(toDelete.map(entry => db.auditLogs.delete(entry.id)));
+  return toDelete.length;
+};
+
 export const saveAuditLog = async (log: AuditLogEntry): Promise<void> => {
   try {
     await ensureDbReady();
     await db.auditLogs.put(log);
+    await pruneExcessAuditLogs();
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_audit_log', error, {
       code: 'indexeddb_save_audit_log_failed',
