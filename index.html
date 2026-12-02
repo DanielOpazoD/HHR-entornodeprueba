@@ -1,11 +1,10 @@
-<!DOCTYPE html>
-<html lang="es" style="background-color: #eef4f8;">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!doctype html>
+<html lang="es" style="background-color: #eef4f8">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HHR Hospital Tracker</title>
-    <link rel="stylesheet" href="/app-chrome.css">
+    <link rel="stylesheet" href="/app-chrome.css" />
     <script src="/startup-surface.js"></script>
     <!--
       Startup UX contract:
@@ -16,53 +15,76 @@
       - keep html[data-preboot-surface="app"] body styling here as the minimal shell surface
     -->
     <style>
-        html,
-        body,
-        #root {
-            min-height: 100vh;
-        }
+      html,
+      body,
+      #root {
+        min-height: 100vh;
+      }
 
-        body {
-            margin: 0;
-            background: transparent;
-            color: #0f172a;
-        }
+      body {
+        margin: 0;
+        background: transparent;
+        color: #0f172a;
+      }
 
-        #root {
-            background: transparent;
-        }
+      #root {
+        background: transparent;
+      }
 
-        html[data-preboot-surface="login"] body,
-        html[data-preboot-surface="login"] #root {
-            background: transparent;
-        }
+      html[data-preboot-surface='login'] body,
+      html[data-preboot-surface='login'] #root {
+        background: transparent;
+      }
 
-        html[data-preboot-surface="app"] body,
-        html[data-preboot-surface="app"] #root {
-            background: transparent;
-        }
+      html[data-preboot-surface='app'] body,
+      html[data-preboot-surface='app'] #root {
+        background: transparent;
+      }
     </style>
     <!-- PWA -->
-    <meta name="theme-color" content="#0284c7">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="HHR">
-    <link rel="icon" type="image/svg+xml" href="/images/logos/logo_HHR.svg">
-    <link rel="shortcut icon" href="/images/logos/logo_HHR.svg">
-    <link rel="apple-touch-icon" href="/images/icon-192.png">
+    <meta name="theme-color" content="#0284c7" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="HHR" />
+    <link rel="icon" type="image/svg+xml" href="/images/logos/logo_HHR.svg" />
+    <link rel="shortcut icon" href="/images/logos/logo_HHR.svg" />
+    <link rel="apple-touch-icon" href="/images/icon-192.png" />
 
-    <link rel="stylesheet" href="/src/index.css">
+    <!-- Warm DNS+TLS to core clinical backend origins on high-RTT links (Rapa Nui). -->
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+    <link
+      rel="preconnect"
+      href="https://southamerica-west1-hhr-pruebas.cloudfunctions.net"
+      crossorigin
+    />
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
+    <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
+    <link rel="dns-prefetch" href="https://southamerica-west1-hhr-pruebas.cloudfunctions.net" />
+
+    <link rel="stylesheet" href="/src/index.css" />
 
     <!-- Google Identity Services (GSI) -->
     <!-- Firebase Auth popups handle their own communication, GSI is redundant and can conflict -->
     <!-- Preload toolbar fonts so labels retain their width during refresh bootstrap. -->
-    <link rel="preload" href="/node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-</head>
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+  </head>
 
-<body class="text-slate-900" style="background: transparent;">
+  <body class="text-slate-900" style="background: transparent">
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
-</body>
-
+  </body>
 </html>

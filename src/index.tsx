@@ -70,7 +70,16 @@ const renderBootstrapLoadingScreen = () => {
     pathname,
   });
   if (loadingScreenDecision.renderBootstrapRouteChrome) {
-    preloadPostLoginRoute();
+    preloadPostLoginRoute(
+      () =>
+        import('@/application/ports/dailyRecordPort').then(module =>
+          module.preloadDailyRecordReadPath()
+        ),
+      () =>
+        import('@/services/firebase-runtime/firebaseConfig').then(module =>
+          module.ensureFirestoreReady()
+        )
+    );
     root.render(
       <React.StrictMode>
         <BootstrapRouteChrome day={openingDay} />
@@ -113,7 +122,7 @@ const appModulePromise = import('@/App').then(module => {
   return module;
 });
 
-reconcileBootstrapRuntime()
+reconcileBootstrapRuntime({ deferVersionCheck: true })
   .then(async clientRecovery => {
     if (clientRecovery.status === 'reload') {
       const result = {

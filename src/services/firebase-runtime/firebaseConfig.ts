@@ -145,6 +145,8 @@ export const ensureFirestoreReady = (): Promise<{
   db: Firestore;
 }> => {
   if (!firestoreBootstrapPromise) {
+    // Overlap vendor-firebase-firestore chunk download/parse with auth core bootstrap.
+    void import('firebase/firestore').catch(() => {});
     firestoreBootstrapPromise = (async () => {
       const coreServices = await firebaseCoreBootstrapPromise;
       const firestoreServices = await initializeFirestoreService(coreServices.app);
