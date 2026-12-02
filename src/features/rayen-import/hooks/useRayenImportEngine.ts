@@ -7,7 +7,8 @@ import * as dailyRecordQuery from '@/hooks/useDailyRecordQuery';
 import { useRepositories } from '@/context/RepositoryContext';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { resolveRayenPolicyBlockMessage, useRayenImportMode } from './useRayenImportMode';
+import type { RayenImportPolicy } from '../settings/rayenImportSettings';
+import { resolveRayenPolicyBlockMessage, type RayenImportPolicyStatus } from './useRayenImportMode';
 import {
   INITIAL_RAYEN_IMPORT_STATE,
   visibleErrorTechnicalDetail,
@@ -59,7 +60,17 @@ const useRayenSyncRequestController = () => {
 const loadInvalidEpisodeIds = async () =>
   (await import('@/services/census/invalidClinicalEpisodeService')).loadInvalidClinicalEpisodeIds();
 
-export const useRayenImportEngine = (selectedCensusDate?: string) => {
+export interface RayenImportEngineInput {
+  selectedDate?: string;
+  policy: RayenImportPolicy;
+  policyStatus: RayenImportPolicyStatus;
+}
+
+export const useRayenImportEngine = ({
+  selectedDate: selectedCensusDate,
+  policy,
+  policyStatus,
+}: RayenImportEngineInput) => {
   const queryClient = useQueryClient();
   // Automatic discovery does not confer the evidence bonus of a manually curated roster. The
   // roster has one row per person, so two Eloísa IDs that spell alike stay two people.
@@ -73,7 +84,7 @@ export const useRayenImportEngine = (selectedCensusDate?: string) => {
     () => savedStaffRows(tens.manualData ?? [], tens.identities, 'tens'),
     [tens.manualData, tens.identities]
   );
-  const { policy, mode, status: policyStatus } = useRayenImportMode();
+  const mode = policy.mode;
   const dailyRecordData = useDailyRecordData();
   const { currentUser, role } = useAuth();
   const { mutateAsync: saveDailyRecordMutation } = dailyRecordQuery.useSaveDailyRecordMutation();

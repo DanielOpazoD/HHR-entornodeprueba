@@ -1,9 +1,13 @@
 import type React from 'react';
 import { useEffect } from 'react';
+import type { RayenImportPolicy } from '../settings/rayenImportSettings';
+import type { RayenImportPolicyStatus } from './useRayenImportMode';
 import { useRayenImportEngine, type RayenImportEngineValue } from './useRayenImportEngine';
 
 interface RayenImportEngineHostProps {
   selectedDate?: string;
+  policy: RayenImportPolicy;
+  policyStatus: RayenImportPolicyStatus;
   onEngineReady: (value: RayenImportEngineValue) => void;
 }
 
@@ -14,9 +18,11 @@ interface RayenImportEngineHostProps {
  */
 export const RayenImportEngineHost: React.FC<RayenImportEngineHostProps> = ({
   selectedDate,
+  policy,
+  policyStatus,
   onEngineReady,
 }) => {
-  const value = useRayenImportEngine(selectedDate);
+  const value = useRayenImportEngine({ selectedDate, policy, policyStatus });
   useEffect(() => {
     onEngineReady(value);
   }, [onEngineReady, value]);

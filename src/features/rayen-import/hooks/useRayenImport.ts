@@ -48,7 +48,7 @@ export type UseRayenImportReturn = RayenImportEngineValue & {
  * review, recovery retry, or day-bootstrap auto-start occurs.
  */
 export const useRayenImport = (selectedCensusDate?: string): UseRayenImportReturn => {
-  const { mode, status: policyStatus } = useRayenImportMode();
+  const { policy, mode, status: policyStatus } = useRayenImportMode();
   const { role } = useAuth();
   const isAdmin = isAdminAppRole(role);
 
@@ -93,10 +93,15 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
   }, []);
 
   const triggerImport = useCallback<RayenImportEngineValue['triggerImport']>(
-    async (...args) => {
+    async (health, ...rest) => {
+      // Avoid downloading the heavy sync engine when preflight already proved Eloísa is disconnected.
+      if (!engineRef.current && !health.canSync) {
+        setEngineLoadError(null);
+        return 'blocked';
+      }
       try {
         const engine = await ensureEngine();
-        return await engine.triggerImport(...args);
+        return await engine.triggerImport(health, ...rest);
       } catch {
         return 'blocked';
       }
@@ -169,11 +174,20 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
         { fallback: null },
         React.createElement(LazyRayenImportEngineHost, {
           selectedDate: selectedCensusDate,
+          policy,
+          policyStatus,
           onEngineReady: handleEngineReady,
         })
       )
     );
-  }, [engineActivated, handleEngineError, handleEngineReady, selectedCensusDate]);
+  }, [
+    engineActivated,
+    handleEngineError,
+    handleEngineReady,
+    policy,
+    policyStatus,
+    selectedCensusDate,
+  ]);
 
   return useMemo<UseRayenImportReturn>(() => {
     if (engineValue) {
