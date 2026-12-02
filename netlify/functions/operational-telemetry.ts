@@ -39,7 +39,8 @@ export const createOperationalTelemetryHandler =
         requestOrigin,
         headers: { 'Cache-Control': 'no-store' },
       });
-    if (!isOriginAllowed(requestOrigin)) return response(403, { error: 'Origin not allowed' });
+    if (!requestOrigin || !isOriginAllowed(requestOrigin))
+      return response(403, { error: 'Origin not allowed' });
     if (event.httpMethod === 'OPTIONS')
       return buildCorsPreflightResponse(requestOrigin, {
         allowedHeaders: 'Content-Type',
