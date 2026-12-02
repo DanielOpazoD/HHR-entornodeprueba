@@ -25,7 +25,7 @@ export interface WoundCareEpisodeSectionProps {
   ) => Promise<{ success: boolean; error?: string }>;
   onConsentAction: () => void;
   onPrintConsent: () => void;
-  onShowMobileQr: () => void;
+  onShowMobileQr?: () => void;
 }
 
 export const WoundCareEpisodeSection: React.FC<WoundCareEpisodeSectionProps> = ({
@@ -82,15 +82,17 @@ export const WoundCareEpisodeSection: React.FC<WoundCareEpisodeSectionProps> = (
           {group.isCurrent && !readOnly && (
             <div className="flex items-center gap-1.5 flex-wrap">
               <PhotoUploadButton onFileSelected={onFileSelected} />
-              <button
-                type="button"
-                onClick={onShowMobileQr}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-md transition-colors touch-manipulation"
-                title="Ver QR para carga móvil"
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                <span>Ver QR</span>
-              </button>
+              {onShowMobileQr && (
+                <button
+                  type="button"
+                  onClick={onShowMobileQr}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-md transition-colors touch-manipulation"
+                  title="Ver QR para carga móvil"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>Ver QR</span>
+                </button>
+              )}
               <div className="w-px h-5 bg-slate-200 mx-0.5" />
               <button
                 type="button"

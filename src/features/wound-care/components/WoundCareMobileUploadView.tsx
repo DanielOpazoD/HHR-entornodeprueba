@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Camera, CheckCircle2, Loader2, ShieldCheck, UploadCloud } from 'lucide-react';
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import {
   uploadWoundCareMobilePhoto,
   validateWoundCareMobileUploadSession,
@@ -66,11 +67,13 @@ const resolveSessionIdFromPath = (): string =>
     : decodeURIComponent(window.location.pathname.split('/').pop() || '');
 
 export const WoundCareMobileUploadView: React.FC = () => {
+  const isMobileUploadEnabled = useFeatureFlag('WOUND_CARE_MOBILE_UPLOAD');
   const sessionId = useMemo(() => resolveSessionIdFromPath(), []);
   const [session, setSession] = useState<WoundCareMobileUploadSessionPayload | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'uploading' | 'done' | 'error'>(
     'loading'
   );
+  const effectiveStatus = isMobileUploadEnabled ? status : 'disabled';
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [description, setDescription] = useState('');
@@ -93,6 +96,7 @@ export const WoundCareMobileUploadView: React.FC = () => {
   );
 
   useEffect(() => {
+    if (!isMobileUploadEnabled) return;
     let cancelled = false;
     const validate = async () => {
       try {
@@ -110,7 +114,7 @@ export const WoundCareMobileUploadView: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [isMobileUploadEnabled, sessionId]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -178,7 +182,7 @@ export const WoundCareMobileUploadView: React.FC = () => {
           )}
         </header>
 
-        {status === 'ready' && session && !identityConfirmed && (
+        {effectiveStatus === 'ready' && session && !identityConfirmed && (
           <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <p className="font-semibold">Confirme la identidad del paciente</p>
             <p className="mt-1 text-xs leading-relaxed">
@@ -195,20 +199,27 @@ export const WoundCareMobileUploadView: React.FC = () => {
           </div>
         )}
 
-        {status === 'loading' && (
+        {effectiveStatus === 'disabled' && (
+          <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600">
+            La carga móvil por QR está deshabilitada temporalmente. Registre las fotografías desde
+            la entrega de turno en el equipo clínico.
+          </div>
+        )}
+
+        {effectiveStatus === 'loading' && (
           <div className="mt-10 flex flex-col items-center justify-center rounded-md border border-slate-200 bg-white p-6 text-center">
             <Loader2 className="h-7 w-7 animate-spin text-sky-600" />
             <p className="mt-3 text-sm text-slate-500">Validando QR...</p>
           </div>
         )}
 
-        {status === 'error' && (
+        {effectiveStatus === 'error' && (
           <div className="rounded-md border border-rose-100 bg-white p-4 text-sm text-rose-700">
             {error}
           </div>
         )}
 
-        {(status === 'ready' || status === 'uploading') && identityConfirmed && (
+        {(effectiveStatus === 'ready' || effectiveStatus === 'uploading') && identityConfirmed && (
           <form
             onSubmit={handleSubmit}
             className="space-y-3 rounded-md border border-slate-200 bg-white p-4"
@@ -280,7 +291,7 @@ export const WoundCareMobileUploadView: React.FC = () => {
           </form>
         )}
 
-        {status === 'done' && (
+        {effectiveStatus === 'done' && (
           <div className="rounded-md border border-emerald-100 bg-white p-5 text-center">
             <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
             <p className="mt-2 text-sm font-semibold text-slate-800">Foto guardada</p>
