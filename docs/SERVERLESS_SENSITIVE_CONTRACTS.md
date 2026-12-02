@@ -51,6 +51,17 @@ cookies, sesiones, UID ni excepciones.
 Este callable recibe un lote acotado, no acepta rutas arbitrarias y registra únicamente
 telemetría agregada sin identificadores de pacientes ni valores clínicos.
 
+### Réplicas paralelas Gen 2 en Santiago (`southamerica-west1`, Fase A Strangler)
+
+Para acercar los callables clínicos críticos a Firestore (`southamerica-west1`) y avanzar la migración a Cloud Functions Gen 2 sin corte de servicio, se publican en paralelo mediante `functions/lib/runtime/santiagoCallable.js` (cuenta de servicio `${projectId}@appspot.gserviceaccount.com`, concurrencia 1, `minInstances: 0`, `maxInstances: 10`, compartiendo exactamente los mismos handlers, autenticación y transacciones que sus equivalentes Gen 1):
+
+- **Autoridad de censo y enriquecimiento clínico (`1 GiB`, `cpu: 1`):** `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`.
+- **Historial CUDYR (`1 GiB`, `cpu: 1`):** `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`.
+- **Ajuste CUDYR, MINSAL y políticas de especialidad (`256 MiB`, `gcf_gen1`):** `setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`.
+- **Sugerencia Jev (`512 MiB`, `gcf_gen1`, `timeoutSeconds: 30`, secreto `TYPESAFE_API_KEY`):** `requestSpecialtyJevSuggestionSantiago`.
+
+Mientras dure la Fase A, los clientes siguen invocando los endpoints Gen 1 existentes; el corte de cliente a Santiago requiere habilitar previamente `roles/run.invoker` por servicio en Cloud Run (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts`.
+
 `setAdminCudyrResult` acepta únicamente las categorías CUDYR `A1` a `D3` o `null`
 para eliminar el resultado. Exige administrador, coincidencia exacta del episodio clínico y
 control optimista de versión; conserva las demás escalas y guarda historia y auditoría.

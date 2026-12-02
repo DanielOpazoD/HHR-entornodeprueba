@@ -25,10 +25,28 @@
       "testFiles": ["src/tests/functions/cudyrHistoryFunctions.test.ts"]
     },
     {
+      "id": "cudyr_permanent_history_santiago",
+      "functionFile": "functions/lib/cudyrHistoryFunctions.js",
+      "endpoint": "archiveCudyrHistorySantiago",
+      "testFiles": [
+        "src/tests/functions/cudyrHistoryFunctions.test.ts",
+        "src/tests/functions/santiagoGen2Callables.test.ts"
+      ]
+    },
+    {
       "id": "cudyr_permanent_history_read",
       "functionFile": "functions/lib/cudyrHistoryFunctions.js",
       "endpoint": "readCudyrHistory",
       "testFiles": ["src/tests/functions/cudyrHistoryFunctions.test.ts"]
+    },
+    {
+      "id": "cudyr_permanent_history_read_santiago",
+      "functionFile": "functions/lib/cudyrHistoryFunctions.js",
+      "endpoint": "readCudyrHistorySantiago",
+      "testFiles": [
+        "src/tests/functions/cudyrHistoryFunctions.test.ts",
+        "src/tests/functions/santiagoGen2Callables.test.ts"
+      ]
     },
     {
       "id": "send_census_email",
@@ -49,10 +67,28 @@
       "testFiles": ["src/tests/functions/rayenClinicalEnrichmentFunctions.test.ts"]
     },
     {
+      "id": "rayen_clinical_enrichment_batch_santiago",
+      "functionFile": "functions/lib/rayenClinicalEnrichmentFunctions.js",
+      "endpoint": "applyRayenClinicalEnrichmentBatchSantiago",
+      "testFiles": [
+        "src/tests/functions/rayenClinicalEnrichmentFunctions.test.ts",
+        "src/tests/functions/santiagoGen2Callables.test.ts"
+      ]
+    },
+    {
       "id": "admin_cudyr_result",
       "functionFile": "functions/lib/adminCudyrResultFunctions.js",
       "endpoint": "setAdminCudyrResult",
       "testFiles": ["src/tests/functions/adminCudyrResultFunctions.test.ts"]
+    },
+    {
+      "id": "admin_cudyr_result_santiago",
+      "functionFile": "functions/lib/adminCudyrResultFunctions.js",
+      "endpoint": "setAdminCudyrResultSantiago",
+      "testFiles": [
+        "src/tests/functions/adminCudyrResultFunctions.test.ts",
+        "src/tests/functions/santiagoGen2Callables.test.ts"
+      ]
     },
     {
       "id": "medical_handoff_spreadsheet",
