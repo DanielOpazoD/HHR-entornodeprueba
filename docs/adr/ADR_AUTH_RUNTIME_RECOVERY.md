@@ -67,4 +67,4 @@ server operation; interrupted Auth writes leave access closed until an administr
 repairs the same UID. No clinical source documents are part of that repair.
 Session expiry/revocation closes the connected UI while preserving owned pending
 edits; backend checks remain authoritative during network interruptions. See
-[AUTH_ACCESS_MODEL.md](AUTH_ACCESS_MODEL.md) for activation, private recovery and rollout.
+[AUTH_ACCESS_MODEL.md](../AUTH_ACCESS_MODEL.md) for activation, private recovery and rollout.

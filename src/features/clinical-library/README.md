@@ -37,17 +37,17 @@ La vista previa, descarga e impresión usan los mismos bytes y cualquier edició
 PDF preparado. Ambos tipos de acta admiten A4 o Carta vertical; cambiar el tamaño conserva
 los campos y exige generar nuevamente el PDF. Los formularios en blanco también incluyen sus
 Word institucionales editables.
-La procedencia y actualización del catálogo se describen en [actas de farmacia](../../../docs/actas-farmacia.md).
+La procedencia y actualización del catálogo se describen en [actas de farmacia](../../../docs/features/actas-farmacia.md).
 
-La [guía de formularios compartidos](../../../docs/formularios-clinicos.md) documenta el catálogo
+La [guía de formularios compartidos](../../../docs/features/formularios-clinicos.md) documenta el catálogo
 común, los mapas de impresión y el modo de ingreso manual o desde una cama/cuna clínica.
 
 El informe del Salvador admite capturas DICOM seleccionadas como anexos al Word.
-El [contrato del visor y los anexos](../../../docs/MMRAD_DICOM.md) describe su carga
+El [contrato del visor y los anexos](../../../docs/features/MMRAD_DICOM.md) describe su carga
 diferida, vinculación al paciente, memoria temporal y límites de conexión.
 
-La [guía de MEDIF](../../../docs/medif.md) describe los modos manual y censo, las preferencias,
-los borradores y los PDF. El [diccionario de variables](../../../docs/medif-variables.md)
+La [guía de MEDIF](../../../docs/features/medif.md) describe los modos manual y censo, las preferencias,
+los borradores y los PDF. El [diccionario de variables](../../../docs/features/medif-variables.md)
 detalla las 137 variables distribuidas en diez secciones.
 
 ## Estructura

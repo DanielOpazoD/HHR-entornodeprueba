@@ -39,7 +39,7 @@ sin repartir la inicialización por hooks, servicios o features.
 
 ## Guías relacionadas
 
-- Runtime y recovery de auth: [docs/ADR_AUTH_RUNTIME_RECOVERY.md](../../../docs/ADR_AUTH_RUNTIME_RECOVERY.md)
+- Runtime y recovery de auth: [docs/adr/ADR_AUTH_RUNTIME_RECOVERY.md](../../../docs/adr/ADR_AUTH_RUNTIME_RECOVERY.md)
 - Política Firebase general: [docs/FIREBASE_POLICY.md](../../../docs/FIREBASE_POLICY.md)
 - Soporte operativo: [docs/RUNBOOK_SUPPORT_OPERATIONS.md](../../../docs/RUNBOOK_SUPPORT_OPERATIONS.md)
 

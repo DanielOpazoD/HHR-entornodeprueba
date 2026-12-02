@@ -226,8 +226,8 @@ luego remoto»: cada comando conserva su política de confirmación, copia local
 resultado llega hasta quien lo pidió. Una proyección optimista
 (`usePatchDailyRecordMutation`) no es una confirmación del servidor. Las rutas, guardas y
 límites están en [SYNC_CONCURRENCY_MODEL.md](SYNC_CONCURRENCY_MODEL.md); la precedencia, en
-[Daily Record Runtime Path](ADR_DAILY_RECORD_RUNTIME_PATH.md) y
-[Daily Census Truth Contract](ADR_DAILY_CENSUS_TRUTH_CONTRACT.md).
+[Daily Record Runtime Path](adr/ADR_DAILY_RECORD_RUNTIME_PATH.md) y
+[Daily Census Truth Contract](adr/ADR_DAILY_CENSUS_TRUTH_CONTRACT.md).
 
 **Paso a paso.** Diez flujos clave (`census.open-day-flow`, `census.edit-patient`,
 `census.cell-save-flow`, `census.discharge`, `eloisa.copy-and-sync`, `eloisa.sync-flow`,
@@ -257,10 +257,10 @@ Si alguno hace falta de nuevo, primero una decisión escrita que diga qué respo
 
 - [Vistas C4](architecture/c4/README.md): contexto, contenedores y componentes, como foto de
   un commit fijo.
-- Decisiones por subsistema: [censo](ADR_DAILY_RECORD_RUNTIME_PATH.md),
-  [auth](ADR_AUTH_RUNTIME_RECOVERY.md),
-  [documentos clínicos](ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md),
-  [entrega](ADR_HANDOFF_RUNTIME_SURFACES.md), [repositorios](../src/services/repositories/README.md)
+- Decisiones por subsistema: [censo](adr/ADR_DAILY_RECORD_RUNTIME_PATH.md),
+  [auth](adr/ADR_AUTH_RUNTIME_RECOVERY.md),
+  [documentos clínicos](adr/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md),
+  [entrega](adr/ADR_HANDOFF_RUNTIME_SURFACES.md), [repositorios](../src/services/repositories/README.md)
   y [almacenamiento y cola](../src/services/storage/README.md).
 - Cómo cambiar y probar: [CONTRIBUTING.md](../CONTRIBUTING.md); controles de capas juntos:
   `npm run check:quality`.

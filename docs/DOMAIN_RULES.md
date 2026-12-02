@@ -423,7 +423,7 @@ ni una nueva sincronización real. Este PR documental no vuelve a ejecutar escri
 
 Estos documentos conservan la mecánica y evidencia de cada área, sin reemplazar la intención:
 
-- [Verdad compartida del censo](ADR_DAILY_CENSUS_TRUTH_CONTRACT.md).
+- [Verdad compartida del censo](adr/ADR_DAILY_CENSUS_TRUTH_CONTRACT.md).
 - [Recuperación del censo y ubicación neonatal](RUNBOOK_DAILY_CENSUS_RECOVERY.md).
 - [Control diario CUDYR](features/cudyr/CUDYR_DAILY_CONTROL.md).
 - [Fuentes y conciliación histórica](features/cudyr/CUDYR_HISTORICAL_METHOD.md).

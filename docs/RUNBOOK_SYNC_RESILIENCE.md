@@ -304,7 +304,7 @@ Estados esperados:
 Regla de seguridad: una acción sugerida por convergencia nunca reemplaza `authority mode`, merge por
 intención clínica, invariantes post-merge ni guardrails anti-rollback del centro de conflictos.
 
-Referencia: `docs/ADR_SYNC_CONVERGENCE_HEALTH.md`.
+Referencia: `docs/adr/ADR_SYNC_CONVERGENCE_HEALTH.md`.
 
 ## Procedimiento 2.3: pre-outbox y ack de escritura directa
 

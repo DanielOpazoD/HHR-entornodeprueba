@@ -49,9 +49,9 @@ consumidores operativos desaparecieron.
 ## Cambiar y verificar
 
 La autoridad y la precedencia se documentan una sola vez en
-[Daily Record Runtime Path](../../../docs/ADR_DAILY_RECORD_RUNTIME_PATH.md),
-[Daily Census Truth Contract](../../../docs/ADR_DAILY_CENSUS_TRUTH_CONTRACT.md) y
-[Sync Outcome Policy](../../../docs/ADR_SYNC_OUTCOME_POLICY.md).
+[Daily Record Runtime Path](../../../docs/adr/ADR_DAILY_RECORD_RUNTIME_PATH.md),
+[Daily Census Truth Contract](../../../docs/adr/ADR_DAILY_CENSUS_TRUTH_CONTRACT.md) y
+[Sync Outcome Policy](../../../docs/adr/ADR_SYNC_OUTCOME_POLICY.md).
 
 Elegir las suites del servicio y sus consumidores. Para eliminación, conservar
 las pruebas existentes de port, lectura, persistencia, concurrencia y outbox;

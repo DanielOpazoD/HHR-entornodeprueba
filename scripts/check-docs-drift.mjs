@@ -72,6 +72,15 @@ for (const fileName of fs.readdirSync(docsDirectory)) {
   if (!indexedPaths.has(absolutePath)) missing.push(`Not indexed: docs/${fileName}`);
 }
 
+const adrDirectory = path.join(docsDirectory, 'adr');
+if (fs.existsSync(adrDirectory)) {
+  for (const fileName of fs.readdirSync(adrDirectory)) {
+    if (!/^ADR_.+\.md$/.test(fileName)) continue;
+    const absolutePath = path.join(adrDirectory, fileName);
+    if (!indexedPaths.has(absolutePath)) missing.push(`Not indexed: docs/adr/${fileName}`);
+  }
+}
+
 const activeDocuments = new Set([
   documentationMap,
   ...indexedFiles.filter(filePath => filePath.endsWith('.md') && fs.existsSync(filePath)),

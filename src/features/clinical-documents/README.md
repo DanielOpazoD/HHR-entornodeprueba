@@ -15,7 +15,7 @@
 
 ## Decision Guide
 
-- Contrato del workspace y extensibilidad: [docs/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md](../../../docs/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md)
+- Contrato del workspace y extensibilidad: [docs/adr/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md](../../../docs/adr/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md)
 - Nota de arquitectura del feature: [ARCHITECTURE.md](./ARCHITECTURE.md)
 
 ## Flujo principal
@@ -122,4 +122,4 @@
 ## Safe change links
 
 - [docs/CI_GATES_AND_FAILURE_RUNBOOKS.md](../../../docs/CI_GATES_AND_FAILURE_RUNBOOKS.md)
-- [docs/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md](../../../docs/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md)
+- [docs/adr/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md](../../../docs/adr/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md)

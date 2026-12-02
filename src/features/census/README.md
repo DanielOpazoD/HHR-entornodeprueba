@@ -100,7 +100,7 @@ El IEEH ya no se completa desde el censo: se llena en el panel IEEH de la epicri
 - Los tipos del dominio (camas, movimientos) se importan directo de `src/types/domain/*`,
   sin archivos intermedios que solo los reexporten.
 - Los límites y significados visuales de signos vitales están documentados en
-  [`docs/VITAL_SIGNS_VISUAL_RANGES.md`](../../../docs/VITAL_SIGNS_VISUAL_RANGES.md); su configuración
+  [`docs/features/VITAL_SIGNS_VISUAL_RANGES.md`](../../../docs/features/VITAL_SIGNS_VISUAL_RANGES.md); su configuración
   ejecutable compartida vive en `src/constants/vitalSignsThresholds.ts`.
 
 ## Invariantes

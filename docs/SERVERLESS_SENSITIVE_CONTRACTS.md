@@ -21,7 +21,7 @@ ante errores. Metadatos e imágenes se obtienen sólo de destinos fijos instituc
 sin reenviar cookies RIS al visor. Cada instancia exige una capacidad firmada,
 ligada al usuario y al estudio/serie/SOP, con vencimiento y límite de 3,5 MB.
 Respuestas `no-store`, sin datos clínicos en logs o telemetría. Protocolo, cotas y
-pruebas: [MMRAD_DICOM.md](MMRAD_DICOM.md).
+pruebas: [MMRAD_DICOM.md](features/MMRAD_DICOM.md).
 
 `mmradDicomSantiago` (Firebase HTTP Gen2, `southamerica-west1`; `POST`, `OPTIONS`) trae
 los originales de más de 3,5 MB que `mmrad-dicom` no puede llevar, hasta 30 MB. Exige

@@ -1,7 +1,7 @@
 # `src/features/radiology`
 
 Imágenes del paciente: la lista de exámenes de MMRAD (búsqueda, informe, PDF) y el visor DICOM.
-El contrato del visor, la descarga y los anexos está en [MMRAD_DICOM.md](../../../docs/MMRAD_DICOM.md).
+El contrato del visor, la descarga y los anexos está en [MMRAD_DICOM.md](../../../docs/features/MMRAD_DICOM.md).
 
 ## Qué hay aquí
 

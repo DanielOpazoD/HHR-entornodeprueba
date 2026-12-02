@@ -202,7 +202,7 @@ emitidos vencen solos en unos 9 minutos en Universitas, y como máximo en 30. Se
 para firmar capacidades; no se requiere otra variable de despliegue.
 
 Para un `403 Origin not allowed` en un Deploy Preview, aplicar el
-[runbook de orígenes de Functions](CI_GATES_AND_FAILURE_RUNBOOKS.md#functions-preview-rechazado-por-origen).
+[runbook de orígenes de Functions](../CI_GATES_AND_FAILURE_RUNBOOKS.md#functions-preview-rechazado-por-origen).
 
 El servidor limita a 3,5 MB cada original para respetar el máximo de respuesta
 serverless (los mayores, hasta 30 MB, llegan desde Santiago), a 100 series/8000
