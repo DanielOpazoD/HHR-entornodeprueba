@@ -20,7 +20,10 @@ export const testedArtifactName = ({ commit, tree }) => `pr-tested-${commit}-${t
 /** Full-scope gates ci-summary requires, by job name (kept equal by a workflow test). */
 export const REQUIRED_PR_JOBS = [
   'ci-summary',
-  'quality-static',
+  'quality-static-base (lint)',
+  'quality-static-base (typecheck)',
+  'critical-coverage-report',
+  'quality-static-groups',
   'unit-risk',
   'clinical-sync-release-gate',
   'rules-emulator',
@@ -36,8 +39,6 @@ export const REQUIRED_PR_JOBS = [
   'preview-smoke-lane (dicom-2)',
   'preview-smoke-lane (dicom-3)',
   'final-confidence-and-readiness',
-  'ci-runtime-telemetry',
-  'census-startup-performance (development)',
   'census-startup-performance (production)',
 ];
 

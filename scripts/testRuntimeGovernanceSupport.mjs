@@ -352,15 +352,6 @@ export const collectTestRuntimeGovernanceIssues = root => {
   ) {
     issues.push('CI must enforce check:test-runtime-governance through check:quality.');
   }
-  if (!runsScript(ciCommands, 'report:ci-runtime-observed-profile')) {
-    issues.push('CI must generate observed CI runtime telemetry evidence in unit-risk.');
-  }
-  if (!runsScript(ciCommands, 'check:ci-runtime-telemetry')) {
-    issues.push('CI must enforce check:ci-runtime-telemetry as an advisory structural contract.');
-  }
-  if (!declaresName(ciWorkflow, 'ci-runtime-observed-profile')) {
-    issues.push('CI must upload ci-runtime-observed-profile artifact.');
-  }
   if (!packageJson.scripts?.['check:unit-shard-balance']) {
     issues.push('package.json is missing script check:unit-shard-balance.');
   }

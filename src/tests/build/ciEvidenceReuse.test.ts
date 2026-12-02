@@ -291,10 +291,9 @@ const SCOPE_JOBS = [
   'netlify-scope-gate',
   'tooling-scope-gate',
 ];
-// Run on a reused main push: the decision, its trivial scope records, the summary and
-// the work that exists only on main.
+// Run on a reused main push: only the decision, the summary and the work that exists only on main.
 const RUN_WHEN_REUSED = [
-  ...SCOPE_JOBS,
+  'ci-scope',
   'ci-strict-summary',
   'postmerge-evidence',
   'function-deploy-scope',
@@ -317,12 +316,17 @@ describe('the workflow skips only what the reused run already proved', () => {
     expect(['ci-summary', ...names].sort()).toEqual([...REQUIRED_PR_JOBS].sort());
   });
 
-  it('skips every test and quality job when the scope is reused', () => {
+  it('skips every test, focused-scope and quality job when the scope is reused', () => {
     const jobs = workflow();
     const skippedWhenReused = (id: string): boolean => {
       const job = jobs[id];
       const condition = job.if ?? '';
-      if (condition.includes("needs.ci-scope.outputs.scope == 'full'")) return true;
+      if (
+        /needs\.ci-scope\.outputs\.scope == '(?:full|docs-only|functions-only|netlify-only|tooling-only)'/.test(
+          condition
+        )
+      )
+        return true;
       if (/always\(\)|cancelled\(\)/.test(condition)) return false;
       return jobNeeds(job).some(skippedWhenReused);
     };

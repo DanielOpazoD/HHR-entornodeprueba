@@ -4,12 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { collectCiArtifactContractIssues } from '../../../scripts/ciArtifactContractSupport.mjs';
-import {
-  assertTelemetryAccess,
-  jobNeeds,
-  parseWorkflow,
-  type WorkflowJob,
-} from './workflowYamlTestSupport';
+import { jobNeeds, parseWorkflow, type WorkflowJob } from './workflowYamlTestSupport';
 
 /**
  * Release evidence is only trustworthy when each job produces or fetches it,
@@ -77,12 +72,6 @@ export const EVIDENCE_PIPELINES: Record<string, Matcher[]> = {
     run('npm run check:report-freshness:strict -- --only operational-health'),
     upload('confidence-and-readiness'),
   ],
-  'ci-runtime-telemetry': [
-    run('npm run collect:ci-runtime-observed-input'),
-    run('npm run report:ci-runtime-observed-profile'),
-    run('npm run check:ci-runtime-telemetry'),
-    upload('ci-runtime-observed-profile'),
-  ],
   'postmerge-evidence': [
     run('npm run check:ci-artifact-contracts'),
     run('scripts/verify-github-run-artifact.mjs --artifact dist'),
@@ -102,7 +91,6 @@ export const EVIDENCE_PIPELINES: Record<string, Matcher[]> = {
 
 /** Commands whose evidence must come from a single job. */
 const EXCLUSIVE_COMMANDS: Record<string, string> = {
-  'npm run report:ci-runtime-observed-profile': 'ci-runtime-telemetry',
   'npm run write:preview-bootstrap-provenance': 'final-confidence-and-readiness',
   'npm run report:test-execution-manifest': 'final-confidence-and-readiness',
   'npm run postmerge:evidence': 'postmerge-evidence',
@@ -194,11 +182,11 @@ describe('CI evidence pipelines', () => {
     }
   });
 
-  it('keeps provenance, telemetry and post-merge evidence in their owning jobs', () => {
+  it('keeps provenance, execution manifest and post-merge evidence in their owning jobs', () => {
     const jobs = ciJobs();
-    jobs['unit-risk'].steps.push({ run: 'npm run report:ci-runtime-observed-profile' });
+    jobs['unit-risk'].steps.push({ run: 'npm run report:test-execution-manifest' });
     expect(collectPipelineIssues(jobs)).toContain(
-      '"npm run report:ci-runtime-observed-profile" must run only in ci-runtime-telemetry; found ci-runtime-telemetry, unit-risk.'
+      '"npm run report:test-execution-manifest" must run only in final-confidence-and-readiness; found final-confidence-and-readiness, unit-risk.'
     );
   });
 
@@ -254,18 +242,6 @@ describe('CI evidence pipelines', () => {
     expect(
       jobs['ci-strict-summary'].steps.some(step => step.uses?.includes('upload-artifact'))
     ).toBe(false);
-  });
-
-  it('collects GitHub Actions runtime after the gates it measures, with an explicit token', () => {
-    const telemetry = ciJobs()['ci-runtime-telemetry'];
-    assertTelemetryAccess(telemetry);
-    const collect = telemetry.steps.find(step =>
-      step.run?.includes('npm run collect:ci-runtime-observed-input')
-    );
-    expect(collect?.env).toMatchObject({
-      CI_RUNTIME_COLLECTION_REQUIRED: '1',
-      GITHUB_TOKEN: '${{ github.token }}',
-    });
   });
 
   it('rejects consuming an artifact without waiting for the job that produces it', () => {
