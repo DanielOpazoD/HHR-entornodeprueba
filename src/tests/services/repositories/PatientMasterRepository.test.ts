@@ -80,4 +80,13 @@ describe('PatientMasterRepository transport failures', () => {
     });
     await expect(repository.searchPatients('alfa beta')).rejects.toBe(failure);
   });
+
+  it('rejects an unconfirmed cached snapshot in getPatientsPaginated instead of reporting empty', async () => {
+    vi.mocked(firestore.getDocs).mockResolvedValueOnce({
+      docs: [],
+      metadata: { fromCache: true, hasPendingWrites: false },
+    } as never);
+
+    await expect(repository.getPatientsPaginated(30)).rejects.toThrow(/índice de pacientes/i);
+  });
 });

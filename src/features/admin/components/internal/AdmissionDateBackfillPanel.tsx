@@ -29,9 +29,9 @@ export const AdmissionDateBackfillPanel: React.FC<AdmissionDateBackfillPanelProp
           <Search className="text-amber-600" size={20} />
         </div>
         <div className="space-y-1">
-          <h3 className="text-base font-bold leading-none text-slate-800">
+          <h2 className="text-base font-bold leading-none text-slate-800">
             Auditoría y corrección de fechas de ingreso
-          </h3>
+          </h2>
           <p className="max-w-2xl text-[11px] leading-relaxed text-slate-500">
             Revisa el histórico y corrige la fecha de ingreso cuando no coincide con la primera
             aparición del paciente en censo. La política usa la fecha de primera observación y la
@@ -129,9 +129,9 @@ export const AdmissionDateBackfillPanel: React.FC<AdmissionDateBackfillPanelProp
 
         {result.samples.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <h4 className="mb-3 text-[11px] font-black uppercase tracking-wider text-slate-500">
+            <h3 className="mb-3 text-[11px] font-black uppercase tracking-wider text-slate-500">
               Muestras de corrección
-            </h4>
+            </h3>
             <div className="space-y-2">
               {result.samples.map(sample => (
                 <div

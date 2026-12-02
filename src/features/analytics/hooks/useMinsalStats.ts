@@ -328,8 +328,8 @@ export function useMinsalStats(
     setCurrentYearMonth,
     isLoading:
       isRangeRecordsLoading ||
-      isReclassificationsLoading ||
-      (remoteStatsQuery.isLoading && !localFallbackStats),
+      (isReclassificationsLoading && !localRangeStats) ||
+      (remoteStatsQuery.isLoading && !localFallbackStats && !localRangeStats),
     error,
     refresh,
     comparison,

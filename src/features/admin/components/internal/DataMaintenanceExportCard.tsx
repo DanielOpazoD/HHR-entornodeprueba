@@ -43,18 +43,23 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
     <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100">
       <Download className="text-emerald-600" size={20} />
     </div>
-    <h3 className="mb-1 text-base font-bold text-slate-800">Exportar Respaldo Mensual</h3>
+    <h2 className="mb-1 text-base font-bold text-slate-800">Exportar Respaldo Mensual</h2>
     <p className="mb-4 text-[11px] leading-relaxed text-slate-500">
       Selecciona el periodo y descarga todos los registros en un archivo JSON seguro.
     </p>
 
     <div className="mb-6 grid grid-cols-2 gap-3">
       <div className="space-y-1.5">
-        <label className="ml-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+        <label
+          htmlFor="data-maintenance-export-year"
+          className="ml-1 text-[10px] font-black uppercase tracking-wider text-slate-400"
+        >
           Año
         </label>
         <div className="relative">
           <select
+            id="data-maintenance-export-year"
+            name="dataMaintenanceExportYear"
             value={selectedYear}
             onChange={event => onSelectYear(parseInt(event.target.value, 10))}
             className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
@@ -72,11 +77,16 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
         </div>
       </div>
       <div className="space-y-1.5">
-        <label className="ml-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+        <label
+          htmlFor="data-maintenance-export-month"
+          className="ml-1 text-[10px] font-black uppercase tracking-wider text-slate-400"
+        >
           Mes
         </label>
         <div className="relative">
           <select
+            id="data-maintenance-export-month"
+            name="dataMaintenanceExportMonth"
             value={selectedMonth}
             onChange={event => onSelectMonth(parseInt(event.target.value, 10))}
             className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"

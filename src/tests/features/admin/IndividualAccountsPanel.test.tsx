@@ -83,4 +83,16 @@ describe('individual account administration UI', () => {
       vi.mocked(callAccount).mock.calls.every(([name]) => name === 'listNursingAccounts')
     ).toBe(true);
   });
+
+  it('shows a retryable alert and hides the empty table when the list cannot be loaded', async () => {
+    vi.mocked(callAccount).mockRejectedValueOnce(new Error('offline'));
+    render(<NursingAccountsPanel />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Error de prueba');
+    expect(screen.queryByText(/No hay cuentas que coincidan/i)).toBeNull();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('synthetic@example.invalid')).toBeVisible();
+  });
 });

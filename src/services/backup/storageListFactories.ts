@@ -190,7 +190,25 @@ export const createListFilesInMonthWithReport = <
         async () => {
           const storage = await resolveBackupStorage(runtime);
           const monthRef = ref(storage, fullStoragePath);
-          const result = await listAll(monthRef);
+          const result = await withStorageDeadline(
+            listAll(monthRef),
+            DEFAULT_LIST_TIMEOUT_MS,
+            () => {
+              report.timedOut = true;
+              return null;
+            }
+          );
+
+          if (!result) {
+            recordOperationalTelemetry({
+              category: 'backup',
+              operation: 'list_storage_files_timeout',
+              status: 'degraded',
+              issues: ['La consulta de respaldo excedió el tiempo esperado.'],
+              context: { fullStoragePath },
+            });
+            return { files: [], report: { ...report } };
+          }
 
           if (result.items.length === 0) {
             return { files: [], report };

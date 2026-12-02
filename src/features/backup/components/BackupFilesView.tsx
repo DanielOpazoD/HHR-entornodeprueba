@@ -92,6 +92,7 @@ export const BackupFilesView: React.FC<BackupFilesViewProps> = ({
           isLoading={isLoading}
           isRefetching={isRefetching}
           canDelete={canDelete}
+          onRetry={() => void refetch()}
           onPreviewFile={setPreviewFile}
           onOpenFolder={handlers.handleFolderClick}
           onDownloadFile={handlers.handleDownload}

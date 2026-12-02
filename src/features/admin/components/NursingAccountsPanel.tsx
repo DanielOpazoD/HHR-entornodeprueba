@@ -72,11 +72,13 @@ export default function NursingAccountsPanel({
   const [editing, setEditing] = useState<NursingAccount | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const showList = useCallback(
     (result: NursingAccountList) => {
       setAccounts(result.accounts);
       setRecentAudit(result.recentAudit);
       setIndividualOnly(result.individualOnly);
+      setLoadFailed(false);
       onPolicyChange?.(result.individualOnly);
     },
     [onPolicyChange]
@@ -86,17 +88,24 @@ export default function NursingAccountsPanel({
     if (isAdminAppRole(role))
       void callAccount<NursingAccountList>('listNursingAccounts')
         .then(showList)
-        .catch(error => setMessage(accountErrorMessage(error)));
+        .catch(error => {
+          setLoadFailed(true);
+          setMessage(accountErrorMessage(error, 'admin-list'));
+        });
   }, [showList, role]);
-  const run = async (action: () => Promise<void>) => {
+  const run = async (
+    action?: () => Promise<void>,
+    errorMode: 'admin-list' | 'admin-manage' = 'admin-manage'
+  ) => {
     if (busy) return;
     setBusy(true);
     setMessage('');
     try {
-      await action();
+      if (action) await action();
       await reload();
     } catch (error) {
-      setMessage(accountErrorMessage(error));
+      if (!action || errorMode === 'admin-list') setLoadFailed(true);
+      setMessage(accountErrorMessage(error, action ? errorMode : 'admin-list'));
     } finally {
       setBusy(false);
     }
@@ -196,7 +205,11 @@ export default function NursingAccountsPanel({
           </p>
         </div>
         <div className="flex gap-2">
-          <button className={accountButtonClass} disabled={busy} onClick={() => void run(reload)}>
+          <button
+            className={accountButtonClass}
+            disabled={busy}
+            onClick={() => void run(undefined, 'admin-list')}
+          >
             <RefreshCw size={16} aria-hidden="true" />
             Actualizar
           </button>
@@ -210,14 +223,30 @@ export default function NursingAccountsPanel({
           </button>
         </div>
       </div>
-      {message && (
-        <p
-          role="status"
-          className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
-        >
-          {message}
-        </p>
-      )}
+      {message &&
+        (loadFailed ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+          >
+            <span>{message}</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(undefined, 'admin-list')}
+              className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : (
+          <p
+            role="status"
+            className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+          >
+            {message}
+          </p>
+        ))}
       {showCreate && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <h3 className="mb-4 font-semibold text-slate-800">Crear usuario</h3>
@@ -368,14 +397,16 @@ export default function NursingAccountsPanel({
           Mostrar eliminados
         </label>
       </div>
-      <IndividualAccountsTable
-        accounts={visible}
-        busy={busy}
-        onEdit={setEditing}
-        onAction={(account, action) => void manage(account, action)}
-      />
+      {!(loadFailed && accounts.length === 0) && (
+        <IndividualAccountsTable
+          accounts={visible}
+          busy={busy}
+          onEdit={setEditing}
+          onAction={(account, action) => void manage(account, action)}
+        />
+      )}
       <NursingAccountAudit events={recentAudit} accounts={accounts} />
-      <details className="border-t pt-4 text-sm">
+      <details className="border-t border-slate-200 pt-4 text-sm">
         <summary className="cursor-pointer text-slate-500">
           Opciones de transición de accesos
         </summary>

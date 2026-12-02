@@ -276,9 +276,22 @@ export const CudyrView = ({
         />
       )}
       {(error || exportError) && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          {error || exportError}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+        >
+          <span>{error || exportError}</span>
+          {error && !busy && (
+            <button
+              type="button"
+              onClick={() => refresh()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              Reintentar
+            </button>
+          )}
+        </div>
       )}
       {data?.issues.map(issue => (
         <p key={issue} role="alert" className="text-sm text-amber-900">

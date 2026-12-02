@@ -157,7 +157,10 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
       {/* Extra beds allow editing location */}
       {sections.extraLocation.shouldRender && (
         <input
+          id={`extra-bed-location-${bed.id}`}
+          name={`extra-bed-location-${bed.id}`}
           type="text"
+          aria-label={`Ubicación de cama ${bed.name}`}
           placeholder="Ubicación"
           className="w-full text-[10px] p-1 mt-1.5 border border-amber-200 rounded text-center bg-amber-50/50 text-amber-900 placeholder:text-amber-400 focus:ring-2 focus:ring-amber-400/20 focus:border-amber-400 focus:outline-none transition-all duration-200"
           value={sections.extraLocation.value}

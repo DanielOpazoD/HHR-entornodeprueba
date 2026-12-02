@@ -270,6 +270,7 @@ describe('auditCore runtime injection', () => {
       ],
       orderBy: [{ field: 'timestamp', direction: 'desc' }],
       limit: 3000,
+      source: 'server',
     });
 
     getDocs.mockRejectedValueOnce(new Error('firestore down'));

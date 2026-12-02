@@ -185,7 +185,10 @@ export const establishNursingSession = async (
   });
 };
 
-export const accountErrorMessage = (error: unknown, action?: 'sign-in'): string => {
+export const accountErrorMessage = (
+  error: unknown,
+  action?: 'sign-in' | 'admin-list' | 'admin-manage'
+): string => {
   if (!navigator.onLine) return 'Sin conexión.';
   if (isFunctionsReloadRequired())
     return 'Recarga la aplicación para restablecer el acceso. Los cambios pendientes se conservan.';
@@ -196,13 +199,23 @@ export const accountErrorMessage = (error: unknown, action?: 'sign-in'): string 
       ? 'El acceso no está disponible en este momento. Inténtalo nuevamente.'
       : 'No se pudo validar el acceso. Revisa tu RUT y tu contraseña e inténtalo de nuevo.';
   }
-  if (code === 'functions/unavailable')
-    return 'La recuperación por correo no está disponible ahora. Contacta al administrador.';
-  if (code === 'functions/invalid-argument')
-    return 'Revisa el correo y la clave: mínimo 6 caracteres, una mayúscula y un número.';
+  if (action === 'admin-list') {
+    if (code === 'functions/failed-precondition')
+      return 'Vuelve a ingresar para administrar accesos.';
+    return 'No se pudo cargar la lista de usuarios. Revisa la conexión y vuelve a intentarlo.';
+  }
   if (code === 'functions/failed-precondition')
     return 'Vuelve a ingresar para administrar accesos.';
   if (code === 'functions/already-exists')
     return 'El RUT ya tiene una cuenta. Revisa su estado en la lista.';
+  if (action === 'admin-manage') {
+    if (code === 'functions/invalid-argument')
+      return 'Revisa los datos ingresados e inténtalo nuevamente.';
+    return 'No se pudo completar la operación. Revisa la conexión y vuelve a intentarlo.';
+  }
+  if (code === 'functions/unavailable')
+    return 'La recuperación por correo no está disponible ahora. Contacta al administrador.';
+  if (code === 'functions/invalid-argument')
+    return 'Revisa el correo y la clave: mínimo 6 caracteres, una mayúscula y un número.';
   return 'No se pudo validar el acceso o el código. Revisa los datos o solicita un nuevo código.';
 };

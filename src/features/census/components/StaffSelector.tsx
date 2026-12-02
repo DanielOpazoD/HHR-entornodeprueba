@@ -185,6 +185,8 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
           return (
             <div key={key} className="group relative hover:z-50 focus-within:z-50">
               <select
+                id={`staff-${role}-${shift}-${idx}`}
+                name={`staff-${role}-${shift}-${idx}`}
                 className={buildStaffSelectionSelectClassName({
                   baseClassName: selectClassName,
                   selectionValue: raw[shift][idx],

@@ -27,10 +27,13 @@ const resolveReadyPromise = (): Promise<unknown> =>
 
 const resolveFirestoreReadyPromise = (): Promise<unknown> => {
   const configNamespace = firebaseConfig as Record<string, unknown>;
-  if (typeof configNamespace.ensureFirestoreReady === 'function') {
+  if (
+    'ensureFirestoreReady' in configNamespace &&
+    typeof configNamespace.ensureFirestoreReady === 'function'
+  ) {
     return (configNamespace.ensureFirestoreReady as () => Promise<unknown>)();
   }
-  if (configNamespace.firestoreReady instanceof Promise) {
+  if ('firestoreReady' in configNamespace && configNamespace.firestoreReady instanceof Promise) {
     return configNamespace.firestoreReady;
   }
   return resolveReadyPromise();
