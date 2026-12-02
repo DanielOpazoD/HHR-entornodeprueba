@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import type { DailyRecordMovementActions } from '@/context/dailyRecordContextContracts';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useDailyRecordPersistenceActions } from '@/context/useDailyRecordScopedActions';
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import { usePatientTransfers } from '@/features/census/hooks/usePatientTransfers';
@@ -18,7 +18,7 @@ const CensusMovementActionsContext = createContext<DailyRecordMovementActions | 
 export const CensusMovementActionsProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const { saveAndUpdate, patchRecord } = useDailyRecordPersistenceActions();
   const dischargeManagement = usePatientDischarges(record, saveAndUpdate, undefined, patchRecord);
   const transferManagement = usePatientTransfers(record, saveAndUpdate, undefined, patchRecord);

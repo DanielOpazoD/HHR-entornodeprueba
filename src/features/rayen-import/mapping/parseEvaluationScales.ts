@@ -44,7 +44,10 @@ import {
   groupEvaluationScaleApplications,
   type RawEvaluationCampo,
 } from './groupEvaluationScaleApplications';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import {
+  formatClinicalDayMonthYearClock,
+  getClinicalCalendarDateISO,
+} from '@/utils/clinicalTimeZone';
 import type { EvaluationScaleCode } from '@/types/domain/evaluationScores';
 
 /** One answered sub-scale field (`sectionId === 0` in the raw form). */
@@ -108,36 +111,16 @@ export interface RawForm {
 export const str = (value: unknown): string => (value == null ? '' : String(value)).trim();
 const pad2 = (value: string | number): string => String(value).padStart(2, '0');
 
-const rapaNuiDayFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-/** Calendar day (YYYY-MM-DD) of an absolute instant in Rapa Nui time. en-CA formats as ISO. */
 /** Día calendario (YYYY-MM-DD) de un instante en hora de la isla. */
-export const rapaNuiDay = (epoch: number): string => rapaNuiDayFormatter.format(new Date(epoch));
+export const rapaNuiDay = (epoch: number): string => getClinicalCalendarDateISO(new Date(epoch));
 
-const rapaNuiClockFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
 /**
  * Wall-clock "DD-MM-YYYY HH:MM" of an absolute instant in Rapa Nui time (Pacific/Easter, DST-correct).
  * Use for the human-facing stamp of a resolved instant — the printed source offset is unreliable, so
  * never display the raw stamp's time (a UTC-stored field would show +6h; see the timezone note above).
  */
-export const rapaNuiClock = (epoch: number): string => {
-  const parts: Record<string, string> = {};
-  for (const part of rapaNuiClockFormatter.formatToParts(new Date(epoch)))
-    parts[part.type] = part.value;
-  return `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}`;
-};
+export const rapaNuiClock = (epoch: number): string =>
+  formatClinicalDayMonthYearClock(new Date(epoch));
 
 interface ParsedStamp {
   /** Printed local day verbatim (offset-independent), fallback when the instant is unknown. */

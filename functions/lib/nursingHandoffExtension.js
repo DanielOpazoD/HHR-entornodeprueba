@@ -1,7 +1,7 @@
 const { createHash, timingSafeEqual } = require('node:crypto');
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { resolveClinicalDayForDateTime } = require('./generated/cudyrSourceParser.cjs');
 const { createPatchHandler } = require('./dailyRecordPatchCallable');
 const { hospitalDateTimeParts } = require('./hospitalCalendarDay');
@@ -181,7 +181,7 @@ function createHandler({
   origin = 'eloisa_nursing_handoff',
   census = 'censo local de pruebas',
 }) {
-  const records = firestore.collection('hospitals').doc(HOSPITAL_ID).collection('dailyRecords');
+  const records = getHospitalRef(firestore).collection('dailyRecords');
   const write = createPatchHandler({
     firestore,
     Timestamp,

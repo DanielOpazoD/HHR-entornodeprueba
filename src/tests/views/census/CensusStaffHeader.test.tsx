@@ -40,6 +40,7 @@ const mockedUseStaffContext = vi.fn();
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordData: () => mockedUseDailyRecordData(),
+  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
   useDailyRecordBeds: () => mockedUseDailyRecordBeds(),
   useDailyRecordStaff: () => mockedUseDailyRecordStaff(),
   useDailyRecordMovements: () => mockedUseDailyRecordMovements(),

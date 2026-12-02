@@ -6,8 +6,6 @@
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { isIndexedDBAvailable } from '@/services/storage/indexeddb/indexedDbCore';
-import { migrateFromLocalStorage } from '@/services/storage/indexeddb/indexedDbMigrationService';
 import { storageMigrationLogger } from '@/hooks/hookLoggers';
 
 interface MigrationState {
@@ -20,6 +18,19 @@ interface MigrationState {
 interface UseStorageMigrationOptions {
   enabled?: boolean;
 }
+
+const runStorageMigrationOnce = async (): Promise<boolean> => {
+  // Lazy-load Dexie/IndexedDB migration modules only once an authenticated session enables migration.
+  const { isIndexedDBAvailable } = await import('@/services/storage/indexeddb/indexedDbCore');
+  if (!isIndexedDBAvailable()) {
+    storageMigrationLogger.warn('IndexedDB not available, using localStorage only');
+    return false;
+  }
+
+  const { migrateFromLocalStorage } =
+    await import('@/services/storage/indexeddb/indexedDbMigrationService');
+  return migrateFromLocalStorage();
+};
 
 /**
  * Hook that runs storage migration on mount.
@@ -43,10 +54,6 @@ export const useStorageMigration = (options: UseStorageMigrationOptions = {}): M
     let cancelled = false;
 
     const runMigration = async () => {
-      if (cancelled) {
-        return;
-      }
-
       setState({
         isComplete: false,
         isMigrating: true,
@@ -54,26 +61,10 @@ export const useStorageMigration = (options: UseStorageMigrationOptions = {}): M
         error: null,
       });
 
-      // Check if IndexedDB is available
-      if (!isIndexedDBAvailable()) {
-        storageMigrationLogger.warn('IndexedDB not available, using localStorage only');
-        if (cancelled) {
-          return;
-        }
-        setState({
-          isComplete: true,
-          isMigrating: false,
-          didMigrate: false,
-          error: null,
-        });
-        return;
-      }
-
-      let migration: Promise<boolean> | null = null;
+      // Assign synchronously so StrictMode replays and disable/re-enable share one in-flight run.
+      const migration = pendingMigrationRef.current ?? runStorageMigrationOnce();
+      pendingMigrationRef.current = migration;
       try {
-        // Effect replay and re-enabling share an unfinished migration.
-        migration = pendingMigrationRef.current ?? migrateFromLocalStorage();
-        pendingMigrationRef.current = migration;
         const didMigrate = await migration;
 
         if (cancelled) {

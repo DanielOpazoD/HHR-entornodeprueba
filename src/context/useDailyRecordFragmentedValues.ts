@@ -29,6 +29,7 @@ interface UseDailyRecordFragmentedValuesResult {
   };
   bedsValue: Record<string, PatientData> | null;
   metaValue: DailyRecordMetaValue;
+  recordValue: DailyRecordContextType['record'];
   movementsValue: {
     discharges: DischargeData[];
     transfers: TransferData[];
@@ -219,6 +220,7 @@ export const useDailyRecordFragmentedValues = (
     syncValue,
     bedsValue,
     metaValue,
+    recordValue: record || null,
     movementsValue,
     stabilityValue,
     staffValue,

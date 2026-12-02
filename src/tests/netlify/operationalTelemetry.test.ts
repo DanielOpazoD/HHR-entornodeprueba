@@ -106,7 +106,11 @@ describe('operational-telemetry netlify function', () => {
     now += OPERATIONAL_TELEMETRY_ALERT_THROTTLE_MS + 1;
   });
 
-  it('refuses origins outside the site and non-POST methods', async () => {
+  it('refuses missing origins, origins outside the site, and non-POST methods', async () => {
+    const missingOrigin = await handler(
+      request(envelope(failedRun()), { headers: { 'x-nf-client-connection-ip': '10.0.0.1' } })
+    );
+    expect(missingOrigin.statusCode).toBe(403);
     const foreign = await handler(
       request(envelope(failedRun()), { headers: { origin: 'https://evil.example' } })
     );

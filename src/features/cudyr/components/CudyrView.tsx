@@ -12,7 +12,7 @@ import {
   CircleMinus,
   Database,
 } from 'lucide-react';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordBootstrapPhase, useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
 import type { UseUIStateReturn } from '@/hooks/useUIState';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
@@ -39,7 +39,8 @@ export const CudyrView = ({
   /** The app's own navigation, never a copy: going back shows the census and its URL. */
   ui: Pick<UseUIStateReturn, 'setCurrentModule'>;
 }) => {
-  const { record, bootstrapPhase } = useDailyRecordData();
+  const record = useDailyRecordRecord();
+  const bootstrapPhase = useDailyRecordBootstrapPhase();
   const { role, currentUser } = useAuth();
   const date = currentDate || record?.date || getClinicalCalendarDateISO();
   const { data, busy, error, load } = useCudyrReport(

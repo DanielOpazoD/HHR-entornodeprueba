@@ -1,4 +1,5 @@
 import type { ClinicalAIAction, ClinicalAIProvider, ClinicalAIRoutingConfig } from './ai-provider';
+import { resolveActiveHospitalId } from './http';
 
 type FetchLike = typeof fetch;
 
@@ -15,7 +16,6 @@ const SUPPORTED_PROVIDERS = new Set<ClinicalAIProvider>([
   'deepseek',
 ]);
 
-const DEFAULT_HOSPITAL_ID = 'hanga_roa';
 const ROUTING_DOC_ID = 'aiProviderRouting';
 
 type FirestoreValue = {
@@ -110,7 +110,7 @@ export const loadClinicalAIRoutingConfigFromFirestore = async ({
   bearerToken,
   env = process.env,
   fetchImpl = fetch,
-  hospitalId = env.ACTIVE_HOSPITAL_ID || DEFAULT_HOSPITAL_ID,
+  hospitalId = resolveActiveHospitalId(env),
 }: {
   bearerToken: string;
   env?: NodeJS.ProcessEnv;

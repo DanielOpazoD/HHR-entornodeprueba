@@ -1,6 +1,6 @@
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
-const { HOSPITAL_CAPACITY, HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { HOSPITAL_CAPACITY, getHospitalRef } = require('./runtime/runtimeConfig');
 const { requireAuthenticatedEmail } = require('./auth/authPolicies');
 const { isAdminRole } = require('./auth/rolePredicates');
 const { sanitizeLogValue } = require('./logging/redaction');
@@ -204,7 +204,7 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
     }
 
     const payload = parsePayload(data);
-    const hospitalRef = firestore.collection('hospitals').doc(HOSPITAL_ID);
+    const hospitalRef = getHospitalRef(firestore);
     const recordRef = hospitalRef.collection('dailyRecords').doc(payload.date);
     const historyRef = recordRef.collection('history').doc();
     const auditRef = hospitalRef.collection('auditLogs').doc();

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { loadDailyRecordWriteService } from '@/application/ports/dailyRecordPort';
 import { loadDailyRecordOutbox } from '@/services/storage/sync/dexieSyncQueueStore';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
+import { loadIndexedDbErrorLogService } from '@/services/utils/errorServiceSinks';
 
 export const loadDailyRecordSavePersistence = createRecoverableRuntimeLoader(
   'save-controller',
@@ -16,6 +17,7 @@ export const warmDailyRecordSavePath = async (): Promise<boolean> => {
       loadDailyRecordSavePersistence(),
       loadDailyRecordWriteService(),
       loadDailyRecordOutbox(),
+      loadIndexedDbErrorLogService(),
     ]);
     return true;
   } catch {

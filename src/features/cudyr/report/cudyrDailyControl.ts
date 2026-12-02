@@ -24,14 +24,16 @@ export const cudyrControlStatus = (row: CudyrReportRow): string =>
             ? 'Verificación pendiente'
             : CUDYR_STATUS_LABELS[row.cudyrStatus];
 
+const cudyrCompactMomentFormatter = new Intl.DateTimeFormat('es-CL', {
+  timeZone: CLINICAL_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export const cudyrCompactMoment = (value?: string): string => {
   if (!value || !Number.isFinite(Date.parse(value))) return '—';
-  return new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(value));
+  return cudyrCompactMomentFormatter.format(new Date(value));
 };

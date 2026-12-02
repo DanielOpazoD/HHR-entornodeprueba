@@ -1,14 +1,27 @@
 import { readResponseWithinLimit } from '../bounded-response';
+import { NO_STORE_HEADERS } from '../http';
+
+export { NO_STORE_HEADERS };
 
 const TIMEOUT_MS = 50_000; // Leave room for the gateway response within the platform budget.
 const MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_LAB_LINK_LENGTH = 8192;
 const ALLOWED_LAB_LINK_PROTOCOLS = new Set(['https:', 'http:', 'hhr-syslab-remote:']);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const BLOCKED_LAB_LINK_HOSTS = new Set(['0.0.0.0', 'metadata.google.internal', 'metadata']);
+
+const isBlockedLabLinkHost = (hostname: string): boolean => {
+  const normalized = hostname.toLowerCase();
+  return (
+    LOOPBACK_HOSTS.has(normalized) ||
+    BLOCKED_LAB_LINK_HOSTS.has(normalized) ||
+    normalized.startsWith('169.254.') ||
+    normalized.startsWith('127.')
+  );
+};
 
 export const MAX_REQUEST_BODY_BYTES = 65_536;
 export const MAX_PDF_RESPONSE_BYTES = 4 * 1024 * 1024;
-export const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 export const getProxyUrl = (): string | null => {
   const raw =
@@ -38,7 +51,15 @@ export const isAllowedLabLink = (value: string): boolean => {
   if (!value || value.length > MAX_LAB_LINK_LENGTH) return false;
   try {
     const parsed = new URL(value);
-    return ALLOWED_LAB_LINK_PROTOCOLS.has(parsed.protocol);
+    if (!ALLOWED_LAB_LINK_PROTOCOLS.has(parsed.protocol)) return false;
+    if (parsed.username || parsed.password) return false;
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (!parsed.hostname || isBlockedLabLinkHost(parsed.hostname))
+    ) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }

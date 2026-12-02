@@ -29,36 +29,22 @@ export const usePatientRowRuntime = ({
   isSubRow = false,
   onAction,
 }: UsePatientRowRuntimeParams): PatientRowRuntime => {
-  const {
-    updatePatient,
-    updatePatientMultiple,
-    clearPatient,
-    updateClinicalCrib,
-    updateClinicalCribMultiple,
-    toggleBedType,
-    confirm,
-    alert,
-  } = usePatientRowDependencies();
+  const dependencies = usePatientRowDependencies();
   const rowState = useMemo(() => derivePatientRowState(data), [data]);
-  const runtimeHookParams = buildPatientRowRuntimeHookParams({
-    bed,
-    data,
-    currentDateString,
-    getRecordLastUpdated,
-    isSubRow,
-    onAction,
-    rowState,
-    dependencies: {
-      updatePatient,
-      updatePatientMultiple,
-      clearPatient,
-      updateClinicalCrib,
-      updateClinicalCribMultiple,
-      toggleBedType,
-      confirm,
-      alert,
-    },
-  });
+  const runtimeHookParams = useMemo(
+    () =>
+      buildPatientRowRuntimeHookParams({
+        bed,
+        data,
+        currentDateString,
+        getRecordLastUpdated,
+        isSubRow,
+        onAction,
+        rowState,
+        dependencies,
+      }),
+    [bed, currentDateString, data, dependencies, getRecordLastUpdated, isSubRow, onAction, rowState]
+  );
   const editingRuntime = usePatientRowHandlersModel(runtimeHookParams.editingRuntimeParams);
   const interactionRuntime = usePatientRowInteractionRuntime(
     runtimeHookParams.interactionRuntimeParams

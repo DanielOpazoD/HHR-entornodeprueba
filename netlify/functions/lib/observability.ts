@@ -1,3 +1,4 @@
+import { resolveActiveHospitalId } from './http';
 import { safeErrorMessage } from './safe-error-message';
 
 export type TelemetryStatus = 'success' | 'failure' | 'timeout';
@@ -80,7 +81,7 @@ export const invokeWithTelemetry = async <T>(options: InvokeOptions<T>): Promise
     backoffBaseMs = DEFAULT_BACKOFF_BASE_MS,
     isTransientError = defaultIsTransient,
     isFailureResult,
-    hospitalId,
+    hospitalId = resolveActiveHospitalId(),
     context,
     fn,
   } = options;

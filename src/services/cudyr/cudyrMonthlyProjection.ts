@@ -1,5 +1,5 @@
 import { CUDYR_ADMIN_ADJUSTMENT_SOURCE } from '@/domain/evaluationScales/importedCudyr';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import type {
   CudyrReportDataset,
   CudyrReportEvaluation,
@@ -11,15 +11,9 @@ import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
-const sourceDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
 export const cudyrApplicationSourceDate = (value?: string) => {
   if (!value || !Number.isFinite(Date.parse(value))) return null;
-  return sourceDateFormatter.format(new Date(value));
+  return getClinicalCalendarDateISO(new Date(value));
 };
 
 export {
