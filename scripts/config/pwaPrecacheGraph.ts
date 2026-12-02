@@ -38,6 +38,17 @@ export const PRECACHE_STATIC_IMPORT_EXCEPTIONS = [
   { name: 'terminologyService', reason: 'Online clinical terminology search.' },
 ];
 
+// Static non-bundle assets required for the offline PWA shell and fallback page.
+export const OFFLINE_STATIC_ASSETS: readonly string[] = [
+  'index.html',
+  'offline.html',
+  'manifest.webmanifest',
+  'registerSW.js',
+  'startup-surface.js',
+  'app-chrome.css',
+  'images/logos/logo_HHR.png',
+];
+
 // Dynamic route boundaries and lazy mounts of the offline census (including
 // toolbar, empty-day and deferred movement sections) are independent roots.
 export const OFFLINE_BOOT_CHUNKS = [
@@ -69,7 +80,149 @@ export const OFFLINE_BOOT_CHUNKS = [
   'StaffProvider',
 ];
 
-type Chunk = Pick<Rollup.OutputChunk, 'fileName' | 'imports' | 'isEntry'>;
+// Lazy-loaded runtime workflow chunks guaranteed available offline (census modals,
+// offline save/outbox/audit path, callable runtime, clinical library and local exports).
+// Any new feature chunk NOT reachable from boot or this allowlist stays network-only by default.
+export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
+  // Offline persistence, sync queue, audit and error log sinks (SAVE-01..SAVE-06)
+  'dailyRecordSavePersistenceController',
+  'dailyRecordRepositoryWriteService',
+  'dailyRecordRepositoryReadService',
+  'dailyRecordRepositorySyncService',
+  'dailyRecordRepositoryInitializationService',
+  'dailyRecordDeletionService',
+  'dexieDailyRecordOutbox',
+  'dexieSyncQueueAuthorityAck',
+  'writeAuditEventUseCase',
+  'indexedDbErrorLogService',
+  'indexedDbMigrationService',
+  'auditService',
+  'publicSyncQueue',
+  // Callable runtime & auth helpers (owner-approved offline precache to prevent failed-import stalls)
+  'vendor-firebase-functions',
+  'shared-runtime-loaders',
+  'nursingPasswordPolicy',
+  'nursingAccountService',
+  // Offline Census modals, row actions and deferred providers
+  'TableConfigProvider',
+  'ReminderCenterContext',
+  'PatientRowModals',
+  'PatientActionMenuPanel',
+  'DemographicsModal',
+  'VitalsDetailModal',
+  'ScoresDetailModal',
+  'ClinicalAlertsModal',
+  'StaffShiftDetailsModal',
+  'PatientHistoryModal',
+  'UserMenuPanel',
+  // Offline Clinical Library tools & local Handoff PDF path
+  'ClinicalLibraryDrawer',
+  'LibraryExitConfirmation',
+  'TransferCoverTool',
+  'CriticalMedicationsTool',
+  'ScoresTool',
+  'handoffPdfGenerator',
+  'HandoffSaveDropdown',
+];
+
+// Source module suffixes whose owning emitted chunk (even if Rollup names it index-* or public-*)
+// must be included in the offline precache allowlist together with its static JS/CSS closure.
+export const OFFLINE_MODULE_ROOTS: readonly string[] = [
+  '/src/features/handoff/index.ts',
+  '/src/features/clinical-library/public.ts',
+  '/src/features/clinical-library/components/ClinicalLibraryDrawer.tsx',
+  '/src/features/clinical-library/components/LibraryExitConfirmation.tsx',
+  '/src/hooks/controllers/dailyRecordSavePersistenceController.ts',
+  '/src/services/repositories/dailyRecordRepositoryWriteService.ts',
+  '/src/services/repositories/dailyRecordRepositoryReadService.ts',
+  '/src/services/repositories/dailyRecordRepositorySyncService.ts',
+  '/src/services/repositories/dailyRecordRepositoryInitializationService.ts',
+  '/src/services/repositories/dailyRecordDeletionService.ts',
+  '/src/services/storage/indexeddb/dexieDailyRecordOutbox.ts',
+  '/src/services/storage/indexeddb/dexieSyncQueueAuthorityAck.ts',
+  '/src/services/storage/indexeddb/indexedDbErrorLogService.ts',
+  '/src/services/storage/indexeddb/indexedDbMigrationService.ts',
+  '/src/application/audit/writeAuditEventUseCase.ts',
+];
+
+type Chunk = Pick<Rollup.OutputChunk, 'fileName' | 'imports' | 'isEntry'> & {
+  facadeModuleId?: string | null;
+  moduleIds?: readonly string[];
+  viteMetadata?: {
+    importedCss?: Set<string>;
+  };
+};
+
+const normalizeManifestUrl = (url: string): string => url.replace(/^\//, '').split('?')[0];
+
+const chunkMatchesModuleRoot = (chunk: Chunk, moduleRoots: readonly string[]): boolean => {
+  const facade = chunk.facadeModuleId?.replace(/\\/g, '/');
+  if (facade && moduleRoots.some(suffix => facade.endsWith(suffix))) return true;
+  if (!chunk.moduleIds?.length) return false;
+  return chunk.moduleIds.some(id => {
+    const normalized = id.replace(/\\/g, '/');
+    return moduleRoots.some(suffix => normalized.endsWith(suffix));
+  });
+};
+
+export const collectAllowlistedPrecacheUrls = (
+  chunks: readonly Chunk[],
+  bootChunkNames: readonly string[] = OFFLINE_BOOT_CHUNKS,
+  runtimeChunkNames: readonly string[] = OFFLINE_RUNTIME_WORKFLOW_CHUNKS,
+  moduleRoots: readonly string[] = OFFLINE_MODULE_ROOTS,
+  staticAssets: readonly string[] = OFFLINE_STATIC_ASSETS
+): Set<string> => {
+  const allowed = new Set<string>(staticAssets);
+  const byName = new Map(chunks.map(chunk => [chunk.fileName, chunk]));
+  const visited = new Set<string>();
+  const chunkPrefixes = [...bootChunkNames, ...runtimeChunkNames];
+
+  const visit = (fileName: string) => {
+    if (visited.has(fileName)) return;
+    visited.add(fileName);
+    const chunk = byName.get(fileName);
+    if (!chunk) return;
+    allowed.add(chunk.fileName);
+    if (chunk.viteMetadata?.importedCss) {
+      for (const cssFile of chunk.viteMetadata.importedCss) {
+        allowed.add(normalizeManifestUrl(cssFile));
+      }
+    }
+    for (const dep of chunk.imports) {
+      visit(dep);
+    }
+  };
+
+  for (const chunk of chunks) {
+    const isAllowedRoot =
+      chunk.isEntry ||
+      chunkPrefixes.some(name => chunk.fileName.startsWith(`assets/${name}-`)) ||
+      chunkMatchesModuleRoot(chunk, moduleRoots);
+    if (isAllowedRoot) {
+      visit(chunk.fileName);
+    }
+  }
+
+  return allowed;
+};
+
+export const filterPrecacheManifestByAllowlist = <Entry extends { url: string }>(
+  chunks: readonly Chunk[],
+  manifest: readonly Entry[],
+  bootChunkNames: readonly string[] = OFFLINE_BOOT_CHUNKS,
+  runtimeChunkNames: readonly string[] = OFFLINE_RUNTIME_WORKFLOW_CHUNKS,
+  moduleRoots: readonly string[] = OFFLINE_MODULE_ROOTS,
+  staticAssets: readonly string[] = OFFLINE_STATIC_ASSETS
+): Entry[] => {
+  const allowed = collectAllowlistedPrecacheUrls(
+    chunks,
+    bootChunkNames,
+    runtimeChunkNames,
+    moduleRoots,
+    staticAssets
+  );
+  return manifest.filter(entry => allowed.has(normalizeManifestUrl(entry.url)));
+};
 
 export const assertPrecacheStaticImports = (
   chunks: readonly Chunk[],
@@ -82,7 +235,7 @@ export const assertPrecacheStaticImports = (
   if (missingRoots.length) {
     throw new Error(`Offline boot roots have no generated chunks: ${missingRoots.join(', ')}`);
   }
-  const precached = new Set(urls.map(url => url.replace(/^\//, '').split('?')[0]));
+  const precached = new Set(urls.map(normalizeManifestUrl));
   const byName = new Map(chunks.map(chunk => [chunk.fileName, chunk]));
   const boot = new Set<string>();
   const visit = (name: string) => {
@@ -130,12 +283,13 @@ export const createPrecacheGraphGuard = (
     },
   };
   const manifestTransform = async <Entry extends { url: string }>(manifest: Entry[]) => {
+    const filteredManifest = filterPrecacheManifestByAllowlist(chunks, manifest, bootChunkNames);
     assertPrecacheStaticImports(
       chunks,
-      manifest.map(entry => entry.url),
+      filteredManifest.map(entry => entry.url),
       bootChunkNames
     );
-    return { manifest, warnings: [] };
+    return { manifest: filteredManifest, warnings: [] };
   };
   return { plugin, manifestTransform };
 };
