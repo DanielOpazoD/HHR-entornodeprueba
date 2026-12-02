@@ -9,7 +9,10 @@ import type {
   RayenSyncStructuralReviewEvidence,
 } from '@/types/domain/rayenSync';
 import type { RayenSyncMeta } from '@/types/domain/dailyRecord';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import {
+  calendarStampInClinicalTimeZone,
+  formatClinicalDayMonthYearClock,
+} from '@/utils/clinicalTimeZone';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 import type { RayenExtensionConnectionState } from '../hooks/useRayenExtensionHealth';
 
@@ -25,28 +28,13 @@ export const formatRayenSyncTargetDate = (value?: string | null): string =>
 export const formatRayenLastSync = (meta: RayenSyncMeta): string | null => {
   const when = new Date(meta.at);
   if (Number.isNaN(when.getTime())) return null;
-  const parts = new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(when);
-  const get = (type: string): string => parts.find(part => part.type === type)?.value ?? '';
-  return `${get('day')}-${get('month')}-${get('year')} · ${get('hour')}:${get('minute')} h`;
+  return `${formatClinicalDayMonthYearClock(when, ' · ')} h`;
 };
 
 export const formatRayenSyncIslandTime = (iso: string): string => {
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return 'Hora no disponible';
-  return new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(value);
+  return calendarStampInClinicalTimeZone(value).hhmm;
 };
 
 export const formatRayenSyncDuration = (startedAt: string, completedAt?: string): string | null => {

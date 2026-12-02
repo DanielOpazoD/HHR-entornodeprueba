@@ -16,7 +16,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
 import type { BradenRiskLevel } from '@/types/domain/evaluationScores';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
 
 /**
  * Scale identity hue — fixed per scale, independent of the clinical result. It ONLY tints the small
@@ -94,18 +94,7 @@ const absoluteMomentFromRecordedAt = (recordedAt?: string): string => {
   if (match && isValidCalendarDay(Number(match[1]), Number(match[2]), Number(match[3]))) {
     const instant = new Date(raw);
     if (!Number.isNaN(instant.getTime())) {
-      const parts = new Intl.DateTimeFormat('es-CL', {
-        timeZone: CLINICAL_TIME_ZONE,
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).formatToParts(instant);
-      const part = (type: Intl.DateTimeFormatPartTypes): string =>
-        parts.find(candidate => candidate.type === type)?.value ?? '';
-      return `${part('day')}-${part('month')}-${part('year')} ${part('hour')}:${part('minute')}`;
+      return formatClinicalDayMonthYearClock(instant);
     }
   }
 
