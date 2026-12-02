@@ -226,7 +226,38 @@ describe('firebaseConfigLoader – loadFirebaseConfig', () => {
       const config = await loadFirebaseConfig();
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0]?.[0]).toBe('/.netlify/functions/firebase-config');
       expect(config).toEqual(VALID_CONFIG);
+    });
+
+    it('defers background config revalidation to requestIdleCallback when available', async () => {
+      localStorage.setItem(CACHED_CONFIG_KEY, JSON.stringify(VALID_CONFIG));
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(VALID_CONFIG),
+      });
+      globalThis.fetch = fetchMock;
+
+      let runIdle!: () => void;
+      const requestIdle = vi.fn((cb: () => void) => {
+        runIdle = cb;
+        return 17;
+      });
+      vi.stubGlobal('requestIdleCallback', requestIdle);
+
+      try {
+        const config = await loadFirebaseConfig();
+        expect(config).toEqual(VALID_CONFIG);
+        expect(requestIdle).toHaveBeenCalledOnce();
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        runIdle();
+        await vi.waitFor(() => {
+          expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
   });
 });

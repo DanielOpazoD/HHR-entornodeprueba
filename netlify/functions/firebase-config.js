@@ -72,7 +72,11 @@ export const handler = async () => {
     statusCode: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      // Browser revalidates cheaply against Netlify Edge CDN (5 min fresh, 24 h SWR),
+      // eliminating 1.2s Lambda cold starts on clean workstations while deploys purge edge cache.
+      'Cache-Control': 'no-cache',
+      'CDN-Cache-Control': 'public, max-age=300, stale-while-revalidate=86400',
+      'Netlify-CDN-Cache-Control': 'public, max-age=300, stale-while-revalidate=86400',
     },
     body: JSON.stringify(config),
   };

@@ -94,7 +94,7 @@ describe('runtimeContractClient', () => {
       legacySchemaFloorVersion: LEGACY_SCHEMA_VERSION,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0]?.[0]).toContain('/.netlify/functions/runtime-contract?t=');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/.netlify/functions/runtime-contract');
   });
 
   it('rejects an incomplete remote runtime contract payload', async () => {

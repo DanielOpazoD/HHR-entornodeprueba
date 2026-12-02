@@ -142,6 +142,10 @@ describe('runtime contract provider lifecycle', () => {
     const settledRenders = consumerRenders;
     rerender(<VersionProvider>{stableChild}</VersionProvider>);
     rerender(<VersionProvider>{stableChild}</VersionProvider>);
+    // Re-checking an identical contract must also preserve context reference stability.
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
     expect(consumerRenders).toBe(settledRenders);
   });
 
