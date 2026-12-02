@@ -1,396 +1,215 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import * as dailyRecordQuery from '@/hooks/useDailyRecordQuery';
-import { useRepositories } from '@/context/RepositoryContext';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resolveRayenPolicyBlockMessage, useRayenImportMode } from './useRayenImportMode';
-import {
-  INITIAL_RAYEN_IMPORT_STATE,
-  visibleErrorTechnicalDetail,
-  type RayenImportState,
-} from './rayenImportState';
-import { useRayenSyncAudit } from './useRayenSyncAudit';
-import { useRayenClinicalFill } from './useRayenClinicalFill';
-import { useHistoricalCudyrPersistence } from './useHistoricalCudyrPersistence';
-import { useRayenSnapshotPreview } from './useRayenSnapshotPreview';
-import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
-import { savedStaffRows } from '@/services/staff/eloisaStaffIdentity';
-import { invalidateRayenFillAttempt, reportRayenStaffingOutcome } from './useRayenFillStatus';
-import { useRayenStaffingProposalActions } from './useRayenStaffingProposalActions';
-import { hasPendingStaffingDecision } from '../domain/applyNursingShiftProposal';
-import { useRayenClinicalFillRetry } from './useRayenClinicalFillRetry';
-import { useRayenSyncRecordAccess } from './useRayenSyncRecordAccess';
-import { useRayenCensusDiffApplication } from './useRayenCensusDiffApplication';
-import { shouldPreservePostImportFlow } from '../domain/rayenPreviewClosePolicy';
-import { useRayenImportCapture } from './useRayenImportCapture';
-import type { PreparedRayenSyncContext } from './rayenSyncTemporalContext';
-import { useRayenSyncExecutionController } from './useRayenSyncExecutionController';
-import {
-  isRayenSyncExecutionActive,
-  isRayenSyncExecutionCancellableBeforeCommit,
-} from './rayenSyncExecutionState';
-import { createRayenSyncPersistenceQueue } from './rayenSyncPersistenceQueue';
-import { useRayenImportConfirmation } from './useRayenImportConfirmation';
-import type { RayenStructuralReplan } from './rayenStructuralConvergence';
-import { useRayenStaffingProposalReview } from './useRayenStaffingProposalReview';
-import {
-  isClinicalRetryToken,
-  type ClinicalFillRequest,
-  type ClinicalRetryToken,
-  type ClinicalStageResult,
-} from '../contracts/clinicalStageResult';
-import { isConfirmedRayenCensusHandoff } from './rayenCensusPersistenceGuard';
-import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { createRayenSyncRequestController } from './rayenSyncRequestLifecycle';
+import { INITIAL_RAYEN_IMPORT_STATE, visibleErrorTechnicalDetail } from './rayenImportState';
+import { INITIAL_RAYEN_SYNC_EXECUTION_STATE } from './rayenSyncExecutionState';
+import type { RayenImportEngineValue } from './useRayenImportEngine';
 
-/** Owns and cancels the single extension request associated with the mounted import flow. */
-const useRayenSyncRequestController = () => {
-  const [controller] = useState(createRayenSyncRequestController);
-  const cancel = useCallback(() => controller.cancel(), [controller]);
-  useEffect(() => cancel, [cancel]);
-  return { controller, cancel };
+const LazyRayenImportEngineHost = lazyWithRetry(() =>
+  import('./RayenImportEngineHost').then(module => ({
+    default: module.RayenImportEngineHost,
+  }))
+);
+
+class EngineHostErrorBoundary extends React.Component<
+  { onError: (error: unknown) => void; children?: React.ReactNode },
+  { hasError: boolean }
+> {
+  override state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  override componentDidCatch(error: unknown): void {
+    this.props.onError(error);
+  }
+
+  override render(): React.ReactNode {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
+
+type EngineWaiter = {
+  resolve: (engine: RayenImportEngineValue) => void;
+  reject: (error: unknown) => void;
 };
 
-/** Loaded with the sync run, not with the census button. */
-const loadInvalidEpisodeIds = async () =>
-  (await import('@/services/census/invalidClinicalEpisodeService')).loadInvalidClinicalEpisodeIds();
+export type UseRayenImportReturn = RayenImportEngineValue & {
+  engineHost?: React.ReactNode;
+};
 
-export const useRayenImport = (selectedCensusDate?: string) => {
-  const queryClient = useQueryClient();
-  // Automatic discovery does not confer the evidence bonus of a manually curated roster. The
-  // roster has one row per person, so two Eloísa IDs that spell alike stay two people.
-  const nurses = useNursesQuery();
-  const tens = useTensQuery();
-  const nursesList = useMemo(
-    () => savedStaffRows(nurses.manualData ?? [], nurses.identities, 'nurse'),
-    [nurses.manualData, nurses.identities]
-  );
-  const tensList = useMemo(
-    () => savedStaffRows(tens.manualData ?? [], tens.identities, 'tens'),
-    [tens.manualData, tens.identities]
-  );
+/**
+ * Lightweight toolbar coordinator for Rayen import.
+ * Subscribes to global import policy and auth role on mount without pulling the
+ * heavy capture/diff/clinicalFill engine until the first interactive sync, staffing
+ * review, recovery retry, or day-bootstrap auto-start occurs.
+ */
+export const useRayenImport = (selectedCensusDate?: string): UseRayenImportReturn => {
   const { policy, mode, status: policyStatus } = useRayenImportMode();
-  const dailyRecordData = useDailyRecordData();
-  const { currentUser, role } = useAuth();
-  const { mutateAsync: saveDailyRecordMutation } = dailyRecordQuery.useSaveDailyRecordMutation();
-  const { dailyRecord } = useRepositories();
+  const { role } = useAuth();
   const isAdmin = isAdminAppRole(role);
-  const [state, setStateFromReact] = useState<RayenImportState>(INITIAL_RAYEN_IMPORT_STATE);
-  const {
-    execution,
-    executionRef,
-    keepsPreviewOpen,
-    dispatchExecution,
-    setImportStateCurrent: setState,
-    finishClinicalSync,
-    startClinicalRetry,
-  } = useRayenSyncExecutionController({
-    importState: state,
-    setImportState: setStateFromReact,
-  });
-  const { controller: syncRequestController, cancel: clearSyncTimeout } =
-    useRayenSyncRequestController();
-  const preparedSyncContextRef = useRef<PreparedRayenSyncContext | null>(null);
-  const structuralReplanRef = useRef<RayenStructuralReplan | null>(null);
-  const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
-  const clinicalRetryTokenRef = useRef<ClinicalRetryToken | null>(null);
-  const persistenceQueueRef = useRef(createRayenSyncPersistenceQueue());
-  const currentRecord = dailyRecordData.record as DailyRecord | null | undefined;
-  const currentRecordRef = useRef(currentRecord);
-  useEffect(() => {
-    currentRecordRef.current = currentRecord;
-  }, [currentRecord]);
-  const { mutateAsync: patchDailyRecord } = dailyRecordQuery.usePatchDailyRecordMutation(
-    currentRecord?.date ?? ''
-  );
-  const {
-    loadCudyrIdentityContext,
-    loadFreshClinicalRecord,
-    loadAuthoritativeStructuralRecord,
-    loadLocalStructuralRecord,
-  } = useRayenSyncRecordAccess(dailyRecord);
-  const syncActor = currentUser?.displayName || currentUser?.email || 'Usuario sin nombre';
-  const saveRayenCensus = useCallback(
-    (
-      record: DailyRecord,
-      expectedLastUpdated: string,
-      writeLease: DailyRecordWriteLease,
-      baseRecord: DailyRecord
-    ) =>
-      saveDailyRecordMutation({
-        authoringSession: captureAuthoringSession(),
-        record,
-        baseRecord,
-        expectedLastUpdated,
-        requireConfirmedRecord: true,
-        rayenStructuralWriteGuard: true,
-        dailyRecordWriteLease: writeLease,
-      }),
-    [saveDailyRecordMutation]
-  );
-  const runSerializedPersistence = useCallback(<T>(operation: () => Promise<T>): Promise<T> => {
-    return persistenceQueueRef.current.run(operation);
+
+  const [engineActivated, setEngineActivated] = useState(false);
+  const [engineValue, setEngineValue] = useState<RayenImportEngineValue | null>(null);
+  const [engineLoadError, setEngineLoadError] = useState<string | null>(null);
+  const engineRef = useRef<RayenImportEngineValue | null>(null);
+  const waitersRef = useRef<EngineWaiter[]>([]);
+
+  const handleEngineReady = useCallback((value: RayenImportEngineValue) => {
+    engineRef.current = value;
+    setEngineValue(value);
+    setEngineLoadError(null);
+    const pending = waitersRef.current.splice(0);
+    for (const waiter of pending) waiter.resolve(value);
   }, []);
-  const {
-    startRun,
-    ensureRun,
-    getRun,
-    recordRunPerformance,
-    applyRunToRecord,
-    completeRun,
-    failRun,
-    cancelRun,
-  } = useRayenSyncAudit({
-    currentRecordRef,
-    patchDailyRecord,
-    loadDailyRecord: loadFreshClinicalRecord,
-    actor: syncActor,
-  });
-  const failRunSerialized = useCallback(
-    (...args: Parameters<typeof failRun>) => runSerializedPersistence(() => failRun(...args)),
-    [failRun, runSerializedPersistence]
-  );
-  const completeRunSerialized = useCallback(
-    (...args: Parameters<typeof completeRun>) =>
-      runSerializedPersistence(() => completeRun(...args)),
-    [completeRun, runSerializedPersistence]
-  );
-  const selectedDate = selectedCensusDate ?? currentRecord?.date;
-  const selectedDateRef = useRef(selectedDate);
+
+  const handleEngineError = useCallback((error: unknown) => {
+    setEngineActivated(false);
+    setEngineLoadError('Recarga la página y vuelve a sincronizar.');
+    const pending = waitersRef.current.splice(0);
+    for (const waiter of pending) waiter.reject(error);
+  }, []);
+
   useEffect(() => {
-    // Cancel from the selected date before its replacement record loads; same-date refetches stay inert.
-    if (!selectedDate) return;
-    const previousDate = selectedDateRef.current;
-    selectedDateRef.current = selectedDate;
-    if (!previousDate || previousDate === selectedDate) return;
-    const stage = executionRef.current.stage;
-    const cancellableBeforeCommit = isRayenSyncExecutionCancellableBeforeCommit(stage);
-    if (isRayenSyncExecutionActive(stage) && !cancellableBeforeCommit) {
-      // After persistence starts, a route change only hides the old-day view; convergence continues.
-      setState(previous => ({ ...previous, isPreviewOpen: false }));
-      return;
-    }
-    clearSyncTimeout();
-    preparedSyncContextRef.current = null;
-    structuralReplanRef.current = null;
-    dispatchExecution({ type: 'cancel' });
-    dispatchExecution({ type: 'reset' });
-    setState(INITIAL_RAYEN_IMPORT_STATE);
-    if (cancellableBeforeCommit) cancelRun();
-  }, [cancelRun, clearSyncTimeout, dispatchExecution, executionRef, selectedDate, setState]);
-  const applyDiff = useRayenCensusDiffApplication({
-    ensureRun,
-    applyRunToRecord,
-    saveDailyRecord: saveRayenCensus,
-    checkpointRepository: dailyRecord,
-    queryClient,
-    loadAuthoritativeRecord: loadAuthoritativeStructuralRecord,
-    loadLocalRecord: loadLocalStructuralRecord,
-    recordRunPerformance,
-  });
-  const { applyHistoricalCudyrEnforcedBatch } = useHistoricalCudyrPersistence({
-    dailyRecord,
-    role,
-  });
-  const {
-    staffingProposal,
-    setStaffingProposal,
-    isStaffingProposalBusy,
-    setIsStaffingProposalBusy,
-    staffingProposalError,
-    setStaffingProposalError,
-    refreshStaffingProposal,
-  } = useRayenStaffingProposalReview({
-    currentRecord,
-    currentRecordRef,
-    isAdmin,
-    nurseCatalog: nursesList,
-    tensCatalog: tensList,
-    loadFreshClinicalRecord,
-  });
-  const fillClinicalData = useRayenClinicalFill({
-    nurseCatalog: nursesList,
-    tensCatalog: tensList,
-    loadDailyRecord: loadAuthoritativeStructuralRecord,
-    loadCudyrIdentityContext,
-    applyHistoricalCudyrEnforcedBatch,
-    completeRun: completeRunSerialized,
-    onStaffingProposal: () => undefined,
-    createId: () => crypto.randomUUID(),
-    recordRunPerformance,
-  });
-  const runClinicalStage = useCallback(
-    async (request: ClinicalFillRequest): Promise<ClinicalStageResult> => {
-      const result = await fillClinicalData(request);
-      const source = isClinicalRetryToken(request) ? request.source : request;
-      const runId = isConfirmedRayenCensusHandoff(source) ? source.runId : source.rayenSync?.runId;
-      const isCurrentRun =
-        Boolean(runId) &&
-        executionRef.current.stage?.type === 'syncing_clinical' &&
-        (executionRef.current.context?.runId ?? executionRef.current.pending?.runId) === runId;
-      if (!isCurrentRun) return result;
-      clinicalRetryTokenRef.current = result.status === 'complete' ? null : (result.retry ?? null);
-      finishClinicalSync(result, runId);
-      return result;
+    const waiters = waitersRef.current;
+    return () => {
+      const pending = waiters.splice(0);
+      for (const waiter of pending) {
+        waiter.reject(new Error('Rayen import toolbar unmounted before engine loaded.'));
+      }
+    };
+  }, []);
+
+  const ensureEngine = useCallback((): Promise<RayenImportEngineValue> => {
+    if (engineRef.current) return Promise.resolve(engineRef.current);
+    setEngineLoadError(null);
+    setEngineActivated(true);
+    return new Promise<RayenImportEngineValue>((resolve, reject) => {
+      waitersRef.current.push({ resolve, reject });
+    });
+  }, []);
+
+  const triggerImport = useCallback<RayenImportEngineValue['triggerImport']>(
+    async (health, ...rest) => {
+      // Avoid downloading the heavy sync engine when preflight already proved Eloísa is disconnected.
+      if (!engineRef.current && !health.canSync) {
+        setEngineLoadError(null);
+        return 'blocked';
+      }
+      try {
+        const engine = await ensureEngine();
+        return await engine.triggerImport(health, ...rest);
+      } catch {
+        return 'blocked';
+      }
     },
-    [executionRef, fillClinicalData, finishClinicalSync]
+    [ensureEngine]
   );
-  const previewSnapshot = useRayenSnapshotPreview({
-    dailyRecord,
-    isAdmin,
-    setState,
-    dispatchExecution,
-    executionRef,
-    selectedDateRef,
-    clearSyncTimeout,
-    applyDiff,
-    runClinicalStage,
-    failRun: failRunSerialized,
-    ensureRun,
-    getRun,
-    recordRunPerformance,
-    preparedSyncContextRef,
-    structuralReplanRef,
-    structuralPersistenceExecutionKeysRef,
-    runSerializedPersistence,
-    loadAuthoritativeStructuralRecord,
-    loadInvalidEpisodeIds,
-  });
-  const triggerImport = useRayenImportCapture({
-    currentRecord,
-    selectedDate,
+
+  const refreshStaffingProposal = useCallback<RayenImportEngineValue['refreshStaffingProposal']>(
+    async (...args) => {
+      try {
+        const engine = await ensureEngine();
+        return await engine.refreshStaffingProposal(...args);
+      } catch {
+        return null;
+      }
+    },
+    [ensureEngine]
+  );
+
+  const retryClinicalFill = useCallback<RayenImportEngineValue['retryClinicalFill']>(
+    async (...args) => {
+      try {
+        const engine = await ensureEngine();
+        await engine.retryClinicalFill(...args);
+      } catch {
+        // Error surfaced through engineLoadError state.
+      }
+    },
+    [ensureEngine]
+  );
+
+  const previewSnapshot = useCallback<RayenImportEngineValue['previewSnapshot']>(
+    async (...args) => {
+      const engine = await ensureEngine();
+      return await engine.previewSnapshot(...args);
+    },
+    [ensureEngine]
+  );
+
+  const confirm = useCallback<RayenImportEngineValue['confirm']>(async (...args) => {
+    if (!engineRef.current) return;
+    return await engineRef.current.confirm(...args);
+  }, []);
+
+  const cancel = useCallback<RayenImportEngineValue['cancel']>(() => {
+    engineRef.current?.cancel();
+  }, []);
+
+  const confirmStaffingProposal = useCallback<RayenImportEngineValue['confirmStaffingProposal']>(
+    async (...args) => {
+      if (!engineRef.current) return false;
+      return await engineRef.current.confirmStaffingProposal(...args);
+    },
+    []
+  );
+
+  const dismissStaffingProposal = useCallback<
+    RayenImportEngineValue['dismissStaffingProposal']
+  >(() => {
+    engineRef.current?.dismissStaffingProposal();
+  }, []);
+
+  const engineHost = useMemo<React.ReactNode>(() => {
+    if (!engineActivated) return null;
+    return React.createElement(
+      EngineHostErrorBoundary,
+      { onError: handleEngineError },
+      React.createElement(
+        React.Suspense,
+        { fallback: null },
+        React.createElement(LazyRayenImportEngineHost, {
+          selectedDate: selectedCensusDate,
+          policy,
+          policyStatus,
+          onEngineReady: handleEngineReady,
+        })
+      )
+    );
+  }, [
+    engineActivated,
+    handleEngineError,
+    handleEngineReady,
     policy,
     policyStatus,
-    dispatchExecution,
-    executionRef,
-    setState,
-    setStaffingProposal,
-    setStaffingProposalError,
-    clearSyncTimeout,
-    syncRequestController,
-    preparedSyncContextRef,
-    loadFreshRecord: loadAuthoritativeStructuralRecord,
-    startRun,
-    failRun: failRunSerialized,
-    cancelRun,
-    recordRunPerformance,
-    previewSnapshot,
-  });
-  const retryClinicalFill = useRayenClinicalFillRetry({
-    currentRecord,
-    currentRecordRef,
-    runClinicalStage,
-    retryTokenRef: clinicalRetryTokenRef,
-    setState,
-    onStart: record => {
-      const runId = record.rayenSync?.runId;
-      if (!runId || !startClinicalRetry(runId, record.date)) return false;
-      recordRunPerformance({ coordination: { clinicalRetries: 1 } }, runId);
-      return true;
-    },
-  });
-  const { confirm: confirmStaffingProposal, dismiss: dismissStaffingProposal } =
-    useRayenStaffingProposalActions({
-      proposal: staffingProposal,
-      setProposal: setStaffingProposal,
-      isBusy: isStaffingProposalBusy,
-      setIsBusy: setIsStaffingProposalBusy,
-      setError: setStaffingProposalError,
-      currentRecordRef,
-      isAdmin,
-      dailyRecord,
-      queryClient,
-    });
-  const confirm = useRayenImportConfirmation({
-    currentRecord,
-    currentRecordRef,
-    state,
-    setState,
-    executionRef,
-    dispatchExecution,
-    preparedSyncContextRef,
-    structuralReplanRef,
-    structuralPersistenceExecutionKeysRef,
-    selectedDateRef,
-    dailyRecord,
-    queryClient,
-    isAdmin,
-    ensureRun,
-    failRun: failRunSerialized,
-    recordRunPerformance,
-    applyDiff,
-    runClinicalStage,
-    loadAuthoritativeStructuralRecord,
-    runSerializedPersistence,
-  });
-  const cancel = useCallback(() => {
-    const stage = executionRef.current.stage;
-    const cancellableBeforeCommit = isRayenSyncExecutionCancellableBeforeCommit(stage);
-    if (stage && !cancellableBeforeCommit) {
-      // Closing the presentation cannot rewrite an already committed, terminal or post-commit
-      // outcome as cancelled. Its truthful result remains available in the toolbar and history.
-      setState(previous => ({ ...previous, isPreviewOpen: false }));
-      return;
-    }
-    const runId = executionRef.current.context?.runId ?? executionRef.current.pending?.runId;
-    if (cancellableBeforeCommit) {
-      dispatchExecution({ type: 'cancel', runId });
-      clearSyncTimeout();
-      preparedSyncContextRef.current = null;
-      structuralReplanRef.current = null;
-    }
-    if (!cancellableBeforeCommit && shouldPreservePostImportFlow(state.diff, state.result)) {
-      setState(prev => ({ ...prev, isPreviewOpen: false }));
-      return;
-    }
-    if (cancellableBeforeCommit) {
-      invalidateRayenFillAttempt();
-      cancelRun();
-    }
-    if (staffingProposal && hasPendingStaffingDecision(staffingProposal))
-      reportRayenStaffingOutcome('declined');
-    setStaffingProposal(null);
-    setStaffingProposalError(null);
-    setState(prev => ({ ...prev, isPreviewOpen: false }));
-  }, [
-    cancelRun,
-    clearSyncTimeout,
-    dispatchExecution,
-    executionRef,
-    setState,
-    setStaffingProposal,
-    setStaffingProposalError,
-    staffingProposal,
-    state.diff,
-    state.result,
+    selectedCensusDate,
   ]);
-  return useMemo(
-    () => ({
+
+  return useMemo<UseRayenImportReturn>(() => {
+    if (engineValue) {
+      return { ...engineValue, engineHost };
+    }
+    const idleState = engineLoadError
+      ? { ...INITIAL_RAYEN_IMPORT_STATE, error: engineLoadError }
+      : INITIAL_RAYEN_IMPORT_STATE;
+    return {
       mode,
-      /**
-       * Estado real de la política global. Ningún intento (manual o automático)
-       * puede consumirse antes de `ready`: la suscripción parte en `loading` y
-       * la compuerta de captura rechaza todo lo que llegue antes, gastando la
-       * solicitud de arranque del día en un error inmediato.
-       */
       policyStatus,
-      /** Razón por la que la política impide sincronizar, o null. */
       policyBlockReason: resolveRayenPolicyBlockMessage(policyStatus),
-      execution,
-      diff: state.diff,
-      isPreviewOpen: state.isPreviewOpen && keepsPreviewOpen,
-      result: state.result,
-      error: state.error,
-      errorTechnicalDetail: visibleErrorTechnicalDetail(state, isAdmin),
-      /** Only the administrator reads technical texts, like the raw reason of a refused send. */
+      execution: INITIAL_RAYEN_SYNC_EXECUTION_STATE,
+      diff: idleState.diff,
+      isPreviewOpen: false,
+      result: idleState.result,
+      error: idleState.error,
+      errorTechnicalDetail: visibleErrorTechnicalDetail(idleState, isAdmin),
       isAdmin,
-      staffingProposal,
-      isStaffingProposalBusy,
-      staffingProposalError,
+      staffingProposal: null,
+      isStaffingProposalBusy: false,
+      staffingProposalError: null,
       refreshStaffingProposal,
       triggerImport,
       retryClinicalFill,
@@ -399,25 +218,22 @@ export const useRayenImport = (selectedCensusDate?: string) => {
       cancel,
       confirmStaffingProposal,
       dismissStaffingProposal,
-    }),
-    [
-      mode,
-      policyStatus,
-      execution,
-      keepsPreviewOpen,
-      state,
-      isAdmin,
-      staffingProposal,
-      isStaffingProposalBusy,
-      staffingProposalError,
-      refreshStaffingProposal,
-      triggerImport,
-      retryClinicalFill,
-      previewSnapshot,
-      confirm,
-      cancel,
-      confirmStaffingProposal,
-      dismissStaffingProposal,
-    ]
-  );
+      engineHost,
+    };
+  }, [
+    engineValue,
+    engineHost,
+    engineLoadError,
+    mode,
+    policyStatus,
+    isAdmin,
+    refreshStaffingProposal,
+    triggerImport,
+    retryClinicalFill,
+    previewSnapshot,
+    confirm,
+    cancel,
+    confirmStaffingProposal,
+    dismissStaffingProposal,
+  ]);
 };

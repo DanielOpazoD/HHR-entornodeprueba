@@ -9,7 +9,6 @@ import type {
 } from '../contracts/clinicalFillContracts';
 import type { ClinicalFillRequest, ClinicalStageResult } from '../contracts/clinicalStageResult';
 import type { NursingStaffingProposal } from '../contracts/nursingShiftInference';
-import { createClinicalFillReaders } from '../bridge/clinicalFillReaders';
 import { collectClinicalFillCandidates } from '../domain/clinicalFillCandidates';
 import {
   buildClinicalRetryToken,
@@ -153,6 +152,8 @@ const executeClinicalFillPass = async ({
       const { applyClinicalFillBatch } = await import('./applyClinicalEnrichmentBatch');
       check();
       const { registerEloisaStaff } = await import('@/services/staff/eloisaStaffRegistry');
+      check();
+      const { createClinicalFillReaders } = await import('../bridge/clinicalFillReaders');
       check();
       // The batch re-reads the day at its write turn: overlay that read too (D10).
       // Per D2, episode documents only mutate in the same transaction that increments

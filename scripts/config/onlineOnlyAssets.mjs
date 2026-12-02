@@ -326,6 +326,16 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
       'The Rayen import workflow requires a live Eloisa session, so it is an online-only surface rather than PWA install payload.',
   },
   {
+    glob: '**/assets/RayenImportEngineHost-*.js',
+    reason:
+      'Lazy-loaded Rayen capture, diff, staffing and clinicalFill engine mounted only on interactive sync/staffing triggers.',
+  },
+  {
+    glob: '**/assets/clinicalFillReaders-*.js',
+    reason:
+      'Online-only Eloísa/CUDYR clinical fill readers loaded dynamically during an active Rayen sync run.',
+  },
+  {
     glob: '**/assets/RayenSyncQueueDetails-*.js',
     reason:
       'Optional send review tools belong to that same on-demand panel. They never participate in clinical capture, persistence or queue processing.',

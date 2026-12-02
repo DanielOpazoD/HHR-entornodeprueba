@@ -248,6 +248,17 @@ describe('chunkingPolicy', () => {
       requiredDynamicImport: "import('../clinicalFillRunner')",
     });
     assertDynamicBoundary({
+      sourcePath: 'src/features/rayen-import/hooks/useRayenClinicalFill.ts',
+      forbiddenStaticImport: /from ['"]\.\.\/bridge\/clinicalFillReaders['"]/,
+      requiredDynamicImport: "import('../bridge/clinicalFillReaders')",
+    });
+    assertDynamicBoundary({
+      sourcePath: 'src/features/rayen-import/hooks/useRayenImport.ts',
+      forbiddenStaticImport:
+        /import\s+\{[^}]*useRayenImportEngine[^}]*\}\s+from ['"]\.\/useRayenImportEngine['"]/,
+      requiredDynamicImport: "import('./RayenImportEngineHost')",
+    });
+    assertDynamicBoundary({
       sourcePath: 'src/features/rayen-import/hooks/applyHistoricalCudyr.ts',
       forbiddenStaticImport: /from ['"]\.\/applyClinicalEnrichmentBatch['"]/,
       requiredDynamicImport: "import('./applyClinicalEnrichmentBatch')",
