@@ -1,5 +1,6 @@
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { calculateMinsalStatistics } = require('./minsal/minsalStatsCalculator');
 const {
   assertAuthenticatedClinicalRequest,
@@ -17,8 +18,8 @@ const createMinsalFunctions = ({
   hospitalCapacity,
   hasCallableClinicalAccess,
   resolveRoleForEmail,
-}) => ({
-  calculateMinsalStats: functions.https.onCall(async (data, context) => {
+}) => {
+  const calculateMinsalStatsHandler = async (data, context) => {
     await assertAuthenticatedClinicalRequest(context, hasCallableClinicalAccess);
     const { hospitalId, startDate, endDate } = parseMinsalRangeRequest(data);
 
@@ -42,9 +43,9 @@ const createMinsalFunctions = ({
       console.error('Error calculating statistics:', error);
       throw new HttpsError('internal', `Error calculating statistics: ${getErrorMessage(error)}`);
     }
-  }),
+  };
 
-  setMinsalSpecialtyReclassification: functions.https.onCall(async (data, context) => {
+  const setMinsalSpecialtyReclassificationHandler = async (data, context) => {
     await assertAuthenticatedClinicalRequest(context, hasCallableClinicalAccess);
     try {
       return await persistMinsalSpecialtyReclassification({
@@ -63,8 +64,19 @@ const createMinsalFunctions = ({
         `Error saving statistical specialty reclassification: ${getErrorMessage(error)}`
       );
     }
-  }),
-});
+  };
+
+  return {
+    calculateMinsalStats: functions.https.onCall(calculateMinsalStatsHandler),
+    calculateMinsalStatsSantiago: createSantiagoCallable(calculateMinsalStatsHandler),
+    setMinsalSpecialtyReclassification: functions.https.onCall(
+      setMinsalSpecialtyReclassificationHandler
+    ),
+    setMinsalSpecialtyReclassificationSantiago: createSantiagoCallable(
+      setMinsalSpecialtyReclassificationHandler
+    ),
+  };
+};
 
 module.exports = {
   createMinsalFunctions,

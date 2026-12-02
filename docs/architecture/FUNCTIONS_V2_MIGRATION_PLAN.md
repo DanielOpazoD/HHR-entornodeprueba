@@ -4,12 +4,12 @@
 
 ## 1. Estado actual y guardrails
 
-- **Runtime Node.js:** `functions/package.json` usa Node 22 y `firebase-functions` v6.
+- **Runtime Node.js:** `functions/package.json` usa Node 22 y `firebase-functions` v7 (`^7.4.0`).
 - **Errores unificados:** el 100 % de `HttpsError` ya importa desde `firebase-functions/v2/https` (verificado por `functionsV1RestrictionLint.test.ts`).
 - **Compuerta descendente:** `LEGACY_FUNCTIONS_V1_FILES` en [`scripts/lib/eslint/syntaxRestrictions.mjs`](../../scripts/lib/eslint/syntaxRestrictions.mjs) impide agregar nuevos módulos `firebase-functions/v1` y exige retirar cada archivo en el mismo PR en que deja de usar v1.
-- **Inventario tras Ola 0:**
-  - **Ya en Gen 2 (3 exports):** `signInWithRutSantiago` (`southamerica-west1`), `mmradDicomSantiago` (`southamerica-west1`) y `nursingHandoffExtension` (emulador local `demo-hhr-handoff`, migrado en Ola 0).
-  - **Restantes en Gen 1:** 44 exports distribuidos en 19 módulos congelados en `LEGACY_FUNCTIONS_V1_FILES`.
+- **Inventario tras Ola 0 + Fase A Santiago (Ola 1 + autoridad clínica crítica):**
+  - **Ya en Gen 2 (14 exports):** `signInWithRutSantiago`, `mmradDicomSantiago`, `nursingHandoffExtension` (emulador local), más los 11 callables paralelos `*Santiago` en `southamerica-west1` (`setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`, `requestSpecialtyJevSuggestionSantiago`, `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`, `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`).
+  - **Restantes en Gen 1:** 44 exports distribuidos en 19 módulos congelados en `LEGACY_FUNCTIONS_V1_FILES` (los 11 con réplica Santiago se retirarán en Fase B tras habilitar `roles/run.invoker` y migrar el cliente).
 
 ## 2. Reglas duras de Firebase/GCP para migrar sin corte de servicio
 
@@ -21,13 +21,26 @@ Firebase CLI **rechaza sobrescribir una función Gen 1 con Gen 2 bajo el mismo n
    serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`;
    ```
    (igual que `mmradDicomSantiago` y `signInWithRutSantiago`) para conservar los permisos de Firestore/Storage/Auth sin abrir la cuenta Compute por defecto.
-3. **Permiso Cloud Run Invoker (una vez por función nueva):** las funciones Gen 2 corren sobre Cloud Run y no aceptan tráfico HTTP/Callable hasta otorgar `roles/run.invoker` (ver [`.github/workflows/deploy-functions.yml`](../../.github/workflows/deploy-functions.yml)):
+3. **Permiso Cloud Run Invoker (una vez por función nueva):** las funciones Gen 2 corren sobre Cloud Run y no aceptan tráfico HTTP/Callable hasta otorgar `roles/run.invoker` (ver [`.github/workflows/deploy-functions.yml`](../../.github/workflows/deploy-functions.yml)). Para habilitar los 11 callables de Fase A Santiago en `hhr-pruebas` una vez desplegados:
    ```bash
-   gcloud run services add-iam-policy-binding <nombre-en-minusculas> \
-     --project=hhr-pruebas \
-     --region=<region> \
-     --member=allUsers \
-     --role=roles/run.invoker
+   for svc in \
+     setadmincudyrresultsantiago \
+     calculateminsalstatssantiago \
+     setminsalspecialtyreclassificationsantiago \
+     publishspecialtymemorysantiago \
+     configurespecialtypolicysantiago \
+     requestspecialtyjevsuggestionsantiago \
+     archivecudyrhistorysantiago \
+     readcudyrhistorysantiago \
+     savedailyrecordwithclinicalauthoritysantiago \
+     patchdailyrecordwithclinicalauthoritysantiago \
+     applyrayenclinicalenrichmentbatchsantiago; do
+     gcloud run services add-iam-policy-binding "$svc" \
+       --project=hhr-pruebas \
+       --region=southamerica-west1 \
+       --member=allUsers \
+       --role=roles/run.invoker
+   done
    ```
 4. **Cambio de cliente y retiro (PR posterior):** migrar las llamadas del frontend (y proxies Netlify si aplica) al nombre Gen 2, validar en producción/emulador, y solo después eliminar la exportación Gen 1 con `firebase functions:delete` y quitar el archivo de `LEGACY_FUNCTIONS_V1_FILES`.
 

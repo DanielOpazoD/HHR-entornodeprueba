@@ -1,6 +1,7 @@
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_CAPACITY, getHospitalRef } = require('./runtime/runtimeConfig');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { requireAuthenticatedEmail } = require('./auth/authPolicies');
 const { isAdminRole } = require('./auth/rolePredicates');
 const { sanitizeLogValue } = require('./logging/redaction');
@@ -192,8 +193,8 @@ const updatePatientCudyr = ({ patient, category, date, email }) => {
   return { nextPatient, previousCategory };
 };
 
-const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForEmail }) => ({
-  setAdminCudyrResult: functions.https.onCall(async (data, context) => {
+const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForEmail }) => {
+  const setAdminCudyrResultHandler = async (data, context) => {
     const email = requireAuthenticatedEmail(context);
     const role = await resolveRoleForEmail(email, context);
     if (!isAdminRole(role)) {
@@ -385,8 +386,13 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
       );
       throw new HttpsError('internal', 'Failed to adjust the CUDYR result.');
     }
-  }),
-});
+  };
+
+  return {
+    setAdminCudyrResult: functions.https.onCall(setAdminCudyrResultHandler),
+    setAdminCudyrResultSantiago: createSantiagoCallable(setAdminCudyrResultHandler),
+  };
+};
 
 module.exports = {
   ADMIN_CUDYR_SOURCE,

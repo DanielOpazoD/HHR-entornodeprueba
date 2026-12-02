@@ -6,6 +6,7 @@ const clinicalFunctions = functions
   .runWith({ memory: '1GB' });
 const { performance } = require('node:perf_hooks');
 const { getHospitalRef } = require('./runtime/runtimeConfig');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { isAdminOrHospitalNurseRole } = require('./auth/rolePredicates');
 const { sanitizeLogValue } = require('./logging/redaction');
 const { evaluateDailyRecordClinicalAuthority } = require('./dailyRecordClinicalAuthorityPolicy');
@@ -65,8 +66,8 @@ const createRayenClinicalEnrichmentFunctions = ({
   FieldValue,
   resolveRoleForEmail,
   monotonicNow = () => performance.now(),
-}) => ({
-  applyRayenClinicalEnrichmentBatch: clinicalFunctions.https.onCall(async (data, context) => {
+}) => {
+  const applyRayenClinicalEnrichmentBatchHandler = async (data, context) => {
     if (isClinicalBatchWarmup(data)) {
       return answerClinicalBatchWarmup({ context, resolveRoleForEmail });
     }
@@ -431,8 +432,21 @@ const createRayenClinicalEnrichmentFunctions = ({
         failureDetails
       );
     }
-  }),
-});
+  };
+
+  return {
+    applyRayenClinicalEnrichmentBatch: clinicalFunctions.https.onCall(
+      applyRayenClinicalEnrichmentBatchHandler
+    ),
+    applyRayenClinicalEnrichmentBatchSantiago: createSantiagoCallable(
+      applyRayenClinicalEnrichmentBatchHandler,
+      {
+        memory: '1GiB',
+        cpu: 1,
+      }
+    ),
+  };
+};
 
 module.exports = {
   createRayenClinicalEnrichmentFunctions,
