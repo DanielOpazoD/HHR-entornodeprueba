@@ -1,4 +1,7 @@
 import { readResponseWithinLimit } from '../bounded-response';
+import { NO_STORE_HEADERS } from '../http';
+
+export { NO_STORE_HEADERS };
 
 const TIMEOUT_MS = 50_000; // Leave room for the gateway response within the platform budget.
 const MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024;
@@ -19,7 +22,6 @@ const isBlockedLabLinkHost = (hostname: string): boolean => {
 
 export const MAX_REQUEST_BODY_BYTES = 65_536;
 export const MAX_PDF_RESPONSE_BYTES = 4 * 1024 * 1024;
-export const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 export const getProxyUrl = (): string | null => {
   const raw =
