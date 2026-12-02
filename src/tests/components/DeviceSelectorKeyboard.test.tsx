@@ -16,7 +16,7 @@ describe('DeviceSelector keyboard access', () => {
       expect(trigger).toHaveFocus();
       await user.keyboard(key);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      const menu = screen.getByRole('dialog', { name: 'Editar dispositivos' });
+      const menu = await screen.findByRole('dialog', { name: 'Editar dispositivos' });
       expect(
         within(menu).getByRole('button', { name: 'Cerrar editor de dispositivos' })
       ).toHaveFocus();
@@ -61,17 +61,17 @@ describe('DeviceSelector keyboard access', () => {
     );
     await user.tab();
     await user.keyboard('{Enter}');
-    const option = screen.getByRole('button', { name: 'CVC', pressed: false });
+    const option = await screen.findByRole('button', { name: 'CVC', pressed: false });
     option.focus();
     await user.keyboard('{Enter}');
-    screen.getByRole('button', { name: 'Confirmar e Instalar' }).focus();
+    (await screen.findByRole('button', { name: 'Confirmar e Instalar' })).focus();
     await user.keyboard('{Enter}');
     expect(onConfigChange).toHaveBeenCalledWith(['CVC'], expect.any(Object));
     const selected = screen.getByRole('button', { name: 'CVC', pressed: true });
     expect(within(selected).queryByRole('button')).not.toBeInTheDocument();
     selected.focus();
     await user.keyboard(' ');
-    screen.getByRole('button', { name: 'Confirmar Retiro' }).focus();
+    (await screen.findByRole('button', { name: 'Confirmar Retiro' })).focus();
     await user.keyboard('{Enter}');
     expect(onRetireChange).toHaveBeenCalledWith([], expect.any(Object));
     expect(screen.getByRole('button', { name: 'CVC', pressed: false })).toBeInTheDocument();
@@ -82,11 +82,11 @@ describe('DeviceSelector keyboard access', () => {
     render(<DeviceSelector devices={[]} onChange={vi.fn()} />);
     await user.tab();
     await user.keyboard('{Enter}');
-    await user.type(screen.getByPlaceholderText('Otro dispositivo...'), 'Drenaje');
+    await user.type(await screen.findByPlaceholderText('Otro dispositivo...'), 'Drenaje');
     const add = screen.getByRole('button', { name: 'Agregar dispositivo personalizado' });
     add.focus();
     await user.keyboard(' ');
-    expect(screen.getByRole('button', { name: 'Confirmar e Instalar' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Confirmar e Instalar' })).toBeInTheDocument();
   });
 
   it.each(['{Enter}', ' '])('opens overflow independently with %s', async key => {

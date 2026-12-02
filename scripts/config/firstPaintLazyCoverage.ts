@@ -51,6 +51,12 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Handoff toolbar belongs to another route.',
   'src/features/census/components/CensusEmptyBedAdmissionModals':
     'Empty-bed admission dialogs open on demand when clicking an unoccupied bed.',
+  'src/features/census/components/device-selector/DeviceDateConfigModal':
+    'Device date configuration dialog opens on request from the device menu.',
+  'src/features/census/components/device-selector/DeviceMenu':
+    'Device selector popover menu opens on demand when clicking a bed device cell.',
+  'src/features/census/components/device-selector/DeviceRetireModal':
+    'Device retirement confirmation dialog opens on request from the device menu.',
   'src/features/census/components/demographics/DemographicsModal':
     'Demographics dialog opens on request.',
   'src/features/census/components/eloisaAdmissionInput':
@@ -95,6 +101,10 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Part of the online clinical drawer.',
   'src/features/census/components/patient-row/ClinicalPanelDrawer':
     'Online clinical drawer opens on request with a local boundary.',
+  'src/features/census/components/patient-row/DeliveryRoutePopoverPanel':
+    'Delivery route popover panel opens on demand for obstetrics rows.',
+  'src/features/census/components/patient-row/DeviceHistoryModal':
+    'Device history modal opens on request from the device cell.',
   'src/features/census/components/patient-row/PatientActionMenuPanel': 'Row menu opens on request.',
   'src/features/census/components/patient-row/PatientDocumentManagerDialog':
     'Document manager opens from the clinical drawer.',

@@ -313,7 +313,7 @@ describe('PatientInputCells', () => {
     });
   });
 
-  it('preserves ginecobstetric subtype and delivery route controls in the clinical block cells', () => {
+  it('preserves ginecobstetric subtype and delivery route controls in the clinical block cells', async () => {
     vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
 
     const data = DataFactory.createMockPatient('R1');
@@ -363,6 +363,6 @@ describe('PatientInputCells', () => {
     });
 
     fireEvent.click(screen.getByTitle(/Cesárea \(Con TdP\)/i));
-    expect(screen.getByText('Vía del Parto')).toBeInTheDocument();
+    expect(await screen.findByText('Vía del Parto')).toBeInTheDocument();
   });
 });
