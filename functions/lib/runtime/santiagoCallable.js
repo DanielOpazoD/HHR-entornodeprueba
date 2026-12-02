@@ -22,8 +22,8 @@ const SANTIAGO_REGION = 'southamerica-west1';
 const createSantiagoCallable = (handler, options = {}) => {
   const {
     memory = '256MiB',
-    cpu = memory === '1GiB' ? 1 : 'gcf_gen1',
     concurrency = 1,
+    cpu = memory === '1GiB' || concurrency > 1 ? 1 : 'gcf_gen1',
     minInstances = 0,
     maxInstances = 10,
     timeoutSeconds = 60,
