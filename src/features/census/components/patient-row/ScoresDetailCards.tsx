@@ -14,17 +14,12 @@ import type {
 } from '@/features/census/controllers/evaluationScoresCellController';
 import { CUDYR_BAND, NEUTRAL_TOKENS, tokensFor } from './scoresDetailTokens';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 
 const formatCudyrTime = (value?: string): string => {
   const epoch = Date.parse(value ?? '');
   if (Number.isNaN(epoch)) return '';
-  return new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(epoch));
+  return calendarStampInClinicalTimeZone(new Date(epoch)).hhmm;
 };
 
 /** Reapplication timing stays factual without an alarm color or icon. */

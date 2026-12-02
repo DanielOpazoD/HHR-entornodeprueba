@@ -41,3 +41,13 @@ export const calendarStampInClinicalTimeZone = (now: Date = new Date()): Clinica
 /** Hospital calendar date (`YYYY-MM-DD`) for `now`, independent of the device time zone. */
 export const getClinicalCalendarDateISO = (now: Date = new Date()): string =>
   calendarStampInClinicalTimeZone(now).iso;
+
+/** Wall-clock `DD-MM-YYYY<separator>HH:mm` for `now` in the hospital time zone (`Pacific/Easter`). */
+export const formatClinicalDayMonthYearClock = (
+  now: Date = new Date(),
+  separator = ' '
+): string => {
+  const { iso, hhmm } = calendarStampInClinicalTimeZone(now);
+  const [year = '', month = '', day = ''] = iso.split('-');
+  return `${day}-${month}-${year}${separator}${hhmm}`;
+};
