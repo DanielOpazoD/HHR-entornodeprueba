@@ -3,17 +3,27 @@
  * Main component for selecting and managing patient devices.
  */
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import type { DeviceDetails, DeviceInfo } from '@/types/domain/devices';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
-import { DeviceDateConfigModal } from '@/features/census/components/device-selector/DeviceDateConfigModal';
 import { DeviceBadge } from './DeviceBadge';
-import { DeviceMenu } from './DeviceMenu';
 import { DeviceOverflowButton } from './DeviceOverflowButton';
-import { DeviceRetireModal } from './DeviceRetireModal';
+
+const LazyDeviceMenu = lazyWithRetry(() =>
+  import('./DeviceMenu').then(module => ({ default: module.DeviceMenu }))
+);
+const LazyDeviceDateConfigModal = lazyWithRetry(() =>
+  import('@/features/census/components/device-selector/DeviceDateConfigModal').then(module => ({
+    default: module.DeviceDateConfigModal,
+  }))
+);
+const LazyDeviceRetireModal = lazyWithRetry(() =>
+  import('./DeviceRetireModal').then(module => ({ default: module.DeviceRetireModal }))
+);
 import {
   resolveDeviceMenuPosition,
   type DeviceMenuPosition,
@@ -240,10 +250,6 @@ export const DeviceSelector: React.FC<DeviceSelectorProps> = ({
     anchorRef.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [setShowMenu]);
 
-  useEffect(() => {
-    if (showMenu) menuRef.current?.querySelector('button')?.focus({ preventScroll: true });
-  }, [showMenu]);
-
   const resolveMenuPosition = useCallback((): DeviceMenuPosition | null => {
     if (!anchorRef.current) return null;
     return resolveDeviceMenuPosition({
@@ -344,45 +350,51 @@ export const DeviceSelector: React.FC<DeviceSelectorProps> = ({
 
       {showMenu && typeof document !== 'undefined'
         ? createPortal(
-            <DeviceMenu
-              devices={normalizedDevices}
-              deviceDetails={draftDetails}
-              vvpCount={vvpCount}
-              vvpDevices={vvpDevices}
-              menuPosition={menuPosition}
-              menuRef={menuRef}
-              onClose={closeMenu}
-              onToggleDevice={toggleDevice}
-              onAddCustomDevice={addCustomDevice}
-              onRemoveDevice={removeDevice}
-              onConfigureDevice={setEditingDevice}
-            />,
+            <Suspense fallback={null}>
+              <LazyDeviceMenu
+                devices={normalizedDevices}
+                deviceDetails={draftDetails}
+                vvpCount={vvpCount}
+                vvpDevices={vvpDevices}
+                menuPosition={menuPosition}
+                menuRef={menuRef}
+                onClose={closeMenu}
+                onToggleDevice={toggleDevice}
+                onAddCustomDevice={addCustomDevice}
+                onRemoveDevice={removeDevice}
+                onConfigureDevice={setEditingDevice}
+              />
+            </Suspense>,
             document.body
           )
         : null}
 
       {(editingDevice || pendingAddition) && (
-        <DeviceDateConfigModal
-          device={editingDevice || pendingAddition || ''}
-          deviceInfo={pendingAddition ? {} : draftDetails[editingDevice || ''] || {}}
-          currentDate={currentDate}
-          reservedDeviceNames={normalizedDevices.filter(device => device !== editingDevice)}
-          onSave={handleDeviceConfigSave}
-          onClose={() => {
-            setEditingDevice(null);
-            setPendingAddition(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazyDeviceDateConfigModal
+            device={editingDevice || pendingAddition || ''}
+            deviceInfo={pendingAddition ? {} : draftDetails[editingDevice || ''] || {}}
+            currentDate={currentDate}
+            reservedDeviceNames={normalizedDevices.filter(device => device !== editingDevice)}
+            onSave={handleDeviceConfigSave}
+            onClose={() => {
+              setEditingDevice(null);
+              setPendingAddition(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {retiringDevice && (
-        <DeviceRetireModal
-          deviceLabel={resolveRetiringDeviceLabel(retiringDevice)}
-          installationDate={draftDetails[retiringDevice]?.installationDate}
-          currentDate={currentDate}
-          onConfirm={handleRetireDevice}
-          onClose={() => setRetiringDevice(null)}
-        />
+        <Suspense fallback={null}>
+          <LazyDeviceRetireModal
+            deviceLabel={resolveRetiringDeviceLabel(retiringDevice)}
+            installationDate={draftDetails[retiringDevice]?.installationDate}
+            currentDate={currentDate}
+            onConfirm={handleRetireDevice}
+            onClose={() => setRetiringDevice(null)}
+          />
+        </Suspense>
       )}
     </>
   );

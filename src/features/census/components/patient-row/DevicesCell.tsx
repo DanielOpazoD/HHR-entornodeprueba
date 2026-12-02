@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { Suspense } from 'react';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { DeviceSelector } from '@/features/census/components/device-selector/DeviceSelector';
 import { BaseCellProps, DeviceHandlers } from './inputCellTypes';
 import { History } from 'lucide-react';
-import { DeviceHistoryModal } from './DeviceHistoryModal';
 import { useDevicesCellController } from '@/features/census/components/patient-row/useDevicesCellController';
 import { PatientEmptyCell } from './PatientEmptyCell';
+
+const LazyDeviceHistoryModal = lazyWithRetry(() =>
+  import('./DeviceHistoryModal').then(module => ({ default: module.DeviceHistoryModal }))
+);
 
 interface DevicesCellProps extends BaseCellProps, DeviceHandlers {
   currentDateString: string;
@@ -74,15 +78,17 @@ export const DevicesCell: React.FC<DevicesCellProps> = ({
       )}
 
       {isHistoryOpen && (
-        <DeviceHistoryModal
-          patientName={data.patientName}
-          history={history}
-          currentDevices={devices}
-          deviceDetails={deviceDetails}
-          owner={owner}
-          onSave={handleHistoryModalSave}
-          onClose={closeHistory}
-        />
+        <Suspense fallback={null}>
+          <LazyDeviceHistoryModal
+            patientName={data.patientName}
+            history={history}
+            currentDevices={devices}
+            deviceDetails={deviceDetails}
+            owner={owner}
+            onSave={handleHistoryModalSave}
+            onClose={closeHistory}
+          />
+        </Suspense>
       )}
     </td>
   );

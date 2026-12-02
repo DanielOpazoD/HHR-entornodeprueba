@@ -7,16 +7,22 @@ import type { CesareanLabor, DeliveryRoute } from '@/types/domain/patient';
  * Uses React Portal to escape ANY parent clipping and transform constraints.
  */
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { HeartPulse } from 'lucide-react';
 import clsx from 'clsx';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {
   resolveDeliveryRouteIconColor,
   resolveDeliveryRouteTitle,
 } from '@/features/census/controllers/deliveryRoutePopoverController';
 import { useDeliveryRoutePopoverController } from '@/features/census/components/patient-row/useDeliveryRoutePopoverController';
-import { DeliveryRoutePopoverPanel } from '@/features/census/components/patient-row/DeliveryRoutePopoverPanel';
+
+const LazyDeliveryRoutePopoverPanel = lazyWithRetry(() =>
+  import('@/features/census/components/patient-row/DeliveryRoutePopoverPanel').then(module => ({
+    default: module.DeliveryRoutePopoverPanel,
+  }))
+);
 
 interface DeliveryRoutePopoverProps {
   deliveryRoute?: DeliveryRoute;
@@ -93,20 +99,22 @@ export const DeliveryRoutePopover: React.FC<DeliveryRoutePopoverProps> = ({
             }}
             onClick={e => e.stopPropagation()}
           >
-            <DeliveryRoutePopoverPanel
-              selectedRoute={selectedRoute}
-              selectedDate={selectedDate}
-              canSave={canSave}
-              hasPersistedData={hasPersistedData}
-              routeButtonModels={routeButtonModels}
-              cesareanLaborButtonModels={cesareanLaborButtonModels}
-              onClose={closePopover}
-              onRouteSelect={setSelectedRoute}
-              onCesareanLaborSelect={setSelectedCesareanLabor}
-              onDateChange={setSelectedDate}
-              onClear={() => clearAndClose(closePopover)}
-              onSave={() => saveAndClose(closePopover)}
-            />
+            <Suspense fallback={null}>
+              <LazyDeliveryRoutePopoverPanel
+                selectedRoute={selectedRoute}
+                selectedDate={selectedDate}
+                canSave={canSave}
+                hasPersistedData={hasPersistedData}
+                routeButtonModels={routeButtonModels}
+                cesareanLaborButtonModels={cesareanLaborButtonModels}
+                onClose={closePopover}
+                onRouteSelect={setSelectedRoute}
+                onCesareanLaborSelect={setSelectedCesareanLabor}
+                onDateChange={setSelectedDate}
+                onClear={() => clearAndClose(closePopover)}
+                onSave={() => saveAndClose(closePopover)}
+              />
+            </Suspense>
           </div>,
           document.body
         )}

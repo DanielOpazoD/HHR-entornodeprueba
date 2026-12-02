@@ -134,7 +134,7 @@ describe('DeviceSelector', () => {
       expect(plusContainer).toBeTruthy();
     });
 
-    it('closes device menu on Escape key', () => {
+    it('closes device menu on Escape key', async () => {
       render(
         <DeviceSelector
           devices={[]}
@@ -153,12 +153,12 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      expect(screen.getByText('Dispositivos')).toBeInTheDocument();
+      expect(await screen.findByText('Dispositivos')).toBeInTheDocument();
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByText('Dispositivos')).not.toBeInTheDocument();
     });
 
-    it('closes device menu on outside click without backdrop', () => {
+    it('closes device menu on outside click without backdrop', async () => {
       render(
         <DeviceSelector
           devices={[]}
@@ -177,14 +177,14 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      expect(screen.getByText('Dispositivos')).toBeInTheDocument();
+      expect(await screen.findByText('Dispositivos')).toBeInTheDocument();
       expect(document.querySelector('.fixed.inset-0.z-40')).toBeNull();
 
       fireEvent.mouseDown(document.body);
       expect(screen.queryByText('Dispositivos')).not.toBeInTheDocument();
     });
 
-    it('routes invasive device retirement through the atomic retire callback', () => {
+    it('routes invasive device retirement through the atomic retire callback', async () => {
       render(
         <DeviceSelector
           devices={['CVC', 'TET']}
@@ -207,9 +207,9 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      const retireButtons = screen.getAllByTitle('Retirar');
+      const retireButtons = await screen.findAllByTitle('Retirar');
       fireEvent.click(retireButtons[1]);
-      fireEvent.click(screen.getByText('Confirmar Retiro'));
+      fireEvent.click(await screen.findByText('Confirmar Retiro'));
 
       expect(mockOnRetireChange).toHaveBeenCalledWith(
         ['CVC'],
@@ -227,7 +227,7 @@ describe('DeviceSelector', () => {
       expect(mockOnDetailsChange).not.toHaveBeenCalled();
     });
 
-    it('keeps successive device additions in the same pending bundle before parent rehydrates', () => {
+    it('keeps successive device additions in the same pending bundle before parent rehydrates', async () => {
       render(
         <DeviceSelector
           devices={[]}
@@ -247,14 +247,14 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      fireEvent.click(screen.getByText('CVC'));
-      fireEvent.click(screen.getByText('Confirmar e Instalar'));
+      fireEvent.click(await screen.findByText('CVC'));
+      fireEvent.click(await screen.findByText('Confirmar e Instalar'));
 
       fireEvent.click(screen.getByText('TET'));
-      fireEvent.click(screen.getByText('Confirmar e Instalar'));
+      fireEvent.click(await screen.findByText('Confirmar e Instalar'));
 
       fireEvent.click(screen.getByText('LA'));
-      fireEvent.click(screen.getByText('Confirmar e Instalar'));
+      fireEvent.click(await screen.findByText('Confirmar e Instalar'));
 
       expect(mockOnConfigChange).toHaveBeenCalledTimes(3);
       expect(mockOnConfigChange.mock.calls[0][0]).toEqual(['CVC']);
@@ -267,7 +267,7 @@ describe('DeviceSelector', () => {
       });
     });
 
-    it('keeps a pending edit across equivalent census reads and uses new device data while open', () => {
+    it('keeps a pending edit across equivalent census reads and uses new device data while open', async () => {
       const props = {
         onChange: mockOnChange,
         onConfigChange: mockOnConfigChange,
@@ -275,8 +275,8 @@ describe('DeviceSelector', () => {
       };
       const { rerender } = render(<DeviceSelector {...props} devices={['CUP']} />);
       fireEvent.click(screen.getByRole('button', { name: /Editar dispositivos/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'CVC', pressed: false }));
-      fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Instalar' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'CVC', pressed: false }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar e Instalar' }));
 
       rerender(<DeviceSelector {...props} devices={['CUP']} deviceDetails={{}} />);
       expect(screen.getByRole('button', { name: 'CVC', pressed: true })).toBeVisible();
@@ -290,14 +290,14 @@ describe('DeviceSelector', () => {
         TET: { ...remoteDetails.TET, note: 'Actualizado durante el alta de LA' },
       };
       rerender(<DeviceSelector {...props} devices={['TET']} deviceDetails={revisedDetails} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Instalar' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar e Instalar' }));
       expect(mockOnConfigChange).toHaveBeenLastCalledWith(['TET', 'LA'], {
         ...revisedDetails,
         LA: { installationDate: '2026-02-16' },
       });
     });
 
-    it('drops an unconfirmed local device draft after closing the editor without parent rehydration', () => {
+    it('drops an unconfirmed local device draft after closing the editor without parent rehydration', async () => {
       const { rerender } = render(
         <DeviceSelector
           devices={['VVP#1']}
@@ -317,8 +317,8 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      fireEvent.click(screen.getByText('Añadir'));
-      fireEvent.click(screen.getByText('Confirmar e Instalar'));
+      fireEvent.click(await screen.findByText('Añadir'));
+      fireEvent.click(await screen.findByText('Confirmar e Instalar'));
       expect(mockOnConfigChange).toHaveBeenCalledWith(
         ['VVP#1', 'VVP#2'],
         expect.objectContaining({
@@ -346,7 +346,7 @@ describe('DeviceSelector', () => {
       expect(screen.getByText('VVP')).toBeInTheDocument();
     });
 
-    it('allows renaming a configured custom device without treating it as a new unrelated device', () => {
+    it('allows renaming a configured custom device without treating it as a new unrelated device', async () => {
       render(
         <DeviceSelector
           devices={['drenaje pleural izquierdo']}
@@ -371,8 +371,8 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      fireEvent.click(screen.getByTitle('Configurar'));
-      const nameInput = screen.getByLabelText('Nombre del dispositivo');
+      fireEvent.click(await screen.findByTitle('Configurar'));
+      const nameInput = await screen.findByLabelText('Nombre del dispositivo');
       fireEvent.change(nameInput, { target: { value: 'drenaje pleural' } });
       fireEvent.click(screen.getByText('Confirmar e Instalar'));
 
@@ -393,7 +393,7 @@ describe('DeviceSelector', () => {
       );
     });
 
-    it('blocks renaming a custom device to another active device name', () => {
+    it('blocks renaming a custom device to another active device name', async () => {
       render(
         <DeviceSelector
           devices={['CVC', 'drenaje pleural izquierdo']}
@@ -421,9 +421,9 @@ describe('DeviceSelector', () => {
       }
       fireEvent.click(clickableContainer);
 
-      const configureButtons = screen.getAllByTitle('Configurar');
+      const configureButtons = await screen.findAllByTitle('Configurar');
       fireEvent.click(configureButtons[configureButtons.length - 1]);
-      const nameInput = screen.getByLabelText('Nombre del dispositivo');
+      const nameInput = await screen.findByLabelText('Nombre del dispositivo');
       fireEvent.change(nameInput, { target: { value: 'CVC' } });
 
       expect(screen.getByText('Ya existe un dispositivo activo con ese nombre.')).toBeVisible();

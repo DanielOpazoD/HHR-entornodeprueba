@@ -30,7 +30,7 @@ const contextValue = (
   setShowTensManager: vi.fn(),
 });
 
-const renderEditor = (
+const renderEditor = async (
   catalog: ProfessionalCatalogItem[],
   patientOverrides: Partial<typeof EMPTY_PATIENT> = {}
 ) => {
@@ -50,11 +50,12 @@ const renderEditor = (
     />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
+  await screen.findByTestId('clinical-block-editor-H1C1');
   return onMultipleUpdate;
 };
 
 describe('ClinicalInitialBlockEditor treating physician', () => {
-  it('lets a read-only census cell disclose a full diagnosis without edit controls', () => {
+  it('lets a read-only census cell disclose a full diagnosis without edit controls', async () => {
     const diagnosis = 'Diagnóstico sintético que ocupa más de dos líneas en el censo';
     mockedStaffContext.value = contextValue([]);
     const onMultipleUpdate = vi.fn();
@@ -69,15 +70,15 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     const trigger = screen.getByRole('button', { name: 'Ver diagnóstico' });
     expect(trigger).toHaveAttribute('title', 'Ver diagnóstico');
     fireEvent.click(trigger);
-    expect(screen.getByRole('region', { name: 'Diagnóstico' })).toHaveTextContent(diagnosis);
+    expect(await screen.findByRole('region', { name: 'Diagnóstico' })).toHaveTextContent(diagnosis);
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Diagnóstico' })).not.toBeInTheDocument();
     expect(onMultipleUpdate).not.toHaveBeenCalled();
   });
 
-  it('keeps the old dismissal when another physician is selected', () => {
-    const onMultipleUpdate = renderEditor(
+  it('keeps the old dismissal when another physician is selected', async () => {
+    const onMultipleUpdate = await renderEditor(
       [{ name: 'Médico B', phone: '', specialty: 'Cirugía', rayenPractitionerId: 'physician-b' }],
       {
         clinicalEpisodeId: 'episode-a',
@@ -101,8 +102,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     expect(onMultipleUpdate.mock.calls[0][0]).not.toHaveProperty('dismissedTreatingPhysician');
   });
 
-  it('allows explicitly restoring the dismissed physician', () => {
-    const onMultipleUpdate = renderEditor(
+  it('allows explicitly restoring the dismissed physician', async () => {
+    const onMultipleUpdate = await renderEditor(
       [{ name: 'Médico A', phone: '', specialty: 'Cirugía', rayenPractitionerId: 'physician-a' }],
       {
         clinicalEpisodeId: 'episode-a',
@@ -123,8 +124,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('shows an empty selector for a dismissed physician retained by an older record', () => {
-    const onMultipleUpdate = renderEditor(
+  it('shows an empty selector for a dismissed physician retained by an older record', async () => {
+    const onMultipleUpdate = await renderEditor(
       [{ name: 'Médico A', phone: '', specialty: 'Cirugía', rayenPractitionerId: 'physician-a' }],
       {
         clinicalEpisodeId: 'episode-a',
@@ -148,8 +149,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('keeps the old dismissal when only the diagnosis changes after another physician appeared', () => {
-    const onMultipleUpdate = renderEditor(
+  it('keeps the old dismissal when only the diagnosis changes after another physician appeared', async () => {
+    const onMultipleUpdate = await renderEditor(
       [{ name: 'Médico B', phone: '', specialty: 'Cirugía', rayenPractitionerId: 'physician-b' }],
       {
         clinicalEpisodeId: 'episode-a',
@@ -169,8 +170,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     expect(onMultipleUpdate.mock.calls[0][0]).not.toHaveProperty('dismissedTreatingPhysician');
   });
 
-  it('auto-selects the configured specialty and saves physician identity atomically', () => {
-    const onMultipleUpdate = renderEditor([
+  it('auto-selects the configured specialty and saves physician identity atomically', async () => {
+    const onMultipleUpdate = await renderEditor([
       {
         name: 'Angelica Vargas',
         phone: '',
@@ -195,8 +196,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('keeps specialty manually editable when no physician is assigned', () => {
-    const onMultipleUpdate = renderEditor([]);
+  it('keeps specialty manually editable when no physician is assigned', async () => {
+    const onMultipleUpdate = await renderEditor([]);
 
     fireEvent.change(screen.getByLabelText('Especialidad'), {
       target: { value: 'Pediatría' },
@@ -212,8 +213,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('preserves a name-only physician when saving another clinical field', () => {
-    const onMultipleUpdate = renderEditor([], {
+  it('preserves a name-only physician when saving another clinical field', async () => {
+    const onMultipleUpdate = await renderEditor([], {
       treatingPhysicianName: 'Médico histórico',
     });
 
@@ -234,8 +235,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('does not attach an arbitrary Rayen identity when a physician name is ambiguous', () => {
-    const onMultipleUpdate = renderEditor(
+  it('does not attach an arbitrary Rayen identity when a physician name is ambiguous', async () => {
+    const onMultipleUpdate = await renderEditor(
       [
         {
           name: 'Alex Soto',
@@ -269,13 +270,13 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('clears the previous Rayen id when selecting a manual physician', () => {
+  it('clears the previous Rayen id when selecting a manual physician', async () => {
     const manualPhysician: ProfessionalCatalogItem = {
       name: 'Médico manual',
       phone: '123',
       specialty: 'Cirugía',
     };
-    const onMultipleUpdate = renderEditor([manualPhysician], {
+    const onMultipleUpdate = await renderEditor([manualPhysician], {
       treatingPhysicianId: 'old-rayen-id',
       treatingPhysicianName: 'Médico anterior',
     });
@@ -293,7 +294,7 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     );
   });
 
-  it('keeps patient specialty edits scoped to the patient record', () => {
+  it('keeps patient specialty edits scoped to the patient record', async () => {
     const setProfessionalsCatalog = vi.fn();
     const physician: ProfessionalCatalogItem = {
       name: 'Angelica Vargas',
@@ -318,7 +319,9 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
       />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
-    fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Cirugía' } });
+    fireEvent.change(await screen.findByLabelText('Especialidad'), {
+      target: { value: 'Cirugía' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(onMultipleUpdate).toHaveBeenCalledWith(
@@ -327,8 +330,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     expect(setProfessionalsCatalog).not.toHaveBeenCalled();
   });
 
-  it('shows the manual diagnosis notice and restores Eloísa sync without clearing pathology', () => {
-    const onMultipleUpdate = renderEditor([], {
+  it('shows the manual diagnosis notice and restores Eloísa sync without clearing pathology', async () => {
+    const onMultipleUpdate = await renderEditor([], {
       pathology: 'Diagnóstico editado a mano',
       diagnosisManualOverride: true,
     });
@@ -343,8 +346,8 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     });
   });
 
-  it('hides the manual diagnosis unlock control when the diagnosis is not manually locked', () => {
-    renderEditor([], {
+  it('hides the manual diagnosis unlock control when the diagnosis is not manually locked', async () => {
+    await renderEditor([], {
       pathology: 'Diagnóstico sincronizado',
       diagnosisManualOverride: undefined,
     });

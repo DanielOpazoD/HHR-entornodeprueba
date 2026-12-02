@@ -4,7 +4,7 @@
  * Extracted from DeviceSelector for better component organization.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Plus, X, Check, Settings } from 'lucide-react';
 import type { DeviceDetails } from '@/types/domain/devices';
@@ -40,6 +40,21 @@ export const DeviceMenu: React.FC<DeviceMenuProps> = ({
   onConfigureDevice,
 }) => {
   const [customDevice, setCustomDevice] = useState('');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const setMenuNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      containerRef.current = node;
+      if (menuRef) {
+        menuRef.current = node;
+      }
+    },
+    [menuRef]
+  );
+
+  useEffect(() => {
+    containerRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, []);
 
   const handleAddCustom = () => {
     if (customDevice.trim()) {
@@ -52,7 +67,7 @@ export const DeviceMenu: React.FC<DeviceMenuProps> = ({
 
   return (
     <div
-      ref={menuRef}
+      ref={setMenuNode}
       role="dialog"
       aria-label="Editar dispositivos"
       className={clsx(
