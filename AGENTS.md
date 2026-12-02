@@ -88,7 +88,7 @@ lea este archivo.
 
 ### Producción y pull requests
 
-- Las reglas se editan en `rules/`; `firestore.rules` y `storage.rules` se generan y se sobrescriben al correr las pruebas. — _Lo impone:_ `check-rules-generated` en `check:security`
+- Las reglas se editan en `rules/`; `firestore.rules` y `storage.rules` se generan y se sobrescriben al correr las pruebas. — _Lo impone:_ `build-rules-assets --check` en `check:security`
 - Desplegar Functions o reglas manualmente, o cambiar la configuración de Netlify, solo si el responsable lo pide. — _Lo impone:_ **[docs]**; desfase: `rules-drift.yml`
 - `ci-summary` es el único check requerido y `main` exige ramas al día; no se salta ni se relaja. En `main`, solo acredita sin repetir lo que una corrida de PR completa y verde ya probó con el mismo árbol. — _Lo impone:_ Ruleset de `main`; `ciEvidenceReuse.test.ts`
 - Antes del push, `npm run check:changed`; CI del SHA final acredita sus controles, sin duplicar la matriz local (alcance de `npm run test:changed` en [CONTRIBUTING.md](CONTRIBUTING.md), cierre en `docs/CI_GATES_AND_FAILURE_RUNBOOKS.md`). — _Lo impone:_ `.husky/pre-push`; `ci-summary`; **[docs]** para no duplicar

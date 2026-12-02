@@ -63,11 +63,16 @@ export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) =
   requireScript(scripts, 'test:storage-rules', 'RUN_STORAGE_RULES_TESTS=1', issues);
   requireScript(scripts, 'test:storage-rules', 'vitest.rules.config.ts', issues);
   requireScript(scripts, 'test:storage-rules', 'src/tests/security/storage-rules.test.ts', issues);
-  requireScript(scripts, 'test:storage-rules:ci', 'scripts/run-storage-rules-ci.sh', issues);
+  requireScript(
+    scripts,
+    'test:storage-rules:ci',
+    'scripts/run-emulator-ci.sh storage-rules',
+    issues
+  );
   requireScript(scripts, 'test', 'npm run test:emulator:sync:ci', issues);
   requireScript(scripts, 'test:rules', 'RUN_FIRESTORE_RULES_TESTS=1', issues);
   requireScript(scripts, 'test:rules', 'vitest.rules.config.ts', issues);
-  requireScript(scripts, 'test:rules:ci', 'scripts/run-firestore-rules-ci.sh', issues);
+  requireScript(scripts, 'test:rules:ci', 'scripts/run-emulator-ci.sh firestore-rules', issues);
   requireScript(scripts, 'test:emulator:sync', 'RUN_FIRESTORE_EMULATOR_TESTS=1', issues);
   requireScript(scripts, 'test:emulator:sync', 'vitest.emulator.config.ts', issues);
   requireScript(scripts, 'test:emulator:ui', 'RUN_FIRESTORE_EMULATOR_TESTS=1', issues);
@@ -113,35 +118,28 @@ export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) =
     );
   }
 
-  const rulesCi = readText(root, 'scripts/run-firestore-rules-ci.sh');
+  const emulatorCi = readText(root, 'scripts/run-emulator-ci.sh');
   requireText(
-    rulesCi,
-    'scripts/run-firestore-rules-ci.sh',
+    emulatorCi,
+    'scripts/run-emulator-ci.sh',
     'ensure_java_available',
-    'scripts/run-firestore-rules-ci.sh must verify Java before starting the emulator.',
+    'scripts/run-emulator-ci.sh must verify Java before starting the emulator.',
     issues
   );
   requireText(
-    rulesCi,
-    'scripts/run-firestore-rules-ci.sh',
+    emulatorCi,
+    'scripts/run-emulator-ci.sh',
     'run_firestore_emulator_exec "npm run test:rules"',
-    'scripts/run-firestore-rules-ci.sh must execute npm run test:rules through the Firestore emulator.',
+    'scripts/run-emulator-ci.sh must execute npm run test:rules through the Firestore emulator.',
     issues
   );
-
-  const storageCi = readText(root, 'scripts/run-storage-rules-ci.sh');
-  for (const fragment of [
-    'ensure_java_available',
+  requireText(
+    emulatorCi,
+    'scripts/run-emulator-ci.sh',
     'run_storage_emulator_exec "npm run test:storage-rules',
-  ]) {
-    requireText(
-      storageCi,
-      'scripts/run-storage-rules-ci.sh',
-      fragment,
-      `scripts/run-storage-rules-ci.sh must include ${fragment}.`,
-      issues
-    );
-  }
+    'scripts/run-emulator-ci.sh must include run_storage_emulator_exec "npm run test:storage-rules.',
+    issues
+  );
 
   const syncCi = readText(root, 'scripts/run-firestore-sync-emulator-ci.sh');
   requireText(

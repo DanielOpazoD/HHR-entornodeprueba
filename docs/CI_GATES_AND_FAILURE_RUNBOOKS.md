@@ -184,8 +184,8 @@ diagnóstico `Runner did not complete`; no acredita que las pruebas hayan termin
 éxito, fallo, interrupción y ejecutable ausente. Revertir el cambio del runner restaura
 la política anterior; no modifica aplicación, datos clínicos ni umbrales de prueba.
 
-El job `critical-coverage-report` genera el artefacto una sola vez y ejecuta después
-`check-critical-coverage.mjs`, bloqueando el PR si alguna zona queda bajo su baseline.
+El job `critical-coverage-report` genera y valida el artefacto una sola vez mediante
+`report-critical-coverage.mjs --check`, bloqueando el PR si alguna zona queda bajo su baseline.
 El comando local `check:critical-coverage` usa esa misma secuencia: ejecuta la suite
 mediante `report:critical-coverage`, genera el informe y comprueba los umbrales.
 No regenerar informes desde cobertura antigua para hacerlos pasar por evidencia del código actual.
@@ -357,23 +357,15 @@ ninguna de las suites nocturnas. El instalador verifica el arranque del navegado
 su caché no omite las dependencias del sistema ni esa comprobación. La caché guarda los `.deb`
 que apt instaló, con su versión; cuando Ubuntu publica otros, el primer job los descarga y
 guarda una entrada nueva, y los siguientes con la misma imagen la restauran sin descargar.
-La señal observada de shards conserva la ejecución, fecha y commit del perfil leído.
-Es una observación almacenada: regenerar el informe no vuelve actuales esos tiempos.
-Para evaluar una corrida específica, recolectar bajo demanda con `npm run collect:ci-runtime-observed-input`, `npm run report:ci-runtime-observed-profile` y `npm run check:ci-runtime-telemetry`; sin procedencia verificable no atribuir la medición al run actual.
-
 El artifact `reports/test-runtime-governance.md` muestra budgets, PR vs nightly y señales de fixtures duplicadas para reducir tiempo con datos sin perder cobertura clínica crítica.
 En CI cada archivo unitario se acredita una vez. Los archivos seleccionados para cobertura crítica
 se verifican con el informe combinado de las dos corridas de cobertura. Los cuatro shards unitarios
 ejecutan el resto y el manifiesto exige ambos inventarios en la misma corrida.
 
-El balance de los 4 `unit-risk-shards` vive en `scripts/config/unit-shard-balance.json`; `npm run report:unit-shard-runtime-profile` lo muestra en `reports/unit-shard-runtime-profile.md`, que no se versiona. El grupo de calidad `tests` lo valida dentro de `check:test-runtime-governance`, sin una segunda evaluación independiente. Para comprobar solo el balance sigue disponible `npm run check:unit-shard-balance`.
+El balance de los 4 `unit-risk-shards` vive en `scripts/config/unit-shard-balance.json`; `npm run report:unit-shard-runtime-profile` lo muestra en `reports/unit-shard-runtime-profile.md`, que no se versiona. El grupo de calidad `tests` lo valida dentro de `check:test-runtime-governance`.
 Si un shard se vuelve dominante, correr `npm run profile:unit-shard-runtime`, revisar los archivos lentos del reporte y ajustar `perFileOverheadMs`, `durationHints`, `affinityGroups` o `lockedAssignments`; no mover tests clínicos PR-critical a nightly para maquillar runtime.
-El runtime observado de GitHub Actions es una herramienta advisory bajo demanda (no bloquea `ci-summary` ni asigna un runner extra en PR). Cuando haga falta auditar tiempos reales de shards, `npm run collect:ci-runtime-observed-input` usa `GITHUB_RUN_ID`, `GITHUB_REPOSITORY` y `GITHUB_TOKEN` para escribir `reports/ci-runtime-observed-input.json`, `npm run report:ci-runtime-observed-profile` compara esos tiempos contra `scripts/config/unit-shard-balance.json` y `npm run check:ci-runtime-telemetry` valida el contrato estructural.
-Este control es advisory-first: no bloquea por falta de datos reales ni por una corrida aislada lenta; solo falla ante contratos rotos como JSON inválido, timestamps inválidos o shards duplicados/faltantes.
-Si el observado contradice repetidamente el balance estimado, ajustar primero `durationHints`, `perFileOverheadMs`, `affinityGroups` o `lockedAssignments`, y recién después considerar cambios de suite. No reducir cobertura clínica crítica para bajar minutos.
 El gate de rendimiento del censo usa 5 muestras por escenario en PR (producción + interacciones) y conserva 30 en eventos que no son PR, incluidos los `push` a `main` y `develop`. Un `push` a `main` que reutiliza la evidencia de su PR no repite la medición; queda la de 5 muestras de esa PR. El muestreo corto detecta regresiones durante revisión; el muestreo largo de los eventos que no son PR mantiene la evidencia estable sin cobrar ese costo en cada iteración.
 La fuente de verdad de controles locales es `scripts/config/guardrail-governance.json`: `reportOnly` registra comandos que escriben snapshots bajo demanda y `qualityAggregate.checks` enumera los controles bloqueantes de `check:quality`.
-`npm run check:ci-runtime-telemetry` sigue disponible localmente y valida el archivo presente; comprobar su fecha y corrida de origen antes de usarlo como evidencia.
 
 Salidas esperadas:
 
@@ -858,8 +850,8 @@ artefacto canónico se conservan; la evidencia de release espera el informe unid
 La ejecución local sin argumentos conserva la suite completa habitual.
 
 Para reproducir: ejecutar `node scripts/run-critical-coverage.mjs --shard=1/2` y
-`--shard=2/2` y luego `--merge-shards`; finalmente ejecutar los scripts
-`report-critical-coverage.mjs` y `check-critical-coverage.mjs`. Detenerse si falla
+`--shard=2/2` y luego `--merge-shards`; finalmente ejecutar
+`node scripts/report-critical-coverage.mjs --check`. Detenerse si falla
 cualquiera de los grupos. No publicar cobertura parcial ni promediar porcentajes.
 
 El smoke visual de release simula explícitamente las consultas nuevas de CUDYR

@@ -107,9 +107,7 @@ it('waits for all same-run shards before enforcing the original coverage gate', 
   }
   expect(
     jobs['critical-coverage-report'].steps.some(
-      step =>
-        step.run ===
-        'node scripts/report-critical-coverage.mjs && node scripts/check-critical-coverage.mjs'
+      step => step.run === 'node scripts/report-critical-coverage.mjs --check'
     )
   ).toBe(true);
 });

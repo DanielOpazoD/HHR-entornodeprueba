@@ -104,8 +104,6 @@ Estos scripts siguen soportados, pero no forman parte de la superficie pública 
 - `npm run check:runtime-contracts`
 - `npm run check:critical-coverage`
 - `npm run check:flow-performance-budget`
-- `npm run check:unit-shard-balance`
-- `npm run check:ci-runtime-telemetry`
 - `npm run check:test-runtime-governance`
 - `npm run check:security`
 - `npm run check:docs-drift`

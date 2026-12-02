@@ -22,20 +22,17 @@ describe('evidence dependency graph', () => {
     expect(support).not.toContain("execSync('git rev-parse HEAD^{tree}'");
   });
 
-  it('links observed CI runtime telemetry to the unit shard runtime evidence node', () => {
-    expect(getEvidenceReportDependencies('ci-runtime-observed-profile')).toEqual([
+  it('links test runtime governance to the unit shard runtime evidence node', () => {
+    expect(getEvidenceReportDependencies('test-runtime-governance')).toEqual([
       'unit-shard-runtime-profile',
     ]);
-    expect(getEvidenceReportFileDependencies('ci-runtime-observed-profile')).toEqual(
+    expect(getEvidenceReportFileDependencies('unit-shard-runtime-profile')).toEqual(
       expect.arrayContaining([
-        'scripts/collect-github-actions-runtime.mjs',
-        'scripts/check-ci-runtime-telemetry.mjs',
-        'scripts/ciRuntimeTelemetrySupport.mjs',
-        'src/tests/build/collectGithubActionsRuntime.test.ts',
+        'scripts/config/unit-shard-balance.json',
+        'scripts/report-unit-shard-runtime-profile.mjs',
+        'scripts/unitShardBalanceSupport.mjs',
+        'src/tests/build/unitShardBalanceSupport.test.ts',
       ])
-    );
-    expect(getEvidenceReportDependencies('ci-runtime-observed-profile')).not.toContain(
-      'reports/unit-shard-runtime-profile.json'
     );
   });
 

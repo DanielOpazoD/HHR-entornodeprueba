@@ -38,7 +38,6 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
     fileDependencies: [
       'docs/CLINICAL_SYNC_SIMULATOR_CONTRACT.md',
       'docs/clinical-sync-simulator.md',
-      'scripts/check-sync-convergence-evidence.mjs',
       'scripts/report-sync-convergence-evidence.mjs',
       'scripts/syncConvergenceEvidenceSupport.mjs',
       'src/services/repositories/dailyRecordConflictAutoMergeController.ts',
@@ -60,7 +59,7 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
   }),
   'test-runtime-governance': reportNode({
     command: 'report:test-runtime-governance',
-    dependencies: ['unit-shard-runtime-profile', 'ci-runtime-observed-profile'],
+    dependencies: ['unit-shard-runtime-profile'],
     artifacts: ['reports/test-runtime-governance.json', 'reports/test-runtime-governance.md'],
     fileDependencies: [
       'reports/e2e/critical-operational-metrics.json',
@@ -86,30 +85,12 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
     artifacts: ['reports/unit-shard-runtime-profile.json', 'reports/unit-shard-runtime-profile.md'],
     fileDependencies: [
       'reports/unit-shard-vitest-profile.json',
-      'scripts/check-unit-shard-balance.mjs',
       'scripts/config/unit-shard-balance.json',
       'scripts/profile-unit-shard-runtime.mjs',
       'scripts/report-unit-shard-runtime-profile.mjs',
       'scripts/run-unit-shard.mjs',
       'scripts/unitShardBalanceSupport.mjs',
       'src/tests/build/unitShardBalanceSupport.test.ts',
-    ],
-  }),
-  'ci-runtime-observed-profile': reportNode({
-    command: 'report:ci-runtime-observed-profile',
-    artifacts: [
-      'reports/ci-runtime-observed-profile.json',
-      'reports/ci-runtime-observed-profile.md',
-    ],
-    dependencies: ['unit-shard-runtime-profile'],
-    fileDependencies: [
-      'reports/ci-runtime-observed-input.json',
-      'scripts/collect-github-actions-runtime.mjs',
-      'scripts/check-ci-runtime-telemetry.mjs',
-      'scripts/ciRuntimeTelemetrySupport.mjs',
-      'scripts/report-ci-runtime-observed-profile.mjs',
-      'src/tests/build/collectGithubActionsRuntime.test.ts',
-      'src/tests/build/ciRuntimeTelemetrySupport.test.ts',
     ],
   }),
 };

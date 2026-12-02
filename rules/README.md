@@ -9,12 +9,12 @@ Why this exists:
 
 - the generated root files remain where Firebase and the emulator expect them
 - the editable source is split by helper/match area so reviews are smaller
-- `scripts/check-rules-generated.mjs` prevents source/output drift
+- `node scripts/build-rules-assets.mjs --check` prevents source/output drift
 
 Commands:
 
 - regenerate outputs: `node scripts/build-rules-assets.mjs`
-- verify sync: `node scripts/check-rules-generated.mjs`
+- verify sync: `node scripts/build-rules-assets.mjs --check`
 - verify fragment governance: `node scripts/check-rules-source-governance.mjs`
 - verify generated budget and fragment ownership: `npm run check:firestore-rules-governance`
 

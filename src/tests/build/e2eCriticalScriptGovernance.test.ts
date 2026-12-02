@@ -16,8 +16,8 @@ const readCriticalWorkflowJob = () =>
   parseWorkflow(fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci-cd.yml'), 'utf8'))
     .jobs['final-confidence-and-readiness'];
 
-const readClinicalStabilityCiScript = () =>
-  fs.readFileSync(path.join(process.cwd(), 'scripts/run-e2e-clinical-stability-ci.sh'), 'utf8');
+const readEmulatorCiScript = () =>
+  fs.readFileSync(path.join(process.cwd(), 'scripts/run-emulator-ci.sh'), 'utf8');
 
 describe('E2E critical script governance', () => {
   it('keeps release performance budget out of the dev-server critical smoke pack', () => {
@@ -79,7 +79,7 @@ describe('E2E critical script governance', () => {
   it('keeps a focused clinical stability smoke for high-churn clinical flows', () => {
     const scripts = readPackageScripts();
     const clinicalStability = scripts['test:e2e:clinical-stability'];
-    const clinicalStabilityCi = readClinicalStabilityCiScript().replace(/\s+/g, ' ');
+    const emulatorCi = readEmulatorCiScript().replace(/\s+/g, ' ');
 
     expect(clinicalStability).toContain('authenticated-clinical-smoke.spec.ts');
     expect(clinicalStability).toContain('admit-edit-discharge-smoke.spec.ts');
@@ -90,9 +90,9 @@ describe('E2E critical script governance', () => {
     expect(clinicalStability).toContain('backup-restore-export-smoke.spec.ts');
     expect(clinicalStability).toContain('reports/e2e/clinical-stability-report.json');
     expect(scripts['test:e2e:clinical-stability:ci']).toContain(
-      'scripts/run-e2e-clinical-stability-ci.sh'
+      'scripts/run-emulator-ci.sh e2e-clinical-stability'
     );
-    expect(clinicalStabilityCi).toContain('npm run test:e2e:clinical-stability');
+    expect(emulatorCi).toContain('npm run test:e2e:clinical-stability');
   });
 
   it('keeps the remotely confirmed bed and crib lifecycle in the critical gate', () => {
