@@ -34,6 +34,7 @@ import {
   getRequestOrigin,
   isOriginAllowed,
   isRateLimited,
+  resolveActiveHospitalId,
   type NetlifyEventLike,
 } from './lib/http';
 import {
@@ -154,7 +155,7 @@ export const createSyslabProxyHandler = (
         const owner = buildSyslabJobOwner(
           actor.token.aud,
           actor.token.sub,
-          process.env.ACTIVE_HOSPITAL_ID || 'hanga_roa'
+          resolveActiveHospitalId()
         );
         return await handleJobAction(proxyUrl, action, params, event, owner, requestOrigin);
       }
@@ -186,7 +187,6 @@ export const createSyslabProxyHandler = (
         // search/pdf are idempotent GETs, details posts links but parsing is deterministic
         maxAttempts: TELEMETRY_MAX_ATTEMPTS,
         isFailureResult: result => result.statusCode >= 500 && result.statusCode < 600,
-        hospitalId: process.env.ACTIVE_HOSPITAL_ID || 'hanga_roa',
         context: { action },
         fn: () => {
           if (action === 'search') return handleSearch(proxyUrl, params, requestOrigin);
