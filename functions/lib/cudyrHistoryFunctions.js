@@ -10,7 +10,7 @@ const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { isDeepStrictEqual } = require('node:util');
 const { FieldPath } = require('firebase-admin/firestore');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { HOSPITAL_ID, getHospitalRef } = require('./runtime/runtimeConfig');
 const { isAdminOrHospitalNurseRole } = require('./auth/rolePredicates');
 const { assertAuthorizedDailyRecordWriter } = require('./dailyRecordWriteAuthorityFunctions');
 const { assertCudyrArchiveAuthority } = require('./rayenClinicalBatchAuthority');
@@ -39,7 +39,7 @@ const createCudyrHistoryFunctions = ({
   resolveRoleForEmail,
   hasCallableClinicalAccess,
 }) => {
-  const hospital = firestore.collection('hospitals').doc(HOSPITAL_ID);
+  const hospital = getHospitalRef(firestore);
   const history = hospital.collection('cudyrHistory');
   const captures = hospital.collection('cudyrCaptures');
   const runArchiveTransaction = async write => {

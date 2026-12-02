@@ -1,5 +1,5 @@
 const functions = require('firebase-functions/v1');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { HOSPITAL_TIME_ZONE, addCalendarDays } = require('./hospitalCalendarDay');
 const {
   isValidCalendarDay,
@@ -42,11 +42,7 @@ const runDailyRecordHistoryPrune = async ({
       ? addCalendarDays(cutoffDay, -lookbackDays)
       : null;
   if (outOfTime()) return counts;
-  const rawDays = await firestore
-    .collection('hospitals')
-    .doc(HOSPITAL_ID)
-    .collection('dailyRecords')
-    .listDocuments();
+  const rawDays = await getHospitalRef(firestore).collection('dailyRecords').listDocuments();
   // Bounded nightly runs prune newest-eligible days first so newly expired history is never
   // starved behind older days if a run hits the time budget.
   const days = earliestDay
