@@ -122,8 +122,6 @@ Documentos útiles para contexto, pero no fuente primaria de reglas activas.
 - `docs/*EXECUTION*.md`
 - `docs/*TRACKER*.md`
 - `docs/MODULE_EVALUATION_*.md`
-- `docs/archive/superpowers/plans/*.md`
-- `docs/archive/superpowers/specs/*.md`
 - `docs/archive/FOUNDATION_IMPROVEMENT_PLAN.md`
 - `docs/archive/MODULE_INVENTORY.md` — inventario inicial (reemplazado por `docs/architecture.md` y `scripts/config/feature-map.json`)
 - `docs/archive/REPO_PRINCIPLES.md` — guía histórica de principios (reemplazada por `docs/architecture.md` y `AGENTS.md`)
