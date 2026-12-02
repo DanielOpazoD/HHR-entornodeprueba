@@ -7,7 +7,7 @@ const mockedUseDailyRecordData = vi.fn();
 const mockedGetForDateWithMeta = vi.fn();
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => mockedUseDailyRecordData(),
+  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
 }));
 
 vi.mock('@/context/RepositoryContext', () => ({

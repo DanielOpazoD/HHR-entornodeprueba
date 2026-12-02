@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import {
   useDailyRecordBedActions,
   useDailyRecordPersistenceActions,
@@ -36,7 +36,7 @@ vi.mock('@/context/StaffContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: vi.fn(),
+  useDailyRecordRecord: vi.fn(),
 }));
 
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
@@ -92,9 +92,7 @@ const buildRecord = (overrides: Partial<DailyRecord> = {}): DailyRecord =>
   }) as DailyRecord;
 
 const setRecord = (record: DailyRecord | null) =>
-  vi
-    .mocked(useDailyRecordData)
-    .mockReturnValue({ record } as ReturnType<typeof useDailyRecordData>);
+  vi.mocked(useDailyRecordRecord).mockReturnValue(record);
 
 const renderScreen = (selectedShift: ShiftType, readOnly = false) =>
   renderHook(() =>

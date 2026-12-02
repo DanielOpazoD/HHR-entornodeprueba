@@ -6,17 +6,17 @@ import { HandoffCudyrPrint } from './HandoffCudyrPrint';
 import { HandoffPrintHeader } from './HandoffPrintHeader';
 import { HandoffNursingContent } from './HandoffNursingContent';
 import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
-import { useDailyRecordSync } from '@/context/DailyRecordContext';
+import { useDailyRecordBootstrapPhase } from '@/context/DailyRecordContext';
 import { useUIState, UseUIStateReturn } from '@/hooks/useUIState';
 import { shouldShowNightCudyrActions } from '@/features/handoff/controllers/handoffViewController';
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 
 /**
- * Mounted only when `record` is null so subscribing to sync status never
- * re-renders the active handoff table on routine saves.
+ * Mounted only when `record` is null so subscribing to bootstrap phase never
+ * re-renders the active handoff table on routine saves or sync ticks.
  */
 const HandoffNoRecordState: React.FC = () => {
-  const { bootstrapPhase } = useDailyRecordSync();
+  const bootstrapPhase = useDailyRecordBootstrapPhase();
 
   if (bootstrapPhase === 'confirmed_empty') {
     return (

@@ -20,7 +20,8 @@ vi.mock('@/features/cudyr/recovery/cudyrMonthlyRecovery', () => ({
   recoverCudyrMonthlyReports: (...args: unknown[]) => mocks.recover(...args),
 }));
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: { date: '2026-10-02' } }),
+  useDailyRecordRecord: () => ({ date: '2026-10-02' }),
+  useDailyRecordBootstrapPhase: () => 'record_ready',
 }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ role: 'admin', currentUser: { uid: 'synthetic' } }),

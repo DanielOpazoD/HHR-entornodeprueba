@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { Copy, Move, Calendar } from 'lucide-react';
 import clsx from 'clsx';
 import { BEDS } from '@/constants/beds';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { useRepositories } from '@/context/RepositoryContext';
 import {
@@ -38,7 +38,7 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
   onSetTarget,
   onConfirm,
 }) => {
-  const { record: currentRecord } = useDailyRecordData();
+  const currentRecord = useDailyRecordRecord();
   const { dailyRecord } = useRepositories();
   const isOffline = useSyncExternalStore(subscribeNetworkStatus, getIsOfflineSnapshot, () => false);
   const sourceBedName = useMemo(

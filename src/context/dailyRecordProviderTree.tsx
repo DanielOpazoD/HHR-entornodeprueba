@@ -1,4 +1,5 @@
 import type { PatientData } from '@/types/domain/patient';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import React, { createContext } from 'react';
 import type { DailyRecordDataContextType, SyncStatus } from '@/context/dailyRecordContextContracts';
@@ -8,6 +9,8 @@ import type { StabilityRules } from '@/hooks/useStabilityRules';
 import type { DailyRecordStaffingDetailsV1 } from '@/types/domain/dailyRecordStaffingDetails';
 import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
 import { DailyRecordActionsContext } from './dailyRecordActionsContext';
+
+export const DailyRecordRecordContext = createContext<DailyRecord | null | undefined>(undefined);
 
 export const DailyRecordDataContext = createContext<DailyRecordDataContextType | undefined>(
   undefined
@@ -80,6 +83,7 @@ interface DailyRecordProviderTreeProps {
   movementsValue: React.ComponentProps<typeof DailyRecordMovementsContext.Provider>['value'];
   bedsValue: React.ComponentProps<typeof DailyRecordBedsContext.Provider>['value'];
   metaValue: React.ComponentProps<typeof DailyRecordMetaContext.Provider>['value'];
+  recordValue: React.ComponentProps<typeof DailyRecordRecordContext.Provider>['value'];
   dataValue: React.ComponentProps<typeof DailyRecordDataContext.Provider>['value'];
   overridesValue: React.ComponentProps<typeof DailyRecordOverridesContext.Provider>['value'];
   children: React.ReactNode;
@@ -94,6 +98,7 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
   movementsValue,
   bedsValue,
   metaValue,
+  recordValue,
   dataValue,
   overridesValue,
   children,
@@ -106,11 +111,13 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
             <DailyRecordMovementsContext.Provider value={movementsValue}>
               <DailyRecordBedsContext.Provider value={bedsValue}>
                 <DailyRecordMetaContext.Provider value={metaValue}>
-                  <DailyRecordDataContext.Provider value={dataValue}>
-                    <DailyRecordOverridesContext.Provider value={overridesValue}>
-                      {children}
-                    </DailyRecordOverridesContext.Provider>
-                  </DailyRecordDataContext.Provider>
+                  <DailyRecordRecordContext.Provider value={recordValue}>
+                    <DailyRecordDataContext.Provider value={dataValue}>
+                      <DailyRecordOverridesContext.Provider value={overridesValue}>
+                        {children}
+                      </DailyRecordOverridesContext.Provider>
+                    </DailyRecordDataContext.Provider>
+                  </DailyRecordRecordContext.Provider>
                 </DailyRecordMetaContext.Provider>
               </DailyRecordBedsContext.Provider>
             </DailyRecordMovementsContext.Provider>
