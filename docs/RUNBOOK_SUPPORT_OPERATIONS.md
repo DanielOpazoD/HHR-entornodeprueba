@@ -178,7 +178,6 @@ npm run report:operational-health
 npm run check:operational-runbooks
 npm run typecheck
 npm run check:quality
-npm run test:resilience
 npm run test:risk:admin-health
 npm run test:risk:auth
 npm run test:risk:platform

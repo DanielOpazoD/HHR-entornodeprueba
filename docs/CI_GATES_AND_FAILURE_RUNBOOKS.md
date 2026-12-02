@@ -26,15 +26,14 @@ que falte en CI:
 ### Iterar sin repetir los gates completos
 
 Durante la edición, ejecutar las pruebas del módulo afectado (`npx vitest run <ruta>`)
-y el grupo pertinente de `npm run check:quality:group -- <grupo>`:
-`boundaries`, `governance`, `security`, `size`, `tests` o `reports`.
+y el control de calidad (`npm run check:quality` o `npm run check:changed`).
 Esto es feedback focalizado y **no reemplaza el gate previo al merge**.
 
 Para cambios en límites de imports:
 
 ```sh
 npx vitest run src/tests/build/publicImportBoundaryLint.test.ts
-npm run check:quality:group -- boundaries
+npm run check:folder-dependencies
 ```
 
 ### Cobertura requerida y comandos disponibles
@@ -308,7 +307,7 @@ loopback y sin credenciales o flags `VITE_*` heredados. En modo E2E Vite no carg
 dotenv personales. El servidor de prueba siempre es propio; un puerto ocupado falla en lugar
 de reutilizar una aplicación cuya versión o configuración se desconoce.
 
-Usar `npm run test:e2e:critical:ci` o `npm run test:e2e:flow-performance:gate` sin vaciar
+Usar `npm run test:e2e:critical:ci` o `npm run test:e2e:flow-performance && npm run check:flow-performance-budget` sin vaciar
 manualmente el cliente Google. Se conserva `FIRESTORE_EMULATOR_HOST` local para el puerto
 dinámico del runner. La lectura autenticada admite también `FIREBASE_AUTH_EMULATOR_HOST`,
 validado como loopback y convertido a URL para el frontend. Esto aísla la configuración frontend de estas suites; no sustituye las
@@ -517,10 +516,10 @@ aprobado el gate local completo ni aumentar el límite para igualarlo a CI.
    - confirmar que `firebase/app` y `firebase/auth` sigan juntos en `vendor-firebase-core`
 4. no aceptar un split “más prolijo” si vuelve a abrir un ciclo productivo
 
-### Falla `test:e2e:preview:census-bootstrap:built`
+### Falla `ci:preview-smoke:built` (bootstrap de censo)
 
 1. correr `npm run build`
-2. correr `npm run test:e2e:preview:census-bootstrap:built`
+2. correr `npm run ci:preview-smoke:built`
 3. revisar artifacts de Playwright:
    - `playwright-report`
    - `test-results`
@@ -568,7 +567,7 @@ sobre el mismo código y entorno.
 pasaron al reintentar el mismo commit, agrupados por job y por prueba (o por el primer paso
 fallido cuando no hay prueba). Solo lee con `gh api`; `--json` da el detalle con los mensajes.
 
-### Falla `test:firestore:release:ci`
+### Falla el pack de reglas y emuladores (`test:rules:ci` / `test:emulator:sync:ci`)
 
 1. distinguir si falla `rules`, `storage-rules`, `emulator:sync`, `emulator:ui` o `e2e:critical`
 2. si falla `rules`, validar contratos de schema y paths Firestore antes de tocar tests
@@ -937,7 +936,7 @@ Referencia de cola: [concurrencia de GitHub Actions](https://docs.github.com/en/
 El gate de dependencias debe aprobar root y Functions sin nuevas excepciones.
 Probar defaults y opcionales de días/pacientes, reparación legacy, respaldos,
 contratos serverless y lecturas de documentos por episodio. El pack de confianza
-(`test:release-confidence`) y `test:firestore:release:ci` ejercitan el CLI actualizado con emuladores y entradas sintéticas.
+(`test:release-confidence`) ejercita el CLI actualizado con emuladores y entradas sintéticas.
 Conservar scorecard y auditoría del commit final; una prueba focalizada no reemplaza
 los controles pendientes ni acredita un despliegue.
 

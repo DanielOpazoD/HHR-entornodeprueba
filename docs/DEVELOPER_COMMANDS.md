@@ -55,7 +55,7 @@ el CI del SHA final (`ci-summary`) debe aprobarse antes del merge.
 
 ### Antes de release o validación operativa fuerte
 
-1. `npm run test:release-confidence` (o `npm run test:firestore:release:ci` para reglas y emuladores)
+1. `npm run test:release-confidence` (incluye reglas y emuladores)
 2. Consultar los artefactos primarios de CI del SHA evaluado (`critical-coverage`, `sync-convergence`, `confidence-and-readiness`). Ver
    [RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md](./RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md).
 
@@ -64,8 +64,7 @@ el CI del SHA final (`ci-summary`) debe aprobarse antes del merge.
 Seguir la sección [Evidencia vigente de la cadencia](./FOUNDATION_MAINTENANCE_CADENCE.md#evidencia-vigente).
 Preferir los artefactos del CI del SHA evaluado antes de repetir generación local.
 
-`check:report-freshness` es advisory para uso diario. Para aprobar evidencia primaria de
-release, aplicar los [contratos bloqueantes del runbook](./RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md#contratos-bloqueantes),
+Para aprobar evidencia primaria de release, aplicar los [contratos bloqueantes del runbook](./RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md#contratos-bloqueantes),
 que incluyen `check:report-freshness:strict`. Compartir SHA con `HEAD` no basta: también se
 comprueban las huellas de las entradas. La política y su recuperación se documentan
 allí, sin mantener otra copia de sus condiciones en este catálogo.
@@ -89,7 +88,6 @@ Estos scripts siguen soportados, pero no forman parte de la superficie pública 
 - `npm run test:rules:ci`
 - `npm run test:emulator:sync`
 - `npm run test:emulator:ui`
-- `npm run test:firestore:cma:ci`
 - `npm run test:e2e`
 - `npm run test:e2e:critical`
 - `npm run test:e2e:flow-performance`
@@ -116,7 +114,6 @@ Estos scripts siguen soportados, pero no forman parte de la superficie pública 
 ### Reglas y operación
 
 - `npm run build:rules-assets`
-- `npm run check:report-freshness`
 - `npm run check:report-freshness:strict`
 
 ### Reportes y auditoría
@@ -138,5 +135,5 @@ Estos scripts siguen soportados, pero no forman parte de la superficie pública 
 ## Higiene mínima de commits
 
 - No mezclar en un mismo commit cambios de runtime de la app con assets estáticos o snapshots de `reports/`, salvo que formen parte del mismo fix y se validen juntos.
-- Si una auditoría depende de `reports/*`, primero confirma `git status --short` y `npm run check:report-freshness`; no asumas que un snapshot viejo representa el HEAD actual.
+- Si una auditoría depende de `reports/*`, primero confirma `git status --short` y `npm run check:report-freshness:strict`; no asumas que un snapshot viejo representa el HEAD actual.
 - Si el cambio toca lógica clínica y además documentación operativa, mantenerlo en el mismo commit solo cuando la documentación explica o gobierna exactamente ese cambio.

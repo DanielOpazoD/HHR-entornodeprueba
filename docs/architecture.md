@@ -263,4 +263,4 @@ Si alguno hace falta de nuevo, primero una decisión escrita que diga qué respo
   [entrega](ADR_HANDOFF_RUNTIME_SURFACES.md), [repositorios](../src/services/repositories/README.md)
   y [almacenamiento y cola](../src/services/storage/README.md).
 - Cómo cambiar y probar: [CONTRIBUTING.md](../CONTRIBUTING.md); controles de capas juntos:
-  `npm run check:quality:group -- boundaries`.
+  `npm run check:quality`.

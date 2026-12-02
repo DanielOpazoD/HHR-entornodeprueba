@@ -43,7 +43,7 @@ export const inventoryToolingControls = ({ files, scripts, aggregateIds }: Inven
     let result = command;
     for (const match of command.matchAll(/npm\s+(?:--prefix\s+[^\s]+\s+)?run\s+([\w:-]+)/g)) {
       const name = match[1];
-      if (['check:quality', 'check:quality:group'].includes(name) || seen.has(name)) continue;
+      if (name === 'check:quality' || seen.has(name)) continue;
       seen.add(name);
       for (const alias of [name, `pre${name}`, `post${name}`]) {
         if (scripts[alias]) result += `\n${expand(scripts[alias], seen)}`;

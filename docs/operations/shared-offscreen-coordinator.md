@@ -50,7 +50,7 @@ npx vitest run src/tests/rayen-import/offscreenCoordinatorExtension.test.ts \
   src/tests/rayen-import/syslabRuntimeExtension.test.ts
 npm run test:e2e:shared-offscreen
 node scripts/check-rayen-extension-release.mjs
-npm run lint:extension
+npm run lint
 ```
 
 Las pruebas del enrutador offscreen y de los transportes Syslab (`offscreenRouterExtension`,
