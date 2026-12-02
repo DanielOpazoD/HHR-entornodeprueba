@@ -1,9 +1,13 @@
-import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
+import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import type { FirebaseStorage } from 'firebase/storage';
 import type { Functions } from 'firebase/functions';
-import { loadFirebaseConfig } from '@/services/firebase-runtime/firebaseConfigLoader';
+import {
+  loadFirebaseConfig,
+  type FirebaseRuntimeConfig,
+} from '@/services/firebase-runtime/firebaseConfigLoader';
+import { ensureFirebaseAppCheckReady } from '@/services/firebase-runtime/appCheckRuntime';
 import {
   validateFirebaseRuntimeConfig,
   warnOnFirebaseAuthConfig,
@@ -65,7 +69,7 @@ export const getFunctionsInstance = async (): Promise<Functions> =>
 export const getRegionalFunctionsInstance = async (region: string): Promise<Functions> =>
   resolveRegionalFunctionsInstance(await getFirebaseApp(), lazyServicesState, region);
 
-const loadValidatedFirebaseConfig = async (): Promise<FirebaseOptions> => {
+const loadValidatedFirebaseConfig = async (): Promise<FirebaseRuntimeConfig> => {
   try {
     const config = await loadFirebaseConfig();
     firebaseConfigLogger.info('Config loaded', {
@@ -162,9 +166,13 @@ export const ensureFirestoreReady = (): Promise<{
   return firestoreBootstrapPromise;
 };
 
-// Warm Firestore immediately on same-tab reload when a Firebase Auth user already exists.
+// Activate App Check (when configured) and warm Firestore on same-tab reload once core is ready.
 void firebaseCoreBootstrapPromise
   .then(coreServices => {
+    void ensureFirebaseAppCheckReady(coreServices.app, {
+      siteKey: coreServices.config.appCheckSiteKey,
+      provider: coreServices.config.appCheckProvider,
+    });
     if (coreServices.auth.currentUser) {
       void ensureFirestoreReady();
     }

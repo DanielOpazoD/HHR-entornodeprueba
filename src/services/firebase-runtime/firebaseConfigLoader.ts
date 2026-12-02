@@ -3,11 +3,18 @@ import { safeJsonParse } from '@/utils/jsonUtils';
 import { readDevFirebaseApiKey } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 import { firebaseConfigLoaderLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 
+export type FirebaseAppCheckProviderKind = 'recaptcha-v3' | 'recaptcha-enterprise';
+
+export interface FirebaseRuntimeConfig extends FirebaseOptions {
+  appCheckSiteKey?: string;
+  appCheckProvider?: FirebaseAppCheckProviderKind;
+}
+
 const CACHED_CONFIG_KEY = 'hhr_firebase_config';
 
 const hasRequiredFirebaseFields = (
-  config: Partial<FirebaseOptions> | null
-): config is FirebaseOptions =>
+  config: Partial<FirebaseRuntimeConfig> | null
+): config is FirebaseRuntimeConfig =>
   Boolean(
     config &&
     String(config.apiKey || '').trim() &&
@@ -15,7 +22,7 @@ const hasRequiredFirebaseFields = (
     String(config.appId || '').trim()
   );
 
-const saveCachedConfig = (config: FirebaseOptions) => {
+const saveCachedConfig = (config: FirebaseRuntimeConfig) => {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(CACHED_CONFIG_KEY, JSON.stringify(config));
@@ -24,12 +31,12 @@ const saveCachedConfig = (config: FirebaseOptions) => {
   }
 };
 
-const getCachedConfig = (): FirebaseOptions | null => {
+const getCachedConfig = (): FirebaseRuntimeConfig | null => {
   try {
     if (typeof localStorage === 'undefined') return null;
     const raw = localStorage.getItem(CACHED_CONFIG_KEY);
     if (!raw) return null;
-    const parsed = safeJsonParse<FirebaseOptions | null>(raw, null);
+    const parsed = safeJsonParse<FirebaseRuntimeConfig | null>(raw, null);
     if (hasRequiredFirebaseFields(parsed)) {
       return parsed;
     }
@@ -48,21 +55,21 @@ const FETCH_TIMEOUT_MS = 8_000;
 
 type EarlyConfigFetchWindow = Window & {
   __HHR_EARLY_CONFIG_FETCH__?:
-    | Promise<Partial<FirebaseOptions> | null>
+    | Promise<Partial<FirebaseRuntimeConfig> | null>
     | {
         startedAt: number;
-        promise: Promise<Partial<FirebaseOptions> | null>;
+        promise: Promise<Partial<FirebaseRuntimeConfig> | null>;
       };
 };
 
 type EarlyConfigFetchOutcome = {
-  config: FirebaseOptions | null;
+  config: FirebaseRuntimeConfig | null;
   remainingMs: number;
 };
 
 const isLegacyEarlyConfigPromise = (
   value: EarlyConfigFetchWindow['__HHR_EARLY_CONFIG_FETCH__']
-): value is Promise<Partial<FirebaseOptions> | null> =>
+): value is Promise<Partial<FirebaseRuntimeConfig> | null> =>
   typeof (value as { then?: unknown } | undefined)?.then === 'function';
 
 /**
@@ -126,7 +133,7 @@ const consumeEarlyConfigFetch = async (): Promise<EarlyConfigFetchOutcome> => {
   }
 };
 
-const fetchRuntimeConfig = async (timeoutMs = FETCH_TIMEOUT_MS): Promise<FirebaseOptions> => {
+const fetchRuntimeConfig = async (timeoutMs = FETCH_TIMEOUT_MS): Promise<FirebaseRuntimeConfig> => {
   if (timeoutMs <= 0) {
     throw new Error('Runtime config request timed out');
   }
@@ -145,20 +152,22 @@ const fetchRuntimeConfig = async (timeoutMs = FETCH_TIMEOUT_MS): Promise<Firebas
       throw new Error(`Runtime config request failed (${response.status})`);
     }
 
-    const config = (await response.json()) as Partial<FirebaseOptions>;
+    const config = (await response.json()) as Partial<FirebaseRuntimeConfig>;
     if (!hasRequiredFirebaseFields(config)) {
       throw new Error('Runtime config response is incomplete');
     }
 
-    return config satisfies FirebaseOptions;
+    return config satisfies FirebaseRuntimeConfig;
   } finally {
     clearTimeout(timeout);
   }
 };
 
-const buildDevConfig = (): FirebaseOptions => {
+const buildDevConfig = (): FirebaseRuntimeConfig => {
   const encodedKey = import.meta.env.VITE_FIREBASE_API_KEY_B64 || '';
   const plainKey = import.meta.env.VITE_FIREBASE_API_KEY || '';
+  const appCheckSiteKey = String(import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY || '').trim();
+  const appCheckProvider = import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER;
 
   firebaseConfigLoaderLogger.info('Checking environment variables', {
     hasApiKey: !!plainKey,
@@ -174,7 +183,9 @@ const buildDevConfig = (): FirebaseOptions => {
     storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
     messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  } satisfies FirebaseOptions;
+    ...(appCheckSiteKey ? { appCheckSiteKey } : {}),
+    ...(appCheckSiteKey && appCheckProvider ? { appCheckProvider } : {}),
+  } satisfies FirebaseRuntimeConfig;
 };
 
 /**
@@ -203,7 +214,7 @@ const revalidateConfigInBackground = (): void => {
  * This eliminates the 5-10s cold-start delay of the Netlify Function on
  * subsequent page loads and after logout+refresh.
  */
-export const loadFirebaseConfig = async (): Promise<FirebaseOptions> => {
+export const loadFirebaseConfig = async (): Promise<FirebaseRuntimeConfig> => {
   if (import.meta.env.DEV) {
     return buildDevConfig();
   }

@@ -276,6 +276,10 @@ export const chunkForModule = (
         return 'vendor-firebase-aux';
       }
 
+      if (has('/node_modules/firebase/app-check') || has('/node_modules/@firebase/app-check')) {
+        return 'vendor-firebase-app-check';
+      }
+
       // Keep app + auth together. Splitting them created a vendor↔vendor cycle
       // in production (`vendor-firebase-core` <-> `vendor-firebase-auth`) that
       // crashed Netlify before the app could paint.

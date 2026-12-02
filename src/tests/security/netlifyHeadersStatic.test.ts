@@ -52,8 +52,9 @@ describe('netlify security headers', () => {
     const content = readFileSync('netlify.toml', 'utf-8');
 
     expect(content).toContain(
-      "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com;"
+      "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com/recaptcha/;"
     );
+    expect(content).toContain('https://www.google.com/recaptcha/');
     expect(content).toContain('for = "/offline.html"');
     expect(content).toContain("script-src 'self' 'unsafe-inline' https:;");
   });
