@@ -7,5 +7,5 @@ export const authorizeAdminAIRequest = async (
 ): Promise<void> => {
   extractBearerToken(authorizationHeader);
   const { db } = getFirebaseServer();
-  await authorizeRoleRequest(db, authorizationHeader, allowedRoles);
+  await authorizeRoleRequest(db, authorizationHeader, allowedRoles, { bypassRoleCache: true });
 };

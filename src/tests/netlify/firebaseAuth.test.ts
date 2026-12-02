@@ -13,8 +13,10 @@ vi.mock('firebase/firestore', () => ({
 
 import {
   authorizeRoleRequest,
+  DEFAULT_ROLE_CACHE_TTL_MS,
   extractBearerToken,
   resetFirebaseSigningKeyCacheForTests,
+  resetRoleResolutionCacheForTests,
   resolveRoleForEmail,
   verifyFirebaseIdToken,
 } from '../../../netlify/functions/lib/firebase-auth';
@@ -328,5 +330,216 @@ describe('firebase-auth netlify helper', () => {
     } finally {
       restoreConsole(consoleSpies);
     }
+  });
+
+  it('coalesces concurrent canonical role lookups for the same token (single-flight)', async () => {
+    let resolveLookup!: (value: Response) => void;
+    const pendingRoleResponse = new Promise<Response>(resolve => {
+      resolveLookup = resolve;
+    });
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          'test-kid': publicKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+        }),
+        headers: new Headers({ 'cache-control': 'public, max-age=3600' }),
+      } as Response)
+      .mockReturnValueOnce(pendingRoleResponse);
+
+    const token = createToken();
+    const first = authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${token}`,
+      new Set(['doctor_urgency'])
+    );
+    const second = authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${token}`,
+      new Set(['doctor_urgency'])
+    );
+
+    resolveLookup({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { role: 'doctor_urgency' } }),
+      headers: new Headers(),
+    } as Response);
+
+    const [r1, r2] = await Promise.all([first, second]);
+    expect(r1.role).toBe('doctor_urgency');
+    expect(r2.role).toBe('doctor_urgency');
+    // 1 signing-keys fetch + 1 shared checkUserRole fetch
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches positive roles within bounded TTL, misses on TTL expiry or token rotation, and respects bypassRoleCache', async () => {
+    const nowMs = Date.now();
+    const baseToken = createToken({ iat: Math.floor(nowMs / 1000) - 5 });
+    const rotatedToken = createToken({ iat: Math.floor(nowMs / 1000) - 2 });
+
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          'test-kid': publicKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+        }),
+        headers: new Headers({ 'cache-control': 'public, max-age=3600' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'doctor_urgency' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'doctor_urgency' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'doctor_urgency' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'doctor_urgency' } }),
+        headers: new Headers(),
+      } as Response);
+
+    // 1st call populates cache
+    await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${baseToken}`,
+      new Set(['doctor_urgency']),
+      { nowMs }
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    // 2nd call within TTL hits cache (no extra fetch)
+    await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${baseToken}`,
+      new Set(['doctor_urgency']),
+      { nowMs: nowMs + DEFAULT_ROLE_CACHE_TTL_MS - 1_000 }
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    // bypassRoleCache forces fresh lookup even within TTL
+    await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${baseToken}`,
+      new Set(['doctor_urgency']),
+      { nowMs: nowMs + 1_000, bypassRoleCache: true }
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+
+    // Rotated token (new iat / signature) must miss cache immediately
+    await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${rotatedToken}`,
+      new Set(['doctor_urgency']),
+      { nowMs: nowMs + 1_000 }
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+
+    // After TTL expires, baseToken misses cache
+    await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${baseToken}`,
+      new Set(['doctor_urgency']),
+      { nowMs: nowMs + DEFAULT_ROLE_CACHE_TTL_MS + 1_000 }
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(5);
+  });
+
+  it('never caches unauthorized responses or clamps password session cache past the 12h window', async () => {
+    const nowMs = Date.now();
+    const nowSec = Math.floor(nowMs / 1000);
+    const unauthorizedToken = createToken({ iat: nowSec - 10 });
+    const expiringPasswordToken = createToken({
+      iat: nowSec - 10,
+      auth_time: nowSec - 43_195, // 5 seconds remaining in 12h nursing window
+      firebase: { sign_in_provider: 'password' },
+    });
+
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          'test-kid': publicKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+        }),
+        headers: new Headers({ 'cache-control': 'public, max-age=3600' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'unauthorized' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'doctor_urgency' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'nurse_hospital' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'unauthorized' } }),
+        headers: new Headers(),
+      } as Response);
+
+    // Unauthorized is rejected and NOT cached
+    await expect(
+      authorizeRoleRequest(
+        { kind: 'firestore' } as never,
+        `Bearer ${unauthorizedToken}`,
+        new Set(['doctor_urgency']),
+        { nowMs }
+      )
+    ).rejects.toThrow("Access denied for role 'unauthorized'");
+
+    // Newly granted role succeeds immediately without waiting for TTL
+    const granted = await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${unauthorizedToken}`,
+      new Set(['doctor_urgency']),
+      { nowMs: nowMs + 500 }
+    );
+    expect(granted.role).toBe('doctor_urgency');
+
+    // Password account with 5s left in 12h window is clamped to 5s (not 20s)
+    const activeNurse = await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${expiringPasswordToken}`,
+      new Set(['nurse_hospital']),
+      { nowMs }
+    );
+    expect(activeNurse.role).toBe('nurse_hospital');
+
+    await expect(
+      authorizeRoleRequest(
+        { kind: 'firestore' } as never,
+        `Bearer ${expiringPasswordToken}`,
+        new Set(['nurse_hospital']),
+        { nowMs: nowMs + 6_000 }
+      )
+    ).rejects.toThrow("Access denied for role 'unauthorized'");
+
+    resetRoleResolutionCacheForTests();
   });
 });
