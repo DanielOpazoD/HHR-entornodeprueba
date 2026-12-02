@@ -96,8 +96,7 @@
       }
       
       match /exportPasswords/{passwordId} {
-        allow read: if canReadClinicalData();
-        allow write: if isAdmin();
+        allow read, write: if isAdmin();
       }
       
       match /auditLogs/{logId} {
@@ -121,7 +120,7 @@
       
       match /bookmarks/{bookmarkId} {
         allow read: if canReadClinicalData();
-        allow write: if canReadClinicalData();
+        allow write: if canEdit();
       }
 
       match /backupFiles/{fileId} {
@@ -148,8 +147,7 @@
       }
 
       match /woundCareMobileUploadSessions/{sessionId} {
-        allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
+        allow read, create, update: if canEdit();
         allow delete: if isAdmin();
       }
 

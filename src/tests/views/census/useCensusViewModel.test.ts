@@ -15,13 +15,7 @@ describe('useCensusViewModel', () => {
   it('returns empty visible beds when record does not exist', () => {
     vi.mocked(useCensusLogic).mockReturnValue({
       beds: null,
-      staff: {
-        nursesDayShift: [],
-        nursesNightShift: [],
-        tensDayShift: [],
-        tensNightShift: [],
-        activeExtraBeds: [],
-      },
+      activeExtraBeds: [],
       stats: null,
       copySource: { status: 'missing' as const },
       createDay: vi.fn(),
@@ -39,13 +33,7 @@ describe('useCensusViewModel', () => {
   it('builds visible beds from active extra beds', () => {
     vi.mocked(useCensusLogic).mockReturnValue({
       beds: {},
-      staff: {
-        nursesDayShift: [],
-        nursesNightShift: [],
-        tensDayShift: [],
-        tensNightShift: [],
-        activeExtraBeds: ['E1'],
-      },
+      activeExtraBeds: ['E1'],
       stats: null,
       copySource: { status: 'missing' as const },
       createDay: vi.fn(),

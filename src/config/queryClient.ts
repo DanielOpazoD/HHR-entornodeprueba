@@ -38,8 +38,9 @@ export const queryClient = new QueryClient({
       refetchOnReconnect: true,
     },
     mutations: {
-      // Retry mutations once on failure
-      retry: 1,
+      // Clinical mutations are not automatically retried by React Query; durable census
+      // writes use the idempotent IndexedDB sync outbox with explicit mutationId tracking.
+      retry: false,
     },
   },
 });

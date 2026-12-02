@@ -48,6 +48,38 @@ describe('hospital-day authority at 02:00 UTC', () => {
     );
   });
 
+  it('blocks hospital nurses from creating a missing day outside the 48h window while allowing admins', async () => {
+    const oldDate = '2026-10-10';
+    const record = { ...makeRecord(), date: oldDate };
+    const { admin } = createAdminMock({
+      remoteData: undefined,
+      policyData: { schemaVersion: 2, clinicalBatchMode: 'enforced' },
+    });
+    const nurseApi = createDailyRecordWriteAuthorityFunctions({
+      firestore: admin.firestore(),
+      Timestamp: admin.firestore.Timestamp,
+      resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
+    });
+    await expect(
+      nurseApi.saveDailyRecordWithClinicalAuthority.run(
+        { date: oldDate, record, mode: 'enforced' },
+        makeContext()
+      )
+    ).rejects.toThrow(/nurse editing window/i);
+
+    const adminApi = createDailyRecordWriteAuthorityFunctions({
+      firestore: admin.firestore(),
+      Timestamp: admin.firestore.Timestamp,
+      resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
+    });
+    await expect(
+      adminApi.saveDailyRecordWithClinicalAuthority.run(
+        { date: oldDate, record, mode: 'enforced' },
+        makeContext()
+      )
+    ).resolves.toMatchObject({ success: true, authorityStatus: 'ok' });
+  });
+
   it('accepts legacy Rayen authority only for the current hospital day', () => {
     const input = (date: string) => ({
       policySnapshot: {

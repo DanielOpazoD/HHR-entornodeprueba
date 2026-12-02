@@ -43,7 +43,7 @@ export const HandoffNovedades: React.FC<HandoffNovedadesProps> = React.memo(
 
     return (
       <div className="min-w-0 max-w-full bg-white border border-slate-200/80 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-3 py-2.5 print:rounded-lg print:shadow-none print:border-none print:p-0 print:mt-2 print:bg-transparent">
-        <h3
+        <h2
           id={headingId}
           className="font-semibold text-[13px] text-slate-700 mb-1.5 flex items-center gap-1.5 print:font-bold print:text-sm print:mb-1 print:text-black"
         >
@@ -53,7 +53,7 @@ export const HandoffNovedades: React.FC<HandoffNovedadesProps> = React.memo(
             aria-hidden="true"
           />
           Novedades &amp; Pendientes
-        </h3>
+        </h2>
 
         {/* Screen: Textarea */}
         <div className="print:hidden">

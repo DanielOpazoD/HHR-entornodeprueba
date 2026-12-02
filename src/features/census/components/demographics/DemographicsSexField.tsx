@@ -14,7 +14,7 @@ export const DemographicsSexField: React.FC<DemographicsSexFieldProps> = ({
   isMissingRequired,
 }) => (
   <div className="space-y-1">
-    <label className="block text-xs font-semibold text-slate-600">Sexo Biológico</label>
+    <span className="block text-xs font-semibold text-slate-600">Sexo Biológico</span>
     <div
       role="group"
       aria-label="Sexo biológico"
@@ -36,6 +36,7 @@ export const DemographicsSexField: React.FC<DemographicsSexFieldProps> = ({
         >
           <input
             type="radio"
+            id={`demographics-sex-${sex.toLowerCase()}`}
             name="biologicalSex"
             className="sr-only"
             checked={localData.biologicalSex === sex}
@@ -44,7 +45,7 @@ export const DemographicsSexField: React.FC<DemographicsSexFieldProps> = ({
             }
           />
           {sex === 'Masculino' ? 'M' : sex === 'Femenino' ? 'F' : '?'}
-          <span className="hidden sm:inline sm:ml-1 font-normal opacity-80">
+          <span className="hidden sm:inline font-normal opacity-80">
             {sex === 'Indeterminado' ? '' : sex.slice(1)}
           </span>
         </label>

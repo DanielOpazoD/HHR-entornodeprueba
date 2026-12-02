@@ -8,7 +8,7 @@ import type { DailyRecordContextType } from '@/context/dailyRecordContextContrac
 import { useCensusTableBindingsModel } from '@/features/census/hooks/useCensusTableBindingsModel';
 import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRuntime';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
-import { buildCensusTableLayoutBindings } from '@/features/census/controllers/censusTableLayoutController';
+import { getDefaultConfig } from '@/services/storage/tableConfigService';
 
 vi.mock('@/features/census/hooks/useCensusTableRuntime', () => ({
   useCensusTableRuntime: vi.fn(),
@@ -16,10 +16,6 @@ vi.mock('@/features/census/hooks/useCensusTableRuntime', () => ({
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(),
-}));
-
-vi.mock('@/features/census/controllers/censusTableLayoutController', () => ({
-  buildCensusTableLayoutBindings: vi.fn(),
 }));
 
 const mockUseAuth = vi.fn(() => ({ remoteSyncStatus: 'ready' }));
@@ -98,10 +94,13 @@ describe('useCensusTableBindingsModel', () => {
     vi.useRealTimers();
   });
 
+  const defaultColumns = getDefaultConfig().columns;
+
   it('returns not-ready when the base table model has no beds payload yet', () => {
     vi.mocked(useCensusTableRuntime).mockReturnValue(
       asHookValue<ReturnType<typeof useCensusTableRuntime>>({
         beds: null,
+        columns: defaultColumns,
         unifiedRows: [],
         role: 'viewer',
       })
@@ -117,20 +116,14 @@ describe('useCensusTableBindingsModel', () => {
 
     expect(result.current.isReady).toBe(false);
     expect(result.current.bindings).toBeNull();
-    expect(buildCensusTableLayoutBindings).not.toHaveBeenCalled();
   });
 
   it('keeps the table paintable while remote table config is still loading', () => {
-    const layoutBindings = {
-      headerProps: { readOnly: false },
-      bodyProps: { currentDateString: '2026-03-10' },
-      tableStyle: { width: '1200px', minWidth: '100%' },
-    };
-
     vi.mocked(useCensusTableRuntime).mockReturnValue(
       asHookValue<ReturnType<typeof useCensusTableRuntime>>({
         beds: {},
-        columns: {} as never,
+        meta: { date: '2026-03-10', rayenCoverageCompletedAt: '', activeExtraBeds: [] },
+        columns: defaultColumns,
         isEditMode: false,
         canDeleteRecord: true,
         resetDayDeniedMessage: '',
@@ -144,7 +137,6 @@ describe('useCensusTableBindingsModel', () => {
         tableConfigLoading: true,
       })
     );
-    vi.mocked(buildCensusTableLayoutBindings).mockReturnValue(layoutBindings as never);
 
     const { result } = renderHook(
       () =>
@@ -155,27 +147,68 @@ describe('useCensusTableBindingsModel', () => {
     );
 
     expect(result.current.isReady).toBe(true);
-    expect(result.current.bindings).toBe(layoutBindings);
-    expect(buildCensusTableLayoutBindings).toHaveBeenCalledWith(
-      expect.objectContaining({
-        currentDateString: '2026-03-10',
-        totalWidth: 1200,
-      })
-    );
+    expect(result.current.recordDate).toBe('2026-03-10');
+    expect(result.current.bindings?.bodyProps.currentDateString).toBe('2026-03-10');
+    expect(result.current.bindings?.tableStyle.minWidth).toBe('100%');
   });
 
-  it('defers the remote clinical document presence lookup until after the table can paint', async () => {
-    vi.useFakeTimers();
-    const layoutBindings = {
-      headerProps: { readOnly: false },
-      bodyProps: { currentDateString: '2026-03-10' },
-      tableStyle: { width: '1200px', minWidth: '100%' },
+  it('preserves headerProps, projected columns, and tableStyle references across bed edits', () => {
+    const handleClearAll = vi.fn();
+    const handleRowAction = vi.fn();
+    const handleColumnResize = vi.fn();
+    const sharedRuntime = {
+      meta: { date: '2026-03-10', rayenCoverageCompletedAt: '', activeExtraBeds: [] },
+      columns: defaultColumns,
+      isEditMode: false,
+      canDeleteRecord: true,
+      resetDayDeniedMessage: '',
+      bedTypes: {},
+      totalWidth: 1200,
+      handleClearAll,
+      handleRowAction,
+      handleColumnResize,
+      role: 'nurse_hospital' as const,
+      tableConfigLoading: false,
     };
 
     vi.mocked(useCensusTableRuntime).mockReturnValue(
       asHookValue<ReturnType<typeof useCensusTableRuntime>>({
+        ...sharedRuntime,
         beds: {},
-        columns: {} as never,
+        unifiedRows: [],
+      })
+    );
+
+    const { result, rerender } = renderHook(
+      () => useCensusTableBindingsModel({ currentDateString: '2026-03-10' }),
+      { wrapper: createDailyRecordWrapper() }
+    );
+
+    const firstHeaderProps = result.current.bindings?.headerProps;
+    const firstBodyColumns = result.current.bindings?.bodyProps.columns;
+    const firstTableStyle = result.current.bindings?.tableStyle;
+
+    vi.mocked(useCensusTableRuntime).mockReturnValue(
+      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
+        ...sharedRuntime,
+        beds: {},
+        unifiedRows: [],
+      })
+    );
+    rerender();
+
+    expect(result.current.bindings?.headerProps).toBe(firstHeaderProps);
+    expect(result.current.bindings?.bodyProps.columns).toBe(firstBodyColumns);
+    expect(result.current.bindings?.tableStyle).toBe(firstTableStyle);
+  });
+
+  it('defers the remote clinical document presence lookup until after the table can paint', async () => {
+    vi.useFakeTimers();
+
+    vi.mocked(useCensusTableRuntime).mockReturnValue(
+      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
+        beds: {},
+        columns: defaultColumns,
         isEditMode: false,
         canDeleteRecord: true,
         resetDayDeniedMessage: '',
@@ -189,7 +222,6 @@ describe('useCensusTableBindingsModel', () => {
       })
     );
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({ R1: 2 });
-    vi.mocked(buildCensusTableLayoutBindings).mockReturnValue(layoutBindings as never);
 
     const { result, rerender } = renderHook(
       () =>
@@ -218,16 +250,9 @@ describe('useCensusTableBindingsModel', () => {
       currentDateString: '2026-03-10',
       enabled: true,
     });
-    expect(buildCensusTableLayoutBindings).toHaveBeenCalledWith(
-      expect.objectContaining({
-        currentDateString: '2026-03-10',
-        clinicalDocumentCountsByBedId: { R1: 2 },
-        dischargedRuts: new Set(['11.111.111-1']),
-        totalWidth: 1200,
-      })
-    );
     expect(result.current.isReady).toBe(true);
-    expect(result.current.bindings).toBe(layoutBindings);
+    expect(result.current.bindings?.bodyProps.clinicalDocumentCountsByBedId).toEqual({ R1: 2 });
+    expect(result.current.bindings?.bodyProps.dischargedRuts).toEqual(new Set(['11.111.111-1']));
   });
 
   it('disables remote clinical document presence lookup outside ready sync', () => {
@@ -235,7 +260,7 @@ describe('useCensusTableBindingsModel', () => {
     vi.mocked(useCensusTableRuntime).mockReturnValue(
       asHookValue<ReturnType<typeof useCensusTableRuntime>>({
         beds: {},
-        columns: {} as never,
+        columns: defaultColumns,
         isEditMode: false,
         canDeleteRecord: true,
         resetDayDeniedMessage: '',
@@ -248,11 +273,6 @@ describe('useCensusTableBindingsModel', () => {
         role: 'doctor_urgency',
       })
     );
-    vi.mocked(buildCensusTableLayoutBindings).mockReturnValue({
-      headerProps: { readOnly: false },
-      bodyProps: { currentDateString: '2026-03-10' },
-      tableStyle: { width: '1200px', minWidth: '100%' },
-    } as never);
 
     renderHook(
       () =>

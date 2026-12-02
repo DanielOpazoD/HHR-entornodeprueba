@@ -1,5 +1,5 @@
 const DEFAULT_HOSPITAL_ID = 'hanga_roa';
-const DEFAULT_HOSPITAL_CAPACITY = 38;
+const DEFAULT_HOSPITAL_CAPACITY = 18;
 const DEFAULT_FIREBASE_PROJECT_ID = 'hhr-pruebas';
 
 const toPositiveInteger = (value, fallback) => {

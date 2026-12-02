@@ -96,9 +96,9 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
           <img src="/images/logos/logo_HHR.svg" alt="HHR" className="w-7 h-7 object-contain" />
         </div>
         <div className="hidden text-left sm:block">
-          <h1 className="text-sm font-display font-bold leading-tight tracking-tight text-white/95">
+          <span className="block text-sm font-display font-bold leading-tight tracking-tight text-white/95">
             Hospital Hanga Roa
-          </h1>
+          </span>
         </div>
         {hasMenuItems && (
           <ChevronDown

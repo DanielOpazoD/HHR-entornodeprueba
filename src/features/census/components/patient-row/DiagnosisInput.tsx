@@ -69,22 +69,60 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
       title={readOnlyReason}
     >
       <div className="relative w-full">
-        <DebouncedInput
-          type="text"
-          className={clsx(
-            'census-inline-field w-full border rounded transition-all duration-200 focus:ring-2 focus:outline-none text-[13px] h-7 px-2',
-            hasPathologyError
-              ? 'border-red-400 focus:ring-red-200 focus:border-red-500'
-              : 'border-slate-200 focus:ring-medical-500/20 focus:border-medical-500',
-            isSubRow && 'text-xs h-6',
-            freeTextRightPadding
-          )}
-          placeholder="Diagnóstico (texto libre)"
-          value={data.pathology || ''}
-          onChange={onChange('pathology')}
-          disabled={readOnly}
-          title={readOnlyReason}
-        />
+        {isSubRow ? (
+          <div
+            className={clsx(
+              'group/diag relative min-h-6 w-full min-w-0 rounded border transition-all duration-200 focus-within:ring-2',
+              hasPathologyError
+                ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-200'
+                : 'border-slate-200 focus-within:border-medical-500 focus-within:ring-medical-500/20',
+              'census-inline-field'
+            )}
+          >
+            <DebouncedInput
+              type="text"
+              id={`diagnosis-${data.bedId}-crib`}
+              name={`diagnosis-${data.bedId}-crib`}
+              className={clsx(
+                'absolute inset-0 h-full w-full rounded border-0 bg-white px-2 text-xs text-slate-800 opacity-0 focus:opacity-100 focus:outline-none',
+                freeTextRightPadding
+              )}
+              placeholder="Diagnóstico (texto libre)"
+              value={data.pathology || ''}
+              onChange={onChange('pathology')}
+              disabled={readOnly}
+              title={readOnlyReason}
+            />
+            <span
+              aria-hidden="true"
+              className={clsx(
+                'block min-w-0 break-words px-2 py-0.5 text-xs leading-snug line-clamp-2 group-focus-within/diag:invisible',
+                data.pathology ? 'text-slate-800' : 'italic text-slate-400',
+                freeTextRightPadding
+              )}
+            >
+              {data.pathology || 'Diagnóstico (texto libre)'}
+            </span>
+          </div>
+        ) : (
+          <DebouncedInput
+            type="text"
+            id={`diagnosis-${data.bedId}`}
+            name={`diagnosis-${data.bedId}`}
+            className={clsx(
+              'census-inline-field w-full border rounded transition-all duration-200 focus:ring-2 focus:outline-none text-[13px] h-7 px-2',
+              hasPathologyError
+                ? 'border-red-400 focus:ring-red-200 focus:border-red-500'
+                : 'border-slate-200 focus:ring-medical-500/20 focus:border-medical-500',
+              freeTextRightPadding
+            )}
+            placeholder="Diagnóstico (texto libre)"
+            value={data.pathology || ''}
+            onChange={onChange('pathology')}
+            disabled={readOnly}
+            title={readOnlyReason}
+          />
+        )}
 
         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {canShowRestoreEloisaDiagnosis && (

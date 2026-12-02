@@ -272,6 +272,12 @@ describe('nursing account error messages', () => {
       'recuperación por correo'
     );
   });
+  it('uses an admin-appropriate list message instead of OTP copy when admin-list fails', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const message = accountErrorMessage({ code: 'functions/internal' }, 'admin-list');
+    expect(message).toMatch(/cargar la lista de usuarios/i);
+    expect(message).not.toMatch(/código/i);
+  });
 });
 
 it('directs RUT login to reload during sticky module recovery and clears that message on success', async () => {

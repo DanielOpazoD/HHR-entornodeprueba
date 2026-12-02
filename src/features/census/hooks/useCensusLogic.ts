@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 import {
   useDailyRecordBeds,
-  useDailyRecordStaff,
-  useDailyRecordStatus,
+  useDailyRecordBootstrapPhase,
+  useDailyRecordMeta,
 } from '@/context/DailyRecordContext';
 import { useDailyRecordDayActions } from '@/context/useDailyRecordScopedActions';
 import { calculateStats } from '@/services/calculations/statsCalculator';
 import { useCensusPromptState } from '@/features/census/hooks/useCensusPromptState';
+
+const EMPTY_EXTRA_BEDS: string[] = [];
 
 /**
  * Custom hook to manage the logic for the Census View.
@@ -17,12 +19,12 @@ import { useCensusPromptState } from '@/features/census/hooks/useCensusPromptSta
  */
 export const useCensusLogic = (currentDateString: string) => {
   const beds = useDailyRecordBeds();
-  const staff = useDailyRecordStaff();
+  const meta = useDailyRecordMeta();
   const { createDay } = useDailyRecordDayActions();
 
   // Only the empty-day prompt uses the copy source, and it mounts once the day is confirmed empty.
   // `!beds` alone is also true while the day is still loading, on every cold start.
-  const { bootstrapPhase } = useDailyRecordStatus();
+  const bootstrapPhase = useDailyRecordBootstrapPhase();
   const copySource = useCensusPromptState(
     currentDateString,
     !beds && bootstrapPhase === 'confirmed_empty'
@@ -36,7 +38,7 @@ export const useCensusLogic = (currentDateString: string) => {
 
   return {
     beds,
-    staff,
+    activeExtraBeds: meta?.activeExtraBeds ?? EMPTY_EXTRA_BEDS,
     stats,
     copySource,
     createDay,

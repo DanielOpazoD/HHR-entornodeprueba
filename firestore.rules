@@ -245,7 +245,7 @@ service cloud.firestore {
       let payload = request.resource.data;
       return payload.id == userId &&
              payload.email is string &&
-             payload.role in ['viewer', 'editor', 'admin'] &&
+             (payload.role in ['viewer', 'editor'] || (payload.role == 'admin' && isAdmin())) &&
              payload.isActive is bool;
     }
     function canReadCensusAccessLog(logOwnerId) {
@@ -537,8 +537,7 @@ service cloud.firestore {
         allow delete: if canEdit();
       }
       match /exportPasswords/{passwordId} {
-        allow read: if canReadClinicalData();
-        allow write: if isAdmin();
+        allow read, write: if isAdmin();
       }
       match /auditLogs/{logId} {
         allow read: if canReadAppendOnlyOperationalLog();
@@ -557,7 +556,7 @@ service cloud.firestore {
       }
       match /bookmarks/{bookmarkId} {
         allow read: if canReadClinicalData();
-        allow write: if canReadClinicalData();
+        allow write: if canEdit();
       }
       match /backupFiles/{fileId} {
         allow read: if canReadClinicalData();
@@ -579,8 +578,7 @@ service cloud.firestore {
         allow delete: if isAdmin();
       }
       match /woundCareMobileUploadSessions/{sessionId} {
-        allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
+        allow read, create, update: if canEdit();
         allow delete: if isAdmin();
       }
       match /functionsTelemetry/{entryId} {

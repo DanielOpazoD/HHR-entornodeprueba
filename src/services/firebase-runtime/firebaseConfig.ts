@@ -125,19 +125,50 @@ export const firebaseReady = (async () => {
   }
 })();
 
-export const firestoreReady = (async () => {
-  const coreServices = await firebaseCoreBootstrapPromise;
-  const firestoreServices = await initializeFirestoreService(coreServices.app);
-  db = firestoreServices.db;
-  await connectFirestoreEmulator(firestoreServices);
-  return {
-    app: coreServices.app,
-    auth: coreServices.auth,
-    db,
-  };
-})();
+let firestoreBootstrapPromise: Promise<{
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+}> | null = null;
 
-void firestoreReady.catch(error => {
-  const message = error instanceof Error ? error.message : String(error);
-  firebaseConfigLogger.error('Firestore initialization failed', { message });
-});
+/**
+ * Initializes Firestore on demand so unauthenticated login screens do not download
+ * the Firestore SDK (~388 KB) before a session exists.
+ */
+export const ensureFirestoreReady = (): Promise<{
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+}> => {
+  if (!firestoreBootstrapPromise) {
+    firestoreBootstrapPromise = (async () => {
+      const coreServices = await firebaseCoreBootstrapPromise;
+      const firestoreServices = await initializeFirestoreService(coreServices.app);
+      db = firestoreServices.db;
+      await connectFirestoreEmulator(firestoreServices);
+      return {
+        app: coreServices.app,
+        auth: coreServices.auth,
+        db,
+      };
+    })();
+
+    void firestoreBootstrapPromise.catch(error => {
+      const message = error instanceof Error ? error.message : String(error);
+      firebaseConfigLogger.error('Firestore initialization failed', { message });
+    });
+  }
+
+  return firestoreBootstrapPromise;
+};
+
+// Warm Firestore immediately on same-tab reload when a Firebase Auth user already exists.
+void firebaseCoreBootstrapPromise
+  .then(coreServices => {
+    if (coreServices.auth.currentUser) {
+      void ensureFirestoreReady();
+    }
+  })
+  .catch(() => {
+    // Core bootstrap errors are reported through firebaseReady.
+  });

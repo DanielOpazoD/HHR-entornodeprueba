@@ -30,7 +30,7 @@
 
       return payload.id == userId &&
              payload.email is string &&
-             payload.role in ['viewer', 'editor', 'admin'] &&
+             (payload.role in ['viewer', 'editor'] || (payload.role == 'admin' && isAdmin())) &&
              payload.isActive is bool;
     }
 

@@ -12,7 +12,7 @@ export const DataMaintenanceImportCard: React.FC<DataMaintenanceImportCardProps>
     <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-100">
       <Upload className="text-indigo-600" size={20} />
     </div>
-    <h3 className="mb-1 text-base font-bold text-slate-800">Importar Respaldo Mensual</h3>
+    <h2 className="mb-1 text-base font-bold text-slate-800">Importar Respaldo Mensual</h2>
     <p className="mb-6 text-[11px] leading-relaxed text-slate-500">
       Carga un archivo de respaldo generado anteriormente para restaurar los datos de un mes
       específico.

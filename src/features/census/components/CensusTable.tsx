@@ -1,7 +1,15 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { observeCensusTable } from '@/features/census/hooks/observeCensusTable';
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { NursingScalesVisibleContext } from '@/features/census/hooks/useNursingScalesVisible';
@@ -47,96 +55,63 @@ const LazyEloisaPatientCodeImportModal = lazyWithRetry(() =>
   }))
 );
 
-interface CensusTableProps {
+/**
+ * Isolates full-record reads for the clinicalDerived day marker so syncStatus/staff/movement ticks
+ * never re-render CensusTable or CensusTableBody when the marker is unchanged.
+ */
+const CensusClinicalDerivedDayBoundary: React.FC<{
   currentDateString: string;
-  readOnly?: boolean;
-  accessProfile?: CensusAccessProfile;
-  attentionFilter?: CensusAttentionFilter;
-  onClearAttentionFilter?: () => void;
-  scoresAction?: React.ReactNode;
-}
-
-export const CensusTable: React.FC<CensusTableProps> = ({
-  currentDateString,
-  readOnly = false,
-  accessProfile = 'default',
-  attentionFilter = 'all',
-  onClearAttentionFilter,
-  scoresAction,
-}) => {
-  const [activeEmptyBedId, setActiveEmptyBedId] = useState<string | null>(null);
-  const nursingScalesVisible = useTableConfig().config.nursingScalesVisible !== false;
-  const [isEloisaCodeImportOpen, setIsEloisaCodeImportOpen] = useState(false);
-  const tableRootRef = useRef<HTMLDivElement>(null);
-  const freshnessUi = useDailyRecordFreshnessUi(currentDateString);
-  const clinicalEditingDisabled = freshnessUi.isClinicalEditingBlocked;
-  const { isReady, bindings } = useCensusTableBindingsModel({
-    currentDateString,
-    readOnly,
-    clinicalEditingDisabled,
-    accessProfile,
-  });
-
-  const { updatePatientMultiple } = useDailyRecordBedActions();
+  children: React.ReactNode;
+}> = ({ currentDateString, children }) => {
   const { record } = useDailyRecordData();
   const clinicalDerivedDay = useCensusClinicalDerivedDay(record, currentDateString);
-  const canObserveTable = isReady && Boolean(bindings) && record?.date === currentDateString;
-  useEffect(() => {
-    if (!canObserveTable) return undefined;
-    return observeCensusTable(currentDateString, tableRootRef.current);
-  }, [currentDateString, canObserveTable]);
+  return (
+    <ClinicalDerivedDayProvider value={clinicalDerivedDay}>{children}</ClinicalDerivedDayProvider>
+  );
+};
+
+/** Keeps the latest committed lastUpdated timestamp in a ref without re-rendering CensusTable. */
+const CensusTableLastUpdatedSync: React.FC<{
+  targetRef: React.MutableRefObject<string | undefined>;
+}> = ({ targetRef }) => {
+  const { record } = useDailyRecordData();
+  useLayoutEffect(() => {
+    targetRef.current = record?.lastUpdated;
+  }, [record?.lastUpdated, targetRef]);
+  return null;
+};
+
+interface CensusEmptyBedAdmissionModalsProps {
+  currentDateString: string;
+  activeEmptyBedId: string | null;
+  isEloisaCodeImportOpen: boolean;
+  onCloseEmptyBedDemographics: () => void;
+  onOpenEloisaCodeImport: () => void;
+  onCloseEloisaCodeImport: () => void;
+}
+
+/**
+ * Mounted only while an empty-bed admission modal is open so normal census editing does not
+ * subscribe CensusTable to full-record updates or admission mutation hooks.
+ */
+const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModalsProps> = ({
+  currentDateString,
+  activeEmptyBedId,
+  isEloisaCodeImportOpen,
+  onCloseEmptyBedDemographics,
+  onOpenEloisaCodeImport,
+  onCloseEloisaCodeImport,
+}) => {
+  const { updatePatientMultiple } = useDailyRecordBedActions();
+  const { record } = useDailyRecordData();
   const beds = useDailyRecordBeds();
   const admitPatient = useAdmitPatient();
-  const { error: notifyError, success: notifySuccess, info: notifyInfo } = useNotification();
-  const reportMissingBed = useCallback(
-    (bedId: string) => {
-      notifyInfo('Cama no visible', `La cama ${bedId} no tiene una fila visible en este censo.`);
-    },
-    [notifyInfo]
-  );
-  useCensusBedDeepLinkFocus(tableRootRef, currentDateString, canObserveTable, reportMissingBed);
-
-  useEffect(() => {
-    const hasHardContextReset = Object.values(freshnessUi.clinicalFieldLocksByBedId).some(
-      locks => locks.allClinical
-    );
-    const activeElement = document.activeElement;
-    if (
-      hasHardContextReset &&
-      activeElement instanceof HTMLElement &&
-      tableRootRef.current?.contains(activeElement)
-    ) {
-      activeElement.blur();
-    }
-  }, [freshnessUi.clinicalFieldLocksByBedId]);
+  const { error: notifyError, success: notifySuccess } = useNotification();
 
   const emptyBedData = useMemo(
     () => (activeEmptyBedId ? createEmptyPatient(activeEmptyBedId) : null),
     [activeEmptyBedId]
   );
-
-  const closeEmptyBedDemographics = useCallback(() => {
-    setActiveEmptyBedId(null);
-  }, []);
-
-  const openEmptyBedDemographics = useCallback(
-    (bedId: string) => {
-      if (clinicalEditingDisabled) {
-        return;
-      }
-      setActiveEmptyBedId(bedId);
-    },
-    [clinicalEditingDisabled]
-  );
-
-  const openEloisaCodeImport = useCallback(() => {
-    setActiveEmptyBedId(null);
-    setIsEloisaCodeImportOpen(true);
-  }, []);
-
-  const closeEloisaCodeImport = useCallback(() => {
-    setIsEloisaCodeImportOpen(false);
-  }, []);
 
   const emptyBedOptions = useMemo(() => {
     if (!isEloisaCodeImportOpen) return EMPTY_BED_OPTIONS;
@@ -170,7 +145,7 @@ export const CensusTable: React.FC<CensusTableProps> = ({
         baseRecord: record,
       });
       if (outcome.status.status === 'ready' || outcome.status.status === 'degraded') {
-        setIsEloisaCodeImportOpen(false);
+        onCloseEloisaCodeImport();
         notifySuccess('Paciente incorporado', `Se agregó a la cama ${targetBedId}.`);
         return null;
       }
@@ -180,7 +155,7 @@ export const CensusTable: React.FC<CensusTableProps> = ({
         'No se pudo guardar el paciente. No se realizó una escritura parcial.'
       );
     },
-    [admitPatient, currentDateString, notifySuccess, record]
+    [admitPatient, currentDateString, notifySuccess, onCloseEloisaCodeImport, record]
   );
 
   const saveEmptyBedDemographics = useCallback(
@@ -193,7 +168,7 @@ export const CensusTable: React.FC<CensusTableProps> = ({
 
       switch (action.kind) {
         case 'noop':
-          closeEmptyBedDemographics();
+          onCloseEmptyBedDemographics();
           return;
         case 'admit-command': {
           const outcome = await admitPatient({
@@ -206,7 +181,7 @@ export const CensusTable: React.FC<CensusTableProps> = ({
             baseRecord: record,
           });
           if (outcome.status.status === 'ready' || outcome.status.status === 'degraded') {
-            closeEmptyBedDemographics();
+            onCloseEmptyBedDemographics();
             return;
           }
           // Command rejected the input (blocked / failed). Surface the
@@ -229,20 +204,136 @@ export const CensusTable: React.FC<CensusTableProps> = ({
         }
         case 'legacy-dispatch':
           updatePatientMultiple(activeEmptyBedId, action.input);
-          closeEmptyBedDemographics();
+          onCloseEmptyBedDemographics();
           return;
       }
     },
     [
       activeEmptyBedId,
       admitPatient,
-      closeEmptyBedDemographics,
       currentDateString,
       notifyError,
+      onCloseEmptyBedDemographics,
       record,
       updatePatientMultiple,
     ]
   );
+
+  return (
+    <>
+      {activeEmptyBedId && emptyBedData ? (
+        <Suspense fallback={null}>
+          <LazyDemographicsModal
+            isOpen
+            onClose={onCloseEmptyBedDemographics}
+            onCancel={onCloseEmptyBedDemographics}
+            onEmptySave={onCloseEmptyBedDemographics}
+            data={emptyBedData}
+            onSave={saveEmptyBedDemographics}
+            bedId={activeEmptyBedId}
+            recordDate={currentDateString}
+            requiresCompleteDemographics
+            onImportEloisaCode={onOpenEloisaCodeImport}
+          />
+        </Suspense>
+      ) : null}
+
+      {isEloisaCodeImportOpen ? (
+        <Suspense fallback={null}>
+          <LazyEloisaPatientCodeImportModal
+            isOpen
+            emptyBeds={emptyBedOptions}
+            onClose={onCloseEloisaCodeImport}
+            onConfirm={importEloisaPatient}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
+};
+
+interface CensusTableProps {
+  currentDateString: string;
+  readOnly?: boolean;
+  accessProfile?: CensusAccessProfile;
+  attentionFilter?: CensusAttentionFilter;
+  onClearAttentionFilter?: () => void;
+  scoresAction?: React.ReactNode;
+}
+
+const CensusTableComponent: React.FC<CensusTableProps> = ({
+  currentDateString,
+  readOnly = false,
+  accessProfile = 'default',
+  attentionFilter = 'all',
+  onClearAttentionFilter,
+  scoresAction,
+}) => {
+  const [activeEmptyBedId, setActiveEmptyBedId] = useState<string | null>(null);
+  const nursingScalesVisible = useTableConfig().config.nursingScalesVisible !== false;
+  const [isEloisaCodeImportOpen, setIsEloisaCodeImportOpen] = useState(false);
+  const tableRootRef = useRef<HTMLDivElement>(null);
+  const recordLastUpdatedRef = useRef<string | undefined>(undefined);
+  const getRecordLastUpdated = useCallback(() => recordLastUpdatedRef.current, []);
+  const freshnessUi = useDailyRecordFreshnessUi(currentDateString);
+  const clinicalEditingDisabled = freshnessUi.isClinicalEditingBlocked;
+  const { isReady, recordDate, bindings } = useCensusTableBindingsModel({
+    currentDateString,
+    readOnly,
+    clinicalEditingDisabled,
+    accessProfile,
+  });
+
+  const canObserveTable = isReady && Boolean(bindings) && recordDate === currentDateString;
+  useEffect(() => {
+    if (!canObserveTable) return undefined;
+    return observeCensusTable(currentDateString, tableRootRef.current);
+  }, [currentDateString, canObserveTable]);
+  const { info: notifyInfo } = useNotification();
+  const reportMissingBed = useCallback(
+    (bedId: string) => {
+      notifyInfo('Cama no visible', `La cama ${bedId} no tiene una fila visible en este censo.`);
+    },
+    [notifyInfo]
+  );
+  useCensusBedDeepLinkFocus(tableRootRef, currentDateString, canObserveTable, reportMissingBed);
+
+  useEffect(() => {
+    const hasHardContextReset = Object.values(freshnessUi.clinicalFieldLocksByBedId).some(
+      locks => locks.allClinical
+    );
+    const activeElement = document.activeElement;
+    if (
+      hasHardContextReset &&
+      activeElement instanceof HTMLElement &&
+      tableRootRef.current?.contains(activeElement)
+    ) {
+      activeElement.blur();
+    }
+  }, [freshnessUi.clinicalFieldLocksByBedId]);
+
+  const closeEmptyBedDemographics = useCallback(() => {
+    setActiveEmptyBedId(null);
+  }, []);
+
+  const openEmptyBedDemographics = useCallback(
+    (bedId: string) => {
+      if (clinicalEditingDisabled) {
+        return;
+      }
+      setActiveEmptyBedId(bedId);
+    },
+    [clinicalEditingDisabled]
+  );
+
+  const openEloisaCodeImport = useCallback(() => {
+    setActiveEmptyBedId(null);
+    setIsEloisaCodeImportOpen(true);
+  }, []);
+
+  const closeEloisaCodeImport = useCallback(() => {
+    setIsEloisaCodeImportOpen(false);
+  }, []);
 
   const unifiedRows = bindings?.bodyProps.unifiedRows;
   const filteredUnifiedRows = useMemo(
@@ -265,6 +356,7 @@ export const CensusTable: React.FC<CensusTableProps> = ({
       className="overflow-visible rounded-xl print:bg-white print:shadow-none"
       data-testid="census-table-shell"
     >
+      <CensusTableLastUpdatedSync targetRef={recordLastUpdatedRef} />
       <div className="relative overflow-visible">
         {activeAttentionLabel ? (
           <div
@@ -299,46 +391,31 @@ export const CensusTable: React.FC<CensusTableProps> = ({
           >
             <NursingScalesVisibleContext.Provider value={nursingScalesVisible}>
               <CensusTableHeader {...headerProps} scoresAction={scoresAction} />
-              <ClinicalDerivedDayProvider value={clinicalDerivedDay}>
+              <CensusClinicalDerivedDayBoundary currentDateString={currentDateString}>
                 <CensusTableBody
                   {...bodyProps}
-                  recordLastUpdated={record?.lastUpdated}
+                  getRecordLastUpdated={getRecordLastUpdated}
                   unifiedRows={filteredUnifiedRows}
                   onActivateEmptyBed={openEmptyBedDemographics}
                 />
-              </ClinicalDerivedDayProvider>
+              </CensusClinicalDerivedDayBoundary>
             </NursingScalesVisibleContext.Provider>
           </table>
         </CensusTableViewport>
       </div>
 
-      {activeEmptyBedId && emptyBedData ? (
-        <Suspense fallback={null}>
-          <LazyDemographicsModal
-            isOpen
-            onClose={closeEmptyBedDemographics}
-            onCancel={closeEmptyBedDemographics}
-            onEmptySave={closeEmptyBedDemographics}
-            data={emptyBedData}
-            onSave={saveEmptyBedDemographics}
-            bedId={activeEmptyBedId}
-            recordDate={currentDateString}
-            requiresCompleteDemographics
-            onImportEloisaCode={openEloisaCodeImport}
-          />
-        </Suspense>
-      ) : null}
-
-      {isEloisaCodeImportOpen ? (
-        <Suspense fallback={null}>
-          <LazyEloisaPatientCodeImportModal
-            isOpen
-            emptyBeds={emptyBedOptions}
-            onClose={closeEloisaCodeImport}
-            onConfirm={importEloisaPatient}
-          />
-        </Suspense>
+      {activeEmptyBedId !== null || isEloisaCodeImportOpen ? (
+        <CensusEmptyBedAdmissionModals
+          currentDateString={currentDateString}
+          activeEmptyBedId={activeEmptyBedId}
+          isEloisaCodeImportOpen={isEloisaCodeImportOpen}
+          onCloseEmptyBedDemographics={closeEmptyBedDemographics}
+          onOpenEloisaCodeImport={openEloisaCodeImport}
+          onCloseEloisaCodeImport={closeEloisaCodeImport}
+        />
       ) : null}
     </div>
   );
 };
+
+export const CensusTable = React.memo(CensusTableComponent);

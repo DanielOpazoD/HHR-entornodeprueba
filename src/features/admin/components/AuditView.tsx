@@ -108,7 +108,22 @@ export const AuditView: React.FC = () => {
       />
 
       {trail.status === 'error' && (
-        <Notice tone="error">No se pudo cargar la auditoría: {trail.errorMessage}</Notice>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={14} className="shrink-0 text-amber-600" />
+            <span>No se pudo cargar la auditoría: {trail.errorMessage}</span>
+          </span>
+          <button
+            type="button"
+            onClick={trail.refresh}
+            className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+          >
+            Reintentar
+          </button>
+        </div>
       )}
       {trail.truncated && (
         <Notice tone="info">

@@ -288,14 +288,17 @@ describe('BackupFilesContent', () => {
     expect(screen.getByText('No se encontraron respaldos en esta ubicación')).toBeInTheDocument();
   });
 
-  it('distinguishes an unread folder from one with a confirmed empty listing', () => {
-    renderContent({ items: [], filteredItems: [], listingIncomplete: true });
-    expect(
-      screen.getByText(/No se pudo comprobar el contenido de esta carpeta/)
-    ).toBeInTheDocument();
+  it('distinguishes an unread folder from one with a confirmed empty listing and offers retry', () => {
+    const onRetry = vi.fn();
+    renderContent({ items: [], filteredItems: [], listingIncomplete: true, onRetry });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /No se pudo comprobar el contenido de esta carpeta/
+    );
     expect(
       screen.queryByText('No se encontraron respaldos en esta ubicación')
     ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows a handoff month as a day and night calendar that opens the chosen shift', () => {

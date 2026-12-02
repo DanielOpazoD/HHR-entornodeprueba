@@ -88,6 +88,7 @@ export const useMinsalRangeRecords = (
       }),
     staleTime: 2 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
+    retry: 1,
     // Every local change in the range already invalidates this query, so a tab return only
     // rescans when something changed or the data is older than its stale time.
     refetchOnWindowFocus: true,

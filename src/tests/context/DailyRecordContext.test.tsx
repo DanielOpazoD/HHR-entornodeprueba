@@ -5,6 +5,7 @@ import {
   DailyRecordProvider,
   useDailyRecordData,
   useDailyRecordBeds,
+  useDailyRecordBootstrapPhase,
   useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordOverrides,
@@ -417,10 +418,62 @@ describe('DailyRecordContext', () => {
     expect(lastMeta?.rayenCoverageCompletedAt).toBe('2026-10-10T10:00:00Z');
   });
 
+  it('isolates useDailyRecordBootstrapPhase consumers from syncStatus and lastSyncTime ticks', () => {
+    let phaseRenders = 0;
+    let lastPhase: ReturnType<typeof useDailyRecordBootstrapPhase> | undefined;
+
+    const PhaseProbe = React.memo(function PhaseProbe() {
+      phaseRenders += 1;
+      lastPhase = useDailyRecordBootstrapPhase();
+      return null;
+    });
+
+    const stableChildren = <PhaseProbe />;
+    const baseValue = {
+      ...mockValue,
+      bootstrapPhase: 'record_ready' as const,
+      syncStatus: 'idle' as const,
+      lastSyncTime: null,
+    } as DailyRecordContextType;
+
+    const { rerender } = render(
+      <DailyRecordProvider value={baseValue}>{stableChildren}</DailyRecordProvider>
+    );
+    expect(phaseRenders).toBe(1);
+    expect(lastPhase).toBe('record_ready');
+
+    rerender(
+      <DailyRecordProvider
+        value={{
+          ...baseValue,
+          syncStatus: 'saving',
+          lastSyncTime: new Date('2026-10-10T01:00:00.000Z'),
+        }}
+      >
+        {stableChildren}
+      </DailyRecordProvider>
+    );
+    expect(phaseRenders).toBe(1);
+
+    rerender(
+      <DailyRecordProvider
+        value={{
+          ...baseValue,
+          bootstrapPhase: 'confirmed_empty',
+        }}
+      >
+        {stableChildren}
+      </DailyRecordProvider>
+    );
+    expect(phaseRenders).toBe(2);
+    expect(lastPhase).toBe('confirmed_empty');
+  });
+
   it('should throw error when hooks are used outside provider', () => {
     const hooks = [
       { name: 'useDailyRecordData', hook: useDailyRecordData },
       { name: 'useDailyRecordBeds', hook: useDailyRecordBeds },
+      { name: 'useDailyRecordBootstrapPhase', hook: useDailyRecordBootstrapPhase },
       { name: 'useDailyRecordMeta', hook: useDailyRecordMeta },
       { name: 'useDailyRecordMovements', hook: useDailyRecordMovements },
       { name: 'useDailyRecordSync', hook: useDailyRecordSync },

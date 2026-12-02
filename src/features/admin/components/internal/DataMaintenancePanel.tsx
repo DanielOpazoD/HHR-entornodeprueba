@@ -152,9 +152,9 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
                 <FileJson className="text-blue-600" size={20} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-800 leading-none mb-1.5">
+                <h2 className="text-base font-bold text-slate-800 leading-none mb-1.5">
                   Respaldo de Seguridad Instantáneo
-                </h3>
+                </h2>
                 <p className="text-[11px] text-slate-500 max-w-md">
                   Respalda o restaura el censo completo del día actual de forma rápida.
                 </p>
@@ -197,7 +197,7 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
           <Info className="text-amber-600" size={20} />
         </div>
         <div>
-          <h4 className="text-sm font-bold text-amber-900 mb-1">Información Importante</h4>
+          <h3 className="text-sm font-bold text-amber-900 mb-1">Información Importante</h3>
           <p className="text-xs text-amber-800 leading-relaxed">
             Estos archivos JSON contienen información clínica sensible. Deben ser almacenados en
             ubicaciones seguras y protegidas. Al importar, el sistema sincronizará automáticamente

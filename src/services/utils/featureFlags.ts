@@ -1,228 +1,103 @@
-/**
- * Feature Flags Service
- * Enables controlled rollout and toggling of features.
- *
- * Features:
- * - Environment-based defaults
- * - Runtime toggling
- * - Persistent storage of user preferences
- * - Type-safe flag definitions
- */
-
-// ============================================================================
-// Feature Flag Definitions
-// ============================================================================
-
-/**
- * All available feature flags.
- * Add new flags here with their default state.
- */
 export const FEATURE_FLAGS = {
-  // Experimental Features
   SPECIALTY_RULES_MEMORY: false,
   SPECIALTY_JEV_CONSULTATION: false,
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;
 
-// ============================================================================
-// Feature Flags Service
-// ============================================================================
-
 const STORAGE_KEY = 'hhr_feature_flags';
+type FlagOverrides = Partial<Record<FeatureFlag, boolean>>;
 
-const hasWindowLocalStorage = (): boolean =>
+const hasLocalStorage = (): boolean =>
   typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 
-// Feature flags are read during early bootstrap paths. Keeping them in
-// localStorage avoids waking IndexedDB/Dexie before auth decides whether the
-// app should land in login or continue into the authenticated shell.
-const loadFeatureFlagOverrides = (): Partial<Record<FeatureFlag, boolean>> => {
-  if (!hasWindowLocalStorage()) {
-    return {};
-  }
-
+// Keep overrides in localStorage so bootstrap checks never wake IndexedDB/Dexie before auth.
+const readOverrides = (): FlagOverrides => {
+  if (!hasLocalStorage()) return {};
   try {
-    const rawValue = window.localStorage.getItem(STORAGE_KEY);
-    if (!rawValue) {
-      return {};
-    }
-
-    const parsedValue = JSON.parse(rawValue);
-    return parsedValue && typeof parsedValue === 'object'
-      ? (parsedValue as Partial<Record<FeatureFlag, boolean>>)
-      : {};
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as FlagOverrides) : {};
   } catch {
     return {};
   }
 };
 
-const persistFeatureFlagOverrides = (overrides: Partial<Record<FeatureFlag, boolean>>): void => {
-  if (!hasWindowLocalStorage()) {
-    return;
-  }
-
+const writeOverrides = (overrides: FlagOverrides): void => {
+  if (!hasLocalStorage()) return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides));
   } catch {
-    // Ignore storage errors
+    // Ignore storage errors (e.g. private browsing / quota).
   }
 };
 
-class FeatureFlagsService {
-  private static instance: FeatureFlagsService;
-  private overrides: Partial<Record<FeatureFlag, boolean>> = {};
-  private envOverrides: Partial<Record<FeatureFlag, boolean>> = {};
-  private listeners: Map<FeatureFlag, Set<(enabled: boolean) => void>> = new Map();
+const createFeatureFlagsService = () => {
+  let overrides: FlagOverrides = readOverrides();
+  const envOverrides: FlagOverrides = {};
+  const listeners = new Map<FeatureFlag, Set<(enabled: boolean) => void>>();
 
-  private constructor() {
-    this.loadFromStorage();
-    this.applyEnvironmentOverrides();
+  // Public pilot flag set only for hhr-pruebas; the Jev client verifies the project independently.
+  if (
+    import.meta.env.MODE !== 'test' &&
+    import.meta.env.VITE_HHR_SPECIALTY_JEV_PILOT === 'enabled'
+  ) {
+    envOverrides.SPECIALTY_JEV_CONSULTATION = true;
+    delete overrides.SPECIALTY_JEV_CONSULTATION;
   }
 
-  static getInstance(): FeatureFlagsService {
-    if (!FeatureFlagsService.instance) {
-      FeatureFlagsService.instance = new FeatureFlagsService();
-    }
-    return FeatureFlagsService.instance;
-  }
+  const getDefault = (flag: FeatureFlag): boolean => envOverrides[flag] ?? FEATURE_FLAGS[flag];
+  const isEnabled = (flag: FeatureFlag): boolean => overrides[flag] ?? getDefault(flag);
+  const notify = (flag: FeatureFlag, enabled: boolean): void => {
+    listeners.get(flag)?.forEach(listener => listener(enabled));
+  };
+  const setOverride = (flag: FeatureFlag, value: boolean): void => {
+    overrides[flag] = value;
+    writeOverrides(overrides);
+    notify(flag, value);
+  };
 
-  // ========================================================================
-  // Initialization
-  // ========================================================================
-
-  private loadFromStorage(): void {
-    this.overrides = {
-      ...this.overrides,
-      ...loadFeatureFlagOverrides(),
-    };
-  }
-
-  private saveToStorage(): void {
-    persistFeatureFlagOverrides(this.overrides);
-  }
-
-  private applyEnvironmentOverrides(): void {
-    // This public build flag is set only for the hhr-pruebas pilot builds.
-    // The Jev client independently verifies the Firebase project before consulting.
-    if (
-      import.meta.env.MODE !== 'test' &&
-      import.meta.env.VITE_HHR_SPECIALTY_JEV_PILOT === 'enabled'
-    ) {
-      this.envOverrides.SPECIALTY_JEV_CONSULTATION = true;
-      delete this.overrides.SPECIALTY_JEV_CONSULTATION;
-    }
-  }
-
-  private getDefaultValue(flag: FeatureFlag): boolean {
-    return this.envOverrides[flag] ?? FEATURE_FLAGS[flag];
-  }
-
-  // ========================================================================
-  // Public API
-  // ========================================================================
-
-  /**
-   * Check if a feature is enabled
-   */
-  isEnabled(flag: FeatureFlag): boolean {
-    return this.overrides[flag] ?? this.getDefaultValue(flag);
-  }
-
-  /**
-   * Enable a feature flag
-   */
-  enable(flag: FeatureFlag): void {
-    this.overrides[flag] = true;
-    this.saveToStorage();
-    this.notifyListeners(flag, true);
-  }
-
-  /**
-   * Disable a feature flag
-   */
-  disable(flag: FeatureFlag): void {
-    this.overrides[flag] = false;
-    this.saveToStorage();
-    this.notifyListeners(flag, false);
-  }
-
-  /**
-   * Toggle a feature flag
-   */
-  toggle(flag: FeatureFlag): boolean {
-    const newValue = !this.isEnabled(flag);
-    this.overrides[flag] = newValue;
-    this.saveToStorage();
-    this.notifyListeners(flag, newValue);
-    return newValue;
-  }
-
-  /**
-   * Reset a flag to its default value (preserving environment overrides)
-   */
-  reset(flag: FeatureFlag): void {
-    delete this.overrides[flag];
-    this.saveToStorage();
-    this.notifyListeners(flag, this.getDefaultValue(flag));
-  }
-
-  /**
-   * Reset all user overrides back to defaults (preserving environment overrides)
-   */
-  resetAll(): void {
-    this.overrides = {};
-    this.saveToStorage();
-    Object.keys(FEATURE_FLAGS).forEach(flag => {
-      const typedFlag = flag as FeatureFlag;
-      this.notifyListeners(typedFlag, this.getDefaultValue(typedFlag));
-    });
-  }
-
-  /**
-   * Get all flags with their current values
-   */
-  getAll(): Record<FeatureFlag, boolean> {
-    const result = {} as Record<FeatureFlag, boolean>;
-    for (const flag of Object.keys(FEATURE_FLAGS) as FeatureFlag[]) {
-      result[flag] = this.isEnabled(flag);
-    }
-    return result;
-  }
-
-  // ========================================================================
-  // Subscription
-  // ========================================================================
-
-  /**
-   * Subscribe to changes on a specific flag
-   */
-  subscribe(flag: FeatureFlag, callback: (enabled: boolean) => void): () => void {
-    if (!this.listeners.has(flag)) {
-      this.listeners.set(flag, new Set());
-    }
-    this.listeners.get(flag)!.add(callback);
-
-    // Return unsubscribe function
-    return () => {
-      this.listeners.get(flag)?.delete(callback);
-    };
-  }
-
-  private notifyListeners(flag: FeatureFlag, enabled: boolean): void {
-    this.listeners.get(flag)?.forEach(callback => callback(enabled));
-  }
-}
-
-// ============================================================================
-// Exports
-// ============================================================================
-
-export const featureFlags = FeatureFlagsService.getInstance();
-
-/**
- * Shorthand for checking if a feature is enabled
- */
-export const isFeatureEnabled = (flag: FeatureFlag): boolean => {
-  return featureFlags.isEnabled(flag);
+  return {
+    isEnabled,
+    enable: (flag: FeatureFlag): void => setOverride(flag, true),
+    disable: (flag: FeatureFlag): void => setOverride(flag, false),
+    toggle: (flag: FeatureFlag): boolean => {
+      const next = !isEnabled(flag);
+      setOverride(flag, next);
+      return next;
+    },
+    reset: (flag: FeatureFlag): void => {
+      delete overrides[flag];
+      writeOverrides(overrides);
+      notify(flag, getDefault(flag));
+    },
+    resetAll: (): void => {
+      overrides = {};
+      writeOverrides(overrides);
+      (Object.keys(FEATURE_FLAGS) as FeatureFlag[]).forEach(flag => notify(flag, getDefault(flag)));
+    },
+    getAll: (): Record<FeatureFlag, boolean> => {
+      const result = {} as Record<FeatureFlag, boolean>;
+      for (const flag of Object.keys(FEATURE_FLAGS) as FeatureFlag[]) {
+        result[flag] = isEnabled(flag);
+      }
+      return result;
+    },
+    subscribe: (flag: FeatureFlag, callback: (enabled: boolean) => void): (() => void) => {
+      let flagListeners = listeners.get(flag);
+      if (!flagListeners) {
+        flagListeners = new Set();
+        listeners.set(flag, flagListeners);
+      }
+      flagListeners.add(callback);
+      return () => {
+        flagListeners.delete(callback);
+      };
+    },
+  };
 };
+
+export const featureFlags = createFeatureFlagsService();
+
+export const isFeatureEnabled = (flag: FeatureFlag): boolean => featureFlags.isEnabled(flag);
