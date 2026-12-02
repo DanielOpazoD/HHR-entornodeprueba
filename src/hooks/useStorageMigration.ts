@@ -19,6 +19,19 @@ interface UseStorageMigrationOptions {
   enabled?: boolean;
 }
 
+const LEGACY_MIGRATION_COMPLETE_KEY = 'indexeddb_migration_complete';
+
+const isLegacyStorageMigrationAlreadyComplete = (): boolean => {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.localStorage?.getItem(LEGACY_MIGRATION_COMPLETE_KEY) === 'true'
+    );
+  } catch {
+    return false;
+  }
+};
+
 const runStorageMigrationOnce = async (): Promise<boolean> => {
   // Lazy-load Dexie/IndexedDB migration modules only once an authenticated session enables migration.
   const { isIndexedDBAvailable } = await import('@/services/storage/indexeddb/indexedDbCore');
@@ -38,16 +51,17 @@ const runStorageMigrationOnce = async (): Promise<boolean> => {
  */
 export const useStorageMigration = (options: UseStorageMigrationOptions = {}): MigrationState => {
   const { enabled = true } = options;
-  const [state, setState] = useState<MigrationState>({
-    isComplete: !enabled,
-    isMigrating: enabled,
+  const alreadyComplete = enabled && isLegacyStorageMigrationAlreadyComplete();
+  const [state, setState] = useState<MigrationState>(() => ({
+    isComplete: !enabled || alreadyComplete,
+    isMigrating: enabled && !alreadyComplete,
     didMigrate: false,
     error: null,
-  });
+  }));
   const pendingMigrationRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || isLegacyStorageMigrationAlreadyComplete()) {
       return;
     }
 

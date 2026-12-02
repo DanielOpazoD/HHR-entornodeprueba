@@ -30,6 +30,7 @@ describe('useStorageMigration', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.removeItem('indexeddb_migration_complete');
     consoleSpies = suppressConsole(['warn', 'error']);
   });
 
@@ -182,5 +183,20 @@ describe('useStorageMigration', () => {
     expect(result.current.isComplete).toBe(true);
     expect(result.current.error).toBeNull();
     expect(storageMigration.migrateFromLocalStorage).toHaveBeenCalledTimes(2);
+  });
+
+  it('short-circuits synchronously when legacy storage migration already completed', () => {
+    window.localStorage.setItem('indexeddb_migration_complete', 'true');
+
+    const { result } = renderHook(() => useStorageMigration({ enabled: true }));
+
+    expect(result.current).toEqual({
+      isComplete: true,
+      isMigrating: false,
+      didMigrate: false,
+      error: null,
+    });
+    expect(storageCore.isIndexedDBAvailable).not.toHaveBeenCalled();
+    expect(storageMigration.migrateFromLocalStorage).not.toHaveBeenCalled();
   });
 });

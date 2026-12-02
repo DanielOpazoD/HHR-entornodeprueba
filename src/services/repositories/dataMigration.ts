@@ -219,6 +219,28 @@ const classifyCompatibilityIntensity = (
  * @param date - The date string for the record
  * @returns Fully migrated and validated DailyRecord
  */
+const recentMigrationReports = new WeakMap<
+  DailyRecord,
+  { date: string; result: DailyRecordMigrationResult }
+>();
+
+/**
+ * One-shot handoff of the report produced by `docToRecord` -> `migrateLegacyData`
+ * so `describeRemoteDailyRecord` avoids running the full Zod parse and bed normalization twice
+ * on the exact same freshly deserialized object.
+ */
+export const consumeRecentMigrationReport = (
+  record: DailyRecord,
+  date: string
+): DailyRecordMigrationResult | null => {
+  const cached = recentMigrationReports.get(record);
+  if (!cached || cached.date !== date) {
+    return null;
+  }
+  recentMigrationReports.delete(record);
+  return cached.result;
+};
+
 export const migrateLegacyDataWithReport = (
   record: LegacyDailyRecordInput,
   date: string
@@ -264,7 +286,7 @@ export const migrateLegacyDataWithReport = (
   }
   enforceSchemaVersionFloor(migrated, appliedRules, schemaMigration.plan.sourceVersion);
 
-  return {
+  const result: DailyRecordMigrationResult = {
     record: migrated,
     appliedRules,
     recoveredIssues,
@@ -275,6 +297,8 @@ export const migrateLegacyDataWithReport = (
     schemaPlan: schemaMigration.plan,
     compatibilityDisposition: compatibilityAssessment.disposition,
   };
+  recentMigrationReports.set(migrated, { date, result });
+  return result;
 };
 
 export const migrateLegacyData = (record: LegacyDailyRecordInput, date: string): DailyRecord =>

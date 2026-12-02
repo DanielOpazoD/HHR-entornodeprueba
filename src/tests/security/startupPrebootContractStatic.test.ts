@@ -80,4 +80,14 @@ describe('Startup preboot contract', () => {
     expect(existsSync(path.join(LOGIN_IMAGE_DIR, 'hhr-login-day.webp'))).toBe(true);
     expect(existsSync(path.join(LOGIN_IMAGE_DIR, 'hhr-login-night.webp'))).toBe(true);
   });
+
+  it('warms DNS and TLS to core clinical backend origins via preconnect hints', () => {
+    const html = readIndexHtml();
+
+    expect(html).toMatch(/rel="preconnect"[^>]*href="https:\/\/firestore\.googleapis\.com"/);
+    expect(html).toMatch(/rel="preconnect"[^>]*href="https:\/\/identitytoolkit\.googleapis\.com"/);
+    expect(html).toMatch(
+      /rel="preconnect"[^>]*href="https:\/\/southamerica-west1-hhr-pruebas\.cloudfunctions\.net"/
+    );
+  });
 });
