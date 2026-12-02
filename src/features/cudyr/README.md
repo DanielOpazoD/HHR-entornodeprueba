@@ -79,7 +79,7 @@ El explorador incluye una sección plegable para inventariar HHR y cotejar una v
 mensual de categorización y altas administrativas locales. La selección se descarta
 al cambiar sesión/período; no modifica registros, elegibilidad, totales ni Excel.
 Los estados se resuelven en `cudyrMonthlyComparison`, sin vinculación clínica implícita
-por RUT o categoría. Ver [flujo y bloques](../../../docs/CUDYR_HISTORICAL_RECONCILIATION.md).
+por RUT o categoría. Ver [flujo y bloques](../../../docs/features/cudyr/CUDYR_HISTORICAL_RECONCILIATION.md).
 
 ## Indicador compacto del censo
 

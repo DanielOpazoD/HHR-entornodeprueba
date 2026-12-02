@@ -196,7 +196,7 @@ writes stamp nothing, and full saves stamp `['*']`, which the overlap check comp
 both cases the merge decides per field by episode (`isSameEpisodeForExplicitCensusPatch`), and a
 bed whose occupant changed was already set aside in step 2. See the limitations below. Conflict
 snapshots and their restore flow are described in
-[ADR_CONFLICT_VERSION_RECOVERY.md](ADR_CONFLICT_VERSION_RECOVERY.md).
+[ADR_CONFLICT_VERSION_RECOVERY.md](adr/ADR_CONFLICT_VERSION_RECOVERY.md).
 
 ### Authority callables — `dailyRecordWriteAuthorityFunctions.js`
 

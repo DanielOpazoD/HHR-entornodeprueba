@@ -25,7 +25,7 @@ Resolver autenticacion, bootstrap de sesion, claims, roles y degradacion operati
 
 ## Decision Guide
 
-- Runtime y recovery de auth: [docs/ADR_AUTH_RUNTIME_RECOVERY.md](../../../docs/ADR_AUTH_RUNTIME_RECOVERY.md)
+- Runtime y recovery de auth: [docs/adr/ADR_AUTH_RUNTIME_RECOVERY.md](../../../docs/adr/ADR_AUTH_RUNTIME_RECOVERY.md)
 - Modelo de acceso del producto: [docs/AUTH_ACCESS_MODEL.md](../../../docs/AUTH_ACCESS_MODEL.md)
 - Runbook de incidentes de acceso: [docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md](../../../docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md)
 

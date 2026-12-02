@@ -11,7 +11,7 @@ El editor prepara el formulario MEDIF de LATAM a partir de datos escritos manual
 
 El formulario se presenta en una sola vista con siete bloques funcionales: Paciente y vuelo; Diagnóstico y evaluación; Riesgo y autonomía; Asistencia y acompañante; Tratamiento y traslado; Psiquiatría; Médico y declaraciones. El paciente y el vuelo están al inicio, y el médico y las declaraciones al final. En pantallas amplias, los bloques intermedios pueden colocarse en columnas; en pantallas pequeñas continúan uno debajo de otro. No hay navegación entre diez pantallas para completar el formulario.
 
-El esquema técnico y el diccionario conservan las diez secciones originales para ubicar los campos del PDF. [medifFormLayout.ts](../src/features/clinical-library/domain/medifFormLayout.ts) distribuye sus 57 grupos exactamente una vez entre los siete bloques. El PDF exportado conserva sus tres páginas. Las marcas X se generan a 7,5 puntos (50 % más grandes que antes, de 5 puntos), centradas y ajustadas dentro de los 68 casilleros originales, tanto en la copia editable como en la imprimible.
+El esquema técnico y el diccionario conservan las diez secciones originales para ubicar los campos del PDF. [medifFormLayout.ts](../../src/features/clinical-library/domain/medifFormLayout.ts) distribuye sus 57 grupos exactamente una vez entre los siete bloques. El PDF exportado conserva sus tres páginas. Las marcas X se generan a 7,5 puntos (50 % más grandes que antes, de 5 puntos), centradas y ajustadas dentro de los 68 casilleros originales, tanto en la copia editable como en la imprimible.
 
 Se conservan **137 variables** del PDF: **69 campos de texto** y **68 casilleros de texto para `X`**. Los casilleros se presentan como 31 preguntas de selección exclusiva. Cada pregunta puede quedar sin respuesta. El nombre y la edad se muestran una sola vez en el editor y se copian a sus campos de ambas partes del PDF. El nombre del médico se completa una vez en Datos del médico y se copia a Médico autorizado (página 1) y a la declaración médica (página 3). La fecha de Declaración del médico (`p3_fecha_declaracion`) se copia a Declaración del pasajero (`p1_declaracion_fecha`); solo aparece el control de la fecha médica. Los borradores antiguos usan la fecha médica cuando existe, y la del pasajero cuando falta. Las otras preguntas repetidas mantienen respuestas independientes. Las dos preguntas de silla de ruedas conservan valores independientes; la segunda se identifica como evaluación del médico.
 
@@ -19,7 +19,7 @@ El [diccionario completo](medif-variables.md) identifica cada variable, su pági
 
 ## Datos del censo
 
-[MedifTool](../src/features/clinical-library/components/tools/MedifTool.tsx) obtiene el registro diario ya disponible en `DailyRecordContext`. El [adaptador](../src/features/clinical-library/domain/forms/clinicalFormPatient.ts) construye opciones para camas ocupadas y cunas clínicas; excluye CMA, camas bloqueadas y camas extra inactivas. La lista corresponde a la fecha del censo seleccionado, que puede ser histórica.
+[MedifTool](../../src/features/clinical-library/components/tools/MedifTool.tsx) obtiene el registro diario ya disponible en `DailyRecordContext`. El [adaptador](../../src/features/clinical-library/domain/forms/clinicalFormPatient.ts) construye opciones para camas ocupadas y cunas clínicas; excluye CMA, camas bloqueadas y camas extra inactivas. La lista corresponde a la fecha del censo seleccionado, que puede ser histórica.
 
 Al elegir un paciente se copian hasta diez campos:
 
@@ -47,7 +47,7 @@ El botón **Respuestas habituales** completa únicamente campos vacíos al pulsa
 - Riesgo vital bajo o sin riesgo; sí está en condiciones de transportarse en avión; no tiene enfermedad contagiosa o transmisible.
 - No tiene requerimientos especiales en vuelo; sí puede entender las instrucciones de seguridad.
 
-El preset contiene 20 respuestas de selección. La ruta **Isla de Pascua → Santiago** es fija desde el inicio, no depende del check verde y no tiene controles editables. Se mantiene al importar borradores antiguos y no puede ocultarse; el PDF siempre la incorpora. Solo se muestra **Fecha del vuelo** para el tramo. Los valores fijos por sí solos no activan el aviso de borrador sin guardar. El sexo y la fecha de ingreso se proponen al cargar el paciente según el mapeo anterior. En modo manual estos dos datos se completan manualmente. Todas las respuestas quedan editables antes de emitir el PDF. La implementación está en [medifHabitualAnswers.ts](../src/features/clinical-library/domain/medifHabitualAnswers.ts).
+El preset contiene 20 respuestas de selección. La ruta **Isla de Pascua → Santiago** es fija desde el inicio, no depende del check verde y no tiene controles editables. Se mantiene al importar borradores antiguos y no puede ocultarse; el PDF siempre la incorpora. Solo se muestra **Fecha del vuelo** para el tramo. Los valores fijos por sí solos no activan el aviso de borrador sin guardar. El sexo y la fecha de ingreso se proponen al cargar el paciente según el mapeo anterior. En modo manual estos dos datos se completan manualmente. Todas las respuestas quedan editables antes de emitir el PDF. La implementación está en [medifHabitualAnswers.ts](../../src/features/clinical-library/domain/medifHabitualAnswers.ts).
 
 ## Preferencias y borradores
 
@@ -58,7 +58,7 @@ Son archivos con propósitos y contenidos diferentes:
 | Preferencias | Versión `4` y `hiddenFieldIds`, únicamente identificadores de campos ocultos.              | Se guardan en `localStorage` bajo `hhr.medif.preferences.v1`; se pueden exportar/importar como `medif-preferencias.json`.                                                          |
 | Borrador     | Versión `1` y `values`, con los datos escritos en todos los campos, incluidos los ocultos. | Permanece en memoria durante la edición. **Guardar borrador** descarga `medif-borrador.json`; no se guarda automáticamente en almacenamiento del navegador ni en la base de datos. |
 
-La configuración inicial conserva **45 variables seleccionadas para ocultar**, más la alternativa `p2_estable_si`: **46 campos ocultos y 91 visibles** (39 de texto y 52 casilleros de marca). Se ocultan también Prognosis para el viaje y Firma del médico (texto). La interfaz presenta **84 controles** al compartir nombre y edad del paciente, las tres copias del médico y las dos fechas de declaración, y excluir los dos valores fijos de la ruta. No muestra el índice de accesos a bloques ni el rótulo Datos del pasajero. Los campos ocultos siguen disponibles en Preferencias. La selección está en [medifDefaultHiddenFields.ts](../src/features/clinical-library/domain/medifDefaultHiddenFields.ts).
+La configuración inicial conserva **45 variables seleccionadas para ocultar**, más la alternativa `p2_estable_si`: **46 campos ocultos y 91 visibles** (39 de texto y 52 casilleros de marca). Se ocultan también Prognosis para el viaje y Firma del médico (texto). La interfaz presenta **84 controles** al compartir nombre y edad del paciente, las tres copias del médico y las dos fechas de declaración, y excluir los dos valores fijos de la ruta. No muestra el índice de accesos a bloques ni el rótulo Datos del pasajero. Los campos ocultos siguen disponibles en Preferencias. La selección está en [medifDefaultHiddenFields.ts](../../src/features/clinical-library/domain/medifDefaultHiddenFields.ts).
 
 En Preferencias, ocultar una alternativa oculta la pregunta completa; nombre y edad también comparten visibilidad entre ambas páginas. **Mostrar todos** restaura la visibilidad. La configuración inicial puede restablecerse desde Preferencias. Si el navegador impide guardar, el editor informa el problema y permite exportar la configuración.
 
@@ -72,20 +72,20 @@ El panel solicita confirmar la salida de un MEDIF con datos. La continuidad entr
 
 ## Plantilla y PDF
 
-La plantilla de generación es [medif-latam-rellenable.pdf](../public/docs/biblioteca/medif-latam-rellenable.pdf). Procede del archivo `FORMULARIO_MEDIF_ES copia.pdf` facilitado para esta implementación y de su versión con 137 campos AcroForm de texto, `FORMULARIO_MEDIF_ES_rellenable.pdf`. La copia incorporada conserva los bytes de esa versión rellenable; SHA-256:
+La plantilla de generación es [medif-latam-rellenable.pdf](../../public/docs/biblioteca/medif-latam-rellenable.pdf). Procede del archivo `FORMULARIO_MEDIF_ES copia.pdf` facilitado para esta implementación y de su versión con 137 campos AcroForm de texto, `FORMULARIO_MEDIF_ES_rellenable.pdf`. La copia incorporada conserva los bytes de esa versión rellenable; SHA-256:
 
 ```text
 961661b4835ffdf2f8aa5d3646cdf890dbda3a75c82263ee68f00c7d9b2ceec7
 ```
 
-El PDF en blanco ya presente en el catálogo, [medif-latam.pdf](../public/docs/biblioteca/medif-latam.pdf), es un recurso separado. Las imágenes de referencia se encuentran en `public/images/forms/medif/page-1.png` a `page-3.png`; muestran la plantilla sin los datos de la sesión.
+El PDF en blanco ya presente en el catálogo, [medif-latam.pdf](../../public/docs/biblioteca/medif-latam.pdf), es un recurso separado. Las imágenes de referencia se encuentran en `public/images/forms/medif/page-1.png` a `page-3.png`; muestran la plantilla sin los datos de la sesión.
 
-[medifPdf.ts](../src/features/clinical-library/services/medifPdf.ts) utiliza `pdf-lib` en el navegador. Antes de escribir verifica que la plantilla tenga tres páginas y los 137 nombres esperados. Parte de la plantilla y vuelve a escribir todos los casilleros, incluidos los ocultos con valor vacío. Actualiza las apariencias para reflejar los valores exportados.
+[medifPdf.ts](../../src/features/clinical-library/services/medifPdf.ts) utiliza `pdf-lib` en el navegador. Antes de escribir verifica que la plantilla tenga tres páginas y los 137 nombres esperados. Parte de la plantilla y vuelve a escribir todos los casilleros, incluidos los ocultos con valor vacío. Actualiza las apariencias para reflejar los valores exportados.
 
 - **PDF editable** conserva los campos interactivos de texto.
 - **PDF imprimible** fija los campos sobre las páginas mediante `flatten`; después puede imprimirse desde el visor de PDF.
 
-[medifDownload.ts](../src/features/clinical-library/services/medifDownload.ts) descarga el resultado localmente. Su caché en memoria contiene únicamente la plantilla pública en blanco. La primera carga de la plantilla debe estar disponible; si falla, se informa y se permite reintentar. El módulo no envía el formulario a LATAM ni a otro destinatario.
+[medifDownload.ts](../../src/features/clinical-library/services/medifDownload.ts) descarga el resultado localmente. Su caché en memoria contiene únicamente la plantilla pública en blanco. La primera carga de la plantilla debe estar disponible; si falla, se informa y se permite reintentar. El módulo no envía el formulario a LATAM ni a otro destinatario.
 
 ## Validaciones y límites
 
@@ -97,11 +97,11 @@ Estas comprobaciones cubren la estructura y el ajuste al PDF. No establecen apti
 
 ## Archivos y comprobaciones de mantenimiento
 
-- [medifSchema.json](../src/features/clinical-library/domain/medifSchema.json) y [medifSchema.ts](../src/features/clinical-library/domain/medifSchema.ts): inventario, geometría, secciones y grupos.
-- [medifFormLayout.ts](../src/features/clinical-library/domain/medifFormLayout.ts): siete bloques continuos, etiquetas de contexto y controles únicos de nombre y edad.
-- [medifDraft.ts](../src/features/clinical-library/domain/medifDraft.ts): valores, alias, selección exclusiva e importación/exportación de borradores.
-- [medifPreferences.ts](../src/features/clinical-library/domain/medifPreferences.ts): visibilidad y persistencia de identificadores.
-- [MedifEditor.tsx](../src/features/clinical-library/components/tools/medif/MedifEditor.tsx): edición, reemplazo, navegación y descargas.
+- [medifSchema.json](../../src/features/clinical-library/domain/medifSchema.json) y [medifSchema.ts](../../src/features/clinical-library/domain/medifSchema.ts): inventario, geometría, secciones y grupos.
+- [medifFormLayout.ts](../../src/features/clinical-library/domain/medifFormLayout.ts): siete bloques continuos, etiquetas de contexto y controles únicos de nombre y edad.
+- [medifDraft.ts](../../src/features/clinical-library/domain/medifDraft.ts): valores, alias, selección exclusiva e importación/exportación de borradores.
+- [medifPreferences.ts](../../src/features/clinical-library/domain/medifPreferences.ts): visibilidad y persistencia de identificadores.
+- [MedifEditor.tsx](../../src/features/clinical-library/components/tools/medif/MedifEditor.tsx): edición, reemplazo, navegación y descargas.
 
 Pruebas focales disponibles:
 

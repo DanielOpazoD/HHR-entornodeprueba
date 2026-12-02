@@ -289,7 +289,7 @@ misma fase que monta `EmptyDayPrompt`. `useCensusPromptState` lee solo el día a
 primero en el equipo (`getLocalForDate`) y, si falta, una vez en el servidor
 (`getForDate`). El cuadro copia solo desde ayer, así que la respuesta es la misma. Con
 un día existente se leen 0 días para el cuadro (antes hasta 35); con un día vacío, como
-mucho 1. Fase 0 de `docs/ADR_DAILY_RECORD_DOCUMENT_GRANULARITY.md`.
+mucho 1. Fase 0 de `docs/adr/ADR_DAILY_RECORD_DOCUMENT_GRANULARITY.md`.
 
 ## Lecturas del cuadro de copia bajo demanda — 2026-10-03
 

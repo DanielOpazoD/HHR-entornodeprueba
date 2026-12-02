@@ -1,6 +1,6 @@
 # Diccionario de variables MEDIF
 
-Versión del esquema: `1.0.0`. El inventario conserva los nombres exactos de los 137 campos AcroForm del PDF: 69 campos de texto y 68 casilleros de texto para `X`. Las coordenadas, página, tipo original y propiedades de cada campo permanecen en [medifSchema.json](../src/features/clinical-library/domain/medifSchema.json).
+Versión del esquema: `1.0.0`. El inventario conserva los nombres exactos de los 137 campos AcroForm del PDF: 69 campos de texto y 68 casilleros de texto para `X`. Las coordenadas, página, tipo original y propiedades de cada campo permanecen en [medifSchema.json](../../src/features/clinical-library/domain/medifSchema.json).
 
 ## Convenciones
 
@@ -243,7 +243,7 @@ Antecedentes psiquiátricos, estabilidad y declaración del médico tratante. Re
 3. Acompañante, cirugía y patología psiquiátrica: las preguntas originales están en singular. Este esquema usa una selección exclusiva por grupo, sin inferir exclusión clínica entre diagnósticos. Los campos «Otro» del formulario se mantienen como texto independiente.
 4. Medicación y antecedentes: cada línea/casillero del PDF conserva su variable. No dividir ni truncar automáticamente contenido importado.
 5. Hospitalización: son tres preguntas distintas (general, escalas y destino), cada una con su propio par Sí/No.
-6. Origen HHR: el adaptador [clinicalFormMedif.ts](../src/features/clinical-library/domain/forms/clinicalFormMedif.ts), sobre la proyección del censo de [clinicalFormPatient.ts](../src/features/clinical-library/domain/forms/clinicalFormPatient.ts), propone diez campos a partir de nombre, edad, diagnóstico actual, sexo registrado, médico tratante y fecha de ingreso. Por mapeo solicitado, `biologicalSex` se copia al campo Género y `admissionDate` a Enfermedad y fecha de inicio; ambos valores siguen editables y conservan su procedencia.
+6. Origen HHR: el adaptador [clinicalFormMedif.ts](../../src/features/clinical-library/domain/forms/clinicalFormMedif.ts), sobre la proyección del censo de [clinicalFormPatient.ts](../../src/features/clinical-library/domain/forms/clinicalFormPatient.ts), propone diez campos a partir de nombre, edad, diagnóstico actual, sexo registrado, médico tratante y fecha de ingreso. Por mapeo solicitado, `biologicalSex` se copia al campo Género y `admissionDate` a Enfermedad y fecha de inicio; ambos valores siguen editables y conservan su procedencia.
 7. Modo manual: el formulario puede completarse sin paciente asociado; la ruta Isla de Pascua → Santiago permanece fija. Una referencia a cama o paciente pertenece a los metadatos de la aplicación, no a un campo nuevo del PDF.
 8. No se incorporan instrucciones de envío, plazos de aerolínea o datos externos como automatismos. El usuario debe revisar el formulario vigente y la declaración impresa.
 
@@ -258,11 +258,11 @@ Antecedentes psiquiátricos, estabilidad y declaración del médico tratante. Re
 
 ## Modelo de edición y preferencias
 
-El editor utiliza [medifDraft.ts](../src/features/clinical-library/domain/medifDraft.ts) para mantener los 137 valores en memoria. El nombre y la edad se sincronizan entre ambas partes; el nombre del médico se sincroniza en sus tres casilleros. Las otras preguntas repetidas permanecen independientes. La importación de borradores rechaza campos desconocidos, valores que no sean texto, marcas diferentes de `X` o vacío y respuestas contradictorias en una pregunta o en los alias de identidad.
+El editor utiliza [medifDraft.ts](../../src/features/clinical-library/domain/medifDraft.ts) para mantener los 137 valores en memoria. El nombre y la edad se sincronizan entre ambas partes; el nombre del médico se sincroniza en sus tres casilleros. Las otras preguntas repetidas permanecen independientes. La importación de borradores rechaza campos desconocidos, valores que no sean texto, marcas diferentes de `X` o vacío y respuestas contradictorias en una pregunta o en los alias de identidad.
 
 Los borradores antiguos usan el valor de `p2_nombre_medico` como nombre del médico en las tres ubicaciones. Si ese campo está vacío, se recupera un único nombre no vacío de las declaraciones. Si estas contienen nombres distintos y falta el dato principal, se rechaza la importación para que se corrija el médico. Borrar el control único vacía las tres copias.
 
-Las preferencias de [medifPreferences.ts](../src/features/clinical-library/domain/medifPreferences.ts) contienen exclusivamente la versión `4` y `hiddenFieldIds`. El preset de [medifDefaultHiddenFields.ts](../src/features/clinical-library/domain/medifDefaultHiddenFields.ts) incluye 45 variables seleccionadas, entre ellas `p2_prognosis` y `p3_firma_medico_texto`; agrega `p2_estable_si` para completar esa pregunta. El resultado es **46 campos ocultos y 91 visibles**. La fecha médica se comparte con la declaración del pasajero. La ruta no puede editarse ni ocultarse y se aplica también a los borradores antiguos. Variables y Preferencias se abren desde el icono de configuración.
+Las preferencias de [medifPreferences.ts](../../src/features/clinical-library/domain/medifPreferences.ts) contienen exclusivamente la versión `4` y `hiddenFieldIds`. El preset de [medifDefaultHiddenFields.ts](../../src/features/clinical-library/domain/medifDefaultHiddenFields.ts) incluye 45 variables seleccionadas, entre ellas `p2_prognosis` y `p3_firma_medico_texto`; agrega `p2_estable_si` para completar esa pregunta. El resultado es **46 campos ocultos y 91 visibles**. La fecha médica se comparte con la declaración del pasajero. La ruta no puede editarse ni ocultarse y se aplica también a los borradores antiguos. Variables y Preferencias se abren desde el icono de configuración.
 
 Ocultar una alternativa oculta la pregunta completa; ocultar nombre o edad oculta ambas apariciones, y ocultar el nombre del médico oculta sus tres copias. Las preguntas de silla de ruedas del pasajero y del médico permanecen independientes y sus etiquetas explicitan el contexto. La configuración puede persistirse localmente y exportarse/importarse como JSON sin valores del paciente. Mostrar todos permite habilitar los 137 campos PDF.
 
