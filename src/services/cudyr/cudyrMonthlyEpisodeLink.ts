@@ -2,19 +2,13 @@ import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrRep
 import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { cudyrDocumentKey, cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
 
-const sourceDay = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
 const recordedDay = (row: CudyrReportRow) => {
   const at = row.evaluation?.recordedAt;
   return at && /elo[ií]sa/i.test(row.evaluation!.source) && Number.isFinite(Date.parse(at))
-    ? sourceDay.format(new Date(at))
+    ? getClinicalCalendarDateISO(new Date(at))
     : '';
 };
 

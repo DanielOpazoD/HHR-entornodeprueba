@@ -344,6 +344,24 @@ describe('syslab-proxy', () => {
       expect(response.body).toContain('link');
     });
 
+    it.each([
+      ['http://127.0.0.1/secret', '198.51.100.91'],
+      ['http://localhost:8080/internal', '198.51.100.92'],
+      ['http://169.254.169.254/latest/meta-data/', '198.51.100.93'],
+      ['https://user:pass@lab.example.com/pdf/1', '198.51.100.94'],
+    ])('rejects unsafe lab link %s before contacting the proxy', async (unsafeLink, clientIp) => {
+      const handler = await loadHandler();
+      const response = await handler({
+        httpMethod: 'GET',
+        headers: { authorization: 'Bearer token-123', 'x-forwarded-for': clientIp },
+        body: null,
+        rawQuery: `action=pdf&link=${encodeURIComponent(unsafeLink)}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('returns base64-encoded PDF response', async () => {
       const handler = await loadHandler();
       const pdfBytes = Buffer.from('%PDF-1.4 fake content');

@@ -6,11 +6,26 @@ import { recordOperationalErrorTelemetry } from '@/services/observability/operat
 import { ensureDbReady, hospitalDB as db } from './indexedDbCore';
 import { canReadAllLocalDiagnostics } from '@/shared/access/operationalAccessPolicy';
 
+export const MAX_LOCAL_ERROR_LOGS = 200;
+
+export const pruneExcessErrorLogs = async (
+  maxEntries: number = MAX_LOCAL_ERROR_LOGS
+): Promise<number> => {
+  if (typeof db.errorLogs.count !== 'function') return 0;
+  const total = await db.errorLogs.count();
+  if (total <= maxEntries) return 0;
+  const oldest = await db.errorLogs.orderBy('timestamp').toArray();
+  const toDelete = oldest.slice(0, total - maxEntries);
+  await Promise.all(toDelete.map(entry => db.errorLogs.delete(entry.id)));
+  return toDelete.length;
+};
+
 export const saveErrorLog = async (log: ErrorLog): Promise<void> => {
   const storedLog = { ...log, localOwnerKey: getSessionOwner() };
   try {
     await ensureDbReady();
     await db.errorLogs.add(storedLog);
+    await pruneExcessErrorLogs();
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_error_log', error, {
       code: 'indexeddb_save_error_log_failed',

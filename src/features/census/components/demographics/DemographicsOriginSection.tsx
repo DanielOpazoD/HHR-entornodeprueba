@@ -168,6 +168,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
             {canUseArbitraryAdmissionDate ? (
               <input
                 id="demographics-admission-date"
+                name="admissionDate"
                 type="date"
                 aria-invalid={isMissingRequired('fecha de ingreso') || undefined}
                 className={clsx(
@@ -180,6 +181,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
             ) : (
               <select
                 id="demographics-admission-date"
+                name="admissionDate"
                 aria-invalid={isMissingRequired('fecha de ingreso') || undefined}
                 className={clsx(
                   'hhr-field',
@@ -342,6 +344,8 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                 </svg>
               )}
               <input
+                id="demographics-is-rapanui"
+                name="isRapanui"
                 type="checkbox"
                 className="sr-only"
                 checked={localData.isRapanui}

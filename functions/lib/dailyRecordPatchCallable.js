@@ -7,7 +7,7 @@ const {
   assertVerifiableWriteBase,
   assertExactExpectedVersion,
 } = require('./dailyRecordWriteVersionGuards');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
 const { sanitizeLogValue } = require('./logging/redaction');
 const { collectClinicalEpisodeCoverage } = require('./dailyRecordClinicalAuthorityPolicy');
@@ -97,7 +97,7 @@ const createPatchHandler =
       specialtyIntent,
     } = parsePatchPayload(data);
     const db = firestore;
-    const hospitalRef = db.collection('hospitals').doc(HOSPITAL_ID);
+    const hospitalRef = getHospitalRef(db);
     const docRef = hospitalRef.collection('dailyRecords').doc(date);
     const policyRef = hospitalRef.collection('settings').doc('rayenImportPolicy');
     const specialtyPolicyRef = hospitalRef.collection('specialtyPolicies').doc('active');

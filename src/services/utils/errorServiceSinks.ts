@@ -1,9 +1,13 @@
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
-import { saveErrorLog } from '@/services/storage/indexeddb/indexedDbErrorLogService';
+import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import type { ErrorLog } from '@/services/logging/errorLogTypes';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const errorServiceSinksLogger = createScopedLogger('ErrorServiceSinks');
+
+export const loadIndexedDbErrorLogService = createCachedRuntimeLoader(
+  () => import('@/services/storage/indexeddb/indexedDbErrorLogService')
+);
 
 export type ErrorServiceSink = (errorLog: ErrorLog) => Promise<void> | void;
 
@@ -19,6 +23,8 @@ export const createDevConsoleErrorSink =
   };
 
 export const indexedDbErrorSink: ErrorServiceSink = async errorLog => {
+  // Defer IndexedDB/Dexie chunk until an error is persisted or the offline save path warms it.
+  const { saveErrorLog } = await loadIndexedDbErrorLogService();
   await saveErrorLog(errorLog);
 };
 

@@ -118,7 +118,6 @@ export const createMMRADSearchHandler = (
           timeoutMs: 20_000,
           maxAttempts: 2,
           isFailureResult: result => result.statusCode >= 500 && result.statusCode < 600,
-          hospitalId: process.env.ACTIVE_HOSPITAL_ID || 'hanga_roa',
           context: { action: 'pdf' },
           fn: async () => {
             try {
@@ -156,7 +155,6 @@ export const createMMRADSearchHandler = (
           timeoutMs: 20_000,
           maxAttempts: 2,
           isFailureResult: result => result.statusCode >= 500 && result.statusCode < 600,
-          hospitalId: process.env.ACTIVE_HOSPITAL_ID || 'hanga_roa',
           context: { action: 'portalReceipt' },
           fn: async () => {
             try {
@@ -199,7 +197,6 @@ export const createMMRADSearchHandler = (
         operation: 'search_exams',
         timeoutMs: 20_000,
         maxAttempts: 2,
-        hospitalId: process.env.ACTIVE_HOSPITAL_ID || 'hanga_roa',
         context: {
           action: checkDigitOnly ? 'check-digit' : 'search',
           hasFromFilter: Boolean(queryParams.get('from')),

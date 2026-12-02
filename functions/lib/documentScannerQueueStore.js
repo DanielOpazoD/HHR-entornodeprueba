@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { HOSPITAL_ID, getHospitalRef } = require('./runtime/runtimeConfig');
 const {
   requireMatchingSubmissionPayload,
   resolveCleanupNotBefore,
@@ -11,7 +11,6 @@ const MAX_SUBMISSIONS_PER_HOUR = 30;
 const UPLOAD_LEASE_MS = 5 * 60 * 1000;
 const COMPLETION_TOMBSTONE_MS = 30 * 24 * 60 * 60 * 1000;
 
-const getHospitalRef = firestore => firestore.collection('hospitals').doc(HOSPITAL_ID);
 const getQueueRef = firestore => getHospitalRef(firestore).collection('scannedDocumentQueue');
 const getQuotaRef = firestore => getQueueRef(firestore).doc('__quota__');
 

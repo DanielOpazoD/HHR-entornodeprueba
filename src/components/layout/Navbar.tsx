@@ -128,6 +128,9 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
           visibleModules={visibleModules}
         />
         <input
+          id="navbar-import-json-input"
+          name="importJsonFile"
+          aria-label="Importar respaldo JSON o CSV"
           type="file"
           ref={fileInputRef}
           className="hidden"

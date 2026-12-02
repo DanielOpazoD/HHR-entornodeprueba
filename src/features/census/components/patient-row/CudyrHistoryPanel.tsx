@@ -8,6 +8,16 @@ import { resolveCudyrOwningCensusDay } from '@/domain/evaluationScales/importedC
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 import { CLINICAL_TIME_ZONE, getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 
+const cudyrDateTimeFormatter = new Intl.DateTimeFormat('es-CL', {
+  timeZone: CLINICAL_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export const formatCudyrDateTime = (value: string | undefined, day: string): string => {
   if (!value || !/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value)) {
     const clock = value?.match(/[T ](\d{2}:\d{2})/)?.[1];
@@ -16,15 +26,7 @@ export const formatCudyrDateTime = (value: string | undefined, day: string): str
   const epoch = Date.parse(value);
   return Number.isNaN(epoch)
     ? formatClinicalDayMonthYear(day)
-    : new Intl.DateTimeFormat('es-CL', {
-        timeZone: CLINICAL_TIME_ZONE,
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).format(new Date(epoch));
+    : cudyrDateTimeFormatter.format(new Date(epoch));
 };
 
 const owningNightNote = (recordedAt: string | undefined): string | null => {

@@ -3,16 +3,10 @@ import { createVerify } from 'node:crypto';
 import { doc, getDoc } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 
-import authEmailUtilsModule from '../../../functions/lib/auth/authEmailUtils.js';
-
 const FIREBASE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 const TOKEN_CLOCK_SKEW_SECONDS = 300;
 const OUTBOUND_AUTH_TIMEOUT_MS = 10_000;
-
-type AuthEmailUtilsModule = {
-  normalizeEmail?: (value: string) => string;
-};
 
 type JwtHeader = {
   alg?: string;
@@ -56,17 +50,8 @@ type CallableEnvelope = {
   } | null;
 };
 
-const { normalizeEmail: normalizeImportedEmail } = authEmailUtilsModule as AuthEmailUtilsModule;
-
-const normalizeEmail = (value: string): string => {
-  if (typeof normalizeImportedEmail === 'function') {
-    return normalizeImportedEmail(value);
-  }
-
-  return String(value || '')
-    .trim()
-    .toLowerCase();
-};
+const normalizeEmail = (value: string): string =>
+  typeof value === 'string' ? value.trim().toLowerCase() : '';
 
 const decodeBase64Url = (value: string): Buffer => {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');

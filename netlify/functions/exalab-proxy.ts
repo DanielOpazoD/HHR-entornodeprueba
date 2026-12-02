@@ -13,6 +13,7 @@ import {
   isOriginAllowed,
   isRateLimited,
   parseJsonBody,
+  resolveActiveHospitalId,
   type NetlifyEventLike,
 } from './lib/http';
 
@@ -91,13 +92,7 @@ export const createExalabProxyHandler =
         if (!actor.token?.sub || !actor.token.aud)
           return json(401, { success: false, error: 'Inicia sesión en HHR.' });
         owner = createHash('sha256')
-          .update(
-            JSON.stringify([
-              actor.token.aud,
-              actor.token.sub,
-              process.env.ACTIVE_HOSPITAL_ID || 'hanga_roa',
-            ])
-          )
+          .update(JSON.stringify([actor.token.aud, actor.token.sub, resolveActiveHospitalId()]))
           .digest('hex');
       } catch {
         return json(403, { success: false, error: 'No autorizado para consultar laboratorio.' });

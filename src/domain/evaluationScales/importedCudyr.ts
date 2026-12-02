@@ -9,24 +9,10 @@
  */
 
 import type { ImportedCudyr } from '@/types/domain/evaluationScores';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
-
-const rapaNuiDayFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-const rapaNuiDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
+import {
+  calendarStampInClinicalTimeZone,
+  getClinicalCalendarDateISO,
+} from '@/utils/clinicalTimeZone';
 
 export const previousCensusIsoDay = (isoDay: string): string => {
   const [year = NaN, month = NaN, day = NaN] = isoDay.split('-').map(Number);
@@ -38,17 +24,8 @@ export const previousCensusIsoDay = (isoDay: string): string => {
 export const resolveCudyrOwningCensusDay = (recordedAt: string): string | null => {
   const epoch = Date.parse(recordedAt);
   if (Number.isNaN(epoch)) return null;
-  const instant = new Date(epoch);
-  const parts = Object.fromEntries(
-    rapaNuiDateTimeFormatter
-      .formatToParts(instant)
-      .filter(part => part.type !== 'literal')
-      .map(part => [part.type, part.value])
-  );
-  const recordedDate = rapaNuiDayFormatter.format(instant);
-  const secondsAfterMidnight =
-    Number(parts.hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second);
-  return secondsAfterMidnight < 12 * 3600 ? previousCensusIsoDay(recordedDate) : recordedDate;
+  const { iso, hhmm } = calendarStampInClinicalTimeZone(new Date(epoch));
+  return hhmm < '12:00' ? previousCensusIsoDay(iso) : iso;
 };
 
 /**
@@ -164,7 +141,7 @@ export const buildImportedCudyr = (
         ...entry,
         category: category.toUpperCase(),
         epoch,
-        recordedDate: rapaNuiDayFormatter.format(new Date(epoch)),
+        recordedDate: getClinicalCalendarDateISO(new Date(epoch)),
         owningCensusDate,
       };
     })

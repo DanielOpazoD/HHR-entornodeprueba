@@ -19,6 +19,7 @@ import {
   DailyRecordMetaContext,
   DailyRecordMovementsContext,
   DailyRecordOverridesContext,
+  DailyRecordRecordContext,
   DailyRecordStaffContext,
   DailyRecordStabilityContext,
   DailyRecordSyncContext,
@@ -50,6 +51,7 @@ export const DailyRecordProvider: React.FC<{
     syncValue,
     bedsValue,
     metaValue,
+    recordValue,
     movementsValue,
     stabilityValue,
     staffValue,
@@ -68,6 +70,7 @@ export const DailyRecordProvider: React.FC<{
       movementsValue={movementsValue}
       bedsValue={bedsValue}
       metaValue={metaValue}
+      recordValue={recordValue}
       dataValue={dataValue}
       overridesValue={overridesValue}
     >
@@ -77,6 +80,14 @@ export const DailyRecordProvider: React.FC<{
 };
 
 // 2. Optimized Hooks
+
+/**
+ * Access only the current DailyRecord without subscribing to syncStatus,
+ * lastSyncTime, bootstrapPhase, inventory, or stabilityRules ticks.
+ */
+export const useDailyRecordRecord = () => {
+  return useRequiredContextValue(DailyRecordRecordContext, 'useDailyRecordRecord');
+};
 
 /**
  * Access only the full reactive data.

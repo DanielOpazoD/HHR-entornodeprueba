@@ -1,5 +1,5 @@
 const { HttpsError } = require('firebase-functions/v2/https');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const {
   addCalendarDays,
   hospitalCalendarDay,
@@ -8,7 +8,6 @@ const {
 } = require('./hospitalCalendarDay');
 const { redactError } = require('./logging/redaction');
 
-const getHospitalRef = firestore => firestore.collection('hospitals').doc(HOSPITAL_ID);
 const getPrescriptionsRef = firestore => getHospitalRef(firestore).collection('prescriptions');
 const getAccessConfigRef = firestore =>
   getHospitalRef(firestore).collection('config').doc('prescriptionsAccess');

@@ -15,6 +15,13 @@ export interface NetlifyEventLike {
 const DEFAULT_ALLOWED_HEADERS = 'Content-Type, Authorization, Accept, X-User-Role';
 const DEFAULT_ALLOWED_METHODS = 'GET,POST,OPTIONS';
 
+export const DEFAULT_HOSPITAL_ID = 'hanga_roa';
+export const NO_STORE_HEADERS: Readonly<Record<string, string>> = { 'Cache-Control': 'no-store' };
+
+export const resolveActiveHospitalId = (
+  env: Record<string, string | undefined> = process.env
+): string => env.ACTIVE_HOSPITAL_ID || DEFAULT_HOSPITAL_ID;
+
 const normalizeUrlOrigin = (value: string | undefined): string | null => {
   if (!value) return null;
 

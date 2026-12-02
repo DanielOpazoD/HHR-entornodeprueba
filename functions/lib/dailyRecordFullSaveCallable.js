@@ -8,7 +8,7 @@ const {
 } = require('./dailyRecordWriteVersionGuards');
 const { applyTrustedClinicalCarryover } = require('./clinicalCarryoverSeed');
 const { movementRestoreRecord } = require('./movementRestoreSources');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { addCalendarDays, calendarDayAtUtcNoon } = require('./hospitalCalendarDay');
 const {
   readPriorDayForCarryover,
@@ -102,7 +102,7 @@ const createFullSaveHandler =
     }
 
     const db = firestore;
-    const hospitalRef = db.collection('hospitals').doc(HOSPITAL_ID);
+    const hospitalRef = getHospitalRef(db);
     const docRef = hospitalRef.collection('dailyRecords').doc(date);
     const policyRef = hospitalRef.collection('settings').doc('rayenImportPolicy');
     const specialtyPolicyRef = hospitalRef.collection('specialtyPolicies').doc('active');

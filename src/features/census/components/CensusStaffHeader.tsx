@@ -11,7 +11,7 @@ import { CensusSummarySwitcher } from './CensusSummarySwitcher';
 import { MoaCompanionSlot } from '@/features/census/components/moa/MoaCompanionSlot';
 import {
   useDailyRecordBeds,
-  useDailyRecordData,
+  useDailyRecordRecord,
   useDailyRecordStaff,
   useDailyRecordMovements,
 } from '@/context/DailyRecordContext';
@@ -47,7 +47,7 @@ const CensusMedicalHandoffPortal = ({
   renderAction,
   ...context
 }: CensusMedicalHandoffPortalProps) => {
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const target = useCensusToolbarMenuTarget();
   return target && record ? createPortal(renderAction({ ...context, record }), target) : null;
 };
