@@ -5,7 +5,7 @@ const {
   prepareSpecialtyPolicyApplication,
   normalizePublishedSpecialtyRules,
 } = require('./specialtyPolicyApplication');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { isAdminRole } = require('./auth/rolePredicates');
 const { assertAuthorizedDailyRecordWriter } = require('./dailyRecordWriteAuthorityFunctions');
 const { SPECIALTIES, getPatient } = require('./specialtyDecisionContract');
@@ -80,7 +80,7 @@ const createSpecialtyPolicyFunctions = ({
       ) {
         fail('invalid-argument', 'Explicit current-episode memory confirmation is required.');
       }
-      const hospital = firestore.collection('hospitals').doc(HOSPITAL_ID);
+      const hospital = getHospitalRef(firestore);
       const policyRef = hospital.collection('specialtyPolicies').doc('active');
       const authorityPolicyRef = hospital.collection('settings').doc('rayenImportPolicy');
       const recordRef = hospital.collection('dailyRecords').doc(data.date);
@@ -162,7 +162,7 @@ const createSpecialtyPolicyFunctions = ({
       ) {
         fail('invalid-argument', 'Rules and memory must be complete replacement lists.');
       }
-      const hospital = firestore.collection('hospitals').doc(HOSPITAL_ID);
+      const hospital = getHospitalRef(firestore);
       const policyRef = hospital.collection('specialtyPolicies').doc('active');
       const authorityPolicyRef = hospital.collection('settings').doc('rayenImportPolicy');
       return firestore.runTransaction(async transaction => {

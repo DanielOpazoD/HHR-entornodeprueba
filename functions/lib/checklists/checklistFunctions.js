@@ -1,6 +1,6 @@
 const { createHash } = require('node:crypto');
 const functions = require('firebase-functions/v1');
-const { HOSPITAL_ID } = require('../runtime/runtimeConfig');
+const { getHospitalRef } = require('../runtime/runtimeConfig');
 const { isAdminRole, isClinicalStaffRole } = require('../auth/rolePredicates');
 const { addCalendarDays, hospitalDateTimeParts } = require('../hospitalCalendarDay');
 const { resolveClinicalDayForDateTime } = require('../generated/cudyrSourceParser.cjs');
@@ -16,7 +16,7 @@ const {
 } = require('./model');
 
 function createChecklistHandler({ firestore, resolveRoleForEmail, now = () => new Date() }) {
-  const hospital = firestore.collection('hospitals').doc(HOSPITAL_ID);
+  const hospital = getHospitalRef(firestore);
   const catalog = hospital.collection('checklistTemplates');
   const records = hospital.collection('checklistApplications');
   const builtins = new Map(templates.map(template => [template.id, template]));

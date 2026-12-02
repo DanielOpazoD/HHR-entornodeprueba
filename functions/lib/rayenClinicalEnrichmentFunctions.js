@@ -5,7 +5,7 @@ const clinicalFunctions = functions
   .region('us-central1', 'southamerica-east1')
   .runWith({ memory: '1GB' });
 const { performance } = require('node:perf_hooks');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { isAdminOrHospitalNurseRole } = require('./auth/rolePredicates');
 const { sanitizeLogValue } = require('./logging/redaction');
 const { evaluateDailyRecordClinicalAuthority } = require('./dailyRecordClinicalAuthorityPolicy');
@@ -97,7 +97,7 @@ const createRayenClinicalEnrichmentFunctions = ({
         checkpoints: payload.checkpoints,
       });
       const legacyBatchDigest = buildLegacyClinicalEnrichmentDigest(payload);
-      const hospitalRef = firestore.collection('hospitals').doc(HOSPITAL_ID);
+      const hospitalRef = getHospitalRef(firestore);
       const policyRef = hospitalRef.collection('settings').doc('rayenImportPolicy');
       const specialtyPolicyRef = hospitalRef.collection('specialtyPolicies').doc('active');
       const docRef = hospitalRef.collection('dailyRecords').doc(payload.date);

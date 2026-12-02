@@ -54,6 +54,8 @@ const HOSPITAL_CAPACITY = toPositiveInteger(
   DEFAULT_HOSPITAL_CAPACITY
 );
 
+const getHospitalRef = firestore => firestore.collection('hospitals').doc(HOSPITAL_ID);
+
 module.exports = {
   DEFAULT_FIREBASE_PROJECT_ID,
   DEFAULT_HOSPITAL_CAPACITY,
@@ -61,5 +63,6 @@ module.exports = {
   HOSPITAL_CAPACITY,
   HOSPITAL_ID,
   ensureFirebaseProjectRuntimeEnv,
+  getHospitalRef,
   resolveFirebaseProjectId,
 };
