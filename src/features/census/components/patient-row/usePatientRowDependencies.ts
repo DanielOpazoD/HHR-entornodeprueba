@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useConfirmDialog } from '@/context/UIContext';
 
@@ -25,14 +26,26 @@ export const usePatientRowDependencies = (): PatientRowDependencies => {
   } = useDailyRecordBedActions();
   const { confirm, alert } = useConfirmDialog();
 
-  return {
-    updatePatient,
-    updatePatientMultiple,
-    clearPatient,
-    updateClinicalCrib,
-    updateClinicalCribMultiple,
-    toggleBedType,
-    confirm,
-    alert,
-  };
+  return useMemo(
+    () => ({
+      updatePatient,
+      updatePatientMultiple,
+      clearPatient,
+      updateClinicalCrib,
+      updateClinicalCribMultiple,
+      toggleBedType,
+      confirm,
+      alert,
+    }),
+    [
+      alert,
+      clearPatient,
+      confirm,
+      toggleBedType,
+      updateClinicalCrib,
+      updateClinicalCribMultiple,
+      updatePatient,
+      updatePatientMultiple,
+    ]
+  );
 };

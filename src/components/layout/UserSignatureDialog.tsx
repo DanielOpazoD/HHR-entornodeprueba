@@ -57,6 +57,8 @@ export default function UserSignatureDialog({ uid, onClose, service }: UserSigna
         </div>
 
         <input
+          id="user-signature-upload-input"
+          name="userSignatureFile"
           ref={inputRef}
           type="file"
           accept="image/png,image/jpeg,image/webp"

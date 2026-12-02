@@ -30,6 +30,7 @@ export const DemographicsAdmissionOriginField: React.FC<DemographicsAdmissionOri
       <div className="relative">
         <select
           id="demographics-admission-origin"
+          name="admissionOrigin"
           aria-label="Origen del ingreso"
           aria-invalid={isOriginMissing || undefined}
           className={clsx(
