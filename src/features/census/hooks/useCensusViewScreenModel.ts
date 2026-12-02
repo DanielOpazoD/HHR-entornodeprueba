@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useDailyRecordBootstrapPhase } from '@/context/DailyRecordContext';
 import { getTodayISO } from '@/utils/dateCoreUtils';
-import { useCensusMigrationBootstrap } from './useCensusMigrationBootstrap';
 import { useCensusViewRouteModel } from './useCensusViewRouteModel';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { resolveCensusEmptyStateDiagnostic } from '@/features/census/controllers/censusEmptyStateDiagnostic';
@@ -55,8 +54,6 @@ export const useCensusViewScreenModel = ({
     bootstrapPhase: effectiveBootstrapPhase,
     hasPostDeployRefreshMarker,
   });
-
-  useCensusMigrationBootstrap();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage marker is a browser-side deploy signal, not derivable during SSR-safe render

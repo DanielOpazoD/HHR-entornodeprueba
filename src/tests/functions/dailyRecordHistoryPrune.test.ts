@@ -212,4 +212,26 @@ describe('bounded history-only pruning', () => {
     ).rejects.toThrow('synthetic failure');
     expect(days.get('2026-01-01')?.size).toBe(3);
   });
+
+  it('bounds nightly runs to a rolling lookback window and prunes newest eligible days first', async () => {
+    const days = new Map([
+      ['2024-01-01', copies(4)],
+      ['2026-09-01', copies(4)],
+      ['2026-10-01', copies(4)],
+      ['2026-10-02', copies(4)],
+    ]);
+    const db = store(days);
+    const result = await runDailyRecordHistoryPrune({
+      firestore: db.firestore,
+      now,
+      apply: true,
+      lookbackDays: 60,
+    });
+    expect(db.readDays).toEqual(['2026-10-01', '2026-09-01']);
+    expect(result.snapshotsDeleted).toBe(4);
+    expect(days.get('2024-01-01')?.size).toBe(4);
+    expect(days.get('2026-09-01')?.size).toBe(2);
+    expect(days.get('2026-10-01')?.size).toBe(2);
+    expect(days.get('2026-10-02')?.size).toBe(4);
+  });
 });

@@ -43,12 +43,16 @@ const parseMinsalRangeRequest = data => {
   return { hospitalId, startDate, endDate };
 };
 
+const MINSAL_DAILY_RECORD_FIELDS = ['date', 'beds', 'discharges', 'transfers', 'cma'];
+
 const loadMinsalRecords = async (firestore, hospitalId, startDate, endDate) => {
   const recordsRef = firestore.collection('hospitals').doc(hospitalId).collection('dailyRecords');
-  const snapshot = await recordsRef
-    .where('date', '>=', startDate)
-    .where('date', '<=', endDate)
-    .get();
+  const rangeQuery = recordsRef.where('date', '>=', startDate).where('date', '<=', endDate);
+  const projectedQuery =
+    typeof rangeQuery.select === 'function'
+      ? rangeQuery.select(...MINSAL_DAILY_RECORD_FIELDS)
+      : rangeQuery;
+  const snapshot = await projectedQuery.get();
 
   const filteredRecords = [];
   snapshot.forEach(doc => {
@@ -58,6 +62,7 @@ const loadMinsalRecords = async (firestore, hospitalId, startDate, endDate) => {
 };
 
 module.exports = {
+  MINSAL_DAILY_RECORD_FIELDS,
   assertAuthenticatedClinicalRequest,
   getErrorMessage,
   loadMinsalRecords,

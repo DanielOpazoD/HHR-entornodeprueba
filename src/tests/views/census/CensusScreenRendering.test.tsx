@@ -15,9 +15,6 @@ vi.mock('@/features/census/hooks/useCensusViewRouteModel', () => ({
     registerContentProps: {},
   }),
 }));
-vi.mock('@/features/census/hooks/useCensusMigrationBootstrap', () => ({
-  useCensusMigrationBootstrap: () => undefined,
-}));
 vi.mock('@/services/config/postDeployRecentRecordRefresh', () => ({
   readPostDeployRecentRecordRefreshMarker: () => null,
 }));

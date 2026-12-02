@@ -65,4 +65,29 @@ describe('functions minsalRequestPolicy', () => {
       loadMinsalRecords(firestore, 'hanga_roa', '2026-03-01', '2026-03-02')
     ).resolves.toEqual([{ date: '2026-03-01' }]);
   });
+
+  it('projects only the five top-level dailyRecord fields required by MINSAL when select() is supported', async () => {
+    const get = vi.fn().mockResolvedValue({
+      forEach: (callback: (doc: { data: () => { date: string } }) => void) => {
+        callback({ data: () => ({ date: '2026-03-01' }) });
+      },
+    });
+    const select = vi.fn(() => ({ get }));
+    const whereEnd = vi.fn(() => ({ select, get }));
+    const whereStart = vi.fn(() => ({ where: whereEnd }));
+    const firestore = {
+      collection: () => ({
+        doc: () => ({
+          collection: () => ({
+            where: whereStart,
+          }),
+        }),
+      }),
+    };
+
+    await expect(
+      loadMinsalRecords(firestore, 'hanga_roa', '2026-03-01', '2026-03-02')
+    ).resolves.toEqual([{ date: '2026-03-01' }]);
+    expect(select).toHaveBeenCalledWith('date', 'beds', 'discharges', 'transfers', 'cma');
+  });
 });

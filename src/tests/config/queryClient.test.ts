@@ -9,5 +9,6 @@ describe('global query defaults', () => {
     expect(queries?.refetchOnReconnect).toBe(true);
     expect(queries?.refetchOnMount).toBe(true);
     expect(queries?.staleTime).toBe(5 * 60 * 1000);
+    expect(queryClient.getDefaultOptions().mutations?.retry).toBe(false);
   });
 });

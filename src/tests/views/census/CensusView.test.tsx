@@ -12,7 +12,6 @@ const render = (element: React.ReactElement) => {
 };
 import { CensusView } from '@/features/census/components/CensusView';
 import { useCensusViewModel } from '@/features/census/hooks/useCensusViewModel';
-import { useCensusMigrationBootstrap } from '@/features/census/hooks/useCensusMigrationBootstrap';
 import { BedType } from '@/types/domain/beds';
 import type { BedDefinition } from '@/types/domain/beds';
 
@@ -35,10 +34,6 @@ vi.mock('@/context/DailyRecordContext', () => ({
 
 vi.mock('@/features/census/hooks/useCensusViewModel', () => ({
   useCensusViewModel: vi.fn(),
-}));
-
-vi.mock('@/features/census/hooks/useCensusMigrationBootstrap', () => ({
-  useCensusMigrationBootstrap: vi.fn(),
 }));
 
 vi.mock('@/components/ui/ViewLoader', () => ({
@@ -145,7 +140,6 @@ describe('CensusView', () => {
       });
       expect(screen.getByTestId('empty-day-prompt')).toBeInTheDocument();
       expect(screen.queryByTestId('view-loader')).not.toBeInTheDocument();
-      expect(vi.mocked(useCensusMigrationBootstrap)).toHaveBeenCalledWith();
     }
   );
 
