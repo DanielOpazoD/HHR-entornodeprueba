@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const roots: string[] = [];
-const runners = ['run-critical-smoke-pack.mjs', 'run-unit-critical.mjs'];
+const packs = ['critical-smoke', 'unit-critical'];
 
 afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
@@ -42,15 +42,15 @@ const fixture = (child = 'process.exit(0)') => {
   return { root, files };
 };
 
-const run = (name: string, root: string, workers = '2') =>
-  spawnSync(process.execPath, [path.resolve('scripts', name)], {
+const run = (pack: string, root: string, workers = '2') =>
+  spawnSync(process.execPath, [path.resolve('scripts', 'vitestPackRunner.mjs'), `--pack=${pack}`], {
     cwd: root,
     env: { ...process.env, PATH: path.join(root, 'bin'), VITEST_MAX_WORKERS: workers },
     encoding: 'utf8',
     timeout: 10000,
   });
 
-describe.each(runners)('%s', runner => {
+describe.each(packs)('vitestPackRunner --pack=%s', runner => {
   it('runs every selected file once in one isolated, bounded invocation', () => {
     const { root, files } = fixture();
     const result = run(runner, root);

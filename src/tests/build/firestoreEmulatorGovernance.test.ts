@@ -25,10 +25,10 @@ const createGovernanceRoot = () => {
       test: 'npm run test:ci:unit && npm run test:rules:ci && npm run test:storage-rules:ci && npm run test:emulator:sync:ci',
       'test:rules':
         'RUN_FIRESTORE_RULES_TESTS=1 vitest run -c vitest.rules.config.ts src/tests/security/firestore-rules.test.ts',
-      'test:rules:ci': 'bash scripts/run-firestore-rules-ci.sh',
+      'test:rules:ci': 'bash scripts/run-emulator-ci.sh firestore-rules',
       'test:storage-rules':
         'RUN_STORAGE_RULES_TESTS=1 vitest run -c vitest.rules.config.ts src/tests/security/storage-rules.test.ts',
-      'test:storage-rules:ci': 'bash scripts/run-storage-rules-ci.sh',
+      'test:storage-rules:ci': 'bash scripts/run-emulator-ci.sh storage-rules',
       'test:emulator:sync':
         'RUN_FIRESTORE_EMULATOR_TESTS=1 vitest run -c vitest.emulator.config.ts',
       'test:emulator:ui':
@@ -48,18 +48,14 @@ const createGovernanceRoot = () => {
   });
   writeText(
     root,
-    'scripts/run-firestore-rules-ci.sh',
+    'scripts/run-emulator-ci.sh',
     [
       '#!/usr/bin/env bash',
       'source "$(dirname "$0")/lib/firebase-emulator-ci.sh"',
       'ensure_java_available',
       'run_firestore_emulator_exec "npm run test:rules"',
+      'run_storage_emulator_exec "npm run test:storage-rules -- --reporter=default --reporter=json --outputFile=reports/execution/storage.raw.json"',
     ].join('\n')
-  );
-  writeText(
-    root,
-    'scripts/run-storage-rules-ci.sh',
-    'ensure_java_available\nrun_storage_emulator_exec "npm run test:storage-rules -- --reporter=default --reporter=json --outputFile=reports/execution/storage.raw.json"'
   );
   writeText(
     root,

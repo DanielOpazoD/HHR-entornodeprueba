@@ -63,7 +63,7 @@ Comandos mínimos:
 
 - `npm run build:rules-assets`
 - `npm run check:security`
-- `bash scripts/run-firestore-rules-ci.sh`
+- `npm run test:rules:ci`
 
 ### Deploy Netlify, bundling o Functions
 

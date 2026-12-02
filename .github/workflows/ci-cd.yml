@@ -289,7 +289,7 @@ jobs:
           -- npm run test:coverage:critical -- --merge-shards
 
       - name: Generate and enforce critical coverage artifact
-        run: node scripts/report-critical-coverage.mjs && node scripts/check-critical-coverage.mjs
+        run: node scripts/report-critical-coverage.mjs --check
 
       - name: Upload critical coverage artifact
         if: always()

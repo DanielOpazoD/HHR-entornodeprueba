@@ -20,29 +20,26 @@ Playwright cubre auth, startup, módulos críticos y regresiones de UX prioritar
 
 Superficie pública mínima recomendada para trabajo diario: [docs/DEVELOPER_COMMANDS.md](../DEVELOPER_COMMANDS.md)
 
-| Comando                                      | Descripción                                                                                                               |
-| :------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| `npm run test:ci:unit`                       | Suite unitaria/integración de CI sin reglas ni emulador                                                                   |
-| `npm run test:coverage:critical`             | Cobertura crítica instrumentada por zona                                                                                  |
-| `npm run test:smoke:critical-runtime`        | Smoke pack curado para `cold boot`, `login`, `offline -> online`, `sync conflict`, `export` y `clinical-documents`        |
-| `npm run test:release-confidence`            | Pack compacto blocking de release confidence: smoke runtime, rules, emulador, coverage, performance y E2E críticos        |
-| `npm run test:release-confidence:full`       | Pack extendido de release confidence: agrega `unit_critical` para corridas de validación más profundas                    |
-| `npm run test:e2e:critical`                  | E2E críticos sobre emulador                                                                                               |
-| `npm run test:e2e:flow-performance`          | Budgets de performance por flujo (`login`, `auth`, `censo visible`, `censo record-ready`, `clinical-documents`, `backup`) |
-| `npm run test:storage-rules:ci`              | Permisos de adjuntos clínicos contra emuladores Firestore y Storage; bloquea PR y release confidence                      |
-| `npm run test:rules`                         | Reglas Firestore                                                                                                          |
-| `npm run test:emulator:sync`                 | Suite de emulador sync                                                                                                    |
-| `npm run test:emulator:ui`                   | Suite de emulador UI                                                                                                      |
-| `npm run check:unit-shard-balance`           | Verifica que los 4 unit-risk shards cubran la suite completa sin duplicados y con spread dentro de tolerancia             |
-| `npm run profile:unit-shard-runtime`         | Ejecuta la suite unitaria con reporter JSON y regenera el perfil real por archivo/shard                                   |
-| `npm run report:unit-shard-runtime-profile`  | Regenera `reports/unit-shard-runtime-profile.*` desde el último perfil real o estimaciones deterministas                  |
-| `npm run report:ci-runtime-observed-profile` | Regenera `reports/ci-runtime-observed-profile.*` con runtime observado de GitHub Actions o fixture local opcional         |
-| `npm run check:ci-runtime-telemetry`         | Valida el contrato estructural del runtime observado; los desbalances aislados son advisory-first                         |
-| `npm run check:test-runtime-governance`      | Verifica el contrato PR vs nightly, shards, budgets y watchlist de fixtures duplicadas                                    |
-| `npm run report:test-runtime-governance`     | Genera `reports/test-runtime-governance.*` con señales de runtime lento y duplicación de fixtures                         |
-| `npm run check:changed`                      | Controles formales sobre lo cambiado antes de subir (`pre-push`)                                                          |
-| `npm run test:changed`                       | Pruebas unitarias que alcanzan lo cambiado                                                                                |
-| `npm run test:release-confidence`            | Pack blocking compacto con reglas, emulador sync, cobertura crítica y E2E críticos                                        |
+| Comando                                     | Descripción                                                                                                               |
+| :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------ |
+| `npm run test:ci:unit`                      | Suite unitaria/integración de CI sin reglas ni emulador                                                                   |
+| `npm run test:coverage:critical`            | Cobertura crítica instrumentada por zona                                                                                  |
+| `npm run test:smoke:critical-runtime`       | Smoke pack curado para `cold boot`, `login`, `offline -> online`, `sync conflict`, `export` y `clinical-documents`        |
+| `npm run test:release-confidence`           | Pack compacto blocking de release confidence: smoke runtime, rules, emulador, coverage, performance y E2E críticos        |
+| `npm run test:release-confidence:full`      | Pack extendido de release confidence: agrega `unit_critical` para corridas de validación más profundas                    |
+| `npm run test:e2e:critical`                 | E2E críticos sobre emulador                                                                                               |
+| `npm run test:e2e:flow-performance`         | Budgets de performance por flujo (`login`, `auth`, `censo visible`, `censo record-ready`, `clinical-documents`, `backup`) |
+| `npm run test:storage-rules:ci`             | Permisos de adjuntos clínicos contra emuladores Firestore y Storage; bloquea PR y release confidence                      |
+| `npm run test:rules`                        | Reglas Firestore                                                                                                          |
+| `npm run test:emulator:sync`                | Suite de emulador sync                                                                                                    |
+| `npm run test:emulator:ui`                  | Suite de emulador UI                                                                                                      |
+| `npm run profile:unit-shard-runtime`        | Ejecuta la suite unitaria con reporter JSON y regenera el perfil real por archivo/shard                                   |
+| `npm run report:unit-shard-runtime-profile` | Regenera `reports/unit-shard-runtime-profile.*` desde el último perfil real o estimaciones deterministas                  |
+| `npm run check:test-runtime-governance`     | Verifica el contrato PR vs nightly, balance de los 4 shards, budgets y watchlist de fixtures duplicadas                   |
+| `npm run report:test-runtime-governance`    | Genera `reports/test-runtime-governance.*` con señales de runtime lento y duplicación de fixtures                         |
+| `npm run check:changed`                     | Controles formales sobre lo cambiado antes de subir (`pre-push`)                                                          |
+| `npm run test:changed`                      | Pruebas unitarias que alcanzan lo cambiado                                                                                |
+| `npm run test:release-confidence`           | Pack blocking compacto con reglas, emulador sync, cobertura crítica y E2E críticos                                        |
 
 `npm run test:clinical-replay` recorre el puente correlacionado, la reconciliación,
 el enriquecimiento y la auditoría persistida con datos sintéticos. Incluye CUDYR
@@ -150,7 +147,7 @@ locales/CI y expone señales de duplicación de fixtures. Su objetivo es bajar r
 sin sacar cobertura clínica crítica del PR.
 
 El balance estimado/local de los 4 unit-risk shards vive en `scripts/config/unit-shard-balance.json` y se
-valida con `npm run check:unit-shard-balance`. El script `test:ci:unit:shard` no usa el sharding
+valida con `npm run check:test-runtime-governance`. El script `test:ci:unit:shard` no usa el sharding
 nativo de Vitest; llama a `scripts/run-unit-shard.mjs`, que selecciona archivos mediante una
 asignación determinista por duración medida/estimada. Para refrescar la medición:
 
@@ -158,33 +155,11 @@ asignación determinista por duración medida/estimada. Para refrescar la medici
 2. Revisar `reports/unit-shard-runtime-profile.md`.
 3. Si el spread supera la tolerancia, ajustar `perFileOverheadMs`, `durationHints`, `affinityGroups` o
    `lockedAssignments` sin mover cobertura crítica fuera del PR.
-4. Cerrar con `npm run check:unit-shard-balance` y `npm run check:test-runtime-governance`.
+4. Cerrar con `npm run check:test-runtime-governance`.
 
 El perfil debe responder qué shard es más lento, qué archivos explican el costo y si el balance
 sigue bajo la tolerancia. La suite clínica crítica sigue cubierta por `unit-risk-shards`,
 `clinical-sync-release-gate`, `rules-emulator`, `emulator-ui` y `e2e-critical`.
-
-El runtime observado de GitHub Actions complementa ese balance local con `reports/ci-runtime-observed-profile.*`.
-En CI lo genera el job `ci-runtime-telemetry`, que corre después de los gates PR-critical, llama a
-`npm run collect:ci-runtime-observed-input`, consulta los jobs del `GITHUB_RUN_ID` actual y después ejecuta
-`npm run report:ci-runtime-observed-profile` + `npm run check:ci-runtime-telemetry`.
-
-Esta señal es advisory-first: `npm run check:ci-runtime-telemetry` no bloquea por ausencia de datos reales ni
-por un desbalance aislado de una corrida, pero sí falla si el contrato queda roto, por ejemplo JSON inválido,
-shards declarados incompletos, timestamps imposibles, duplicados o nombres imposibles como `unit-risk-shard-5`.
-Para simular una corrida sin API:
-
-1. Guardar un fixture con jobs en `reports/ci-runtime-observed-input.json` o pasar `--input path/al/fixture.json`.
-2. Ejecutar `npm run report:ci-runtime-observed-profile`.
-3. Revisar `reports/ci-runtime-observed-profile.md` y luego `npm run check:ci-runtime-telemetry`.
-4. Si el desbalance observado se repite en más de una corrida, ajustar `perFileOverheadMs`,
-   `durationHints`, `affinityGroups` o `lockedAssignments`. No mover tests clínicos críticos a nightly para
-   mejorar tiempos aparentes.
-
-El markdown observado debe responder rápido: fuente/run, total observado, shard lento/rápido, tabla de shards,
-diferencia contra estimación y hallazgos advisory. Si aparece `no_observed_ci_data` en CI, revisar primero que
-`ci-runtime-telemetry` tenga `actions: read`, `GITHUB_TOKEN` y `GITHUB_RUN_ID`, y que el collector se haya ejecutado
-antes del reporte.
 
 ## 5.2 Smoke Pack Crítico
 

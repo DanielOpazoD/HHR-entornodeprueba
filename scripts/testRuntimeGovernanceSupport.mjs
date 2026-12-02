@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildCiRuntimeObservedProfile } from './ciRuntimeTelemetrySupport.mjs';
 import { getGitReportState } from './gitReportState.mjs';
 import { resolveCurrentUnitShardBalance } from './unitShardBalanceSupport.mjs';
 import {
@@ -169,22 +168,6 @@ const readUnitShardBalanceSignal = root => {
   }
 };
 
-const readCiRuntimeObservedSignal = root => {
-  const observed = safeReadJson(root, 'reports/ci-runtime-observed-profile.json');
-  if (!observed) {
-    return buildCiRuntimeObservedProfile({ jobs: [], tolerancePercent: 25 });
-  }
-  return {
-    status: observed.status,
-    summary: observed.summary,
-    recommendation: observed.recommendation,
-    comparison: observed.comparison || null,
-    source: observed.source || null,
-    generatedAt: observed.generatedAt || null,
-    gitSha: observed.gitSha || null,
-  };
-};
-
 const walkTestFiles = root => {
   const testRoot = path.join(root, 'src/tests');
   const files = [];
@@ -293,7 +276,6 @@ export const buildTestRuntimeGovernanceReport = root => {
       qualityStaticSlowest: readQualityProfileSlowSignals(root),
       e2eCritical: e2eSignal,
       unitShardBalance: readUnitShardBalanceSignal(root),
-      ciRuntimeObserved: readCiRuntimeObservedSignal(root),
     },
     fixtureGovernance: {
       ...config.fixtureGovernance,
@@ -352,17 +334,8 @@ export const collectTestRuntimeGovernanceIssues = root => {
   ) {
     issues.push('CI must enforce check:test-runtime-governance through check:quality.');
   }
-  if (!packageJson.scripts?.['check:unit-shard-balance']) {
-    issues.push('package.json is missing script check:unit-shard-balance.');
-  }
   if (!packageJson.scripts?.['report:unit-shard-runtime-profile']) {
     issues.push('package.json is missing script report:unit-shard-runtime-profile.');
-  }
-  if (!packageJson.scripts?.['check:ci-runtime-telemetry']) {
-    issues.push('package.json is missing script check:ci-runtime-telemetry.');
-  }
-  if (!packageJson.scripts?.['report:ci-runtime-observed-profile']) {
-    issues.push('package.json is missing script report:ci-runtime-observed-profile.');
   }
 
   // Every nightly workflow, the runtime one and any a suite names, runs on schedule or by hand.
@@ -521,27 +494,6 @@ export const formatTestRuntimeGovernanceMarkdown = report => {
       '',
       `- Unit shard balance: ${balance.totalFiles} files, ${balance.spreadPercent}% spread across ${balance.shardCount} shard(s), tolerance ${balance.tolerancePercent}%, per-file overhead ${(Number(balance.perFileOverheadMs || 0) / 1000).toFixed(1)}s.`
     );
-  }
-
-  if (report.slowRuntimeSignals.ciRuntimeObserved) {
-    const observed = report.slowRuntimeSignals.ciRuntimeObserved;
-    const summary = observed.summary || {};
-    const comparison = observed.comparison;
-    lines.push(
-      '',
-      '- CI observed unit shard runtime (stored observation; not a measurement of this report run):',
-      `  - Result: ${observed.status}, ${summary.observedShardCount || 0}/${summary.expectedShardCount || 4} shard(s), ${summary.spreadPercent || 0}% observed spread.`
-    );
-    lines.push(
-      `  - Source: ${observed.source?.provider || 'unknown'}; repository: ${observed.source?.repository || 'unknown'}; run: ${observed.source?.runId || 'unknown'}; collection: ${observed.source?.status || 'unknown'}.`,
-      `  - Stored profile generated: ${observed.generatedAt || 'unknown'}; profile commit: ${observed.gitSha || 'unknown'}.`,
-      '  - Use the ci-runtime-telemetry artifact for the completed workflow being evaluated; missing provenance cannot establish freshness.'
-    );
-    if (comparison?.advisoryFindings?.length > 0) {
-      lines.push(...comparison.advisoryFindings.map(finding => `  - Advisory: ${finding}`));
-    } else if (observed.recommendation) {
-      lines.push(`  - Advisory: ${observed.recommendation}`);
-    }
   }
 
   lines.push(

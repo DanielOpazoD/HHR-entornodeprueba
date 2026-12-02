@@ -33,11 +33,6 @@
       "id": "unit_shard_runtime_profile",
       "script": "report:unit-shard-runtime-profile",
       "artifact": "reports/unit-shard-runtime-profile.md"
-    },
-    {
-      "id": "ci_runtime_observed_profile",
-      "script": "report:ci-runtime-observed-profile",
-      "artifact": "reports/ci-runtime-observed-profile.md"
     }
   ],
   "qualityAggregate": {

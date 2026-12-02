@@ -93,7 +93,7 @@ describe('test runtime governance support', () => {
     const governance = JSON.parse(
       fs.readFileSync('scripts/config/guardrail-governance.json', 'utf8')
     );
-    const balanceCommands = ['check:unit-shard-balance', 'check:test-runtime-governance'];
+    const balanceCommands = ['check:test-runtime-governance'];
     governance.qualityAggregate.checks = governance.qualityAggregate.checks.filter(
       (step: { id: string }) => balanceCommands.includes(step.id)
     );
@@ -114,7 +114,6 @@ describe('test runtime governance support', () => {
         encoding: 'utf8',
       });
     expect(run('check-quality-aggregate', ['--group', 'tests']).status).toBe(0);
-    expect(run('check-unit-shard-balance').status).toBe(0);
     balance.shardCount = 3;
     fs.writeFileSync(balancePath, JSON.stringify(balance));
     const aggregate = run('check-quality-aggregate', ['--group', 'tests']);
@@ -123,9 +122,6 @@ describe('test runtime governance support', () => {
     const retained = run('check-test-runtime-governance');
     expect(retained.status).toBe(1);
     expect(retained.stderr).toContain('Unit shard balance must define exactly 4 shards; found 3.');
-    const manual = run('check-unit-shard-balance');
-    expect(manual.status).toBe(1);
-    expect(manual.stderr).toContain('Unit shard balance must define exactly 4 shards; found 3.');
     const profile = JSON.parse(
       fs.readFileSync(path.join(root, 'reports/ci-quality-static-profile-tests.json'), 'utf8')
     );
@@ -237,7 +233,7 @@ describe('test runtime governance support', () => {
     expect(markdown).toContain('## PR Blocking Suites');
     expect(markdown).toContain('## Nightly Suites');
     expect(markdown).toContain('## Slow Runtime Signals');
-    expect(markdown).toContain('CI observed unit shard runtime');
+    expect(markdown).toContain('Unit shard balance:');
     expect(markdown).toContain('## Fixture Duplication Governance');
     expect(markdown).toContain('## Fixture Duplication Signals');
     expect(
@@ -326,44 +322,4 @@ describe('test runtime governance support', () => {
       'fixtureGovernance.duplicationWatchlist pattern has no detector: unregistered-fixture-pattern.',
     ]);
   });
-  it('preserves the source of a stored observation instead of assigning this report commit', () => {
-    const source = {
-      provider: 'github-actions',
-      repository: 'example/repo',
-      runId: '123',
-      status: 'collected',
-    };
-    const root = makeReportRoot({
-      source,
-      generatedAt: '2026-01-01T00:00:00Z',
-      gitSha: 'old-sha',
-      status: 'ok',
-      summary: { observedShardCount: 4, spreadPercent: 16.4 },
-    });
-    const report = buildTestRuntimeGovernanceReport(root);
-    expect(report.slowRuntimeSignals.ciRuntimeObserved).toMatchObject({
-      source,
-      generatedAt: '2026-01-01T00:00:00Z',
-      gitSha: 'old-sha',
-      status: 'ok',
-    });
-    const markdown = formatTestRuntimeGovernanceMarkdown(report);
-    expect(markdown).toContain('stored observation; not a measurement of this report run');
-    expect(markdown).toContain('repository: example/repo; run: 123');
-    expect(markdown).toContain(
-      'Stored profile generated: 2026-01-01T00:00:00Z; profile commit: old-sha'
-    );
-    expect(markdown).toContain('16.4% observed spread');
-  });
-
-  it.each([undefined, { status: 'ok', summary: { observedShardCount: 4 } }])(
-    'does not manufacture provenance for missing or legacy observations (%j)',
-    observation => {
-      const report = buildTestRuntimeGovernanceReport(makeReportRoot(observation));
-      const markdown = formatTestRuntimeGovernanceMarkdown(report);
-      expect(markdown).toContain('run: unknown');
-      expect(markdown).toContain('profile commit: unknown');
-      expect(markdown).toContain('missing provenance cannot establish freshness');
-    }
-  );
 });
