@@ -90,7 +90,7 @@ todas las muestras. Si output existe se falla, no se reutiliza ni borra automát
 
 ## Comandos
 
-Scripts integrados: `npm run test:e2e:census-performance` y `npm run test:census-performance-report`.
+Script integrado: `npm run test:e2e:census-performance` (los tests del reporter corren en `npm run test:scripts`).
 
 El comando oficial de interacciones pasa también el proceso de Playwright por
 `scripts/config/criticalE2EEnvironment.mjs`: las variables frontend heredadas se
@@ -100,7 +100,7 @@ Usar el comando npm, no invocar directamente su configuración de Playwright des
 una shell personal. Se mantienen el rechazo de proyectos no demo y el bloqueo de
 red externa; no se borra ni modifica la configuración del desarrollador.
 
-El banco complementario `npm run test:e2e:census-interactions` usa el mismo servidor aislado
+El modo complementario `CENSUS_PERF_INTERACTIONS_ONLY=1` usa el mismo servidor aislado
 con un censo sintético de 18 camas regulares ocupadas, una cama extra activa y dos cunas clínicas.
 Su configuración Firebase también es sintética y explícita: no lee credenciales de archivos
 `.env` ni requiere sobrescribirlas para ejecutar la medición local. Navega por `/census` y

@@ -113,6 +113,5 @@ Para cierre de PR:
 ```bash
 npm run typecheck
 npm run lint
-npm run check:quality:group -- size
-npm run check:quality:group -- tests
+npm run check:quality
 ```

@@ -78,18 +78,6 @@ export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) =
     'scripts/run-firestore-sync-emulator-ci.sh',
     issues
   );
-  requireScript(
-    scripts,
-    'test:firestore:release:ci',
-    'scripts/run-firestore-release-gate-ci.sh',
-    issues
-  );
-  requireScript(
-    scripts,
-    'test:firestore:cma:ci',
-    'scripts/run-firestore-cma-specialty-ci.sh',
-    issues
-  );
 
   const releasePack = readJson(root, 'scripts/config/release-confidence-pack.json', issues);
   const blockingProfile = Array.isArray(releasePack?.profiles?.blocking)
@@ -168,38 +156,6 @@ export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) =
     'scripts/run-firestore-sync-emulator-ci.sh',
     'run_firestore_emulator_exec "npm run test:emulator:sync && npm run test:emulator:ui"',
     'scripts/run-firestore-sync-emulator-ci.sh must execute sync and UI suites through the Firestore emulator.',
-    issues
-  );
-
-  const releaseGate = readText(root, 'scripts/run-firestore-release-gate-ci.sh');
-  requireText(
-    releaseGate,
-    'scripts/run-firestore-release-gate-ci.sh',
-    'npm run test:rules && npm run test:emulator:sync && npm run test:emulator:ui',
-    'scripts/run-firestore-release-gate-ci.sh must include rules, sync and UI emulator suites.',
-    issues
-  );
-
-  const cmaGate = readText(root, 'scripts/run-firestore-cma-specialty-ci.sh');
-  requireText(
-    cmaGate,
-    'scripts/run-firestore-cma-specialty-ci.sh',
-    'ensure_java_available',
-    'scripts/run-firestore-cma-specialty-ci.sh must verify Java before starting the emulator.',
-    issues
-  );
-  requireText(
-    cmaGate,
-    'scripts/run-firestore-cma-specialty-ci.sh',
-    'run_firestore_emulator_exec',
-    'scripts/run-firestore-cma-specialty-ci.sh must execute the CMA specialty readback test through the Firestore emulator.',
-    issues
-  );
-  requireText(
-    cmaGate,
-    'scripts/run-firestore-cma-specialty-ci.sh',
-    'src/tests/emulator/cma-specialty-readback.emulator.test.ts',
-    'scripts/run-firestore-cma-specialty-ci.sh must target the CMA specialty readback emulator test.',
     issues
   );
 
