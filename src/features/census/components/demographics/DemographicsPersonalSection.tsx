@@ -35,10 +35,15 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
       <div className="space-y-3">
         {isProvisionalRnMode ? (
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-slate-600">
+            <label
+              htmlFor="demographics-provisional-name"
+              className="block text-xs font-semibold text-slate-600"
+            >
               Nombre provisional RN
             </label>
             <input
+              id="demographics-provisional-name"
+              name="provisionalName"
               type="text"
               aria-invalid={isMissingRequired('nombre provisional') || undefined}
               className={clsx(
@@ -59,9 +64,16 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
         ) : (
           <>
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-600">Nombre</label>
+              <label
+                htmlFor="demographics-first-name"
+                className="block text-xs font-semibold text-slate-600"
+              >
+                Nombre
+              </label>
               <div className="grid grid-cols-1 gap-2">
                 <input
+                  id="demographics-first-name"
+                  name="firstName"
                   type="text"
                   aria-invalid={isMissingRequired('nombre') || undefined}
                   className={clsx('hhr-field', isMissingRequired('nombre') && missingRequiredClass)}
@@ -76,10 +88,13 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-600">Apellidos</label>
+              <span className="block text-xs font-semibold text-slate-600">Apellidos</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
+                  id="demographics-last-name"
+                  name="lastName"
                   type="text"
+                  aria-label="Apellido paterno"
                   aria-invalid={isMissingRequired('apellido paterno') || undefined}
                   className={clsx(
                     'hhr-field',
@@ -93,7 +108,10 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
                   }}
                 />
                 <input
+                  id="demographics-second-last-name"
+                  name="secondLastName"
                   type="text"
+                  aria-label="Apellido materno"
                   aria-invalid={isMissingRequired('apellido materno') || undefined}
                   className={clsx(
                     'hhr-field',
@@ -112,9 +130,12 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
         )}
 
         <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-600">Documento</label>
+          <span className="block text-xs font-semibold text-slate-600">Documento</span>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <select
+              id="demographics-document-type"
+              name="documentType"
+              aria-label="Tipo de documento"
               className="hhr-field"
               value={localData.documentType}
               disabled={isProvisionalRnMode}
@@ -130,7 +151,10 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
               <option value="Pasaporte">Pasaporte</option>
             </select>
             <input
+              id="demographics-rut"
+              name="rut"
               type="text"
+              aria-label="Número de documento"
               aria-invalid={isMissingRequired('documento') || undefined}
               className={clsx(
                 'hhr-field sm:col-span-2',
@@ -154,8 +178,15 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-600">Fecha de Nacimiento</label>
+          <label
+            htmlFor="demographics-birth-date"
+            className="block text-xs font-semibold text-slate-600"
+          >
+            Fecha de Nacimiento
+          </label>
           <input
+            id="demographics-birth-date"
+            name="birthDate"
             type="date"
             aria-invalid={isMissingRequired('fecha de nacimiento') || undefined}
             className={clsx(
@@ -179,9 +210,16 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-600">Previsión</label>
+          <label
+            htmlFor="demographics-insurance"
+            className="block text-xs font-semibold text-slate-600"
+          >
+            Previsión
+          </label>
           <div className="relative">
             <select
+              id="demographics-insurance"
+              name="insurance"
               className="hhr-field appearance-none cursor-pointer pr-8"
               value={localData.insurance}
               onChange={e =>

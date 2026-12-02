@@ -53,7 +53,7 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
         style={{ width: columns.bed }}
         className="py-0 px-1 border-r border-slate-100 text-center"
       >
-        <span className="text-slate-400 font-medium text-xs">{bed.name}</span>
+        <span className="whitespace-nowrap text-slate-400 font-medium text-xs">{bed.name}</span>
       </td>
 
       <td

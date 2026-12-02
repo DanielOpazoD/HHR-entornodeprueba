@@ -133,7 +133,7 @@ export const PatientDatabaseManager: React.FC = () => {
                 : 'text-slate-500 hover:text-slate-700'
             )}
           >
-            <Search size={14} /> Explorer
+            <Search size={14} /> Explorar
           </button>
           <button
             onClick={() => setActiveTab('SYNC')}

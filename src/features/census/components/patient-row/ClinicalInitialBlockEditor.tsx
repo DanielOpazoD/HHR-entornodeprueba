@@ -147,14 +147,16 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
             style={{ top: position.top, left: position.left }}
             data-testid={`clinical-block-editor-${data.bedId}`}
             onKeyDown={event => {
-              // ESC cierra; Enter guarda SOLO desde un input de texto — así Enter sobre Cancelar/Cerrar
-              // o el select de especialidad activa su propia acción (y el textarea conserva saltos de línea).
+              // ESC cierra; Enter sin Shift guarda desde el campo de texto — así Enter sobre
+              // Cancelar/Cerrar o el select de especialidad conserva su acción y Shift+Enter inserta salto.
+              const targetTag = (event.target as HTMLElement).tagName;
               if (event.key === 'Escape') {
                 event.stopPropagation();
                 closeEditor();
               } else if (
                 event.key === 'Enter' &&
-                (event.target as HTMLElement).tagName === 'INPUT'
+                !event.shiftKey &&
+                (targetTag === 'INPUT' || targetTag === 'TEXTAREA')
               ) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -214,11 +216,12 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
                   <span className="mb-1 block text-[11px] font-semibold text-slate-600">
                     Diagnóstico
                   </span>
-                  <input
+                  <textarea
                     id={`clinical-block-pathology-${data.bedId}`}
                     name={`clinical-block-pathology-${data.bedId}`}
                     data-testid={`clinical-block-pathology-${data.bedId}`}
-                    className="h-8 w-full rounded border border-slate-200 px-2 text-[13px] focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
+                    rows={3}
+                    className="min-h-[4.5rem] w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-[13px] leading-snug focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
                     value={draft.pathology}
                     onChange={event =>
                       setDraft(current => ({ ...current, pathology: event.target.value }))

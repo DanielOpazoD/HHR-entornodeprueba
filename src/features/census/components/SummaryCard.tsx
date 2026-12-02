@@ -109,9 +109,9 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
 
       {/* Section 2: Movimientos */}
       <div className="min-w-0 pl-1.5 flex flex-col gap-0.5">
-        <div className="flex items-center gap-1 pb-0.5 border-b border-slate-100">
-          <Activity size={13} aria-hidden="true" className="text-accent-500" />
-          <span className="text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+        <div className="flex items-center gap-1 pb-0.5 pr-4 border-b border-slate-100">
+          <Activity size={13} aria-hidden="true" className="shrink-0 text-accent-500" />
+          <span className="text-[11px] font-semibold text-slate-700 uppercase tracking-wide whitespace-nowrap">
             Movimientos
           </span>
         </div>

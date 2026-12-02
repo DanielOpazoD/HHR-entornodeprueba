@@ -73,10 +73,19 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
     <td className="p-[2px] border-r border-slate-200 text-center w-24 relative">
       <div className="flex flex-col items-center gap-0.5">
         {/* BED NAME */}
-        <div className="font-display font-bold text-lg text-slate-800 flex items-center gap-1.5 leading-none tracking-tight">
-          {sections.display.bedName}
+        <div
+          className={clsx(
+            'font-display font-bold text-slate-800 flex items-center justify-center gap-1 leading-none tracking-tight whitespace-nowrap',
+            sections.display.bedName.length > 6
+              ? 'text-xs'
+              : sections.display.bedName.length > 4
+                ? 'text-sm'
+                : 'text-lg'
+          )}
+        >
+          <span>{sections.display.bedName}</span>
           {sections.display.showCunaIcon && (
-            <Baby size={16} className="text-pink-500 drop-shadow-sm" />
+            <Baby size={14} className="shrink-0 text-pink-500 drop-shadow-sm" />
           )}
         </div>
 

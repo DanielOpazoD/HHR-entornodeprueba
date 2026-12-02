@@ -33,10 +33,9 @@ export const AdmissionDateBackfillPanel: React.FC<AdmissionDateBackfillPanelProp
             Auditoría y corrección de fechas de ingreso
           </h3>
           <p className="max-w-2xl text-[11px] leading-relaxed text-slate-500">
-            Revisa el histórico y corrige{' '}
-            <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-700">admissionDate</code>{' '}
-            cuando no coincide con la primera aparición del paciente en censo. La política usa la
-            fecha de primera observación y la hora de ingreso si está disponible.
+            Revisa el histórico y corrige la fecha de ingreso cuando no coincide con la primera
+            aparición del paciente en censo. La política usa la fecha de primera observación y la
+            hora de ingreso si está disponible.
           </p>
           {result && (
             <div className="flex flex-wrap gap-2 pt-2 text-[11px] font-bold">

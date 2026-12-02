@@ -150,11 +150,11 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
           </td>
           <td className="p-2 text-right print:hidden">
             <div className="flex items-center justify-end gap-2">
+              <CensusMovementActionsMenu actions={actionViewModels} context={item} />
               <CensusMovementEpicrisisButton
                 patientName={item.patientName}
                 onClick={() => setShowHospitalizationReports(true)}
               />
-              <CensusMovementActionsMenu actions={actionViewModels} context={item} />
             </div>
           </td>
         </tr>

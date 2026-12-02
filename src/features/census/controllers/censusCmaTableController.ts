@@ -3,7 +3,7 @@ import type { CensusMovementTableHeader } from '@/features/census/types/censusMo
 
 export const CMA_TABLE_HEADERS: readonly CensusMovementTableHeader[] = [
   { label: 'Cama', className: 'w-20' },
-  { label: 'Tipo Intervención', className: 'w-40' },
+  { label: 'Tipo Intervención', className: 'w-52' },
   { label: 'Paciente', className: 'min-w-52' },
   { label: 'Diagnóstico', className: 'min-w-[180px]' },
   { label: 'Fecha', className: 'w-28 text-center' },
