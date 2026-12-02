@@ -1,5 +1,4 @@
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
-import { saveErrorLog } from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import type { ErrorLog } from '@/services/logging/errorLogTypes';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
@@ -19,6 +18,8 @@ export const createDevConsoleErrorSink =
   };
 
 export const indexedDbErrorSink: ErrorServiceSink = async errorLog => {
+  // Defer IndexedDB/Dexie chunk until an error is actually persisted so Login stays Dexie-free.
+  const { saveErrorLog } = await import('@/services/storage/indexeddb/indexedDbErrorLogService');
   await saveErrorLog(errorLog);
 };
 
