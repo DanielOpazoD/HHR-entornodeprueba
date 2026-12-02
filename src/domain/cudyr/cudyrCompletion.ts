@@ -1,34 +1,10 @@
 import { BEDS } from '@/constants/beds';
-import type { CudyrScore } from '@/types/domain/cudyr';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordCudyrState } from '@/types/domain/dailyRecordSlices';
 import { isCudyrPatientEligible } from './cudyrEligibility';
+import { CUDYR_SCORE_FIELDS, isCudyrScoreComplete } from './cudyrScoreCompletion';
 
-export const CUDYR_SCORE_FIELDS = [
-  'changeClothes',
-  'mobilization',
-  'feeding',
-  'elimination',
-  'psychosocial',
-  'surveillance',
-  'vitalSigns',
-  'fluidBalance',
-  'oxygenTherapy',
-  'airway',
-  'proInterventions',
-  'skinCare',
-  'pharmacology',
-  'invasiveElements',
-] as const satisfies readonly (keyof CudyrScore)[];
-
-export const isCudyrScoreComplete = (score?: Partial<CudyrScore>): boolean =>
-  Boolean(
-    score &&
-    CUDYR_SCORE_FIELDS.every(field => {
-      const value = score[field];
-      return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 3;
-    })
-  );
+export { CUDYR_SCORE_FIELDS, isCudyrScoreComplete };
 
 export interface CudyrRecordCompletion {
   eligibleCount: number;

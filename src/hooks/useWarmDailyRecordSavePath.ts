@@ -1,7 +1,7 @@
 import { createRecoverableRuntimeLoader } from '@/services/runtime/createRecoverableRuntimeLoader';
 import { useEffect } from 'react';
 import { loadDailyRecordWriteService } from '@/application/ports/dailyRecordPort';
-import { loadDailyRecordOutbox } from '@/services/storage/sync/dexieSyncQueueStore';
+import { loadDailyRecordOutbox } from '@/services/storage/sync/dailyRecordOutboxLoader';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 import { loadIndexedDbErrorLogService } from '@/services/utils/errorServiceSinks';
 

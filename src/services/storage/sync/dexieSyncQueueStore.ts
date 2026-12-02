@@ -1,6 +1,6 @@
-import { createRecoverableRuntimeLoader } from '@/services/runtime/createRecoverableRuntimeLoader';
 import Dexie from 'dexie';
 import { isFunctionsReloadRequired } from '@/services/firebase-runtime/functionsModuleLoader';
+import { loadDailyRecordOutbox } from './dailyRecordOutboxLoader';
 import type {
   SyncQueueLeaseClaim,
   SyncQueueStorePort,
@@ -30,10 +30,7 @@ import {
   requeueQuarantinedTask,
 } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 
-export const loadDailyRecordOutbox = createRecoverableRuntimeLoader(
-  'save-outbox',
-  () => import('./dexieDailyRecordOutbox')
-);
+export { loadDailyRecordOutbox } from './dailyRecordOutboxLoader';
 
 const loadAuthorityAck = () => import('./dexieSyncQueueAuthorityAck');
 

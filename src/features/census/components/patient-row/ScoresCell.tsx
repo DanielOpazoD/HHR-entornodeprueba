@@ -16,7 +16,7 @@ import { ScaleChip } from './ScaleChip';
 import { buildScoresCellModel } from '@/features/census/controllers/evaluationScoresCellController';
 import { useNursingScalesVisible } from '@/features/census/hooks/useNursingScalesVisible';
 import { isCudyrPatientEligible } from '@/domain/cudyr/cudyrEligibility';
-import { isCudyrScoreComplete } from '@/domain/cudyr/cudyrCompletion';
+import { isCudyrScoreComplete } from '@/domain/cudyr/cudyrScoreCompletion';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { cudyrModality } from '@/domain/cudyr/cudyrModality';
 
