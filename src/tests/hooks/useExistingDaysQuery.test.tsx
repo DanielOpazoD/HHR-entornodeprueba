@@ -257,4 +257,33 @@ describe('useExistingDaysQuery', () => {
       await waitFor(() => expect(mockFetchExistingDaysInMonth).toHaveBeenCalledTimes(2));
     });
   });
+
+  it('defers the initial monthly IndexedDB scan until browser idle when requestIdleCallback exists', async () => {
+    let runIdle!: () => void;
+    const requestIdle = vi.fn((cb: () => void) => {
+      runIdle = cb;
+      return 99;
+    });
+    const cancelIdle = vi.fn();
+    vi.stubGlobal('requestIdleCallback', requestIdle);
+    vi.stubGlobal('cancelIdleCallback', cancelIdle);
+    mockFetchExistingDaysInMonth.mockResolvedValue([3, 9]);
+
+    try {
+      const { wrapper } = createQueryClientTestWrapper();
+      const { result } = renderHook(() => useExistingDaysQuery(2026, 3), { wrapper });
+
+      expect(requestIdle).toHaveBeenCalledOnce();
+      expect(mockFetchExistingDaysInMonth).not.toHaveBeenCalled();
+
+      act(() => {
+        runIdle();
+      });
+
+      await waitFor(() => expect(result.current.data).toEqual([3, 9]));
+      expect(mockFetchExistingDaysInMonth).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

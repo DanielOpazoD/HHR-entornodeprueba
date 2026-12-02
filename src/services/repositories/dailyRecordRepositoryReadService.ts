@@ -43,6 +43,10 @@ const loadDailyRecordRemoteLoader = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRemoteLoader')
 );
 
+/** Preload remote Firestore query chunks in parallel with auth/login bootstrap. */
+export const preloadDailyRecordRemoteReadPath = (): Promise<unknown> =>
+  Promise.all([loadDailyRecordRemoteLoader(), loadFirestoreRecordQueries()]);
+
 const getE2EOverrideRecord = (date: string): DailyRecord | null => {
   if (typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
     return null;

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+  consumeRecentMigrationReport,
   migrateLegacyData,
   migrateLegacyDataWithReport,
 } from '@/services/repositories/dataMigration';
@@ -214,5 +215,21 @@ describe('Data Migration Service - Staff Fields', () => {
     expect(migrated.appliedRules).toContain('salvage_patient_fallback_applied');
     expect(migrated.record.beds.R1.patientName).toBe('Paciente Legacy');
     expect(migrated.compatibilityIntensity).toBe('normalized_only');
+  });
+
+  it('hands off the migration report once for the exact freshly migrated record instance', () => {
+    const raw = createBaseRecord({ beds: {}, schemaVersion: 1 });
+    const migrated = migrateLegacyData(raw, mockDate);
+
+    // Date mismatch must never consume the report.
+    expect(consumeRecentMigrationReport(migrated, '2025-01-02')).toBeNull();
+
+    // First matching consumption returns the exact report.
+    const report = consumeRecentMigrationReport(migrated, mockDate);
+    expect(report?.record).toBe(migrated);
+    expect(report?.appliedRules).toContain('schema_defaults_applied');
+
+    // One-shot: a second consumption returns null so subsequent callers re-validate cleanly.
+    expect(consumeRecentMigrationReport(migrated, mockDate)).toBeNull();
   });
 });

@@ -31,11 +31,25 @@ describe('preloadAuthenticatedRoute', () => {
     ['/', '?module=BACKUP_FILES'],
   ])('prepares the shell for %s%s without preparing census code', async (pathname, search) => {
     const loaders = createLoaders();
+    const warmFirestore = vi.fn().mockResolvedValue(undefined);
 
-    await preloadAuthenticatedRoute({ pathname, search, ...loaders });
+    await preloadAuthenticatedRoute({ pathname, search, ...loaders, warmFirestore });
 
     expect(loaders.loadShell).toHaveBeenCalledOnce();
+    expect(warmFirestore).toHaveBeenCalledOnce();
     expect(loaders.loadCensus).not.toHaveBeenCalled();
     expect(loaders.loadReadPath).not.toHaveBeenCalled();
+  });
+
+  it('warms Firestore in parallel with the shell and census read path', async () => {
+    const loaders = createLoaders();
+    const warmFirestore = vi.fn().mockResolvedValue(undefined);
+
+    await preloadAuthenticatedRoute({ pathname: '/censo', search: '', ...loaders, warmFirestore });
+
+    expect(loaders.loadShell).toHaveBeenCalledOnce();
+    expect(loaders.loadCensus).toHaveBeenCalledOnce();
+    expect(loaders.loadReadPath).toHaveBeenCalledOnce();
+    expect(warmFirestore).toHaveBeenCalledOnce();
   });
 });

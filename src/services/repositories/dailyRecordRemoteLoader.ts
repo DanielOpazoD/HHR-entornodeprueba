@@ -4,7 +4,10 @@ import {
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRecordFromFirestoreDetailed } from '@/services/storage/firestore/firestoreRecordQueries';
-import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
+import {
+  consumeRecentMigrationReport,
+  migrateLegacyDataWithReport,
+} from '@/services/repositories/dataMigration';
 import {
   LegacyMigrationRule,
   MigrationCompatibilityIntensity,
@@ -40,7 +43,9 @@ export const describeRemoteDailyRecord = async (
   >
 ): Promise<DailyRecordRemoteLoadResult> => {
   if (!record && observation.serverConfirmed) await confirmDailyRecordMissingOnServer(date);
-  const migrated = record ? migrateLegacyDataWithReport(record, date) : null;
+  const migrated = record
+    ? (consumeRecentMigrationReport(record, date) ?? migrateLegacyDataWithReport(record, date))
+    : null;
   return {
     ...observation,
     record: migrated?.record ?? null,
