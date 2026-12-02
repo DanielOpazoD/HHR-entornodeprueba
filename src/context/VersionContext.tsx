@@ -78,7 +78,16 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
           );
           if (!mounted.current || !contract) return;
 
-          setRuntimeContract(contract);
+          setRuntimeContract(previous =>
+            previous &&
+            previous.backendRuntimeContractVersion === contract.backendRuntimeContractVersion &&
+            previous.minSupportedClientRuntimeContractVersion ===
+              contract.minSupportedClientRuntimeContractVersion &&
+            previous.supportedSchemaVersion === contract.supportedSchemaVersion &&
+            previous.legacySchemaFloorVersion === contract.legacySchemaFloorVersion
+              ? previous
+              : contract
+          );
           const assessment = assessRemoteRuntimeContract(contract);
           if (!assessment.ok) {
             setIsOutdated(true);

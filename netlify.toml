@@ -31,6 +31,13 @@
 [functions."mmrad-search"]
   region = "gru"
 
+# Public startup bootstrap metadata: pin near Chile/Rapa Nui so CDN misses never cross to US-East.
+[functions."firebase-config"]
+  region = "gru"
+
+[functions."runtime-contract"]
+  region = "gru"
+
 # Public decorative data only, served same-origin without expanding connect-src.
 # Keep these exact routes above the SPA fallback. The renderer validates hashes and sizes.
 [[redirects]]

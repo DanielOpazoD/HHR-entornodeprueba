@@ -9,7 +9,10 @@ export const handler = async () => ({
   statusCode: 200,
   headers: {
     'Content-Type': 'application/json',
-    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    // Deploy-bound constants: cache at Netlify Edge CDN (60 s fresh, 1 h SWR); deploys purge edge cache.
+    'Cache-Control': 'no-cache',
+    'CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=3600',
+    'Netlify-CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=3600',
   },
   body: JSON.stringify({
     backendRuntimeContractVersion: BACKEND_RUNTIME_CONTRACT_VERSION,

@@ -83,9 +83,8 @@ export const fetchRemoteRuntimeContract = async (
       : undefined;
 
   try {
-    const response = await fetch(`/.netlify/functions/runtime-contract?t=${Date.now()}`, {
+    const response = await fetch('/.netlify/functions/runtime-contract', {
       cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache' },
       ...(controller ? { signal: controller.signal } : {}),
     });
 

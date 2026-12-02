@@ -166,7 +166,7 @@
       window.__HHR_EARLY_CONFIG_FETCH__ = {
         startedAt: Date.now(),
         promise: window
-          .fetch('/.netlify/functions/firebase-config?t=' + Date.now() + '&mode=preboot', {
+          .fetch('/.netlify/functions/firebase-config', {
             cache: 'no-store',
           })
           .then(function (response) {

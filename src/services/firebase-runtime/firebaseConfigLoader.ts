@@ -137,14 +137,13 @@ const fetchRuntimeConfig = async (timeoutMs = FETCH_TIMEOUT_MS): Promise<Firebas
   if (timeoutMs <= 0) {
     throw new Error('Runtime config request timed out');
   }
-  const configUrl = `/.netlify/functions/firebase-config?t=${Date.now()}&mode=recovery`;
+  const configUrl = '/.netlify/functions/firebase-config';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(configUrl, {
       cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache' },
       signal: controller.signal,
     });
 
@@ -188,21 +187,38 @@ const buildDevConfig = (): FirebaseRuntimeConfig => {
   } satisfies FirebaseRuntimeConfig;
 };
 
+const REVALIDATE_CONFIG_IDLE_TIMEOUT_MS = 2_000;
+
+type BrowserWindowWithIdleCallback = Window & {
+  requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+};
+
 /**
  * Revalidates the Firebase config from the Netlify Function in the background.
- * Errors are logged but never thrown — this is fire-and-forget.
+ * Defers to browser idle when available so cached F5 refreshes never contend with
+ * critical census chunks or Firestore reads.
  */
 const revalidateConfigInBackground = (): void => {
-  fetchRuntimeConfig()
-    .then(fresh => {
-      saveCachedConfig(fresh);
-    })
-    .catch(error => {
-      firebaseConfigLoaderLogger.info(
-        '[FirebaseConfig] Background config revalidation failed (non-blocking)',
-        error
-      );
-    });
+  const run = () => {
+    fetchRuntimeConfig()
+      .then(fresh => {
+        saveCachedConfig(fresh);
+      })
+      .catch(error => {
+        firebaseConfigLoaderLogger.info(
+          '[FirebaseConfig] Background config revalidation failed (non-blocking)',
+          error
+        );
+      });
+  };
+
+  const browserWindow =
+    typeof window !== 'undefined' ? (window as BrowserWindowWithIdleCallback) : null;
+  if (browserWindow?.requestIdleCallback) {
+    browserWindow.requestIdleCallback(run, { timeout: REVALIDATE_CONFIG_IDLE_TIMEOUT_MS });
+    return;
+  }
+  run();
 };
 
 /**
