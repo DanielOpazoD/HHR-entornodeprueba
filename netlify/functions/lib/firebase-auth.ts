@@ -1,5 +1,5 @@
 import { safeErrorLog, safeErrorMessage } from './safe-error-message';
-import { createVerify } from 'node:crypto';
+import { createHash, createVerify } from 'node:crypto';
 import { doc, getDoc } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 
@@ -7,6 +7,9 @@ const FIREBASE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 const TOKEN_CLOCK_SKEW_SECONDS = 300;
 const OUTBOUND_AUTH_TIMEOUT_MS = 10_000;
+export const DEFAULT_ROLE_CACHE_TTL_MS = 20_000;
+export const MAX_ROLE_CACHE_ENTRIES = 256;
+const PASSWORD_SESSION_MAX_AGE_SECONDS = 43_200;
 
 type JwtHeader = {
   alg?: string;
@@ -20,9 +23,14 @@ export type FirebaseJwtPayload = {
   sub?: string;
   exp?: number;
   iat?: number;
+  auth_time?: number;
   email?: string;
   email_verified?: boolean;
   user_id?: string;
+  firebase?: {
+    sign_in_provider?: string;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };
 
@@ -35,8 +43,12 @@ export type AuthorizedRoleRequest = {
 type FetchLike = typeof fetch;
 type RoleResolutionOptions = {
   bearerToken?: string;
+  decodedToken?: FirebaseJwtPayload;
   fetchImpl?: FetchLike;
   throwOnLookupError?: boolean;
+  bypassRoleCache?: boolean;
+  roleCacheTtlMs?: number;
+  nowMs?: number;
 };
 type CallableRoleResponse = {
   role?: string | null;
@@ -94,9 +106,87 @@ let cachedFirebaseSigningKeys: {
   expiresAt: number;
   certificates: Record<string, string>;
 } | null = null;
+let inFlightFirebaseSigningKeys: Promise<Record<string, string>> | null = null;
+
+type CachedRoleEntry = {
+  role: string;
+  expiresAt: number;
+};
+
+const roleResolutionCache = new Map<string, CachedRoleEntry>();
+const inFlightRoleLookups = new Map<string, Promise<string>>();
+
+export const resetRoleResolutionCacheForTests = (): void => {
+  roleResolutionCache.clear();
+  inFlightRoleLookups.clear();
+};
 
 export const resetFirebaseSigningKeyCacheForTests = (): void => {
   cachedFirebaseSigningKeys = null;
+  inFlightFirebaseSigningKeys = null;
+  resetRoleResolutionCacheForTests();
+};
+
+const buildRoleCacheKey = (bearerToken: string): string =>
+  createHash('sha256')
+    .update(`${resolveFunctionsRegion()}|${resolveFirebaseProjectId()}|${bearerToken}`)
+    .digest('hex');
+
+const computeRoleCacheExpiresAt = (
+  nowMs: number,
+  ttlMs: number,
+  decodedToken?: FirebaseJwtPayload
+): number => {
+  let expiresAt = nowMs + ttlMs;
+  if (typeof decodedToken?.exp === 'number') {
+    expiresAt = Math.min(expiresAt, decodedToken.exp * 1000);
+  }
+  if (
+    decodedToken?.firebase?.sign_in_provider === 'password' &&
+    typeof decodedToken.auth_time === 'number'
+  ) {
+    expiresAt = Math.min(
+      expiresAt,
+      (decodedToken.auth_time + PASSWORD_SESSION_MAX_AGE_SECONDS) * 1000
+    );
+  }
+  return expiresAt;
+};
+
+const readCachedRole = (cacheKey: string, nowMs: number): string | null => {
+  const entry = roleResolutionCache.get(cacheKey);
+  if (!entry) return null;
+  if (entry.expiresAt <= nowMs) {
+    roleResolutionCache.delete(cacheKey);
+    return null;
+  }
+  return entry.role;
+};
+
+const writeCachedRole = (
+  cacheKey: string,
+  role: string,
+  nowMs: number,
+  ttlMs: number,
+  decodedToken?: FirebaseJwtPayload
+): void => {
+  if (role === 'unauthorized' || ttlMs <= 0) return;
+  const expiresAt = computeRoleCacheExpiresAt(nowMs, ttlMs, decodedToken);
+  if (expiresAt <= nowMs) return;
+
+  if (roleResolutionCache.size >= MAX_ROLE_CACHE_ENTRIES && !roleResolutionCache.has(cacheKey)) {
+    for (const [key, entry] of roleResolutionCache) {
+      if (entry.expiresAt <= nowMs) {
+        roleResolutionCache.delete(key);
+      }
+    }
+    while (roleResolutionCache.size >= MAX_ROLE_CACHE_ENTRIES) {
+      const oldestKey = roleResolutionCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      roleResolutionCache.delete(oldestKey);
+    }
+  }
+  roleResolutionCache.set(cacheKey, { role, expiresAt });
 };
 
 const normalizeConfiguredRole = (role: unknown): string =>
@@ -151,26 +241,89 @@ const resolveRoleViaCanonicalCallable = async (
   return parseCallableRoleResponse(payload || {});
 };
 
+const resolveRoleViaCanonicalCallableWithCoalescing = async (
+  bearerToken: string,
+  fetchImpl: FetchLike,
+  options: {
+    bypassRoleCache: boolean;
+    roleCacheTtlMs: number;
+    nowMs: number;
+    decodedToken?: FirebaseJwtPayload;
+  }
+): Promise<string> => {
+  const cacheKey = buildRoleCacheKey(bearerToken);
+  if (!options.bypassRoleCache) {
+    const cached = readCachedRole(cacheKey, options.nowMs);
+    if (cached) {
+      return cached;
+    }
+  }
+
+  if (!options.bypassRoleCache) {
+    const existing = inFlightRoleLookups.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+  }
+
+  const lookupPromise = resolveRoleViaCanonicalCallable(bearerToken, fetchImpl)
+    .then(role => {
+      if (!options.bypassRoleCache) {
+        writeCachedRole(
+          cacheKey,
+          role,
+          options.nowMs,
+          options.roleCacheTtlMs,
+          options.decodedToken
+        );
+      }
+      return role;
+    })
+    .finally(() => {
+      if (inFlightRoleLookups.get(cacheKey) === lookupPromise) {
+        inFlightRoleLookups.delete(cacheKey);
+      }
+    });
+
+  if (!options.bypassRoleCache) {
+    inFlightRoleLookups.set(cacheKey, lookupPromise);
+  }
+  return lookupPromise;
+};
+
 const fetchFirebaseSigningKeys = async (fetchImpl: FetchLike): Promise<Record<string, string>> => {
   if (cachedFirebaseSigningKeys && cachedFirebaseSigningKeys.expiresAt > Date.now()) {
     return cachedFirebaseSigningKeys.certificates;
   }
 
-  const response = await fetchImpl(FIREBASE_CERTS_URL, {
-    signal: AbortSignal.timeout(OUTBOUND_AUTH_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    throw new Error(`Unable to fetch Firebase signing certificates (${response.status}).`);
+  if (inFlightFirebaseSigningKeys) {
+    return inFlightFirebaseSigningKeys;
   }
 
-  const certificates = (await response.json()) as Record<string, string>;
-  const maxAgeSeconds = extractMaxAgeSeconds(response.headers.get('cache-control')) ?? 3600;
-  cachedFirebaseSigningKeys = {
-    certificates,
-    expiresAt: Date.now() + maxAgeSeconds * 1000,
-  };
+  const fetchPromise = (async () => {
+    const response = await fetchImpl(FIREBASE_CERTS_URL, {
+      signal: AbortSignal.timeout(OUTBOUND_AUTH_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`Unable to fetch Firebase signing certificates (${response.status}).`);
+    }
 
-  return certificates;
+    const certificates = (await response.json()) as Record<string, string>;
+    const maxAgeSeconds = extractMaxAgeSeconds(response.headers.get('cache-control')) ?? 3600;
+    cachedFirebaseSigningKeys = {
+      certificates,
+      expiresAt: Date.now() + maxAgeSeconds * 1000,
+    };
+
+    return certificates;
+  })().finally(() => {
+    if (inFlightFirebaseSigningKeys === fetchPromise) {
+      inFlightFirebaseSigningKeys = null;
+    }
+  });
+
+  inFlightFirebaseSigningKeys = fetchPromise;
+  return fetchPromise;
 };
 
 const verifyFirebaseSignature = (
@@ -279,7 +432,16 @@ export const resolveRoleForEmail = async (
 
   if (options?.bearerToken) {
     try {
-      return await resolveRoleViaCanonicalCallable(options.bearerToken, options.fetchImpl ?? fetch);
+      return await resolveRoleViaCanonicalCallableWithCoalescing(
+        options.bearerToken,
+        options.fetchImpl ?? fetch,
+        {
+          bypassRoleCache: options.bypassRoleCache === true,
+          roleCacheTtlMs: options.roleCacheTtlMs ?? DEFAULT_ROLE_CACHE_TTL_MS,
+          nowMs: options.nowMs ?? Date.now(),
+          decodedToken: options.decodedToken,
+        }
+      );
     } catch (error) {
       console.warn(
         `[NetlifyAuth] canonical role lookup failed for ${cleanEmail}:`,
@@ -316,10 +478,16 @@ export const authorizeRoleRequest = async (
   db: Firestore,
   authorizationHeader: string | undefined,
   allowedRoles: ReadonlySet<string>,
-  options?: Pick<RoleResolutionOptions, 'fetchImpl'>
+  options?: Pick<
+    RoleResolutionOptions,
+    'fetchImpl' | 'bypassRoleCache' | 'roleCacheTtlMs' | 'nowMs'
+  >
 ): Promise<AuthorizedRoleRequest> => {
   const token = extractBearerToken(authorizationHeader);
-  const decodedToken = await verifyFirebaseIdToken(token, { fetchImpl: options?.fetchImpl });
+  const decodedToken = await verifyFirebaseIdToken(token, {
+    fetchImpl: options?.fetchImpl,
+    nowMs: options?.nowMs,
+  });
   const email = normalizeEmail(typeof decodedToken.email === 'string' ? decodedToken.email : '');
   if (!email) {
     throw new Error('Authenticated user has no email claim.');
@@ -327,8 +495,12 @@ export const authorizeRoleRequest = async (
 
   const role = await resolveRoleForEmail(db, email, {
     bearerToken: token,
+    decodedToken,
     fetchImpl: options?.fetchImpl,
     throwOnLookupError: true,
+    bypassRoleCache: options?.bypassRoleCache,
+    roleCacheTtlMs: options?.roleCacheTtlMs,
+    nowMs: options?.nowMs,
   });
   if (!allowedRoles.has(role)) {
     throw new Error(`Access denied for role '${role}'.`);

@@ -67,7 +67,7 @@ export const handler = async (event: NetlifyEventLike) => {
     }
 
     try {
-      await authorizeRoleRequest(db, authorizationHeader, ALLOWED_ROLES);
+      await authorizeRoleRequest(db, authorizationHeader, ALLOWED_ROLES, { bypassRoleCache: true });
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'No autorizado para enviar correos de censo.';

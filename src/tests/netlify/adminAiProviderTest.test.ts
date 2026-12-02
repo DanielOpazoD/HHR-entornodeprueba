@@ -67,7 +67,8 @@ describe('admin-ai-provider-test netlify function', () => {
     expect(authorizeRoleRequestMock).toHaveBeenCalledWith(
       { kind: 'firestore' },
       'Bearer token-123',
-      new Set(['admin'])
+      new Set(['admin']),
+      { bypassRoleCache: true }
     );
     expect(generateClinicalAITextMock).toHaveBeenCalledWith(
       expect.objectContaining({

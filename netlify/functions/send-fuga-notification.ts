@@ -85,7 +85,9 @@ export const handler = async (event: NetlifyEventLike) => {
 
     let authContext: Awaited<ReturnType<typeof authorizeRoleRequest>>;
     try {
-      authContext = await authorizeRoleRequest(db, authorizationHeader, ALLOWED_ROLES);
+      authContext = await authorizeRoleRequest(db, authorizationHeader, ALLOWED_ROLES, {
+        bypassRoleCache: true,
+      });
     } catch (error) {
       const message =
         error instanceof Error
