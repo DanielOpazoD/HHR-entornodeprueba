@@ -104,8 +104,29 @@ export const rememberConfirmedAuthRole = async (
 
 const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
+const AUTHORITATIVE_DENIAL_CODES = new Set([
+  'functions/permission-denied',
+  'functions/unauthenticated',
+  'auth/user-disabled',
+  'auth/user-token-expired',
+  'auth/invalid-user-token',
+]);
+
+const SANTIAGO_REGION = 'southamerica-west1';
+const SANTIAGO_FALLBACK_COOLDOWN_MS = 5 * 60 * 1000;
+
+const resolvePreferredRoleLookupRegion = (): 'southamerica-west1' | 'us-central1' => {
+  const requested = import.meta.env.VITE_AUTH_FUNCTIONS_REGION;
+  if (requested === 'us-central1') return 'us-central1';
+  if (requested === SANTIAGO_REGION) return SANTIAGO_REGION;
+  return import.meta.env.VITE_FIREBASE_PROJECT_ID === 'hhr-pruebas'
+    ? SANTIAGO_REGION
+    : 'us-central1';
+};
+
 export const createAuthRoleLookupService = (
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime,
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime,
   retryDelaysMs: readonly number[] = ROLE_LOOKUP_RETRY_DELAYS_MS
 ) => {
   // Login and the auth-state observer can request the same role concurrently;
@@ -118,6 +139,44 @@ export const createAuthRoleLookupService = (
   >();
   const recentLookups = new Map<string, { role: UserRole | null; expiresAt: number }>();
   let lookupGeneration = 0;
+  let santiagoFallbackUntilMs = 0;
+
+  const invokeCheckUserRole = async (): Promise<CheckUserRoleCallableData | null | undefined> => {
+    const { httpsCallable } = await import('firebase/functions');
+    const shouldTrySantiago =
+      resolvePreferredRoleLookupRegion() === SANTIAGO_REGION &&
+      typeof functionsRuntime.getRegionalFunctions === 'function' &&
+      Date.now() >= santiagoFallbackUntilMs;
+
+    if (shouldTrySantiago) {
+      try {
+        const santiagoFunctions = await functionsRuntime.getRegionalFunctions!(SANTIAGO_REGION);
+        const checkUserRoleSantiago = httpsCallable<
+          Record<string, never>,
+          CheckUserRoleCallableData
+        >(santiagoFunctions, 'checkUserRoleSantiago', { timeout: AUTH_ROLE_LOOKUP_TIMEOUT_MS });
+        const response = await checkUserRoleSantiago({});
+        return response.data;
+      } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
+        if (code && AUTHORITATIVE_DENIAL_CODES.has(code)) {
+          throw error;
+        }
+        // Regional endpoint unavailable (e.g. cold rollout before IAM invoker binding or regional fault):
+        // cool down for 5 minutes and fall back immediately to the legacy us-central1 callable.
+        santiagoFallbackUntilMs = Date.now() + SANTIAGO_FALLBACK_COOLDOWN_MS;
+      }
+    }
+
+    const functions = await functionsRuntime.getFunctions();
+    const checkUserRole = httpsCallable<Record<string, never>, CheckUserRoleCallableData>(
+      functions,
+      'checkUserRole',
+      { timeout: AUTH_ROLE_LOOKUP_TIMEOUT_MS }
+    );
+    const response = await checkUserRole({});
+    return response.data;
+  };
 
   const runRoleLookup = async (
     cleanEmail: string,
@@ -126,15 +185,8 @@ export const createAuthRoleLookupService = (
   ): Promise<UserRole | null> => {
     try {
       markPerf('auth-role:lookup-start');
-      const functions = await functionsRuntime.getFunctions();
-      const { httpsCallable } = await import('firebase/functions');
-      const checkUserRole = httpsCallable<Record<string, never>, CheckUserRoleCallableData>(
-        functions,
-        'checkUserRole',
-        { timeout: AUTH_ROLE_LOOKUP_TIMEOUT_MS }
-      );
-      const response = await checkUserRole({});
-      const role = resolveCallableRole(response.data);
+      const data = await invokeCheckUserRole();
+      const role = resolveCallableRole(data);
       if (generation === lookupGeneration) {
         recentLookups.set(cleanEmail, {
           role,
@@ -147,16 +199,7 @@ export const createAuthRoleLookupService = (
       markPerf('auth-role:lookup-error');
       // A server/identity denial is authoritative, not an offline fallback opportunity.
       const code = (error as { code?: string } | null)?.code;
-      if (
-        code &&
-        [
-          'functions/permission-denied',
-          'functions/unauthenticated',
-          'auth/user-disabled',
-          'auth/user-token-expired',
-          'auth/invalid-user-token',
-        ].includes(code)
-      ) {
+      if (code && AUTHORITATIVE_DENIAL_CODES.has(code)) {
         return null;
       }
       const delayMs = retryDelaysMs[attempt];

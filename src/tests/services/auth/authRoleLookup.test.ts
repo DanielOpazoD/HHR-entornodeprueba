@@ -238,4 +238,79 @@ describe('authRoleLookup', () => {
     await expect(service.getDynamicRoleForEmail('same-user@hospital.cl')).resolves.toBe('viewer');
     expect(checkUserRoleCall).toHaveBeenCalledTimes(2);
   });
+
+  describe('Santiago regional role lookup with US fallback', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('routes checkUserRole to checkUserRoleSantiago in southamerica-west1 on hhr-pruebas', async () => {
+      vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+      const santiagoRuntime = { region: 'southamerica-west1' };
+      const getRegionalFunctions = vi.fn().mockResolvedValue(santiagoRuntime);
+      const getFunctions = vi.fn().mockResolvedValue({ region: 'us-central1' });
+      const santiagoCall = vi.fn().mockResolvedValue({ data: { role: 'admin' } });
+      httpsCallableMock.mockReturnValue(santiagoCall);
+
+      const service = createAuthRoleLookupService({
+        getFunctions,
+        getRegionalFunctions,
+      } as never);
+
+      await expect(service.getDynamicRoleForEmail('chief@hospital.cl')).resolves.toBe('admin');
+      expect(getRegionalFunctions).toHaveBeenCalledWith('southamerica-west1');
+      expect(httpsCallableMock).toHaveBeenCalledWith(santiagoRuntime, 'checkUserRoleSantiago', {
+        timeout: AUTH_ROLE_LOOKUP_TIMEOUT_MS,
+      });
+      expect(getFunctions).not.toHaveBeenCalled();
+    });
+
+    it('falls back immediately to us-central1 checkUserRole and cools down Santiago on regional error', async () => {
+      vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+      const santiagoRuntime = { region: 'southamerica-west1' };
+      const usRuntime = { region: 'us-central1' };
+      const getRegionalFunctions = vi.fn().mockResolvedValue(santiagoRuntime);
+      const getFunctions = vi.fn().mockResolvedValue(usRuntime);
+      const santiagoCall = vi.fn().mockRejectedValue({ code: 'functions/unavailable' });
+      const usCall = vi.fn().mockResolvedValue({ data: { role: 'nurse_hospital' } });
+      httpsCallableMock.mockImplementation((_runtime: unknown, name: string) =>
+        name === 'checkUserRoleSantiago' ? santiagoCall : usCall
+      );
+
+      const service = createAuthRoleLookupService(
+        { getFunctions, getRegionalFunctions } as never,
+        []
+      );
+
+      await expect(service.getDynamicRoleForEmail('nurse@hospital.cl')).resolves.toBe(
+        'nurse_hospital'
+      );
+      expect(santiagoCall).toHaveBeenCalledTimes(1);
+      expect(usCall).toHaveBeenCalledTimes(1);
+
+      // Next lookup within cooldown goes straight to US without paying another regional error.
+      service.clearRecentLookups();
+      await expect(service.getDynamicRoleForEmail('nurse@hospital.cl')).resolves.toBe(
+        'nurse_hospital'
+      );
+      expect(santiagoCall).toHaveBeenCalledTimes(1);
+      expect(usCall).toHaveBeenCalledTimes(2);
+    });
+
+    it('never falls back to us-central1 on an authoritative denial from Santiago', async () => {
+      vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+      const getRegionalFunctions = vi.fn().mockResolvedValue({ region: 'southamerica-west1' });
+      const getFunctions = vi.fn().mockResolvedValue({ region: 'us-central1' });
+      const santiagoCall = vi.fn().mockRejectedValue({ code: 'functions/permission-denied' });
+      httpsCallableMock.mockReturnValue(santiagoCall);
+
+      const service = createAuthRoleLookupService(
+        { getFunctions, getRegionalFunctions } as never,
+        []
+      );
+
+      await expect(service.getDynamicRoleForEmail('revoked@hospital.cl')).resolves.toBeNull();
+      expect(getFunctions).not.toHaveBeenCalled();
+    });
+  });
 });
