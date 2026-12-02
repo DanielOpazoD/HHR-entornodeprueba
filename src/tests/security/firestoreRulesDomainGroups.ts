@@ -391,9 +391,16 @@ export function registerFirestoreRulesDomainGroups({
   describe('Export Passwords', () => {
     const exportPath = 'hospitals/H1/exportPasswords/2025-01-01';
 
-    it('Authenticated users can read export passwords', async () => {
+    it('Admins can read export passwords', async () => {
       await setupDoc(admin(), exportPath, { password: 'secret' });
-      await assertSucceeds(authed().doc(exportPath).get());
+      await assertSucceeds(admin().doc(exportPath).get());
+    });
+
+    it('Non-admins cannot read export passwords', async () => {
+      await setupDoc(admin(), exportPath, { password: 'secret' });
+      await assertFails(authed().doc(exportPath).get());
+      await assertFails(nurse().doc(exportPath).get());
+      await assertFails(specialist().doc(exportPath).get());
     });
 
     it('Unauthenticated users cannot read export passwords', async () => {
@@ -406,6 +413,19 @@ export function registerFirestoreRulesDomainGroups({
 
     it('Non-admins cannot write export passwords', async () => {
       await assertFails(authed().doc(exportPath).set({ password: 'secret' }));
+    });
+  });
+
+  describe('Wound Care Mobile Upload Sessions', () => {
+    const sessionPath = 'hospitals/H1/woundCareMobileUploadSessions/session-1';
+
+    it('Allows admin and nurse_hospital to read active upload sessions while denying viewers and specialists', async () => {
+      await setupDoc(admin(), sessionPath, { status: 'active', patientRut: '12.345.678-5' });
+      await assertSucceeds(admin().doc(sessionPath).get());
+      await assertSucceeds(nurse().doc(sessionPath).get());
+      await assertFails(authed().doc(sessionPath).get());
+      await assertFails(specialist().doc(sessionPath).get());
+      await assertFails(unauth().doc(sessionPath).get());
     });
   });
 
