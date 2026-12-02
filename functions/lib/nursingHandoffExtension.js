@@ -1,6 +1,5 @@
 const { createHash, timingSafeEqual } = require('node:crypto');
-const functions = require('firebase-functions/v1');
-const { HttpsError } = require('firebase-functions/v2/https');
+const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { resolveClinicalDayForDateTime } = require('./generated/cudyrSourceParser.cjs');
 const { createPatchHandler } = require('./dailyRecordPatchCallable');
@@ -352,13 +351,13 @@ function createNursingHandoffDemoFunctions(deps) {
     process.env.GCLOUD_PROJECT === DEMO_PROJECT &&
     loopbackEmulator(process.env.FIRESTORE_EMULATOR_HOST) &&
     loopbackEmulator(process.env.FIREBASE_AUTH_EMULATOR_HOST);
-  return enabled
-    ? {
-        nursingHandoffExtension: functions
-          .region('southamerica-east1')
-          .https.onCall(createHandler(deps)),
-      }
-    : {};
+  if (!enabled) return {};
+  const handler = createHandler(deps);
+  return {
+    nursingHandoffExtension: onCall({ region: 'southamerica-east1' }, request =>
+      handler(request.data)
+    ),
+  };
 }
 
 module.exports = { createNursingHandoffDemoFunctions, clinicalSlot, createHandler };
