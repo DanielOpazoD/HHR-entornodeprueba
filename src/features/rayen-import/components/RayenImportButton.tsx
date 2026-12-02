@@ -89,6 +89,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     cancel,
     confirmStaffingProposal,
     dismissStaffingProposal,
+    engineHost,
   } = useRayenImport(selectedDate);
 
   // La política global llega por suscripción y parte en `loading`. Ningún intento puede
@@ -410,6 +411,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         onConfirmStaffingProposal={() => void handleConfirmStaffingProposal()}
         onCancelStaffingProposal={handleDismissStaffingProposal}
       />
+      {engineHost}
     </div>
   );
 };

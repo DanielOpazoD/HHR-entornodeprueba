@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 /**
  * IEEH PDF Service — Llenado Automático del Informe Estadístico de Egreso Hospitalario
  *
- * Genera un PDF llenado a partir de la plantilla docs/estadistico-egreso.pdf,
+ * Genera un PDF llenado a partir de la plantilla public/docs/estadistico-egreso.pdf,
  * escribiendo texto sobre las posiciones exactas del formulario oficial del MINSAL.
  *
  * DIMENSIONES DEL PDF:
