@@ -12,7 +12,7 @@ export interface NetlifyEventLike {
   [key: string]: unknown;
 }
 
-const DEFAULT_ALLOWED_HEADERS = 'Content-Type, Authorization, Accept';
+const DEFAULT_ALLOWED_HEADERS = 'Content-Type, Authorization, Accept, X-User-Role';
 const DEFAULT_ALLOWED_METHODS = 'GET,POST,OPTIONS';
 
 const normalizeUrlOrigin = (value: string | undefined): string | null => {
