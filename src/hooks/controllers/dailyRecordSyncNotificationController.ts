@@ -1,6 +1,8 @@
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreRecordWrites';
-import { FIELD_CHANGED_ELSEWHERE_MESSAGE } from '@/services/storage/syncErrorCatalog';
-import { DataRegressionError, VersionMismatchError } from '@/utils/integrityGuard';
+import {
+  ConcurrencyError,
+  FIELD_CHANGED_ELSEWHERE_MESSAGE,
+} from '@/services/storage/syncErrorCatalog';
+import { DataRegressionError, VersionMismatchError } from '@/utils/integrityErrors';
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/admissionDatePolicy';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';

@@ -9,7 +9,7 @@ const loaders = vi.hoisted(() => ({
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   loadDailyRecordWriteService: loaders.write,
 }));
-vi.mock('@/services/storage/sync/dexieSyncQueueStore', () => ({
+vi.mock('@/services/storage/sync/dailyRecordOutboxLoader', () => ({
   loadDailyRecordOutbox: loaders.outbox,
 }));
 vi.mock('@/hooks/controllers/dailyRecordSavePersistenceController', () => {

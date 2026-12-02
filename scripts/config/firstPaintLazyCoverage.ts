@@ -49,6 +49,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
   'src/components/layout/UserSignatureDialog': 'Signature editor opens on request.',
   'src/components/layout/date-strip/actions/HandoffSaveDropdown':
     'Handoff toolbar belongs to another route.',
+  'src/features/census/components/CensusEmptyBedAdmissionModals':
+    'Empty-bed admission dialogs open on demand when clicking an unoccupied bed.',
   'src/features/census/components/demographics/DemographicsModal':
     'Demographics dialog opens on request.',
   'src/features/census/components/eloisaAdmissionInput':

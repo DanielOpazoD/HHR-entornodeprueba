@@ -57,8 +57,11 @@ describe('census startup payload', () => {
       expect(source).not.toMatch(/from '@\/features\/rayen-import'/);
     }
     const table = read('src/features/census/components/CensusTable.tsx');
-    expect(table).toContain('@/features/census/components/eloisaAdmissionInput');
+    expect(table).toContain("import('./CensusEmptyBedAdmissionModals')");
     expect(table).not.toMatch(/from '@\/features\/rayen-import'/);
+    const emptyBedModals = read('src/features/census/components/CensusEmptyBedAdmissionModals.tsx');
+    expect(emptyBedModals).toContain('@/features/census/components/eloisaAdmissionInput');
+    expect(emptyBedModals).not.toMatch(/from '@\/features\/rayen-import'/);
     // The narrow surface must stay narrow: re-exporting the barrel would undo the split.
     expect(read('src/features/rayen-import/census-status.ts')).not.toMatch(
       /from '\.\/index'|from '\.'/
@@ -126,14 +129,17 @@ describe('census startup payload', () => {
     expect(tableConfigProvider).toContain("import('@/services/storage/tableConfigTransfer')");
 
     const table = read('src/features/census/components/CensusTable.tsx');
-    expect(table).not.toMatch(
+    expect(table).not.toMatch(/import\s+\{[^}]*CensusEmptyBedAdmissionModals[^}]*\}\s+from/);
+    expect(table).toContain("import('./CensusEmptyBedAdmissionModals')");
+    const emptyBedModals = read('src/features/census/components/CensusEmptyBedAdmissionModals.tsx');
+    expect(emptyBedModals).not.toMatch(
       /import\s+\{[^}]*\}\s+from\s+['"]@\/features\/rayen-manual-import['"]/
     );
-    expect(table).not.toMatch(
+    expect(emptyBedModals).not.toMatch(
       /import\s+\{[^}]*\}\s+from\s+['"]@\/features\/census\/components\/eloisaAdmissionInput['"]/
     );
-    expect(table).toContain("import('@/features/rayen-manual-import')");
-    expect(table).toContain("import('@/features/census/components/eloisaAdmissionInput')");
+    expect(emptyBedModals).toContain("import('@/features/rayen-manual-import')");
+    expect(emptyBedModals).toContain("import('@/features/census/components/eloisaAdmissionInput')");
 
     const upcContext = read(`${rowDir}/UpcClassificationWindowContext.tsx`);
     expect(upcContext).not.toMatch(/import\s+\{[^}]*UpcClassificationWindow[^}]*\}\s+from/);

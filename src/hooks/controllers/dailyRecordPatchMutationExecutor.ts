@@ -8,7 +8,7 @@ import {
 } from '@/services/session/authoringSession';
 import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
-import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import {
   canApplyClinicalCribCreate,
   rebaseClinicalCribCreate,
