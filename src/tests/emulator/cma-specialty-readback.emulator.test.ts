@@ -31,6 +31,7 @@ import { saveRecordToFirestore } from '@/services/storage/firestore/firestoreRec
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { getTodayISO } from '@/utils/dateCoreUtils';
 
 const buildRecord = (date: string, lastUpdated: string): DailyRecord => ({
   date,
@@ -66,7 +67,7 @@ const buildPatient = (bedId: string, specialty: string): PatientData => ({
   isUPC: false,
 });
 
-const CURRENT_RECORD_DATE = '2026-03-24';
+const CURRENT_RECORD_DATE = getTodayISO();
 
 const isoAt = (date: string, time: string): string => `${date}T${time}.000Z`;
 

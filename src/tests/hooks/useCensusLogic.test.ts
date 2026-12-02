@@ -21,9 +21,13 @@ const POPULATED_BEDS = {
 
 // Mock contexts with correct hook names
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStatus: () => ({ bootstrapPhase: contextState.bootstrapPhase }),
+  useDailyRecordBootstrapPhase: () => contextState.bootstrapPhase,
   useDailyRecordBeds: () => contextState.beds,
-  useDailyRecordStaff: () => ({ activeExtraBeds: [] }),
+  useDailyRecordMeta: () => ({
+    date: '2025-01-10',
+    rayenCoverageCompletedAt: '',
+    activeExtraBeds: [],
+  }),
 }));
 
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
@@ -61,7 +65,7 @@ describe('useCensusLogic', () => {
       const { result } = renderHook(() => useCensusLogic('2025-01-10'));
 
       expect(result.current.beds).toBe(POPULATED_BEDS);
-      expect(result.current.staff).toEqual({ activeExtraBeds: [] });
+      expect(result.current.activeExtraBeds).toEqual([]);
     });
 
     it('should calculate stats from record', () => {

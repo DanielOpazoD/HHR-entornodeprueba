@@ -20,6 +20,7 @@ import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordB
 import type { DailyRecordMetaValue } from './dailyRecordProviderTree';
 
 interface UseDailyRecordFragmentedValuesResult {
+  bootstrapPhaseValue: DailyRecordBootstrapPhase;
   syncValue: {
     syncStatus: SyncStatus;
     hasSaveException?: boolean;
@@ -75,14 +76,15 @@ const EMPTY_EXTRA_BEDS: string[] = [];
 export const useDailyRecordFragmentedValues = (
   value: DailyRecordContextType
 ): UseDailyRecordFragmentedValuesResult => {
+  const bootstrapPhaseValue: DailyRecordBootstrapPhase = value?.bootstrapPhase || 'local_only';
   const syncValue = useMemo(
     () => ({
       syncStatus: value?.syncStatus || 'idle',
       hasSaveException: value?.hasSaveException,
       lastSyncTime: value?.lastSyncTime || null,
-      bootstrapPhase: value?.bootstrapPhase || 'local_only',
+      bootstrapPhase: bootstrapPhaseValue,
     }),
-    [value?.bootstrapPhase, value?.hasSaveException, value?.syncStatus, value?.lastSyncTime]
+    [bootstrapPhaseValue, value?.hasSaveException, value?.syncStatus, value?.lastSyncTime]
   );
 
   const bedsValue = useMemo(() => value?.record?.beds || null, [value?.record?.beds]);
@@ -213,6 +215,7 @@ export const useDailyRecordFragmentedValues = (
   );
 
   return {
+    bootstrapPhaseValue,
     syncValue,
     bedsValue,
     metaValue,

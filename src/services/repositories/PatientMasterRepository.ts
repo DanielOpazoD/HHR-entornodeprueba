@@ -162,6 +162,11 @@ export const createPatientMasterRepository = (
       }
 
       const snap = await getDocs(q);
+      // An unconfirmed local cache snapshot may be empty or incomplete; never masquerade it as
+      // an empty hospital patient index (SAVE-01).
+      if (snap.metadata?.fromCache) {
+        throw new Error('No se pudo consultar el índice de pacientes desde el servidor.');
+      }
       return {
         patients: snap.docs.map(snapshot => snapshot.data() as MasterPatient),
         lastDoc: snap.docs[snap.docs.length - 1] || null,

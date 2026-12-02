@@ -64,7 +64,7 @@ export const FunctionsTelemetryView: React.FC = () => {
         loading={loading}
       />
 
-      <FunctionsTelemetryTable entries={filteredEntries} />
+      {summaries.length > 0 && <FunctionsTelemetryTable entries={filteredEntries} />}
     </div>
   );
 };

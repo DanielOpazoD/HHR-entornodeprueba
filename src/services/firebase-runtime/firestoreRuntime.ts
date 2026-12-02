@@ -15,7 +15,9 @@ export const createFirestoreRuntime = (
   get db() {
     return adapter.getDb();
   },
-  ready: adapter.readyFirestore,
+  get ready() {
+    return adapter.readyFirestore;
+  },
 });
 
 export const defaultFirestoreRuntime: FirestoreRuntime = createFirestoreRuntime();

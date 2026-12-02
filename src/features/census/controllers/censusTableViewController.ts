@@ -74,6 +74,45 @@ export const buildVisibleBeds = ({
   });
 };
 
+/**
+ * Primitive signature of the extra/historical beds currently visible so callers can memoize
+ * `visibleBeds` without churning its array reference on unrelated patient field edits.
+ */
+export const resolveVisibleExtraBedsSignature = ({
+  allBeds,
+  activeExtraBeds,
+  beds,
+}: BuildVisibleBedsParams): string => {
+  const activeSet = activeExtraBeds.length > 0 ? new Set(activeExtraBeds) : null;
+  const visibleExtraIds: string[] = [];
+
+  for (const bed of allBeds) {
+    if (!bed.isExtra) continue;
+    if (activeSet?.has(bed.id)) {
+      visibleExtraIds.push(bed.id);
+      continue;
+    }
+    if (bed.activationMode === 'historical') {
+      const data = beds?.[bed.id];
+      if (hasVisibleBedOccupant(data) || hasVisibleClinicalCrib(data?.clinicalCrib)) {
+        visibleExtraIds.push(bed.id);
+      }
+    }
+  }
+
+  return visibleExtraIds.join(',');
+};
+
+export const buildVisibleBedsFromSignature = (
+  allBeds: BedDefinition[],
+  visibleExtraBedsSignature: string
+): BedDefinition[] => {
+  const visibleExtraSet = visibleExtraBedsSignature
+    ? new Set(visibleExtraBedsSignature.split(','))
+    : null;
+  return allBeds.filter(bed => !bed.isExtra || Boolean(visibleExtraSet?.has(bed.id)));
+};
+
 export const buildCensusBedRows = ({ visibleBeds, beds }: BuildBedRowsParams): CensusBedRows => {
   const unifiedRows: UnifiedBedRow[] = [];
   let emptyBedCount = 0;

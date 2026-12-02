@@ -199,35 +199,44 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-slate-600">Hora de ingreso</label>
+            <label
+              htmlFor="demographics-admission-time"
+              className="block text-xs font-semibold text-slate-600"
+            >
+              Hora de ingreso
+            </label>
             <div
               role="group"
               aria-label="Configuración de hora de ingreso"
               className={clsx(
-                'grid grid-cols-[1.15fr_0.72fr_0.72fr] overflow-hidden rounded-xl border bg-white shadow-sm transition-colors',
+                'grid grid-cols-[minmax(3.75rem,1.2fr)_minmax(2.65rem,0.9fr)_minmax(2.65rem,0.9fr)] overflow-hidden rounded-xl border bg-white shadow-sm transition-colors',
                 isMissingRequired('hora de ingreso')
                   ? 'border-amber-300 bg-amber-50/60'
                   : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20'
               )}
             >
               <input
+                id="demographics-admission-time"
+                name="admissionTime"
                 type="text"
                 inputMode="numeric"
                 aria-label="Hora de ingreso"
                 aria-invalid={isMissingRequired('hora de ingreso') || undefined}
                 placeholder="14:00"
                 className={clsx(
-                  'w-full border-0 bg-transparent px-2.5 py-1.5 text-[13px] text-slate-700 outline-none transition-colors',
+                  'w-full min-w-0 border-0 bg-transparent px-2 py-1.5 text-[13px] tabular-nums text-slate-700 outline-none transition-colors',
                   isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
                 )}
                 value={draftAdmissionTimeText}
                 onChange={updateAdmissionTimeText}
               />
               <select
+                id="demographics-admission-time-hour"
+                name="admissionTimeHour"
                 aria-label="Hora de ingreso - horas"
                 aria-invalid={isMissingRequired('hora de ingreso') || undefined}
                 className={clsx(
-                  'w-full border-0 border-l border-slate-200 bg-transparent px-2 py-1.5 text-center text-[13px] text-slate-700 outline-none transition-colors',
+                  'w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none transition-colors',
                   isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
                 )}
                 value={draftAdmissionTime.hour}
@@ -241,10 +250,12 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                 ))}
               </select>
               <select
+                id="demographics-admission-time-minute"
+                name="admissionTimeMinute"
                 aria-label="Hora de ingreso - minutos"
                 aria-invalid={isMissingRequired('hora de ingreso') || undefined}
                 className={clsx(
-                  'w-full border-0 border-l border-slate-200 bg-transparent px-2 py-1.5 text-center text-[13px] text-slate-700 outline-none transition-colors',
+                  'w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none transition-colors',
                   isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
                 )}
                 value={draftAdmissionTime.minute}
@@ -262,9 +273,16 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-600">Condición</label>
+          <label
+            htmlFor="demographics-origin-condition"
+            className="block text-xs font-semibold text-slate-600"
+          >
+            Condición
+          </label>
           <div className="relative">
             <select
+              id="demographics-origin-condition"
+              name="origin"
               className="hhr-field appearance-none cursor-pointer pr-8"
               value={localData.origin}
               onChange={e =>

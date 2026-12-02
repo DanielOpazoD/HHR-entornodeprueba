@@ -200,6 +200,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
               <div className="group/name relative min-h-4 min-w-0">
                 <DebouncedInput
                   key={saveScopeKey}
+                  id={`patient-name-${parentBedId || data.bedId}${isSubRow ? '-crib' : ''}`}
                   type="text"
                   name="patientName"
                   className="absolute inset-0 h-full w-full border-0 bg-slate-50 p-0 text-[13px] font-semibold text-inherit opacity-0 focus:opacity-100 focus:outline-none"
@@ -219,6 +220,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
             </div>
           ) : isEmpty ? (
             <DebouncedInput
+              id={`patient-name-${parentBedId || data.bedId}${isSubRow ? '-crib' : ''}`}
               type="text"
               name="patientName"
               className={clsx(
@@ -259,6 +261,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 separately so names can wrap naturally instead of being truncated by a one-line input.
               */}
               <input
+                id={`patient-name-${parentBedId || data.bedId}${isSubRow ? '-crib' : ''}`}
                 type="text"
                 name="patientName"
                 readOnly

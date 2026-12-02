@@ -71,7 +71,7 @@ export const DailyRecordAuthorityRolloutCard: React.FC<Props> = ({ summary }) =>
             <h2 className="text-sm font-bold uppercase tracking-wide">Autoridad censo diario</h2>
           </div>
           <p className="mt-1 text-xs opacity-75">
-            Resumen operativo de shadow/enforced para escrituras del censo diario.
+            Resumen operativo de validación y escritura autoritativa del censo diario.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 self-start rounded-lg bg-white/75 px-3 py-1.5 text-xs font-bold">

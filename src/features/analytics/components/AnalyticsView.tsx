@@ -165,9 +165,19 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   // Error state
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-red-500">
-        <p className="mb-4">Error: {error}</p>
+      <div className="flex flex-col items-center justify-center h-64 gap-4 px-4 text-center">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-950"
+        >
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">No se pudieron cargar las estadísticas MINSAL.</p>
+            <p className="text-amber-800 mt-0.5">{error}</p>
+          </div>
+        </div>
         <button
+          type="button"
           onClick={refresh}
           className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700"
         >

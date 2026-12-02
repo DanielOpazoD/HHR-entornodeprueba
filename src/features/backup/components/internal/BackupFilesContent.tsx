@@ -1,6 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
-import { Folder, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Folder, RefreshCw } from 'lucide-react';
 
 import { FolderCard } from './BackupDriveItems';
 import { HandoffCalendarView } from './HandoffCalendarView';
@@ -18,6 +18,7 @@ interface BackupFilesContentProps {
   isLoading: boolean;
   isRefetching: boolean;
   canDelete: boolean;
+  onRetry?: () => void;
   onPreviewFile: (file: BaseStoredFile | StoredPdfFile) => void;
   onOpenFolder: (folder: BackupFolder) => void;
   onDownloadFile: (file: BaseStoredFile | StoredPdfFile) => void;
@@ -34,6 +35,7 @@ export const BackupFilesContent: React.FC<BackupFilesContentProps> = ({
   isLoading,
   isRefetching,
   canDelete,
+  onRetry,
   onPreviewFile,
   onOpenFolder,
   onDownloadFile,
@@ -49,13 +51,40 @@ export const BackupFilesContent: React.FC<BackupFilesContentProps> = ({
   }
 
   if (items.length === 0) {
+    if (listingIncomplete) {
+      return (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 py-16 px-4 bg-amber-50/70 rounded-3xl border border-amber-200 text-center"
+        >
+          <AlertTriangle className="w-10 h-10 text-amber-500" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-amber-950 tracking-tight">
+              No se pudo comprobar el contenido de esta carpeta.
+            </p>
+            <p className="text-xs text-amber-800">
+              Revisa tu conexión e inténtalo nuevamente para ver los respaldos remotos.
+            </p>
+          </div>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              Reintentar
+            </button>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="flex flex-col items-center justify-center py-20 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
         <Folder className="w-16 h-16 text-slate-200 mb-4" />
         <p className="text-slate-400 font-medium tracking-tight">
-          {listingIncomplete
-            ? 'No se pudo comprobar el contenido de esta carpeta.'
-            : 'No se encontraron respaldos en esta ubicación'}
+          No se encontraron respaldos en esta ubicación
         </p>
       </div>
     );

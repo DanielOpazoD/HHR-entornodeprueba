@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it } from 'vitest';
+import { HOSPITAL_CAPACITY as FRONTEND_HOSPITAL_CAPACITY } from '@/constants/beds';
 
 const require = createRequire(import.meta.url);
 const {
+  DEFAULT_HOSPITAL_CAPACITY,
   HOSPITAL_CAPACITY,
   HOSPITAL_ID,
   ensureFirebaseProjectRuntimeEnv,
@@ -68,9 +70,10 @@ describe('functions runtimeConfig', () => {
     });
   });
 
-  it('exposes a bounded default hospital runtime context', () => {
+  it('exposes a bounded default hospital runtime context matching installed bed capacity', () => {
     expect(typeof HOSPITAL_ID).toBe('string');
     expect(HOSPITAL_ID.length).toBeGreaterThan(0);
+    expect(DEFAULT_HOSPITAL_CAPACITY).toBe(FRONTEND_HOSPITAL_CAPACITY);
     expect(HOSPITAL_CAPACITY).toBeGreaterThan(0);
   });
 

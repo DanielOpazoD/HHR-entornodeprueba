@@ -56,6 +56,7 @@ export const useBackupFileBrowser = (initialBackupType: BackupType = 'handoff') 
     data: items = [],
     listingOutcome,
     isLoading,
+    isPaused,
     isRefetching,
     refetch,
   } = useBackupFilesQuery(selectedBackupType, path);
@@ -120,7 +121,7 @@ export const useBackupFileBrowser = (initialBackupType: BackupType = 'handoff') 
     searchQuery,
     setSearchQuery,
     previewFile: preview?.generation === generation ? preview.file : null,
-    listingIncomplete: Boolean(listingOutcome && listingOutcome.status !== 'success'),
+    listingIncomplete: Boolean(isPaused || (listingOutcome && listingOutcome.status !== 'success')),
     setPreviewFile,
     items,
     filteredItems,

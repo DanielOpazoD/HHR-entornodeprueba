@@ -1,4 +1,4 @@
-import React, { Suspense, type CSSProperties, useMemo, useState } from 'react';
+import React, { Suspense, type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { BedDefinition } from '@/types/domain/beds';
 import type { Statistics } from '@/types/domain/statistics';
@@ -18,7 +18,7 @@ import {
   ClinicalDerivedDayProvider,
   useCensusClinicalDerivedDay,
 } from './patient-row/clinicalDerivedDayContext';
-import { useDailyRecordWriteStatus } from '@/features/census/hooks/useDailyRecordWriteStatus';
+import { useIsDailyRecordSyncCommit } from '@/features/census/hooks/useDailyRecordWriteStatus';
 import { resolveCensusOperationalState } from '@/features/census/controllers/censusOperationalStateController';
 import type { CensusAttentionFilter } from '@/features/census/controllers/rowAcuityController';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -59,6 +59,31 @@ const LazyCensusRegisterSections = lazyWithRetry(() =>
   }))
 );
 
+/** Isolates syncStatus/lastSyncTime ticks so they never re-render the full census register. */
+const CensusOperationalStateBannerSlot: React.FC<{ hasRecord: boolean }> = ({ hasRecord }) => {
+  const dailyRecordStatus = useDailyRecordStatus();
+  const operationalState = resolveCensusOperationalState({
+    branch: 'register',
+    bootstrapPhase: dailyRecordStatus.bootstrapPhase,
+    syncStatus: dailyRecordStatus.syncStatus,
+    hasRecord,
+    isAuthenticated: true,
+  });
+  return <CensusOperationalStateBanner state={operationalState} />;
+};
+
+/** Mounted only while the Clinical Explorer is open so normal census editing skips useDailyRecordData. */
+const ClinicalExplorerDerivedDayProvider: React.FC<{
+  currentDateString: string;
+  children: React.ReactNode;
+}> = ({ currentDateString, children }) => {
+  const { record } = useDailyRecordData();
+  const clinicalDerivedDay = useCensusClinicalDerivedDay(record, currentDateString);
+  return (
+    <ClinicalDerivedDayProvider value={clinicalDerivedDay}>{children}</ClinicalDerivedDayProvider>
+  );
+};
+
 interface CensusRegisterContentProps {
   currentDateString: string;
   readOnly: boolean;
@@ -91,11 +116,9 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   const shouldRenderSections = !isSpecialistCensusAccessProfile(accessProfile);
   const shouldRenderDeferredSections = useDeferredCensusEnhancement(shouldRenderSections);
   const [attentionFilter, setAttentionFilter] = useState<CensusAttentionFilter>('all');
-  const dailyRecordStatus = useDailyRecordStatus();
-  const { record } = useDailyRecordData();
-  const clinicalDerivedDay = useCensusClinicalDerivedDay(record, currentDateString);
-  const writeStatus = useDailyRecordWriteStatus(currentDateString);
-  const editingReadOnly = readOnly || writeStatus.isSyncCommit;
+  const clearAttentionFilter = useCallback(() => setAttentionFilter('all'), []);
+  const isSyncCommit = useIsDailyRecordSyncCommit(currentDateString);
+  const editingReadOnly = readOnly || isSyncCommit;
   const explorer = useClinicalExplorerSelection(currentDateString);
   const loadedExplorerView = useLoadedClinicalExplorerView();
   const { unifiedRows } = useMemo(
@@ -121,13 +144,18 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
         : null,
     [currentDateString, firstExplorerBedId]
   );
-  const operationalState = resolveCensusOperationalState({
-    branch: 'register',
-    bootstrapPhase: dailyRecordStatus.bootstrapPhase,
-    syncStatus: dailyRecordStatus.syncStatus,
-    hasRecord: Boolean(beds),
-    isAuthenticated: true,
-  });
+  const scoresAction = useMemo(
+    () => (
+      <CensusAttentionBar
+        compact
+        beds={beds}
+        censusIsoDay={currentDateString}
+        activeFilter={attentionFilter}
+        onFilterChange={setAttentionFilter}
+      />
+    ),
+    [attentionFilter, beds, currentDateString]
+  );
 
   return (
     <CensusMovementActionsProvider>
@@ -145,7 +173,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                 style={marginStyle}
                 hidden={explorer !== null}
               >
-                <CensusOperationalStateBanner state={operationalState} />
+                <CensusOperationalStateBannerSlot hasRecord={Boolean(beds)} />
                 <CensusStaffHeader
                   selectedDate={currentDateString}
                   readOnly={readOnly}
@@ -164,16 +192,8 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                   beds={beds}
                   accessProfile={accessProfile}
                   attentionFilter={attentionFilter}
-                  onClearAttentionFilter={() => setAttentionFilter('all')}
-                  scoresAction={
-                    <CensusAttentionBar
-                      compact
-                      beds={beds}
-                      censusIsoDay={currentDateString}
-                      activeFilter={attentionFilter}
-                      onFilterChange={setAttentionFilter}
-                    />
-                  }
+                  onClearAttentionFilter={clearAttentionFilter}
+                  scoresAction={scoresAction}
                 />
 
                 {shouldRenderDeferredSections ? (
@@ -228,7 +248,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                 {loadedExplorerView === undefined ? (
                   explorerLoading
                 ) : (
-                  <ClinicalDerivedDayProvider value={clinicalDerivedDay}>
+                  <ClinicalExplorerDerivedDayProvider currentDateString={currentDateString}>
                     {/* Loaded: the module's own component, stable for the page. Failed: the lazy copy
                       with its chunk recovery. */}
                     {React.createElement(loadedExplorerView ?? LazyClinicalExplorerView, {
@@ -236,7 +256,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                       bedId: explorer.bedId,
                       patients: explorerPatients,
                     })}
-                  </ClinicalDerivedDayProvider>
+                  </ClinicalExplorerDerivedDayProvider>
                 )}
               </Suspense>
             </ErrorBoundary>

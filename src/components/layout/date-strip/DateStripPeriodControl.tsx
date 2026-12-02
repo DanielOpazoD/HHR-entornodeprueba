@@ -29,7 +29,7 @@ export const DateStripPeriodControl = ({
       onClick={onPrevious}
       aria-label={kind === 'year' ? 'Año anterior' : 'Mes anterior'}
       title={kind === 'year' ? 'Año anterior' : 'Mes anterior'}
-      className="inline-flex h-6 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 transition-colors disabled:opacity-50"
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 transition-colors disabled:opacity-50"
     >
       <ChevronLeft size={12} aria-hidden="true" />
     </button>
@@ -52,7 +52,7 @@ export const DateStripPeriodControl = ({
       onClick={onNext}
       aria-label={kind === 'year' ? 'Año siguiente' : 'Mes siguiente'}
       title={kind === 'year' ? 'Año siguiente' : 'Mes siguiente'}
-      className="inline-flex h-6 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 transition-colors disabled:opacity-50"
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 transition-colors disabled:opacity-50"
     >
       <ChevronRight size={12} aria-hidden="true" />
     </button>

@@ -335,6 +335,8 @@ export const createAuditCoreService = (
       if (!syncPolicy.shouldUseRemoteAuditSync()) {
         return await localStore.getAuditLogsInRange(range);
       }
+      // Hospital-wide audit ranges must be confirmed by the server: an offline or cold SDK
+      // cache would answer with [] and look like a period with no clinical activity (SAVE-01).
       return await database.getDocs<AuditLogEntry>(COLLECTION_NAME(), {
         where: [
           { field: 'timestamp', operator: '>=', value: range.fromIso },
@@ -342,6 +344,7 @@ export const createAuditCoreService = (
         ],
         orderBy: [{ field: 'timestamp', direction: 'desc' }],
         limit: range.limit,
+        source: 'server',
       });
     },
     getAuditLogsForDate: async (date: string): Promise<AuditLogEntry[]> => {

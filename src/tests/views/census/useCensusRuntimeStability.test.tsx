@@ -16,7 +16,7 @@ vi.mock('@/features/census/controllers/censusTableViewController', async origina
 }));
 const dependencies = {
   beds: {},
-  staff: undefined,
+  meta: undefined,
   overrides: {},
   config: getDefaultConfig(),
   role: 'admin',

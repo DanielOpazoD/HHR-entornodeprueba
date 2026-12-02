@@ -1,5 +1,6 @@
 const functions = require('firebase-functions/v1');
 const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { addCalendarDays } = require('./hospitalCalendarDay');
 const {
   isValidCalendarDay,
   historyRetentionCutoff,
@@ -8,11 +9,15 @@ const {
 
 // Copies can weigh some 300 KB, and a batch of 400 stopped this run at the same day every time.
 const DELETE_BATCH_SIZE = 20;
+// Scheduled nightly runs scan a bounded rolling window older than cutoffDay (O(1) per night
+// instead of re-reading every year of already-pruned history). Manual backfills pass null.
+const NIGHTLY_PRUNE_LOOKBACK_DAYS = 60;
 
 const runDailyRecordHistoryPrune = async ({
   firestore,
   apply = false,
   now = new Date(),
+  lookbackDays = 0,
   elapsedMs = (() => {
     const started = performance.now();
     return () => performance.now() - started;
@@ -32,17 +37,27 @@ const runDailyRecordHistoryPrune = async ({
     return true;
   };
   const cutoffDay = historyRetentionCutoff(now);
+  const earliestDay =
+    Number.isInteger(lookbackDays) && lookbackDays > 0
+      ? addCalendarDays(cutoffDay, -lookbackDays)
+      : null;
   if (outOfTime()) return counts;
-  const days = await firestore
+  const rawDays = await firestore
     .collection('hospitals')
     .doc(HOSPITAL_ID)
     .collection('dailyRecords')
     .listDocuments();
+  // Bounded nightly runs prune newest-eligible days first so newly expired history is never
+  // starved behind older days if a run hits the time budget.
+  const days = earliestDay
+    ? [...rawDays].sort((left, right) => right.id.localeCompare(left.id))
+    : rawDays;
   for (const day of days) {
     if (outOfTime()) break;
     if (!isValidCalendarDay(day.id)) continue;
     counts.daysReviewed += 1;
     if (day.id >= cutoffDay) continue;
+    if (earliestDay && day.id < earliestDay) continue;
     const history = day.collection('history');
     const copies = await history.select('snapshotTimestamp').get();
     const { deleteIds } = selectDailyRecordHistory({
@@ -80,7 +95,11 @@ const createDailyRecordHistoryFunctions = ({ firestore }) => ({
     .timeZone('Pacific/Easter')
     .onRun(async () => {
       try {
-        const counts = await runDailyRecordHistoryPrune({ firestore, apply: true });
+        const counts = await runDailyRecordHistoryPrune({
+          firestore,
+          apply: true,
+          lookbackDays: NIGHTLY_PRUNE_LOOKBACK_DAYS,
+        });
         functions.logger.info('daily_record_history_prune', counts);
       } catch (error) {
         const errorCode =
@@ -95,4 +114,8 @@ const createDailyRecordHistoryFunctions = ({ firestore }) => ({
     }),
 });
 
-module.exports = { createDailyRecordHistoryFunctions, runDailyRecordHistoryPrune };
+module.exports = {
+  NIGHTLY_PRUNE_LOOKBACK_DAYS,
+  createDailyRecordHistoryFunctions,
+  runDailyRecordHistoryPrune,
+};

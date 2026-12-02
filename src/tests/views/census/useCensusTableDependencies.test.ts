@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusTableDependencies } from '@/features/census/hooks/useCensusTableDependencies';
 import {
   useDailyRecordBeds,
+  useDailyRecordMeta,
   useDailyRecordOverrides,
-  useDailyRecordStaff,
 } from '@/context/DailyRecordContext';
 import { useDailyRecordDayActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
@@ -15,8 +15,8 @@ import { useTableConfig } from '@/context/TableConfigContext';
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordBeds: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordOverrides: vi.fn(),
-  useDailyRecordStaff: vi.fn(),
 }));
 
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
@@ -55,8 +55,12 @@ describe('useCensusTableDependencies', () => {
     vi.mocked(useDailyRecordBeds).mockReturnValue(
       asHookValue<ReturnType<typeof useDailyRecordBeds>>({})
     );
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordStaff>>({ activeExtraBeds: ['E1'] })
+    vi.mocked(useDailyRecordMeta).mockReturnValue(
+      asHookValue<ReturnType<typeof useDailyRecordMeta>>({
+        date: '2026-02-20',
+        rayenCoverageCompletedAt: '',
+        activeExtraBeds: ['E1'],
+      })
     );
     vi.mocked(useDailyRecordOverrides).mockReturnValue(
       asHookValue<ReturnType<typeof useDailyRecordOverrides>>({})
@@ -121,7 +125,7 @@ describe('useCensusTableDependencies', () => {
     const { result } = renderHook(() => useCensusTableDependencies());
 
     expect(result.current.role).toBe('admin');
-    expect(result.current.staff?.activeExtraBeds).toEqual(['E1']);
+    expect(result.current.meta?.activeExtraBeds).toEqual(['E1']);
     expect(result.current.config.columns.bed).toBe(80);
     expect(result.current.tableConfigLoading).toBe(false);
     expect(result.current.resetDay).toBe(resetDay);

@@ -180,7 +180,17 @@
 @media screen and (min-width: 960px) and (max-width: 1100px) {
   .census-table-scroll > table {
     width: 100% !important;
+    max-width: 100% !important;
     min-width: 0 !important;
+  }
+
+  .census-table-scroll > table > tbody > tr > .census-diagnosis-cell {
+    min-width: 0 !important;
+  }
+
+  .census-table-scroll > table > thead > tr > th.census-column-scores,
+  .census-table-scroll > table > thead > tr > th.census-column-upc {
+    padding-inline: 2px !important;
   }
 
   .census-table-scroll > table > thead > tr > th {

@@ -5,7 +5,6 @@ const { requireAuthenticatedEmail } = require('./auth/authPolicies');
 const {
   ADMIN_OR_HOSPITAL_NURSE_ROLES,
   canWriteDailyRecordRole,
-  isAdminOrHospitalNurseRole,
   isAdminRole,
   isHospitalNurseRole,
 } = require('./auth/rolePredicates');
@@ -243,10 +242,13 @@ const assertStructuralPatchPolicy = ({ policySnapshot }) => {
 
 const assertFullRecordWritePolicy = ({ date, snapshot, record, role }) => {
   if (!snapshot.exists) {
-    if (isAdminOrHospitalNurseRole(role)) return;
+    if (isAdminRole(role)) return;
+    if (isHospitalNurseRole(role) && isWithinNurseEditingWindow(date)) return;
     throw new HttpsError(
       'permission-denied',
-      'Only administrators and hospital nurses can create daily records.'
+      isHospitalNurseRole(role)
+        ? 'The nurse editing window for this daily record has closed.'
+        : 'Only administrators and hospital nurses can create daily records.'
     );
   }
 

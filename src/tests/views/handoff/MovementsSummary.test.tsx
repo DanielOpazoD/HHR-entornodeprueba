@@ -68,7 +68,7 @@ describe('MovementsSummary', () => {
       />
     );
     expect(container.querySelector('.handoff-movements')).toHaveAttribute('data-all-empty', 'true');
-    const headings = screen.getAllByRole('heading', { level: 3 });
+    const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map(heading => heading.textContent)).toEqual([
       'Altas',
       'Traslados',
@@ -81,7 +81,7 @@ describe('MovementsSummary', () => {
       'data-all-empty',
       'false'
     );
-    expect(screen.getAllByRole('heading', { level: 3 })).toEqual(headings);
+    expect(screen.getAllByRole('heading', { level: 2 })).toEqual(headings);
     for (const name of ['Altas del turno', 'Traslados del turno', 'Hospitalización diurna / CMA']) {
       const section = screen.getByRole('region', { name });
       expect(section).toHaveAttribute('tabindex', '0');

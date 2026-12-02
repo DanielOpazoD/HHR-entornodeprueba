@@ -59,14 +59,14 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
       >
         {/* Discharges - Filtered by shift */}
         <div className="handoff-movement" data-empty={discharges.items.length === 0}>
-          <h3 className="handoff-movement-title">
+          <h2 className="handoff-movement-title">
             <UserMinus
               size={14}
               className="shrink-0 text-teal-600 print:w-4 print:h-4 print:text-red-500"
               aria-hidden="true"
             />
             Altas
-          </h3>
+          </h2>
           {discharges.items.length === 0 ? (
             <p className="handoff-movement-empty">{discharges.emptyMessage}</p>
           ) : (
@@ -128,14 +128,14 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
 
         {/* Transfers - Filtered by shift */}
         <div className="handoff-movement" data-empty={transfers.items.length === 0}>
-          <h3 className="handoff-movement-title">
+          <h2 className="handoff-movement-title">
             <ArrowRightLeft
               size={14}
               className="shrink-0 text-teal-600 print:w-4 print:h-4 print:text-blue-500"
               aria-hidden="true"
             />
             Traslados
-          </h3>
+          </h2>
           {transfers.items.length === 0 ? (
             <p className="handoff-movement-empty">{transfers.emptyMessage}</p>
           ) : (
@@ -203,14 +203,14 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
 
         {/* CMA - Day shift only */}
         <div className="handoff-movement" data-empty={cma.items.length === 0}>
-          <h3 className="handoff-movement-title">
+          <h2 className="handoff-movement-title">
             <Sun
               size={14}
               className="shrink-0 text-teal-600 print:w-4 print:h-4 print:text-orange-500"
               aria-hidden="true"
             />
             Hospitalización Diurna / CMA
-          </h3>
+          </h2>
           {cma.items.length === 0 ? (
             <p className="handoff-movement-empty">{cma.emptyMessage}</p>
           ) : (

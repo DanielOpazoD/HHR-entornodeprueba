@@ -77,6 +77,13 @@ const SESSION_KEYS_SURVIVING_LOGOUT = new Set([
   'hhr_recent_manual_logout_v1',
 ]);
 
+/** Legacy unprefixed localStorage keys that should also be shed on logout. */
+const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
+  'MIGRATION_V1_PATIENT_MASTER',
+  'criticalErrors',
+  'censusEmailRecipients',
+];
+
 const clearUserScopedLocalStorage = (): void => {
   if (typeof localStorage === 'undefined') return;
   const keysToRemove: string[] = [];
@@ -87,6 +94,7 @@ const clearUserScopedLocalStorage = (): void => {
     }
   }
   keysToRemove.forEach(key => localStorage.removeItem(key));
+  LEGACY_KEYS_CLEARED_ON_LOGOUT.forEach(key => localStorage.removeItem(key));
 };
 
 const clearUserScopedSessionStorage = (): void => {

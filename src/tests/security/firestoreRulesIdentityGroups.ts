@@ -415,12 +415,20 @@ export function registerFirestoreRulesIdentityGroups({
       );
     });
 
-    it('Editors can create census access user documents', async () => {
+    it('Editors can create census access user documents without escalating to admin', async () => {
       await assertSucceeds(
         editor().doc('census-access-users/user_editor_managed').set({
           id: 'user_editor_managed',
           email: 'viewer@example.com',
           role: 'viewer',
+          isActive: true,
+        })
+      );
+      await assertFails(
+        editor().doc('census-access-users/user_escalated_admin').set({
+          id: 'user_escalated_admin',
+          email: 'escalated@example.com',
+          role: 'admin',
           isActive: true,
         })
       );
@@ -465,9 +473,11 @@ export function registerFirestoreRulesIdentityGroups({
       await assertFails(unauth().doc(bookmarkPath).set({ alignment: 'right' }));
     });
 
-    it('Clinical roles can read and write bookmarks', async () => {
+    it('Clinical editors can read and write bookmarks while viewers remain read-only', async () => {
       await assertSucceeds(nurse().doc(bookmarkPath).set({ alignment: 'right' }));
       await assertSucceeds(nurse().doc(bookmarkPath).get());
+      await assertSucceeds(authed().doc(bookmarkPath).get());
+      await assertFails(authed().doc(bookmarkPath).set({ alignment: 'left' }));
     });
 
     it('Authenticated users without a clinical role cannot read or write bookmarks', async () => {

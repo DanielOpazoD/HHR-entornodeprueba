@@ -66,7 +66,10 @@ export const DemographicsAdmissionOriginField: React.FC<DemographicsAdmissionOri
 
       {localData.admissionOrigin === 'Otro' && (
         <input
+          id="demographics-admission-origin-details"
+          name="admissionOriginDetails"
           type="text"
+          aria-label="Detalle de origen del ingreso"
           aria-invalid={isOriginDetailsMissing || undefined}
           className={clsx('hhr-field', isOriginDetailsMissing && missingRequiredClass)}
           placeholder="Especifique origen…"
