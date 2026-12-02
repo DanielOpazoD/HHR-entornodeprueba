@@ -16,7 +16,7 @@ export const useCensusTableRuntime = ({ currentDateString }: UseCensusTableRunti
     currentDateString,
     role: dependencies.role,
     beds: dependencies.beds,
-    activeExtraBeds: dependencies.staff?.activeExtraBeds || NO_EXTRA_BEDS,
+    activeExtraBeds: dependencies.meta?.activeExtraBeds || NO_EXTRA_BEDS,
     overrides: dependencies.overrides,
     columns,
     resetDay: dependencies.resetDay,

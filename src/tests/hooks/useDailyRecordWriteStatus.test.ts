@@ -1,6 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useDailyRecordWriteStatus } from '@/features/census/hooks/useDailyRecordWriteStatus';
+import {
+  useDailyRecordWriteStatus,
+  useIsDailyRecordSyncCommit,
+} from '@/features/census/hooks/useDailyRecordWriteStatus';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
 
 const deferred = () => {
@@ -100,6 +103,50 @@ describe('useDailyRecordWriteStatus', () => {
     } finally {
       gate.resolve();
       await write;
+      view.unmount();
+    }
+  });
+
+  it('useIsDailyRecordSyncCommit skips re-renders during ordinary bed edits', async () => {
+    const date = 'hook-ordinary-isolation';
+    const ordinaryGate = deferred();
+    const syncGate = deferred();
+    let renders = 0;
+    const view = renderHook(() => {
+      renders += 1;
+      return useIsDailyRecordSyncCommit(date);
+    });
+    let ordinary!: Promise<void>;
+    let sync!: Promise<void>;
+    try {
+      expect(renders).toBe(1);
+      expect(view.result.current).toBe(false);
+
+      await act(async () => {
+        ordinary = runExclusiveDailyRecordWrite(date, () => ordinaryGate.promise);
+      });
+      await act(async () => {
+        ordinaryGate.resolve();
+        await ordinary;
+      });
+      expect(renders).toBe(1);
+      expect(view.result.current).toBe(false);
+
+      await act(async () => {
+        sync = runExclusiveDailyRecordWrite(date, () => syncGate.promise, {
+          kind: 'clinical_sync',
+        });
+      });
+      expect(view.result.current).toBe(true);
+      await act(async () => {
+        syncGate.resolve();
+        await sync;
+      });
+      expect(view.result.current).toBe(false);
+    } finally {
+      ordinaryGate.resolve();
+      syncGate.resolve();
+      await Promise.all([ordinary, sync]);
       view.unmount();
     }
   });

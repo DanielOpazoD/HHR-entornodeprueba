@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useDailyRecordBeds,
   useDailyRecordData,
+  useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordOverrides,
-  useDailyRecordStaff,
 } from '@/context/DailyRecordContext';
 import {
   useDailyRecordBedActions,
@@ -31,7 +31,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordData: vi.fn(),
   useDailyRecordMovements: vi.fn(),
   useDailyRecordBeds: vi.fn(),
-  useDailyRecordStaff: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordOverrides: vi.fn(),
 }));
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
@@ -101,8 +101,12 @@ describe('CensusTable rows', () => {
     vi.mocked(useDailyRecordBeds).mockReturnValue(
       asContextReturn<ReturnType<typeof useDailyRecordBeds>>({ R1: patient })
     );
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordStaff>>({ activeExtraBeds: [] })
+    vi.mocked(useDailyRecordMeta).mockReturnValue(
+      asContextReturn<ReturnType<typeof useDailyRecordMeta>>({
+        date: record.date,
+        rayenCoverageCompletedAt: '',
+        activeExtraBeds: [],
+      })
     );
     vi.mocked(useDailyRecordOverrides).mockReturnValue(
       asContextReturn<ReturnType<typeof useDailyRecordOverrides>>({})

@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 
-import { buildCensusTableLayoutBindings } from '@/features/census/controllers/censusTableLayoutController';
+import {
+  resolveCensusTableProjection,
+  resolveCensusTableStyle,
+} from '@/features/census/controllers/censusTableLayoutController';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRuntime';
 import { canReadClinicalDocuments } from '@/shared/access/clinicalDocumentAccessPolicy';
@@ -56,53 +59,87 @@ export const useCensusTableBindingsModel = ({
     [movements?.discharges]
   );
 
-  const bindings = useMemo(() => {
-    if (!tableViewModel.beds) {
-      return null;
-    }
+  // Keep projected columns, table style, and header props referentially stable across patient
+  // edits so React.memo on CensusTableHeader and EmptyBedRow stays intact.
+  const tableProjection = useMemo(
+    () => resolveCensusTableProjection(tableViewModel.columns, accessProfile),
+    [accessProfile, tableViewModel.columns]
+  );
 
-    return buildCensusTableLayoutBindings({
-      currentDateString,
+  const tableStyle = useMemo(
+    () => resolveCensusTableStyle(tableProjection.visibleTotalWidth),
+    [tableProjection.visibleTotalWidth]
+  );
+
+  const headerProps = useMemo(
+    () => ({
       readOnly,
-      clinicalEditingDisabled,
-      columns: tableViewModel.columns,
+      columns: tableProjection.projectedColumns,
       isEditMode: tableViewModel.isEditMode,
       canDeleteRecord: tableViewModel.canDeleteRecord,
       resetDayDeniedMessage: tableViewModel.resetDayDeniedMessage,
       onClearAll: tableViewModel.handleClearAll,
       accessProfile,
       onResizeColumn: tableViewModel.handleColumnResize,
+    }),
+    [
+      accessProfile,
+      readOnly,
+      tableProjection.projectedColumns,
+      tableViewModel.canDeleteRecord,
+      tableViewModel.handleClearAll,
+      tableViewModel.handleColumnResize,
+      tableViewModel.isEditMode,
+      tableViewModel.resetDayDeniedMessage,
+    ]
+  );
+
+  const bodyProps = useMemo(
+    () => ({
       unifiedRows: tableViewModel.unifiedRows,
+      currentDateString,
+      readOnly,
+      clinicalEditingDisabled,
+      columns: tableProjection.projectedColumns,
+      visibleColumnCount: tableProjection.visibleColumnCount,
       bedTypes: tableViewModel.bedTypes,
       role: tableViewModel.role,
+      accessProfile,
       clinicalDocumentCountsByBedId,
       dischargedRuts,
       onAction: tableViewModel.handleRowAction,
-      totalWidth: tableViewModel.totalWidth,
-    });
-  }, [
-    clinicalDocumentCountsByBedId,
-    currentDateString,
-    clinicalEditingDisabled,
-    dischargedRuts,
-    readOnly,
-    accessProfile,
-    tableViewModel.bedTypes,
-    tableViewModel.beds,
-    tableViewModel.canDeleteRecord,
-    tableViewModel.columns,
-    tableViewModel.handleClearAll,
-    tableViewModel.handleColumnResize,
-    tableViewModel.handleRowAction,
-    tableViewModel.isEditMode,
-    tableViewModel.unifiedRows,
-    tableViewModel.resetDayDeniedMessage,
-    tableViewModel.role,
-    tableViewModel.totalWidth,
-  ]);
+    }),
+    [
+      accessProfile,
+      clinicalDocumentCountsByBedId,
+      clinicalEditingDisabled,
+      currentDateString,
+      dischargedRuts,
+      readOnly,
+      tableProjection.projectedColumns,
+      tableProjection.visibleColumnCount,
+      tableViewModel.bedTypes,
+      tableViewModel.handleRowAction,
+      tableViewModel.role,
+      tableViewModel.unifiedRows,
+    ]
+  );
+
+  const bindings = useMemo(() => {
+    if (!tableViewModel.beds) {
+      return null;
+    }
+
+    return {
+      headerProps,
+      bodyProps,
+      tableStyle,
+    };
+  }, [bodyProps, headerProps, tableStyle, tableViewModel.beds]);
 
   return {
     isReady: Boolean(tableViewModel.beds) && Boolean(bindings),
+    recordDate: tableViewModel.meta?.date,
     bindings,
   };
 };

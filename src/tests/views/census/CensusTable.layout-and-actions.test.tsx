@@ -6,9 +6,9 @@ import { REGULAR_BEDS } from '@/constants/beds';
 import {
   useDailyRecordBeds,
   useDailyRecordData,
+  useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordOverrides,
-  useDailyRecordStaff,
 } from '@/context/DailyRecordContext';
 import {
   useDailyRecordBedActions,
@@ -52,7 +52,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordData: vi.fn(),
   useDailyRecordMovements: vi.fn(),
   useDailyRecordBeds: vi.fn(),
-  useDailyRecordStaff: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordOverrides: vi.fn(),
 }));
 
@@ -262,8 +262,10 @@ describe('CensusTable layout and actions', () => {
     vi.mocked(useDailyRecordBeds).mockReturnValue(
       asContextReturn<ReturnType<typeof useDailyRecordBeds>>({})
     );
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordStaff>>({
+    vi.mocked(useDailyRecordMeta).mockReturnValue(
+      asContextReturn<ReturnType<typeof useDailyRecordMeta>>({
+        date: mockRecord.date,
+        rayenCoverageCompletedAt: '',
         activeExtraBeds: ['E1'],
       })
     );

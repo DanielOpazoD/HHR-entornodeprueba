@@ -2,11 +2,17 @@ import { useMemo, type CSSProperties } from 'react';
 import { useCensusLogic } from '@/features/census/hooks/useCensusLogic';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { BEDS } from '@/constants/beds';
-import { buildVisibleBeds } from '@/features/census/controllers/censusTableViewController';
+import {
+  buildVisibleBedsFromSignature,
+  resolveVisibleExtraBedsSignature,
+} from '@/features/census/controllers/censusTableViewController';
+import type { BedDefinition } from '@/types/domain/beds';
+
+const EMPTY_VISIBLE_BEDS: BedDefinition[] = [];
 
 interface UseCensusViewModelResult extends ReturnType<typeof useCensusLogic> {
   marginStyle: CSSProperties;
-  visibleBeds: ReturnType<typeof buildVisibleBeds>;
+  visibleBeds: BedDefinition[];
 }
 
 export const useCensusViewModel = (currentDateString: string): UseCensusViewModelResult => {
@@ -18,17 +24,21 @@ export const useCensusViewModel = (currentDateString: string): UseCensusViewMode
     [config.pageMargin]
   );
 
+  const visibleExtraBedsSignature = censusLogic.beds
+    ? resolveVisibleExtraBedsSignature({
+        allBeds: BEDS,
+        beds: censusLogic.beds,
+        activeExtraBeds: censusLogic.activeExtraBeds,
+      })
+    : null;
+
   const visibleBeds = useMemo(() => {
-    if (!censusLogic.beds) {
-      return [];
+    if (visibleExtraBedsSignature === null) {
+      return EMPTY_VISIBLE_BEDS;
     }
 
-    return buildVisibleBeds({
-      allBeds: BEDS,
-      beds: censusLogic.beds,
-      activeExtraBeds: censusLogic.staff?.activeExtraBeds || [],
-    });
-  }, [censusLogic.beds, censusLogic.staff?.activeExtraBeds]);
+    return buildVisibleBedsFromSignature(BEDS, visibleExtraBedsSignature);
+  }, [visibleExtraBedsSignature]);
 
   return {
     ...censusLogic,

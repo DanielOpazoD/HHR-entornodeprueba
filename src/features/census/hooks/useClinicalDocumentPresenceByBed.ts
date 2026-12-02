@@ -19,6 +19,8 @@ interface UseClinicalDocumentPresenceByBedParams {
   enabled: boolean;
 }
 
+const EMPTY_CLINICAL_DOCUMENT_COUNTS: ClinicalDocumentCountsByBed = Object.freeze({});
+
 // The module runtime caches successful imports. Do not retain a rejected promise here:
 // a later poll must be able to retry a transient chunk/network failure.
 const loadClinicalDocumentUseCases = () =>
@@ -76,7 +78,7 @@ export const useClinicalDocumentPresenceByBed = ({
 
   return useMemo(() => {
     if (!enabled || query.data === undefined) {
-      return {};
+      return EMPTY_CLINICAL_DOCUMENT_COUNTS;
     }
 
     return countActiveClinicalDocumentsByBed(bindings, query.data);

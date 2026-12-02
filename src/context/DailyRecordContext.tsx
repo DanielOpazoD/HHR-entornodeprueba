@@ -14,6 +14,7 @@ import { buildDailyRecordStatusModel } from '@/context/dailyRecordStatusControll
 import { useDailyRecordFragmentedValues } from '@/context/useDailyRecordFragmentedValues';
 import {
   DailyRecordBedsContext,
+  DailyRecordBootstrapPhaseContext,
   DailyRecordDataContext,
   DailyRecordMetaContext,
   DailyRecordMovementsContext,
@@ -45,6 +46,7 @@ export const DailyRecordProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ value, children }) => {
   const {
+    bootstrapPhaseValue,
     syncValue,
     bedsValue,
     metaValue,
@@ -59,6 +61,7 @@ export const DailyRecordProvider: React.FC<{
   return (
     <DailyRecordProviderTree
       actionsValue={actionsValue}
+      bootstrapPhaseValue={bootstrapPhaseValue}
       syncValue={syncValue}
       stabilityValue={stabilityValue}
       staffValue={staffValue}
@@ -119,6 +122,13 @@ export const useDailyRecordMovements = () => {
  */
 export const useDailyRecordSync = () => {
   return useRequiredContextValue(DailyRecordSyncContext, 'useDailyRecordSync');
+};
+
+/**
+ * Access only bootstrapPhase without subscribing to saving/saved sync ticks or lastSyncTime.
+ */
+export const useDailyRecordBootstrapPhase = () => {
+  return useRequiredContextValue(DailyRecordBootstrapPhaseContext, 'useDailyRecordBootstrapPhase');
 };
 
 /**

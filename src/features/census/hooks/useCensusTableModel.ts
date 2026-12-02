@@ -7,8 +7,9 @@ import { getTodayISO } from '@/utils/dateUtils';
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 import {
   buildCensusBedRows,
-  buildVisibleBeds,
+  buildVisibleBedsFromSignature,
   resolveVisibleBedTypes,
+  resolveVisibleExtraBedsSignature,
 } from '@/features/census/controllers/censusTableViewController';
 import {
   executeResetDayController,
@@ -57,13 +58,16 @@ export const useCensusTableModel = ({
     });
   }, [isToday, role]);
 
-  const visibleBeds = useMemo(() => {
-    return buildVisibleBeds({
-      allBeds: BEDS,
-      beds,
-      activeExtraBeds,
-    });
-  }, [activeExtraBeds, beds]);
+  const visibleExtraBedsSignature = resolveVisibleExtraBedsSignature({
+    allBeds: BEDS,
+    beds,
+    activeExtraBeds,
+  });
+
+  const visibleBeds = useMemo(
+    () => buildVisibleBedsFromSignature(BEDS, visibleExtraBedsSignature),
+    [visibleExtraBedsSignature]
+  );
 
   const { unifiedRows } = useMemo(() => {
     return buildCensusBedRows({

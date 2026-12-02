@@ -11,10 +11,11 @@ import {
   usePendingIntentionalClearTargets,
 } from '@/features/census/hooks/usePendingBedClearIds';
 
-export const CensusTableBody: React.FC<CensusTableBodyProps> = ({
+const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
   unifiedRows,
   currentDateString,
   recordLastUpdated,
+  getRecordLastUpdated: externalGetRecordLastUpdated,
   readOnly,
   clinicalEditingDisabled = false,
   columns,
@@ -32,7 +33,8 @@ export const CensusTableBody: React.FC<CensusTableBodyProps> = ({
   React.useLayoutEffect(() => {
     recordLastUpdatedRef.current = recordLastUpdated;
   }, [recordLastUpdated]);
-  const getRecordLastUpdated = React.useCallback(() => recordLastUpdatedRef.current, []);
+  const fallbackGetRecordLastUpdated = React.useCallback(() => recordLastUpdatedRef.current, []);
+  const getRecordLastUpdated = externalGetRecordLastUpdated ?? fallbackGetRecordLastUpdated;
 
   const pendingClearTargets = usePendingIntentionalClearTargets(currentDateString);
   // A confirmed crib creation projects its provisional row at click time, exactly
@@ -123,3 +125,5 @@ export const CensusTableBody: React.FC<CensusTableBodyProps> = ({
     </tbody>
   );
 };
+
+export const CensusTableBody = React.memo(CensusTableBodyComponent);

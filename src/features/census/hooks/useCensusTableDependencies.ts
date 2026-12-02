@@ -1,7 +1,7 @@
 import {
   useDailyRecordBeds,
+  useDailyRecordMeta,
   useDailyRecordOverrides,
-  useDailyRecordStaff,
 } from '@/context/DailyRecordContext';
 import { useDailyRecordDayActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
@@ -11,7 +11,7 @@ import { useTableConfig } from '@/context/TableConfigContext';
 
 export interface CensusTableDependencies {
   beds: ReturnType<typeof useDailyRecordBeds>;
-  staff: ReturnType<typeof useDailyRecordStaff>;
+  meta: ReturnType<typeof useDailyRecordMeta>;
   overrides: ReturnType<typeof useDailyRecordOverrides>;
   resetDay: ReturnType<typeof useDailyRecordDayActions>['resetDay'];
   handleRowAction: ReturnType<typeof useCensusActionCommands>['handleRowAction'];
@@ -26,7 +26,7 @@ export interface CensusTableDependencies {
 
 export const useCensusTableDependencies = (): CensusTableDependencies => {
   const beds = useDailyRecordBeds();
-  const staff = useDailyRecordStaff();
+  const meta = useDailyRecordMeta();
   const overrides = useDailyRecordOverrides();
   const { resetDay } = useDailyRecordDayActions();
   const { handleRowAction } = useCensusActionCommands();
@@ -37,7 +37,7 @@ export const useCensusTableDependencies = (): CensusTableDependencies => {
 
   return {
     beds,
-    staff,
+    meta,
     overrides,
     resetDay,
     handleRowAction,

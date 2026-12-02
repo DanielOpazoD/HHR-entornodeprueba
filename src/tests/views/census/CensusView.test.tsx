@@ -29,6 +29,7 @@ vi.mock('@/context', () => ({
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordSync: () => mockUseDailyRecordData(),
+  useDailyRecordBootstrapPhase: () => mockUseDailyRecordData()?.bootstrapPhase ?? 'local_only',
   useDailyRecordStatus: () => mockUseDailyRecordStatus(),
 }));
 

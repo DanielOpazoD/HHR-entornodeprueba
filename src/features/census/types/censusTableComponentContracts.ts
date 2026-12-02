@@ -29,6 +29,7 @@ export interface CensusTableBodyProps {
   unifiedRows: UnifiedBedRow[];
   currentDateString: string;
   recordLastUpdated?: string;
+  getRecordLastUpdated?: () => string | undefined;
   readOnly: boolean;
   clinicalEditingDisabled?: boolean;
   columns: TableColumnConfig;

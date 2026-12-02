@@ -37,6 +37,10 @@ export const DailyRecordSyncContext = createContext<
   | undefined
 >(undefined);
 
+export const DailyRecordBootstrapPhaseContext = createContext<
+  DailyRecordBootstrapPhase | undefined
+>(undefined);
+
 export const DailyRecordStabilityContext = createContext<StabilityRules | null | undefined>(
   undefined
 );
@@ -70,6 +74,7 @@ export const DailyRecordOverridesContext = createContext<Record<string, string> 
 interface DailyRecordProviderTreeProps {
   actionsValue: React.ComponentProps<typeof DailyRecordActionsContext.Provider>['value'];
   syncValue: React.ComponentProps<typeof DailyRecordSyncContext.Provider>['value'];
+  bootstrapPhaseValue: DailyRecordBootstrapPhase;
   stabilityValue: React.ComponentProps<typeof DailyRecordStabilityContext.Provider>['value'];
   staffValue: React.ComponentProps<typeof DailyRecordStaffContext.Provider>['value'];
   movementsValue: React.ComponentProps<typeof DailyRecordMovementsContext.Provider>['value'];
@@ -83,6 +88,7 @@ interface DailyRecordProviderTreeProps {
 export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = ({
   actionsValue,
   syncValue,
+  bootstrapPhaseValue,
   stabilityValue,
   staffValue,
   movementsValue,
@@ -93,22 +99,24 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
   children,
 }) => (
   <DailyRecordActionsContext.Provider value={actionsValue}>
-    <DailyRecordSyncContext.Provider value={syncValue}>
-      <DailyRecordStabilityContext.Provider value={stabilityValue}>
-        <DailyRecordStaffContext.Provider value={staffValue}>
-          <DailyRecordMovementsContext.Provider value={movementsValue}>
-            <DailyRecordBedsContext.Provider value={bedsValue}>
-              <DailyRecordMetaContext.Provider value={metaValue}>
-                <DailyRecordDataContext.Provider value={dataValue}>
-                  <DailyRecordOverridesContext.Provider value={overridesValue}>
-                    {children}
-                  </DailyRecordOverridesContext.Provider>
-                </DailyRecordDataContext.Provider>
-              </DailyRecordMetaContext.Provider>
-            </DailyRecordBedsContext.Provider>
-          </DailyRecordMovementsContext.Provider>
-        </DailyRecordStaffContext.Provider>
-      </DailyRecordStabilityContext.Provider>
-    </DailyRecordSyncContext.Provider>
+    <DailyRecordBootstrapPhaseContext.Provider value={bootstrapPhaseValue}>
+      <DailyRecordSyncContext.Provider value={syncValue}>
+        <DailyRecordStabilityContext.Provider value={stabilityValue}>
+          <DailyRecordStaffContext.Provider value={staffValue}>
+            <DailyRecordMovementsContext.Provider value={movementsValue}>
+              <DailyRecordBedsContext.Provider value={bedsValue}>
+                <DailyRecordMetaContext.Provider value={metaValue}>
+                  <DailyRecordDataContext.Provider value={dataValue}>
+                    <DailyRecordOverridesContext.Provider value={overridesValue}>
+                      {children}
+                    </DailyRecordOverridesContext.Provider>
+                  </DailyRecordDataContext.Provider>
+                </DailyRecordMetaContext.Provider>
+              </DailyRecordBedsContext.Provider>
+            </DailyRecordMovementsContext.Provider>
+          </DailyRecordStaffContext.Provider>
+        </DailyRecordStabilityContext.Provider>
+      </DailyRecordSyncContext.Provider>
+    </DailyRecordBootstrapPhaseContext.Provider>
   </DailyRecordActionsContext.Provider>
 );
