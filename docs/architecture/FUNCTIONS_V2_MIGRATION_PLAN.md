@@ -7,9 +7,9 @@
 - **Runtime Node.js:** `functions/package.json` usa Node 22 y `firebase-functions` v7 (`^7.4.0`).
 - **Errores unificados:** el 100 % de `HttpsError` ya importa desde `firebase-functions/v2/https` (verificado por `functionsV1RestrictionLint.test.ts`).
 - **Compuerta descendente:** `LEGACY_FUNCTIONS_V1_FILES` en [`scripts/lib/eslint/syntaxRestrictions.mjs`](../../scripts/lib/eslint/syntaxRestrictions.mjs) impide agregar nuevos módulos `firebase-functions/v1` y exige retirar cada archivo en el mismo PR en que deja de usar v1.
-- **Inventario tras Ola 0 + Fase A Santiago (Ola 1 + autoridad clínica crítica):**
-  - **Ya en Gen 2 (14 exports):** `signInWithRutSantiago`, `mmradDicomSantiago`, `nursingHandoffExtension` (emulador local), más los 11 callables paralelos `*Santiago` en `southamerica-west1` (`setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`, `requestSpecialtyJevSuggestionSantiago`, `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`, `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`).
-  - **Restantes en Gen 1:** 44 exports distribuidos en 19 módulos congelados en `LEGACY_FUNCTIONS_V1_FILES` (los 11 con réplica Santiago se retirarán en Fase B tras habilitar `roles/run.invoker` y migrar el cliente).
+- **Inventario tras Ola 0 + Fase A Santiago (Ola 1 + autoridad clínica + resolución de roles):**
+  - **Ya en Gen 2 (16 exports):** `signInWithRutSantiago`, `mmradDicomSantiago`, `nursingHandoffExtension` (emulador local), los 11 callables paralelos `*Santiago` en `southamerica-west1` (`setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`, `requestSpecialtyJevSuggestionSantiago`, `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`, `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`), más **`checkUserRoleSantiago`** y **`syncCurrentUserRoleClaimSantiago`** (con fallback automático y circuit breaker hacia `us-central1` en el cliente).
+  - **Restantes en Gen 1:** 44 exports distribuidos en 19 módulos congelados en `LEGACY_FUNCTIONS_V1_FILES` (los 13 con réplica Santiago se retirarán en Fase B tras habilitar `roles/run.invoker` y validar en producción).
 
 ## 2. Reglas duras de Firebase/GCP para migrar sin corte de servicio
 
@@ -34,7 +34,9 @@ Firebase CLI **rechaza sobrescribir una función Gen 1 con Gen 2 bajo el mismo n
      readcudyrhistorysantiago \
      savedailyrecordwithclinicalauthoritysantiago \
      patchdailyrecordwithclinicalauthoritysantiago \
-     applyrayenclinicalenrichmentbatchsantiago; do
+     applyrayenclinicalenrichmentbatchsantiago \
+     checkuserrolesantiago \
+     synccurrentuserroleclaimsantiago; do
      gcloud run services add-iam-policy-binding "$svc" \
        --project=hhr-pruebas \
        --region=southamerica-west1 \

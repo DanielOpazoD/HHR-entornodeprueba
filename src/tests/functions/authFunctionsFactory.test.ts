@@ -253,4 +253,30 @@ describe('functions authFunctionsFactory', () => {
     ).rejects.toMatchObject({ code: 'permission-denied' });
     expect(setCustomUserClaims).not.toHaveBeenCalled();
   });
+
+  it('executes checkUserRoleSantiago and syncCurrentUserRoleClaimSantiago with identical auth semantics', async () => {
+    const getUser = vi.fn().mockResolvedValue({ customClaims: {} });
+    const setCustomUserClaims = vi.fn().mockResolvedValue(undefined);
+    const resolveRoleForEmail = vi.fn().mockResolvedValue('doctor_urgency');
+    const api = createAuthFunctions({
+      auth: { getUser, setCustomUserClaims },
+      helpers: {
+        normalizeEmail: (value: string) => value.toLowerCase(),
+        resolveRoleForEmail,
+      },
+    });
+    const request = {
+      data: {},
+      auth: { uid: 'doc-scl', token: { email: 'doctor@hospital.invalid' } },
+    };
+
+    await expect(api.checkUserRoleSantiago.run(request)).resolves.toEqual({
+      role: 'doctor_urgency',
+    });
+    await expect(api.syncCurrentUserRoleClaimSantiago.run(request)).resolves.toEqual({
+      role: 'doctor_urgency',
+      synced: true,
+    });
+    expect(setCustomUserClaims).toHaveBeenCalledWith('doc-scl', { role: 'doctor_urgency' });
+  });
 });
