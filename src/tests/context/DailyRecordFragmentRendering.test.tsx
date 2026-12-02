@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DailyRecordProvider,
   useDailyRecordBeds,
+  useDailyRecordBootstrapPhase,
   useDailyRecordData,
   useDailyRecordMovements,
+  useDailyRecordRecord,
   useDailyRecordStaff,
 } from '@/context/DailyRecordContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -159,5 +161,61 @@ describe('daily record fragment rendering with the real provider', () => {
     });
     update(record);
     expect(counts.census.mock.lastCall?.[0].recordDate).toBe(record.date);
+  });
+
+  it('keeps useDailyRecordRecord and useDailyRecordBootstrapPhase isolated from syncStatus and lastSyncTime ticks', () => {
+    const recordSpy = vi.fn();
+    const bootstrapSpy = vi.fn();
+    const dataSpy = vi.fn();
+    const RecordOnly = memo(function RecordOnly() {
+      recordSpy(useDailyRecordRecord()?.date ?? null);
+      return null;
+    });
+    const BootstrapOnly = memo(function BootstrapOnly() {
+      bootstrapSpy(useDailyRecordBootstrapPhase());
+      return null;
+    });
+    const FullData = memo(function FullData() {
+      dataSpy(useDailyRecordData().syncStatus);
+      return null;
+    });
+
+    const record = DataFactory.createMockDailyRecord('2026-10-01');
+    const children = (
+      <>
+        <RecordOnly />
+        <BootstrapOnly />
+        <FullData />
+      </>
+    );
+
+    const view = render(
+      <DailyRecordProvider value={contextValue(record)}>{children}</DailyRecordProvider>
+    );
+    view.rerender(
+      <DailyRecordProvider
+        value={{ ...contextValue(record), syncStatus: 'saving', lastSyncTime: new Date(1000) }}
+      >
+        {children}
+      </DailyRecordProvider>
+    );
+    view.rerender(
+      <DailyRecordProvider
+        value={{ ...contextValue(record), syncStatus: 'saved', lastSyncTime: new Date(2000) }}
+      >
+        {children}
+      </DailyRecordProvider>
+    );
+    view.rerender(
+      <DailyRecordProvider
+        value={{ ...contextValue(record), syncStatus: 'idle', lastSyncTime: new Date(2000) }}
+      >
+        {children}
+      </DailyRecordProvider>
+    );
+
+    expect(recordSpy).toHaveBeenCalledTimes(1);
+    expect(bootstrapSpy).toHaveBeenCalledTimes(1);
+    expect(dataSpy).toHaveBeenCalledTimes(4);
   });
 });

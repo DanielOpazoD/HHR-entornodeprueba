@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { BEDS } from '@/constants/beds';
 import { useAuditContext } from '@/context/AuditContext';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import {
   useDailyRecordBedActions,
   useDailyRecordPersistenceActions,
@@ -54,7 +54,7 @@ export const useHandoffViewScreenModel = ({
   ui,
 }: UseHandoffViewScreenModelParams) => {
   const { selectedShift, setSelectedShift } = ui;
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const { updatePatient, updatePatientMultiple, updateClinicalCribMultiple } =
     useDailyRecordBedActions();
   const { patchRecord } = useDailyRecordPersistenceActions();

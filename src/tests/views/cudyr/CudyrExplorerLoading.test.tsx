@@ -12,7 +12,8 @@ import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/synt
 
 let generation = 0;
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: null, bootstrapPhase: 'loading' }),
+  useDailyRecordRecord: () => null,
+  useDailyRecordBootstrapPhase: () => 'loading',
 }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ role: 'viewer', currentUser: { uid: 'synthetic' } }),

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { HandoffCudyrPrintHeader } from './HandoffCudyrPrintHeader';
 import { HandoffCudyrPrintTable } from './HandoffCudyrPrintTable';
 import {
@@ -11,7 +11,7 @@ import {
 import { resolveCudyrNightApplicationDate } from '@/features/cudyr/public';
 
 export const HandoffCudyrPrint: React.FC = () => {
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
 
   const visibleBeds = useMemo(() => resolveVisibleCudyrBeds(record), [record]);
   const metrics = useMemo(() => buildCudyrPrintMetrics(record), [record]);

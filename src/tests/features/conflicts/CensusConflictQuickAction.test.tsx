@@ -12,7 +12,7 @@ vi.mock('@/context/AuthContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: mocks.record }),
+  useDailyRecordRecord: () => mocks.record,
 }));
 
 vi.mock('@/components/clinical-conflicts/ClinicalConflictCenterControl', () => ({
