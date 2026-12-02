@@ -59,11 +59,14 @@ Google / Firebase Auth
 Browser obtiene Firebase ID token
   -> Bearer token a Netlify Function
   -> Netlify verifica firma / issuer / audience del token
-  -> Netlify llama server-side al callable checkUserRole
-  -> callable consulta config/roles
-  -> Netlify valida allowedRoles del endpoint
+  -> Netlify resuelve el rol por `checkUserRole` con single-flight + caché positivo acotado (20 s, por hash de token, acotado por `exp` y 12 h en sesiones por contraseña)
+  -> callable consulta `config/roles` y estado de cuenta vigente (`hhr_account_access`)
+  -> Netlify valida `allowedRoles` del endpoint
   -> endpoint permite o rechaza
 ```
+
+- Las funciones administrativas y de envío de correo (`admin-ai-provider-*`, `send-census-email`, `send-fuga-notification`) pasan `bypassRoleCache: true` para mantener latencia de revocación **0 s**.
+- Nunca se cachean resultados `'unauthorized'` ni errores de red/callable, y la rotación del ID token invalida automáticamente la clave del caché.
 
 ## Invariantes
 

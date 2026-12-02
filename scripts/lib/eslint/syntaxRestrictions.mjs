@@ -126,7 +126,6 @@ export const LEGACY_FUNCTIONS_V1_FILES = [
   'functions/lib/medicalHandoffSpreadsheetFunctions.js',
   'functions/lib/minsalFunctions.js',
   'functions/lib/nursingHandoffDevice.js',
-  'functions/lib/nursingHandoffExtension.js',
   'functions/lib/nursingHandoffHosted.js',
   'functions/lib/prescriptionAccessFunctions.js',
   'functions/lib/pruneDailyRecordHistory.js',

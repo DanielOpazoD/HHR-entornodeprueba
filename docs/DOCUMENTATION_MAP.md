@@ -111,6 +111,7 @@ Documentos que ayudan a ejecutar trabajo, validar cambios o entender un área co
 - [docs/DEVELOPER_COMMANDS.md](DEVELOPER_COMMANDS.md)
 - [rules/README.md](../rules/README.md)
 - [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
+- [docs/architecture/FUNCTIONS_V2_MIGRATION_PLAN.md](architecture/FUNCTIONS_V2_MIGRATION_PLAN.md) — plan gradual Gen 1 → Gen 2 (Olas 0–4) y activación controlada de App Check
 
 ### Histórica o de trabajo
 

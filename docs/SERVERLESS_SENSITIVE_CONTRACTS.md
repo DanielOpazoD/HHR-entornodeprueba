@@ -37,7 +37,7 @@ cookies, sesiones, UID ni excepciones.
 - Toda Function sensible debe parsear JSON con helper compartido.
 - Toda Function sensible debe responder con envelope consistente por runtime.
 - Ninguna Function Netlify debe depender de `firebase-functions/v1`.
-- Toda Function Netlify sensible que dependa del rol del usuario debe converger con el callable `checkUserRole`, no con una lectura paralela de `config/roles`.
+- Toda Function Netlify sensible que dependa del rol del usuario debe converger con el callable `checkUserRole`, no con una lectura paralela de `config/roles`. En proxies clínicos de lectura (`syslab-proxy`, `mmrad-search`, `mmrad-dicom`, IA clínica), `firebase-auth.ts` aplica coalescing single-flight y caché positivo acotado a 20 s por hash de token (acotado por `exp` y sesión de 12 h, sin cachear `unauthorized` ni errores); las funciones administrativas y de correo (`admin-ai-provider-*`, `send-census-email`, `send-fuga-notification`) exigen `bypassRoleCache: true` (ventana de revocación 0 s).
 - `mmrad-search` sólo envía credenciales/cookies a `https://ris.mmrad.cl`, sin usuario o contraseña en la URL. Valida enlaces antes del login y cada destino de redirección; conserva rutas relativas institucionales y limita a cinco las redirecciones automáticas. Un enlace externo devuelve `400`; un destino inválido recibido del portal falla sin consultarlo.
 
 ## Firebase callable clínico
