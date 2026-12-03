@@ -151,7 +151,9 @@ export const useAuthState = (): UseAuthStateReturn => {
       commit(next);
       return;
     }
-    commit(createAuthenticatingAuthSessionState());
+    if (sessionStateRef.current.status !== 'authenticating') {
+      commit(createAuthenticatingAuthSessionState());
+    }
     const ownerKey = resolveSessionOwnerKey(next.user.uid)!;
     void Promise.resolve(reconcileAuthorizedSessionOwner(ownerKey, next.user.role ?? 'viewer'))
       .then(() => {
