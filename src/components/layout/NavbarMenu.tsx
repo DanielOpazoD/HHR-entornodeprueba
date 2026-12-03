@@ -19,11 +19,14 @@ interface MenuItemProps {
   icon: LucideIcon;
   label: string;
   onClick: () => void;
+  onPrefetch?: () => void;
 }
 
-const MenuItem: React.FC<MenuItemProps> = ({ icon: Icon, label, onClick }) => (
+const MenuItem: React.FC<MenuItemProps> = ({ icon: Icon, label, onClick, onPrefetch }) => (
   <button
     onClick={onClick}
+    onPointerEnter={onPrefetch}
+    onFocus={onPrefetch}
     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100 transition-colors text-left"
   >
     <Icon size={16} className="text-slate-500" />
@@ -55,6 +58,7 @@ interface NavbarMenuProps {
   setModule: (mod: ModuleType) => void;
   censusViewMode: 'REGISTER' | 'ANALYTICS';
   visibleModules: readonly ModuleType[];
+  onPrefetchModule?: (mod: ModuleType) => void;
 }
 
 export const NavbarMenu: React.FC<NavbarMenuProps> = ({
@@ -62,6 +66,7 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
   setModule,
   censusViewMode,
   visibleModules,
+  onPrefetchModule,
 }) => {
   const { isOpen, menuRef, toggle, close } = useDropdownMenu();
   const auth = useAuth();
@@ -74,7 +79,10 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
 
   const handleItemClick = (item: NavItemConfig) => {
     if (item.actionType === 'MODULE_CHANGE' && item.module) {
-      setModule(item.module);
+      const targetModule = item.module;
+      React.startTransition(() => {
+        setModule(targetModule);
+      });
     }
 
     close();
@@ -125,6 +133,11 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
                   icon={item.icon}
                   label={item.label}
                   onClick={() => handleItemClick(item)}
+                  onPrefetch={
+                    item.module && onPrefetchModule
+                      ? () => onPrefetchModule(item.module as ModuleType)
+                      : undefined
+                  }
                 />
               ))}
               {hasPrescriptionLinks && (

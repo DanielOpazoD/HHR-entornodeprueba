@@ -154,4 +154,16 @@ describe('NavbarTabs', () => {
     rerender(<NavbarTabs {...defaultProps} currentModule="ANALYTICS" />);
     expect(menuBtn.className).toContain('bg-white/[0.16]');
   });
+
+  it('triggers onPrefetchModule on pointerEnter and focus for clinical tabs and utility items', () => {
+    const onPrefetchModule = vi.fn();
+    render(<NavbarTabs {...defaultProps} onPrefetchModule={onPrefetchModule} />);
+
+    fireEvent.pointerEnter(screen.getByText('Entrega Turno Enfermería'));
+    expect(onPrefetchModule).toHaveBeenCalledWith('NURSING_HANDOFF');
+
+    fireEvent.click(screen.getByTitle('Más módulos'));
+    fireEvent.focus(screen.getByText('Estadísticas'));
+    expect(onPrefetchModule).toHaveBeenCalledWith('ANALYTICS');
+  });
 });

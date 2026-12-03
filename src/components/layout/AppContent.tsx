@@ -41,6 +41,10 @@ interface AppContentProps {
   radiologyViewer?: DateStripRadiologyViewer;
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  /** Warms a lazy module chunk on hover/focus before the user clicks its tab. */
+  onPrefetchModule?: (module: ModuleType) => void;
+  /** Warms a hovered/focused calendar day from local IndexedDB before click. */
+  onPrefetchDay?: (date: string) => void;
   /** Allows secondary shell overlays to yield to initial census paint. */
   secondaryStartupReady?: boolean;
   /** Allows remote-backed secondary subsystems (reminders, backup archive probe) to yield to opening census remote confirmation. */
@@ -138,6 +142,8 @@ export const AppContent: React.FC<AppContentProps> = ({
   renderFeatureQuickActions,
   radiologyViewer,
   renderCensusTrailingActions,
+  onPrefetchModule,
+  onPrefetchDay,
   secondaryStartupReady = true,
   postRemoteStartupReady = secondaryStartupReady,
 }) => {
@@ -186,6 +192,8 @@ export const AppContent: React.FC<AppContentProps> = ({
           renderFeatureQuickActions={renderFeatureQuickActions}
           radiologyViewer={radiologyViewer}
           renderCensusTrailingActions={renderCensusTrailingActions}
+          onPrefetchModule={onPrefetchModule}
+          onPrefetchDay={onPrefetchDay}
         />
         {secondaryStartupReady ? (
           <React.Suspense fallback={null}>

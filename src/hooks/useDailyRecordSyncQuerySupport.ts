@@ -34,15 +34,24 @@ export const useDeferredRemoteHydration = (
   remoteSyncStatus: RemoteSyncRuntimeStatus
 ): RemoteSyncRuntimeStatus => {
   const queryClient = useQueryClient();
+  // Deferring the first point-read to idle only helps during cold/F5 startup
+  // while painting the initial opening day; once the user navigates manually
+  // to another day, remote confirmation should run immediately without an
+  // extra idle delay.
+  const [initialOpeningDate] = useState(currentDateString);
+  const isInitialOpeningDay = currentDateString === initialOpeningDate;
   const cached = queryClient.getQueryData<DailyRecordQueryResult>(
     queryKeys.dailyRecord.byDate(currentDateString)
   );
   // Idle scheduling only helps while painting unconfirmed local data.
-  // Promote immediately on a settled local miss or once the live listener
-  // (or cache) already holds a server-confirmed record so freshness guards
-  // and post-confirmation hooks do not sit blocked behind an idle timer.
+  // Promote immediately on a settled local miss, on manual day switches, or
+  // once the live listener (or cache) already holds a server-confirmed record
+  // so freshness guards and post-confirmation hooks do not sit blocked behind
+  // an idle timer.
   const shouldPromoteImmediately =
-    cached?.record === null || Boolean(cached?.record && cached.runtime?.serverConfirmed);
+    !isInitialOpeningDay ||
+    cached?.record === null ||
+    Boolean(cached?.record && cached.runtime?.serverConfirmed);
   const [remoteHydrationReadyDate, setRemoteHydrationReadyDate] = useState<string | null>(null);
   const readySignature = remoteSyncStatus === 'ready' ? currentDateString : null;
   const shouldDeferRemoteHydration =

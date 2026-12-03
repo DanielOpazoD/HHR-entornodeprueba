@@ -13,7 +13,11 @@ import { AppRouter } from '@/app-shell/routing/AppRouter';
 import type { AppRouterShellState } from '@/app-shell/routing/appRouterController';
 import type { UseUIStateReturn } from '@/hooks/useUIState';
 import { CensusEmailConfigModal, GlobalPatientSearchModal } from '@/views/LazyViews';
+import { preloadModuleRoute } from '@/views/moduleRoutePreloader';
 import { CensusProvider } from '@/context/CensusContext';
+import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { queryClient } from '@/config/queryClient';
+import { prefetchLocalDailyRecord } from '@/hooks/controllers/dailyRecordQueryController';
 import type { AuthContextType } from '@/context/AuthContext';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { DeferredSystemHealthReporter } from '@/app-shell/runtime/DeferredSystemHealthReporter';
@@ -142,6 +146,18 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     []
   );
 
+  const repositories = useOptionalRepositories();
+  const handlePrefetchDay = React.useCallback(
+    (date: string) => {
+      const dailyRecord = repositories?.dailyRecord;
+      if (!dailyRecord || !date) {
+        return;
+      }
+      void prefetchLocalDailyRecord(queryClient, dailyRecord, date).catch(() => undefined);
+    },
+    [repositories]
+  );
+
   const shouldMountHandoffExtensionConnection =
     typeof window !== 'undefined' && window.location.pathname === '/conectar-entrega-turno';
 
@@ -165,6 +181,8 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
           renderFeatureQuickActions={renderFeatureQuickActions}
           radiologyViewer={RadiologyViewerModal}
           renderCensusTrailingActions={renderCensusTrailingActions}
+          onPrefetchModule={preloadModuleRoute}
+          onPrefetchDay={handlePrefetchDay}
           secondaryStartupReady={isSecondaryStartupReady}
           postRemoteStartupReady={isPostRemoteStartupReady}
         />

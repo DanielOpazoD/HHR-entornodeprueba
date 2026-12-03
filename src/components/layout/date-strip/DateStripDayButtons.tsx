@@ -39,6 +39,7 @@ interface DateStripDayButtonsProps {
    */
   clinicalToday?: string;
   currentModule?: ModuleType;
+  onPrefetchDay?: (dateString: string) => void;
 }
 
 export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
@@ -51,6 +52,7 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
   calendarToday,
   clinicalToday,
   currentModule,
+  onPrefetchDay,
 }) => {
   const [windowWidth, setWindowWidth] = React.useState(
     typeof window !== 'undefined' ? window.innerWidth : 1200
@@ -94,11 +96,12 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
             clinicalToday,
           })
         : null;
+      const dayDateString = buildDayDateString(selectedYear, selectedMonth, day);
       // Clinical today drives the HOY marker; fall back to the hospital calendar date when
       // no clinical day was provided (handoff modules).
       const isClinicalToday = classification
         ? classification.isClinicalToday
-        : buildDayDateString(selectedYear, selectedMonth, day) === calendarToday;
+        : dayDateString === calendarToday;
       // A selected day that sits before the clinical today is the dangerous "you are
       // editing a previous day" state — mark it amber.
       const isSelectedPast = isSelected && Boolean(classification?.isBeforeClinicalToday);
@@ -108,11 +111,17 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
         day,
         referenceDay: futureBlockReferenceDay,
       });
+      const triggerDayPrefetch =
+        !isSelected && !isFutureBlocked && onPrefetchDay
+          ? () => onPrefetchDay(dayDateString)
+          : undefined;
 
       return (
         <button
           key={day}
           onClick={() => !isFutureBlocked && setSelectedDay(day)}
+          onPointerEnter={triggerDayPrefetch}
+          onFocus={triggerDayPrefetch}
           disabled={isFutureBlocked}
           aria-pressed={isSelected}
           aria-label={isClinicalToday ? `${fullDate} (hoy)` : fullDate}
