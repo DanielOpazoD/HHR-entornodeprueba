@@ -15,7 +15,7 @@ export const resetSantiagoCallableCooldownsForTest = (): void => {
   santiagoFallbackUntilByEndpoint.clear();
 };
 
-export const shouldPreferSantiagoFunctions = (): boolean => {
+export const shouldPreferSantiagoFunctions = (runtimeProjectId?: string): boolean => {
   const requested = import.meta.env.VITE_CLINICAL_FUNCTIONS_REGION;
   if (requested === 'legacy' || requested === 'southamerica-east1' || requested === 'us-central1') {
     return false;
@@ -23,7 +23,8 @@ export const shouldPreferSantiagoFunctions = (): boolean => {
   if (requested === SANTIAGO_FUNCTIONS_REGION) {
     return true;
   }
-  return import.meta.env.VITE_FIREBASE_PROJECT_ID === 'hhr-pruebas';
+  const activeProjectId = runtimeProjectId?.trim() || import.meta.env.VITE_FIREBASE_PROJECT_ID;
+  return activeProjectId === 'hhr-pruebas';
 };
 
 const normalizeCallableErrorCode = (error: unknown): string =>
@@ -66,7 +67,7 @@ export interface SantiagoPreferredCallableOptions {
   /** Authoring session guard asserted before and after every async boundary. */
   checkSession?: () => void;
   runtime?: Pick<FunctionsRuntime, 'getFunctions'> &
-    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>>;
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions' | 'getProjectId'>>;
   /** Disable fallback for best-effort calls (such as warmups) that should not fire twice. */
   allowFallback?: boolean;
 }
@@ -90,7 +91,7 @@ export const invokeSantiagoPreferredCallable = async <Request, Result>(
 
   const cooldownUntil = santiagoFallbackUntilByEndpoint.get(santiagoName) ?? 0;
   const shouldTrySantiago =
-    shouldPreferSantiagoFunctions() &&
+    shouldPreferSantiagoFunctions(runtime.getProjectId?.()) &&
     typeof runtime.getRegionalFunctions === 'function' &&
     Date.now() >= cooldownUntil;
 

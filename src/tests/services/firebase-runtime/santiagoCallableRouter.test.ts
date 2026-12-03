@@ -98,6 +98,32 @@ describe('santiagoCallableRouter', () => {
     expect(shouldPreferSantiagoFunctions()).toBe(true);
   });
 
+  it('routes to Santiago using runtime FirebaseApp projectId when build-time VITE_FIREBASE_PROJECT_ID is unset', async () => {
+    expect(shouldPreferSantiagoFunctions('hhr-pruebas')).toBe(true);
+    expect(shouldPreferSantiagoFunctions('other-project')).toBe(false);
+
+    mocks.invoke.mockResolvedValueOnce({ data: { ok: true } });
+    await invokeSantiagoPreferredCallable(
+      { ok: true },
+      {
+        santiagoName: 'clinicalChecklistsSantiago',
+        fallbackName: 'clinicalChecklists',
+        fallbackRegion: 'southamerica-east1',
+        runtime: {
+          getFunctions: mocks.getFunctions,
+          getRegionalFunctions: mocks.getRegionalFunctions,
+          getProjectId: () => 'hhr-pruebas',
+        },
+      }
+    );
+
+    expect(mocks.getRegionalFunctions).toHaveBeenCalledWith(SANTIAGO_FUNCTIONS_REGION);
+    expect(mocks.httpsCallable).toHaveBeenCalledWith(
+      { region: SANTIAGO_FUNCTIONS_REGION },
+      'clinicalChecklistsSantiago'
+    );
+  });
+
   it('classifies only transport/availability failures as recoverable for Santiago fallback', () => {
     expect(isRecoverableSantiagoEndpointError({ code: 'functions/unavailable' })).toBe(true);
     expect(isRecoverableSantiagoEndpointError({ code: 'unavailable' })).toBe(true);

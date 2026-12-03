@@ -27,6 +27,7 @@ import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickAct
 import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { markPerf } from '@/shared/runtime/perfAudit';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { DATE_STRIP_QUICK_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickActionStyles';
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 
@@ -122,6 +123,14 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     idleTimeoutMs: 1_500,
   });
   useWarmDailyRecordSavePath({ ready: isPostRemoteStartupReady });
+  React.useEffect(() => {
+    if (!isPostRemoteStartupReady) return undefined;
+    return scheduleWhenIdle(() => {
+      void import('@/services/storage/indexeddb/indexedDbLocalHygieneService')
+        .then(module => module.runPostStartupLocalStorageHygiene({ activeDate: openingDay }))
+        .catch(() => undefined);
+    }, 5_000);
+  }, [isPostRemoteStartupReady, openingDay]);
   React.useEffect(() => {
     markPerf('auth-shell:mounted');
   }, []);

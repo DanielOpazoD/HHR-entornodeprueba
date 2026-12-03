@@ -8,6 +8,7 @@ export interface FunctionsRuntime {
   ready: Promise<unknown>;
   getFunctions: () => Promise<Functions>;
   getRegionalFunctions: (region: string) => Promise<Functions>;
+  getProjectId?: () => string | undefined;
 }
 
 export const createFunctionsRuntime = (
@@ -16,6 +17,7 @@ export const createFunctionsRuntime = (
   ready: adapter.ready,
   getFunctions: () => adapter.getFunctions(),
   getRegionalFunctions: region => adapter.getRegionalFunctions(region),
+  getProjectId: () => adapter.getOptionalApp()?.options?.projectId,
 });
 
 export const defaultFunctionsRuntime: FunctionsRuntime = createFunctionsRuntime();
