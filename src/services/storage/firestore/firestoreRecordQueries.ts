@@ -64,6 +64,58 @@ export interface FirestoreRecordSnapshotMetadata {
 export const isServerConfirmedSnapshot = (metadata?: FirestoreRecordSnapshotMetadata): boolean =>
   metadata?.fromCache === false && metadata.hasPendingWrites === false;
 
+/**
+ * Maximum window during which an ordinary initial point read (`source: 'default'`)
+ * waits for an already-open `onSnapshot` listener on the same hospital+date to
+ * deliver its first server-confirmed snapshot before issuing a fallback `getDoc`.
+ * Eliminates the cold-cache shift-change double download (`onSnapshot` + `getDoc`)
+ * while preserving bounded fallback if the listener stalls or errors.
+ */
+const INITIAL_SERVER_LISTENER_COALESCE_WINDOW_MS = 1_200;
+
+interface PendingInitialServerListener {
+  startedAt: number;
+  promise: Promise<FirestoreSingleRecordReadResult | null>;
+  deliver: (result: FirestoreSingleRecordReadResult) => void;
+  cancel: () => void;
+}
+
+const pendingInitialServerListeners = new Map<string, PendingInitialServerListener>();
+
+const getInitialServerListenerKey = (date: string): string => `${getActiveHospitalId()}:${date}`;
+
+const isBrowserOffline = (): boolean =>
+  typeof navigator !== 'undefined' && navigator.onLine === false;
+
+const awaitActiveInitialServerListener = async (
+  date: string
+): Promise<FirestoreSingleRecordReadResult | null> => {
+  if (isBrowserOffline()) {
+    return null;
+  }
+  const key = getInitialServerListenerKey(date);
+  const pending = pendingInitialServerListeners.get(key);
+  if (!pending) {
+    return null;
+  }
+  const remainingMs = INITIAL_SERVER_LISTENER_COALESCE_WINDOW_MS - (Date.now() - pending.startedAt);
+  if (remainingMs <= 0) {
+    pending.cancel();
+    return null;
+  }
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<null>(resolve => {
+    timeoutId = setTimeout(() => resolve(null), remainingMs);
+  });
+  try {
+    return await Promise.race([pending.promise, timeoutPromise]);
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+};
+
 interface FirestoreSingleRecordReadOptions {
   /** Bypasses local Firestore cache when an accepted write needs an authoritative readback. */
   source?: 'default' | 'server';
@@ -74,6 +126,13 @@ export const getRecordFromFirestoreDetailed = async (
   options: FirestoreSingleRecordReadOptions = {}
 ): Promise<FirestoreSingleRecordReadResult> => {
   try {
+    if (options.source !== 'server') {
+      const coalesced = await awaitActiveInitialServerListener(date);
+      if (coalesced) {
+        return coalesced;
+      }
+    }
+
     const docRef = getRecordDocRef(date);
     const docSnap =
       options.source === 'server' ? await getDocFromServer(docRef) : await getDoc(docRef);
@@ -301,8 +360,31 @@ export const subscribeToRecord = (
   onError?: (error: unknown) => void
 ): (() => void) => {
   const docRef = getRecordDocRef(date);
+  const listenerKey = getInitialServerListenerKey(date);
 
-  return onSnapshot(
+  let settled = false;
+  let resolveInitial!: (result: FirestoreSingleRecordReadResult | null) => void;
+  const initialPromise = new Promise<FirestoreSingleRecordReadResult | null>(resolve => {
+    resolveInitial = resolve;
+  });
+  const finishInitial = (result: FirestoreSingleRecordReadResult | null) => {
+    if (settled) return;
+    settled = true;
+    if (pendingInitialServerListeners.get(listenerKey) === entry) {
+      pendingInitialServerListeners.delete(listenerKey);
+    }
+    resolveInitial(result);
+  };
+  const entry: PendingInitialServerListener = {
+    startedAt: Date.now(),
+    promise: initialPromise,
+    deliver: result => finishInitial(result),
+    cancel: () => finishInitial(null),
+  };
+  pendingInitialServerListeners.get(listenerKey)?.cancel();
+  pendingInitialServerListeners.set(listenerKey, entry);
+
+  const unsubscribe = onSnapshot(
     docRef,
     { includeMetadataChanges: true },
     docSnap => {
@@ -316,10 +398,20 @@ export const subscribeToRecord = (
         metadata.hasPendingWrites,
         docSnap.exists()
       );
+      const serverConfirmed = isServerConfirmedSnapshot(metadata);
       if (docSnap.exists()) {
         const data = docSnap.data();
-        callback(docToRecord(data, date), metadata.hasPendingWrites, metadata);
-        if (!metadata.fromCache && !metadata.hasPendingWrites) {
+        const record = docToRecord(data, date);
+        if (serverConfirmed) {
+          entry.deliver({
+            status: 'resolved',
+            serverConfirmed: true,
+            hasPendingWrites: false,
+            record,
+          });
+        }
+        callback(record, metadata.hasPendingWrites, metadata);
+        if (serverConfirmed) {
           try {
             observeDailyRecordServerSnapshot(date, data);
           } catch {
@@ -327,10 +419,18 @@ export const subscribeToRecord = (
           }
         }
       } else {
+        if (serverConfirmed) {
+          entry.deliver({
+            status: 'missing',
+            serverConfirmed: true,
+            record: null,
+          });
+        }
         callback(null, metadata.hasPendingWrites, metadata);
       }
     },
     error => {
+      entry.cancel();
       logFirestoreQueryError('subscribeToRecord', error, { date });
       try {
         onError?.(error);
@@ -339,6 +439,11 @@ export const subscribeToRecord = (
       }
     }
   );
+
+  return () => {
+    entry.cancel();
+    unsubscribe();
+  };
 };
 
 export const isFirestoreAvailable = async (): Promise<boolean> => {

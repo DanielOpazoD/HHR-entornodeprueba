@@ -1,24 +1,56 @@
-import * as z from 'zod/mini';
 import { formatRut, isValidRut } from '@/utils/rutUtils';
 
-const professionalIdentitySchema = z.strictObject({
-  uid: z.string().check(
-    z.minLength(1),
-    z.maxLength(128),
-    z.refine(value => value.trim().length > 0)
-  ),
-  name: z.string().check(z.trim(), z.maxLength(160)),
-  rut: z.pipe(
-    z.string().check(
-      z.trim(),
-      z.maxLength(16),
-      z.refine(value => /^[\d.]+-?[\dkK]$/.test(value) && isValidRut(value))
-    ),
-    z.transform(formatRut)
-  ),
-});
+export interface SessionProfessionalIdentity {
+  uid: string;
+  name: string;
+  rut: string;
+}
 
-export type SessionProfessionalIdentity = z.infer<typeof professionalIdentitySchema>;
+const ALLOWED_KEYS = new Set(['uid', 'name', 'rut']);
+const RUT_SYNTAX_PATTERN = /^[\d.]+-?[\dkK]$/;
+
+/**
+ * Pure boundary validation (keeps `vendor-zod` out of the pre-login `app-bootstrap` chunk
+ * since `authLogoutState.ts` imports `clearPendingProfessionalIdentity`).
+ */
+const parseProfessionalIdentity = (value: unknown): SessionProfessionalIdentity | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.length !== ALLOWED_KEYS.size || keys.some(key => !ALLOWED_KEYS.has(key))) {
+    return null;
+  }
+
+  const { uid, name, rut } = record;
+  if (typeof uid !== 'string' || uid.length < 1 || uid.length > 128 || uid.trim().length === 0) {
+    return null;
+  }
+
+  if (typeof name !== 'string') {
+    return null;
+  }
+  const trimmedName = name.trim();
+  if (trimmedName.length > 160) {
+    return null;
+  }
+
+  if (typeof rut !== 'string') {
+    return null;
+  }
+  const trimmedRut = rut.trim();
+  if (trimmedRut.length > 16 || !RUT_SYNTAX_PATTERN.test(trimmedRut) || !isValidRut(trimmedRut)) {
+    return null;
+  }
+
+  return {
+    uid,
+    name: trimmedName,
+    rut: formatRut(trimmedRut),
+  };
+};
 
 let pendingIdentity: SessionProfessionalIdentity | null = null;
 
@@ -32,8 +64,8 @@ export const captureSessionProfessionalIdentity = (identity: {
   rut: unknown;
 }): void => {
   if (pendingIdentity?.uid !== identity.uid) pendingIdentity = null;
-  const parsed = professionalIdentitySchema.safeParse(identity);
-  if (parsed.success) pendingIdentity = parsed.data;
+  const parsed = parseProfessionalIdentity(identity);
+  if (parsed) pendingIdentity = parsed;
 };
 
 export const clearPendingProfessionalIdentity = (): void => {
@@ -60,8 +92,8 @@ export const readSessionProfessionalIdentity = (
     const raw = sessionStorage.getItem(storageKey(uid));
     if (!raw) return null;
     const stored: unknown = JSON.parse(raw);
-    const parsed = professionalIdentitySchema.safeParse(stored);
-    if (parsed.success && parsed.data.uid === uid) return parsed.data;
+    const parsed = parseProfessionalIdentity(stored);
+    if (parsed && parsed.uid === uid) return parsed;
     sessionStorage.removeItem(storageKey(uid));
   } catch {
     // Storage and corrupt hints are optional; the document remains manually editable.

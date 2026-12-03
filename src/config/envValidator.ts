@@ -1,70 +1,48 @@
 /**
- * Client-side environment variable validation using Zod.
+ * Client-side environment variable validation (zero-dependency pure TS so
+ * `vendor-zod` stays out of the pre-login `app-bootstrap` startup bundle).
  *
  * Firebase vars are required in DEV (loaded from .env) but optional in PROD
  * (fetched at runtime from the Netlify `firebase-config` function).
  */
-import * as z from 'zod/mini';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const envValidatorLogger = createScopedLogger('EnvValidator');
 
-/* ── Helpers ────────────────────────────────────────────────────────── */
-
-const nonEmpty = z.string().check(z.minLength(1));
-const optionalStr = z._default(z.optional(z.string()), '');
-
-// In DEV, Firebase vars come from .env; in PROD they come from Netlify Function at runtime
-const isDevMode = typeof import.meta !== 'undefined' && import.meta.env?.DEV === true;
-
-/* ── Schema ─────────────────────────────────────────────────────────── */
-
-const clientEnvSchema = z.object({
-  /* ── Firebase — required only in DEV (prod loads at runtime) ─────── */
-  VITE_FIREBASE_API_KEY: isDevMode ? nonEmpty : optionalStr,
-  VITE_FIREBASE_API_KEY_B64: optionalStr,
-  VITE_FIREBASE_AUTH_DOMAIN: isDevMode ? nonEmpty : optionalStr,
-  VITE_FIREBASE_PROJECT_ID: isDevMode ? nonEmpty : optionalStr,
-  VITE_FIREBASE_STORAGE_BUCKET: isDevMode ? nonEmpty : optionalStr,
-  VITE_FIREBASE_MESSAGING_SENDER_ID: isDevMode ? nonEmpty : optionalStr,
-  VITE_FIREBASE_APP_ID: isDevMode ? nonEmpty : optionalStr,
-  VITE_FIREBASE_APP_CHECK_SITE_KEY: optionalStr,
-  VITE_FIREBASE_APP_CHECK_PROVIDER: z.optional(z.enum(['recaptcha-v3', 'recaptcha-enterprise'])),
-  VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: optionalStr,
-
-  /* ── AI providers (local dev keys) ──────────────────────────────── */
-  VITE_LOCAL_GEMINI_API_KEY: optionalStr,
-  VITE_LOCAL_OPENAI_API_KEY: optionalStr,
-  VITE_LOCAL_ANTHROPIC_API_KEY: optionalStr,
-  VITE_LOCAL_AI_PROVIDER: z.optional(z.enum(['gemini', 'openai', 'anthropic'])),
-
-  /* ── Email / endpoints ──────────────────────────────────────────── */
-  VITE_ALLOW_DEV_EMAIL_SEND: optionalStr,
-  VITE_CENSUS_EMAIL_ENDPOINT: optionalStr,
-
-  /* ── Emulators ──────────────────────────────────────────────────── */
-  VITE_FUNCTIONS_EMULATOR_HOST: optionalStr,
-  VITE_AUTH_EMULATOR_HOST: optionalStr,
-  VITE_FIRESTORE_EMULATOR_HOST: optionalStr,
-  VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL: optionalStr,
-  VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD: optionalStr,
-
-  /* ── Auth behaviour overrides ───────────────────────────────────── */
-  VITE_AUTH_PREFER_REDIRECT_ON_LOCALHOST: optionalStr,
-  VITE_AUTH_AUTO_REDIRECT_FALLBACK: optionalStr,
-
-  /* ── Debug / E2E ─────────────────────────────────────────────── */
-  VITE_DEBUG_REPOSITORY: optionalStr,
-  VITE_E2E_MODE: optionalStr,
-
-  /* ── Telemetry ──────────────────────────────────────────────────── */
-  VITE_OPERATIONAL_TELEMETRY_ENDPOINT: optionalStr,
-  VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE: optionalStr,
-});
-
 /* ── Public types ───────────────────────────────────────────────────── */
 
-export type ValidatedClientEnv = z.infer<typeof clientEnvSchema>;
+export type AppCheckProviderEnv = 'recaptcha-v3' | 'recaptcha-enterprise';
+export type LocalAiProviderEnv = 'gemini' | 'openai' | 'anthropic';
+
+export interface ValidatedClientEnv {
+  VITE_FIREBASE_API_KEY: string;
+  VITE_FIREBASE_API_KEY_B64: string;
+  VITE_FIREBASE_AUTH_DOMAIN: string;
+  VITE_FIREBASE_PROJECT_ID: string;
+  VITE_FIREBASE_STORAGE_BUCKET: string;
+  VITE_FIREBASE_MESSAGING_SENDER_ID: string;
+  VITE_FIREBASE_APP_ID: string;
+  VITE_FIREBASE_APP_CHECK_SITE_KEY: string;
+  VITE_FIREBASE_APP_CHECK_PROVIDER: AppCheckProviderEnv | undefined;
+  VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: string;
+  VITE_LOCAL_GEMINI_API_KEY: string;
+  VITE_LOCAL_OPENAI_API_KEY: string;
+  VITE_LOCAL_ANTHROPIC_API_KEY: string;
+  VITE_LOCAL_AI_PROVIDER: LocalAiProviderEnv | undefined;
+  VITE_ALLOW_DEV_EMAIL_SEND: string;
+  VITE_CENSUS_EMAIL_ENDPOINT: string;
+  VITE_FUNCTIONS_EMULATOR_HOST: string;
+  VITE_AUTH_EMULATOR_HOST: string;
+  VITE_FIRESTORE_EMULATOR_HOST: string;
+  VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL: string;
+  VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD: string;
+  VITE_AUTH_PREFER_REDIRECT_ON_LOCALHOST: string;
+  VITE_AUTH_AUTO_REDIRECT_FALLBACK: string;
+  VITE_DEBUG_REPOSITORY: string;
+  VITE_E2E_MODE: string;
+  VITE_OPERATIONAL_TELEMETRY_ENDPOINT: string;
+  VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE: string;
+}
 
 export interface ClientEnvValidationOk {
   success: true;
@@ -80,11 +58,66 @@ export interface ClientEnvValidationFail {
 
 export type ClientEnvValidationResult = ClientEnvValidationOk | ClientEnvValidationFail;
 
+/* ── Helpers ────────────────────────────────────────────────────────── */
+
+const APP_CHECK_PROVIDERS = new Set<string>(['recaptcha-v3', 'recaptcha-enterprise']);
+const LOCAL_AI_PROVIDERS = new Set<string>(['gemini', 'openai', 'anthropic']);
+
+const DEV_REQUIRED_FIREBASE_KEYS: ReadonlyArray<keyof ValidatedClientEnv> = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_STORAGE_BUCKET',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID',
+  'VITE_FIREBASE_APP_ID',
+];
+
+const readOptionalString = (
+  key: string,
+  value: unknown,
+  issues: string[],
+  requiredNonEmpty = false
+): string => {
+  if (value === undefined) {
+    if (requiredNonEmpty) {
+      issues.push(`${key}: Required`);
+    }
+    return '';
+  }
+  if (typeof value !== 'string') {
+    issues.push(`${key}: Expected string`);
+    return '';
+  }
+  if (requiredNonEmpty && value.length === 0) {
+    issues.push(`${key}: Must not be empty`);
+  }
+  return value;
+};
+
+const readOptionalEnum = <T extends string>(
+  key: string,
+  value: unknown,
+  allowed: ReadonlySet<string>,
+  issues: string[]
+): T | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string' || !allowed.has(value)) {
+    issues.push(`${key}: Invalid enum value (expected ${[...allowed].join(' | ')})`);
+    return undefined;
+  }
+  return value as T;
+};
+
 /* ── Validate ───────────────────────────────────────────────────────── */
 
 export function validateClientEnv(): ClientEnvValidationResult {
+  // In DEV, Firebase vars come from .env; in PROD they come from Netlify Function at runtime
+  const isDevMode = typeof import.meta !== 'undefined' && import.meta.env?.DEV === true;
+
   // Static accesses let Vite include only the settings validated here.
-  const raw = {
+  const raw: Record<string, unknown> = {
     VITE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY,
     VITE_FIREBASE_API_KEY_B64: import.meta.env.VITE_FIREBASE_API_KEY_B64,
     VITE_FIREBASE_AUTH_DOMAIN: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -123,16 +156,155 @@ export function validateClientEnv(): ClientEnvValidationResult {
     VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE: import.meta.env.VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE,
   };
 
-  const result = clientEnvSchema.safeParse(raw);
+  const issues: string[] = [];
+  const isDevRequired = (key: keyof ValidatedClientEnv): boolean =>
+    isDevMode && DEV_REQUIRED_FIREBASE_KEYS.includes(key);
 
-  if (result.success) {
-    return { success: true, env: result.data };
+  const env: ValidatedClientEnv = {
+    VITE_FIREBASE_API_KEY: readOptionalString(
+      'VITE_FIREBASE_API_KEY',
+      raw.VITE_FIREBASE_API_KEY,
+      issues,
+      isDevRequired('VITE_FIREBASE_API_KEY')
+    ),
+    VITE_FIREBASE_API_KEY_B64: readOptionalString(
+      'VITE_FIREBASE_API_KEY_B64',
+      raw.VITE_FIREBASE_API_KEY_B64,
+      issues
+    ),
+    VITE_FIREBASE_AUTH_DOMAIN: readOptionalString(
+      'VITE_FIREBASE_AUTH_DOMAIN',
+      raw.VITE_FIREBASE_AUTH_DOMAIN,
+      issues,
+      isDevRequired('VITE_FIREBASE_AUTH_DOMAIN')
+    ),
+    VITE_FIREBASE_PROJECT_ID: readOptionalString(
+      'VITE_FIREBASE_PROJECT_ID',
+      raw.VITE_FIREBASE_PROJECT_ID,
+      issues,
+      isDevRequired('VITE_FIREBASE_PROJECT_ID')
+    ),
+    VITE_FIREBASE_STORAGE_BUCKET: readOptionalString(
+      'VITE_FIREBASE_STORAGE_BUCKET',
+      raw.VITE_FIREBASE_STORAGE_BUCKET,
+      issues,
+      isDevRequired('VITE_FIREBASE_STORAGE_BUCKET')
+    ),
+    VITE_FIREBASE_MESSAGING_SENDER_ID: readOptionalString(
+      'VITE_FIREBASE_MESSAGING_SENDER_ID',
+      raw.VITE_FIREBASE_MESSAGING_SENDER_ID,
+      issues,
+      isDevRequired('VITE_FIREBASE_MESSAGING_SENDER_ID')
+    ),
+    VITE_FIREBASE_APP_ID: readOptionalString(
+      'VITE_FIREBASE_APP_ID',
+      raw.VITE_FIREBASE_APP_ID,
+      issues,
+      isDevRequired('VITE_FIREBASE_APP_ID')
+    ),
+    VITE_FIREBASE_APP_CHECK_SITE_KEY: readOptionalString(
+      'VITE_FIREBASE_APP_CHECK_SITE_KEY',
+      raw.VITE_FIREBASE_APP_CHECK_SITE_KEY,
+      issues
+    ),
+    VITE_FIREBASE_APP_CHECK_PROVIDER: readOptionalEnum<AppCheckProviderEnv>(
+      'VITE_FIREBASE_APP_CHECK_PROVIDER',
+      raw.VITE_FIREBASE_APP_CHECK_PROVIDER,
+      APP_CHECK_PROVIDERS,
+      issues
+    ),
+    VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: readOptionalString(
+      'VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN',
+      raw.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN,
+      issues
+    ),
+    VITE_LOCAL_GEMINI_API_KEY: readOptionalString(
+      'VITE_LOCAL_GEMINI_API_KEY',
+      raw.VITE_LOCAL_GEMINI_API_KEY,
+      issues
+    ),
+    VITE_LOCAL_OPENAI_API_KEY: readOptionalString(
+      'VITE_LOCAL_OPENAI_API_KEY',
+      raw.VITE_LOCAL_OPENAI_API_KEY,
+      issues
+    ),
+    VITE_LOCAL_ANTHROPIC_API_KEY: readOptionalString(
+      'VITE_LOCAL_ANTHROPIC_API_KEY',
+      raw.VITE_LOCAL_ANTHROPIC_API_KEY,
+      issues
+    ),
+    VITE_LOCAL_AI_PROVIDER: readOptionalEnum<LocalAiProviderEnv>(
+      'VITE_LOCAL_AI_PROVIDER',
+      raw.VITE_LOCAL_AI_PROVIDER,
+      LOCAL_AI_PROVIDERS,
+      issues
+    ),
+    VITE_ALLOW_DEV_EMAIL_SEND: readOptionalString(
+      'VITE_ALLOW_DEV_EMAIL_SEND',
+      raw.VITE_ALLOW_DEV_EMAIL_SEND,
+      issues
+    ),
+    VITE_CENSUS_EMAIL_ENDPOINT: readOptionalString(
+      'VITE_CENSUS_EMAIL_ENDPOINT',
+      raw.VITE_CENSUS_EMAIL_ENDPOINT,
+      issues
+    ),
+    VITE_FUNCTIONS_EMULATOR_HOST: readOptionalString(
+      'VITE_FUNCTIONS_EMULATOR_HOST',
+      raw.VITE_FUNCTIONS_EMULATOR_HOST,
+      issues
+    ),
+    VITE_AUTH_EMULATOR_HOST: readOptionalString(
+      'VITE_AUTH_EMULATOR_HOST',
+      raw.VITE_AUTH_EMULATOR_HOST,
+      issues
+    ),
+    VITE_FIRESTORE_EMULATOR_HOST: readOptionalString(
+      'VITE_FIRESTORE_EMULATOR_HOST',
+      raw.VITE_FIRESTORE_EMULATOR_HOST,
+      issues
+    ),
+    VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL: readOptionalString(
+      'VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL',
+      raw.VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL,
+      issues
+    ),
+    VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD: readOptionalString(
+      'VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD',
+      raw.VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD,
+      issues
+    ),
+    VITE_AUTH_PREFER_REDIRECT_ON_LOCALHOST: readOptionalString(
+      'VITE_AUTH_PREFER_REDIRECT_ON_LOCALHOST',
+      raw.VITE_AUTH_PREFER_REDIRECT_ON_LOCALHOST,
+      issues
+    ),
+    VITE_AUTH_AUTO_REDIRECT_FALLBACK: readOptionalString(
+      'VITE_AUTH_AUTO_REDIRECT_FALLBACK',
+      raw.VITE_AUTH_AUTO_REDIRECT_FALLBACK,
+      issues
+    ),
+    VITE_DEBUG_REPOSITORY: readOptionalString(
+      'VITE_DEBUG_REPOSITORY',
+      raw.VITE_DEBUG_REPOSITORY,
+      issues
+    ),
+    VITE_E2E_MODE: readOptionalString('VITE_E2E_MODE', raw.VITE_E2E_MODE, issues),
+    VITE_OPERATIONAL_TELEMETRY_ENDPOINT: readOptionalString(
+      'VITE_OPERATIONAL_TELEMETRY_ENDPOINT',
+      raw.VITE_OPERATIONAL_TELEMETRY_ENDPOINT,
+      issues
+    ),
+    VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE: readOptionalString(
+      'VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE',
+      raw.VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE,
+      issues
+    ),
+  };
+
+  if (issues.length === 0) {
+    return { success: true, env };
   }
-
-  const issues = result.error.issues.map(issue => {
-    const path = issue.path.map(String).join('.');
-    return `${path}: ${issue.message}`;
-  });
 
   // Log a clear table so the developer can immediately see what is missing
   envValidatorLogger.error(
