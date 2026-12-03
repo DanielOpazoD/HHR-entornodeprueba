@@ -3,7 +3,7 @@ import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import {
   parseEmulatorHost,
-  shouldUseSingleTabFirestoreCache,
+  resolveFirestoreLocalCacheMode,
 } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 import { firebaseBootstrapLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 import { hasRecentManualLogout } from '@/services/auth/authLogoutState';
@@ -179,22 +179,36 @@ export const initializeFirestoreService = async (
 
   let db: Firestore;
   try {
-    const useSingleTabCache = shouldUseSingleTabFirestoreCache();
-    db = firestoreRuntime.initializeFirestore(app, {
-      ignoreUndefinedProperties: true,
-      localCache: firestoreRuntime.persistentLocalCache({
-        tabManager: useSingleTabCache
-          ? firestoreRuntime.persistentSingleTabManager({})
-          : firestoreRuntime.persistentMultipleTabManager(),
-      }),
-    });
-    firebaseBootstrapLogger.info('Firestore initialized', {
-      cacheMode: useSingleTabCache ? 'single-tab' : 'multi-tab',
-      persistenceRequested: true,
-    });
+    const cacheMode = resolveFirestoreLocalCacheMode();
+    if (cacheMode === 'memory') {
+      db = firestoreRuntime.initializeFirestore(app, {
+        ignoreUndefinedProperties: true,
+        ...(typeof firestoreRuntime.memoryLocalCache === 'function'
+          ? { localCache: firestoreRuntime.memoryLocalCache() }
+          : {}),
+      });
+      firebaseBootstrapLogger.info('Firestore initialized', {
+        cacheMode: 'memory',
+        persistenceRequested: false,
+      });
+    } else {
+      const useSingleTabCache = cacheMode === 'persistent-single-tab';
+      db = firestoreRuntime.initializeFirestore(app, {
+        ignoreUndefinedProperties: true,
+        localCache: firestoreRuntime.persistentLocalCache({
+          tabManager: useSingleTabCache
+            ? firestoreRuntime.persistentSingleTabManager({})
+            : firestoreRuntime.persistentMultipleTabManager(),
+        }),
+      });
+      firebaseBootstrapLogger.info('Firestore initialized', {
+        cacheMode: useSingleTabCache ? 'single-tab' : 'multi-tab',
+        persistenceRequested: true,
+      });
+    }
   } catch (fsErr) {
     firebaseBootstrapLogger.info(
-      '[FirebaseConfig] ⚠️ Firestore persistence failed at init:',
+      '[FirebaseConfig] ⚠️ Firestore cache configuration failed at init:',
       fsErr
     );
     db = firestoreRuntime.initializeFirestore(app, {
@@ -212,26 +226,28 @@ export const connectAuthEmulator = async ({ auth }: Pick<FirebaseBootstrapResult
   }
 
   const authEmulatorHost = import.meta.env.VITE_AUTH_EMULATOR_HOST;
-  const authRuntime = await import('firebase/auth');
-
-  if (import.meta.env.DEV && authEmulatorHost) {
-    authRuntime.connectAuthEmulator(auth, authEmulatorHost);
+  if (!import.meta.env.DEV || !authEmulatorHost) {
+    return;
   }
+
+  const authRuntime = await import('firebase/auth');
+  authRuntime.connectAuthEmulator(auth, authEmulatorHost);
 };
 
 export const connectFirestoreEmulator = async ({ db }: Pick<FirebaseBootstrapResult, 'db'>) => {
   const firestoreEmulatorHost = import.meta.env.VITE_FIRESTORE_EMULATOR_HOST;
-  const firestoreRuntime = await import('firebase/firestore');
+  if (!import.meta.env.DEV || !firestoreEmulatorHost) {
+    return;
+  }
 
-  if (import.meta.env.DEV && firestoreEmulatorHost) {
-    const emulatorHost = parseEmulatorHost(firestoreEmulatorHost);
-    if (emulatorHost) {
-      firestoreRuntime.connectFirestoreEmulator(db, emulatorHost.host, emulatorHost.port);
-    } else {
-      firebaseBootstrapLogger.warn(
-        '[FirebaseConfig] Invalid Firestore emulator host:',
-        firestoreEmulatorHost
-      );
-    }
+  const firestoreRuntime = await import('firebase/firestore');
+  const emulatorHost = parseEmulatorHost(firestoreEmulatorHost);
+  if (emulatorHost) {
+    firestoreRuntime.connectFirestoreEmulator(db, emulatorHost.host, emulatorHost.port);
+  } else {
+    firebaseBootstrapLogger.warn(
+      '[FirebaseConfig] Invalid Firestore emulator host:',
+      firestoreEmulatorHost
+    );
   }
 };

@@ -8,6 +8,7 @@ import {
   parseEmulatorHost,
   decodeBase64,
   readDevFirebaseApiKey,
+  resolveFirestoreLocalCacheMode,
   shouldUseSingleTabFirestoreCache,
 } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 
@@ -144,6 +145,47 @@ describe('firebaseEnvironmentPolicy', () => {
     it('returns false when the env var is any non-"true" value', () => {
       (import.meta.env as Record<string, string>).VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE = '1';
       expect(shouldUseSingleTabFirestoreCache()).toBe(false);
+    });
+  });
+
+  // ── resolveFirestoreLocalCacheMode ─────────────────────────────────
+
+  describe('resolveFirestoreLocalCacheMode', () => {
+    it('defaults to memory cache when no persistence env overrides are set', () => {
+      delete (import.meta.env as Record<string, string | undefined>).VITE_FIRESTORE_LOCAL_CACHE;
+      delete (import.meta.env as Record<string, string | undefined>)
+        .VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE;
+
+      expect(resolveFirestoreLocalCacheMode()).toBe('memory');
+    });
+
+    it('uses persistent-multi-tab when VITE_FIRESTORE_LOCAL_CACHE is "persistent"', () => {
+      (import.meta.env as Record<string, string>).VITE_FIRESTORE_LOCAL_CACHE = 'persistent';
+      delete (import.meta.env as Record<string, string | undefined>)
+        .VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE;
+
+      expect(resolveFirestoreLocalCacheMode()).toBe('persistent-multi-tab');
+    });
+
+    it('uses persistent-single-tab when persistent cache is paired with single-tab override', () => {
+      (import.meta.env as Record<string, string>).VITE_FIRESTORE_LOCAL_CACHE = 'persistent';
+      (import.meta.env as Record<string, string>).VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE = 'true';
+
+      expect(resolveFirestoreLocalCacheMode()).toBe('persistent-single-tab');
+    });
+
+    it('preserves legacy VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE="true" as persistent-single-tab', () => {
+      delete (import.meta.env as Record<string, string | undefined>).VITE_FIRESTORE_LOCAL_CACHE;
+      (import.meta.env as Record<string, string>).VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE = 'true';
+
+      expect(resolveFirestoreLocalCacheMode()).toBe('persistent-single-tab');
+    });
+
+    it('honors explicit VITE_FIRESTORE_LOCAL_CACHE="memory" even when single-tab flag is set', () => {
+      (import.meta.env as Record<string, string>).VITE_FIRESTORE_LOCAL_CACHE = 'memory';
+      (import.meta.env as Record<string, string>).VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE = 'true';
+
+      expect(resolveFirestoreLocalCacheMode()).toBe('memory');
     });
   });
 });

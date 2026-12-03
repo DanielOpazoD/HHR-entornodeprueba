@@ -4,6 +4,10 @@ import type { CensusEmailRuntimeBridgeProps } from '@/app-shell/runtime/CensusEm
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
 import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
+import {
+  getDailyRecordLastRemoteConfirmedAt,
+  subscribeDailyRecordFreshness,
+} from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 
 export type DeferredCensusEmailParams = CensusEmailRuntimeBridgeProps['params'];
@@ -82,7 +86,20 @@ export const useDeferredCensusEmail = (
     return nextPromise;
   }, []);
 
-  const isRecordReadyForEmailBridge = useCensusStartupReady(Boolean(record));
+  const hasRemoteConfirmed = React.useSyncExternalStore(
+    subscribeDailyRecordFreshness,
+    () =>
+      Boolean(
+        currentDateString &&
+        typeof getDailyRecordLastRemoteConfirmedAt(currentDateString) === 'number'
+      ),
+    () => false
+  );
+  const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isRecordReadyForEmailBridge = useCensusStartupReady(
+    hasRemoteConfirmed || (Boolean(record) && isBrowserOffline),
+    2_000
+  );
 
   React.useEffect(() => {
     if (!enabled || !isRecordReadyForEmailBridge) {

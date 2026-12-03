@@ -273,6 +273,30 @@ describe('useAppContentRuntime', () => {
     );
   });
 
+  it('defers passive archive verification until canVerifyArchiveStatusReady unlocks', () => {
+    const { result, rerender } = renderHook(
+      ({ ready }: { ready: boolean }) =>
+        useAppContentRuntime({ ui, canVerifyArchiveStatusReady: ready }),
+      { initialProps: { ready: false } }
+    );
+
+    expect(result.current.canVerifyArchiveStatus).toBe(false);
+    expect(useExportManager).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        canVerifyArchiveStatus: false,
+      })
+    );
+
+    rerender({ ready: true });
+
+    expect(result.current.canVerifyArchiveStatus).toBe(true);
+    expect(useExportManager).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        canVerifyArchiveStatus: true,
+      })
+    );
+  });
+
   it('disables census exports for restricted specialist roles', () => {
     vi.mocked(useAuth).mockReturnValue(
       createAuthStub({ email: 'doctor@hospital.cl', role: 'doctor_urgency' })

@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import {
   reconcileBootstrapRuntime,
   resolveFirebaseBootstrapRuntime,
+  waitForFirebaseAuthInit,
 } from '@/app-shell/bootstrap/bootstrapAppRuntime';
 import {
   installBootstrapRuntimeErrorListeners,
@@ -64,12 +65,8 @@ const isAppShellLoadFailure = (error: unknown): boolean => {
   return isChunkLoadError(error) || /cannot access '.+' before initialization/i.test(message);
 };
 
-const renderBootstrapLoadingScreen = () => {
-  const pathname = window.location.pathname;
-  const loadingScreenDecision = resolvePreMountLoadingScreenDecision({
-    pathname,
-  });
-  if (loadingScreenDecision.renderBootstrapRouteChrome) {
+const schedulePostLoginRoutePreload = () => {
+  const runPreload = () =>
     preloadPostLoginRoute(
       () =>
         import('@/application/ports/dailyRecordPort').then(module =>
@@ -80,6 +77,22 @@ const renderBootstrapLoadingScreen = () => {
           module.ensureFirestoreReady()
         )
     );
+
+  // Let Firebase Auth finish initializeAuth() and dispatch its accounts:lookup
+  // request BEFORE evaluating ~1 MB of post-login chunks on the main thread, so
+  // chunk parsing overlaps the Auth network RTT instead of delaying it.
+  void waitForFirebaseAuthInit()
+    .catch(() => undefined)
+    .then(runPreload);
+};
+
+const renderBootstrapLoadingScreen = () => {
+  const pathname = window.location.pathname;
+  const loadingScreenDecision = resolvePreMountLoadingScreenDecision({
+    pathname,
+  });
+  if (loadingScreenDecision.renderBootstrapRouteChrome) {
+    schedulePostLoginRoutePreload();
     root.render(
       <React.StrictMode>
         <BootstrapRouteChrome day={openingDay} />

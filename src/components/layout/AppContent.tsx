@@ -41,8 +41,10 @@ interface AppContentProps {
   radiologyViewer?: DateStripRadiologyViewer;
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
-  /** Allows secondary shell runtimes (reminders, overlays) to yield to initial census paint. */
+  /** Allows secondary shell overlays to yield to initial census paint. */
   secondaryStartupReady?: boolean;
+  /** Allows remote-backed secondary subsystems (reminders, backup archive probe) to yield to opening census remote confirmation. */
+  postRemoteStartupReady?: boolean;
 }
 
 // Publish the deferred runtime through a provider that is present from the first
@@ -137,8 +139,12 @@ export const AppContent: React.FC<AppContentProps> = ({
   radiologyViewer,
   renderCensusTrailingActions,
   secondaryStartupReady = true,
+  postRemoteStartupReady = secondaryStartupReady,
 }) => {
-  const runtime = useAppContentRuntime({ ui });
+  const runtime = useAppContentRuntime({
+    ui,
+    canVerifyArchiveStatusReady: postRemoteStartupReady,
+  });
   const { auth, dateNav } = runtime;
 
   const openCensusDate = React.useMemo(
@@ -167,7 +173,7 @@ export const AppContent: React.FC<AppContentProps> = ({
   });
 
   return (
-    <DeferredReminderCenterProvider ready={secondaryStartupReady}>
+    <DeferredReminderCenterProvider ready={postRemoteStartupReady}>
       <div
         data-module={resolveModuleTheme(ui.currentModule)}
         className="min-h-screen bg-slate-100 font-sans flex flex-col print:bg-white print:p-0"

@@ -97,6 +97,15 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
       Boolean(openingDay && typeof getDailyRecordLastRemoteConfirmedAt(openingDay) === 'number'),
     () => false
   );
+  const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isRemoteSettled =
+    ui.currentModule !== 'CENSUS' ||
+    hasOpeningDayRemoteConfirmed ||
+    dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
+    dailyRecordHook.bootstrapPhase === 'remote_record_timeout' ||
+    auth.remoteSyncStatus === 'local_only' ||
+    (isCensusSettled && isBrowserOffline);
+  const isPostRemoteStartupReady = useCensusStartupReady(isRemoteSettled, 2_000);
   const isAppCheckReady =
     hasOpeningDayRemoteConfirmed ||
     dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
@@ -108,7 +117,7 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     fallbackMs: 4_000,
     idleTimeoutMs: 1_500,
   });
-  useWarmDailyRecordSavePath({ ready: isSecondaryStartupReady });
+  useWarmDailyRecordSavePath({ ready: isPostRemoteStartupReady });
   React.useEffect(() => {
     markPerf('auth-shell:mounted');
   }, []);
@@ -137,7 +146,10 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     typeof window !== 'undefined' && window.location.pathname === '/conectar-entrega-turno';
 
   return (
-    <AppProviders dailyRecordHook={dailyRecordHook} secondaryStartupReady={isSecondaryStartupReady}>
+    <AppProviders
+      dailyRecordHook={dailyRecordHook}
+      secondaryStartupReady={isPostRemoteStartupReady}
+    >
       <CensusProvider value={censusContextValue}>
         {censusEmailBridge}
         <DeferredSystemHealthReporter />
@@ -154,6 +166,7 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
           radiologyViewer={RadiologyViewerModal}
           renderCensusTrailingActions={renderCensusTrailingActions}
           secondaryStartupReady={isSecondaryStartupReady}
+          postRemoteStartupReady={isPostRemoteStartupReady}
         />
       </CensusProvider>
     </AppProviders>

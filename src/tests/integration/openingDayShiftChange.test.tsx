@@ -14,6 +14,7 @@ const reads = vi.hoisted(() => [] as string[]);
 vi.mock('@/app-shell/bootstrap/bootstrapAppRuntime', () => ({
   reconcileBootstrapRuntime: () => startup.gate.promise,
   resolveFirebaseBootstrapRuntime: async () => ({ status: 'ready' }),
+  waitForFirebaseAuthInit: async () => undefined,
 }));
 const auth = vi.hoisted(() => ({
   sessionState: { status: 'authorized' },

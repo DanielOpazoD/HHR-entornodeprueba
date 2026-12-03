@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   mockReconcileBootstrapRuntime,
   mockResolveFirebaseBootstrapRuntime,
+  mockWaitForFirebaseAuthInit,
   mockInstallBootstrapRuntimeErrorListeners,
   mockRecordBootstrapRuntimeError,
   mockRecordBootstrapRuntimeResult,
@@ -22,6 +23,7 @@ const {
 } = vi.hoisted(() => ({
   mockReconcileBootstrapRuntime: vi.fn(),
   mockResolveFirebaseBootstrapRuntime: vi.fn(),
+  mockWaitForFirebaseAuthInit: vi.fn(),
   mockInstallBootstrapRuntimeErrorListeners: vi.fn(),
   mockRecordBootstrapRuntimeError: vi.fn(),
   mockRecordBootstrapRuntimeResult: vi.fn(),
@@ -50,6 +52,7 @@ vi.mock('@/app-shell/bootstrap/bootstrapAppRuntime', () => ({
   reconcileBootstrapRuntime: (...args: unknown[]) => mockReconcileBootstrapRuntime(...args),
   resolveFirebaseBootstrapRuntime: (...args: unknown[]) =>
     mockResolveFirebaseBootstrapRuntime(...args),
+  waitForFirebaseAuthInit: (...args: unknown[]) => mockWaitForFirebaseAuthInit(...args),
 }));
 
 vi.mock('@/app-shell/bootstrap/bootstrapRuntimeTelemetry', () => ({
@@ -146,6 +149,7 @@ describe('index bootstrap entrypoint', () => {
       status: 'continue',
       reason: null,
     });
+    mockWaitForFirebaseAuthInit.mockResolvedValue(undefined);
     mockResolveFirebaseBootstrapRuntime.mockResolvedValue({
       status: 'continue',
       stage: 'firebase_ready',
@@ -222,6 +226,35 @@ describe('index bootstrap entrypoint', () => {
     expect(renderElement.props.children.type.name).toBe('MockBootstrapRouteChrome');
     expect(mockPreloadPostLoginRoute).toHaveBeenCalledOnce();
     expect(mockDetachBootstrapRuntimeErrorListeners).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for Firebase Auth initialization before starting heavy post-login chunk preloads', async () => {
+    let resolveAuthInit!: () => void;
+    mockWaitForFirebaseAuthInit.mockReturnValue(
+      new Promise<void>(resolve => {
+        resolveAuthInit = resolve;
+      })
+    );
+    mockResolvePreMountLoadingScreenDecision.mockReturnValue({
+      shouldRender: false,
+      preferLoginShell: false,
+      renderBootstrapRouteChrome: true,
+    });
+    mockReconcileBootstrapRuntime.mockResolvedValue({
+      status: 'reload',
+      reason: 'legacy-sw',
+    });
+
+    await import('@/index');
+    await flushBootstrapWork();
+
+    expect(mockRootRender).toHaveBeenCalledTimes(1);
+    expect(mockPreloadPostLoginRoute).not.toHaveBeenCalled();
+
+    resolveAuthInit();
+    await flushBootstrapWork();
+
+    expect(mockPreloadPostLoginRoute).toHaveBeenCalledOnce();
   });
 
   it('leaves the authenticated workspace deferred on a signed-out census link', async () => {

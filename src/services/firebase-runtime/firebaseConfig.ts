@@ -98,6 +98,15 @@ const firebaseAppAndAuthInitPromise = (async () => {
   return { config, ...services };
 })();
 
+/**
+ * Resolves as soon as Firebase App and Auth are instantiated (`initializeAuth`
+ * has scheduled `accounts:lookup`), before `auth.authStateReady()` waits for
+ * the network response. Used by the bootstrap entrypoint to defer heavy
+ * post-login chunk preloads until the Auth token lookup is already in flight.
+ */
+export const whenFirebaseAuthInitialized = (): Promise<void> =>
+  firebaseAppAndAuthInitPromise.then(() => undefined);
+
 const firebaseCoreBootstrapPromise = (async () => {
   const services = await firebaseAppAndAuthInitPromise;
   // Wait for Firebase Auth to finish reading tab sessionStorage before
@@ -158,8 +167,8 @@ export const ensureFirestoreReady = (): Promise<{
     void import('firebase/firestore').catch(() => {});
     firestoreBootstrapPromise = (async () => {
       // Firestore only requires the initialized FirebaseApp instance; waiting only
-      // on firebaseAppAndAuthInitPromise lets Firestore + its IndexedDB persistence
-      // initialize in parallel with auth.authStateReady() (accounts:lookup ~400 ms).
+      // on firebaseAppAndAuthInitPromise lets Firestore initialize in parallel
+      // with auth.authStateReady() (accounts:lookup ~300–440 ms).
       const coreServices = await firebaseAppAndAuthInitPromise;
       const firestoreServices = await initializeFirestoreService(coreServices.app);
       db = firestoreServices.db;

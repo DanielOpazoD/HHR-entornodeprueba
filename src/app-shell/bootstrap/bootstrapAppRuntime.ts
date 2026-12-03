@@ -128,6 +128,11 @@ export const reconcileBootstrapRuntime = async (
   options?: ClientBootstrapRecoveryOptions
 ): Promise<ClientBootstrapRecoveryResult> => prepareClientBootstrap(options);
 
+export const waitForFirebaseAuthInit = (): Promise<unknown> =>
+  defaultFirebaseConfigRuntimeAdapter.whenAuthInitialized
+    ? defaultFirebaseConfigRuntimeAdapter.whenAuthInitialized()
+    : Promise.resolve();
+
 export const resolveFirebaseBootstrapRuntime = async (
   clientRecovery: ClientBootstrapRecoveryResult
 ): Promise<AppBootstrapRuntimeResult> => {
