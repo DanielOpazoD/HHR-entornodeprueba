@@ -25,6 +25,15 @@ const AUTH_PERSISTENCE_TIMEOUTS_MS = {
   memory: 500,
 } as const;
 
+const sessionPersistenceConfiguredAuths = new WeakSet<Auth>();
+
+export const markSessionPersistenceConfigured = (auth: Auth): void => {
+  sessionPersistenceConfiguredAuths.add(auth);
+};
+
+export const isSessionPersistenceConfigured = (auth: Auth): boolean =>
+  sessionPersistenceConfiguredAuths.has(auth);
+
 const getErrorMessage = (error: unknown): string =>
   error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
 
@@ -78,6 +87,9 @@ const configureAuthPersistence = async (
       .setPersistence(auth, candidate.persistence)
       .then(() => {
         clearTimeout(timeoutId);
+        if (candidate.mode === 'session') {
+          markSessionPersistenceConfigured(auth);
+        }
         firebaseBootstrapLogger.info('Auth persistence configured', {
           persistenceMode: candidate.mode,
           settledAfterTimeout: didTimeout,
@@ -139,6 +151,7 @@ export const initializeFirebaseCore = async (
       // browserSessionPersistence reads sessionStorage immediately and can
       // trigger token refresh (locking _canInitEmulator) on the very next tick.
       connectAuthEmulatorSync(auth, authRuntime);
+      markSessionPersistenceConfigured(auth);
       firebaseBootstrapLogger.info('Auth persistence configured', {
         persistenceMode: 'session',
       });

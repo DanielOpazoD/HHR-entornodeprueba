@@ -72,13 +72,22 @@ export const setSessionGeneration = (
   }
 };
 
+let activeTransitions = 0;
+
+export const hasActiveSessionStorageTransition = (): boolean => activeTransitions > 0;
+
 export const runSessionStorageTransition = <T>(operation: () => Promise<T>): Promise<T> => {
-  const result = pending.then(() => {
-    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
-      return navigator.locks.request('hhr-session-storage-transition', operation);
-    }
-    return operation();
-  });
+  activeTransitions += 1;
+  const result = pending
+    .then(() => {
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+        return navigator.locks.request('hhr-session-storage-transition', operation);
+      }
+      return operation();
+    })
+    .finally(() => {
+      activeTransitions = Math.max(0, activeTransitions - 1);
+    });
   pending = result.catch(() => undefined);
   return result;
 };

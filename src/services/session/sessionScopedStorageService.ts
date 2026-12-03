@@ -4,6 +4,7 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 import {
   getLogoutGeneration,
   getSessionGeneration,
+  hasActiveSessionStorageTransition,
   runSessionStorageTransition,
   SESSION_GENERATION_KEY,
   setSessionGeneration,
@@ -146,8 +147,50 @@ const recordSyncQueueOwnershipTelemetry = (
   });
 };
 
-export const reconcileAuthorizedSessionOwner = (ownerKey: string, role?: UserRole): Promise<void> =>
-  runSessionStorageTransition(async () => {
+/**
+ * Synchronous fast-path for same-owner refreshes and token re-emissions when no
+ * logout or cleanup transition is pending. Avoids an unnecessary async storage-lock
+ * hop and intermediate `authenticating` flash while preserving full cross-user
+ * isolation whenever ownership, pending cleanup, or an active transition differs.
+ */
+export const tryReconcileSameSessionOwnerSync = (ownerKey: string, role?: UserRole): boolean => {
+  if (
+    pendingLocalAuthClosure ||
+    failedCleanupGeneration !== undefined ||
+    hasActiveSessionStorageTransition() ||
+    typeof localStorage === 'undefined'
+  ) {
+    return false;
+  }
+
+  try {
+    if (localStorage.getItem(SESSION_CLEANUP_PENDING_KEY)) {
+      return false;
+    }
+    const previousOwnerKey = getStoredSessionOwnerKey();
+    if (previousOwnerKey !== ownerKey) {
+      return false;
+    }
+    const generation = localStorage.getItem(SESSION_GENERATION_KEY);
+    if (!generation) {
+      return false;
+    }
+    setSessionGeneration(generation, ownerKey, role);
+    setSessionCleanupFailed(false);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const reconcileAuthorizedSessionOwner = (
+  ownerKey: string,
+  role?: UserRole
+): Promise<void> => {
+  if (tryReconcileSameSessionOwnerSync(ownerKey, role)) {
+    return Promise.resolve();
+  }
+  return runSessionStorageTransition(async () => {
     if (pendingLocalAuthClosure) {
       await pendingLocalAuthClosure();
       // The authorized event that initiated this admission predates the retried
@@ -192,6 +235,7 @@ export const reconcileAuthorizedSessionOwner = (ownerKey: string, role?: UserRol
       },
     });
   });
+};
 
 export const clearSessionScopedClientState = (
   reason: 'manual' | 'automatic',

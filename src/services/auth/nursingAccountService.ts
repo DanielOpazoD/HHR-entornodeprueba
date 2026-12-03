@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import type { Functions } from 'firebase/functions';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import { isSessionPersistenceConfigured } from '@/services/firebase-runtime/firebaseServiceBootstrap';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import {
@@ -157,7 +158,9 @@ export const establishNursingSession = async (
       throw new Error('La sesión cambió; vuelve a iniciar sesión.');
     }
     clearRecentAuthRoleLookups();
-    await setPersistence(auth, browserSessionPersistence);
+    if (!isSessionPersistenceConfigured(auth)) {
+      await setPersistence(auth, browserSessionPersistence);
+    }
     clearConfirmedAuthRole();
     const finishRole =
       action === 'signInWithRut'

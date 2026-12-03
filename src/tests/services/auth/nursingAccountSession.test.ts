@@ -18,7 +18,12 @@ vi.mock('firebase/auth', () => ({
 }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => mocks.callable }));
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { ready: Promise.resolve(), auth: mocks.auth },
+  defaultAuthRuntime: {
+    ready: Promise.resolve(),
+    get auth() {
+      return mocks.auth;
+    },
+  },
 }));
 vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
   defaultFunctionsRuntime: { getFunctions: async () => ({}) },
@@ -31,6 +36,7 @@ vi.mock('@/services/auth/authRoleLookup', () => ({
   rememberConfirmedAuthRole: mocks.rememberRole,
 }));
 import { establishNursingSession } from '@/services/auth/nursingAccountService';
+import { markSessionPersistenceConfigured } from '@/services/firebase-runtime/firebaseServiceBootstrap';
 import { runSessionStorageTransition } from '@/services/session/sessionStorageTransition';
 import { beginPendingLogout } from '@/services/auth/authLogoutState';
 describe('individual login respects session replacement', () => {
@@ -129,5 +135,26 @@ describe('individual login respects session replacement', () => {
     expect(mocks.persistence).not.toHaveBeenCalled();
     expect(mocks.signIn).not.toHaveBeenCalled();
     expect(mocks.clearRoles).not.toHaveBeenCalled();
+  });
+
+  it('skips redundant setPersistence when auth was already initialized with session persistence', async () => {
+    const preconfiguredAuth = {
+      currentUser: null as object | null,
+      app: { options: { apiKey: 'synthetic-key' } },
+    };
+    const originalAuth = mocks.auth;
+    mocks.auth = preconfiguredAuth;
+    markSessionPersistenceConfigured(preconfiguredAuth as unknown as import('firebase/auth').Auth);
+    mocks.callable.mockResolvedValue({
+      data: { credentialEmail: 'synthetic@accounts.hhr.invalid' },
+    });
+
+    try {
+      await establishNursingSession('signInWithRut', { password: 'synthetic-password' });
+      expect(mocks.persistence).not.toHaveBeenCalled();
+      expect(mocks.signIn).toHaveBeenCalledTimes(1);
+    } finally {
+      mocks.auth = originalAuth;
+    }
   });
 });
