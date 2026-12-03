@@ -1,9 +1,12 @@
 import { createRecoverableRuntimeLoader } from '@/services/runtime/createRecoverableRuntimeLoader';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { loadDailyRecordWriteService } from '@/application/ports/dailyRecordPort';
 import { loadDailyRecordOutbox } from '@/services/storage/sync/dailyRecordOutboxLoader';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 import { loadIndexedDbErrorLogService } from '@/services/utils/errorServiceSinks';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+
+const SAVE_PATH_WARM_IDLE_TIMEOUT_MS = 600;
 
 export const loadDailyRecordSavePersistence = createRecoverableRuntimeLoader(
   'save-controller',
@@ -26,18 +29,33 @@ export const warmDailyRecordSavePath = async (): Promise<boolean> => {
   }
 };
 
-export const useWarmDailyRecordSavePath = () => {
+export interface UseWarmDailyRecordSavePathOptions {
+  /** Wait until initial census data has painted before prewarming write chunks. Defaults to true. */
+  ready?: boolean;
+}
+
+export const useWarmDailyRecordSavePath = (options: UseWarmDailyRecordSavePathOptions = {}) => {
+  const ready = options.ready ?? true;
+  const readyRef = useRef(false);
+  const pendingRef = useRef(false);
+
   useEffect(() => {
-    let ready = false;
-    let pending = false;
+    if (!ready) return undefined;
+    let active = true;
     const warm = async () => {
-      if (ready || pending) return;
-      pending = true;
-      ready = await warmDailyRecordSavePath();
-      pending = false;
+      if (!active || readyRef.current || pendingRef.current) return;
+      pendingRef.current = true;
+      readyRef.current = await warmDailyRecordSavePath();
+      pendingRef.current = false;
     };
-    void warm();
+    const cancelIdle = scheduleWhenIdle(() => {
+      void warm();
+    }, SAVE_PATH_WARM_IDLE_TIMEOUT_MS);
     window.addEventListener('online', warm);
-    return () => window.removeEventListener('online', warm);
-  }, []);
+    return () => {
+      active = false;
+      cancelIdle();
+      window.removeEventListener('online', warm);
+    };
+  }, [ready]);
 };

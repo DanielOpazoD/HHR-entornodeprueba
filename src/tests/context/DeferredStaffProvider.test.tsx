@@ -181,4 +181,40 @@ describe('DeferredStaffProvider', () => {
     });
     expect(loader).toHaveBeenCalledTimes(2);
   });
+
+  it('defers loading while ready=false until census settles or a manager modal is opened', async () => {
+    const { loader, resolveLoader } = createDeferredLoader();
+    let latest: StaffContextType | undefined;
+
+    const Consumer = () => {
+      const ctx = useStaffContext();
+      useLayoutEffect(() => {
+        latest = ctx;
+      });
+      return null;
+    };
+
+    render(
+      <DeferredStaffProvider loader={loader} ready={false}>
+        <Consumer />
+      </DeferredStaffProvider>
+    );
+
+    expect(loader).not.toHaveBeenCalled();
+
+    act(() => {
+      latest?.setShowNurseManager(true);
+    });
+
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveLoader(FakeStaffProvider);
+    });
+
+    await waitFor(() => {
+      expect(latest?.nursesLoading).toBe(false);
+      expect(latest?.showNurseManager).toBe(true);
+    });
+  });
 });

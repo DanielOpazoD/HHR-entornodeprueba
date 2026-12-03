@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import type { AuthUser } from '@/types/authRoleTypes';
 import { createScopedLogger } from '@/services/utils/loggerScope';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 
 const connectionLogger = createScopedLogger('AuditConnectionTracker');
+const AUDIT_CONNECTION_IDLE_TIMEOUT_MS = 1_200;
 
 const loadRuntime = () => import('@/services/admin/auditSession/auditConnectionRuntime');
 
@@ -28,7 +30,12 @@ export const useAuditConnectionTracker = (user: AuthUser | null): void => {
         .catch(error => connectionLogger.warn('Audit connection step failed', error));
     };
 
-    run(runtime => runtime.beginCurrentAuditConnection(identity));
+    // Yield the initial audit runtime chunk load to browser idle so it never competes
+    // with the opening census read right after auth resolution.
+    const cancelInitialBegin = scheduleWhenIdle(
+      () => run(runtime => runtime.beginCurrentAuditConnection(identity)),
+      AUDIT_CONNECTION_IDLE_TIMEOUT_MS
+    );
     const heartbeat = window.setInterval(
       () => run(runtime => runtime.touchCurrentAuditConnection(identity)),
       AUDIT_CONNECTION_HEARTBEAT_MS
@@ -48,6 +55,7 @@ export const useAuditConnectionTracker = (user: AuthUser | null): void => {
 
     return () => {
       active = false;
+      cancelInitialBegin();
       window.clearInterval(heartbeat);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('offline', onOffline);

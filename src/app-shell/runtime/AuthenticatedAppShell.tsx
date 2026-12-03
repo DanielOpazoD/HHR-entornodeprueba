@@ -1,4 +1,5 @@
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
+import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
 import React from 'react';
 import { FlaskConical } from 'lucide-react';
 import { AppContent } from '@/components/layout/AppContent';
@@ -73,11 +74,18 @@ interface AuthenticatedAppShellProps {
 }
 
 export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellProps) => {
-  useWarmDailyRecordSavePath();
   useClinicalChecklistBridge(auth);
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
     { auth, dateNav }
   );
+  const isCensusSettled =
+    ui.currentModule !== 'CENSUS' ||
+    Boolean(dailyRecordHook.record) ||
+    dailyRecordHook.bootstrapPhase === 'record_ready' ||
+    dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
+    dailyRecordHook.bootstrapPhase === 'remote_record_timeout';
+  const isSecondaryStartupReady = useCensusStartupReady(isCensusSettled);
+  useWarmDailyRecordSavePath({ ready: isSecondaryStartupReady });
   React.useEffect(() => {
     markPerf('auth-shell:mounted');
   }, []);
@@ -106,7 +114,7 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     typeof window !== 'undefined' && window.location.pathname === '/conectar-entrega-turno';
 
   return (
-    <AppProviders dailyRecordHook={dailyRecordHook}>
+    <AppProviders dailyRecordHook={dailyRecordHook} secondaryStartupReady={isSecondaryStartupReady}>
       <CensusProvider value={censusContextValue}>
         {censusEmailBridge}
         <DeferredSystemHealthReporter />
@@ -122,6 +130,7 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
           renderFeatureQuickActions={renderFeatureQuickActions}
           radiologyViewer={RadiologyViewerModal}
           renderCensusTrailingActions={renderCensusTrailingActions}
+          secondaryStartupReady={isSecondaryStartupReady}
         />
       </CensusProvider>
     </AppProviders>

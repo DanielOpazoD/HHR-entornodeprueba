@@ -75,4 +75,40 @@ describe('useStaffUsage', () => {
       queryClient.clear();
     }
   });
+
+  it('defers the 90-day IndexedDB scan until browser idle when requestIdleCallback is available', async () => {
+    db.read.mockResolvedValue([{ nursesDayShift: ['Ana Soto'], tensDayShift: [] }]);
+    type IdleWindow = Window & {
+      requestIdleCallback?: (cb: IdleRequestCallback, opts?: IdleRequestOptions) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const originalRic = (window as IdleWindow).requestIdleCallback;
+    const originalCancel = (window as IdleWindow).cancelIdleCallback;
+    let scheduled: IdleRequestCallback | null = null;
+    (window as IdleWindow).requestIdleCallback = vi.fn(cb => {
+      scheduled = cb;
+      return 7;
+    });
+    (window as IdleWindow).cancelIdleCallback = vi.fn();
+
+    try {
+      const { wrapper } = createQueryClientTestWrapper();
+      const { result } = renderHook(() => useStaffUsage([]), { wrapper });
+
+      expect(db.read).not.toHaveBeenCalled();
+      expect(result.current).toEqual({ nurse: {}, tens: {} });
+
+      act(() => {
+        scheduled?.({ didTimeout: false, timeRemaining: () => 40 });
+      });
+
+      await waitFor(() => expect(result.current.nurse['text:ana soto']).toBe(1));
+      expect(db.read).toHaveBeenCalledTimes(1);
+    } finally {
+      if (originalRic) (window as IdleWindow).requestIdleCallback = originalRic;
+      else Reflect.deleteProperty(window, 'requestIdleCallback');
+      if (originalCancel) (window as IdleWindow).cancelIdleCallback = originalCancel;
+      else Reflect.deleteProperty(window, 'cancelIdleCallback');
+    }
+  });
 });
