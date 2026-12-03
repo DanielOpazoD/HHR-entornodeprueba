@@ -98,4 +98,20 @@ describe('firebaseConfig – Firestore decoupling from authStateReady', () => {
     await firebaseConfig.firebaseReady;
     expect(firebaseReadyResolved).toBe(true);
   });
+
+  it('resolves whenFirebaseAuthInitialized before auth.authStateReady finishes', async () => {
+    const firebaseConfig = await import('@/services/firebase-runtime/firebaseConfig');
+
+    let firebaseReadyResolved = false;
+    void firebaseConfig.firebaseReady.then(() => {
+      firebaseReadyResolved = true;
+    });
+
+    await expect(firebaseConfig.whenFirebaseAuthInitialized()).resolves.toBeUndefined();
+    expect(firebaseReadyResolved).toBe(false);
+
+    resolveAuthStateReady();
+    await firebaseConfig.firebaseReady;
+    expect(firebaseReadyResolved).toBe(true);
+  });
 });

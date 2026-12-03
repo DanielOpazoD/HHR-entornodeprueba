@@ -12,11 +12,12 @@ const {
   setPersistenceMock,
   initializeFirestoreMock,
   connectFirestoreEmulatorMock,
+  memoryLocalCacheMock,
   persistentLocalCacheMock,
   persistentMultipleTabManagerMock,
   persistentSingleTabManagerMock,
   parseEmulatorHostMock,
-  shouldUseSingleTabFirestoreCacheMock,
+  resolveFirestoreLocalCacheModeMock,
 } = vi.hoisted(() => ({
   initializeAppMock: vi.fn(() => ({ name: 'test-app' })),
   initializeAuthMock: vi.fn(() => ({ name: 'test-auth' })),
@@ -25,11 +26,12 @@ const {
   setPersistenceMock: vi.fn().mockResolvedValue(undefined),
   initializeFirestoreMock: vi.fn(() => ({ name: 'test-db' })),
   connectFirestoreEmulatorMock: vi.fn(),
+  memoryLocalCacheMock: vi.fn(() => ({ kind: 'memory' })),
   persistentLocalCacheMock: vi.fn((opts: unknown) => opts),
   persistentMultipleTabManagerMock: vi.fn(() => 'multi-tab'),
   persistentSingleTabManagerMock: vi.fn(() => 'single-tab'),
   parseEmulatorHostMock: vi.fn(),
-  shouldUseSingleTabFirestoreCacheMock: vi.fn(() => false),
+  resolveFirestoreLocalCacheModeMock: vi.fn(() => 'memory'),
 }));
 
 vi.mock('firebase/app', () => ({
@@ -49,6 +51,7 @@ vi.mock('firebase/auth', () => ({
 vi.mock('firebase/firestore', () => ({
   initializeFirestore: initializeFirestoreMock,
   connectFirestoreEmulator: connectFirestoreEmulatorMock,
+  memoryLocalCache: memoryLocalCacheMock,
   persistentLocalCache: persistentLocalCacheMock,
   persistentMultipleTabManager: persistentMultipleTabManagerMock,
   persistentSingleTabManager: persistentSingleTabManagerMock,
@@ -56,7 +59,7 @@ vi.mock('firebase/firestore', () => ({
 
 vi.mock('@/services/firebase-runtime/firebaseEnvironmentPolicy', () => ({
   parseEmulatorHost: parseEmulatorHostMock,
-  shouldUseSingleTabFirestoreCache: shouldUseSingleTabFirestoreCacheMock,
+  resolveFirestoreLocalCacheMode: resolveFirestoreLocalCacheModeMock,
 }));
 
 vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
@@ -160,22 +163,39 @@ describe('firebaseServiceBootstrap', () => {
       }
     });
 
-    it('initializes Firestore with multi-tab manager by default', async () => {
-      shouldUseSingleTabFirestoreCacheMock.mockReturnValue(false);
+    it('initializes Firestore with memoryLocalCache by default', async () => {
+      resolveFirestoreLocalCacheModeMock.mockReturnValue('memory');
+
+      await initializeFirebaseServices(TEST_CONFIG);
+
+      expect(memoryLocalCacheMock).toHaveBeenCalledTimes(1);
+      expect(initializeFirestoreMock).toHaveBeenCalledWith(
+        { name: 'test-app' },
+        { ignoreUndefinedProperties: true, localCache: { kind: 'memory' } }
+      );
+      expect(persistentLocalCacheMock).not.toHaveBeenCalled();
+      expect(persistentMultipleTabManagerMock).not.toHaveBeenCalled();
+      expect(persistentSingleTabManagerMock).not.toHaveBeenCalled();
+    });
+
+    it('uses persistent multi-tab manager when policy selects persistent-multi-tab', async () => {
+      resolveFirestoreLocalCacheModeMock.mockReturnValue('persistent-multi-tab');
 
       await initializeFirebaseServices(TEST_CONFIG);
 
       expect(persistentMultipleTabManagerMock).toHaveBeenCalled();
       expect(persistentSingleTabManagerMock).not.toHaveBeenCalled();
+      expect(memoryLocalCacheMock).not.toHaveBeenCalled();
     });
 
-    it('uses single-tab manager when shouldUseSingleTabFirestoreCache returns true', async () => {
-      shouldUseSingleTabFirestoreCacheMock.mockReturnValue(true);
+    it('uses persistent single-tab manager when policy selects persistent-single-tab', async () => {
+      resolveFirestoreLocalCacheModeMock.mockReturnValue('persistent-single-tab');
 
       await initializeFirebaseServices(TEST_CONFIG);
 
       expect(persistentSingleTabManagerMock).toHaveBeenCalledWith({});
       expect(persistentMultipleTabManagerMock).not.toHaveBeenCalled();
+      expect(memoryLocalCacheMock).not.toHaveBeenCalled();
     });
 
     it('falls back to basic Firestore when persistent cache init fails', async () => {

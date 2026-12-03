@@ -40,6 +40,8 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 interface UseAppContentRuntimeParams {
   ui: UseUIStateReturn;
+  /** Defers passive backup archive verification (Storage SDK + probe) until critical startup reads settle. */
+  canVerifyArchiveStatusReady?: boolean;
 }
 
 const resolveAppContentAccess = (role: AuthContextType['role'], currentModule: string) => {
@@ -58,8 +60,12 @@ const resolveAppContentAccess = (role: AuthContextType['role'], currentModule: s
 const canVerifyArchiveStatusWithRuntime = (
   role: AuthContextType['role'],
   currentModule: string,
-  remoteSyncStatus: AuthContextType['remoteSyncStatus']
-): boolean => canVerifyPassiveBackupForRole(role, currentModule) && remoteSyncStatus === 'ready';
+  remoteSyncStatus: AuthContextType['remoteSyncStatus'],
+  canVerifyArchiveStatusReady: boolean
+): boolean =>
+  canVerifyArchiveStatusReady &&
+  canVerifyPassiveBackupForRole(role, currentModule) &&
+  remoteSyncStatus === 'ready';
 
 const resolveExportManagerParams = (
   dateNav: CensusContextType['dateNav'],
@@ -77,7 +83,10 @@ const resolveExportManagerParams = (
   canVerifyArchiveStatus,
 });
 
-export const useAppContentRuntime = ({ ui }: UseAppContentRuntimeParams): AppContentRuntime => {
+export const useAppContentRuntime = ({
+  ui,
+  canVerifyArchiveStatusReady = true,
+}: UseAppContentRuntimeParams): AppContentRuntime => {
   const { dateNav, censusEmail, fileOps, nurseSignature } = useCensusContext();
   const { record } = useDailyRecordData();
   const { syncStatus, hasSaveException, lastSyncTime } = useDailyRecordSync();
@@ -102,8 +111,14 @@ export const useAppContentRuntime = ({ ui }: UseAppContentRuntimeParams): AppCon
     [auth.role, ui.currentModule]
   );
   const canVerifyArchiveStatus = React.useMemo(
-    () => canVerifyArchiveStatusWithRuntime(auth.role, ui.currentModule, auth.remoteSyncStatus),
-    [auth.remoteSyncStatus, auth.role, ui.currentModule]
+    () =>
+      canVerifyArchiveStatusWithRuntime(
+        auth.role,
+        ui.currentModule,
+        auth.remoteSyncStatus,
+        canVerifyArchiveStatusReady
+      ),
+    [auth.remoteSyncStatus, auth.role, canVerifyArchiveStatusReady, ui.currentModule]
   );
 
   const flushBeforeExport = React.useCallback(async () => {

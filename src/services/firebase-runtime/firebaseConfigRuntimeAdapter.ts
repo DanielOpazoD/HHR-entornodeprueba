@@ -19,12 +19,24 @@ export interface FirebaseConfigRuntimeAdapter {
   getRegionalFunctions: (region: string) => Promise<Functions>;
   getStorage: () => Promise<FirebaseStorage>;
   activateAppCheck?: () => Promise<unknown>;
+  whenAuthInitialized?: () => Promise<unknown>;
 }
 
 const resolveReadyPromise = (): Promise<unknown> =>
   'firebaseReady' in firebaseConfig
     ? (firebaseConfig as { firebaseReady: Promise<unknown> }).firebaseReady
     : Promise.resolve();
+
+const resolveWhenAuthInitialized = (): Promise<unknown> => {
+  const configNamespace = firebaseConfig as Record<string, unknown>;
+  if (
+    'whenFirebaseAuthInitialized' in configNamespace &&
+    typeof configNamespace.whenFirebaseAuthInitialized === 'function'
+  ) {
+    return (configNamespace.whenFirebaseAuthInitialized as () => Promise<unknown>)();
+  }
+  return Promise.resolve();
+};
 
 const resolveActivateAppCheck = (): Promise<unknown> => {
   const configNamespace = firebaseConfig as Record<string, unknown>;
@@ -95,6 +107,7 @@ export const createFirebaseConfigRuntimeAdapter = (
     getRegionalFunctions: region => firebaseConfig.getRegionalFunctionsInstance(region),
     getStorage: () => firebaseConfig.getStorageInstance(),
     activateAppCheck: resolveActivateAppCheck,
+    whenAuthInitialized: resolveWhenAuthInitialized,
     ...restOverrides,
   };
 };

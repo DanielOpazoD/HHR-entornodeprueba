@@ -1,9 +1,41 @@
 import { firebaseEnvironmentPolicyLogger } from '@/services/firebase-runtime/firebaseRuntimeLoggers';
 
+export type FirestoreLocalCacheMode = 'memory' | 'persistent-single-tab' | 'persistent-multi-tab';
+
 export const shouldUseSingleTabFirestoreCache = () => {
   if (typeof window === 'undefined') return false;
 
   return import.meta.env.VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE === 'true';
+};
+
+/**
+ * Resolves the Firestore SDK local cache policy.
+ *
+ * Defaults to `memory` because HHR persists clinical offline data, drafts,
+ * catalogs, audit logs and the sync outbox in Dexie (`HangaRoaDB`), while
+ * Firestore listeners/reads require server-confirmed snapshots. Skipping
+ * Firestore's separate multi-tab IndexedDB persistence removes ~300–450 ms of
+ * startup lease/sequence negotiation before the first `Listen/channel` and
+ * avoids leaving a shadow PHI store outside Dexie's session cleanup.
+ *
+ * Operators can still opt back into persistent IndexedDB cache via
+ * `VITE_FIRESTORE_LOCAL_CACHE=persistent` (or legacy
+ * `VITE_FIRESTORE_FORCE_SINGLE_TAB_CACHE=true`).
+ */
+export const resolveFirestoreLocalCacheMode = (): FirestoreLocalCacheMode => {
+  if (typeof window === 'undefined') return 'memory';
+
+  const configuredMode = import.meta.env.VITE_FIRESTORE_LOCAL_CACHE?.trim().toLowerCase();
+  if (configuredMode === 'memory') {
+    return 'memory';
+  }
+  if (configuredMode === 'persistent') {
+    return shouldUseSingleTabFirestoreCache() ? 'persistent-single-tab' : 'persistent-multi-tab';
+  }
+  if (shouldUseSingleTabFirestoreCache()) {
+    return 'persistent-single-tab';
+  }
+  return 'memory';
 };
 
 export const parseEmulatorHost = (rawHost: string): { host: string; port: number } | null => {
