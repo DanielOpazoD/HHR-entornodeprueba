@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 const identity = z.object({
   bedId: z.string(),
@@ -46,12 +47,16 @@ export type DailyRestoreRequest = DailyRestoreSource & {
   confirmationDate: string;
 };
 
-const call = async (name: string, payload: DailyRestoreSource | DailyRestoreRequest) => {
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions('southamerica-east1');
-  const { httpsCallable } = await import('firebase/functions');
-  const response = await httpsCallable<typeof payload, unknown>(functions, name)(payload);
-  return response.data;
-};
+const call = async (
+  name: 'previewDailyRecordRestore' | 'restoreDailyRecord',
+  payload: DailyRestoreSource | DailyRestoreRequest
+) =>
+  invokeSantiagoPreferredCallable<typeof payload, unknown>(payload, {
+    santiagoName: `${name}Santiago`,
+    fallbackName: name,
+    fallbackRegion: 'southamerica-east1',
+    runtime: defaultFunctionsRuntime,
+  });
 export const previewDailyRecordRestore = async (source: DailyRestoreSource) =>
   previewSchema.parse(await call('previewDailyRecordRestore', source));
 export const restoreDailyRecord = async (request: DailyRestoreRequest) =>

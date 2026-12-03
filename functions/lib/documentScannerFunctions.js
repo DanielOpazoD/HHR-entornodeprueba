@@ -9,6 +9,7 @@
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { isClinicalStaffRole } = require('./auth/rolePredicates');
 const { redactError } = require('./logging/redaction');
 const {
@@ -342,22 +343,50 @@ const createDocumentScannerFunctions = ({
   resolveRoleForEmail,
   validatePin,
   resolvePatientOption,
-}) => ({
-  submitScannedDocument: functions.runWith({ timeoutSeconds: SUBMIT_TIMEOUT_SECONDS }).https.onCall(
-    createSubmitScannedDocumentHandler({
-      firestore,
-      storage,
-      validatePin,
-      resolvePatientOption,
-    })
-  ),
-  listScannedDocuments: functions.https.onCall(
-    createListScannedDocumentsHandler({ firestore, storage, resolveRoleForEmail })
-  ),
-  confirmScannedDocumentUploaded: functions.https.onCall(
-    createConfirmScannedDocumentUploadedHandler({ firestore, storage, resolveRoleForEmail })
-  ),
-});
+}) => {
+  const submitHandler = createSubmitScannedDocumentHandler({
+    firestore,
+    storage,
+    validatePin,
+    resolvePatientOption,
+  });
+  const listHandler = createListScannedDocumentsHandler({
+    firestore,
+    storage,
+    resolveRoleForEmail,
+  });
+  const confirmHandler = createConfirmScannedDocumentUploadedHandler({
+    firestore,
+    storage,
+    resolveRoleForEmail,
+  });
+
+  return {
+    submitScannedDocument: functions
+      .runWith({ timeoutSeconds: SUBMIT_TIMEOUT_SECONDS })
+      .https.onCall(submitHandler),
+    submitScannedDocumentSantiago: createSantiagoCallable(submitHandler, {
+      memory: '512MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: SUBMIT_TIMEOUT_SECONDS,
+    }),
+    listScannedDocuments: functions.https.onCall(listHandler),
+    listScannedDocumentsSantiago: createSantiagoCallable(listHandler, {
+      memory: '256MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 60,
+    }),
+    confirmScannedDocumentUploaded: functions.https.onCall(confirmHandler),
+    confirmScannedDocumentUploadedSantiago: createSantiagoCallable(confirmHandler, {
+      memory: '256MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 60,
+    }),
+  };
+};
 
 module.exports = {
   createDocumentScannerFunctions,

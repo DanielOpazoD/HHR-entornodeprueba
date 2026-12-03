@@ -169,6 +169,7 @@ export const chunkForModule = (
   // depended on it. Keep them in their own tiny shared chunk.
   if (
     has('/src/services/runtime/createCachedRuntimeLoader.ts') ||
+    has('/src/services/firebase-runtime/santiagoCallableRouter.ts') ||
     has('/src/services/pdf/pdfJsTextRuntime.ts') ||
     has('/src/services/pdf/pdfTextExtractionRuntime.ts') ||
     has('/src/services/transport/extensionRequestChannel.ts') ||

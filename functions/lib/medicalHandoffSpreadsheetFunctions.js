@@ -2,6 +2,7 @@ const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { requireAuthenticatedEmail } = require('./auth/authPolicies');
 const { canWriteDailyRecordRole } = require('./auth/rolePredicates');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 
 const MAX_ROWS = 80;
 const APPS_SCRIPT_TIMEOUT_MS = 50_000;
@@ -197,120 +198,131 @@ const createMedicalHandoffSpreadsheetFunctions = ({
   fetchImpl = global.fetch,
   readConfig = defaultReadConfig,
   auditLogger = console.info,
-}) => ({
-  openMedicalHandoffSpreadsheet: functions
-    .runWith({
-      timeoutSeconds: 60,
-      memory: '256MB',
-      secrets: ['MEDICAL_HANDOFF_APPS_SCRIPT_URL', 'MEDICAL_HANDOFF_SHARED_SECRET'],
-    })
-    .https.onCall(async (data, context) => {
-      const email = requireAuthenticatedEmail(context);
-      const role = await resolveRoleForEmail(email, context);
-      if (!canWriteDailyRecordRole(role)) {
-        throw new HttpsError(
-          'permission-denied',
-          'Tu perfil no puede crear planillas de entrega médica.'
-        );
-      }
+}) => {
+  const openHandler = async (data, context) => {
+    const email = requireAuthenticatedEmail(context);
+    const role = await resolveRoleForEmail(email, context);
+    if (!canWriteDailyRecordRole(role)) {
+      throw new HttpsError(
+        'permission-denied',
+        'Tu perfil no puede crear planillas de entrega médica.'
+      );
+    }
 
-      const date = parseDate(data?.date);
-      const rows = parseRows(data?.rows);
-      const config = readConfig();
-      const appsScriptUrl = parseAppsScriptUrl(config?.appsScriptUrl);
-      const sharedSecret = String(config?.sharedSecret || '').trim();
-      if (sharedSecret.length < 24) {
-        throw new HttpsError(
-          'failed-precondition',
-          'La integración institucional de Google Sheets no está configurada.'
-        );
-      }
-      if (typeof fetchImpl !== 'function') {
-        throw new HttpsError(
-          'failed-precondition',
-          'El entorno no permite conectar con Google Sheets.'
-        );
-      }
+    const date = parseDate(data?.date);
+    const rows = parseRows(data?.rows);
+    const config = readConfig();
+    const appsScriptUrl = parseAppsScriptUrl(config?.appsScriptUrl);
+    const sharedSecret = String(config?.sharedSecret || '').trim();
+    if (sharedSecret.length < 24) {
+      throw new HttpsError(
+        'failed-precondition',
+        'La integración institucional de Google Sheets no está configurada.'
+      );
+    }
+    if (typeof fetchImpl !== 'function') {
+      throw new HttpsError(
+        'failed-precondition',
+        'El entorno no permite conectar con Google Sheets.'
+      );
+    }
 
-      const auditFailure = reason => {
-        auditLogger({
-          event: 'MEDICAL_HANDOFF_SHEET_EXPORT_FAILED',
-          actorUid: context.auth?.uid || null,
-          date,
-          rowCount: rows.length,
-          reason,
-        });
-      };
-
-      let response;
-      try {
-        response = await fetchImpl(appsScriptUrl, {
-          method: 'POST',
-          redirect: 'follow',
-          signal: AbortSignal.timeout(APPS_SCRIPT_TIMEOUT_MS),
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            action: 'openOrCreate',
-            secret: sharedSecret,
-            date,
-            rows,
-          }),
-        });
-      } catch (_error) {
-        auditFailure('gateway_unavailable');
-        throw new HttpsError(
-          'unavailable',
-          'No fue posible conectar con Google Sheets. Reintenta en unos segundos.'
-        );
-      }
-
-      if (!response?.ok) {
-        auditFailure('gateway_http_error');
-        throw new HttpsError(
-          'unavailable',
-          'Google Sheets no respondió correctamente. Revisa el despliegue institucional.'
-        );
-      }
-
-      let gatewayResponse;
-      try {
-        gatewayResponse = JSON.parse(await response.text());
-      } catch (_error) {
-        auditFailure('invalid_response');
-        throw new HttpsError('unavailable', 'Google Sheets devolvió una respuesta inesperada.');
-      }
-
-      let result;
-      try {
-        result = parseGatewayResponse(gatewayResponse);
-      } catch (error) {
-        const errorDetails =
-          typeof error === 'object' && error !== null && 'details' in error ? error.details : null;
-        const failureReason =
-          typeof errorDetails === 'object' &&
-          errorDetails !== null &&
-          'reason' in errorDetails &&
-          errorDetails.reason
-            ? errorDetails.reason
-            : 'invalid_response';
-        auditFailure(failureReason);
-        throw error;
-      }
+    const auditFailure = reason => {
       auditLogger({
-        event: 'MEDICAL_HANDOFF_SHEET_EXPORTED',
+        event: 'MEDICAL_HANDOFF_SHEET_EXPORT_FAILED',
         actorUid: context.auth?.uid || null,
         date,
-        rowCount: result.rowCount,
-        created: result.created,
-        storageStatus: result.storageStatus,
+        rowCount: rows.length,
+        reason,
       });
+    };
 
-      return {
-        ...result,
-        date,
-      };
+    let response;
+    try {
+      response = await fetchImpl(appsScriptUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(APPS_SCRIPT_TIMEOUT_MS),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'openOrCreate',
+          secret: sharedSecret,
+          date,
+          rows,
+        }),
+      });
+    } catch (_error) {
+      auditFailure('gateway_unavailable');
+      throw new HttpsError(
+        'unavailable',
+        'No fue posible conectar con Google Sheets. Reintenta en unos segundos.'
+      );
+    }
+
+    if (!response?.ok) {
+      auditFailure('gateway_http_error');
+      throw new HttpsError(
+        'unavailable',
+        'Google Sheets no respondió correctamente. Revisa el despliegue institucional.'
+      );
+    }
+
+    let gatewayResponse;
+    try {
+      gatewayResponse = JSON.parse(await response.text());
+    } catch (_error) {
+      auditFailure('invalid_response');
+      throw new HttpsError('unavailable', 'Google Sheets devolvió una respuesta inesperada.');
+    }
+
+    let result;
+    try {
+      result = parseGatewayResponse(gatewayResponse);
+    } catch (error) {
+      const errorDetails =
+        typeof error === 'object' && error !== null && 'details' in error ? error.details : null;
+      const failureReason =
+        typeof errorDetails === 'object' &&
+        errorDetails !== null &&
+        'reason' in errorDetails &&
+        errorDetails.reason
+          ? errorDetails.reason
+          : 'invalid_response';
+      auditFailure(failureReason);
+      throw error;
+    }
+    auditLogger({
+      event: 'MEDICAL_HANDOFF_SHEET_EXPORTED',
+      actorUid: context.auth?.uid || null,
+      date,
+      rowCount: result.rowCount,
+      created: result.created,
+      storageStatus: result.storageStatus,
+    });
+
+    return {
+      ...result,
+      date,
+    };
+  };
+
+  return {
+    openMedicalHandoffSpreadsheet: functions
+      .runWith({
+        timeoutSeconds: 60,
+        memory: '256MB',
+        secrets: ['MEDICAL_HANDOFF_APPS_SCRIPT_URL', 'MEDICAL_HANDOFF_SHARED_SECRET'],
+      })
+      .https.onCall(openHandler),
+    openMedicalHandoffSpreadsheetSantiago: createSantiagoCallable(openHandler, {
+      memory: '256MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 60,
+      secrets: ['MEDICAL_HANDOFF_APPS_SCRIPT_URL', 'MEDICAL_HANDOFF_SHARED_SECRET'],
     }),
-});
+  };
+};
 
 module.exports = {
   createMedicalHandoffSpreadsheetFunctions,

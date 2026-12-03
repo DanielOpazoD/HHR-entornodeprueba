@@ -65,37 +65,45 @@ const createAuthFunctions = ({ auth, helpers }) => {
     }
   };
 
+  const setUserRoleHandler = async (data, context) => {
+    await assertRoleMutationAccess({ context, resolveRoleForEmail: helpers.resolveRoleForEmail });
+
+    if (await helpers.isIndividualAccessEnabled()) {
+      throw new HttpsError(
+        'permission-denied',
+        'Los accesos se gestionan en Usuarios de enfermería.'
+      );
+    }
+    const { rawEmail, rawRole } = parseRoleMutationRequest(data);
+    const email = helpers.normalizeEmail(rawEmail);
+    const role = helpers.normalizeEmail(rawRole);
+    assertAssignableRole(email, role);
+
+    if (email.endsWith('@accounts.hhr.invalid')) {
+      throw new HttpsError(
+        'permission-denied',
+        'Gestiona esta identidad desde Usuarios de enfermería.'
+      );
+    }
+
+    try {
+      const userRecord = await auth.getUserByEmail(email);
+      await applyRoleClaim(auth, userRecord.uid, role);
+      return { success: true, message: `Role ${role} assigned to ${email}` };
+    } catch (error) {
+      console.error('Error setting role for user', sanitizeLogValue({ email, error }));
+      throw new HttpsError('internal', 'Failed to update user role');
+    }
+  };
+
   return {
     onUserCreated: functions.auth.user().onCreate(async user => helpers.assignRole(user)),
-    setUserRole: functions.https.onCall(async (data, context) => {
-      await assertRoleMutationAccess({ context, resolveRoleForEmail: helpers.resolveRoleForEmail });
-
-      if (await helpers.isIndividualAccessEnabled()) {
-        throw new HttpsError(
-          'permission-denied',
-          'Los accesos se gestionan en Usuarios de enfermería.'
-        );
-      }
-      const { rawEmail, rawRole } = parseRoleMutationRequest(data);
-      const email = helpers.normalizeEmail(rawEmail);
-      const role = helpers.normalizeEmail(rawRole);
-      assertAssignableRole(email, role);
-
-      if (email.endsWith('@accounts.hhr.invalid')) {
-        throw new HttpsError(
-          'permission-denied',
-          'Gestiona esta identidad desde Usuarios de enfermería.'
-        );
-      }
-
-      try {
-        const userRecord = await auth.getUserByEmail(email);
-        await applyRoleClaim(auth, userRecord.uid, role);
-        return { success: true, message: `Role ${role} assigned to ${email}` };
-      } catch (error) {
-        console.error('Error setting role for user', sanitizeLogValue({ email, error }));
-        throw new HttpsError('internal', 'Failed to update user role');
-      }
+    setUserRole: functions.https.onCall(setUserRoleHandler),
+    setUserRoleSantiago: createSantiagoCallable(setUserRoleHandler, {
+      memory: '256MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 60,
     }),
     syncCurrentUserRoleClaim: functions.https.onCall(syncCurrentUserRoleClaimHandler),
     syncCurrentUserRoleClaimSantiago: createSantiagoCallable(syncCurrentUserRoleClaimHandler, {

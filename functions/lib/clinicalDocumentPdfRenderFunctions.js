@@ -1,6 +1,7 @@
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { canRenderClinicalDocumentPdfRole } = require('./auth/rolePredicates');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 
 const MAX_HTML_LENGTH = 650_000;
 const IGNORED_OBSERVATION_PROTOCOLS = new Set(['data:', 'blob:', 'about:']);
@@ -195,25 +196,36 @@ const renderPdfFromHtml = async (html, loadDependencies = loadPuppeteerDependenc
 const createClinicalDocumentPdfRenderFunctions = ({
   resolveRoleForEmail,
   renderPdfFromHtmlOverride = undefined,
-}) => ({
-  renderClinicalDocumentPdfFromHtml: functions
-    .runWith({
-      memory: '1GB',
+}) => {
+  const renderHandler = async (data, context) => {
+    await assertRenderAccess(context, resolveRoleForEmail);
+
+    const rawHtml = assertString(data?.html, 'html');
+    const sanitizedHtml = sanitizeHtmlPayload(rawHtml);
+    const pdfBuffer = await (renderPdfFromHtmlOverride || renderPdfFromHtml)(sanitizedHtml);
+
+    return {
+      contentBase64: pdfBuffer.toString('base64'),
+      mimeType: 'application/pdf',
+    };
+  };
+
+  return {
+    renderClinicalDocumentPdfFromHtml: functions
+      .runWith({
+        memory: '1GB',
+        timeoutSeconds: 120,
+      })
+      .https.onCall(renderHandler),
+    renderClinicalDocumentPdfFromHtmlSantiago: createSantiagoCallable(renderHandler, {
+      memory: '1GiB',
+      cpu: 1,
+      concurrency: 1,
+      maxInstances: 10,
       timeoutSeconds: 120,
-    })
-    .https.onCall(async (data, context) => {
-      await assertRenderAccess(context, resolveRoleForEmail);
-
-      const rawHtml = assertString(data?.html, 'html');
-      const sanitizedHtml = sanitizeHtmlPayload(rawHtml);
-      const pdfBuffer = await (renderPdfFromHtmlOverride || renderPdfFromHtml)(sanitizedHtml);
-
-      return {
-        contentBase64: pdfBuffer.toString('base64'),
-        mimeType: 'application/pdf',
-      };
     }),
-});
+  };
+};
 
 module.exports = {
   classifyObservedRequestOrigin,

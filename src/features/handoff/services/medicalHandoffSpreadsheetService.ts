@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import type { MedicalHandoffSpreadsheetRow } from '@/features/handoff/controllers/medicalHandoffSpreadsheetController';
 
 interface OpenMedicalHandoffSpreadsheetRequest {
@@ -20,19 +21,21 @@ const responseSchema = z.object({
 export type OpenMedicalHandoffSpreadsheetResult = z.infer<typeof responseSchema>;
 
 export const createMedicalHandoffSpreadsheetService = (
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ) => ({
   openOrCreate: async (
     payload: OpenMedicalHandoffSpreadsheetRequest
   ): Promise<OpenMedicalHandoffSpreadsheetResult> => {
-    const functions = await functionsRuntime.getFunctions();
-    const { httpsCallable } = await import('firebase/functions');
-    const callable = httpsCallable<
+    const rawData = await invokeSantiagoPreferredCallable<
       OpenMedicalHandoffSpreadsheetRequest,
       OpenMedicalHandoffSpreadsheetResult
-    >(functions, 'openMedicalHandoffSpreadsheet');
-    const response = await callable(payload);
-    return responseSchema.parse(response.data);
+    >(payload, {
+      santiagoName: 'openMedicalHandoffSpreadsheetSantiago',
+      fallbackName: 'openMedicalHandoffSpreadsheet',
+      runtime: functionsRuntime,
+    });
+    return responseSchema.parse(rawData);
   },
 });
 

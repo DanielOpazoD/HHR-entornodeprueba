@@ -1,5 +1,5 @@
-import { httpsCallable } from 'firebase/functions';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export interface ChecklistField {
   id: string;
@@ -69,10 +69,12 @@ interface Results {
   configure: { template: ChecklistTemplate };
 }
 export async function clinicalChecklist<T extends Request>(data: T): Promise<Results[T['action']]> {
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions('southamerica-east1');
-  const callable = httpsCallable<T, Results[T['action']]>(functions, 'clinicalChecklists', {
-    timeout: 25000,
+  return invokeSantiagoPreferredCallable<T, Results[T['action']]>(data, {
+    santiagoName: 'clinicalChecklistsSantiago',
+    fallbackName: 'clinicalChecklists',
+    fallbackRegion: 'southamerica-east1',
+    timeoutMs: 25000,
+    runtime: defaultFunctionsRuntime,
   });
-  return (await callable(data)).data;
 }
 export type ExtensionChecklistRequest = Extract<Request, { action: 'templates' | 'apply' }>;

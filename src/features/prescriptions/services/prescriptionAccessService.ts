@@ -6,6 +6,7 @@
 
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import type {
   PrescriptionAssignmentScope,
   PrescriptionRecord,
@@ -80,57 +81,48 @@ interface SetPinPayload {
 }
 
 const buildService = (
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ) => {
-  const getCallable = async <Input, Output>(name: string) => {
-    const functions = await functionsRuntime.getFunctions();
-    const { httpsCallable } = await import('firebase/functions');
-    return httpsCallable<Input, Output>(functions, name);
-  };
+  const call = <Input, Output>(name: string, payload: Input): Promise<Output> =>
+    invokeSantiagoPreferredCallable<Input, Output>(payload, {
+      santiagoName: `${name}Santiago`,
+      fallbackName: name,
+      runtime: functionsRuntime,
+    });
 
   return {
-    async validatePrescriptionAccessPin(payload: ValidatePinPayload): Promise<ValidatePinResult> {
-      const callable = await getCallable<ValidatePinPayload, ValidatePinResult>(
-        'validatePrescriptionAccessPin'
-      );
-      const response = await callable(payload);
-      return response.data;
+    validatePrescriptionAccessPin(payload: ValidatePinPayload): Promise<ValidatePinResult> {
+      return call<ValidatePinPayload, ValidatePinResult>('validatePrescriptionAccessPin', payload);
     },
 
-    async listPrescriptionUploadPatientOptions(
+    listPrescriptionUploadPatientOptions(
       payload: ListPatientOptionsPayload
     ): Promise<ListPatientOptionsResult> {
-      const callable = await getCallable<ListPatientOptionsPayload, ListPatientOptionsResult>(
-        'listPrescriptionUploadPatientOptions'
+      return call<ListPatientOptionsPayload, ListPatientOptionsResult>(
+        'listPrescriptionUploadPatientOptions',
+        payload
       );
-      const response = await callable(payload);
-      return response.data;
     },
 
-    async listPrescriptionUploadReadonlyRecords(
+    listPrescriptionUploadReadonlyRecords(
       payload: ListReadonlyRecordsPayload
     ): Promise<ListReadonlyRecordsResult> {
-      const callable = await getCallable<ListReadonlyRecordsPayload, ListReadonlyRecordsResult>(
-        'listPrescriptionUploadReadonlyRecords'
+      return call<ListReadonlyRecordsPayload, ListReadonlyRecordsResult>(
+        'listPrescriptionUploadReadonlyRecords',
+        payload
       );
-      const response = await callable(payload);
-      return response.data;
     },
 
-    async submitPrescriptionPhoto(
-      payload: SubmitPrescriptionPayload
-    ): Promise<SubmitPrescriptionResult> {
-      const callable = await getCallable<SubmitPrescriptionPayload, SubmitPrescriptionResult>(
-        'submitPrescriptionPhoto'
+    submitPrescriptionPhoto(payload: SubmitPrescriptionPayload): Promise<SubmitPrescriptionResult> {
+      return call<SubmitPrescriptionPayload, SubmitPrescriptionResult>(
+        'submitPrescriptionPhoto',
+        payload
       );
-      const response = await callable(payload);
-      return response.data;
     },
 
-    async setPrescriptionAccessPin(payload: SetPinPayload): Promise<{ ok: true }> {
-      const callable = await getCallable<SetPinPayload, { ok: true }>('setPrescriptionAccessPin');
-      const response = await callable(payload);
-      return response.data;
+    setPrescriptionAccessPin(payload: SetPinPayload): Promise<{ ok: true }> {
+      return call<SetPinPayload, { ok: true }>('setPrescriptionAccessPin', payload);
     },
   };
 };
