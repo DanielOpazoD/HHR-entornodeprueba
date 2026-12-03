@@ -89,19 +89,24 @@ const loadValidatedFirebaseConfig = async (): Promise<FirebaseRuntimeConfig> => 
   }
 };
 
-const firebaseCoreBootstrapPromise = (async () => {
+const firebaseAppAndAuthInitPromise = (async () => {
   const config = await loadValidatedFirebaseConfig();
   const services = await initializeFirebaseCore(config);
   app = services.app;
   auth = services.auth;
   await connectAuthEmulator(services);
+  return { config, ...services };
+})();
+
+const firebaseCoreBootstrapPromise = (async () => {
+  const services = await firebaseAppAndAuthInitPromise;
   // Wait for Firebase Auth to finish reading tab sessionStorage before
   // resolving firebaseReady so same-tab reloads (F5) observe auth.currentUser
   // immediately instead of treating the restoring session as signed out.
   if (typeof services.auth.authStateReady === 'function') {
     await services.auth.authStateReady();
   }
-  return { config, ...services };
+  return services;
 })();
 
 export const firebaseReady = (async () => {
@@ -152,7 +157,10 @@ export const ensureFirestoreReady = (): Promise<{
     // Overlap vendor-firebase-firestore chunk download/parse with auth core bootstrap.
     void import('firebase/firestore').catch(() => {});
     firestoreBootstrapPromise = (async () => {
-      const coreServices = await firebaseCoreBootstrapPromise;
+      // Firestore only requires the initialized FirebaseApp instance; waiting only
+      // on firebaseAppAndAuthInitPromise lets Firestore + its IndexedDB persistence
+      // initialize in parallel with auth.authStateReady() (accounts:lookup ~400 ms).
+      const coreServices = await firebaseAppAndAuthInitPromise;
       const firestoreServices = await initializeFirestoreService(coreServices.app);
       db = firestoreServices.db;
       await connectFirestoreEmulator(firestoreServices);

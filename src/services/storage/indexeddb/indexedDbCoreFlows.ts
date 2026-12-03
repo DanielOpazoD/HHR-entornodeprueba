@@ -52,6 +52,7 @@ export interface OpeningWaitInput {
   isOpening: () => boolean;
   isDbOpen: () => boolean;
   isUsingMock: () => boolean;
+  inFlightOpenPromise?: Promise<unknown>;
 }
 
 export type OpeningWaitDecision = 'return' | 'fallback' | 'continue';

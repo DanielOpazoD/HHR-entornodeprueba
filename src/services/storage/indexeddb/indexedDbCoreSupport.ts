@@ -74,6 +74,7 @@ export const waitForIndexedDbOpenResolution = async ({
   isOpening,
   isDbOpen,
   isUsingMock,
+  inFlightOpenPromise,
   maxAttempts = 50,
   pollIntervalMs = 100,
   wait = sleep,
@@ -81,10 +82,46 @@ export const waitForIndexedDbOpenResolution = async ({
   isOpening: () => boolean;
   isDbOpen: () => boolean;
   isUsingMock: () => boolean;
+  inFlightOpenPromise?: Promise<unknown>;
   maxAttempts?: number;
   pollIntervalMs?: number;
   wait?: (ms: number) => Promise<void>;
 }): Promise<IndexedDbOpenWaitOutcome> => {
+  const resolveCurrentOutcome = (): IndexedDbOpenWaitOutcome => {
+    if (isOpening()) {
+      return 'stalled';
+    }
+    if (isDbOpen()) {
+      return 'opened';
+    }
+    if (isUsingMock()) {
+      return 'mock';
+    }
+    return 'settled';
+  };
+
+  if (inFlightOpenPromise && isOpening()) {
+    const stallTimeoutMs = Math.max(1, maxAttempts * pollIntervalMs);
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const stallPromise = new Promise<'timeout'>(resolve => {
+      timeoutHandle = setTimeout(() => resolve('timeout'), stallTimeoutMs);
+    });
+    try {
+      await Promise.race([
+        inFlightOpenPromise.then(
+          () => 'done',
+          () => 'done'
+        ),
+        stallPromise,
+      ]);
+    } finally {
+      if (timeoutHandle !== undefined) {
+        clearTimeout(timeoutHandle);
+      }
+    }
+    return resolveCurrentOutcome();
+  }
+
   let attempts = 0;
 
   while (isOpening() && attempts < maxAttempts) {
@@ -99,16 +136,7 @@ export const waitForIndexedDbOpenResolution = async ({
     }
   }
 
-  if (isOpening()) {
-    return 'stalled';
-  }
-  if (isDbOpen()) {
-    return 'opened';
-  }
-  if (isUsingMock()) {
-    return 'mock';
-  }
-  return 'settled';
+  return resolveCurrentOutcome();
 };
 
 export type IndexedDbOpenHealth = 'unopened' | 'ready' | 'closed';

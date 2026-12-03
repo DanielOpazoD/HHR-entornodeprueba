@@ -124,6 +124,44 @@ describe('indexedDbCoreSupport', () => {
     ).resolves.toBe('settled');
   });
 
+  it('resolves immediately via inFlightOpenPromise without polling intervals', async () => {
+    const wait = vi.fn().mockResolvedValue(undefined);
+    let opening = true;
+    let open = false;
+    const inFlight = Promise.withResolvers<void>();
+
+    const resolution = waitForIndexedDbOpenResolution({
+      isOpening: () => opening,
+      isDbOpen: () => open,
+      isUsingMock: () => false,
+      inFlightOpenPromise: inFlight.promise,
+      maxAttempts: 50,
+      pollIntervalMs: 100,
+      wait,
+    });
+
+    opening = false;
+    open = true;
+    inFlight.resolve();
+
+    await expect(resolution).resolves.toBe('opened');
+    expect(wait).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    const stalled = waitForIndexedDbOpenResolution({
+      isOpening: () => true,
+      isDbOpen: () => false,
+      isUsingMock: () => false,
+      inFlightOpenPromise: new Promise(() => undefined),
+      maxAttempts: 2,
+      pollIntervalMs: 10,
+      wait,
+    });
+    await vi.advanceTimersByTimeAsync(20);
+    await expect(stalled).resolves.toBe('stalled');
+    vi.useRealTimers();
+  });
+
   it('resolves open health across unopened, ready, closed, and non-closed errors', async () => {
     const unopened = { isOpen: vi.fn(() => false), settings: { get: vi.fn() } };
     await expect(resolveIndexedDbOpenHealth(unopened)).resolves.toBe('unopened');
