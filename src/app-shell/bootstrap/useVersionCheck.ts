@@ -5,6 +5,7 @@ import { versionCheckLogger } from '@/hooks/hookLoggers';
 
 const VERSION_CHECK_DELAY_MS = 1000;
 const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const STARTUP_VERSION_CHECK_DEDUP_WINDOW_MS = 30_000;
 
 /**
  * A new version reloads the page. On 2026-11-06 the open census reloaded within 5 minutes of 16 of
@@ -23,18 +24,23 @@ export const useVersionCheck = (): void => {
     };
 
     const isIdle = () => Date.now() - lastActivityAt >= VERSION_RELOAD_IDLE_MS;
-    const checkVersion = async () => {
+    const checkVersion = async (options?: { deduplicateRecentStartup?: boolean }) => {
       if (!isIdle()) return;
       try {
         // Asked again once version.json answers: the person may have come back meanwhile.
-        await reconcileBootstrapRuntime({ canReloadForNewVersion: isIdle });
+        await reconcileBootstrapRuntime({
+          canReloadForNewVersion: isIdle,
+          ...(options?.deduplicateRecentStartup
+            ? { minRevalidateIntervalMs: STARTUP_VERSION_CHECK_DEDUP_WINDOW_MS }
+            : {}),
+        });
       } catch (error) {
         versionCheckLogger.warn('Check failed (offline?)', error);
       }
     };
 
     const timeoutId = window.setTimeout(() => {
-      void checkVersion();
+      void checkVersion({ deduplicateRecentStartup: true });
     }, VERSION_CHECK_DELAY_MS);
 
     const intervalId = window.setInterval(() => {

@@ -8,9 +8,11 @@ type Capture = (options: { url: URL; request: Request; sameOrigin: boolean }) =>
 const registered = vi.hoisted(
   () => [] as Array<{ capture: Capture; handler: unknown; method?: string }>
 );
+const mockMatchPrecache = vi.hoisted(() => vi.fn<() => Promise<Response | undefined>>());
 vi.mock('workbox-precaching', () => ({
   precacheAndRoute: () => {},
   cleanupOutdatedCaches: () => {},
+  matchPrecache: mockMatchPrecache,
 }));
 vi.mock('workbox-routing', async importOriginal => ({
   ...(await importOriginal<typeof import('workbox-routing')>()),
@@ -73,8 +75,11 @@ let cacheStorage: MemoryCacheStorage;
 let router: import('workbox-routing').Router;
 const scope = self as unknown as Record<string, unknown>;
 
-const fetchThroughWorker = async (url: string) => {
+const fetchThroughWorker = async (url: string, init?: { mode?: RequestMode }) => {
   const request = new Request(url);
+  if (init?.mode) {
+    Object.defineProperty(request, 'mode', { configurable: true, value: init.mode });
+  }
   const pending: Promise<unknown>[] = [];
   const event = { request, waitUntil: (promise: Promise<unknown>) => pending.push(promise) };
   const handled = router.handleRequest({
@@ -108,6 +113,8 @@ describe('service worker and owner-only Storage objects', () => {
 
   beforeEach(() => {
     cacheStorage = new MemoryCacheStorage();
+    mockMatchPrecache.mockReset();
+    mockMatchPrecache.mockResolvedValue(undefined);
     vi.stubGlobal('caches', cacheStorage);
     // Workbox checks for worker event classes that jsdom does not have.
     vi.stubGlobal('FetchEvent', class {});
@@ -170,5 +177,51 @@ describe('service worker and owner-only Storage objects', () => {
     await Promise.all(pending);
 
     expect((await cacheStorage.keys()).sort()).toEqual(['images-v2.4.0', 'workbox-precache-v2']);
+  });
+
+  it('serves SPA navigations directly from precached index.html without waiting on network', async () => {
+    mockMatchPrecache.mockResolvedValueOnce(
+      new Response('<html>precached-shell</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    );
+
+    const response = await fetchThroughWorker(`${self.location.origin}/census?date=2026-12-03`, {
+      mode: 'navigate',
+    });
+
+    expect(await response.text()).toBe('<html>precached-shell</html>');
+    expect(mockMatchPrecache).toHaveBeenCalledWith('/index.html');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps /documentos/escanear-demo on NetworkFirst so custom CSP headers stay intact', async () => {
+    mockMatchPrecache.mockResolvedValue(
+      new Response('<html>precached-shell</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    );
+
+    const response = await fetchThroughWorker(`${self.location.origin}/documentos/escanear-demo`, {
+      mode: 'navigate',
+    });
+
+    expect(await response.text()).toBe('bytes');
+    expect(mockMatchPrecache).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to NetworkFirst when /index.html is absent from precache', async () => {
+    mockMatchPrecache.mockResolvedValueOnce(undefined);
+
+    const response = await fetchThroughWorker(`${self.location.origin}/census?date=2026-12-03`, {
+      mode: 'navigate',
+    });
+
+    expect(await response.text()).toBe('bytes');
+    expect(mockMatchPrecache).toHaveBeenCalledWith('/index.html');
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

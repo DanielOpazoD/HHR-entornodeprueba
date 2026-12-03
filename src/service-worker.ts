@@ -3,12 +3,16 @@
  * This file is processed by VitePWA using the 'injectManifest' strategy.
  */
 
-import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from 'workbox-precaching';
 import { registerRoute, setCatchHandler } from 'workbox-routing';
 import { CacheFirst, NetworkFirst, NetworkOnly } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { createScopedLogger } from '@/services/utils/loggerScope';
+import {
+  APP_SHELL_PRECACHE_URL,
+  isAppShellPrecacheNavigation,
+} from '@/services/pwa/appShellNavigationPolicy';
 import {
   isPrivateStorageObjectUrl,
   purgePrivateStorageObjectsFromCaches,
@@ -162,22 +166,36 @@ registerRoute(
   'POST'
 );
 
-// Pages/Navigation - Network First
+const navigationNetworkFirst = new NetworkFirst({
+  cacheName: `pages-${CACHE_VERSION}`,
+  networkTimeoutSeconds: 5,
+  plugins: [
+    new CacheableResponsePlugin({ statuses: [0, 200] }),
+    new ExpirationPlugin({
+      maxEntries: 20,
+      maxAgeSeconds: 7 * ONE_DAY_SECONDS,
+      purgeOnQuotaError: true,
+    }),
+  ],
+});
+
+// SPA App Shell navigations: serve the revision-locked precached index.html immediately
+// (~10-25 ms vs ~500 ms network TTFB on high-RTT links). Because index.html is precached
+// atomically with this worker's hashed assets, chunk versions always stay consistent while
+// background SW update checks and deferred /version.json reconciliation handle new deploys.
 registerRoute(
-  ({ request }) => request.mode === 'navigate',
-  new NetworkFirst({
-    cacheName: `pages-${CACHE_VERSION}`,
-    networkTimeoutSeconds: 5,
-    plugins: [
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({
-        maxEntries: 20,
-        maxAgeSeconds: 7 * ONE_DAY_SECONDS,
-        purgeOnQuotaError: true,
-      }),
-    ],
-  })
+  ({ url, request }) => isAppShellPrecacheNavigation(url, request, self.location.origin),
+  async options => {
+    const cachedShell = await matchPrecache(APP_SHELL_PRECACHE_URL);
+    if (cachedShell) {
+      return cachedShell;
+    }
+    return navigationNetworkFirst.handle(options);
+  }
 );
+
+// Remaining navigations (e.g. /documentos/escanear-demo* with custom CSP, static HTML) stay Network First.
+registerRoute(({ request }) => request.mode === 'navigate', navigationNetworkFirst);
 
 // Fallback for navigation failures
 setCatchHandler(async ({ event }) => {

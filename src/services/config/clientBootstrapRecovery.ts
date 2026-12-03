@@ -239,11 +239,18 @@ export interface ClientBootstrapRecoveryOptions {
    * `version.json` in the background, avoiding a blocking `no-store` round-trip on every refresh.
    */
   deferVersionCheck?: boolean;
+  /**
+   * Optional deduplication window (ms): if a prior startup check already confirmed a matching
+   * server `/version.json` within this window, skip issuing a duplicate network probe.
+   * Never suppresses checks after offline failures or deferred version mismatches.
+   */
+  minRevalidateIntervalMs?: number;
 }
 
 const DEFERRED_STARTUP_INTERACTION_EVENTS = ['pointerdown', 'keydown', 'input', 'submit'] as const;
 
 let pendingVersionCheck: Promise<ClientBootstrapRecoveryResult> | null = null;
+let lastConfirmedVersionCheckAt = 0;
 
 const runVersionRecoveryCheck = async ({
   canReloadForNewVersion = () => true,
@@ -254,7 +261,8 @@ const runVersionRecoveryCheck = async ({
   legacyWorkerCount: number;
   recoveryAttempt: BootstrapRecoveryReason | null;
 }): Promise<ClientBootstrapRecoveryResult> => {
-  const serverVersion = (await fetchVersionInfo()) || getFallbackVersionInfo();
+  const fetchedServerVersion = await fetchVersionInfo();
+  const serverVersion = fetchedServerVersion || getFallbackVersionInfo();
   if (!serverVersion) {
     if (legacyWorkerCount === 0) {
       clearRecoveryAttempt();
@@ -268,6 +276,9 @@ const runVersionRecoveryCheck = async ({
   const localVersion = defaultBrowserWindowRuntime.getLocalStorageItem(VERSION_KEY);
   if (!localVersion) {
     defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, serverVersion.version);
+    if (fetchedServerVersion) {
+      lastConfirmedVersionCheckAt = Date.now();
+    }
     clearRecoveryAttempt();
     return {
       status: 'continue',
@@ -276,6 +287,7 @@ const runVersionRecoveryCheck = async ({
   }
 
   if (localVersion !== serverVersion.version) {
+    lastConfirmedVersionCheckAt = 0;
     if (!canReloadForNewVersion()) {
       return {
         status: 'continue',
@@ -303,6 +315,9 @@ const runVersionRecoveryCheck = async ({
     adoptServerVersion();
   }
 
+  if (fetchedServerVersion) {
+    lastConfirmedVersionCheckAt = Date.now();
+  }
   clearRecoveryAttempt();
   return {
     status: 'continue',
@@ -371,6 +386,7 @@ const scheduleDeferredStartupVersionCheck = ({
 const runClientBootstrapRecovery = async ({
   canReloadForNewVersion = () => true,
   deferVersionCheck = false,
+  minRevalidateIntervalMs,
 }: ClientBootstrapRecoveryOptions = {}): Promise<ClientBootstrapRecoveryResult> => {
   if (!canUseBrowser()) {
     return {
@@ -409,6 +425,19 @@ const runClientBootstrapRecovery = async ({
       legacyWorkerCount,
       recoveryAttempt,
     });
+    return {
+      status: 'continue',
+      reason: null,
+    };
+  }
+
+  if (
+    !pendingVersionCheck &&
+    typeof minRevalidateIntervalMs === 'number' &&
+    minRevalidateIntervalMs > 0 &&
+    lastConfirmedVersionCheckAt > 0 &&
+    Date.now() - lastConfirmedVersionCheckAt < minRevalidateIntervalMs
+  ) {
     return {
       status: 'continue',
       reason: null,
