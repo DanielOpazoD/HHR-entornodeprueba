@@ -2,12 +2,31 @@
  * Lazy-loaded view components
  * Loaded on-demand when the user navigates to them
  */
+import { createElement, type ComponentProps, type ComponentType } from 'react';
+import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { loadCensusRouteView } from './censusRouteLoader';
+import { loadCensusRouteView, useLoadedCensusRouteView } from './censusRouteLoader';
 
 // Census route entrypoint. Keep it narrower than the modal-heavy
 // public-components barrel so /censo can show the table sooner.
-export const CensusView = lazyWithRetry(loadCensusRouteView);
+// Avoids React 19's 300 ms Suspense fallback throttle by rendering a plain
+// loading state while the chunk settles and keeping lazyWithRetry as recovery fallback.
+export const CensusView = (() => {
+  const FallbackCensusView = lazyWithRetry(loadCensusRouteView);
+  const NonSuspendingCensusView: ComponentType<
+    ComponentProps<typeof FallbackCensusView>
+  > = props => {
+    const loaded = useLoadedCensusRouteView();
+    if (loaded === undefined) {
+      return createElement(CensusLoadingState);
+    }
+    if (loaded === null) {
+      return createElement(FallbackCensusView, props);
+    }
+    return createElement(loaded, props);
+  };
+  return NonSuspendingCensusView;
+})();
 
 export const CensusEmailConfigModal = lazyWithRetry(() =>
   import('@/features/census/public-components').then(module => ({

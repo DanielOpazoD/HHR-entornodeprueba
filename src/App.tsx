@@ -14,6 +14,7 @@ import '@/services/observability/operationalTelemetryRecorder';
 import {
   LazyAuthenticatedAppShell,
   preloadPostLoginRoute,
+  useLoadedAuthenticatedAppShell,
 } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
 import { VersionProvider } from '@/context/VersionContext';
 import { VersionMismatchOverlay } from '@/components/shared/VersionMismatchOverlay';
@@ -115,6 +116,11 @@ function App({ openingDay }: { openingDay: string }) {
   const isAuthenticatedStandaloneRoute =
     bootstrapState.status === 'authenticated' &&
     (isPrescriptionsVisorRoute || isPrescriptionsAdminRoute || isDocumentScannerQueueRoute);
+  const isMainAuthenticatedShellRoute =
+    !isPublicStandaloneRoute &&
+    bootstrapState.status === 'authenticated' &&
+    !isAuthenticatedStandaloneRoute;
+  const loadedAuthenticatedShell = useLoadedAuthenticatedAppShell(isMainAuthenticatedShellRoute);
 
   useDeferredAppCheckActivation({
     enabled: isPublicStandaloneRoute || isAuthenticatedStandaloneRoute,
@@ -234,18 +240,33 @@ function App({ openingDay }: { openingDay: string }) {
     );
   }
 
+  const bootstrapShellFallback = (
+    <BootstrapRouteChrome
+      day={bootstrapState.dateNav.currentDateString}
+      onLogout={bootstrapState.auth.signOut}
+    />
+  );
+
+  if (loadedAuthenticatedShell === undefined) {
+    return <VersionedAppShell>{bootstrapShellFallback}</VersionedAppShell>;
+  }
+
+  if (loadedAuthenticatedShell === null) {
+    return (
+      <VersionedAppShell>
+        <React.Suspense fallback={bootstrapShellFallback}>
+          <LazyAuthenticatedAppShell auth={bootstrapState.auth} dateNav={bootstrapState.dateNav} />
+        </React.Suspense>
+      </VersionedAppShell>
+    );
+  }
+
   return (
     <VersionedAppShell>
-      <React.Suspense
-        fallback={
-          <BootstrapRouteChrome
-            day={bootstrapState.dateNav.currentDateString}
-            onLogout={bootstrapState.auth.signOut}
-          />
-        }
-      >
-        <LazyAuthenticatedAppShell auth={bootstrapState.auth} dateNav={bootstrapState.dateNav} />
-      </React.Suspense>
+      {React.createElement(loadedAuthenticatedShell, {
+        auth: bootstrapState.auth,
+        dateNav: bootstrapState.dateNav,
+      })}
     </VersionedAppShell>
   );
 }

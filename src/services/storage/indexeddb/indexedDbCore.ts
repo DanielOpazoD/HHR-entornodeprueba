@@ -16,10 +16,20 @@ import {
   runOpeningWaitFlow,
 } from './indexedDbCoreFlows';
 
+const INDEXED_DB_OPEN_HEALTH_TTL_MS = 30_000;
+
 let db: IndexedDbDatabaseLike;
 let isUsingMock = false;
 let isOpening = false;
+let inFlightOpenPromise: Promise<void> | null = null;
+let lastVerifiedOpenAt = 0;
+let lastVerifiedDb: IndexedDbDatabaseLike | null = null;
 const emittedIndexedDbWarnings = new Set<string>();
+
+const invalidateVerifiedOpenHealth = () => {
+  lastVerifiedOpenAt = 0;
+  lastVerifiedDb = null;
+};
 
 const backgroundRecoveryScheduler = createIndexedDbBackgroundRecoveryScheduler({
   onRetry: () => {
@@ -27,8 +37,12 @@ const backgroundRecoveryScheduler = createIndexedDbBackgroundRecoveryScheduler({
   },
 });
 
-const attachDatabaseEvents = (database: IndexedDbDatabaseLike) =>
+const attachDatabaseEvents = (database: IndexedDbDatabaseLike) => {
   attachIndexedDbWarningBindings(database, () => isUsingMock, emittedIndexedDbWarnings);
+  if (typeof database.on === 'function') {
+    database.on('close', invalidateVerifiedOpenHealth);
+  }
+};
 
 const initializeDatabase = () => {
   const outcome = initializeIndexedDbDatabase({
@@ -68,15 +82,28 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
     isUsingMock = recoveryOutcome.fallbackMode;
 
     if (recoveryOutcome.fallbackMode) {
+      invalidateVerifiedOpenHealth();
       backgroundRecoveryScheduler.schedule();
       return;
     }
+    invalidateVerifiedOpenHealth();
+  }
+
+  if (
+    db.isOpen() &&
+    db === lastVerifiedDb &&
+    Date.now() - lastVerifiedOpenAt < INDEXED_DB_OPEN_HEALTH_TTL_MS
+  ) {
+    return;
   }
 
   const openHealth = await resolveIndexedDbOpenHealth(db);
   if (openHealth === 'ready') {
+    lastVerifiedDb = db;
+    lastVerifiedOpenAt = Date.now();
     return;
   }
+  invalidateVerifiedOpenHealth();
 
   if (openHealth === 'closed') {
     recordIndexedDbRecoveryNotice(
@@ -92,6 +119,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
       isOpening: () => isOpening,
       isDbOpen: () => db.isOpen(),
       isUsingMock: () => isUsingMock,
+      inFlightOpenPromise: inFlightOpenPromise ?? undefined,
     });
     if (waitAction === 'fallback') {
       recordIndexedDbRecoveryNotice(
@@ -101,20 +129,37 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
         'recoverable'
       );
       isUsingMock = true;
+      invalidateVerifiedOpenHealth();
     }
     return;
   }
 
   isOpening = true;
-  try {
-    const openOutcome = await runFreshOpenAttempt({ database: db });
+  const openTask = (async () => {
+    try {
+      const openOutcome = await runFreshOpenAttempt({ database: db });
 
-    db = openOutcome.database;
-    isUsingMock = openOutcome.fallbackMode;
-    if (isUsingMock) backgroundRecoveryScheduler.schedule();
-    else resetIndexedDbRecoveryTracking();
+      db = openOutcome.database;
+      isUsingMock = openOutcome.fallbackMode;
+      if (isUsingMock) {
+        invalidateVerifiedOpenHealth();
+        backgroundRecoveryScheduler.schedule();
+      } else {
+        lastVerifiedDb = db;
+        lastVerifiedOpenAt = Date.now();
+        resetIndexedDbRecoveryTracking();
+      }
+    } finally {
+      isOpening = false;
+    }
+  })();
+  inFlightOpenPromise = openTask;
+  try {
+    await openTask;
   } finally {
-    isOpening = false;
+    if (inFlightOpenPromise === openTask) {
+      inFlightOpenPromise = null;
+    }
   }
 };
 

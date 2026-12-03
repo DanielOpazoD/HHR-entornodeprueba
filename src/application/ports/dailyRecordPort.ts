@@ -43,7 +43,7 @@ const loadDailyRecordSyncService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRepositorySyncService')
 );
 
-/** Load the read code while credentials are checked. Each actual read still requires admission. */
+/** Load the read code and warm IndexedDB while credentials are checked. Each actual read still requires admission. */
 export const preloadDailyRecordReadPath = () =>
   Promise.all([
     loadDailyRecordReadService().then(service => {
@@ -51,6 +51,9 @@ export const preloadDailyRecordReadPath = () =>
       return service;
     }),
     loadDailyRecordSyncService(),
+    import('@/services/storage/indexeddb/indexedDbCore')
+      .then(module => module.ensureDbReady())
+      .catch(() => undefined),
   ]);
 
 const loadDailyRecordDeletionService = createCachedRuntimeLoader(

@@ -46,11 +46,7 @@ import {
   type FirestoreSyncState,
   type RemoteSyncRuntimeStatus,
 } from '@/services/repositories/repositoryConfig';
-import {
-  clearSessionScopedClientState,
-  reconcileAuthorizedSessionOwner,
-  resolveSessionOwnerKey,
-} from '@/services/session/sessionScopedStorageService';
+import * as sessionScopedStorageService from '@/services/session/sessionScopedStorageService';
 import {
   resolveNormalizedAuthOperationalState,
   type NormalizedAuthOperationalState,
@@ -151,11 +147,29 @@ export const useAuthState = (): UseAuthStateReturn => {
       commit(next);
       return;
     }
+    const ownerKey = sessionScopedStorageService.resolveSessionOwnerKey(next.user.uid)!;
+    const role = next.user.role ?? 'viewer';
+    const trySyncFastPath = Object.prototype.hasOwnProperty.call(
+      sessionScopedStorageService,
+      'tryReconcileSameSessionOwnerSync'
+    )
+      ? sessionScopedStorageService.tryReconcileSameSessionOwnerSync
+      : undefined;
+    if (
+      typeof trySyncFastPath === 'function' &&
+      (!admittedOwnerKey.current || admittedOwnerKey.current === ownerKey) &&
+      trySyncFastPath(ownerKey, role)
+    ) {
+      admittedOwnerKey.current = ownerKey;
+      commit(next);
+      return;
+    }
     if (sessionStateRef.current.status !== 'authenticating') {
       commit(createAuthenticatingAuthSessionState());
     }
-    const ownerKey = resolveSessionOwnerKey(next.user.uid)!;
-    void Promise.resolve(reconcileAuthorizedSessionOwner(ownerKey, next.user.role ?? 'viewer'))
+    void Promise.resolve(
+      sessionScopedStorageService.reconcileAuthorizedSessionOwner(ownerKey, role)
+    )
       .then(() => {
         // After the admission: the session generation has changed, so a late answer to the
         // previous person's edit can no longer write what this clears.
@@ -260,24 +274,25 @@ export const useAuthState = (): UseAuthStateReturn => {
         // Session-scoped Firebase persistence is local to this tab. Clearing
         // browser keys is not enough because Firebase can retain currentUser
         // in memory and emit it again; sign out locally without rebroadcasting.
-        void clearSessionScopedClientState(
-          message.reason,
-          async () => {
-            clearQueryCache();
-            setSessionState(createUnauthenticatedAuthSessionState());
-            resetLocationToLoginRoute();
-            clearRecentAuthenticatedSessionHint();
-            clearPersistedFirebaseAuthState();
-            if (message.reason === 'manual') markRecentManualLogout();
-            await flushPendingAuditEventsBeforeSignOut();
-            try {
-              await signOut();
-            } finally {
+        void sessionScopedStorageService
+          .clearSessionScopedClientState(
+            message.reason,
+            async () => {
+              clearQueryCache();
+              setSessionState(createUnauthenticatedAuthSessionState());
+              resetLocationToLoginRoute();
+              clearRecentAuthenticatedSessionHint();
               clearPersistedFirebaseAuthState();
-            }
-          },
-          message.generation
-        )
+              if (message.reason === 'manual') markRecentManualLogout();
+              await flushPendingAuditEventsBeforeSignOut();
+              try {
+                await signOut();
+              } finally {
+                clearPersistedFirebaseAuthState();
+              }
+            },
+            message.generation
+          )
           .catch(() => undefined)
           .finally(finishLogout);
         // Drop this tab's own persisted auth copy too: with session-scoped
