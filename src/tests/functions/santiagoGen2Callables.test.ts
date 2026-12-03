@@ -21,6 +21,25 @@ const {
   createRayenClinicalEnrichmentFunctions,
 } = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
 const { createAuthFunctions } = require('../../../functions/lib/auth/authFunctionsFactory.js');
+const {
+  createClinicalDocumentPdfRenderFunctions,
+} = require('../../../functions/lib/clinicalDocumentPdfRenderFunctions.js');
+const {
+  createMedicalHandoffSpreadsheetFunctions,
+} = require('../../../functions/lib/medicalHandoffSpreadsheetFunctions.js');
+const {
+  createClinicalChecklistFunctions,
+} = require('../../../functions/lib/checklists/checklistFunctions.js');
+const {
+  createDailyRecordRestoreFunctions,
+} = require('../../../functions/lib/dailyRecordRestoreFunctions.js');
+const {
+  createPrescriptionAccessFunctions,
+} = require('../../../functions/lib/prescriptionAccessFunctions.js');
+const {
+  createDocumentScannerFunctions,
+} = require('../../../functions/lib/documentScannerFunctions.js');
+const { createAccountFunctions } = require('../../../functions/lib/accounts/accountFunctions.js');
 
 const createStubFirestore = () => {
   const doc = { collection: () => ({ doc: () => doc }) };
@@ -202,6 +221,170 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(authFunctions.checkUserRole.__endpoint).toMatchObject({
         platform: 'gcfv1',
         availableMemoryMb: 1024,
+      });
+
+      // Wave 2 / Wave 3 / Wave 4 Santiago Gen 2 callables.
+      const pdfRender = createClinicalDocumentPdfRenderFunctions({
+        resolveRoleForEmail: async () => 'admin',
+      });
+      const handoffSheet = createMedicalHandoffSpreadsheetFunctions({
+        resolveRoleForEmail: async () => 'admin',
+      });
+      const checklists = createClinicalChecklistFunctions({
+        firestore,
+        resolveRoleForEmail: async () => 'admin',
+      });
+      const restore = createDailyRecordRestoreFunctions({
+        firestore,
+        Timestamp: {},
+        resolveRoleForEmail: async () => 'admin',
+      });
+      const prescriptions = createPrescriptionAccessFunctions({
+        firestore,
+        storage: {},
+        resolveRoleForEmail: async () => 'admin',
+      });
+      const scanner = createDocumentScannerFunctions({
+        firestore,
+        storage: {},
+        resolveRoleForEmail: async () => 'admin',
+        validatePin: async () => {},
+        resolvePatientOption: async () => null,
+      });
+      const accounts = createAccountFunctions({});
+
+      const wave2Standard256 = [
+        ['clinicalChecklistsSantiago', checklists.clinicalChecklistsSantiago],
+        ['setUserRoleSantiago', authFunctions.setUserRoleSantiago],
+        [
+          'validatePrescriptionAccessPinSantiago',
+          prescriptions.validatePrescriptionAccessPinSantiago,
+        ],
+        [
+          'listPrescriptionUploadPatientOptionsSantiago',
+          prescriptions.listPrescriptionUploadPatientOptionsSantiago,
+        ],
+        [
+          'listPrescriptionUploadReadonlyRecordsSantiago',
+          prescriptions.listPrescriptionUploadReadonlyRecordsSantiago,
+        ],
+        ['setPrescriptionAccessPinSantiago', prescriptions.setPrescriptionAccessPinSantiago],
+        ['listScannedDocumentsSantiago', scanner.listScannedDocumentsSantiago],
+        ['confirmScannedDocumentUploadedSantiago', scanner.confirmScannedDocumentUploadedSantiago],
+        ['createNursingAccountSantiago', accounts.createNursingAccountSantiago],
+        ['listNursingAccountsSantiago', accounts.listNursingAccountsSantiago],
+        ['manageNursingAccountSantiago', accounts.manageNursingAccountSantiago],
+        ['enableIndividualAccountsSantiago', accounts.enableIndividualAccountsSantiago],
+        ['activateNursingAccountSantiago', accounts.activateNursingAccountSantiago],
+        ['requestNursingPasswordRecoverySantiago', accounts.requestNursingPasswordRecoverySantiago],
+        ['resetNursingPasswordSantiago', accounts.resetNursingPasswordSantiago],
+        ['changeNursingPasswordSantiago', accounts.changeNursingPasswordSantiago],
+      ] as const;
+
+      for (const [name, fn] of wave2Standard256) {
+        expect(fn.__endpoint, name).toMatchObject({
+          platform: 'gcfv2',
+          region: ['southamerica-west1'],
+          serviceAccountEmail: expectedSa,
+          availableMemoryMb: 256,
+          cpu: 'gcf_gen1',
+          concurrency: 1,
+          minInstances: 0,
+          maxInstances: 10,
+          timeoutSeconds: 60,
+          callableTrigger: {},
+        });
+      }
+
+      expect(handoffSheet.openMedicalHandoffSpreadsheetSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 256,
+        cpu: 'gcf_gen1',
+        concurrency: 1,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+        callableTrigger: {},
+        secretEnvironmentVariables: [
+          { key: 'MEDICAL_HANDOFF_APPS_SCRIPT_URL' },
+          { key: 'MEDICAL_HANDOFF_SHARED_SECRET' },
+        ],
+      });
+
+      expect(prescriptions.submitPrescriptionPhotoSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 512,
+        cpu: 'gcf_gen1',
+        concurrency: 1,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+        callableTrigger: {},
+      });
+
+      expect(scanner.submitScannedDocumentSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 512,
+        cpu: 'gcf_gen1',
+        concurrency: 1,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 120,
+        callableTrigger: {},
+      });
+
+      expect(pdfRender.renderClinicalDocumentPdfFromHtmlSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 1024,
+        cpu: 1,
+        concurrency: 1,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 120,
+        callableTrigger: {},
+      });
+
+      for (const [name, fn] of [
+        ['previewDailyRecordRestoreSantiago', restore.previewDailyRecordRestoreSantiago],
+        ['restoreDailyRecordSantiago', restore.restoreDailyRecordSantiago],
+      ] as const) {
+        expect(fn.__endpoint, name).toMatchObject({
+          platform: 'gcfv2',
+          region: ['southamerica-west1'],
+          serviceAccountEmail: expectedSa,
+          availableMemoryMb: 1024,
+          cpu: 1,
+          concurrency: 1,
+          minInstances: 0,
+          maxInstances: 10,
+          timeoutSeconds: 540,
+          callableTrigger: {},
+        });
+      }
+
+      // Strangler invariant for Wave 2/3: Gen 1 twins stay untouched.
+      expect(checklists.clinicalChecklists.__endpoint).toMatchObject({
+        platform: 'gcfv1',
+        region: ['southamerica-east1'],
+      });
+      expect(restore.previewDailyRecordRestore.__endpoint).toMatchObject({
+        platform: 'gcfv1',
+        region: ['southamerica-east1'],
+        availableMemoryMb: 1024,
+        timeoutSeconds: 540,
+      });
+      expect(pdfRender.renderClinicalDocumentPdfFromHtml.__endpoint).toMatchObject({
+        platform: 'gcfv1',
+        availableMemoryMb: 1024,
+        timeoutSeconds: 120,
       });
     }
   );

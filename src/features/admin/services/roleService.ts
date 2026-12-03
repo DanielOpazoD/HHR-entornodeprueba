@@ -10,6 +10,7 @@ import {
   defaultFunctionsRuntime,
   type FunctionsRuntime,
 } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export interface UserRoleMap {
   [email: string]: UserRole;
@@ -39,7 +40,8 @@ export interface RoleService {
 
 export const createRoleService = (
   database: Pick<IDatabaseProvider, 'getDoc' | 'setDoc'> = firestoreDb,
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ): RoleService => ({
   /**
    * Fetch all configured roles from Firestore.
@@ -131,11 +133,18 @@ export const createRoleService = (
     email: string,
     role: ManagedUserRole | 'unauthorized'
   ): Promise<{ success?: boolean; message?: string }> {
-    const functions = await functionsRuntime.getFunctions();
-    const { httpsCallable } = await import('firebase/functions');
-    const setUserRole = httpsCallable(functions, 'setUserRole');
-    const result = await setUserRole({ email, role });
-    return (result as { data?: { success?: boolean; message?: string } }).data || {};
+    const data = await invokeSantiagoPreferredCallable<
+      { email: string; role: ManagedUserRole | 'unauthorized' },
+      { success?: boolean; message?: string } | undefined
+    >(
+      { email, role },
+      {
+        santiagoName: 'setUserRoleSantiago',
+        fallbackName: 'setUserRole',
+        runtime: functionsRuntime,
+      }
+    );
+    return data || {};
   },
 });
 

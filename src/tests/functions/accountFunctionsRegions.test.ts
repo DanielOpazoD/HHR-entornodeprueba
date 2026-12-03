@@ -43,12 +43,37 @@ describe('RUT callable regional deployment binding', () => {
     }
   );
 
-  it('keeps all other account endpoints and recovery secrets in their existing region', () => {
+  it('keeps all Gen 1 account endpoints in their existing region and binds Santiago Phase A twins to southamerica-west1', () => {
     vi.stubEnv('GCLOUD_PROJECT', 'demo-hhr-account-regions');
     const endpoints = createAccountFunctions({});
+    const santiagoTwinNames = [
+      'createNursingAccountSantiago',
+      'listNursingAccountsSantiago',
+      'manageNursingAccountSantiago',
+      'enableIndividualAccountsSantiago',
+      'activateNursingAccountSantiago',
+      'requestNursingPasswordRecoverySantiago',
+      'resetNursingPasswordSantiago',
+      'changeNursingPasswordSantiago',
+    ];
     for (const name of Object.keys(endpoints)) {
       if (name === 'signInWithRut' || name === 'signInWithRutSantiago') continue;
       const callable = endpoints[name];
+      if (santiagoTwinNames.includes(name)) {
+        expect(callable.__endpoint, name).toMatchObject({
+          platform: 'gcfv2',
+          region: ['southamerica-west1'],
+          serviceAccountEmail: 'demo-hhr-account-regions@appspot.gserviceaccount.com',
+          availableMemoryMb: 256,
+          cpu: 'gcf_gen1',
+          concurrency: 1,
+          minInstances: 0,
+          maxInstances: 10,
+          timeoutSeconds: 60,
+          callableTrigger: {},
+        });
+        continue;
+      }
       expect(callable.__endpoint.region, name).toBeUndefined();
       expect(callable.__endpoint.timeoutSeconds, name).toBe(60);
       expect(callable.__endpoint.maxInstances, name).toBe(10);

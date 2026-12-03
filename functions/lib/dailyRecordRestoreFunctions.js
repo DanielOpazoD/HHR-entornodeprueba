@@ -2,6 +2,7 @@ const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { randomUUID } = require('node:crypto');
 const { getHospitalRef } = require('./runtime/runtimeConfig');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { requireAuthenticatedEmail } = require('./auth/authPolicies');
 const { isAdminRole } = require('./auth/rolePredicates');
 const {
@@ -47,28 +48,37 @@ const createDailyRecordRestoreFunctions = ({
   }),
   clock = Date.now,
 }) => {
-  const callable = handler =>
+  const wrapRestoreHandler = handler => async (data, context) => {
+    const email = requireAuthenticatedEmail(context);
+    if (!isAdminRole(await resolveRoleForEmail(email, context)))
+      fail('permission-denied', 'Solo un administrador puede restaurar un censo.');
+    const source = parseRestoreSource(data, clock());
+    const hospital = getHospitalRef(firestore);
+    const ref = hospital.collection('dailyRecords').doc(source.date);
+    try {
+      return await handler({ data, context, email, source, hospital, ref });
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      // Never return raw SDK exceptions or clinical payloads.
+      fail(
+        'unavailable',
+        'No se pudo completar la operación. Vuelva a consultar el estado antes de continuar.'
+      );
+    }
+  };
+  const callable = wrapped =>
     functions
       .region('southamerica-east1')
       .runWith({ memory: '1GB', timeoutSeconds: 540 })
-      .https.onCall(async (data, context) => {
-        const email = requireAuthenticatedEmail(context);
-        if (!isAdminRole(await resolveRoleForEmail(email, context)))
-          fail('permission-denied', 'Solo un administrador puede restaurar un censo.');
-        const source = parseRestoreSource(data, clock());
-        const hospital = getHospitalRef(firestore);
-        const ref = hospital.collection('dailyRecords').doc(source.date);
-        try {
-          return await handler({ data, context, email, source, hospital, ref });
-        } catch (error) {
-          if (error instanceof HttpsError) throw error;
-          // Never return raw SDK exceptions or clinical payloads.
-          fail(
-            'unavailable',
-            'No se pudo completar la operación. Vuelva a consultar el estado antes de continuar.'
-          );
-        }
-      });
+      .https.onCall(wrapped);
+  const santiagoCallable = wrapped =>
+    createSantiagoCallable(wrapped, {
+      memory: '1GiB',
+      cpu: 1,
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 540,
+    });
   const selectedState = async (ref, source) =>
     validateRestoreState(
       source.backupId
@@ -86,19 +96,19 @@ const createDailyRecordRestoreFunctions = ({
       { requireCoherentEpisodes: false }
     );
   };
-  return {
-    previewDailyRecordRestore: callable(async ({ source, ref }) => {
-      const selected = await selectedState(ref, source);
-      const current = await firestore.runTransaction(tx => currentState(tx, ref, source.date), {
-        readOnly: true,
-      });
-      return {
-        ...source,
-        current: summarizeRestoreState(current),
-        selected: summarizeRestoreState(selected),
-      };
-    }),
-    restoreDailyRecord: callable(async ({ data, context, email, source, hospital, ref }) => {
+  const previewHandler = wrapRestoreHandler(async ({ source, ref }) => {
+    const selected = await selectedState(ref, source);
+    const current = await firestore.runTransaction(tx => currentState(tx, ref, source.date), {
+      readOnly: true,
+    });
+    return {
+      ...source,
+      current: summarizeRestoreState(current),
+      selected: summarizeRestoreState(selected),
+    };
+  });
+  const restoreHandler = wrapRestoreHandler(
+    async ({ data, context, email, source, hospital, ref }) => {
       if (data.confirmationDate !== source.date)
         fail('invalid-argument', 'Escriba la fecha exacta del censo para confirmar.');
       if (typeof data.expectedLastUpdated !== 'string' || !iso(data.expectedLastUpdated))
@@ -207,7 +217,13 @@ const createDailyRecordRestoreFunctions = ({
           backupExpiresAt: expireAt.toDate().toISOString(),
         };
       });
-    }),
+    }
+  );
+  return {
+    previewDailyRecordRestore: callable(previewHandler),
+    previewDailyRecordRestoreSantiago: santiagoCallable(previewHandler),
+    restoreDailyRecord: callable(restoreHandler),
+    restoreDailyRecordSantiago: santiagoCallable(restoreHandler),
   };
 };
 module.exports = { createDailyRecordRestoreFunctions, assertRestoreSize };

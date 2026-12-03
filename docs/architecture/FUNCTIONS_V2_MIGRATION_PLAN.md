@@ -7,10 +7,13 @@
 - **Runtime Node.js:** `functions/package.json` usa Node 22 y `firebase-functions` v7 (`^7.4.0`).
 - **Errores unificados:** el 100 % de `HttpsError` ya importa desde `firebase-functions/v2/https` (verificado por `functionsV1RestrictionLint.test.ts`).
 - **Compuerta descendente:** `LEGACY_FUNCTIONS_V1_FILES` en [`scripts/lib/eslint/syntaxRestrictions.mjs`](../../scripts/lib/eslint/syntaxRestrictions.mjs) impide agregar nuevos módulos `firebase-functions/v1` y exige retirar cada archivo en el mismo PR en que deja de usar v1.
-- **Inventario tras Ola 0 + Fase A y Fase B Santiago (Ola 1 + autoridad clínica + resolución de roles):**
-  - **Ya en Gen 2 (16 exports):** `signInWithRutSantiago`, `mmradDicomSantiago`, `nursingHandoffExtension` (emulador local), los 11 callables paralelos `*Santiago` en `southamerica-west1` (`setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`, `requestSpecialtyJevSuggestionSantiago`, `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`, `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`), más **`checkUserRoleSantiago`** y **`syncCurrentUserRoleClaimSantiago`**.
-  - **Fase B completada (ruteo en clientes):** los 14 callables `*Santiago` desplegados y con `roles/run.invoker` habilitado en `hhr-pruebas` ya son el destino primario tanto desde el frontend (`src/services/firebase-runtime/santiagoCallableRouter.ts`, `authRoleLookup.ts`, `authClaimSyncService.ts`, `nursingAccountService.ts`) como desde Netlify Functions (`netlify/functions/lib/firebase-auth.ts`), todos con fallback automático y circuit breaker por endpoint hacia las réplicas Gen 1 ante fallas transitorias de disponibilidad.
-  - **Restantes en Gen 1:** 42 exports desplegados en `functions/index.js` distribuidos en 19 módulos congelados en `LEGACY_FUNCTIONS_V1_FILES` (las 14 réplicas Gen 1 cubiertas por `*Santiago` permanecen activas como respaldo de rollout hasta validar el despliegue completo en producción y retirarlas en Fase C).
+- **Inventario tras Olas 0–4 Fase A/B Santiago (100 % de las callables activas de usuario con réplica Gen 2 en `southamerica-west1`):**
+  - **Ya en Gen 2 (38 exports):**
+    - **16 ya activas con `roles/run.invoker` y ruteo en producción:** `signInWithRutSantiago`, `mmradDicomSantiago`, `nursingHandoffExtension` (emulador local), `checkUserRoleSantiago`, `syncCurrentUserRoleClaimSantiago`, y las 11 callables de Ola 1 + autoridad clínica (`setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`, `requestSpecialtyJevSuggestionSantiago`, `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`, `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`).
+    - **14 nuevas callables de Ola 2/3 (Fase A backend + Fase B fail-safe en cliente):** `renderClinicalDocumentPdfFromHtmlSantiago`, `openMedicalHandoffSpreadsheetSantiago`, `clinicalChecklistsSantiago`, `previewDailyRecordRestoreSantiago`, `restoreDailyRecordSantiago`, `setUserRoleSantiago`, `validatePrescriptionAccessPinSantiago`, `listPrescriptionUploadPatientOptionsSantiago`, `listPrescriptionUploadReadonlyRecordsSantiago`, `submitPrescriptionPhotoSantiago`, `setPrescriptionAccessPinSantiago`, `submitScannedDocumentSantiago`, `listScannedDocumentsSantiago`, `confirmScannedDocumentUploadedSantiago`.
+    - **8 nuevas callables de Ola 4 cuentas de enfermería (Fase A backend paralela, cliente aún en Gen 1 hasta habilitar `roles/run.invoker` y validar corte):** `createNursingAccountSantiago`, `listNursingAccountsSantiago`, `manageNursingAccountSantiago`, `enableIndividualAccountsSantiago`, `activateNursingAccountSantiago`, `requestNursingPasswordRecoverySantiago`, `resetNursingPasswordSantiago`, `changeNursingPasswordSantiago`.
+  - **Ruteo fail-safe en clientes:** todas las callables de Ola 1/2/3 (`santiagoCallableRouter.ts`, `authRoleLookup.ts`, `authClaimSyncService.ts`, `nursingAccountService.ts` para `signInWithRut`, y `netlify/functions/lib/firebase-auth.ts`) prefieren Santiago en `hhr-pruebas` con circuit breaker de 5 min y fallback automático hacia Gen 1 ante fallas transitorias o servicios pendientes de `roles/run.invoker`.
+  - **Restantes solo en Gen 1 (8 exports no-callable, ocultos o ligados a extensión/cron):** `onUserCreated` (Auth trigger sin equivalente asíncrono Gen 2), `deliverNursingPasswordRecovery` (Firestore trigger), `pruneDailyRecordHistory` (cron diario en `southamerica-east1` verificado por CI), `nursingHandoffHosted` / `nursingHandoffDevice` / `registerNursingHandoffDevice` (proxy `netlify.toml` + extensión Chrome), y `validateWoundCareMobileUploadSession` / `uploadWoundCareMobilePhoto` (utilidad móvil actualmente oculta por flag `WOUND_CARE_MOBILE_UPLOAD`). Las 36 réplicas Gen 1 cubiertas por `*Santiago` permanecen activas como respaldo Strangler hasta completar 48–72 h limpias en producción y retirarlas en Fase C.
 
 ## 2. Reglas duras de Firebase/GCP para migrar sin corte de servicio
 
@@ -22,30 +25,63 @@ Firebase CLI **rechaza sobrescribir una función Gen 1 con Gen 2 bajo el mismo n
    serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`;
    ```
    (igual que `mmradDicomSantiago` y `signInWithRutSantiago`) para conservar los permisos de Firestore/Storage/Auth sin abrir la cuenta Compute por defecto.
-3. **Permiso Cloud Run Invoker (una vez por función nueva):** las funciones Gen 2 corren sobre Cloud Run y no aceptan tráfico HTTP/Callable hasta otorgar `roles/run.invoker` (ver [`.github/workflows/deploy-functions.yml`](../../.github/workflows/deploy-functions.yml)). Para habilitar los 11 callables de Fase A Santiago en `hhr-pruebas` una vez desplegados:
-   ```bash
-   for svc in \
-     setadmincudyrresultsantiago \
-     calculateminsalstatssantiago \
-     setminsalspecialtyreclassificationsantiago \
-     publishspecialtymemorysantiago \
-     configurespecialtypolicysantiago \
-     requestspecialtyjevsuggestionsantiago \
-     archivecudyrhistorysantiago \
-     readcudyrhistorysantiago \
-     savedailyrecordwithclinicalauthoritysantiago \
-     patchdailyrecordwithclinicalauthoritysantiago \
-     applyrayenclinicalenrichmentbatchsantiago \
-     checkuserrolesantiago \
-     synccurrentuserroleclaimsantiago; do
-     gcloud run services add-iam-policy-binding "$svc" \
-       --project=hhr-pruebas \
-       --region=southamerica-west1 \
-       --member=allUsers \
-       --role=roles/run.invoker
-   done
-   ```
-4. **Cambio de cliente y retiro (PR posterior):** migrar las llamadas del frontend (y proxies Netlify si aplica) al nombre Gen 2, validar en producción/emulador, y solo después eliminar la exportación Gen 1 con `firebase functions:delete` y quitar el archivo de `LEGACY_FUNCTIONS_V1_FILES`.
+3. **Permiso Cloud Run Invoker (una vez por función nueva):** las funciones Gen 2 corren sobre Cloud Run y no aceptan tráfico HTTP/Callable hasta otorgar `roles/run.invoker` (ver [`.github/workflows/deploy-functions.yml`](../../.github/workflows/deploy-functions.yml)).
+   - **Ola 1 + roles (ya habilitadas en `hhr-pruebas`):**
+     ```bash
+     for svc in \
+       setadmincudyrresultsantiago \
+       calculateminsalstatssantiago \
+       setminsalspecialtyreclassificationsantiago \
+       publishspecialtymemorysantiago \
+       configurespecialtypolicysantiago \
+       requestspecialtyjevsuggestionsantiago \
+       archivecudyrhistorysantiago \
+       readcudyrhistorysantiago \
+       savedailyrecordwithclinicalauthoritysantiago \
+       patchdailyrecordwithclinicalauthoritysantiago \
+       applyrayenclinicalenrichmentbatchsantiago \
+       checkuserrolesantiago \
+       synccurrentuserroleclaimsantiago; do
+       gcloud run services add-iam-policy-binding "$svc" \
+         --project=hhr-pruebas \
+         --region=southamerica-west1 \
+         --member=allUsers \
+         --role=roles/run.invoker
+     done
+     ```
+   - **Ola 2/3 + Ola 4 cuentas (22 nuevos servicios tras el primer deploy):**
+     ```bash
+     for svc in \
+       renderclinicaldocumentpdffromhtmlsantiago \
+       openmedicalhandoffspreadsheetsantiago \
+       clinicalchecklistssantiago \
+       previewdailyrecordrestoresantiago \
+       restoredailyrecordsantiago \
+       setuserrolesantiago \
+       validateprescriptionaccesspinsantiago \
+       listprescriptionuploadpatientoptionssantiago \
+       listprescriptionuploadreadonlyrecordssantiago \
+       submitprescriptionphotosantiago \
+       setprescriptionaccesspinsantiago \
+       submitscanneddocumentsantiago \
+       listscanneddocumentssantiago \
+       confirmscanneddocumentuploadedsantiago \
+       createnursingaccountsantiago \
+       listnursingaccountssantiago \
+       managenursingaccountsantiago \
+       enableindividualaccountssantiago \
+       activatenursingaccountsantiago \
+       requestnursingpasswordrecoverysantiago \
+       resetnursingpasswordsantiago \
+       changenursingpasswordsantiago; do
+       gcloud run services add-iam-policy-binding "$svc" \
+         --project=hhr-pruebas \
+         --region=southamerica-west1 \
+         --member=allUsers \
+         --role=roles/run.invoker
+     done
+     ```
+4. **Cambio de cliente y retiro (Fase C — tras 48–72 h limpias en producción):** validar en logs/métricas que las pestañas y PWAs activas ya trafican por `*Santiago` sin recurrir al fallback Gen 1, y solo entonces retirar las exportaciones Gen 1 duplicadas con `scripts/config/retired-firebase-functions.json` / `firebase functions:delete`, quitar los módulos vacíos de `LEGACY_FUNCTIONS_V1_FILES` y actualizar las aserciones regionales de `deploy-functions.yml`.
 
 ## 3. Olas de migración propuestas
 

@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { isAdminRole } = require('./auth/rolePredicates');
 const { redactError } = require('./logging/redaction');
 const {
@@ -376,21 +377,56 @@ const createSetPinHandler =
     return { ok: true };
   };
 
-const createPrescriptionAccessFunctions = ({ firestore, storage, resolveRoleForEmail }) => ({
-  validatePrescriptionAccessPin: functions.https.onCall(createValidatePinHandler({ firestore })),
-  listPrescriptionUploadPatientOptions: functions.https.onCall(
-    createListUploadPatientOptionsHandler({ firestore, resolveRoleForEmail })
-  ),
-  listPrescriptionUploadReadonlyRecords: functions.https.onCall(
-    createListUploadReadonlyRecordsHandler({ firestore, storage, resolveRoleForEmail })
-  ),
-  submitPrescriptionPhoto: functions.https.onCall(
-    createSubmitHandler({ firestore, storage, resolveRoleForEmail })
-  ),
-  setPrescriptionAccessPin: functions.https.onCall(
-    createSetPinHandler({ firestore, resolveRoleForEmail })
-  ),
-});
+const createPrescriptionAccessFunctions = ({ firestore, storage, resolveRoleForEmail }) => {
+  const validatePinHandler = createValidatePinHandler({ firestore });
+  const listPatientOptionsHandler = createListUploadPatientOptionsHandler({
+    firestore,
+    resolveRoleForEmail,
+  });
+  const listReadonlyRecordsHandler = createListUploadReadonlyRecordsHandler({
+    firestore,
+    storage,
+    resolveRoleForEmail,
+  });
+  const submitHandler = createSubmitHandler({ firestore, storage, resolveRoleForEmail });
+  const setPinHandler = createSetPinHandler({ firestore, resolveRoleForEmail });
+  const standardSantiagoOptions = /** @type {const} */ ({
+    memory: '256MiB',
+    concurrency: 1,
+    maxInstances: 10,
+    timeoutSeconds: 60,
+  });
+
+  return {
+    validatePrescriptionAccessPin: functions.https.onCall(validatePinHandler),
+    validatePrescriptionAccessPinSantiago: createSantiagoCallable(
+      validatePinHandler,
+      standardSantiagoOptions
+    ),
+    listPrescriptionUploadPatientOptions: functions.https.onCall(listPatientOptionsHandler),
+    listPrescriptionUploadPatientOptionsSantiago: createSantiagoCallable(
+      listPatientOptionsHandler,
+      standardSantiagoOptions
+    ),
+    listPrescriptionUploadReadonlyRecords: functions.https.onCall(listReadonlyRecordsHandler),
+    listPrescriptionUploadReadonlyRecordsSantiago: createSantiagoCallable(
+      listReadonlyRecordsHandler,
+      standardSantiagoOptions
+    ),
+    submitPrescriptionPhoto: functions.https.onCall(submitHandler),
+    submitPrescriptionPhotoSantiago: createSantiagoCallable(submitHandler, {
+      memory: '512MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 60,
+    }),
+    setPrescriptionAccessPin: functions.https.onCall(setPinHandler),
+    setPrescriptionAccessPinSantiago: createSantiagoCallable(
+      setPinHandler,
+      standardSantiagoOptions
+    ),
+  };
+};
 
 module.exports = {
   createPrescriptionAccessFunctions,

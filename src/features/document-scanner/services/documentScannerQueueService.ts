@@ -1,5 +1,6 @@
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export interface ScannedDocumentQueueRecord {
   id: string;
@@ -25,13 +26,15 @@ interface SubmitScannedDocumentPayload {
 }
 
 const buildService = (
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ) => {
-  const call = async <Input, Output>(name: string, payload: Input): Promise<Output> => {
-    const functions = await functionsRuntime.getFunctions();
-    const { httpsCallable } = await import('firebase/functions');
-    return (await httpsCallable<Input, Output>(functions, name)(payload)).data;
-  };
+  const call = <Input, Output>(name: string, payload: Input): Promise<Output> =>
+    invokeSantiagoPreferredCallable<Input, Output>(payload, {
+      santiagoName: `${name}Santiago`,
+      fallbackName: name,
+      runtime: functionsRuntime,
+    });
 
   return {
     submitScannedDocument: (payload: SubmitScannedDocumentPayload) =>

@@ -1,6 +1,7 @@
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export interface QrDocumentPatientOption {
   key: string;
@@ -18,22 +19,25 @@ export interface QrDocumentPatientOptionsResult {
 }
 
 interface QrDocumentAccessServiceDeps {
-  functionsRuntime?: Pick<FunctionsRuntime, 'getFunctions'>;
+  functionsRuntime?: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>>;
 }
 
 export const createQrDocumentAccessService = (deps: QrDocumentAccessServiceDeps = {}) => {
   const functionsRuntime = deps.functionsRuntime ?? defaultFunctionsRuntime;
   return {
-    async listPatientOptionsWithPrescriptionPin(
-      pin: string
-    ): Promise<QrDocumentPatientOptionsResult> {
-      const functions = await functionsRuntime.getFunctions();
-      const { httpsCallable } = await import('firebase/functions');
-      const callable = httpsCallable<{ pin: string; date: string }, QrDocumentPatientOptionsResult>(
-        functions,
-        'listPrescriptionUploadPatientOptions'
+    listPatientOptionsWithPrescriptionPin(pin: string): Promise<QrDocumentPatientOptionsResult> {
+      return invokeSantiagoPreferredCallable<
+        { pin: string; date: string },
+        QrDocumentPatientOptionsResult
+      >(
+        { pin, date: getClinicalCalendarDateISO() },
+        {
+          santiagoName: 'listPrescriptionUploadPatientOptionsSantiago',
+          fallbackName: 'listPrescriptionUploadPatientOptions',
+          runtime: functionsRuntime,
+        }
       );
-      return (await callable({ pin, date: getClinicalCalendarDateISO() })).data;
     },
   };
 };

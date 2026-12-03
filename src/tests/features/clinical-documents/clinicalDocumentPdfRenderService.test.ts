@@ -226,4 +226,27 @@ describe('clinicalDocumentPdfRenderService', () => {
       html: '<div id="clinical-document-sheet">Hoja</div>',
     });
   });
+
+  it('prefers the Santiago Gen 2 renderer in hhr-pruebas when regional runtime is available', async () => {
+    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+    const { httpsCallable } = await import('firebase/functions');
+    const { createClinicalDocumentPdfRenderService } =
+      await import('@/features/clinical-documents/services/clinicalDocumentPdfRenderService');
+    const getRegionalFunctions = vi
+      .fn()
+      .mockResolvedValue({ region: 'southamerica-west1' } as never);
+    const service = createClinicalDocumentPdfRenderService({
+      getFunctions: vi.fn().mockResolvedValue({ region: 'us-central1' } as never),
+      getRegionalFunctions,
+    });
+
+    await service.generateClinicalDocumentPrintStyledPdfBlob();
+
+    expect(getRegionalFunctions).toHaveBeenCalledWith('southamerica-west1');
+    expect(httpsCallable).toHaveBeenCalledWith(
+      { region: 'southamerica-west1' },
+      'renderClinicalDocumentPdfFromHtmlSantiago'
+    );
+    vi.unstubAllEnvs();
+  });
 });

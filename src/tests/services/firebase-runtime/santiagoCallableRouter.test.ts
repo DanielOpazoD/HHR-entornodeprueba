@@ -24,6 +24,26 @@ import {
   requestSpecialtySuggestion,
   saveSpecialtyRules,
 } from '@/features/census/services/specialtyJevClient';
+import { clinicalChecklist } from '@/services/clinical-checklists/checklistService';
+import {
+  previewDailyRecordRestore,
+  restoreDailyRecord,
+} from '@/features/admin/services/dailyRecordRestoreService';
+import { roleService } from '@/features/admin/services/roleService';
+import { openOrCreateMedicalHandoffSpreadsheet } from '@/features/handoff/services/medicalHandoffSpreadsheetService';
+import {
+  listPrescriptionUploadPatientOptions,
+  listPrescriptionUploadReadonlyRecords,
+  setPrescriptionAccessPin,
+  submitPrescriptionPhoto,
+  validatePrescriptionAccessPin,
+} from '@/features/prescriptions/services/prescriptionAccessService';
+import {
+  confirmScannedDocumentUploaded,
+  listScannedDocuments,
+  submitScannedDocument,
+} from '@/features/document-scanner/services/documentScannerQueueService';
+import { listPatientOptionsWithPrescriptionPin } from '@/features/document-scanner/services/qrDocumentAccessService';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const mocks = vi.hoisted(() => ({
@@ -156,8 +176,7 @@ describe('santiagoCallableRouter', () => {
     expect(mocks.httpsCallable).toHaveBeenNthCalledWith(
       3,
       { region: 'southamerica-east1' },
-      'archiveCudyrHistory',
-      undefined
+      'archiveCudyrHistory'
     );
 
     // A different endpoint still uses Santiago unaffected by the first cooldown.
@@ -173,8 +192,7 @@ describe('santiagoCallableRouter', () => {
     expect(mocks.httpsCallable).toHaveBeenNthCalledWith(
       4,
       { region: SANTIAGO_FUNCTIONS_REGION },
-      'readCudyrHistorySantiago',
-      undefined
+      'readCudyrHistorySantiago'
     );
   });
 
@@ -319,5 +337,128 @@ describe('santiagoCallableRouter', () => {
       'southamerica-west1:publishSpecialtyMemorySantiago',
     ]);
     expect(mocks.getFunctions).not.toHaveBeenCalled();
+  });
+
+  it('routes all Wave 2/3 frontend callable services to Santiago in hhr-pruebas and falls back on unavailable', async () => {
+    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+    const restoreSummary = {
+      lastUpdated: '2026-12-02T10:00:00.000Z',
+      revision: 3,
+      occupiedBeds: [],
+      clinicalCribs: [],
+      discharges: [],
+      transfers: [],
+      cma: [],
+      warnings: [],
+      episodeDocuments: [],
+    };
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { templates: [], manage: false, uid: 'u1', authorName: 'A' } })
+      .mockResolvedValueOnce({
+        data: { date: '2026-12-02', current: restoreSummary, selected: restoreSummary },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          date: '2026-12-02',
+          lastUpdated: '2026-12-02T10:01:00.000Z',
+          revision: 4,
+          backupId: 'b1',
+          backupExpiresAt: '2026-12-09T10:01:00.000Z',
+        },
+      })
+      .mockResolvedValueOnce({ data: { success: true, message: 'ok' } })
+      .mockResolvedValueOnce({
+        data: {
+          spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/abc123/edit',
+          created: false,
+          rowCount: 1,
+          date: '2026-12-02',
+          storageStatus: 'configured',
+        },
+      })
+      .mockResolvedValueOnce({ data: { valid: true } })
+      .mockResolvedValueOnce({ data: { date: '2026-12-02', patientOptions: [] } })
+      .mockResolvedValueOnce({ data: { date: '2026-12-02', records: [] } })
+      .mockResolvedValueOnce({ data: { id: 'rx-1', expiresAt: '2026-12-09T00:00:00.000Z' } })
+      .mockResolvedValueOnce({ data: { ok: true } })
+      .mockResolvedValueOnce({ data: { id: 'scan-1', createdAt: '2026-12-02T10:00:00.000Z' } })
+      .mockResolvedValueOnce({ data: { documents: [] } })
+      .mockResolvedValueOnce({ data: { ok: true, purged: true } })
+      .mockResolvedValueOnce({ data: { date: '2026-12-02', patientOptions: [] } });
+
+    await clinicalChecklist({ action: 'templates' });
+    await previewDailyRecordRestore({ date: '2026-12-02', backupId: 'b0' });
+    await restoreDailyRecord({
+      date: '2026-12-02',
+      backupId: 'b0',
+      expectedLastUpdated: '2026-12-02T10:00:00.000Z',
+      confirmationDate: '2026-12-02',
+    });
+    await roleService.forceSyncUser('clinico@example.test', 'nurse_hospital');
+    await openOrCreateMedicalHandoffSpreadsheet({ date: '2026-12-02', rows: [] });
+    await validatePrescriptionAccessPin({ pin: '1234' });
+    await listPrescriptionUploadPatientOptions({ pin: '1234' });
+    await listPrescriptionUploadReadonlyRecords({ pin: '1234', date: '2026-12-02' });
+    await submitPrescriptionPhoto({
+      pin: '1234',
+      prescriptionType: 'comun',
+      fullImageBase64: 'AA==',
+      thumbnailBase64: 'AA==',
+      fullImageWidth: 100,
+      fullImageHeight: 100,
+    });
+    await setPrescriptionAccessPin({ newPin: '5678' });
+    await submitScannedDocument({
+      pin: '1234',
+      submissionKey: 'k-1',
+      requestDate: '2026-12-02',
+      sourceDate: '2026-12-02',
+      patientOptionKey: 'opt-1',
+      expectedPatientRut: '11.111.111-1',
+      pageCount: 1,
+      pageImagesBase64: ['AA=='],
+    });
+    await listScannedDocuments();
+    await confirmScannedDocumentUploaded('scan-1');
+    await listPatientOptionsWithPrescriptionPin('1234');
+
+    const calledEndpoints = mocks.httpsCallable.mock.calls.map(
+      ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
+    );
+
+    expect(calledEndpoints).toEqual([
+      'southamerica-west1:clinicalChecklistsSantiago',
+      'southamerica-west1:previewDailyRecordRestoreSantiago',
+      'southamerica-west1:restoreDailyRecordSantiago',
+      'southamerica-west1:setUserRoleSantiago',
+      'southamerica-west1:openMedicalHandoffSpreadsheetSantiago',
+      'southamerica-west1:validatePrescriptionAccessPinSantiago',
+      'southamerica-west1:listPrescriptionUploadPatientOptionsSantiago',
+      'southamerica-west1:listPrescriptionUploadReadonlyRecordsSantiago',
+      'southamerica-west1:submitPrescriptionPhotoSantiago',
+      'southamerica-west1:setPrescriptionAccessPinSantiago',
+      'southamerica-west1:submitScannedDocumentSantiago',
+      'southamerica-west1:listScannedDocumentsSantiago',
+      'southamerica-west1:confirmScannedDocumentUploadedSantiago',
+      'southamerica-west1:listPrescriptionUploadPatientOptionsSantiago',
+    ]);
+
+    // Verify fail-safe Gen 1 fallback when a newly deployed Santiago service lacks invoker IAM.
+    mocks.httpsCallable.mockClear();
+    mocks.invoke
+      .mockRejectedValueOnce({ code: 'functions/internal', message: 'CORS/403 before invoker' })
+      .mockResolvedValueOnce({
+        data: { templates: [], manage: false, uid: 'u1', authorName: 'A' },
+      });
+    await clinicalChecklist({ action: 'templates' });
+    expect(
+      mocks.httpsCallable.mock.calls.map(
+        ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
+      )
+    ).toEqual([
+      'southamerica-west1:clinicalChecklistsSantiago',
+      'southamerica-east1:clinicalChecklists',
+    ]);
   });
 });

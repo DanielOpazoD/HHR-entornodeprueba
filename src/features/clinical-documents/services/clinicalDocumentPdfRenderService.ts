@@ -6,6 +6,7 @@ import type { ClinicalDocumentAnnexPrintMode } from '@/features/clinical-documen
 import { generateClinicalDocumentDomSnapshotPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfSnapshotSupport';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { clinicalDocumentPdfRenderLogger } from '@/features/clinical-documents/services/clinicalDocumentLoggers';
 
 const decodeBase64PdfBlob = (contentBase64: string, mimeType: string): Blob => {
@@ -35,18 +36,22 @@ const renderClinicalDocumentPdfResultSchema = z.object({
 });
 
 export const createClinicalDocumentPdfRenderService = (
-  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> = defaultFunctionsRuntime
+  functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
+    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ) => {
   const generateBackendPrintStyledPdfBlob = async (html: string): Promise<Blob> => {
-    const functions = await functionsRuntime.getFunctions();
-    const { httpsCallable } = await import('firebase/functions');
-    const callable = httpsCallable<
+    const rawData = await invokeSantiagoPreferredCallable<
       RenderClinicalDocumentPdfPayload,
       RenderClinicalDocumentPdfResult
-    >(functions, 'renderClinicalDocumentPdfFromHtml');
-
-    const response = await callable({ html });
-    const payload = renderClinicalDocumentPdfResultSchema.parse(response.data);
+    >(
+      { html },
+      {
+        santiagoName: 'renderClinicalDocumentPdfFromHtmlSantiago',
+        fallbackName: 'renderClinicalDocumentPdfFromHtml',
+        runtime: functionsRuntime,
+      }
+    );
+    const payload = renderClinicalDocumentPdfResultSchema.parse(rawData);
     return decodeBase64PdfBlob(payload.contentBase64, payload.mimeType || 'application/pdf');
   };
 

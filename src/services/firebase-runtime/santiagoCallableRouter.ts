@@ -99,11 +99,9 @@ export const invokeSantiagoPreferredCallable = async <Request, Result>(
     checkSession?.();
     const { httpsCallable } = await import('firebase/functions');
     checkSession?.();
-    const santiagoCallable = httpsCallable<Request, Result>(
-      santiagoRuntime,
-      santiagoName,
-      callableOptions
-    );
+    const santiagoCallable = callableOptions
+      ? httpsCallable<Request, Result>(santiagoRuntime, santiagoName, callableOptions)
+      : httpsCallable<Request, Result>(santiagoRuntime, santiagoName);
     checkSession?.();
     try {
       const response = await santiagoCallable(payload);
@@ -124,11 +122,9 @@ export const invokeSantiagoPreferredCallable = async <Request, Result>(
   checkSession?.();
   const { httpsCallable } = await import('firebase/functions');
   checkSession?.();
-  const fallbackCallable = httpsCallable<Request, Result>(
-    fallbackRuntime,
-    fallbackName,
-    callableOptions
-  );
+  const fallbackCallable = callableOptions
+    ? httpsCallable<Request, Result>(fallbackRuntime, fallbackName, callableOptions)
+    : httpsCallable<Request, Result>(fallbackRuntime, fallbackName);
   checkSession?.();
   try {
     const response = await fallbackCallable(payload);
