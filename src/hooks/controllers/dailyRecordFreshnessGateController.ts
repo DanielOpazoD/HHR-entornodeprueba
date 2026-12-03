@@ -187,10 +187,15 @@ export const markDailyRecordRemoteConfirmed = (
     params.source,
     resumeEpoch
   );
+  const hadRemoteConfirmed = typeof state.lastRemoteConfirmedAt === 'number';
+  const statusChanged = state.status !== 'fresh_remote_confirmed';
   state.confirmedResumeEpoch = resumeEpoch;
   state.lastRemoteConfirmedAt = confirmedAt;
   applyDailyRecordRemoteConfirmation(state, params);
   setFreshnessStatus(state, 'fresh_remote_confirmed');
+  if (!statusChanged && !hadRemoteConfirmed) {
+    notifyFreshnessListeners();
+  }
   if (typeof blockedForMs === 'number') {
     dailyRecordObservability.recordEvent('daily_record_resume_refresh_completed', 'success', {
       issues: [],

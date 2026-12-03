@@ -132,6 +132,7 @@ const firebaseMock = {
   functions: {},
   getStorageInstance: vi.fn().mockResolvedValue({}),
   getFunctionsInstance: vi.fn().mockResolvedValue({}),
+  activateFirebaseAppCheckIfConfigured: vi.fn().mockResolvedValue(null),
   firebaseReady: Promise.resolve({ auth: mockAuth, db: mockFirestore }),
   mountConfigWarning: () => {},
 };

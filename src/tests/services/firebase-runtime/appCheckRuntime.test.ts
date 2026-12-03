@@ -37,7 +37,10 @@ vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
   },
 }));
 
-import { ensureFirebaseAppCheckReady } from '@/services/firebase-runtime/appCheckRuntime';
+import {
+  ensureFirebaseAppCheckReady,
+  shouldActivateAppCheckEagerly,
+} from '@/services/firebase-runtime/appCheckRuntime';
 
 const makeApp = (): FirebaseApp => ({ name: '[DEFAULT]', options: {} }) as unknown as FirebaseApp;
 
@@ -127,5 +130,13 @@ describe('appCheckRuntime – ensureFirebaseAppCheckReady', () => {
       expect.stringContaining('Non-fatal initialization failure'),
       expect.objectContaining({ message: 'Blocked by hospital proxy' })
     );
+  });
+
+  it('keeps App Check deferred by default and opts into eager boot only when env flag is true', () => {
+    vi.stubEnv('VITE_FIREBASE_APP_CHECK_EAGER', '');
+    expect(shouldActivateAppCheckEagerly()).toBe(false);
+
+    vi.stubEnv('VITE_FIREBASE_APP_CHECK_EAGER', 'true');
+    expect(shouldActivateAppCheckEagerly()).toBe(true);
   });
 });
