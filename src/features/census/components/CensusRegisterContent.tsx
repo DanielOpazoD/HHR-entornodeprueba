@@ -115,24 +115,32 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
 }) => {
   const shouldRenderSections = !isSpecialistCensusAccessProfile(accessProfile);
   const shouldRenderDeferredSections = useDeferredCensusEnhancement(shouldRenderSections);
+  const isAuxiliaryReady = useDeferredCensusEnhancement(true);
   const [attentionFilter, setAttentionFilter] = useState<CensusAttentionFilter>('all');
   const clearAttentionFilter = useCallback(() => setAttentionFilter('all'), []);
   const isSyncCommit = useIsDailyRecordSyncCommit(currentDateString);
   const editingReadOnly = readOnly || isSyncCommit;
   const explorer = useClinicalExplorerSelection(currentDateString);
   const loadedExplorerView = useLoadedClinicalExplorerView();
+  const shouldComputeAuxiliaryData = isAuxiliaryReady || explorer !== null;
   const { unifiedRows } = useMemo(
     () => buildCensusBedRows({ visibleBeds, beds }),
     [visibleBeds, beds]
   );
-  const explorerPatients = useMemo(() => listClinicalExplorerPatients(unifiedRows), [unifiedRows]);
+  const explorerPatients = useMemo(
+    () => (shouldComputeAuxiliaryData ? listClinicalExplorerPatients(unifiedRows) : []),
+    [shouldComputeAuxiliaryData, unifiedRows]
+  );
   const laboratoryCohort = useMemo(
-    () => buildCensusLaboratoryCohort(unifiedRows, beds, currentDateString),
-    [unifiedRows, beds, currentDateString]
+    () =>
+      shouldComputeAuxiliaryData
+        ? buildCensusLaboratoryCohort(unifiedRows, beds, currentDateString)
+        : null,
+    [shouldComputeAuxiliaryData, unifiedRows, beds, currentDateString]
   );
   const examRequestCandidates = useMemo(
-    () => listCensusExamRequestCandidates(unifiedRows),
-    [unifiedRows]
+    () => (shouldComputeAuxiliaryData ? listCensusExamRequestCandidates(unifiedRows) : []),
+    [shouldComputeAuxiliaryData, unifiedRows]
   );
   // Same people as the row's laboratory request, which needs clinical editing.
   const examOrderDate = editingReadOnly ? null : currentDateString;
@@ -161,8 +169,12 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
     <CensusMovementActionsProvider>
       <CensusActionsProvider>
         <CensusPrintHeader currentDateString={currentDateString} />
-        <ClinicalExplorerMenuEntry censusDate={currentDateString} patients={explorerPatients} />
-        <CensusLaboratoryMenuEntry {...laboratoryCohort} censusDate={currentDateString} />
+        {shouldComputeAuxiliaryData ? (
+          <ClinicalExplorerMenuEntry censusDate={currentDateString} patients={explorerPatients} />
+        ) : null}
+        {laboratoryCohort ? (
+          <CensusLaboratoryMenuEntry {...laboratoryCohort} censusDate={currentDateString} />
+        ) : null}
 
         {/* The census stays mounted behind the explorer so returning keeps its state and edits. */}
         <ClinicalExplorerLaunchContext.Provider value={launchExplorer}>
@@ -216,7 +228,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
               </div>
             </CensusExamOrderDateContext.Provider>
           </CensusExamRequestCandidatesContext.Provider>
-          {examOrderDate && explorer === null && (
+          {isAuxiliaryReady && examOrderDate && explorer === null && (
             <CensusExamOrderLauncher
               censusDate={examOrderDate}
               candidates={examRequestCandidates}

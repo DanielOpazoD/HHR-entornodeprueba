@@ -15,6 +15,7 @@ import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropP
 import { netlifyFunctionDevServerPlugin } from './scripts/config/netlifyFunctionDevServer';
 import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
 import { startupPublicAssetsPlugin } from './scripts/config/startupPublicAssetsPlugin';
+import { preloadAppChunkPlugin } from './scripts/config/preloadAppChunkPlugin';
 
 function excelJsRuntimeAssetPlugin(): Plugin {
   const runtimeAssetPath = path.resolve(
@@ -98,6 +99,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       startupPublicAssetsPlugin(),
+      preloadAppChunkPlugin(),
       extensionDownloadPlugin(__dirname),
       versionRuntimePlugin(buildVersionInfo),
       excelJsRuntimeAssetPlugin(),
