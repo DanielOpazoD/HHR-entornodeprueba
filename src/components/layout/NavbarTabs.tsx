@@ -30,14 +30,24 @@ interface NavTabProps {
   icon: LucideIcon;
   isActive: boolean;
   onClick: () => void;
+  onPrefetch?: () => void;
   testId?: string;
 }
 
-const NavTab: React.FC<NavTabProps> = ({ label, icon: Icon, isActive, onClick, testId }) => (
+const NavTab: React.FC<NavTabProps> = ({
+  label,
+  icon: Icon,
+  isActive,
+  onClick,
+  onPrefetch,
+  testId,
+}) => (
   <button
     type="button"
     aria-current={isActive ? 'page' : undefined}
     onClick={onClick}
+    onPointerEnter={onPrefetch}
+    onFocus={onPrefetch}
     data-testid={testId}
     aria-label={label}
     title={label}
@@ -60,6 +70,7 @@ interface DropdownItemProps {
   icon: LucideIcon;
   isActive: boolean;
   onClick: () => void;
+  onPrefetch?: () => void;
   disabled?: boolean;
 }
 
@@ -68,12 +79,15 @@ const DropdownItem: React.FC<DropdownItemProps> = ({
   icon: Icon,
   isActive,
   onClick,
+  onPrefetch,
   disabled,
 }) => (
   <button
     type="button"
     aria-current={isActive ? 'page' : undefined}
     onClick={onClick}
+    onPointerEnter={disabled ? undefined : onPrefetch}
+    onFocus={disabled ? undefined : onPrefetch}
     disabled={disabled}
     className={clsx(
       controlInteractionClass,
@@ -97,6 +111,7 @@ interface NavbarTabsProps {
   visibleModules: readonly ModuleType[];
   censusViewMode: 'REGISTER' | 'ANALYTICS';
   setCensusViewMode: (mode: 'REGISTER' | 'ANALYTICS') => void;
+  onPrefetchModule?: (mod: ModuleType) => void;
 }
 
 export const NavbarTabs: React.FC<NavbarTabsProps> = ({
@@ -105,6 +120,7 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
   visibleModules,
   censusViewMode,
   setCensusViewMode,
+  onPrefetchModule,
 }) => {
   const {
     isOpen: isUtilityMenuOpen,
@@ -150,6 +166,11 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
               item.censusMode
             )}
             onClick={() => handleItemClick(item)}
+            onPrefetch={
+              item.module && onPrefetchModule
+                ? () => onPrefetchModule(item.module as ModuleType)
+                : undefined
+            }
             testId={`nav-tab-${item.id}`}
           />
         ))}
@@ -211,6 +232,11 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
                       handleItemClick(item);
                       closeAndRestoreFocus();
                     }}
+                    onPrefetch={
+                      item.module && onPrefetchModule
+                        ? () => onPrefetchModule(item.module as ModuleType)
+                        : undefined
+                    }
                   />
                 ))}
               </div>

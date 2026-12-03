@@ -42,6 +42,7 @@ import type { AppRouterShellState } from '@/app-shell/routing/appRouterControlle
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
+import type { ModuleType } from '@/constants/navigationConfig';
 
 export interface AppContentChromeProps {
   ui: UseUIStateReturn;
@@ -51,6 +52,8 @@ export interface AppContentChromeProps {
   renderFeatureQuickActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
   radiologyViewer?: DateStripRadiologyViewer;
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  onPrefetchModule?: (module: ModuleType) => void;
+  onPrefetchDay?: (date: string) => void;
 }
 
 export const AppContentChrome: React.FC<AppContentChromeProps> = ({
@@ -61,6 +64,8 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   renderFeatureQuickActions,
   radiologyViewer,
   renderCensusTrailingActions,
+  onPrefetchModule,
+  onPrefetchDay,
 }) => {
   const { auth } = runtime;
   const [handoffTarget, setHandoffTarget] = React.useState<HTMLDivElement | null>(null);
@@ -86,12 +91,13 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
 
   return (
     <>
-      <Navbar {...navbarProps} />
+      <Navbar {...navbarProps} onPrefetchModule={onPrefetchModule} />
 
       <div className="census-operational-chrome contents">
         {showDateStrip && (
           <DateStrip
             {...dateStripProps}
+            onPrefetchDay={onPrefetchDay}
             hideQuickActions={ui.currentModule === 'CENSUS'}
             trailingActions={
               ui.currentModule === 'CENSUS' ? (
@@ -127,6 +133,8 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                       <button
                         type="button"
                         data-census-menu-action
+                        onPointerEnter={() => onPrefetchModule?.('CUDYR')}
+                        onFocus={() => onPrefetchModule?.('CUDYR')}
                         // The census stays until CUDYR is ready; a fallback shown first would make
                         // React hold the view back 300 ms.
                         onClick={() => React.startTransition(() => ui.setCurrentModule('CUDYR'))}

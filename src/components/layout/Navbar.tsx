@@ -65,6 +65,7 @@ export interface NavbarProps {
   onLogout?: () => void;
   isFirebaseConnected?: boolean;
   hideRuntimeIndicators?: boolean;
+  onPrefetchModule?: (mod: ModuleType) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
@@ -77,6 +78,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   onLogout,
   isFirebaseConnected,
   hideRuntimeIndicators = false,
+  onPrefetchModule,
 }) {
   const { currentUser, role, remoteSyncStatus } = useAuth();
   const visibleModules = getVisibleAppModules(role);
@@ -106,10 +108,14 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   );
 
   const handleModuleChange = (mod: ModuleType) => {
-    setModule(mod);
-    if (mod === 'CENSUS') {
-      setCensusViewMode('REGISTER');
-    }
+    // Keep the current screen mounted while a lazy module finishes resolving
+    // so React 19 does not fall back to `<ViewLoader />` and hold reveal 300 ms.
+    React.startTransition(() => {
+      setModule(mod);
+      if (mod === 'CENSUS') {
+        setCensusViewMode('REGISTER');
+      }
+    });
   };
 
   return (
@@ -126,6 +132,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
           setModule={setModule}
           censusViewMode={censusViewMode}
           visibleModules={visibleModules}
+          onPrefetchModule={onPrefetchModule}
         />
         <input
           id="navbar-import-json-input"
@@ -145,6 +152,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
           visibleModules={visibleModules}
           censusViewMode={censusViewMode}
           setCensusViewMode={setCensusViewMode}
+          onPrefetchModule={onPrefetchModule}
         />
 
         {/* Status Indicators & User Menu */}

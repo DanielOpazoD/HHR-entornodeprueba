@@ -131,12 +131,14 @@ export interface DateStripProps
   hideQuickActions?: boolean;
   isLoading?: boolean;
   trailingActions?: React.ReactNode;
+  onPrefetchDay?: (dateString: string) => void;
 }
 
 export const DateStrip: React.FC<DateStripProps> = ({
   hideQuickActions = false,
   isLoading = false,
   trailingActions,
+  onPrefetchDay,
   selectedYear,
   setSelectedYear,
   selectedMonth,
@@ -368,12 +370,23 @@ export const DateStrip: React.FC<DateStripProps> = ({
               calendarToday={calendarToday}
               clinicalToday={clinicalToday}
               currentModule={currentModule}
+              onPrefetchDay={onPrefetchDay}
             />
           </div>
 
           {showGoToToday && (
             <button
               onClick={goToClinicalToday}
+              onPointerEnter={() => {
+                if (!isViewingClinicalToday && clinicalToday) {
+                  onPrefetchDay?.(clinicalToday);
+                }
+              }}
+              onFocus={() => {
+                if (!isViewingClinicalToday && clinicalToday) {
+                  onPrefetchDay?.(clinicalToday);
+                }
+              }}
               aria-label="Ir a hoy"
               aria-current={isViewingClinicalToday ? 'date' : undefined}
               className="hhr-toolbar-control flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-0 font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-800"

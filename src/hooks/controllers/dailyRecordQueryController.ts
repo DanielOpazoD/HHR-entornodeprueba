@@ -390,6 +390,25 @@ export const prefetchPreviousDailyRecord = (
     staleTime: 5 * 60 * 1000,
   });
 
+/**
+ * Warms a hovered/focused day into React Query purely from local IndexedDB
+ * (`syncFromRemote: false` — zero Firestore reads) so clicking that day paints
+ * immediately without waiting for Dexie before live confirmation arrives.
+ */
+export const prefetchLocalDailyRecord = (
+  queryClient: QueryClient,
+  dailyRecord: DailyRecordReader,
+  date: string
+) => {
+  if (!date || queryClient.getQueryData(getDailyRecordQueryKey(date)) !== undefined) {
+    return Promise.resolve();
+  }
+  return queryClient.prefetchQuery({
+    ...createDailyRecordQueryOptions(dailyRecord, date, queryClient, false),
+    staleTime: 30 * 1000,
+  });
+};
+
 /** One remote read of the day, published through its query: what a refresh or a recovery needs. */
 export const fetchRemoteDailyRecordQuery = (
   queryClient: QueryClient,
