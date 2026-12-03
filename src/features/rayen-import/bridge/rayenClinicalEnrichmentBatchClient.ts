@@ -1,6 +1,6 @@
 import type { RayenOwnedClinicalField as RayenClinicalEnrichmentField } from '@/types/domain/rayenClinicalFields';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { withClientRuntimeContractVersion } from '@/services/storage/clinicalAuthorityClientVersion';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 
@@ -79,24 +79,22 @@ export interface RayenClinicalEnrichmentBatchResponse {
 
 const CALLABLE_REGION = 'southamerica-east1';
 const CALLABLE_NAME = 'applyRayenClinicalEnrichmentBatch';
+const SANTIAGO_CALLABLE_NAME = 'applyRayenClinicalEnrichmentBatchSantiago';
 
 export const callRayenClinicalEnrichmentBatch = async (
   payload: RayenClinicalEnrichmentBatchPayload
 ): Promise<RayenClinicalEnrichmentBatchResponse> => {
   const { check } = guardAuthoringSession();
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions(CALLABLE_REGION);
-  check();
-  const { httpsCallable } = await import('firebase/functions');
-  check();
-  const callable = httpsCallable<
+  return invokeSantiagoPreferredCallable<
     RayenClinicalEnrichmentBatchPayload,
     RayenClinicalEnrichmentBatchResponse
-  >(functions, CALLABLE_NAME, {
-    timeout: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
+  >(withClientRuntimeContractVersion(payload), {
+    santiagoName: SANTIAGO_CALLABLE_NAME,
+    fallbackName: CALLABLE_NAME,
+    fallbackRegion: CALLABLE_REGION,
+    timeoutMs: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
+    checkSession: check,
   });
-  const result = await callable(withClientRuntimeContractVersion(payload));
-  check();
-  return result.data;
 };
 
 /**
@@ -111,11 +109,16 @@ export const callRayenClinicalEnrichmentBatch = async (
  */
 export const warmRayenClinicalEnrichmentBatch = async (): Promise<void> => {
   try {
-    const functions = await defaultFunctionsRuntime.getRegionalFunctions(CALLABLE_REGION);
-    const { httpsCallable } = await import('firebase/functions');
-    await httpsCallable<{ warmup: true }, unknown>(functions, CALLABLE_NAME, {
-      timeout: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
-    })({ warmup: true });
+    await invokeSantiagoPreferredCallable<{ warmup: true }, unknown>(
+      { warmup: true },
+      {
+        santiagoName: SANTIAGO_CALLABLE_NAME,
+        fallbackName: CALLABLE_NAME,
+        fallbackRegion: CALLABLE_REGION,
+        timeoutMs: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
+        allowFallback: false,
+      }
+    );
   } catch {
     // Expected when signed out, offline or on a server without the warm-up; the save is unaffected.
   }

@@ -1,5 +1,5 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
-import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/dailyRecordRepositoryWriteOutcome';
@@ -109,14 +109,18 @@ export interface SpecialtyRoundSetup {
 }
 
 const loadSpecialtyPolicy = async (): Promise<SpecialtyRoundSetup['policy']> => {
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions(REGION);
-  const { httpsCallable } = await import('firebase/functions');
-  const callable = httpsCallable<{ action: 'read_policy' }, SpecialtyRoundSetup['policy']>(
-    functions,
-    'requestSpecialtyJevSuggestion',
-    { timeout: 30_000 }
+  const data = await invokeSantiagoPreferredCallable<
+    { action: 'read_policy' },
+    SpecialtyRoundSetup['policy']
+  >(
+    { action: 'read_policy' },
+    {
+      santiagoName: 'requestSpecialtyJevSuggestionSantiago',
+      fallbackName: 'requestSpecialtyJevSuggestion',
+      fallbackRegion: REGION,
+      timeoutMs: 30_000,
+    }
   );
-  const { data } = await callable({ action: 'read_policy' });
   if (
     !Number.isInteger(data?.revision) ||
     !['off', 'consultative'].includes(data.aiMode) ||
@@ -149,49 +153,57 @@ export const saveSpecialtyRules = async (
   activateJev = false,
   memory: SpecialtyCatalogRule[] = policy.memory,
   applyDate?: string
-): Promise<{ appliedDecisions?: number; applicationStatus?: string }> => {
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions(REGION);
-  const { httpsCallable } = await import('firebase/functions');
-  const callable = httpsCallable<
+): Promise<{ appliedDecisions?: number; applicationStatus?: string }> =>
+  invokeSantiagoPreferredCallable<
     Record<string, unknown>,
     {
       appliedDecisions?: number;
       applicationStatus?: string;
     }
-  >(functions, 'configureSpecialtyPolicy', { timeout: 30_000 });
-  const { data } = await callable({
-    ...(applyDate ? { applyDate } : {}),
-    confirmed: true,
-    expectedRevision: policy.revision,
-    rules,
-    ...(policy.memoryAvailable === false ? {} : { memory }),
-    autoEnabled,
-    memoryEnabled: policy.memoryEnabled,
-    aiMode: activateJev ? 'consultative' : policy.aiMode,
-    ...(activateJev
-      ? { aiMonthlyLimit: pilotConfig.aiMonthlyLimit, aiRubrics: pilotConfig.aiRubrics }
-      : {}),
-  });
-  return data;
-};
+  >(
+    {
+      ...(applyDate ? { applyDate } : {}),
+      confirmed: true,
+      expectedRevision: policy.revision,
+      rules,
+      ...(policy.memoryAvailable === false ? {} : { memory }),
+      autoEnabled,
+      memoryEnabled: policy.memoryEnabled,
+      aiMode: activateJev ? 'consultative' : policy.aiMode,
+      ...(activateJev
+        ? { aiMonthlyLimit: pilotConfig.aiMonthlyLimit, aiRubrics: pilotConfig.aiRubrics }
+        : {}),
+    },
+    {
+      santiagoName: 'configureSpecialtyPolicySantiago',
+      fallbackName: 'configureSpecialtyPolicy',
+      fallbackRegion: REGION,
+      timeoutMs: 30_000,
+    }
+  );
 
 export const requestSpecialtySuggestion = async (
   scope: SpecialtyTarget,
   requestId: string,
   preparation: JevConsultationPreparation
 ): Promise<JevSuggestion> => {
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions(REGION);
-  const { httpsCallable } = await import('firebase/functions');
-  const callable = httpsCallable<
+  const data = await invokeSantiagoPreferredCallable<
     SpecialtyTarget & { requestId: string; expectedCode: string; expectedCanonicalLabel: string },
     { status: string; result?: JevSuggestion }
-  >(functions, 'requestSpecialtyJevSuggestion', { timeout: 30_000 });
-  const { data } = await callable({
-    ...scope,
-    requestId,
-    expectedCode: preparation.code,
-    expectedCanonicalLabel: preparation.canonicalLabel,
-  });
+  >(
+    {
+      ...scope,
+      requestId,
+      expectedCode: preparation.code,
+      expectedCanonicalLabel: preparation.canonicalLabel,
+    },
+    {
+      santiagoName: 'requestSpecialtyJevSuggestionSantiago',
+      fallbackName: 'requestSpecialtyJevSuggestion',
+      fallbackRegion: REGION,
+      timeoutMs: 30_000,
+    }
+  );
   if (data.status !== 'complete' || !data.result) {
     if (data.status !== 'pending') {
       throw new JevSuggestionUnavailableError('Jev no entregó una sugerencia vigente.');
@@ -255,9 +267,7 @@ export const publishSpecialtyMemory = async (
   expectedDecisionId: string
 ): Promise<void> => {
   const { revision: expectedRevision } = await loadSpecialtyPolicy();
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions(REGION);
-  const { httpsCallable } = await import('firebase/functions');
-  const callable = httpsCallable<
+  await invokeSantiagoPreferredCallable<
     SpecialtyTarget & {
       specialty: string;
       expectedCie10Code: string;
@@ -266,13 +276,20 @@ export const publishSpecialtyMemory = async (
       confirmed: true;
     },
     { status: string }
-  >(functions, 'publishSpecialtyMemory', { timeout: 30_000 });
-  await callable({
-    ...scope,
-    specialty,
-    expectedCie10Code,
-    expectedDecisionId,
-    expectedRevision,
-    confirmed: true,
-  });
+  >(
+    {
+      ...scope,
+      specialty,
+      expectedCie10Code,
+      expectedDecisionId,
+      expectedRevision,
+      confirmed: true,
+    },
+    {
+      santiagoName: 'publishSpecialtyMemorySantiago',
+      fallbackName: 'publishSpecialtyMemory',
+      fallbackRegion: REGION,
+      timeoutMs: 30_000,
+    }
+  );
 };
