@@ -17,7 +17,7 @@ describe('usePatientRowInputHandlers', () => {
     vi.useRealTimers();
   });
 
-  it('maps main row handlers to daily record actions', () => {
+  it('maps main row handlers to daily record actions', async () => {
     vi.useFakeTimers();
     const updatePatient = vi.fn();
     const updatePatientMultiple = vi.fn();
@@ -36,7 +36,7 @@ describe('usePatientRowInputHandlers', () => {
       })
     );
 
-    act(() => {
+    await act(async () => {
       result.current.handleTextChange('patientName')({
         target: { value: 'Paciente X' },
       } as ChangeEvent<HTMLInputElement>);
@@ -49,6 +49,7 @@ describe('usePatientRowInputHandlers', () => {
       result.current.toggleDocumentType();
       result.current.handleDemographicsSave({ age: '40' });
       result.current.handleDeliveryRouteChange('Vaginal', '2026-02-12', undefined);
+      await Promise.resolve();
     });
 
     expect(updatePatient).toHaveBeenCalledWith('R1', 'patientName', 'Paciente X');
@@ -184,7 +185,7 @@ describe('usePatientRowInputHandlers', () => {
     });
   });
 
-  it('maps clinical crib handlers to clinical crib actions', () => {
+  it('maps clinical crib handlers to clinical crib actions', async () => {
     const updateClinicalCrib = vi.fn();
     const updateClinicalCribMultiple = vi.fn();
     const cribData = DataFactory.createMockPatient('C1', {
@@ -202,7 +203,7 @@ describe('usePatientRowInputHandlers', () => {
       })
     );
 
-    act(() => {
+    await act(async () => {
       result.current.handleCribTextChange('patientName')({
         target: { value: 'RN X' },
       } as ChangeEvent<HTMLInputElement>);
@@ -211,6 +212,7 @@ describe('usePatientRowInputHandlers', () => {
       } as ChangeEvent<HTMLInputElement>);
       result.current.handleCribDevicesChange(['VVP#1']);
       result.current.handleCribDemographicsSave({ age: '2d' });
+      await Promise.resolve();
     });
 
     expect(updateClinicalCrib).toHaveBeenCalledWith('R1', 'patientName', 'RN X');

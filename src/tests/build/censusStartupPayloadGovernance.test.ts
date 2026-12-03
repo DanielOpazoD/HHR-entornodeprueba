@@ -144,5 +144,33 @@ describe('census startup payload', () => {
     const upcContext = read(`${rowDir}/UpcClassificationWindowContext.tsx`);
     expect(upcContext).not.toMatch(/import\s+\{[^}]*UpcClassificationWindow[^}]*\}\s+from/);
     expect(upcContext).toContain("import('./UpcClassificationWindow')");
+
+    const clinicalAccess = read(`${rowDir}/PatientClinicalAccess.tsx`);
+    expect(clinicalAccess).not.toMatch(/import\s+\{[^}]*ClinicalAccessRadialMenu[^}]*\}\s+from/);
+    expect(clinicalAccess).toContain("import('./ClinicalAccessRadialMenu')");
+
+    const registerContent = read('src/features/census/components/CensusRegisterContent.tsx');
+    expect(registerContent).not.toMatch(
+      /import\s+\{[^}]*(?:CensusLaboratoryMenuEntry|ClinicalExplorerMenuEntry|CensusExamOrderLauncher)[^}]*\}\s+from/
+    );
+    expect(registerContent).toContain("import('./CensusLaboratoryMenuEntry')");
+    expect(registerContent).toContain("import('./clinical-explorer/ClinicalExplorerMenuEntry')");
+    expect(registerContent).toContain("import('./exam-orders/CensusExamOrderLauncher')");
+
+    const hospitalizationReports = read(
+      'src/features/census/components/usePatientHospitalizationReports.ts'
+    );
+    expect(hospitalizationReports).not.toMatch(
+      /import\s+\{[^}]*requestRayenHospitalization(?:Document|Episodes)[^}]*\}\s+from/
+    );
+    expect(hospitalizationReports).toContain("import('@/features/rayen-import/census-status')");
+
+    const rowInputHandlers = read(`${rowDir}/usePatientRowInputHandlers.ts`);
+    expect(rowInputHandlers).not.toMatch(
+      /import\s+\{[^}]*harmonizeEpisodeDemographicsHistorySafely[^}]*\}\s+from/
+    );
+    expect(rowInputHandlers).toContain(
+      "import('@/features/census/controllers/patientDemographicsEpisodeSyncController')"
+    );
   });
 });

@@ -51,6 +51,12 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Handoff toolbar belongs to another route.',
   'src/features/census/components/CensusEmptyBedAdmissionModals':
     'Empty-bed admission dialogs open on demand when clicking an unoccupied bed.',
+  'src/features/census/components/CensusLaboratoryMenuEntry':
+    'Deferred census laboratory menu entry mounts after first paint for online Syslab actions.',
+  'src/features/census/components/clinical-explorer/ClinicalExplorerMenuEntry':
+    'Deferred clinical explorer toolbar entry mounts after first paint for online consultation mode.',
+  'src/features/census/components/exam-orders/CensusExamOrderLauncher':
+    'Deferred exam order launcher mounts after first paint for on-demand exam requests.',
   'src/features/census/components/device-selector/DeviceDateConfigModal':
     'Device date configuration dialog opens on request from the device menu.',
   'src/features/census/components/device-selector/DeviceMenu':
@@ -80,6 +86,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Fuga notification can mount on first paint; failures stay inside Altas del Día.',
   'src/features/census/controllers/invalidEpisodePreviousDayCleanup':
     'Previous-day cleanup runs after a «paciente no válido» mark; a failure is reported.',
+  'src/features/census/controllers/patientDemographicsEpisodeSyncController':
+    'Post-save demographics harmonization runs asynchronously after confirming the demographics dialog.',
   'src/features/census/email/controllers/censusEmailDeliveryRuntime':
     'Census email sending loads when a person presses send; a load failure shows in the send status.',
   'src/features/census/email/controllers/censusEmailRecipientMutationActionController':
@@ -95,6 +103,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Consultation mode opens on request and reads online sources; the census stays mounted behind it.',
   'src/features/census/components/clinical-explorer/clinicalExplorerDownloadBundle':
     'The explorer download loads its PDF/ZIP tools only when a person presses «Descargar»; a failure is shown in its dialog.',
+  'src/features/census/components/patient-row/ClinicalAccessRadialMenu':
+    'Patient clinical access radial menu opens on click and preloads on hover/focus.',
   'src/features/census/components/patient-row/ClinicalAlertsModal':
     'Eloísa chart alerts open on request.',
   'src/features/census/components/patient-row/ClinicalPanelAntecedents':
@@ -130,6 +140,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Original Syslab PDF opens only on request from the online clinical explorer.',
   'src/features/rayen-import/RayenImportButton':
     'Online Eloisa import has an isolated toolbar fallback.',
+  'src/features/rayen-import/census-status':
+    'Hospitalization report lookup/download requires a live Eloísa session and loads on click.',
   'src/features/rayen-manual-import': 'Manual import dialog opens on request.',
   'src/hooks/admin/SystemHealthReporterBridge':
     'Optional deferred diagnostics are caught by their loader.',

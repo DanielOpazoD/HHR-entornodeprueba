@@ -26,9 +26,7 @@ import '../styles/censusLayout.css';
 import type { RenderCensusMedicalHandoffAction } from '@/features/census/contracts/censusMedicalHandoffAction';
 import { listClinicalExplorerPatients } from '@/features/census/controllers/clinicalExplorerController';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
-import { CensusLaboratoryMenuEntry } from './CensusLaboratoryMenuEntry';
 import { buildCensusLaboratoryCohort } from '../controllers/censusLaboratoryController';
-import { ClinicalExplorerMenuEntry } from './clinical-explorer/ClinicalExplorerMenuEntry';
 import { ClinicalExplorerBar } from './clinical-explorer/ClinicalExplorerBar';
 import {
   LazyClinicalExplorerView,
@@ -42,7 +40,24 @@ import {
   CensusExamOrderDateContext,
   CensusExamRequestCandidatesContext,
 } from './exam-orders/examOrderContext';
-import { CensusExamOrderLauncher } from './exam-orders/CensusExamOrderLauncher';
+
+const LazyCensusLaboratoryMenuEntry = lazyWithRetry(() =>
+  import('./CensusLaboratoryMenuEntry').then(module => ({
+    default: module.CensusLaboratoryMenuEntry,
+  }))
+);
+
+const LazyClinicalExplorerMenuEntry = lazyWithRetry(() =>
+  import('./clinical-explorer/ClinicalExplorerMenuEntry').then(module => ({
+    default: module.ClinicalExplorerMenuEntry,
+  }))
+);
+
+const LazyCensusExamOrderLauncher = lazyWithRetry(() =>
+  import('./exam-orders/CensusExamOrderLauncher').then(module => ({
+    default: module.CensusExamOrderLauncher,
+  }))
+);
 
 // Shown while the explorer's online-only module loads. A plain element, not a Suspense fallback:
 // after a fallback React holds the arrived content back 300 ms.
@@ -170,10 +185,17 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
       <CensusActionsProvider>
         <CensusPrintHeader currentDateString={currentDateString} />
         {shouldComputeAuxiliaryData ? (
-          <ClinicalExplorerMenuEntry censusDate={currentDateString} patients={explorerPatients} />
+          <Suspense fallback={null}>
+            <LazyClinicalExplorerMenuEntry
+              censusDate={currentDateString}
+              patients={explorerPatients}
+            />
+          </Suspense>
         ) : null}
         {laboratoryCohort ? (
-          <CensusLaboratoryMenuEntry {...laboratoryCohort} censusDate={currentDateString} />
+          <Suspense fallback={null}>
+            <LazyCensusLaboratoryMenuEntry {...laboratoryCohort} censusDate={currentDateString} />
+          </Suspense>
         ) : null}
 
         {/* The census stays mounted behind the explorer so returning keeps its state and edits. */}
@@ -229,10 +251,12 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
             </CensusExamOrderDateContext.Provider>
           </CensusExamRequestCandidatesContext.Provider>
           {isAuxiliaryReady && examOrderDate && explorer === null && (
-            <CensusExamOrderLauncher
-              censusDate={examOrderDate}
-              candidates={examRequestCandidates}
-            />
+            <Suspense fallback={null}>
+              <LazyCensusExamOrderLauncher
+                censusDate={examOrderDate}
+                candidates={examRequestCandidates}
+              />
+            </Suspense>
           )}
         </ClinicalExplorerLaunchContext.Provider>
         {explorer ? (

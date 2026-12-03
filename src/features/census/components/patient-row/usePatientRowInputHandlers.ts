@@ -14,8 +14,20 @@ import {
   buildPatientRowSaveScopeKey,
   resolveNextDocumentType,
 } from '@/features/census/controllers/patientRowInputController';
-import { harmonizeEpisodeDemographicsHistorySafely } from '@/features/census/controllers/patientDemographicsEpisodeSyncController';
 import { usePatientRowCommandHandlers } from '@/features/census/components/patient-row/usePatientRowCommandHandlers';
+
+const runHarmonizeEpisodeDemographicsHistory = (params: {
+  currentDate: string;
+  sourcePatient: PatientData;
+  updatedFields: PatientRowPatientPatch;
+  isClinicalCribPatient?: boolean;
+}): void => {
+  void import('@/features/census/controllers/patientDemographicsEpisodeSyncController')
+    .then(({ harmonizeEpisodeDemographicsHistorySafely }) => {
+      harmonizeEpisodeDemographicsHistorySafely(params);
+    })
+    .catch(() => undefined);
+};
 
 const CLINICAL_INITIAL_BLOCK_COALESCE_MS = 400;
 const CLINICAL_INITIAL_BLOCK_FIELDS = new Set<PatientRowPatientField>(['pathology']);
@@ -233,7 +245,7 @@ export const usePatientRowMainInputHandlers = ({
   const handleDemographicsSave = useCallback(
     (updatedFields: PatientRowPatientPatch) => {
       const result = commandHandlers.handleDemographicsSave(updatedFields);
-      harmonizeEpisodeDemographicsHistorySafely({
+      runHarmonizeEpisodeDemographicsHistory({
         currentDate: currentDateString,
         sourcePatient: data,
         updatedFields,
@@ -274,7 +286,7 @@ export const usePatientRowCribInputHandlers = ({
         return result;
       }
 
-      harmonizeEpisodeDemographicsHistorySafely({
+      runHarmonizeEpisodeDemographicsHistory({
         currentDate: currentDateString,
         sourcePatient: data,
         updatedFields,

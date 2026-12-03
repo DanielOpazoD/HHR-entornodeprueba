@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { useNotification } from '@/context/UIContext';
-import {
-  requestRayenHospitalizationDocument,
-  requestRayenHospitalizationEpisodes,
-  type RayenHospitalizationDocumentType,
-  type RayenHospitalizationEpisode,
+import type {
+  RayenHospitalizationDocumentType,
+  RayenHospitalizationEpisode,
 } from '@/features/rayen-import/census-status';
+
+const loadRayenHospitalizationBridge = () => import('@/features/rayen-import/census-status');
 
 interface PatientReportContext {
   patientRun: string;
@@ -42,6 +42,7 @@ export const usePatientHospitalizationReports = (): PatientHospitalizationReport
     const generation = ++requestGenerationRef.current;
     setIsLoading(true);
     setLoadError(null);
+    const { requestRayenHospitalizationEpisodes } = await loadRayenHospitalizationBridge();
     const result = await requestRayenHospitalizationEpisodes(context);
     if (generation !== requestGenerationRef.current) return;
     setIsLoading(false);
@@ -66,6 +67,7 @@ export const usePatientHospitalizationReports = (): PatientHospitalizationReport
         const episodeAdmissionDate =
           episode.startDate ||
           (episode.encId === context.clinicalEpisodeId ? context.admissionDate : undefined);
+        const { requestRayenHospitalizationDocument } = await loadRayenHospitalizationBridge();
         const result = await requestRayenHospitalizationDocument({
           patientRun: context.patientRun,
           ...(context.patientDocumentType

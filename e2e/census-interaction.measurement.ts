@@ -211,6 +211,7 @@ test('synthetic census interactions produce a privacy-safe timing baseline', asy
       await page.keyboard.press('Escape');
       // The ficha sits in the ring of the row's access button; only the ficha's own open is measured.
       await page.getByTestId('clinical-access-R1').click();
+      await expect(page.getByTestId('clinical-access-ficha-R1')).toBeVisible();
       results.clinicalPanel.push(
         await measureOpen(
           page,

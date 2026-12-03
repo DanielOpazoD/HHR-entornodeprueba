@@ -78,15 +78,15 @@ const accessButton = (name = 'Paciente de prueba') =>
   screen.getByRole('button', { name: `Accesos de ${name}` });
 
 /** Opens the ring from the row's access button and returns one of its entries. */
-const access = (topic: string, name = 'Paciente de prueba') => {
+const access = async (topic: string, name = 'Paciente de prueba') => {
   if (!screen.queryByRole('menu')) fireEvent.click(accessButton(name));
-  return screen.getByRole('menuitem', { name: `${topic} de ${name}` });
+  return screen.findByRole('menuitem', { name: `${topic} de ${name}` });
 };
 
 describe('PatientClinicalAccess', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows one access button per patient and opens the ring with its four topics around the explorer', () => {
+  it('shows one access button per patient and opens the ring with its four topics around the explorer', async () => {
     renderAccess();
 
     expect(screen.getAllByRole('button')).toHaveLength(1);
@@ -94,8 +94,9 @@ describe('PatientClinicalAccess', () => {
     fireEvent.click(accessButton());
 
     expect(accessButton()).toHaveAttribute('aria-expanded', 'true');
+    const menu = await screen.findByRole('menu', { name: 'Accesos de Paciente de prueba' });
     expect(
-      within(screen.getByRole('menu', { name: 'Accesos de Paciente de prueba' }))
+      within(menu)
         .getAllByRole('menuitem')
         .map(item => item.getAttribute('aria-label'))
     ).toEqual([
@@ -106,7 +107,7 @@ describe('PatientClinicalAccess', () => {
       'Explorador clínico de Paciente de prueba',
     ]);
     // The centre takes the focus, so Enter goes straight to the explorer.
-    expect(access('Explorador clínico')).toHaveFocus();
+    expect(await access('Explorador clínico')).toHaveFocus();
   });
 
   it('opens the episode in Eloísa from the small mark on the access button, in a new tab', () => {
@@ -132,31 +133,31 @@ describe('PatientClinicalAccess', () => {
   it('opens ficha, laboratory and imaging and offers no request when reading', async () => {
     renderAccess();
 
-    fireEvent.click(access('Laboratorio'));
+    fireEvent.click(await access('Laboratorio'));
     expect(screen.queryByRole('menu')).toBeNull();
     expect(
       await screen.findByRole('dialog', { name: 'Visualizador de laboratorio' })
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Solicitar exámenes' })).toBeNull();
 
-    fireEvent.click(access('Imágenes'));
+    fireEvent.click(await access('Imágenes'));
     expect(await screen.findByRole('dialog', { name: 'Visualizador MMRAD' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Solicitar imagen' })).toBeNull();
 
-    fireEvent.click(access('Ficha clínica'));
+    fireEvent.click(await access('Ficha clínica'));
     expect(await screen.findByRole('dialog', { name: 'Ficha clínica' })).toHaveTextContent(
       'Panel de Paciente de prueba'
     );
   });
 
-  it('opens the clinical explorer on this patient from the centre, with focus back on the access button', () => {
+  it('opens the clinical explorer on this patient from the centre, with focus back on the access button', async () => {
     let focusedWhenOpened: Element | null = null;
     openClinicalExplorer.mockImplementation(() => {
       focusedWhenOpened = document.activeElement;
     });
     renderAccess();
 
-    fireEvent.click(access('Explorador clínico'));
+    fireEvent.click(await access('Explorador clínico'));
 
     expect(openClinicalExplorer).toHaveBeenCalledWith({ censusDate: '2026-09-03', bedId: 'R2' });
     // The explorer returns focus to whoever opened it: the access button, never the closed ring.
@@ -169,55 +170,55 @@ describe('PatientClinicalAccess', () => {
     const onRequestImaging = vi.fn();
     renderAccess({ onRequestExams, onRequestImaging });
 
-    fireEvent.click(access('Laboratorio'));
+    fireEvent.click(await access('Laboratorio'));
     fireEvent.click(await screen.findByRole('button', { name: 'Solicitar exámenes' }));
     expect(onRequestExams).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog', { name: 'Visualizador de laboratorio' })).toBeNull();
 
-    fireEvent.click(access('Imágenes'));
+    fireEvent.click(await access('Imágenes'));
     fireEvent.click(await screen.findByRole('button', { name: 'Solicitar imagen' }));
     expect(onRequestImaging).toHaveBeenCalledTimes(1);
   });
 
-  it('opens documents with their count in the ring', () => {
+  it('opens documents with their count in the ring', async () => {
     const onViewClinicalDocuments = vi.fn();
     renderAccess({ onViewClinicalDocuments, clinicalDocumentCount: 2 });
 
-    const documents = access('Documentos');
+    const documents = await access('Documentos');
     expect(documents).toHaveTextContent('2');
     fireEvent.click(documents);
     expect(onViewClinicalDocuments).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the ring whole and greys out what the patient cannot use', () => {
+  it('keeps the ring whole and greys out what the patient cannot use', async () => {
     renderAccess({ patient: passportPatient, censusDate: undefined });
 
     for (const topic of ['Ficha clínica', 'Laboratorio', 'Imágenes', 'Documentos']) {
-      expect(access(topic)).toHaveAttribute('aria-disabled', 'true');
+      expect(await access(topic)).toHaveAttribute('aria-disabled', 'true');
     }
-    const explorer = access('Explorador clínico');
+    const explorer = await access('Explorador clínico');
     expect(explorer).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(explorer);
-    fireEvent.click(access('Ficha clínica'));
+    fireEvent.click(await access('Ficha clínica'));
     expect(openClinicalExplorer).not.toHaveBeenCalled();
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('still requests directly when nothing can be read yet but the row can edit', () => {
+  it('still requests directly when nothing can be read yet but the row can edit', async () => {
     const onRequestExams = vi.fn();
     const onRequestImaging = vi.fn();
     renderAccess({ patient: passportPatient, onRequestExams, onRequestImaging });
 
-    fireEvent.click(access('Laboratorio'));
-    fireEvent.click(access('Imágenes'));
+    fireEvent.click(await access('Laboratorio'));
+    fireEvent.click(await access('Imágenes'));
 
     expect(onRequestExams).toHaveBeenCalledTimes(1);
     expect(onRequestImaging).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers the exam request for a lone K from Eloísa, which stays a passport', () => {
+  it('offers the exam request for a lone K from Eloísa, which stays a passport', async () => {
     const fromEloisa = rayenToPatientData(
       {
         encounterId: '141336',
@@ -240,7 +241,7 @@ describe('PatientClinicalAccess', () => {
       onRequestExams,
     });
 
-    fireEvent.click(access('Laboratorio'));
+    fireEvent.click(await access('Laboratorio'));
 
     expect(onRequestExams).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog', { name: 'Visualizador de laboratorio' })).toBeNull();
@@ -248,41 +249,42 @@ describe('PatientClinicalAccess', () => {
 
   it('moves by arrow towards each topic, opens with Enter and closes with Escape', async () => {
     renderAccess();
-    access('Explorador clínico');
+    await access('Explorador clínico');
     const menu = screen.getByRole('menu');
 
     fireEvent.keyDown(menu, { key: 'ArrowRight' });
-    expect(access('Laboratorio')).toHaveFocus();
+    expect(await access('Laboratorio')).toHaveFocus();
     // The same arrow again goes back to the centre.
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
-    expect(access('Explorador clínico')).toHaveFocus();
+    expect(await access('Explorador clínico')).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
-    expect(access('Documentos')).toHaveFocus();
+    expect(await access('Documentos')).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
-    expect(access('Ficha clínica')).toHaveFocus();
+    expect(await access('Ficha clínica')).toHaveFocus();
 
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(accessButton()).toHaveFocus();
 
-    access('Explorador clínico');
+    await access('Explorador clínico');
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
     fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
     expect(await screen.findByRole('dialog', { name: 'Ficha clínica' })).toBeVisible();
   });
 
-  it('closes on an outside click without opening anything', () => {
+  it('closes on an outside click without opening anything', async () => {
     renderAccess();
 
     fireEvent.click(accessButton());
-    fireEvent.click(screen.getByTestId('clinical-access-menu').previousElementSibling!);
+    const menu = await screen.findByTestId('clinical-access-menu');
+    fireEvent.click(menu.previousElementSibling!);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(accessButton()).toHaveFocus();
     expect(openClinicalExplorer).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('follows its access button while the page scrolls and closes once it leaves the screen', () => {
+  it('follows its access button while the page scrolls and closes once it leaves the screen', async () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     try {
       renderAccess();
@@ -293,7 +295,7 @@ describe('PatientClinicalAccess', () => {
           .mockReturnValue(DOMRect.fromRect({ x: 400, y: top, width: 30, height: 30 }));
       place(300);
       fireEvent.click(button);
-      const menu = screen.getByTestId('clinical-access-menu');
+      const menu = await screen.findByTestId('clinical-access-menu');
       expect(menu.style.top).toBe(`${315 - 92}px`);
 
       // A scroll still running when the ring opens moves it along instead of closing it.
@@ -312,7 +314,7 @@ describe('PatientClinicalAccess', () => {
     }
   });
 
-  it('still closes with Escape when nothing in the ring can be opened', () => {
+  it('still closes with Escape when nothing in the ring can be opened', async () => {
     renderAccess({
       patient: DataFactory.createMockPatient('R2', {
         patientName: 'RN de prueba',
@@ -323,8 +325,9 @@ describe('PatientClinicalAccess', () => {
     });
 
     fireEvent.click(accessButton('RN de prueba'));
-    expect(screen.getByRole('menu')).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    const menu = await screen.findByRole('menu');
+    expect(menu).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(accessButton('RN de prueba')).toHaveFocus();
   });
@@ -354,9 +357,9 @@ describe('PatientClinicalAccess', () => {
     );
 
     for (const topic of ['Laboratorio', 'Imágenes', 'Documentos', 'Explorador clínico']) {
-      expect(access(topic, 'RN de prueba')).toHaveAttribute('aria-disabled', 'true');
+      expect(await access(topic, 'RN de prueba')).toHaveAttribute('aria-disabled', 'true');
     }
-    fireEvent.click(access('Ficha clínica', 'RN de prueba'));
+    fireEvent.click(await access('Ficha clínica', 'RN de prueba'));
     expect(await screen.findByRole('dialog', { name: 'Ficha clínica' })).toHaveTextContent(
       'Panel de RN de prueba'
     );
