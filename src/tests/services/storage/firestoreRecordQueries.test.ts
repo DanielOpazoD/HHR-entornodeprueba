@@ -55,7 +55,7 @@ vi.mock('firebase/firestore', async importOriginal => {
   };
 });
 
-import { getDocsFromServer } from 'firebase/firestore';
+import { getDoc, getDocFromServer, getDocsFromServer, onSnapshot } from 'firebase/firestore';
 import {
   CensusMonthUnavailableError,
   getRecordFromFirestore,
@@ -249,5 +249,146 @@ describe('record query deterministic transport faults', () => {
   it('reports availability failure for the hospital path', async () => {
     state.replies.set('hospitals/hanga_roa', new Error('synthetic offline'));
     expect(await isFirestoreAvailable()).toBe(false);
+  });
+
+  describe('initial server listener coalescing', () => {
+    it('reuses the first server-confirmed snapshot instead of issuing a duplicate getDoc', async () => {
+      let emitSnapshot!: (snap: ReturnType<typeof snapshot>) => void;
+      vi.mocked(onSnapshot).mockImplementationOnce(((
+        _ref: unknown,
+        _opts: unknown,
+        next: unknown
+      ) => {
+        emitSnapshot = next as (snap: ReturnType<typeof snapshot>) => void;
+        return vi.fn();
+      }) as unknown as typeof onSnapshot);
+
+      const callback = vi.fn();
+      const unsubscribe = subscribeToRecord(date, callback);
+      const pendingRead = getRecordFromFirestoreDetailed(date);
+
+      // Cached miss arrives first; must not prematurely resolve or trigger getDoc.
+      emitSnapshot(snapshot({ fromCache: true, hasPendingWrites: false }, false));
+      expect(getDoc).not.toHaveBeenCalled();
+
+      // Server snapshot confirms the day; satisfies both listener and point read with 0 getDoc calls.
+      emitSnapshot(snapshot({ fromCache: false, hasPendingWrites: false }, true));
+
+      await expect(pendingRead).resolves.toMatchObject({
+        status: 'resolved',
+        serverConfirmed: true,
+        hasPendingWrites: false,
+        record: { date, beds: {} },
+      });
+      expect(getDoc).not.toHaveBeenCalled();
+
+      // After the initial server snapshot settles, subsequent point reads call getDoc directly.
+      state.replies.set(
+        `records/${date}`,
+        snapshot({ fromCache: false, hasPendingWrites: false }, true)
+      );
+      await expect(getRecordFromFirestoreDetailed(date)).resolves.toMatchObject({
+        status: 'resolved',
+        serverConfirmed: true,
+      });
+      expect(getDoc).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('reuses a server-confirmed absence from the active listener without calling getDoc', async () => {
+      let emitSnapshot!: (snap: ReturnType<typeof snapshot>) => void;
+      vi.mocked(onSnapshot).mockImplementationOnce(((
+        _ref: unknown,
+        _opts: unknown,
+        next: unknown
+      ) => {
+        emitSnapshot = next as (snap: ReturnType<typeof snapshot>) => void;
+        return vi.fn();
+      }) as unknown as typeof onSnapshot);
+
+      const unsubscribe = subscribeToRecord(date, vi.fn());
+      const pendingRead = getRecordFromFirestoreDetailed(date);
+
+      emitSnapshot(snapshot({ fromCache: false, hasPendingWrites: false }, false));
+
+      await expect(pendingRead).resolves.toMatchObject({
+        status: 'missing',
+        serverConfirmed: true,
+        record: null,
+      });
+      expect(getDoc).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it('bypasses listener coalescing for explicit server-authoritative reads', async () => {
+      vi.mocked(onSnapshot).mockImplementationOnce((() => vi.fn()) as typeof onSnapshot);
+      state.replies.set(
+        `records/${date}`,
+        snapshot({ fromCache: false, hasPendingWrites: false }, true)
+      );
+
+      const unsubscribe = subscribeToRecord(date, vi.fn());
+      await expect(
+        getRecordFromFirestoreDetailed(date, { source: 'server' })
+      ).resolves.toMatchObject({
+        status: 'resolved',
+        serverConfirmed: true,
+      });
+      expect(getDocFromServer).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('falls back immediately to getDoc when the active listener errors or unsubscribes', async () => {
+      let emitError!: (error: unknown) => void;
+      vi.mocked(onSnapshot).mockImplementationOnce(((
+        _ref: unknown,
+        _opts: unknown,
+        _next: unknown,
+        onErr: unknown
+      ) => {
+        emitError = onErr as (error: unknown) => void;
+        return vi.fn();
+      }) as unknown as typeof onSnapshot);
+      state.replies.set(
+        `records/${date}`,
+        snapshot({ fromCache: false, hasPendingWrites: false }, true)
+      );
+
+      const unsubscribe = subscribeToRecord(date, vi.fn(), vi.fn());
+      const pendingRead = getRecordFromFirestoreDetailed(date);
+      emitError(new Error('synthetic listener drop'));
+
+      await expect(pendingRead).resolves.toMatchObject({
+        status: 'resolved',
+        serverConfirmed: true,
+      });
+      expect(getDoc).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('falls back to getDoc once the coalescing grace window expires', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(onSnapshot).mockImplementationOnce((() => vi.fn()) as typeof onSnapshot);
+        state.replies.set(
+          `records/${date}`,
+          snapshot({ fromCache: false, hasPendingWrites: false }, true)
+        );
+
+        const unsubscribe = subscribeToRecord(date, vi.fn());
+        const pendingRead = getRecordFromFirestoreDetailed(date);
+
+        await vi.advanceTimersByTimeAsync(1_200);
+
+        await expect(pendingRead).resolves.toMatchObject({
+          status: 'resolved',
+          serverConfirmed: true,
+        });
+        expect(getDoc).toHaveBeenCalledTimes(1);
+        unsubscribe();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
