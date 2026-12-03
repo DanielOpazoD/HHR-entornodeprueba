@@ -6,22 +6,31 @@
  * on the button's lower-right edge opens the episode in Eloísa, as nurses do.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useRef, useState } from 'react';
 
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { buildClinicalPanelKey } from '@/features/census/controllers/clinicalPanelNavigationController';
 import { resolvePatientClinicalTopics } from '@/features/census/controllers/patientClinicalTopicsController';
 import type { PatientClinicalAccessProps } from './patientRowInputViewContracts';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
-import {
-  ClinicalAccessRadialMenu,
-  type ClinicalAccessRadialItem,
-} from './ClinicalAccessRadialMenu';
+import type { ClinicalAccessRadialItem } from './ClinicalAccessRadialMenu';
 import {
   PatientClinicalTopicSurfaces,
   usePatientClinicalTopicSurface,
 } from './PatientClinicalTopicSurfaces';
 import { CLINICAL_ACCESS_ICON_SRC } from './patientClinicalAccessIcons';
 import { openClinicalPanel } from './useActiveClinicalPanel';
+
+const loadClinicalAccessRadialMenu = () =>
+  import('./ClinicalAccessRadialMenu').then(module => ({
+    default: module.ClinicalAccessRadialMenu,
+  }));
+
+const LazyClinicalAccessRadialMenu = lazyWithRetry(loadClinicalAccessRadialMenu);
+
+const preloadClinicalAccessRadialMenu = (): void => {
+  void loadClinicalAccessRadialMenu().catch(() => undefined);
+};
 
 /** The page nurses open for a patient in Eloísa: the episode in Ficha Médico's nurse list. */
 const buildEloisaNurseEncounterUrl = (episode: string): string =>
@@ -99,6 +108,8 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
           aria-expanded={anchor !== null}
           aria-label={`Accesos de ${patientName}`}
           title="Ficha clínica, laboratorio, imágenes, documentos y explorador clínico"
+          onPointerEnter={preloadClinicalAccessRadialMenu}
+          onFocus={preloadClinicalAccessRadialMenu}
           onClick={event => {
             event.stopPropagation();
             const button = event.currentTarget;
@@ -135,14 +146,16 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
         )}
       </span>
       {anchor && (
-        <ClinicalAccessRadialMenu
-          anchor={anchor}
-          patientName={patientName}
-          triggerKey={triggerKey}
-          items={items}
-          onExplore={explore}
-          onClose={close}
-        />
+        <Suspense fallback={null}>
+          <LazyClinicalAccessRadialMenu
+            anchor={anchor}
+            patientName={patientName}
+            triggerKey={triggerKey}
+            items={items}
+            onExplore={explore}
+            onClose={close}
+          />
+        </Suspense>
       )}
       <PatientClinicalTopicSurfaces
         patient={patient}
