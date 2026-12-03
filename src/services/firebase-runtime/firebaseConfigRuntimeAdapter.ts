@@ -86,7 +86,8 @@ export const createFirebaseConfigRuntimeAdapter = (
       }
       return app;
     },
-    getOptionalApp: () => (firebaseConfig as { app?: FirebaseApp }).app ?? null,
+    getOptionalApp: () =>
+      'app' in firebaseConfig ? ((firebaseConfig as { app?: FirebaseApp }).app ?? null) : null,
     getAuth: () => {
       const auth = (firebaseConfig as { auth?: Auth }).auth;
       if (!auth) {
@@ -94,7 +95,8 @@ export const createFirebaseConfigRuntimeAdapter = (
       }
       return auth;
     },
-    getOptionalAuth: () => (firebaseConfig as { auth?: Auth }).auth ?? null,
+    getOptionalAuth: () =>
+      'auth' in firebaseConfig ? ((firebaseConfig as { auth?: Auth }).auth ?? null) : null,
     getDb: () => {
       const db = (firebaseConfig as { db?: Firestore }).db;
       if (!db) {
@@ -102,7 +104,8 @@ export const createFirebaseConfigRuntimeAdapter = (
       }
       return db;
     },
-    getOptionalDb: () => (firebaseConfig as { db?: Firestore }).db ?? null,
+    getOptionalDb: () =>
+      'db' in firebaseConfig ? ((firebaseConfig as { db?: Firestore }).db ?? null) : null,
     getFunctions: () => firebaseConfig.getFunctionsInstance(),
     getRegionalFunctions: region => firebaseConfig.getRegionalFunctionsInstance(region),
     getStorage: () => firebaseConfig.getStorageInstance(),

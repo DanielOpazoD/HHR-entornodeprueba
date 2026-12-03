@@ -17,7 +17,13 @@ export const createFunctionsRuntime = (
   ready: adapter.ready,
   getFunctions: () => adapter.getFunctions(),
   getRegionalFunctions: region => adapter.getRegionalFunctions(region),
-  getProjectId: () => adapter.getOptionalApp()?.options?.projectId,
+  getProjectId: () => {
+    try {
+      return adapter.getOptionalApp()?.options?.projectId;
+    } catch {
+      return undefined;
+    }
+  },
 });
 
 export const defaultFunctionsRuntime: FunctionsRuntime = createFunctionsRuntime();
