@@ -214,10 +214,65 @@ describe('firebase-auth netlify helper', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
     expect(vi.mocked(global.fetch).mock.calls[1]?.[0]).toBe(
-      'https://us-central1-hhr-pruebas.cloudfunctions.net/checkUserRole'
+      'https://southamerica-west1-hhr-pruebas.cloudfunctions.net/checkUserRoleSantiago'
     );
     expect(vi.mocked(global.fetch).mock.calls[1]?.[1]).toEqual(
       expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
+
+  it('falls back to us-central1 checkUserRole when Santiago fails transiently and respects FIREBASE_FUNCTIONS_REGION override', async () => {
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          'test-kid': publicKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+        }),
+        headers: new Headers({ 'cache-control': 'public, max-age=3600' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({ error: { message: 'santiago unavailable' } }),
+        headers: new Headers(),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { role: 'doctor_urgency' } }),
+        headers: new Headers(),
+      } as Response);
+
+    const fallbackResult = await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${createToken()}`,
+      new Set(['doctor_urgency'])
+    );
+    expect(fallbackResult.role).toBe('doctor_urgency');
+    expect(vi.mocked(global.fetch).mock.calls[1]?.[0]).toBe(
+      'https://southamerica-west1-hhr-pruebas.cloudfunctions.net/checkUserRoleSantiago'
+    );
+    expect(vi.mocked(global.fetch).mock.calls[2]?.[0]).toBe(
+      'https://us-central1-hhr-pruebas.cloudfunctions.net/checkUserRole'
+    );
+
+    process.env.FIREBASE_FUNCTIONS_REGION = 'us-central1';
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { role: 'admin' } }),
+      headers: new Headers(),
+    } as Response);
+    const explicitUsResult = await authorizeRoleRequest(
+      { kind: 'firestore' } as never,
+      `Bearer ${createToken({ iat: Math.floor(Date.now() / 1000) - 1 })}`,
+      new Set(['admin']),
+      { bypassRoleCache: true }
+    );
+    expect(explicitUsResult.role).toBe('admin');
+    expect(vi.mocked(global.fetch).mock.calls[3]?.[0]).toBe(
+      'https://us-central1-hhr-pruebas.cloudfunctions.net/checkUserRole'
     );
   });
 
@@ -309,6 +364,14 @@ describe('firebase-auth netlify helper', () => {
         headers: new Headers({
           'cache-control': 'public, max-age=3600, must-revalidate, no-transform',
         }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          error: { message: 'santiago backend down' },
+        }),
+        headers: new Headers(),
       } as Response)
       .mockResolvedValueOnce({
         ok: false,

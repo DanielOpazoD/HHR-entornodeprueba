@@ -36,9 +36,26 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
     expect(response.headers['CDN-Cache-Control']).toContain('stale-while-revalidate=3600');
   });
 
-  it('pins firebase-config and runtime-contract to São Paulo (gru) in netlify.toml', () => {
+  it('pins user-facing bootstrap and clinical HTTP functions to São Paulo (gru) in netlify.toml', () => {
     const toml = readFileSync('netlify.toml', 'utf8');
-    expect(toml).toMatch(/\[functions\."firebase-config"\]\s+region = "gru"/);
-    expect(toml).toMatch(/\[functions\."runtime-contract"\]\s+region = "gru"/);
+    for (const fn of [
+      'firebase-config',
+      'runtime-contract',
+      'mmrad-dicom',
+      'mmrad-search',
+      'exalab-proxy',
+      'syslab-proxy',
+      'prescription-image-proxy',
+      'send-census-email',
+      'send-fuga-notification',
+      'cie10-ai-search',
+      'clinical-document-ai-import',
+      'clinical-attachment-name-suggestion',
+      'admin-ai-provider-status',
+      'admin-ai-provider-test',
+      'operational-telemetry',
+    ]) {
+      expect(toml).toMatch(new RegExp(`\\[functions\\."${fn}"\\]\\s+region = "gru"`));
+    }
   });
 });
