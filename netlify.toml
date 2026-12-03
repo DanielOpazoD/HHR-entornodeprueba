@@ -38,6 +38,41 @@
 [functions."runtime-contract"]
   region = "gru"
 
+# Clinical & operational HTTP functions: pin to São Paulo (gru) so Chilean hospital hosts
+# (Exalab, Syslab), Rapa Nui browsers, and Santiago role checks stay in South America.
+[functions."exalab-proxy"]
+  region = "gru"
+
+[functions."syslab-proxy"]
+  region = "gru"
+
+[functions."prescription-image-proxy"]
+  region = "gru"
+
+[functions."send-census-email"]
+  region = "gru"
+
+[functions."send-fuga-notification"]
+  region = "gru"
+
+[functions."cie10-ai-search"]
+  region = "gru"
+
+[functions."clinical-document-ai-import"]
+  region = "gru"
+
+[functions."clinical-attachment-name-suggestion"]
+  region = "gru"
+
+[functions."admin-ai-provider-status"]
+  region = "gru"
+
+[functions."admin-ai-provider-test"]
+  region = "gru"
+
+[functions."operational-telemetry"]
+  region = "gru"
+
 # Public decorative data only, served same-origin without expanding connect-src.
 # Keep these exact routes above the SPA fallback. The renderer validates hashes and sizes.
 [[redirects]]
