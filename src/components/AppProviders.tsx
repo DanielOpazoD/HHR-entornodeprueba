@@ -14,6 +14,8 @@ import type { DailyRecordContextType } from '@/context/dailyRecordContextContrac
 interface AppProvidersProps {
   children: ReactNode;
   dailyRecordHook: DailyRecordContextType;
+  /** Allows secondary providers (staff catalogs, remote table config) to yield to first census paint. */
+  secondaryStartupReady?: boolean;
 }
 
 /**
@@ -27,12 +29,18 @@ interface AppProvidersProps {
  * </AppProviders>
  * ```
  */
-export const AppProviders: React.FC<AppProvidersProps> = ({ children, dailyRecordHook }) => {
+export const AppProviders: React.FC<AppProvidersProps> = ({
+  children,
+  dailyRecordHook,
+  secondaryStartupReady = true,
+}) => {
   return (
     <DailyRecordProvider value={dailyRecordHook}>
-      <DeferredStaffProvider>
+      <DeferredStaffProvider ready={secondaryStartupReady}>
         <SecurityProvider>
-          <DeferredTableConfigProvider>{children}</DeferredTableConfigProvider>
+          <DeferredTableConfigProvider ready={secondaryStartupReady}>
+            {children}
+          </DeferredTableConfigProvider>
         </SecurityProvider>
       </DeferredStaffProvider>
     </DailyRecordProvider>

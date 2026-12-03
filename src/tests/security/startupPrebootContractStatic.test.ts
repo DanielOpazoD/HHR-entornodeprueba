@@ -81,7 +81,7 @@ describe('Startup preboot contract', () => {
     expect(existsSync(path.join(LOGIN_IMAGE_DIR, 'hhr-login-night.webp'))).toBe(true);
   });
 
-  it('warms DNS and TLS to core clinical backend origins via preconnect hints', () => {
+  it('warms DNS and TLS to core clinical backend and App Check origins via preconnect hints', () => {
     const html = readIndexHtml();
 
     expect(html).toMatch(/rel="preconnect"[^>]*href="https:\/\/firestore\.googleapis\.com"/);
@@ -89,5 +89,8 @@ describe('Startup preboot contract', () => {
     expect(html).toMatch(
       /rel="preconnect"[^>]*href="https:\/\/southamerica-west1-hhr-pruebas\.cloudfunctions\.net"/
     );
+    expect(html).toMatch(/rel="preconnect"[^>]*href="https:\/\/firebaseappcheck\.googleapis\.com"/);
+    expect(html).toMatch(/rel="preconnect"[^>]*href="https:\/\/www\.google\.com"/);
+    expect(html).toMatch(/rel="preconnect"[^>]*href="https:\/\/www\.gstatic\.com"/);
   });
 });

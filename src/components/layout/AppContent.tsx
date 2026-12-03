@@ -23,6 +23,9 @@ import {
   useReminderCenter,
   type ReminderCenterContextValue,
 } from '@/context/reminderCenterContextContract';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+
+const REMINDER_CENTER_IDLE_TIMEOUT_MS = 600;
 
 const AppContentOverlays = lazyWithRetry(() =>
   import('@/components/layout/app-content/AppContentOverlays').then(module => ({
@@ -38,6 +41,8 @@ interface AppContentProps {
   radiologyViewer?: DateStripRadiologyViewer;
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  /** Allows secondary shell runtimes (reminders, overlays) to yield to initial census paint. */
+  secondaryStartupReady?: boolean;
 }
 
 // Publish the deferred runtime through a provider that is present from the first
@@ -52,31 +57,71 @@ const ReminderCenterValueBridge = ({
   return null;
 };
 
-const DeferredReminderCenterProvider: ReminderCenterProviderComponent = ({ children }) => {
+const DeferredReminderCenterProvider: React.FC<{
+  children: React.ReactNode;
+  ready?: boolean;
+}> = ({ children, ready = true }) => {
   const [Provider, setProvider] = React.useState<ReminderCenterProviderComponent | null>(null);
-
-  const [value, setValue] = React.useState(unavailableReminderCenterValue);
+  const [loadedValue, setLoadedValue] = React.useState<ReminderCenterContextValue | null>(null);
+  const [loadFailed, setLoadFailed] = React.useState(false);
+  const [eagerRequested, setEagerRequested] = React.useState(false);
+  const pendingOpenRef = React.useRef(false);
 
   React.useEffect(() => {
+    if (Provider || (!ready && !eagerRequested)) return undefined;
     let mounted = true;
-    void loadReminderCenterProvider()
-      .then(provider => {
-        if (mounted) setProvider(() => provider);
-      })
-      .catch(() => {
-        // Optional reminders must not interrupt the authenticated clinical shell.
-        if (mounted) setValue({ ...unavailableReminderCenterValue, loading: false });
-      });
+    const startLoad = () => {
+      void loadReminderCenterProvider()
+        .then(provider => {
+          if (mounted) {
+            setLoadFailed(false);
+            setProvider(() => provider);
+          }
+        })
+        .catch(() => {
+          // Optional reminders must not interrupt the authenticated clinical shell.
+          if (mounted) setLoadFailed(true);
+        });
+    };
+    if (eagerRequested) {
+      startLoad();
+      return () => {
+        mounted = false;
+      };
+    }
+    const cancelIdle = scheduleWhenIdle(startLoad, REMINDER_CENTER_IDLE_TIMEOUT_MS);
     return () => {
       mounted = false;
+      cancelIdle();
     };
+  }, [Provider, eagerRequested, ready]);
+
+  React.useEffect(() => {
+    if (loadedValue && pendingOpenRef.current) {
+      pendingOpenRef.current = false;
+      loadedValue.openCenter();
+    }
+  }, [loadedValue]);
+
+  const deferredOpenCenter = React.useCallback(() => {
+    pendingOpenRef.current = true;
+    setEagerRequested(true);
   }, []);
 
+  const fallbackValue = React.useMemo<ReminderCenterContextValue>(
+    () => ({
+      ...unavailableReminderCenterValue,
+      loading: !loadFailed,
+      openCenter: deferredOpenCenter,
+    }),
+    [deferredOpenCenter, loadFailed]
+  );
+
   return (
-    <ReminderCenterContext.Provider value={value}>
+    <ReminderCenterContext.Provider value={loadedValue ?? fallbackValue}>
       {Provider ? (
         <Provider>
-          <ReminderCenterValueBridge onChange={setValue} />
+          <ReminderCenterValueBridge onChange={setLoadedValue} />
         </Provider>
       ) : null}
       {children}
@@ -91,6 +136,7 @@ export const AppContent: React.FC<AppContentProps> = ({
   renderFeatureQuickActions,
   radiologyViewer,
   renderCensusTrailingActions,
+  secondaryStartupReady = true,
 }) => {
   const runtime = useAppContentRuntime({ ui });
   const { auth, dateNav } = runtime;
@@ -121,7 +167,7 @@ export const AppContent: React.FC<AppContentProps> = ({
   });
 
   return (
-    <DeferredReminderCenterProvider>
+    <DeferredReminderCenterProvider ready={secondaryStartupReady}>
       <div
         data-module={resolveModuleTheme(ui.currentModule)}
         className="min-h-screen bg-slate-100 font-sans flex flex-col print:bg-white print:p-0"
@@ -135,14 +181,16 @@ export const AppContent: React.FC<AppContentProps> = ({
           radiologyViewer={radiologyViewer}
           renderCensusTrailingActions={renderCensusTrailingActions}
         />
-        <React.Suspense fallback={null}>
-          <AppContentOverlays
-            ui={ui}
-            runtime={runtime}
-            onOpenCensusDate={openCensusDate}
-            overlayViews={overlayViews}
-          />
-        </React.Suspense>
+        {secondaryStartupReady ? (
+          <React.Suspense fallback={null}>
+            <AppContentOverlays
+              ui={ui}
+              runtime={runtime}
+              onOpenCensusDate={openCensusDate}
+              overlayViews={overlayViews}
+            />
+          </React.Suspense>
+        ) : null}
       </div>
     </DeferredReminderCenterProvider>
   );

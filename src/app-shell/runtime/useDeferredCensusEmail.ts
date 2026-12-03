@@ -3,9 +3,13 @@ import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { CensusEmailRuntimeBridgeProps } from '@/app-shell/runtime/CensusEmailRuntimeBridge';
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
+import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 
 export type DeferredCensusEmailParams = CensusEmailRuntimeBridgeProps['params'];
 export type CensusEmailRuntimeBridgeComponent = React.ComponentType<CensusEmailRuntimeBridgeProps>;
+
+const CENSUS_EMAIL_IDLE_TIMEOUT_MS = 800;
 
 export const loadCensusEmailRuntimeBridge =
   async (): Promise<CensusEmailRuntimeBridgeComponent> => {
@@ -78,11 +82,16 @@ export const useDeferredCensusEmail = (
     return nextPromise;
   }, []);
 
+  const isRecordReadyForEmailBridge = useCensusStartupReady(Boolean(record));
+
   React.useEffect(() => {
-    if (enabled) {
-      void ensureBridgeLoaded();
+    if (!enabled || !isRecordReadyForEmailBridge) {
+      return undefined;
     }
-  }, [enabled, ensureBridgeLoaded]);
+    return scheduleWhenIdle(() => {
+      void ensureBridgeLoaded();
+    }, CENSUS_EMAIL_IDLE_TIMEOUT_MS);
+  }, [enabled, ensureBridgeLoaded, isRecordReadyForEmailBridge]);
 
   React.useEffect(() => {
     if (!loadedValue) return;

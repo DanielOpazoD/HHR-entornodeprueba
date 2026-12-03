@@ -50,7 +50,7 @@
     <link rel="shortcut icon" href="/images/logos/logo_HHR.svg" />
     <link rel="apple-touch-icon" href="/images/icon-192.png" />
 
-    <!-- Warm DNS+TLS to core clinical backend origins on high-RTT links (Rapa Nui). -->
+    <!-- Warm DNS+TLS to core clinical backend and App Check origins on high-RTT links (Rapa Nui). -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
     <link
@@ -58,9 +58,15 @@
       href="https://southamerica-west1-hhr-pruebas.cloudfunctions.net"
       crossorigin
     />
+    <link rel="preconnect" href="https://firebaseappcheck.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://www.google.com" crossorigin />
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
     <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
     <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
     <link rel="dns-prefetch" href="https://southamerica-west1-hhr-pruebas.cloudfunctions.net" />
+    <link rel="dns-prefetch" href="https://firebaseappcheck.googleapis.com" />
+    <link rel="dns-prefetch" href="https://www.google.com" />
+    <link rel="dns-prefetch" href="https://www.gstatic.com" />
 
     <link rel="stylesheet" href="/src/index.css" />
 
