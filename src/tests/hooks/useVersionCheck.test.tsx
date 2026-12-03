@@ -67,6 +67,31 @@ describe('useVersionCheck', () => {
     expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
   });
 
+  it('passes a startup deduplication window on mount check only, not on focus or interval checks', async () => {
+    renderHook(() => useVersionCheck());
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(mockReconcileBootstrapRuntime).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        canReloadForNewVersion: expect.any(Function),
+        minRevalidateIntervalMs: 30_000,
+      })
+    );
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    const secondCallOptions = mockReconcileBootstrapRuntime.mock.calls[1]?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(secondCallOptions).toBeDefined();
+    expect(secondCallOptions.minRevalidateIntervalMs).toBeUndefined();
+  });
+
   it('keeps one live subscription after StrictMode setup-cleanup-setup and cleans up on unmount', async () => {
     const view = renderHook(() => useVersionCheck(), { wrapper: StrictMode });
     await act(async () => {

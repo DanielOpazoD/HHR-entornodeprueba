@@ -365,4 +365,35 @@ describe('prepareClientBootstrap', () => {
     expect(mockReload).toHaveBeenCalledTimes(1);
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it('skips duplicate version.json fetch within minRevalidateIntervalMs after a confirmed match', async () => {
+    mockGetLocalStorageItem.mockReturnValue('deploy-002');
+
+    await prepareClientBootstrap({ deferVersionCheck: true });
+    await vi.waitFor(() => {
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    const deduped = await prepareClientBootstrap({ minRevalidateIntervalMs: 30_000 });
+    expect(deduped).toEqual({ status: 'continue', reason: null });
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    // Explicit focus/interval checks without minRevalidateIntervalMs still fetch fresh.
+    await prepareClientBootstrap();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not suppress follow-up version checks after an offline failure or deferred mismatch', async () => {
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+    const deferred = await prepareClientBootstrap({ canReloadForNewVersion: () => false });
+    expect(deferred).toEqual({ status: 'continue', reason: null });
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const followUp = await prepareClientBootstrap({
+      canReloadForNewVersion: () => true,
+      minRevalidateIntervalMs: 30_000,
+    });
+    expect(followUp).toEqual({ status: 'reload', reason: 'version-change' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });
