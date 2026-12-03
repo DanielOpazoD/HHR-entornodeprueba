@@ -170,6 +170,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Staff recovery loads only when the button is pressed and shows its own retry message.',
   'src/services/storage/firestore/firestoreRecordQueries':
     'Online specialty rule reads have their own error state.',
+  'src/services/storage/indexeddb/indexedDbLocalHygieneService':
+    'Best-effort post-startup IndexedDB and legacy cache hygiene runs in idle time with its own error handler.',
   'src/services/storage/tableConfigTransfer':
     'Table config JSON import/export loads only on explicit admin action.',
 };

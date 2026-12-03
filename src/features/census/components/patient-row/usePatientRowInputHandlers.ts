@@ -137,6 +137,25 @@ const usePatientRowUpdateAdapter = ({
 
   useEffect(() => flushPendingClinicalFields, [flushPendingClinicalFields]);
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return undefined;
+    }
+    const handlePageHide = () => {
+      flushPendingClinicalFields();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingClinicalFields();
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [flushPendingClinicalFields]);
+  useEffect(() => {
     currentScopeRef.current = scopeKey;
     return () => {
       if (currentScopeRef.current === scopeKey) currentScopeRef.current = null;

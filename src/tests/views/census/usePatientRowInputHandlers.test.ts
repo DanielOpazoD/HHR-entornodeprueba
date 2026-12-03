@@ -185,6 +185,61 @@ describe('usePatientRowInputHandlers', () => {
     });
   });
 
+  it('flushes pending inline pathology draft on pagehide and tab hidden visibilitychange', () => {
+    vi.useFakeTimers();
+    const updatePatient = vi.fn();
+    const updatePatientMultiple = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePatientRowMainInputHandlers({
+        bedId: 'R1',
+        currentDateString: '2026-01-03',
+        data: DataFactory.createMockPatient('R1'),
+        documentType: 'RUT',
+        updatePatient,
+        updatePatientMultiple,
+      })
+    );
+
+    act(() => {
+      result.current.handleTextChange('pathology')({
+        target: { value: 'Neumonia adquirida' },
+      } as ChangeEvent<HTMLInputElement>);
+    });
+    expect(updatePatientMultiple).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(updatePatientMultiple).toHaveBeenCalledTimes(1);
+    expect(updatePatientMultiple).toHaveBeenLastCalledWith('R1', {
+      pathology: 'Neumonia adquirida',
+    });
+
+    act(() => {
+      result.current.handleTextChange('pathology')({
+        target: { value: 'Neumonia grave' },
+      } as ChangeEvent<HTMLInputElement>);
+    });
+    expect(updatePatientMultiple).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(updatePatientMultiple).toHaveBeenCalledTimes(2);
+    expect(updatePatientMultiple).toHaveBeenLastCalledWith('R1', {
+      pathology: 'Neumonia grave',
+    });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+  });
+
   it('maps clinical crib handlers to clinical crib actions', async () => {
     const updateClinicalCrib = vi.fn();
     const updateClinicalCribMultiple = vi.fn();
