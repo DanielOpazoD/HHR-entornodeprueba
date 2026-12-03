@@ -43,6 +43,7 @@ import { queryClient } from '@/config/queryClient';
 import { useAppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 import { preloadDailyRecordReadPath } from '@/application/ports/dailyRecordPort';
 
 const preparePostLogin = () =>
@@ -106,6 +107,26 @@ function App({ openingDay }: { openingDay: string }) {
     pathname === '/documentos/pendientes' || pathname.startsWith('/documentos/pendientes/');
   const isDocumentScannerLocalQueueRoute =
     import.meta.env.DEV && pathname.startsWith('/documentos/pendientes-local');
+  const isPublicStandaloneRoute =
+    isWoundCareMobileUploadRoute ||
+    isPrescriptionsUploadRoute ||
+    isDocumentScannerDemoRoute ||
+    isDocumentScannerLocalQueueRoute;
+  const isAuthenticatedStandaloneRoute =
+    bootstrapState.status === 'authenticated' &&
+    (isPrescriptionsVisorRoute || isPrescriptionsAdminRoute || isDocumentScannerQueueRoute);
+
+  useDeferredAppCheckActivation({
+    enabled: isPublicStandaloneRoute || isAuthenticatedStandaloneRoute,
+    ready: true,
+    immediate: true,
+  });
+  useDeferredAppCheckActivation({
+    enabled: !isPublicStandaloneRoute && bootstrapState.status === 'unauthenticated',
+    ready: true,
+    idleTimeoutMs: 2_500,
+  });
+
   const loadingScreenMode =
     bootstrapState.status === 'loading'
       ? resolveRuntimeLoadingScreenMode({

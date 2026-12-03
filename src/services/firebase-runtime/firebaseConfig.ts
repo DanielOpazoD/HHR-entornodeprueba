@@ -1,4 +1,5 @@
 import type { FirebaseApp } from 'firebase/app';
+import type { AppCheck } from 'firebase/app-check';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import type { FirebaseStorage } from 'firebase/storage';
@@ -7,7 +8,10 @@ import {
   loadFirebaseConfig,
   type FirebaseRuntimeConfig,
 } from '@/services/firebase-runtime/firebaseConfigLoader';
-import { ensureFirebaseAppCheckReady } from '@/services/firebase-runtime/appCheckRuntime';
+import {
+  ensureFirebaseAppCheckReady,
+  shouldActivateAppCheckEagerly,
+} from '@/services/firebase-runtime/appCheckRuntime';
 import {
   validateFirebaseRuntimeConfig,
   warnOnFirebaseAuthConfig,
@@ -168,13 +172,35 @@ export const ensureFirestoreReady = (): Promise<{
   return firestoreBootstrapPromise;
 };
 
-// Activate App Check (when configured) and warm Firestore on same-tab reload once core is ready.
-void firebaseCoreBootstrapPromise
-  .then(coreServices => {
-    void ensureFirebaseAppCheckReady(coreServices.app, {
+/**
+ * Activates Firebase App Check lazily once critical startup reads (opening census
+ * remote confirmation) have completed, avoiding a ~500 ms reCAPTCHA Enterprise
+ * token gate on Firestore's initial Listen/channel during observation mode.
+ *
+ * Idempotent per FirebaseApp instance and strictly fail-open.
+ */
+export const activateFirebaseAppCheckIfConfigured = async (): Promise<AppCheck | null> => {
+  try {
+    const coreServices = await firebaseCoreBootstrapPromise;
+    return ensureFirebaseAppCheckReady(coreServices.app, {
       siteKey: coreServices.config.appCheckSiteKey,
       provider: coreServices.config.appCheckProvider,
     });
+  } catch {
+    return null;
+  }
+};
+
+// Warm Firestore on same-tab reload once core is ready. App Check stays deferred until
+// post-census confirmation unless eager activation is explicitly opted into via env.
+void firebaseCoreBootstrapPromise
+  .then(coreServices => {
+    if (shouldActivateAppCheckEagerly()) {
+      void ensureFirebaseAppCheckReady(coreServices.app, {
+        siteKey: coreServices.config.appCheckSiteKey,
+        provider: coreServices.config.appCheckProvider,
+      });
+    }
     if (coreServices.auth.currentUser) {
       void ensureFirestoreReady();
     }

@@ -17,6 +17,9 @@ const appCheckByApp = new WeakMap<FirebaseApp, Promise<AppCheck | null>>();
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+export const shouldActivateAppCheckEagerly = (): boolean =>
+  import.meta.env.VITE_FIREBASE_APP_CHECK_EAGER === 'true';
+
 export const isAppCheckSkippedByEnvironment = (): boolean => {
   if (typeof window === 'undefined') return true;
   if (import.meta.env.VITE_E2E_MODE === 'true') return true;

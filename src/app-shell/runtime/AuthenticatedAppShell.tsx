@@ -1,5 +1,10 @@
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
 import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
+import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
+import {
+  getDailyRecordLastRemoteConfirmedAt,
+  subscribeDailyRecordFreshness,
+} from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import React from 'react';
 import { FlaskConical } from 'lucide-react';
 import { AppContent } from '@/components/layout/AppContent';
@@ -85,6 +90,24 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
     dailyRecordHook.bootstrapPhase === 'remote_record_timeout';
   const isSecondaryStartupReady = useCensusStartupReady(isCensusSettled);
+  const openingDay = dateNav.currentDateString || '';
+  const hasOpeningDayRemoteConfirmed = React.useSyncExternalStore(
+    subscribeDailyRecordFreshness,
+    () =>
+      Boolean(openingDay && typeof getDailyRecordLastRemoteConfirmedAt(openingDay) === 'number'),
+    () => false
+  );
+  const isAppCheckReady =
+    hasOpeningDayRemoteConfirmed ||
+    dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
+    dailyRecordHook.bootstrapPhase === 'remote_record_timeout' ||
+    auth.remoteSyncStatus === 'local_only';
+  useDeferredAppCheckActivation({
+    enabled: true,
+    ready: isAppCheckReady,
+    fallbackMs: 4_000,
+    idleTimeoutMs: 1_500,
+  });
   useWarmDailyRecordSavePath({ ready: isSecondaryStartupReady });
   React.useEffect(() => {
     markPerf('auth-shell:mounted');
