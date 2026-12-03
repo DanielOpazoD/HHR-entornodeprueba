@@ -1,4 +1,4 @@
-import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import {
   AUTHORITY_READBACK_TIMEOUT_MS,
   DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
@@ -95,22 +95,20 @@ export const invokeAuthority = async (
   check: () => void = () => undefined
 ): Promise<DailyRecordAuthorityCallableResponse> => {
   check();
-  const functions = await defaultFunctionsRuntime.getRegionalFunctions(
-    DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION
-  );
-  check();
-  const { httpsCallable } = await import('firebase/functions');
-  check();
-  const callable = httpsCallable<typeof payload, DailyRecordAuthorityCallableResponse>(
-    functions,
-    `${operation}DailyRecordWithClinicalAuthority`,
-    { timeout: DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS }
-  );
-  check();
+  const baseName = `${operation}DailyRecordWithClinicalAuthority`;
   try {
-    const result = await callable(withClientRuntimeContractVersion(payload));
+    const result = await invokeSantiagoPreferredCallable<
+      typeof payload,
+      DailyRecordAuthorityCallableResponse
+    >(withClientRuntimeContractVersion(payload), {
+      santiagoName: `${baseName}Santiago`,
+      fallbackName: baseName,
+      fallbackRegion: DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION,
+      timeoutMs: DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
+      checkSession: check,
+    });
     check();
-    return result.data;
+    return result;
   } catch (error) {
     check();
     const result = await recoverLostAuthorityResponse(error, payload);

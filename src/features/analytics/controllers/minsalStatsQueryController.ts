@@ -14,7 +14,7 @@ import type {
   SpecialtyReclassification,
 } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
-import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export const loadMinsalRangeRecords = async (params: {
   previousPeriodStart: string;
@@ -84,17 +84,28 @@ export const fetchRemoteMinsalStatsSnapshot = async (params: {
           filterReclassificationsForRange(reclassState.data ?? [], startDate, endDate)
         )
       : null;
-  const functions = await defaultFunctionsRuntime.getFunctions();
-  const { httpsCallable } = await import('firebase/functions');
-  const calculateStats = httpsCallable(functions, 'calculateMinsalStats');
-  const result = await calculateStats({
-    hospitalId,
-    startDate,
-    endDate,
-    options: safeRemoteOptions,
-  });
+  const stats = await invokeSantiagoPreferredCallable<
+    {
+      hospitalId: string;
+      startDate: string;
+      endDate: string;
+      options: Pick<MinsalCalculationOptions, 'specialtyGroupingMode'>;
+    },
+    MinsalStatistics
+  >(
+    {
+      hospitalId,
+      startDate,
+      endDate,
+      options: safeRemoteOptions,
+    },
+    {
+      santiagoName: 'calculateMinsalStatsSantiago',
+      fallbackName: 'calculateMinsalStats',
+    }
+  );
   return {
-    stats: result.data as MinsalStatistics,
+    stats,
     reclassificationsStamp,
   };
 };
