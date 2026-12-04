@@ -1,6 +1,12 @@
 {
   "version": 1,
   "blockingTiers": [],
+  "budgets": {
+    "maxQualityChecks": 27,
+    "maxReportOnlyGuards": 4,
+    "maxCheckScriptFiles": 52,
+    "maxPackageScripts": 122
+  },
   "releaseConfidence": {
     "script": "test:release-confidence",
     "requiredScripts": [
@@ -68,7 +74,7 @@
     ]
   },
   "guardrailPolicy": {
-    "creationRule": "Todo guardrail nuevo nace como report-only salvo que proteja un riesgo ya materializado.",
+    "creationRule": "Todo guardrail nuevo exige retirar o consolidar uno existente (techos ejecutables en budgets) y nace como report-only salvo riesgo ya materializado.",
     "promotionRule": "Un guardrail se vuelve blocking solo si existe owner, baseline y runbook de falla.",
     "retirementRule": "Un guardrail puede retirarse solo si otro gate cubre explicitamente el mismo riesgo."
   }

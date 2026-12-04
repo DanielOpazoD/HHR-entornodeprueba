@@ -6,7 +6,7 @@ Mantener visible la politica efectiva de permisos en rutas clinicas criticas y e
 
 Este documento no reemplaza los tests de emulador. Funciona como mapa ejecutivo y como respaldo humano del guardrail:
 
-- `scripts/check-firestore-rules-critical-access-matrix.mjs`
+- `scripts/check-firestore-rules-governance.mjs`
 - `scripts/firestoreRulesCriticalAccessMatrixSupport.mjs`
 - `src/tests/build/firestoreRulesCriticalAccessMatrixSupport.test.ts`
 

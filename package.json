@@ -87,7 +87,7 @@
     "check:clinical-mutation-audit-policy": "node scripts/check-clinical-mutation-audit-policy.mjs",
     "check:secret-leaks": "node scripts/check-secret-leaks.mjs",
     "check:firestore-rules-governance": "node scripts/check-firestore-rules-governance.mjs",
-    "check:security": "npm run check:secret-leaks && node scripts/build-rules-assets.mjs --check && node scripts/check-rules-source-governance.mjs && npm run check:firestore-rules-governance && node scripts/check-firestore-rules-critical-access-matrix.mjs",
+    "check:security": "npm run check:secret-leaks && node scripts/build-rules-assets.mjs --check && node scripts/check-rules-source-governance.mjs && npm run check:firestore-rules-governance",
     "check:dependency-vulnerabilities": "node scripts/check-dependency-vulnerabilities.mjs",
     "check:bundle-budget": "node scripts/check-bundle-budget.mjs",
     "check:bundle-risk-ledger": "node scripts/check-bundle-risk-ledger.mjs",
