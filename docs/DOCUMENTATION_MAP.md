@@ -3,7 +3,7 @@
 Última actualización: 2026-10-24
 
 > Índice único del repositorio. Si un documento nuevo no aparece aquí, o queda
-> sin categoría, debe añadirse en el mismo PR que lo crea. `check:docs-drift`
+> sin categoría, debe añadirse en el mismo PR que lo crea. `check:operational-runbooks`
 > comprueba enlaces locales en los documentos aquí enlazados y exige indexar
 > todos los ADR y runbooks de `docs/`.
 

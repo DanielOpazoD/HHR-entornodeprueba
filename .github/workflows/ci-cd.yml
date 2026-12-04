@@ -107,7 +107,7 @@ jobs:
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Validate documentation contracts
-        run: npm run check:docs-drift && npm run check:operational-runbooks
+        run: npm run check:operational-runbooks
 
   functions-scope-gate:
     name: functions-scope-gate
@@ -143,7 +143,6 @@ jobs:
 
       - name: Validate serverless contracts and runtime scripts
         run: |
-          npm run check:serverless-sensitive-coverage
           npm run check:serverless-runtime-governance
           npm --prefix functions run check:clinical-pdf-runtime
 
@@ -218,7 +217,6 @@ jobs:
           FOLDER_BOOK_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           npm run check:netlify-functions-bundle
-          npm run check:serverless-sensitive-coverage
           npm run check:serverless-runtime-governance
           npm run check:folder-dependencies
           npm run check:secret-leaks
@@ -1391,7 +1389,7 @@ jobs:
           save-cache: 'true'
 
       - name: Validate CI artifact contract
-        run: npm run check:ci-artifact-contracts
+        run: npm run check:guardrail-governance
 
       - name: Verify build artifact availability
         run: node scripts/verify-github-run-artifact.mjs --artifact dist --producer build-budget

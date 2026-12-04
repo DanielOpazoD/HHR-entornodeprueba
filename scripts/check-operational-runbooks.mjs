@@ -2,8 +2,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import MarkdownIt from 'markdown-it';
 
 const workspaceRoot = process.cwd();
+const markdown = new MarkdownIt();
 
 const fail = message => {
   console.error(`[operational-runbooks] ${message}`);
@@ -74,6 +76,28 @@ const requiredDocs = [
     file: 'docs/SERVERLESS_SENSITIVE_CONTRACTS.md',
     patterns: ['send-census-email', 'cie10-ai-search'],
   },
+  {
+    file: 'src/services/repositories/README.md',
+    patterns: [
+      'schemaEvolutionPolicy.ts',
+      'migrationLedger.ts',
+      'dailyRecordAggregate.ts',
+      'docs/RUNBOOK_OPERATIONAL_BUDGETS.md',
+      'reports/operational-health.md',
+    ],
+  },
+  {
+    file: 'src/services/storage/README.md',
+    patterns: [
+      'sync/syncQueueEngine.ts',
+      'firestore/firestoreQuerySupport.ts',
+      'firestore/firestoreWriteSupport.ts',
+      'storage/sync',
+      'docs/RUNBOOK_OPERATIONAL_BUDGETS.md',
+      'check:operational-runbooks',
+      'reports/operational-health.md',
+    ],
+  },
 ];
 
 for (const doc of requiredDocs) {
@@ -82,6 +106,62 @@ for (const doc of requiredDocs) {
   if (missing.length > 0) {
     fail(`${doc.file} is missing references to: ${missing.join(', ')}`);
   }
+}
+
+const getLocalLinks = filePath => {
+  const content = fs.readFileSync(filePath, 'utf8');
+  return markdown
+    .parse(content, {})
+    .flatMap(token => token.children || [])
+    .filter(token => token.type === 'link_open')
+    .map(token => token.attrGet('href'))
+    .filter(Boolean)
+    .filter(target => !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target))
+    .map(target => decodeURIComponent(target.split(/[?#]/)[0]))
+    .filter(Boolean)
+    .map(target => path.resolve(path.dirname(filePath), target));
+};
+
+const docsDirectory = path.join(workspaceRoot, 'docs');
+const documentationMap = path.join(docsDirectory, 'DOCUMENTATION_MAP.md');
+if (!fs.existsSync(documentationMap)) {
+  fail('Required documentation map missing: docs/DOCUMENTATION_MAP.md');
+}
+
+const indexedFiles = getLocalLinks(documentationMap);
+const indexedPaths = new Set(indexedFiles);
+const docDriftIssues = [];
+
+for (const fileName of fs.readdirSync(docsDirectory)) {
+  if (!/^(?:ADR_|RUNBOOK_).+\.md$/.test(fileName)) continue;
+  const absolutePath = path.join(docsDirectory, fileName);
+  if (!indexedPaths.has(absolutePath)) docDriftIssues.push(`Not indexed: docs/${fileName}`);
+}
+
+const adrDirectory = path.join(docsDirectory, 'adr');
+if (fs.existsSync(adrDirectory)) {
+  for (const fileName of fs.readdirSync(adrDirectory)) {
+    if (!/^ADR_.+\.md$/.test(fileName)) continue;
+    const absolutePath = path.join(adrDirectory, fileName);
+    if (!indexedPaths.has(absolutePath)) docDriftIssues.push(`Not indexed: docs/adr/${fileName}`);
+  }
+}
+
+const activeDocuments = new Set([
+  documentationMap,
+  ...indexedFiles.filter(filePath => filePath.endsWith('.md') && fs.existsSync(filePath)),
+]);
+for (const filePath of activeDocuments) {
+  for (const target of getLocalLinks(filePath)) {
+    if (!fs.existsSync(target)) {
+      docDriftIssues.push(
+        `${path.relative(workspaceRoot, filePath)} links to missing ${path.relative(workspaceRoot, target)}`
+      );
+    }
+  }
+}
+if (docDriftIssues.length > 0) {
+  fail(`Documentation index/link drift:\n- ${docDriftIssues.join('\n- ')}`);
 }
 
 const collectRunbookFiles = () => {

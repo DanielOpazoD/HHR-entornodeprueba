@@ -232,7 +232,7 @@ no sustituye la validación de CORS o Functions desplegadas. Contrato operativo:
 
 ## Inventario completo de Netlify
 
-`check:serverless-sensitive-coverage` descubre todos los archivos `.ts`, `.mts` y `.js`
+`check:serverless-runtime-governance` descubre todos los archivos `.ts`, `.mts` y `.js`
 de primer nivel de `netlify/functions/`, sin recorrer `lib/`. Cada archivo debe estar en
 `entries` o en `exempt` de `scripts/config/serverless-sensitive-coverage.json`.
 `entries` no puede estar vacío: exige archivo, pruebas existentes y endpoint documentado.

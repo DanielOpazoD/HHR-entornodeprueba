@@ -93,7 +93,7 @@ describe('test runtime governance support', () => {
     const governance = JSON.parse(
       fs.readFileSync('scripts/config/guardrail-governance.json', 'utf8')
     );
-    const balanceCommands = ['check:test-runtime-governance'];
+    const balanceCommands = ['check:test-governance'];
     governance.qualityAggregate.checks = governance.qualityAggregate.checks.filter(
       (step: { id: string }) => balanceCommands.includes(step.id)
     );
@@ -118,15 +118,15 @@ describe('test runtime governance support', () => {
     fs.writeFileSync(balancePath, JSON.stringify(balance));
     const aggregate = run('check-quality-aggregate', ['--group', 'tests']);
     expect(aggregate.status).toBe(1);
-    expect(aggregate.stdout).toContain('check:test-runtime-governance');
-    const retained = run('check-test-runtime-governance');
+    expect(aggregate.stdout).toContain('check:test-governance');
+    const retained = run('check-test-governance');
     expect(retained.status).toBe(1);
     expect(retained.stderr).toContain('Unit shard balance must define exactly 4 shards; found 3.');
     const profile = JSON.parse(
       fs.readFileSync(path.join(root, 'reports/ci-quality-static-profile-tests.json'), 'utf8')
     );
     expect(profile.results).toEqual([
-      expect.objectContaining({ id: 'check:test-runtime-governance', status: 'failed' }),
+      expect.objectContaining({ id: 'check:test-governance', status: 'failed' }),
     ]);
   });
   it('keeps PR-critical and nightly test surfaces explicit', () => {
@@ -174,11 +174,11 @@ describe('test runtime governance support', () => {
     const qualityPath = path.join(root, 'scripts/config/guardrail-governance.json');
     const quality = JSON.parse(fs.readFileSync(qualityPath, 'utf8'));
     quality.qualityAggregate.checks = quality.qualityAggregate.checks.filter(
-      (check: { id: string }) => check.id !== 'check:test-runtime-governance'
+      (check: { id: string }) => check.id !== 'check:test-governance'
     );
     fs.writeFileSync(qualityPath, JSON.stringify(quality));
     expect(collectTestRuntimeGovernanceIssues(root)).toContain(
-      'CI must enforce check:test-runtime-governance through check:quality.'
+      'CI must enforce check:test-governance through check:quality.'
     );
   });
 

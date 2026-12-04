@@ -72,7 +72,7 @@ export const EVIDENCE_PIPELINES: Record<string, Matcher[]> = {
     upload('confidence-and-readiness'),
   ],
   'postmerge-evidence': [
-    run('npm run check:ci-artifact-contracts'),
+    run('npm run check:guardrail-governance'),
     run('scripts/verify-github-run-artifact.mjs --artifact dist'),
     run(
       'scripts/verify-github-run-artifact.mjs --artifact preview-bootstrap-artifacts --producer final-confidence-and-readiness'

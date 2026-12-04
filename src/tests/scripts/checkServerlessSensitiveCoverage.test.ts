@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-const GUARD = path.resolve('scripts/check-serverless-sensitive-coverage.mjs');
+const GUARD = path.resolve('scripts/check-serverless-runtime-governance.mjs');
 const CONFIG = 'scripts/config/serverless-sensitive-coverage.json';
 const roots: string[] = [];
 const entry = {
@@ -28,6 +28,15 @@ const runGuard = (
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-sensitive-coverage-'));
   roots.push(root);
   const tree = {
+    '.nvmrc': '22\n',
+    'package.json': JSON.stringify({ engines: { node: '22.x' } }),
+    'package-lock.json': JSON.stringify({ packages: {} }),
+    'functions/package.json': JSON.stringify({ engines: { node: '22' } }),
+    'functions/package-lock.json': JSON.stringify({ packages: {} }),
+    'netlify.toml': '[build.environment]\nNODE_VERSION = "22"\n',
+    'docs/RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md': '',
+    'docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md': '',
+    'docs/SERVERLESS_SENSITIVE_CONTRACTS.md': '',
     [entry.functionFile]: 'export const handler = () => {};',
     [entry.testFiles[0]]: '// synthetic behavior test',
     'docs/contracts.md': '`clinical`',

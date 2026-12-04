@@ -18,7 +18,6 @@ ejecutarlos localmente sólo para generar los assets modificados o completar evi
 que falte en CI:
 
 - `npm run build:rules-assets` si cambias `firestore.rules` o `storage.rules`
-- `npm run check:docs-drift`
 - `npm run check:operational-runbooks`
 
 ## Cierre, cobertura y definición de terminado
@@ -42,12 +41,12 @@ npm run check:folder-dependencies
 `package.json` expone los controles individuales para diagnóstico local. Esta tabla
 orienta la cobertura requerida (acreditable por CI del SHA final sin repetirla localmente):
 
-| Alcance                                                            | Cobertura requerida; CI puede acreditarla                                                |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Solo documentación operativa, sin scripts, código ni configuración | `check:docs-drift` y `check:operational-runbooks`; comprobar enlaces y comandos editados |
-| Código habitual                                                    | `typecheck`, `lint`, `check:quality` y `test:ci:unit` (`check:changed` antes del push)   |
-| Runtime clínico, auth, storage, bundle o contratos de arquitectura | lo anterior más `check:critical-coverage`, `build`, `check:bundle-budget` y preview      |
-| Release o reglas persistentes                                      | lo anterior más `test:rules:ci`, `test:storage-rules:ci`, `test:emulator:sync:ci` y E2E  |
+| Alcance                                                            | Cobertura requerida; CI puede acreditarla                                               |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Solo documentación operativa, sin scripts, código ni configuración | `check:operational-runbooks`; comprobar enlaces y comandos editados                     |
+| Código habitual                                                    | `typecheck`, `lint`, `check:quality` y `test:ci:unit` (`check:changed` antes del push)  |
+| Runtime clínico, auth, storage, bundle o contratos de arquitectura | lo anterior más `check:critical-coverage`, `build`, `check:bundle-budget` y preview     |
+| Release o reglas persistentes                                      | lo anterior más `test:rules:ci`, `test:storage-rules:ci`, `test:emulator:sync:ci` y E2E |
 
 Durante la edición bastan pruebas focalizadas (`npm run test:changed` o `npx vitest run <ruta>`)
 y `npm run check:changed` antes de subir. La clasificación remota `docs-only` / `functions-only` /
@@ -202,7 +201,7 @@ una combinación no permitida ejecuta la ruta `full`.
 
 | Alcance          | Cambios admitidos                                                                                                                                                            | Validación blocking                                                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs-only`      | `docs/**` salvo `docs/api/**`, `src/**/README.md` o Markdown raíz expresamente permitido (`scripts/config/ci-change-scope.json`)                                             | `check:docs-drift`, `check:operational-runbooks` y `ci-summary`                                                                                                 |
+| `docs-only`      | `docs/**` salvo `docs/api/**`, `src/**/README.md` o Markdown raíz expresamente permitido (`scripts/config/ci-change-scope.json`)                                             | `check:operational-runbooks` y `ci-summary`                                                                                                                     |
 | `functions-only` | Fuente bajo `functions/**` y scripts de verificación permitidos; excluye `functions/package.json` y `functions/package-lock.json`                                            | tests de Functions, despliegue, borrado y regiones; contratos serverless; runtime PDF clínico; `ci-summary`                                                     |
 | `netlify-only`   | Fuente bajo `netlify/functions/**`, pruebas bajo `src/tests/netlify/**` y gobernanza de autenticación Netlify (`netlifySensitiveFunctionAuthGovernanceStatic.test.ts`)       | `eslint` y `prettier` en archivos modificados, `npm run typecheck`, suites Netlify/auth/paridad, bundle y contratos serverless, límites de capas y `ci-summary` |
 | `tooling-only`   | Controles listados en `toolingOnly.controls` de `scripts/config/ci-change-scope.json` (sin consumidores externos) y pruebas en `src/tests/scripts/**` o `src/tests/build/**` | `eslint` y `prettier` en archivos modificados, `npm run check:quality`, `npm run typecheck`, `npx vitest run src/tests/scripts src/tests/build` y `ci-summary`  |
@@ -348,7 +347,7 @@ Debe seguir cubriendo:
 El script extendido `test:release-confidence:full` agrega `test:unit:critical` cuando se quiere una corrida más profunda o diagnóstica.
 El ownership técnico por subsistema crítico vive en `scripts/config/technical-ownership-map.json`.
 La clasificación compacta de guardrails de `check:quality` y reportes report-only vive en `scripts/config/guardrail-governance.json` y se valida con `npm run check:guardrail-governance`.
-La clasificación de runtime de tests vive en `scripts/config/test-runtime-governance.json` y se valida con `npm run check:test-runtime-governance`.
+La clasificación de runtime de tests vive en `scripts/config/test-runtime-governance.json` y se valida con `npm run check:test-governance`.
 El workflow `.github/workflows/nightly-test-runtime.yml` concentra suites largas en `workflow_dispatch`/`schedule`: `test:sync-load`, `test:release-confidence:full` y `test:e2e:clinical-stability:ci`, más la exploración del modelo de la cola en su propio job, `nightly-sync-model`.
 El job principal usa `ubuntu-24.04` y el instalador compartido `setup-ci-chromium`, igual que
 el E2E clínico de PR. No cambiarlo a `ubuntu-latest` sin comprobar que la versión
@@ -362,7 +361,7 @@ En CI cada archivo unitario se acredita una vez. Los archivos seleccionados para
 se verifican con el informe combinado de las dos corridas de cobertura. Los cuatro shards unitarios
 ejecutan el resto y el manifiesto exige ambos inventarios en la misma corrida.
 
-El balance de los 4 `unit-risk-shards` vive en `scripts/config/unit-shard-balance.json`; `npm run report:unit-shard-runtime-profile` lo muestra en `reports/unit-shard-runtime-profile.md`, que no se versiona. El grupo de calidad `tests` lo valida dentro de `check:test-runtime-governance`.
+El balance de los 4 `unit-risk-shards` vive en `scripts/config/unit-shard-balance.json`; `npm run report:unit-shard-runtime-profile` lo muestra en `reports/unit-shard-runtime-profile.md`, que no se versiona. El grupo de calidad `tests` lo valida dentro de `check:test-governance`.
 Si un shard se vuelve dominante, correr `npm run profile:unit-shard-runtime`, revisar los archivos lentos del reporte y ajustar `perFileOverheadMs`, `durationHints`, `affinityGroups` o `lockedAssignments`; no mover tests clínicos PR-critical a nightly para maquillar runtime.
 El gate de rendimiento del censo usa 5 muestras por escenario en PR (producción + interacciones) y conserva 30 en eventos que no son PR, incluidos los `push` a `main` y `develop`. Un `push` a `main` que reutiliza la evidencia de su PR no repite la medición; queda la de 5 muestras de esa PR. El muestreo corto detecta regresiones durante revisión; el muestreo largo de los eventos que no son PR mantiene la evidencia estable sin cobrar ese costo en cada iteración.
 La fuente de verdad de controles locales es `scripts/config/guardrail-governance.json`: `reportOnly` registra comandos que escriben snapshots bajo demanda y `qualityAggregate.checks` enumera los controles bloqueantes de `check:quality`.
@@ -384,9 +383,9 @@ Salidas esperadas:
 3. si agregaste un subsistema crítico nuevo o cambió el runbook operativo, actualizar el mapa en la misma change
 4. no aceptar deuda crítica sin owner operativo explícito
 
-### Falla `check:serverless-sensitive-coverage`
+### Falla `check:serverless-runtime-governance` (cobertura sensible)
 
-1. correr `npm run check:serverless-sensitive-coverage`
+1. correr `npm run check:serverless-runtime-governance`
 2. confirmar para cada Function sensible que sigan presentes:
    - archivo de Function
    - al menos un test de frontera dueño
@@ -658,7 +657,7 @@ en CI.
 
 ## Regla práctica
 
-- cambio solo documental: `npm run check:docs-drift && npm run check:operational-runbooks`
+- cambio solo documental: `npm run check:operational-runbooks`
 - cambio solo en fuente de Functions: ejecutar los tests de `src/tests/functions` y los contratos serverless afectados
 - cambio local / antes del push: pruebas focalizadas (`npm run test:changed`) y `npm run check:changed`
 - cambio en reglas Firestore/Storage o emulador: `npm run test:rules:ci`, `npm run test:storage-rules:ci` o `npm run test:emulator:file -- <ruta>`
