@@ -281,22 +281,34 @@ export const collectE2eOwnershipIssues = (files, ownership, root) => {
     const workflow = entry.workflow && path.join(root, entry.workflow);
     const body = workflow && fs.existsSync(workflow) ? fs.readFileSync(workflow, 'utf8') : '';
     if (entry.entryJob) {
-      const job = parse(body)?.jobs?.[entry.entryJob];
+      const parsedJobs = parse(body)?.jobs ?? {};
+      const job = parsedJobs[entry.entryJob];
       const lanes = job?.strategy?.matrix?.lane;
+      const allPreviewLanes = [
+        ...(Array.isArray(parsedJobs['preview-smoke-lanes']?.strategy?.matrix?.lane)
+          ? parsedJobs['preview-smoke-lanes'].strategy.matrix.lane
+          : []),
+        ...(Array.isArray(parsedJobs['preview-smoke-dicom-lanes']?.strategy?.matrix?.lane)
+          ? parsedJobs['preview-smoke-dicom-lanes'].strategy.matrix.lane
+          : []),
+      ];
+      const previewLaneMap = buildPreviewSmokeLanes(readPreviewSmokeSpecs(root));
+      const jobLaneSpecs = Array.isArray(lanes)
+        ? lanes.flatMap(laneName => previewLaneMap[laneName] ?? [])
+        : [];
       if (
-        entry.entryJob !== 'preview-smoke-lanes' ||
+        !['preview-smoke-lanes', 'preview-smoke-dicom-lanes'].includes(entry.entryJob) ||
         entry.entryScript ||
         script !== PREVIEW_SMOKE_SCRIPT ||
         !Array.isArray(lanes) ||
-        JSON.stringify([...lanes].sort()) !==
+        lanes.length === 0 ||
+        JSON.stringify([...allPreviewLanes].sort()) !==
           JSON.stringify([...PREVIEW_SMOKE_LANE_NAMES].sort()) ||
         !job?.steps?.some(
           step =>
             step.run?.trim() === 'node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}'
         ) ||
-        !Object.values(buildPreviewSmokeLanes(readPreviewSmokeSpecs(root)))
-          .flat()
-          .includes(entry.file)
+        !jobLaneSpecs.includes(entry.file)
       )
         issues.push(`Invalid preview lane entrypoint: ${entry.file}`);
     } else if (

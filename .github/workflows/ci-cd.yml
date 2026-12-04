@@ -28,6 +28,7 @@ jobs:
     outputs:
       scope: ${{ steps.classify.outputs.scope }}
       reason: ${{ steps.classify.outputs.reason }}
+      run-dicom-preview: ${{ steps.classify.outputs.run_dicom_preview }}
       evidence-run-id: ${{ steps.classify.outputs.evidence_run_id }}
       evidence-run-attempt: ${{ steps.classify.outputs.evidence_run_attempt }}
       evidence-commit: ${{ steps.classify.outputs.evidence_commit }}
@@ -60,6 +61,7 @@ jobs:
           else
             echo "scope=full" >> "$GITHUB_OUTPUT"
             echo "reason=trusted_classifier_unavailable" >> "$GITHUB_OUTPUT"
+            echo "run_dicom_preview=true" >> "$GITHUB_OUTPUT"
             echo "Trusted base does not contain the classifier; running full CI."
           fi
         env:
@@ -802,8 +804,8 @@ jobs:
           overwrite: true
 
   preview-smoke-lanes:
-    # Lanes are split by observed duration; see scripts/previewSmokeLaneSupport.mjs.
-    # They run even when build fails, only to fail visibly: a lane skipped
+    # Core app built-preview smoke always runs on full scope.
+    # Runs even when build fails, only to fail visibly: a lane skipped
     # for a missing bundle would look green in the checks list.
     name: preview-smoke-lane (${{ matrix.lane }})
     runs-on: ubuntu-24.04
@@ -812,7 +814,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [app, dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
+        lane: [app]
 
     steps:
       - name: Require the shared production bundle
@@ -853,6 +855,47 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+
+  preview-smoke-dicom-lanes:
+    # Heavy DICOM/3D preview lanes always run on main/push/fallback and on any PR
+    # touching radiology, DICOM, clinical-library, build, or dependency configs.
+    name: preview-smoke-lane (${{ matrix.lane }})
+    runs-on: ubuntu-24.04
+    needs: [ci-scope, build]
+    if: ${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' && needs.ci-scope.outputs.run-dicom-preview != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
+
+    steps:
+      - name: Require the shared production bundle
+        if: needs.build.result != 'success'
+        run: |
+          echo "::error::build-budget ended as '${{ needs.build.result }}'; this lane has no bundle to test."
+          exit 1
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup CI dependencies
+        uses: ./.github/actions/setup-ci-dependencies
+
+      - name: Download production bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - name: Install Playwright browsers for preview bootstrap smoke
+        uses: ./.github/actions/setup-ci-chromium
+        timeout-minutes: 15
+
+      - name: Run preview smoke lane
+        run: node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}
+        env:
+          CI: true
+
       - name: Upload dicom-graphics-stress lane report
         if: always() && matrix.lane == 'dicom-graphics-stress'
         uses: actions/upload-artifact@v7
@@ -914,6 +957,7 @@ jobs:
         rules-emulator,
         e2e-critical-lanes,
         preview-smoke-lanes,
+        preview-smoke-dicom-lanes,
       ]
     if: ${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' }}
 
@@ -934,24 +978,28 @@ jobs:
           path: reports/e2e/preview-blobs
           skip-decompress: true
       - name: Download same-run dicom-graphics-stress lane report
+        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
         uses: actions/download-artifact@v8
         with:
           name: preview-smoke-blob-dicom-graphics-stress.zip
           path: reports/e2e/preview-blobs
           skip-decompress: true
       - name: Download same-run dicom-1 lane report
+        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
         uses: actions/download-artifact@v8
         with:
           name: preview-smoke-blob-dicom-1.zip
           path: reports/e2e/preview-blobs
           skip-decompress: true
       - name: Download same-run dicom-2 lane report
+        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
         uses: actions/download-artifact@v8
         with:
           name: preview-smoke-blob-dicom-2.zip
           path: reports/e2e/preview-blobs
           skip-decompress: true
       - name: Download same-run dicom-3 lane report
+        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
         uses: actions/download-artifact@v8
         with:
           name: preview-smoke-blob-dicom-3.zip
@@ -968,12 +1016,20 @@ jobs:
         run: node scripts/report-preview-summary.mjs
 
       - name: Enforce every preview lane passed
-        run: test "$PREVIEW_LANES_RESULT" = success
+        run: |
+          test "$PREVIEW_LANES_RESULT" = success
+          if [[ "$RUN_DICOM_PREVIEW" != "false" ]]; then
+            test "$PREVIEW_DICOM_LANES_RESULT" = success
+          fi
         env:
           PREVIEW_LANES_RESULT: ${{ needs['preview-smoke-lanes'].result }}
+          PREVIEW_DICOM_LANES_RESULT: ${{ needs['preview-smoke-dicom-lanes'].result }}
+          RUN_DICOM_PREVIEW: ${{ needs.ci-scope.outputs.run-dicom-preview }}
 
       - name: Prove every canonical preview test ran exactly once
         run: node scripts/check-preview-smoke-completeness.mjs
+        env:
+          PREVIEW_SMOKE_INCLUDE_DICOM: ${{ needs.ci-scope.outputs.run-dicom-preview != 'false' }}
 
       - name: Enforce preview bootstrap report artifact
         run: test -f reports/e2e/preview-bootstrap/report.json
@@ -1179,12 +1235,14 @@ jobs:
         e2e-critical-lanes,
         build,
         preview-smoke-lanes,
+        preview-smoke-dicom-lanes,
         final-confidence-and-readiness,
         census-startup-performance,
       ]
     env:
       CI_SCOPE_RESULT: ${{ needs['ci-scope'].result }}
       CI_SCOPE: ${{ needs['ci-scope'].outputs.scope }}
+      CI_RUN_DICOM_PREVIEW: ${{ needs['ci-scope'].outputs.run-dicom-preview }}
       DOCS_SCOPE_GATE_RESULT: ${{ needs['docs-scope-gate'].result }}
       FUNCTIONS_SCOPE_GATE_RESULT: ${{ needs['functions-scope-gate'].result }}
       NETLIFY_SCOPE_GATE_RESULT: ${{ needs['netlify-scope-gate'].result }}
@@ -1200,6 +1258,7 @@ jobs:
       E2E_CRITICAL_RESULT: ${{ needs['e2e-critical-lanes'].result }}
       BUILD_RESULT: ${{ needs.build.result }}
       PREVIEW_SMOKE_RESULT: ${{ needs['preview-smoke-lanes'].result }}
+      PREVIEW_SMOKE_DICOM_RESULT: ${{ needs['preview-smoke-dicom-lanes'].result }}
       FINAL_CONFIDENCE_RESULT: ${{ needs['final-confidence-and-readiness'].result }}
       CENSUS_PERFORMANCE_RESULT: ${{ needs['census-startup-performance'].result }}
       CI_EVIDENCE_RUN_ID: ${{ needs['ci-scope'].outputs.evidence-run-id }}
@@ -1263,6 +1322,11 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+          expected_dicom_result="$expected_result"
+          if [[ "$CI_SCOPE" == "full" && "$CI_RUN_DICOM_PREVIEW" == "false" ]]; then
+            expected_dicom_result="skipped"
+          fi
+
           for gate in \
             "quality-static-base:$QUALITY_STATIC_BASE_RESULT" \
             "critical-coverage-report:$CRITICAL_COVERAGE_RESULT" \
@@ -1275,6 +1339,7 @@ jobs:
             "e2e-critical-lanes:$E2E_CRITICAL_RESULT" \
             "build:$BUILD_RESULT" \
             "preview-smoke-lanes:$PREVIEW_SMOKE_RESULT" \
+            "preview-smoke-dicom-lanes:$PREVIEW_SMOKE_DICOM_RESULT" \
             "final-confidence-and-readiness:$FINAL_CONFIDENCE_RESULT" \
             "census-startup-performance:$CENSUS_PERFORMANCE_RESULT"
           do
@@ -1282,7 +1347,11 @@ jobs:
             result="${gate#*:}"
             echo "$name: $result"
 
-            if [[ "$result" != "$expected_result" ]]; then
+            gate_expected="$expected_result"
+            if [[ "$name" == "preview-smoke-dicom-lanes" ]]; then
+              gate_expected="$expected_dicom_result"
+            fi
+            if [[ "$result" != "$gate_expected" ]]; then
               failures=$((failures + 1))
             fi
           done

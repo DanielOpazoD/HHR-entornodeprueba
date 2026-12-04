@@ -9,10 +9,7 @@ import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
 type Scope = 'full' | 'docs-only' | 'functions-only' | 'netlify-only' | 'tooling-only' | 'reused';
 type JobResult = 'success' | 'failure' | 'cancelled' | 'skipped' | '';
 type FocusedGate =
-  | 'docs-scope-gate'
-  | 'functions-scope-gate'
-  | 'netlify-scope-gate'
-  | 'tooling-scope-gate';
+  'docs-scope-gate' | 'functions-scope-gate' | 'netlify-scope-gate' | 'tooling-scope-gate';
 type Prerequisite = 'ci-scope' | FocusedGate;
 type Gate =
   | 'quality-static-base'
@@ -26,6 +23,7 @@ type Gate =
   | 'e2e-critical-lanes'
   | 'build'
   | 'preview-smoke-lanes'
+  | 'preview-smoke-dicom-lanes'
   | 'final-confidence-and-readiness'
   | 'census-startup-performance';
 type InvalidOutcome = { job: Prerequisite | Gate; result: JobResult };
@@ -55,12 +53,14 @@ const gates: readonly Gate[] = [
   'e2e-critical-lanes',
   'build',
   'preview-smoke-lanes',
+  'preview-smoke-dicom-lanes',
   'final-confidence-and-readiness',
   'census-startup-performance',
 ];
 const expectedEnvironment = {
   CI_SCOPE_RESULT: "${{ needs['ci-scope'].result }}",
   CI_SCOPE: "${{ needs['ci-scope'].outputs.scope }}",
+  CI_RUN_DICOM_PREVIEW: "${{ needs['ci-scope'].outputs.run-dicom-preview }}",
   DOCS_SCOPE_GATE_RESULT: "${{ needs['docs-scope-gate'].result }}",
   FUNCTIONS_SCOPE_GATE_RESULT: "${{ needs['functions-scope-gate'].result }}",
   NETLIFY_SCOPE_GATE_RESULT: "${{ needs['netlify-scope-gate'].result }}",
@@ -76,6 +76,7 @@ const expectedEnvironment = {
   E2E_CRITICAL_RESULT: "${{ needs['e2e-critical-lanes'].result }}",
   BUILD_RESULT: '${{ needs.build.result }}',
   PREVIEW_SMOKE_RESULT: "${{ needs['preview-smoke-lanes'].result }}",
+  PREVIEW_SMOKE_DICOM_RESULT: "${{ needs['preview-smoke-dicom-lanes'].result }}",
   FINAL_CONFIDENCE_RESULT: "${{ needs['final-confidence-and-readiness'].result }}",
   CENSUS_PERFORMANCE_RESULT: "${{ needs['census-startup-performance'].result }}",
   CI_EVIDENCE_RUN_ID: "${{ needs['ci-scope'].outputs.evidence-run-id }}",
@@ -120,11 +121,13 @@ const fullInvalidOutcomes: InvalidOutcome[] = invalidOutcomesForScope('full');
 const runSummary = ({
   scope,
   gateResult,
+  runDicomPreview = 'true',
   override,
   evidence = scope === 'reused' ? reusedEvidence : {},
 }: {
   scope: Scope | 'unexpected';
   gateResult: 'success' | 'skipped';
+  runDicomPreview?: 'true' | 'false' | '';
   override?: InvalidOutcome;
   evidence?: Record<string, string>;
 }) => {
@@ -134,11 +137,20 @@ const runSummary = ({
   for (const job of focusedGates) {
     results.set(job, job === activeFocusedGate ? 'success' : 'skipped');
   }
-  for (const job of gates) results.set(job, gateResult);
+  for (const job of gates) {
+    results.set(
+      job,
+      job === 'preview-smoke-dicom-lanes' && scope === 'full' && runDicomPreview === 'false'
+        ? 'skipped'
+        : gateResult
+    );
+  }
   if (override) results.set(override.job, override.result);
   const env = Object.fromEntries(
     Object.entries(summaryJob.env ?? {}).map(([variable, expression]) => {
       if (expression === "${{ needs['ci-scope'].outputs.scope }}") return [variable, scope];
+      if (expression === "${{ needs['ci-scope'].outputs.run-dicom-preview }}")
+        return [variable, runDicomPreview];
       const output = expression.match(
         /^\$\{\{ needs\['ci-scope'\]\.outputs\.(evidence-[\w-]+) \}\}$/
       );
@@ -200,6 +212,31 @@ describe('CI summary governance', () => {
     expect(execution.stdout.trim().split('\n').sort()).toEqual(
       gates.map(job => `${job}: success`).sort()
     );
+  });
+
+  it('accepts skipped preview-smoke-dicom-lanes on full scope only when run-dicom-preview is false', () => {
+    const skippedAllowed = runSummary({
+      scope: 'full',
+      gateResult: 'success',
+      runDicomPreview: 'false',
+    });
+    expect(skippedAllowed.status).toBe(0);
+
+    const failedRejected = runSummary({
+      scope: 'full',
+      gateResult: 'success',
+      runDicomPreview: 'false',
+      override: { job: 'preview-smoke-dicom-lanes', result: 'failure' },
+    });
+    expect(failedRejected.status).toBe(1);
+
+    const skippedWhenEmptyRejected = runSummary({
+      scope: 'full',
+      gateResult: 'success',
+      runDicomPreview: '',
+      override: { job: 'preview-smoke-dicom-lanes', result: 'skipped' },
+    });
+    expect(skippedWhenEmptyRejected.status).toBe(1);
   });
 
   it.each(fullInvalidOutcomes)('rejects full scope when $job is "$result"', override => {

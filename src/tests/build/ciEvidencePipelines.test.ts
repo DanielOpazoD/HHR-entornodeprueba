@@ -199,6 +199,7 @@ describe('CI evidence pipelines', () => {
         'critical-coverage-report',
         'e2e-critical-lanes',
         'preview-smoke-lanes',
+        'preview-smoke-dicom-lanes',
         'rules-emulator',
         'unit-risk-shards',
       ].sort()

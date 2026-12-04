@@ -48,24 +48,35 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
     uses: 'actions/upload-artifact@v7',
     with: { path: 'dist/', 'if-no-files-found': 'error' },
   });
-  const lanes = jobs['preview-smoke-lanes'];
-  expect(lanes.needs).toEqual(['ci-scope', 'build']);
-  expect(lanes.strategy?.['fail-fast']).toBe(false);
-  expect(lanes.strategy?.matrix.lane).toEqual(PREVIEW_SMOKE_LANE_NAMES);
-  const laneRuns = lanes.steps.map(step => step.run ?? '');
-  expect(laneRuns).not.toContain('npm run build');
-  const bundleDownload = lanes.steps.findIndex(step => step.with?.name === 'dist');
-  expect(lanes.steps[bundleDownload]).toMatchObject({
-    uses: 'actions/download-artifact@v7',
-    with: { path: 'dist' },
-  });
-  expect(bundleDownload).toBeLessThan(
-    laneRuns.indexOf('node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}')
+  const appLanes = jobs['preview-smoke-lanes'];
+  const dicomLanes = jobs['preview-smoke-dicom-lanes'];
+  expect(appLanes.needs).toEqual(['ci-scope', 'build']);
+  expect(dicomLanes.needs).toEqual(['ci-scope', 'build']);
+  expect(appLanes.strategy?.['fail-fast']).toBe(false);
+  expect(dicomLanes.strategy?.['fail-fast']).toBe(false);
+  expect(appLanes.strategy?.matrix.lane).toEqual(['app']);
+  expect(dicomLanes.strategy?.matrix.lane).toEqual(
+    PREVIEW_SMOKE_LANE_NAMES.filter(lane => lane !== 'app')
   );
-  // A failed bundle fails every lane instead of skipping them, which would look green.
-  expect(lanes.if).toBe("${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' }}");
-  expect(lanes.steps[0]).toMatchObject({ if: "needs.build.result != 'success'" });
-  expect(lanes.steps[0].run).toContain('exit 1');
+  for (const laneJob of [appLanes, dicomLanes]) {
+    const laneRuns = laneJob.steps.map(step => step.run ?? '');
+    expect(laneRuns).not.toContain('npm run build');
+    const bundleDownload = laneJob.steps.findIndex(step => step.with?.name === 'dist');
+    expect(laneJob.steps[bundleDownload]).toMatchObject({
+      uses: 'actions/download-artifact@v7',
+      with: { path: 'dist' },
+    });
+    expect(bundleDownload).toBeLessThan(
+      laneRuns.indexOf('node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}')
+    );
+    expect(laneJob.steps[0]).toMatchObject({ if: "needs.build.result != 'success'" });
+    expect(laneJob.steps[0].run).toContain('exit 1');
+  }
+  // A failed bundle fails every active lane instead of skipping them, which would look green.
+  expect(appLanes.if).toBe("${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' }}");
+  expect(dicomLanes.if).toBe(
+    "${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' && needs.ci-scope.outputs.run-dicom-preview != 'false' }}"
+  );
 
   expect(fs.readFileSync('playwright.preview.config.ts', 'utf8')).toContain(
     'preview-smoke-blob-${previewLane}.zip'
@@ -75,7 +86,8 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
     // Playwright blobs are zips already: upload them as-is and download without
     // decompressing, so download-artifact never stream-unzips a zip within a zip.
     const blob = `preview-smoke-blob-${lane}.zip`;
-    const upload = lanes.steps.find(step => step.with?.name === blob);
+    const producerJob = lane === 'app' ? appLanes : dicomLanes;
+    const upload = producerJob.steps.find(step => step.with?.name === blob);
     expect(upload?.if).toBe(`always() && matrix.lane == '${lane}'`);
     expect(upload?.uses).toBe('actions/upload-artifact@v7');
     expect(upload?.with).toMatchObject({
@@ -92,12 +104,17 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
       path: 'reports/e2e/preview-blobs',
       'skip-decompress': true,
     });
+    if (lane !== 'app') {
+      expect(download?.if).toBe("needs.ci-scope.outputs.run-dicom-preview != 'false'");
+    }
   }
   expect(JSON.stringify(jobs.build)).not.toContain('preview');
   const mergeRuns = jobs['final-confidence-and-readiness'].steps.map(step => step.run ?? '');
   const merge = mergeRuns.findIndex(run => run.startsWith('npx playwright merge-reports'));
   expect(merge).toBeGreaterThanOrEqual(0);
-  expect(mergeRuns.indexOf('test "$PREVIEW_LANES_RESULT" = success')).toBeGreaterThan(merge);
+  expect(
+    mergeRuns.findIndex(run => run.includes('test "$PREVIEW_LANES_RESULT" = success'))
+  ).toBeGreaterThan(merge);
   expect(mergeRuns.indexOf('node scripts/check-preview-smoke-completeness.mjs')).toBeGreaterThan(
     merge
   );

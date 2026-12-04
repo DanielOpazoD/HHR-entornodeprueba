@@ -27,6 +27,9 @@ const runInstall = (
     cachedDebs = [] as string[],
     debCacheExists = true,
     installed = ['ii |libfake_1:2_amd64.deb', 'rc |libgone_1_amd64.deb'],
+    cachedChromiumBinary = false,
+    dpkgExitCode = 0,
+    dpkgAuditOutput = '',
   } = {}
 ) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-chromium-install-'));
@@ -36,12 +39,20 @@ const runInstall = (
   const disabled = path.join(root, 'disabled');
   const archives = path.join(root, 'archives');
   const debCache = path.join(root, 'deb-cache');
+  const browsersDir = path.join(root, 'ms-playwright');
   const aptConf = path.join(root, 'apt.conf.d');
   fs.mkdirSync(aptConf);
   fs.mkdirSync(bin);
   fs.mkdirSync(sources);
   if (debCacheExists) fs.mkdirSync(debCache);
   for (const deb of cachedDebs) fs.writeFileSync(path.join(debCache, deb), 'deb');
+  if (cachedChromiumBinary) {
+    const chromeDir = path.join(browsersDir, 'chromium-1234', 'chrome-linux');
+    fs.mkdirSync(chromeDir, { recursive: true });
+    fs.writeFileSync(path.join(chromeDir, 'chrome'), '#!/usr/bin/env bash\nexit 0\n', {
+      mode: 0o755,
+    });
+  }
   fs.writeFileSync(
     path.join(sources, 'ubuntu.sources'),
     'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: noble\n'
@@ -51,6 +62,8 @@ const runInstall = (
     'deb [arch=amd64] https://packages.microsoft.com/ubuntu/24.04/prod noble main\n'
   );
   const calls = path.join(root, 'calls');
+  const dpkgCalls = path.join(root, 'dpkg-calls');
+  const aptGetCalls = path.join(root, 'apt-get-calls');
   const downloads = path.join(root, 'downloads');
   const githubOutput = path.join(root, 'github-output');
   fs.writeFileSync(
@@ -63,6 +76,28 @@ const runInstall = (
       `[ "$(wc -l < "${calls}")" -gt ${failures} ]`,
       '',
     ].join('\n'),
+    { mode: 0o755 }
+  );
+  fs.writeFileSync(
+    path.join(bin, 'dpkg'),
+    [
+      '#!/usr/bin/env bash',
+      `echo "$*" >> "${dpkgCalls}"`,
+      'if [ "$1" = "--audit" ]; then',
+      dpkgAuditOutput ? `  echo '${dpkgAuditOutput}'` : '  :',
+      '  exit 0',
+      'fi',
+      'if [ "$1" = "--configure" ]; then',
+      '  exit 0',
+      'fi',
+      `exit ${dpkgExitCode}`,
+      '',
+    ].join('\n'),
+    { mode: 0o755 }
+  );
+  fs.writeFileSync(
+    path.join(bin, 'apt-get'),
+    ['#!/usr/bin/env bash', `echo "$*" >> "${aptGetCalls}"`, 'exit 0', ''].join('\n'),
     { mode: 0o755 }
   );
   fs.writeFileSync(
@@ -80,6 +115,7 @@ const runInstall = (
       APT_ARCHIVES_DIR: archives,
       APT_CONF_DIR: aptConf,
       CHROMIUM_DEB_CACHE: debCache,
+      PLAYWRIGHT_BROWSERS_PATH: browsersDir,
       CI_SUDO: '',
       GITHUB_OUTPUT: githubOutput,
     },
@@ -88,10 +124,18 @@ const runInstall = (
     aptStallLimit: fs.readFileSync(path.join(aptConf, '99hhr-ci-stall-limit'), 'utf8'),
     status: result.status,
     output: `${result.stdout}${result.stderr}`,
-    calls: fs.readFileSync(calls, 'utf8').trim().split('\n'),
+    calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [],
+    dpkgCalls: fs.existsSync(dpkgCalls)
+      ? fs.readFileSync(dpkgCalls, 'utf8').trim().split('\n')
+      : [],
+    aptGetCalls: fs.existsSync(aptGetCalls)
+      ? fs.readFileSync(aptGetCalls, 'utf8').trim().split('\n')
+      : [],
     remaining: fs.readdirSync(sources).sort(),
     disabled: fs.existsSync(disabled) ? fs.readdirSync(disabled).sort() : [],
-    downloads: fs.readFileSync(downloads, 'utf8').trim().split('\n'),
+    downloads: fs.existsSync(downloads)
+      ? fs.readFileSync(downloads, 'utf8').trim().split('\n')
+      : [],
     cachedAfter: fs.readdirSync(debCache).sort(),
     stepOutput: fs.existsSync(githubOutput) ? fs.readFileSync(githubOutput, 'utf8') : '',
   };
@@ -172,4 +216,50 @@ it('installs on a cache miss, before the package folder exists', () => {
   expect(result.status).toBe(0);
   expect(result.calls).toEqual(['playwright install --with-deps chromium']);
   expect(result.cachedAfter).toEqual([currentDeb]);
+});
+
+it('installs cached debs offline via dpkg without calling apt-get when browser and debs are cached', () => {
+  const baseline = runInstall(0);
+  const offline = runInstall(0, {
+    cachedDebs: [currentDeb],
+    cachedChromiumBinary: true,
+  });
+
+  expect(offline.status).toBe(0);
+  expect(offline.calls).toEqual([]);
+  expect(offline.dpkgCalls[0]).toContain('-i --auto-deconfigure --skip-same-version');
+  expect(offline.dpkgCalls[1]).toBe('--audit');
+  expect(offline.aptGetCalls).toEqual([]);
+  expect(offline.output).toContain('offline (skipped apt-get update)');
+  expect(offline.stepOutput).toBe(baseline.stepOutput);
+});
+
+it('falls back to playwright apt-get install when offline cached dpkg install fails', () => {
+  const result = runInstall(0, {
+    cachedDebs: [currentDeb],
+    cachedChromiumBinary: true,
+    dpkgExitCode: 1,
+  });
+
+  expect(result.status).toBe(0);
+  expect(result.output).toContain('Offline cached Chromium dependency install failed');
+  expect(result.aptGetCalls).toEqual([]);
+  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
+  expect(result.downloads).toEqual(['reused']);
+});
+
+it('repairs interrupted dpkg state via apt-get -f install before falling back to playwright', () => {
+  const result = runInstall(0, {
+    cachedDebs: [currentDeb],
+    cachedChromiumBinary: true,
+    dpkgExitCode: 1,
+    dpkgAuditOutput: 'libasound2t64 unpacked but not configured',
+  });
+
+  expect(result.status).toBe(0);
+  expect(result.output).toContain('Repairing interrupted dpkg state');
+  expect(result.dpkgCalls).toContain('--configure -a');
+  expect(result.aptGetCalls).toEqual(['update -qq', '-y -f install']);
+  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
+  expect(result.downloads).toEqual(['reused']);
 });

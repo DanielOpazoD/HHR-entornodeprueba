@@ -256,6 +256,7 @@ describe('main reuses the evidence of the pull request run that tested its tree'
       });
       expect(fs.readFileSync(outputFile, 'utf8')).toBe(
         `scope=reused\nreason=identical_tree_pull_request_run\n` +
+          `run_dicom_preview=true\n` +
           `evidence_run_id=100\nevidence_run_attempt=1\n` +
           `evidence_commit=${tested}\nevidence_tree=${mainTree}\n`
       );
