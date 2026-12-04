@@ -1,4 +1,5 @@
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { clearIndexedDatabases } from '@/services/storage/indexeddb/indexedDbDeleteController';
 
@@ -15,7 +16,7 @@ const APP_STORAGE_KEYS = new Set(['offlineQueue']);
 export const DATABASES_KEPT_BY_AUTOMATIC_REPAIR = ['HangaRoaDB'] as const; // sync queue + records
 export const STORAGE_KEYS_KEPT_BY_AUTOMATIC_REPAIR = new Set([
   'offlineQueue', // legacy offline queue
-  'hhr_pending_daily_record_patches_v1', // PENDING_DAILY_RECORD_PATCH_STORAGE_KEY
+  PENDING_DAILY_RECORD_PATCH_STORAGE_KEY,
   'hhr_bootstrap_storage_repair_v1', // bootstrap repair marker (sessionStorage)
   'hhr_bootstrap_recovery_v1', // client bootstrap recovery marker (sessionStorage)
 ]);

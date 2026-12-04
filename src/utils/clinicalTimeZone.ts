@@ -38,7 +38,12 @@ export const calendarStampInClinicalTimeZone = (now: Date = new Date()): Clinica
   };
 };
 
-/** Hospital calendar date (`YYYY-MM-DD`) for `now`, independent of the device time zone. */
+/**
+ * Hospital **calendar** date (`YYYY-MM-DD`, 00:00 rollover in `Pacific/Easter`), independent of
+ * the device time zone. Use for calendar bounds, print stamps and retention cutoffs; for the
+ * active **clinical shift day** (08:00 weekday / 09:00 weekend-holiday rollover), use
+ * `resolveCurrentClinicalDay()` in `src/utils/clinicalDayAdmissionUtils.ts`.
+ */
 export const getClinicalCalendarDateISO = (now: Date = new Date()): string =>
   calendarStampInClinicalTimeZone(now).iso;
 

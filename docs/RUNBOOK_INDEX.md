@@ -102,7 +102,7 @@ Usa cuando:
 
 Abrir en este orden:
 
-1. [DEVELOPER_COMMANDS.md](./DEVELOPER_COMMANDS.md)
+1. `package.json` y [CONTRIBUTING.md](../CONTRIBUTING.md)
 2. [RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md](./RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md)
 3. [CI_GATES_AND_FAILURE_RUNBOOKS.md](./CI_GATES_AND_FAILURE_RUNBOOKS.md)
 4. [RUNBOOK_PROFESSIONAL_RELEASE_CHECK.md](./RUNBOOK_PROFESSIONAL_RELEASE_CHECK.md)
@@ -137,7 +137,7 @@ Abrir en este orden:
 ## Documentos de entrada recomendados
 
 - Para orientarte en el repo completo: [DOCUMENTATION_MAP.md](./DOCUMENTATION_MAP.md)
-- Para comandos curados: [DEVELOPER_COMMANDS.md](./DEVELOPER_COMMANDS.md)
+- Para comandos del repo: `package.json` y [CONTRIBUTING.md](../CONTRIBUTING.md)
 - Para decidir dónde va cada cosa: [architecture.md](./architecture.md)
 - Para el estado actual y cadencia de mantenimiento: [PROJECT_STATUS.md](../PROJECT_STATUS.md) y [FOUNDATION_MAINTENANCE_CADENCE.md](./FOUNDATION_MAINTENANCE_CADENCE.md)
 
