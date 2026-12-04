@@ -73,7 +73,24 @@ const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx']);
 const EDITABLE_MARKDOWN_EXTENSIONS = new Set(['.md', '.mdx']);
 const LOCAL_DOC_LINK_PATTERNS = [/\/Users\//, /file:\/\//];
 
+const ALLOWED_ROOT_MARKDOWN_FILES = new Set([
+  'AGENTS.md',
+  'ARCHITECTURE.md',
+  'CHANGELOG.md',
+  'CLAUDE.md',
+  'CONTRIBUTING.md',
+  'PROJECT_STATUS.md',
+  'README.md',
+]);
+
 const forbiddenPatterns = [
+  {
+    id: 'root-stray-markdown',
+    description:
+      'One-off root markdown files (e.g. QA dumps) must not be tracked at repo root; move canonical docs under docs/ or delete scratch notes.',
+    match: file =>
+      !file.includes('/') && file.endsWith('.md') && !ALLOWED_ROOT_MARKDOWN_FILES.has(file),
+  },
   {
     id: 'macos-metadata',
     description: 'macOS metadata files must not be tracked.',
@@ -236,14 +253,14 @@ for (const basename of getSourceBasenameSet(HOOK_CONTROLLERS_DIR)) {
 
 // Every agent session loads AGENTS.md whole (CLAUDE.md includes it), so its size is a cost each session pays.
 const AGENTS_FILE = 'AGENTS.md';
-const AGENTS_MAX_BYTES = 20_000;
+const AGENTS_MAX_BYTES = 3_500;
 const agentsBytes = fs.statSync(path.join(root, AGENTS_FILE)).size;
 if (agentsBytes > AGENTS_MAX_BYTES) {
   failures.push({
     file: AGENTS_FILE,
     rule: {
       id: 'agents-size-ceiling',
-      description: `AGENTS.md pesa ${agentsBytes} bytes y su techo es ${AGENTS_MAX_BYTES}: deja aquí cada regla en una frase y lleva el detalle a docs/DOMAIN_RULES.md; sin tablas, porque Prettier las rellena con espacios.`,
+      description: `AGENTS.md pesa ${agentsBytes} bytes y su techo es ${AGENTS_MAX_BYTES}: convierte reglas mecánicas en tipos, lints o pruebas y deja aquí solo juicios irreducibles.`,
     },
   });
 }

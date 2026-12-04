@@ -12,8 +12,9 @@ import {
   type DailyRecordStoreChangedEventDetail,
 } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { pathsOverlap } from '@/services/storage/sync/dayTaskReplayGuard';
+import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 
-export const PENDING_DAILY_RECORD_PATCH_STORAGE_KEY = 'hhr_pending_daily_record_patches_v1';
+export { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY };
 export const PENDING_DAILY_RECORD_PATCH_TTL_MS = 5 * 60 * 1000;
 
 interface PendingPatchEntry {

@@ -108,21 +108,14 @@ Documentos que ayudan a ejecutar trabajo, validar cambios o entender un área co
 - `docs/architecture/*`
 - `docs/compliance/*`
 - README por módulo en `src/`
-- [docs/DEVELOPER_COMMANDS.md](DEVELOPER_COMMANDS.md)
 - [rules/README.md](../rules/README.md)
 - [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
 - [docs/architecture/FUNCTIONS_V2_MIGRATION_PLAN.md](architecture/FUNCTIONS_V2_MIGRATION_PLAN.md) — plan gradual Gen 1 → Gen 2 (Olas 0–4) y activación controlada de App Check
 
 ### Histórica o de trabajo
 
-Documentos útiles para contexto, pero no fuente primaria de reglas activas.
+Documentos útiles para memoria institucional y auditoría histórica (ignorados en búsquedas por defecto vía `.ignore`; no son fuente primaria de reglas activas):
 
-- [docs/testing/TEST_MEGATEST_BACKLOG.md](testing/TEST_MEGATEST_BACKLOG.md) — registro histórico cerrado de particiones de pruebas
-
-- `docs/*PHASE*_README.md`
-- `docs/*EXECUTION*.md`
-- `docs/*TRACKER*.md`
-- `docs/MODULE_EVALUATION_*.md`
 - `docs/archive/FOUNDATION_IMPROVEMENT_PLAN.md`
 - `docs/archive/MODULE_INVENTORY.md` — inventario inicial (reemplazado por `docs/architecture.md` y `scripts/config/feature-map.json`)
 - `docs/archive/REPO_PRINCIPLES.md` — guía histórica de principios (reemplazada por `docs/architecture.md` y `AGENTS.md`)

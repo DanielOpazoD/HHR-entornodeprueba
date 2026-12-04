@@ -1,5 +1,6 @@
 import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 import { resolveFirestoreLocalCacheMode } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 import { deleteIndexedDatabase } from './indexedDbDeleteController';
@@ -10,7 +11,7 @@ export const LOCAL_DAILY_RECORD_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY = 'hhr_daily_records_prune_last_run_v1';
 export const LEGACY_FIRESTORE_CACHE_CLEANED_KEY = 'hhr_firestore_legacy_cache_cleaned_v1';
 
-const PENDING_PATCH_STORAGE_KEY = 'hhr_pending_daily_record_patches_v1';
+const PENDING_PATCH_STORAGE_KEY = PENDING_DAILY_RECORD_PATCH_STORAGE_KEY;
 
 const extractCalendarDates = (value: unknown): string[] => {
   if (typeof value !== 'string') {

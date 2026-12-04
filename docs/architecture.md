@@ -190,7 +190,7 @@ esta tabla.
 | [`analytics/`](../src/features/analytics/README.md)                   | Estadísticas MINSAL/DEIS, CUDYR por nivel de cuidado y traslados, en la ruta `/statistics`                  |
 | `audit-documents/`                                                    | Descarga en ZIP los informes oficiales de Eloísa de una lista de RUT, para auditorías                       |
 | `auth/`                                                               | Pantalla de ingreso: cuenta Google y acceso de enfermería                                                   |
-| [`backup/`](../src/features/backup/README.md)                         | Explorar, guardar, revisar y mantener los respaldos históricos                                              |
+| `backup/`                                                             | Explorar, guardar, revisar y mantener los respaldos históricos                                              |
 | [`census/`](../src/features/census/README.md)                         | Censo diario: camas, pacientes, ingresos, altas, traslados y turnos. Núcleo de la aplicación                |
 | [`clinical-documents/`](../src/features/clinical-documents/README.md) | Epicrisis, evoluciones e informes médicos del episodio: borrador, guardado automático, impresión y PDF      |
 | [`clinical-library/`](../src/features/clinical-library/README.md)     | Botón «Documentos» del censo: formularios para completar, protocolos, infografías y herramientas clínicas   |

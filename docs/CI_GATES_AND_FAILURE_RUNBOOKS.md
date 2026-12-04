@@ -9,7 +9,7 @@ Definir una ruta corta para desarrollo diario, los criterios de cierre y calidad
 ## Punto de entrada recomendado
 
 - Para elegir runbook por incidente o tipo de cambio: [docs/RUNBOOK_INDEX.md](./RUNBOOK_INDEX.md)
-- Para comandos curados del repo: [docs/DEVELOPER_COMMANDS.md](./DEVELOPER_COMMANDS.md)
+- Para comandos del repo: `package.json` y [CONTRIBUTING.md](../CONTRIBUTING.md)
 - Para política de decisiones de ingeniería: [docs/ENGINEERING_CHANGE_DECISION_POLICY.md](./ENGINEERING_CHANGE_DECISION_POLICY.md)
 
 Si la change toca reglas generadas o documentación operativa, verificar además los

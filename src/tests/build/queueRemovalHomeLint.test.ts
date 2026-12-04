@@ -72,4 +72,34 @@ describe('SAVE-03: only the queue modules remove queue tasks or the local databa
       )
     ).toEqual([]);
   });
+
+  it.each([
+    'localStorage.clear();',
+    'window.localStorage.clear();',
+    'sessionStorage.clear();',
+    "localStorage.removeItem('hhr_pending_daily_record_patches_v1');",
+    "window.localStorage?.setItem('hhr_pending_daily_record_patches_v1', '{}');",
+    'localStorage.removeItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);',
+  ])(
+    'rejects indiscriminate storage clears or pending-patch mutation outside its controller: %s',
+    async code => {
+      const [message] = await violations(code);
+      expect(message?.message).toContain('hhr_pending_daily_record_patches_v1');
+    }
+  );
+
+  it('allows pending-patch reads everywhere and writes only inside dailyRecordPendingPatchController', async () => {
+    expect(
+      await violations(
+        "window.localStorage?.getItem('hhr_pending_daily_record_patches_v1');",
+        'src/services/storage/indexeddb/indexedDbLocalHygieneService.ts'
+      )
+    ).toEqual([]);
+    expect(
+      await violations(
+        'localStorage.removeItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);',
+        'src/hooks/controllers/dailyRecordPendingPatchController.ts'
+      )
+    ).toEqual([]);
+  });
 });
