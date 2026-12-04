@@ -11,8 +11,19 @@ const RELEASE_CONFIDENCE_CONFIG_PATH = 'scripts/config/release-confidence-pack.j
 
 const readJson = filePath => JSON.parse(fs.readFileSync(filePath, 'utf8'));
 
+export const countCheckScriptFiles = root => {
+  const scriptsDir = path.join(root, 'scripts');
+  if (!fs.existsSync(scriptsDir)) {
+    return 0;
+  }
+  return fs
+    .readdirSync(scriptsDir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && /^check-.*\.mjs$/.test(entry.name)).length;
+};
+
 export const readGuardrailGovernanceSummary = root => {
   const config = readJson(path.join(root, CONFIG_PATH));
+  const packageJson = readJson(path.join(root, PACKAGE_JSON_PATH));
   const blockingTiers = Array.isArray(config.blockingTiers) ? config.blockingTiers : [];
   const reportOnly = Array.isArray(config.reportOnly) ? config.reportOnly : [];
   const qualityChecks = Array.isArray(config.qualityAggregate?.checks)
@@ -23,6 +34,8 @@ export const readGuardrailGovernanceSummary = root => {
     blockingTierCount: blockingTiers.length,
     qualityCheckCount: qualityChecks.length,
     reportOnlyCount: reportOnly.length,
+    checkScriptFileCount: countCheckScriptFiles(root),
+    packageScriptCount: Object.keys(packageJson.scripts || {}).length,
   };
 };
 
@@ -235,6 +248,31 @@ export const collectGuardrailGovernanceIssues = root => {
     }
   }
 
+  const budgets = config.budgets && typeof config.budgets === 'object' ? config.budgets : null;
+  if (budgets) {
+    const enforceCeiling = (budgetKey, actual, subject) => {
+      const limit = budgets[budgetKey];
+      if (limit === undefined) return;
+      if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0) {
+        issues.push(
+          `budgets.${budgetKey}: expected non-negative integer, received ${String(limit)}`
+        );
+        return;
+      }
+      if (actual > limit) {
+        issues.push(
+          `budgets.${budgetKey}: ${subject} count ${actual} exceeds ceiling ${limit}; consolidate or retire an existing entry instead of expanding meta-governance.`
+        );
+      }
+    };
+
+    const qualityChecks = Array.isArray(qualityAggregate?.checks) ? qualityAggregate.checks : [];
+    enforceCeiling('maxQualityChecks', qualityChecks.length, 'qualityAggregate.checks');
+    enforceCeiling('maxReportOnlyGuards', reportOnly.length, 'reportOnly');
+    enforceCeiling('maxCheckScriptFiles', countCheckScriptFiles(root), 'scripts/check-*.mjs');
+    enforceCeiling('maxPackageScripts', Object.keys(scripts).length, 'package.json scripts');
+  }
+
   return issues;
 };
 
@@ -247,7 +285,7 @@ if (isDirectCliEntry(import.meta.url)) {
     failureHeader: 'Governance gaps found:',
     issues,
     okMessage: summary
-      ? `OK (${summary.qualityCheckCount} quality checks, ${summary.reportOnlyCount} report-only guards)`
+      ? `OK (${summary.qualityCheckCount} quality checks, ${summary.reportOnlyCount} report-only guards, ${summary.checkScriptFileCount} check-*.mjs, ${summary.packageScriptCount} package scripts)`
       : 'OK',
   });
 }

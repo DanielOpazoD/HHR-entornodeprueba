@@ -177,4 +177,42 @@ describe('guardrail governance support', () => {
       ...collectReferencedScripts(scripts, ['test:e2e:critical:ci'], new Set(), root),
     ]).toContain('check:flow-performance-budget');
   });
+
+  it('enforces meta-governance ceilings on checks, report-only guards, check-*.mjs files, and package scripts', () => {
+    const root = createRoot();
+    fs.writeFileSync(path.join(root, 'scripts/check-one.mjs'), 'export {};\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'scripts/check-two.mjs'), 'export {};\n', 'utf8');
+
+    const configPath = path.join(root, 'scripts/config/guardrail-governance.json');
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    config.budgets = {
+      maxQualityChecks: 0,
+      maxReportOnlyGuards: 0,
+      maxCheckScriptFiles: 1,
+      maxPackageScripts: 5,
+    };
+    writeJson(root, 'scripts/config/guardrail-governance.json', config);
+
+    const issues = collectGuardrailGovernanceIssues(root);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'budgets.maxQualityChecks: qualityAggregate.checks count 1 exceeds ceiling 0'
+        ),
+        expect.stringContaining(
+          'budgets.maxReportOnlyGuards: reportOnly count 1 exceeds ceiling 0'
+        ),
+        expect.stringContaining(
+          'budgets.maxCheckScriptFiles: scripts/check-*.mjs count 2 exceeds ceiling 1'
+        ),
+        expect.stringContaining(
+          'budgets.maxPackageScripts: package.json scripts count 9 exceeds ceiling 5'
+        ),
+      ])
+    );
+  });
+
+  it('keeps the real repository within all declared guardrail governance budgets', () => {
+    expect(collectGuardrailGovernanceIssues(process.cwd())).toEqual([]);
+  });
 });

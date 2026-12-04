@@ -2,6 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { findCriticalAccessMatrixDrift } from './firestoreRulesCriticalAccessMatrixSupport.mjs';
 import { isDirectCliEntry, runIssueListCli } from './lib/cliEntry.mjs';
 import { RULE_ASSETS } from './rulesSourceSupport.mjs';
 
@@ -173,11 +174,16 @@ export const buildFirestoreRulesGovernanceReport = (root, options = {}) => {
 };
 
 if (isDirectCliEntry(import.meta.url)) {
-  const report = buildFirestoreRulesGovernanceReport(process.cwd());
+  const root = process.cwd();
+  const report = buildFirestoreRulesGovernanceReport(root);
+  const generatedRulesPath = path.join(root, report.generatedRules.file);
+  const matrixDriftIssues = fs.existsSync(generatedRulesPath)
+    ? findCriticalAccessMatrixDrift(fs.readFileSync(generatedRulesPath, 'utf8'))
+    : [];
   runIssueListCli({
     tag: 'firestore-rules-governance',
     failureHeader: 'Governance gaps found:',
-    issues: report.issues,
-    okMessage: `OK (${report.generatedRules.lines}/${report.generatedRules.maxLines} generated lines, ${report.fragments.length} owned fragments)`,
+    issues: [...report.issues, ...matrixDriftIssues],
+    okMessage: `OK (${report.generatedRules.lines}/${report.generatedRules.maxLines} generated lines, ${report.fragments.length} owned fragments, critical access matrix verified)`,
   });
 }
