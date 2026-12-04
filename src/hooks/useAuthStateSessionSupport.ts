@@ -143,11 +143,13 @@ export const createHandleLogout =
   async (reason: 'manual' | 'automatic' = 'manual') => {
     // The login form shows at once, but a sign-in there waits until this logout has finished.
     const finishLogout = beginPendingLogout();
-    // 1. Synchronous operations first — cannot be interrupted by navigation or tab close
-    setSessionState(createUnauthenticatedAuthSessionState());
-    resetLocationToLoginRoute();
+    // 1. Synchronous operations first — cannot be interrupted by navigation or tab close.
+    // Clear private caches before exposing the unauthenticated state so no consumer can
+    // observe the login screen while previous clinical data remains in memory.
     clearQueryCache();
     clearCachedUserAvatarProfiles();
+    setSessionState(createUnauthenticatedAuthSessionState());
+    resetLocationToLoginRoute();
 
     clearConfirmedAuthRole();
     clearRecentAuthenticatedSessionHint();

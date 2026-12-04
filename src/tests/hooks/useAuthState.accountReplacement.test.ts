@@ -4,12 +4,21 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 vi.unmock('@/hooks/useAuthState');
 
 import { useAuthState } from '@/hooks/useAuthState';
+import { resetSessionPermissionGuardForTests } from '@/hooks/useSessionPermissionGuard';
 import { queryClient } from '@/config/queryClient';
 import * as authSession from '@/services/auth/authSession';
 import * as authFallback from '@/services/auth/authFallback';
 import * as authUseCases from '@/application/auth/authSessionUseCases';
+import {
+  reportBasicReadPermissionDenied,
+  resetSessionPermissionStormDetector,
+} from '@/services/auth/sessionPermissionStormDetector';
 import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { AuthSessionState } from '@/types/authSessionTypes';
+
+const attemptNursingHandoffLogout = vi.hoisted(() => vi.fn(() => new Promise<boolean>(() => {})));
 
 vi.mock('@/services/auth/authSession', () => ({
   onAuthSessionStateChange: vi.fn(),
@@ -23,6 +32,17 @@ vi.mock('@/services/auth/authFallback', () => ({
 vi.mock('@/application/auth/authSessionUseCases', () => ({
   executeRedirectAuthResolution: vi.fn(),
   executeResolvedCurrentAuthSessionState: vi.fn(),
+}));
+
+vi.mock('@/services/auth/sessionPermissionProbe', () => ({
+  probeSessionReadPermission: vi.fn().mockResolvedValue('denied'),
+  hasRecentRecoveryReload: () => false,
+  markRecoveryReload: () => true,
+}));
+
+vi.mock('@/services/storage/sync/nursingHandoffSession', () => ({
+  attemptNursingHandoffLogout,
+  resumeOwnedNursingHandoff: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/services/session/sessionScopedStorageService', () => ({
@@ -68,6 +88,9 @@ describe('useAuthState admits a different account without a logout', () => {
     queryClient.clear();
     window.sessionStorage.clear();
     window.localStorage.clear();
+    setSessionGeneration(null);
+    resetSessionPermissionStormDetector();
+    resetSessionPermissionGuardForTests();
     vi.mocked(authSession.onAuthSessionStateChange).mockImplementation(
       (cb: (state: AuthSessionState) => void | Promise<void>) => {
         deliver = cb;
@@ -121,5 +144,29 @@ describe('useAuthState admits a different account without a logout', () => {
     await admit(result, authorized('hhrn_synthetic_a'));
 
     expect(queryClient.getQueryData(CENSUS_KEY)).toEqual({ note: 'NOCHE SINTETICA A' });
+  });
+
+  it('clears the private query cache synchronously before entering unauthorized on a permission storm', async () => {
+    const { result } = renderHook(() => useAuthState());
+    await waitFor(() => expect(result.current.authLoading).toBe(false));
+    await admit(result, authorized('hhrn_synthetic_a'));
+    window.localStorage.setItem(SESSION_OWNER_KEY, 'user:hhrn_synthetic_a');
+    setSessionGeneration('synthetic-generation', 'user:hhrn_synthetic_a');
+    queryClient.setQueryData(CENSUS_KEY, { note: 'NOCHE SINTETICA A' });
+
+    await act(async () => {
+      reportBasicReadPermissionDenied('records:subscribeToRecord', {
+        now: 1_000,
+        error: { code: 'permission-denied' },
+      });
+      reportBasicReadPermissionDenied('catalog:nurse catalog', {
+        now: 2_000,
+        error: { code: 'permission-denied' },
+      });
+    });
+
+    await waitFor(() => expect(result.current.sessionState.status).toBe('unauthorized'));
+    expect(queryClient.getQueryData(CENSUS_KEY)).toBeUndefined();
+    expect(attemptNursingHandoffLogout).not.toHaveBeenCalled();
   });
 });

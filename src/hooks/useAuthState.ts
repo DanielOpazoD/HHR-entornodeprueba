@@ -237,9 +237,12 @@ export const useAuthState = (): UseAuthStateReturn => {
   // anónima (signature mode) no tiene rol efectivo en las reglas y el usuario
   // de bootstrap E2E no tiene sesión Firebase — en ambos casos las lecturas
   // básicas se deniegan por diseño, no por una sesión perdida.
+  // Se pasa closeSession (síncrono antes de su primer await) y no handleLogout:
+  // una sesión sin permisos ya no puede enviar una entrega de turno y el cache
+  // clínico debe vaciarse antes de mostrar la pantalla de acceso.
   useSessionPermissionGuard(
     sessionState.status === 'authorized' && !e2eBootstrapUser ? currentUser : null,
-    handleLogout,
+    closeSession,
     setSessionState
   );
   useResolvedAuthBootstrap({
