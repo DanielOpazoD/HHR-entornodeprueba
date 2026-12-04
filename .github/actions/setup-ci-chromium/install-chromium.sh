@@ -22,12 +22,45 @@ sources_dir=${APT_SOURCES_DIR:-/etc/apt/sources.list.d}
 disabled_dir=${APT_DISABLED_SOURCES_DIR:-/etc/apt/sources.list.d.ci-disabled}
 archives_dir=${APT_ARCHIVES_DIR:-/var/cache/apt/archives}
 deb_cache=${CHROMIUM_DEB_CACHE:-$HOME/.cache/hhr-chromium-debs}
+browsers_dir=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}
 apt_conf_dir=${APT_CONF_DIR:-/etc/apt/apt.conf.d}
 sudo_cmd=${CI_SUDO-sudo}
 
 limit_apt_stalls() {
   printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "2";\n' |
     $sudo_cmd tee "$apt_conf_dir/99hhr-ci-stall-limit" >/dev/null
+}
+
+has_cached_chromium() {
+  [ -d "$browsers_dir" ] || return 1
+  local binary
+  binary=$(find "$browsers_dir" -maxdepth 4 -path '*/chromium*' -type f \
+    \( -name 'chrome' -o -name 'headless_shell' -o -name 'chrome-headless-shell' \) 2>/dev/null | head -n 1)
+  [ -n "$binary" ] && [ -x "$binary" ]
+}
+
+install_from_cached_debs() {
+  [ -d "$deb_cache" ] || return 1
+  has_cached_chromium || return 1
+  command -v dpkg >/dev/null 2>&1 || return 1
+  local debs=()
+  local deb
+  for deb in "$deb_cache"/*.deb; do
+    [ -f "$deb" ] && debs+=("$deb")
+  done
+  [ "${#debs[@]}" -gt 0 ] || return 1
+
+  if $sudo_cmd dpkg -i --skip-same-version "${debs[@]}"; then
+    local audit
+    audit=$(dpkg --audit 2>&1 || true)
+    if [ -z "$audit" ]; then
+      echo "Installed ${#debs[@]} cached Chromium dependency packages offline (skipped apt-get update)."
+      return 0
+    fi
+  fi
+
+  echo "::warning::Offline cached Chromium dependency install failed; falling back to apt-get."
+  return 1
 }
 
 seed_cached_debs() {
@@ -71,6 +104,11 @@ install_chromium() {
 }
 
 limit_apt_stalls
+if install_from_cached_debs; then
+  keep_installed_debs
+  exit 0
+fi
+
 seed_cached_debs
 if install_chromium; then
   keep_installed_debs

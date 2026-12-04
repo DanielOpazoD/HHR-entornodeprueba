@@ -394,4 +394,43 @@ describe('CI change scope classification', () => {
       }).scope
     ).toBe('full');
   });
+
+  it('skips DICOM preview lanes only for bounded full-scope PRs that do not touch DICOM, radiology, clinical-library, build or dependency files', () => {
+    const config = loadCiChangeScopeConfig(process.cwd());
+    const classify = (files: ReturnType<typeof changed>[], eventName = 'pull_request') =>
+      classifyCiChangeScope({ eventName, files, config });
+
+    expect(
+      classify([changed('src/features/census/controllers/clinicalDocumentPresenceController.ts')])
+    ).toMatchObject({ scope: 'full', runDicomPreview: false });
+
+    for (const triggerFile of [
+      'src/features/radiology/dicom-viewer/DicomViewer.tsx',
+      'src/services/radiology/mmradDicomService.ts',
+      'src/features/clinical-library/components/tools/forms/ClinicalFormEditor.tsx',
+      'e2e/dicom-viewer.spec.ts',
+      'vite.config.ts',
+      'package.json',
+      '.github/workflows/ci-cd.yml',
+      '.github/actions/setup-ci-chromium/install-chromium.sh',
+    ]) {
+      expect(classify([changed(triggerFile)]), triggerFile).toMatchObject({
+        scope: 'full',
+        runDicomPreview: true,
+      });
+    }
+
+    expect(
+      classify(
+        [changed('src/features/census/controllers/clinicalDocumentPresenceController.ts')],
+        'push'
+      )
+    ).toMatchObject({ scope: 'full', runDicomPreview: true });
+
+    expect(
+      classify([
+        changed('src/features/census/controllers/clinicalDocumentPresenceController.ts', 'removed'),
+      ])
+    ).toMatchObject({ scope: 'full', runDicomPreview: true });
+  });
 });

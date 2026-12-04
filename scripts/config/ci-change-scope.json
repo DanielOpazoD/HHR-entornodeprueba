@@ -48,5 +48,27 @@
       "scripts/check-unreachable-modules.mjs"
     ],
     "paths": ["src/tests/scripts/**", "src/tests/build/**"]
-  }
+  },
+  "dicomPreviewTriggers": [
+    "src/features/radiology/**",
+    "src/services/radiology/**",
+    "src/features/clinical-library/**",
+    "src/features/census/components/clinical-explorer/**",
+    "src/tests/services/radiology/**",
+    "e2e/dicom-viewer.spec.ts",
+    "e2e/helpers/**",
+    "scripts/previewSmokeLaneSupport.mjs",
+    "scripts/run-preview-smoke-lane.mjs",
+    "scripts/check-preview-smoke-completeness.mjs",
+    "scripts/config/ci-change-scope.json",
+    "scripts/ciChangeScopeSupport.mjs",
+    "scripts/classify-ci-change-scope.mjs",
+    "playwright.preview.config.ts",
+    "playwright.preview-merge.config.ts",
+    "vite.config.ts",
+    "package.json",
+    "package-lock.json",
+    ".github/workflows/ci-cd.yml",
+    ".github/actions/setup-ci-chromium/**"
+  ]
 }

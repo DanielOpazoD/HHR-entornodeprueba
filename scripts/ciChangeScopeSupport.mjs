@@ -22,17 +22,56 @@ const matchesAny = (file, patterns = []) =>
 export const loadCiChangeScopeConfig = root =>
   JSON.parse(fs.readFileSync(path.join(root, CONFIG_PATH), 'utf8'));
 
+export const shouldRunDicomPreview = ({ eventName, files, config }) => {
+  if (eventName !== 'pull_request') {
+    return true;
+  }
+  if (!Array.isArray(files) || files.length === 0) {
+    return true;
+  }
+  if (files.length > Number(config?.maxFiles || 0)) {
+    return true;
+  }
+  const triggers = Array.isArray(config?.dicomPreviewTriggers) ? config.dicomPreviewTriggers : [];
+  if (triggers.length === 0) {
+    return true;
+  }
+  return files.some(file => {
+    const filename = normalizePath(file?.filename);
+    const status = String(file?.status || '').toLowerCase();
+    if (!filename || !SAFE_FILE_STATUSES.has(status)) {
+      return true;
+    }
+    return matchesAny(filename, triggers) || /(?:dicom|cornerstone|radiology)/i.test(filename);
+  });
+};
+
 export const classifyCiChangeScope = ({ eventName, files, config }) => {
   if (eventName !== 'pull_request') {
-    return { scope: 'full', reason: 'non_pull_request_event', usedFallback: false };
+    return {
+      scope: 'full',
+      reason: 'non_pull_request_event',
+      usedFallback: false,
+      runDicomPreview: true,
+    };
   }
 
   if (!Array.isArray(files) || files.length === 0) {
-    return { scope: 'full', reason: 'missing_changed_files', usedFallback: true };
+    return {
+      scope: 'full',
+      reason: 'missing_changed_files',
+      usedFallback: true,
+      runDicomPreview: true,
+    };
   }
 
   if (files.length > Number(config.maxFiles || 0)) {
-    return { scope: 'full', reason: 'change_set_too_large', usedFallback: true };
+    return {
+      scope: 'full',
+      reason: 'change_set_too_large',
+      usedFallback: true,
+      runDicomPreview: true,
+    };
   }
 
   const normalizedFiles = files.map(file => ({
@@ -41,7 +80,12 @@ export const classifyCiChangeScope = ({ eventName, files, config }) => {
   }));
 
   if (normalizedFiles.some(file => !file.filename || !SAFE_FILE_STATUSES.has(file.status))) {
-    return { scope: 'full', reason: 'unsafe_file_metadata', usedFallback: true };
+    return {
+      scope: 'full',
+      reason: 'unsafe_file_metadata',
+      usedFallback: true,
+      runDicomPreview: true,
+    };
   }
 
   const docs = config.docsOnly || {};
@@ -50,7 +94,12 @@ export const classifyCiChangeScope = ({ eventName, files, config }) => {
     return (docs.rootFiles || []).includes(filename) || matchesAny(filename, docs.directories);
   });
   if (isDocsOnly) {
-    return { scope: 'docs-only', reason: 'docs_allowlist', usedFallback: false };
+    return {
+      scope: 'docs-only',
+      reason: 'docs_allowlist',
+      usedFallback: false,
+      runDicomPreview: false,
+    };
   }
 
   const functions = config.functionsOnly || {};
@@ -62,7 +111,12 @@ export const classifyCiChangeScope = ({ eventName, files, config }) => {
     );
   });
   if (isFunctionsOnly) {
-    return { scope: 'functions-only', reason: 'functions_allowlist', usedFallback: false };
+    return {
+      scope: 'functions-only',
+      reason: 'functions_allowlist',
+      usedFallback: false,
+      runDicomPreview: false,
+    };
   }
 
   const netlify = config.netlifyOnly || {};
@@ -75,7 +129,12 @@ export const classifyCiChangeScope = ({ eventName, files, config }) => {
       );
     });
   if (isNetlifyOnly) {
-    return { scope: 'netlify-only', reason: 'netlify_allowlist', usedFallback: false };
+    return {
+      scope: 'netlify-only',
+      reason: 'netlify_allowlist',
+      usedFallback: false,
+      runDicomPreview: false,
+    };
   }
 
   const tooling = config.toolingOnly || {};
@@ -84,10 +143,20 @@ export const classifyCiChangeScope = ({ eventName, files, config }) => {
       (tooling.controls || []).includes(filename) || matchesAny(filename, tooling.paths)
   );
   if (isToolingOnly) {
-    return { scope: 'tooling-only', reason: 'tooling_allowlist', usedFallback: false };
+    return {
+      scope: 'tooling-only',
+      reason: 'tooling_allowlist',
+      usedFallback: false,
+      runDicomPreview: false,
+    };
   }
 
-  return { scope: 'full', reason: 'unclassified_or_mixed_change', usedFallback: true };
+  return {
+    scope: 'full',
+    reason: 'unclassified_or_mixed_change',
+    usedFallback: true,
+    runDicomPreview: shouldRunDicomPreview({ eventName, files: normalizedFiles, config }),
+  };
 };
 
 const splitNullDelimitedBuffers = value => {
@@ -106,7 +175,7 @@ const splitNullDelimitedBuffers = value => {
 export const parseGitNameStatus = value => {
   const fields = splitNullDelimitedBuffers(value);
   const files = [];
-  for (let index = 0; index < fields.length; ) {
+  for (let index = 0; index < fields.length;) {
     const gitStatus = fields[index].toString('ascii');
     index += 1;
     const isRenameOrCopy = gitStatus.startsWith('R') || gitStatus.startsWith('C');
@@ -135,7 +204,7 @@ export const collectChangedFilesFromGit = ({ root, baseSha, headSha, execFile = 
   );
   const fields = splitNullDelimitedBuffers(output);
   const files = [];
-  for (let index = 0; index < fields.length; ) {
+  for (let index = 0; index < fields.length;) {
     const header = fields[index++].toString('ascii');
     const match = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z][0-9]*)$/.exec(header);
     if (!match) throw new Error('Invalid Git raw diff metadata.');

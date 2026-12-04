@@ -15,9 +15,11 @@ const writeOutput = result => {
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath) {
     const { runId = '', runAttempt = '', commit = '', tree = '' } = result.evidence ?? {};
+    const runDicomPreview = result.runDicomPreview === false ? 'false' : 'true';
     fs.appendFileSync(
       outputPath,
       `scope=${result.scope}\nreason=${result.reason}\n` +
+        `run_dicom_preview=${runDicomPreview}\n` +
         `evidence_run_id=${runId}\nevidence_run_attempt=${runAttempt}\n` +
         `evidence_commit=${commit}\nevidence_tree=${tree}\n`,
       'utf8'

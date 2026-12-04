@@ -198,7 +198,7 @@
       "reason": "Built-preview browser smoke in CI.",
       "command": "npm run ci:preview-smoke:built",
       "workflow": ".github/workflows/ci-cd.yml",
-      "entryJob": "preview-smoke-lanes"
+      "entryJob": "preview-smoke-dicom-lanes"
     },
     {
       "file": "e2e/eloisa-day-bootstrap-critical.spec.ts",
