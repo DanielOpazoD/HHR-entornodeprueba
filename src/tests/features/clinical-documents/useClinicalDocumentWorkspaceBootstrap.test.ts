@@ -39,7 +39,6 @@ describe('useClinicalDocumentWorkspaceBootstrap', () => {
     controllerMocks.listActiveClinicalDocumentTemplates.mockReturnValue([localTemplate]);
     controllerMocks.buildClinicalDocumentEpisodeContext.mockReturnValue({
       episodeKey: '11.111.111-1__2026-03-06',
-      documentLookupEpisodeKeys: ['11111111-1__2026-03-06'],
       sourceDailyRecordDate: '2026-03-06',
       specialty: 'Medicina',
     });
@@ -92,17 +91,16 @@ describe('useClinicalDocumentWorkspaceBootstrap', () => {
     expect(result.current.documents[0]?.patientInfoTitle).toBe('Información del Paciente');
 
     expect(clinicalDocumentUseCases.subscribeClinicalDocumentsByEpisodeKeys).toHaveBeenCalledWith(
-      ['11.111.111-1__2026-03-06', '11111111-1__2026-03-06'],
+      ['11.111.111-1__2026-03-06'],
       expect.any(Function),
       'hhr',
       expect.objectContaining({ onError: expect.any(Function) })
     );
   });
 
-  it('ignores legacy alternate-key documents when the current patient has a canonical episode id', async () => {
+  it('ignores documents belonging to another episode key', async () => {
     controllerMocks.buildClinicalDocumentEpisodeContext.mockReturnValue({
-      episodeKey: 'episode-current-patient',
-      documentLookupEpisodeKeys: ['11.111.111-1__2026-03-06'],
+      episodeKey: 'ep_current_patient',
       patientRut: '11.111.111-1',
       sourceDailyRecordDate: '2026-03-06',
       specialty: 'Medicina',
@@ -117,7 +115,7 @@ describe('useClinicalDocumentWorkspaceBootstrap', () => {
           }),
           buildDocument({
             id: 'current-doc',
-            episodeKey: 'episode-current-patient',
+            episodeKey: 'ep_current_patient',
             patientName: 'Paciente Test',
           }),
         ]);
@@ -149,14 +147,12 @@ describe('useClinicalDocumentWorkspaceBootstrap', () => {
       return rut === '22.222.222-2'
         ? {
             episodeKey: 'ep_new_patient',
-            documentLookupEpisodeKeys: [],
             patientRut: '22.222.222-2',
             sourceDailyRecordDate: '2026-03-06',
             specialty: 'Medicina',
           }
         : {
             episodeKey: 'ep_old_patient',
-            documentLookupEpisodeKeys: [],
             patientRut: '11.111.111-1',
             sourceDailyRecordDate: '2026-03-06',
             specialty: 'Medicina',

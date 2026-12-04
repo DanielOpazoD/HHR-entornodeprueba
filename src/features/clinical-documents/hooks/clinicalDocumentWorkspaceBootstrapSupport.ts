@@ -2,7 +2,6 @@ import type {
   ClinicalDocumentRecord,
   ClinicalDocumentTemplate,
 } from '@/domain/clinical-documents/entities';
-import { isLegacyClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { normalizeRut } from '@/utils/rutUtils';
 
 export const resolveSelectedClinicalTemplateId = (
@@ -46,27 +45,16 @@ const filterDocumentsForCurrentPatientIdentity = (
 export const filterClinicalDocumentsForCurrentEpisode = ({
   documents,
   currentEpisodeKey,
-  allowedEpisodeKeys,
   currentPatientRut,
 }: {
   documents: ClinicalDocumentRecord[];
   currentEpisodeKey: string;
-  allowedEpisodeKeys: string[];
   currentPatientRut?: string;
-}): ClinicalDocumentRecord[] => {
-  if (!isLegacyClinicalEpisodeKey(currentEpisodeKey)) {
-    return filterDocumentsForCurrentPatientIdentity(
-      documents.filter(document => document.episodeKey === currentEpisodeKey),
-      currentPatientRut
-    );
-  }
-
-  const allowed = new Set(allowedEpisodeKeys);
-  return filterDocumentsForCurrentPatientIdentity(
-    documents.filter(document => allowed.has(document.episodeKey)),
+}): ClinicalDocumentRecord[] =>
+  filterDocumentsForCurrentPatientIdentity(
+    documents.filter(document => document.episodeKey === currentEpisodeKey),
     currentPatientRut
   );
-};
 
 export const resolveNextSelectedClinicalDocumentId = (
   documents: ClinicalDocumentRecord[],

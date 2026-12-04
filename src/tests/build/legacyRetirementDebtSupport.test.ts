@@ -59,6 +59,7 @@ describe('legacyRetirementDebtSupport', () => {
 
     expect(report.status).toBe('ok');
     expect(report.openSurfaceCount).toBe(0);
+    expect(formatLegacyRetirementDebtMarkdown(report)).toContain('- Open surfaces: 0/0');
     expect(report.surfaces[0]).toEqual(
       expect.objectContaining({
         id: 'role-aliases',
@@ -66,6 +67,18 @@ describe('legacyRetirementDebtSupport', () => {
         status: 'ok',
         signal: 'documented',
       })
+    );
+
+    const reopened = buildLegacyRetirementDebtReport({
+      config: {
+        ...baseConfig,
+        maxOpenSurfaces: 0,
+        surfaces: [{ ...baseConfig.surfaces[0], phase: 'restrict' }],
+      },
+    });
+    expect(reopened.status).toBe('degraded');
+    expect(reopened.issues).toEqual(
+      expect.arrayContaining(['open legacy surfaces 1 exceed budget 0'])
     );
   });
 

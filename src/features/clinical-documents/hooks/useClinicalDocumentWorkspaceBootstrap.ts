@@ -64,10 +64,7 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
     () => buildClinicalDocumentEpisodeContext(patient, currentDateString, bedId),
     [bedId, currentDateString, patient]
   );
-  const episodeKeys = useMemo(
-    () => Array.from(new Set([episode.episodeKey, ...(episode.documentLookupEpisodeKeys || [])])),
-    [episode.documentLookupEpisodeKeys, episode.episodeKey]
-  );
+  const episodeKeys = useMemo(() => [episode.episodeKey], [episode.episodeKey]);
 
   const resolvedSelectedTemplateId = useMemo(() => {
     return resolveSelectedClinicalTemplateId(templates, selectedTemplateId);
@@ -109,7 +106,6 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
         const currentEpisodeDocuments = filterClinicalDocumentsForCurrentEpisode({
           documents: docs,
           currentEpisodeKey: episode.episodeKey,
-          allowedEpisodeKeys: episodeKeys,
           currentPatientRut: patient.rut,
         });
         if (!confirmed && currentEpisodeDocuments.length === 0) {

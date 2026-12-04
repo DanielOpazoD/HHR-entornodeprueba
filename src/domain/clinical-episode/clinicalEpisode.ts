@@ -29,19 +29,6 @@ export interface PatientMovementClassification {
   isNewAdmission: boolean;
 }
 
-export interface ClinicalEpisodeFallbackEvent {
-  source?: string;
-  reason: 'missing_clinical_episode_id';
-  fallbackEpisodeKey: string;
-  hasRut: boolean;
-  hasAdmissionTime: boolean;
-}
-
-export interface ClinicalEpisodeResolutionOptions {
-  source?: string;
-  onFallback?: (event: ClinicalEpisodeFallbackEvent) => void;
-}
-
 export interface LegacyClinicalEpisodeKeyParts {
   rut: string;
   admissionDate: string;
@@ -63,9 +50,6 @@ export const buildClinicalEpisodeKey = (
 
 export const normalizeClinicalEpisodeId = (clinicalEpisodeId?: string): string =>
   String(clinicalEpisodeId || '').trim();
-
-export const isCanonicalClinicalEpisodeId = (clinicalEpisodeId?: string): boolean =>
-  normalizeClinicalEpisodeId(clinicalEpisodeId).startsWith('ep_');
 
 export const isLegacyClinicalEpisodeKey = (episodeKey: string): boolean =>
   episodeKey.includes('__');
@@ -106,43 +90,6 @@ const uniqueNonEmpty = (values: Array<string | undefined | null>): string[] =>
     new Set(values.map(value => String(value || '').trim()).filter(value => value.length > 0))
   );
 
-export const buildClinicalEpisodeKeyCandidates = (
-  patient: PatientEpisodeContract,
-  primaryEpisodeKey?: string
-): string[] => {
-  const persistedEpisodeId = normalizeClinicalEpisodeId(patient.clinicalEpisodeId);
-  const normalizedPrimaryEpisodeKey = normalizeClinicalEpisodeId(primaryEpisodeKey);
-  if (
-    isCanonicalClinicalEpisodeId(normalizedPrimaryEpisodeKey) ||
-    isCanonicalClinicalEpisodeId(persistedEpisodeId)
-  ) {
-    return uniqueNonEmpty([primaryEpisodeKey, persistedEpisodeId]);
-  }
-
-  const rut = String(patient.rut || '').trim();
-  const rutWithoutDots = stripRutDots(rut);
-  const admissionDate = resolveClinicalEpisodeAdmissionDate(patient);
-  const admissionTime = patient.admissionTime;
-
-  return uniqueNonEmpty([
-    primaryEpisodeKey,
-    patient.clinicalEpisodeId,
-    rut ? buildClinicalEpisodeKey(rut, admissionDate, admissionTime) : undefined,
-    rutWithoutDots && rutWithoutDots !== rut
-      ? buildClinicalEpisodeKey(rutWithoutDots, admissionDate, admissionTime)
-      : undefined,
-    rut ? buildClinicalEpisodeKey(rut, admissionDate) : undefined,
-    rutWithoutDots && rutWithoutDots !== rut
-      ? buildClinicalEpisodeKey(rutWithoutDots, admissionDate)
-      : undefined,
-  ]);
-};
-
-export const buildClinicalEpisodeLookupKeys = (
-  patient: PatientEpisodeContract,
-  primaryEpisodeKey?: string
-): string[] => buildClinicalEpisodeKeyCandidates(patient, primaryEpisodeKey);
-
 const shiftIsoDate = (isoDate: string, deltaDays: number): string | null => {
   if (!ISO_DATE_ONLY_PATTERN.test(isoDate)) return null;
   const date = new Date(`${isoDate}T00:00:00.000Z`);
@@ -177,37 +124,20 @@ export const buildLegacyClinicalDocumentEpisodeLookupKeys = ({
   );
 };
 
-export const resolveClinicalEpisodeIdentifier = (
-  patient: PatientEpisodeContract,
-  options: ClinicalEpisodeResolutionOptions = {}
-): string => {
-  const persistedEpisodeId = normalizeClinicalEpisodeId(patient.clinicalEpisodeId);
-  if (persistedEpisodeId) {
-    return persistedEpisodeId;
-  }
-
-  const fallbackEpisodeKey = buildClinicalEpisodeKey(
+export const resolvePatientEpisodeKey = (patient: PatientEpisodeContract): string =>
+  normalizeClinicalEpisodeId(patient.clinicalEpisodeId) ||
+  buildClinicalEpisodeKey(
     patient.rut || '',
     resolveClinicalEpisodeAdmissionDate(patient),
     patient.admissionTime
   );
-  options.onFallback?.({
-    source: options.source,
-    reason: 'missing_clinical_episode_id',
-    fallbackEpisodeKey,
-    hasRut: Boolean(patient.rut?.trim()),
-    hasAdmissionTime: Boolean(normalizeClinicalEpisodeTime(patient.admissionTime)),
-  });
-  return fallbackEpisodeKey;
-};
 
 export const resolveClinicalEpisode = (
   patient: PatientEpisodeContract,
   context?: {
     sourceDailyRecordDate?: string;
     sourceBedId?: string;
-  },
-  options: ClinicalEpisodeResolutionOptions = {}
+  }
 ): ClinicalEpisode => ({
   patientRut: patient.rut || '',
   patientName: patient.patientName || '',
@@ -216,7 +146,7 @@ export const resolveClinicalEpisode = (
   sourceDailyRecordDate: context?.sourceDailyRecordDate,
   sourceBedId: context?.sourceBedId,
   specialty: patient.specialty,
-  episodeKey: resolveClinicalEpisodeIdentifier(patient, options),
+  episodeKey: resolvePatientEpisodeKey(patient),
 });
 
 export const buildPatientPresenceSnapshot = (
@@ -235,7 +165,7 @@ export const buildPatientPresenceSnapshot = (
     patientName: patient.patientName || '',
     admissionDate,
     admissionTime: patient.admissionTime,
-    episodeKey: resolveClinicalEpisodeIdentifier(patient),
+    episodeKey: resolvePatientEpisodeKey(patient),
   };
 };
 

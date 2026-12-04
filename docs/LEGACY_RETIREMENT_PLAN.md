@@ -1,8 +1,8 @@
 # Legacy Retirement Plan
 
-Estado: activo
+Estado: retirado (0/0 superficies abiertas)
 Owner: architecture
-Última actualización: 2026-11-23
+Última actualización: 2026-12-03
 
 ## Scope
 
@@ -16,9 +16,9 @@ El puente de lectura de Firebase antiguo y el alias de rol heredado `viewer_cens
    - El alias heredado `viewer_census` y su write-back de canonización fueron retirados de reglas, Functions, Netlify auth y `roleService`.
    - `legacyRoleAliasStatic.test.ts` mantiene el bloqueo en cero entradas.
 
-2. legacy clinical document (retirado) and legacy episode hydration
+2. legacy clinical document (retirado) and legacy episode hydration (retirado)
    - Los valores por defecto de actores de auditoría v1 en legacy clinical document (`LEGACY_AUDIT_ACTOR_DEFAULTS` / `normalizeLegacyAuditActors`) fueron retirados de `src/domain/clinical-documents/compatibility.ts` con presupuesto `0/0`.
-   - Mantener la hidratación de legacy episode keys (`rut__admissionDate`) encapsulada en `src/domain/clinical-episode/clinicalEpisode.ts` mientras existan ingresos manuales sin `clinicalEpisodeId` de Eloísa.
+   - La hidratación multi-clave de legacy episode (`buildClinicalEpisodeKeyCandidates`, `documentLookupEpisodeKeys`, `resolveClinicalEpisodeIdentifier`) fue retirada de `src/domain/clinical-episode/clinicalEpisode.ts`, documentos clínicos y presencia documental del censo con presupuesto `0/0`.
    - No propagar shape legacy hacia UI, repositories nuevos ni casos de uso.
 
 ## Non-goals

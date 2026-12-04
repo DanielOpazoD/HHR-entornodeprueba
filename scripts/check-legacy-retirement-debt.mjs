@@ -152,11 +152,12 @@ export const buildLegacyRetirementDebtReport = ({ config, observedConsumersBySur
       observedConsumersBySurface,
     })
   );
+  const hasOpenSurfaceBudget = hasNumericBudget(config?.maxOpenSurfaces);
   const maxOpenSurfaces = asNumber(config?.maxOpenSurfaces);
   const openSurfaceCount = surfaces.filter(surface => surface.phase !== 'retired').length;
   const issues = surfaces.flatMap(surface => surface.issues);
 
-  if (maxOpenSurfaces > 0 && openSurfaceCount > maxOpenSurfaces) {
+  if (hasOpenSurfaceBudget && openSurfaceCount > maxOpenSurfaces) {
     issues.push(`open legacy surfaces ${openSurfaceCount} exceed budget ${maxOpenSurfaces}`);
   }
 
@@ -196,7 +197,7 @@ export const formatLegacyRetirementDebtMarkdown = report => {
     `- Generated: ${report.generatedAt}`,
     `- Policy version: ${report.policyVersion}`,
     `- Status: ${report.status}`,
-    `- Open surfaces: ${report.openSurfaceCount}/${report.maxOpenSurfaces || 'n/a'}`,
+    `- Open surfaces: ${report.openSurfaceCount}/${hasNumericBudget(report.maxOpenSurfaces) ? report.maxOpenSurfaces : 'n/a'}`,
     '',
     '## Surfaces',
     '',
@@ -253,6 +254,6 @@ if (isDirectCliEntry(import.meta.url)) {
   }
 
   console.log(
-    `[legacy-retirement-debt] OK — ${report.openSurfaceCount}/${report.maxOpenSurfaces || 'n/a'} open legacy surfaces remain within budget.`
+    `[legacy-retirement-debt] OK — ${report.openSurfaceCount}/${hasNumericBudget(report.maxOpenSurfaces) ? report.maxOpenSurfaces : 'n/a'} open legacy surfaces remain within budget.`
   );
 }
