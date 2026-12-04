@@ -63,6 +63,7 @@ const runInstall = (
   );
   const calls = path.join(root, 'calls');
   const dpkgCalls = path.join(root, 'dpkg-calls');
+  const aptGetCalls = path.join(root, 'apt-get-calls');
   const downloads = path.join(root, 'downloads');
   const githubOutput = path.join(root, 'github-output');
   fs.writeFileSync(
@@ -86,9 +87,17 @@ const runInstall = (
       dpkgAuditOutput ? `  echo '${dpkgAuditOutput}'` : '  :',
       '  exit 0',
       'fi',
+      'if [ "$1" = "--configure" ]; then',
+      '  exit 0',
+      'fi',
       `exit ${dpkgExitCode}`,
       '',
     ].join('\n'),
+    { mode: 0o755 }
+  );
+  fs.writeFileSync(
+    path.join(bin, 'apt-get'),
+    ['#!/usr/bin/env bash', `echo "$*" >> "${aptGetCalls}"`, 'exit 0', ''].join('\n'),
     { mode: 0o755 }
   );
   fs.writeFileSync(
@@ -118,6 +127,9 @@ const runInstall = (
     calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [],
     dpkgCalls: fs.existsSync(dpkgCalls)
       ? fs.readFileSync(dpkgCalls, 'utf8').trim().split('\n')
+      : [],
+    aptGetCalls: fs.existsSync(aptGetCalls)
+      ? fs.readFileSync(aptGetCalls, 'utf8').trim().split('\n')
       : [],
     remaining: fs.readdirSync(sources).sort(),
     disabled: fs.existsSync(disabled) ? fs.readdirSync(disabled).sort() : [],
@@ -215,8 +227,9 @@ it('installs cached debs offline via dpkg without calling apt-get when browser a
 
   expect(offline.status).toBe(0);
   expect(offline.calls).toEqual([]);
-  expect(offline.dpkgCalls[0]).toContain('-i --skip-same-version');
+  expect(offline.dpkgCalls[0]).toContain('-i --auto-deconfigure --skip-same-version');
   expect(offline.dpkgCalls[1]).toBe('--audit');
+  expect(offline.aptGetCalls).toEqual([]);
   expect(offline.output).toContain('offline (skipped apt-get update)');
   expect(offline.stepOutput).toBe(baseline.stepOutput);
 });
@@ -230,6 +243,23 @@ it('falls back to playwright apt-get install when offline cached dpkg install fa
 
   expect(result.status).toBe(0);
   expect(result.output).toContain('Offline cached Chromium dependency install failed');
+  expect(result.aptGetCalls).toEqual([]);
+  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
+  expect(result.downloads).toEqual(['reused']);
+});
+
+it('repairs interrupted dpkg state via apt-get -f install before falling back to playwright', () => {
+  const result = runInstall(0, {
+    cachedDebs: [currentDeb],
+    cachedChromiumBinary: true,
+    dpkgExitCode: 1,
+    dpkgAuditOutput: 'libasound2t64 unpacked but not configured',
+  });
+
+  expect(result.status).toBe(0);
+  expect(result.output).toContain('Repairing interrupted dpkg state');
+  expect(result.dpkgCalls).toContain('--configure -a');
+  expect(result.aptGetCalls).toEqual(['update -qq', '-y -f install']);
   expect(result.calls).toEqual(['playwright install --with-deps chromium']);
   expect(result.downloads).toEqual(['reused']);
 });

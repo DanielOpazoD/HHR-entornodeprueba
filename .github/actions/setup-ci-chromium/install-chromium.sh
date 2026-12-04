@@ -39,6 +39,8 @@ has_cached_chromium() {
   [ -n "$binary" ] && [ -x "$binary" ]
 }
 
+offline_dpkg_attempted=0
+
 install_from_cached_debs() {
   [ -d "$deb_cache" ] || return 1
   has_cached_chromium || return 1
@@ -50,7 +52,8 @@ install_from_cached_debs() {
   done
   [ "${#debs[@]}" -gt 0 ] || return 1
 
-  if $sudo_cmd dpkg -i --skip-same-version "${debs[@]}"; then
+  offline_dpkg_attempted=1
+  if $sudo_cmd env DEBIAN_FRONTEND=noninteractive dpkg -i --auto-deconfigure --skip-same-version "${debs[@]}"; then
     local audit
     audit=$(dpkg --audit 2>&1 || true)
     if [ -z "$audit" ]; then
@@ -61,6 +64,19 @@ install_from_cached_debs() {
 
   echo "::warning::Offline cached Chromium dependency install failed; falling back to apt-get."
   return 1
+}
+
+repair_dpkg_if_needed() {
+  [ "$offline_dpkg_attempted" -eq 1 ] || return 0
+  command -v dpkg >/dev/null 2>&1 || return 0
+  command -v apt-get >/dev/null 2>&1 || return 0
+  local audit
+  audit=$(dpkg --audit 2>&1 || true)
+  [ -n "$audit" ] || return 0
+  echo "::warning::Repairing interrupted dpkg state before Playwright apt-get install."
+  $sudo_cmd env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
+  $sudo_cmd apt-get update -qq || true
+  $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get -y -f install || true
 }
 
 seed_cached_debs() {
@@ -100,6 +116,7 @@ keep_installed_debs() {
 }
 
 install_chromium() {
+  repair_dpkg_if_needed
   npx playwright install --with-deps chromium
 }
 
