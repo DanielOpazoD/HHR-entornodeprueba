@@ -330,9 +330,9 @@ export const collectTestRuntimeGovernanceIssues = root => {
     .checks;
   if (
     !runsScript(qualityJob ?? '', 'check:quality') ||
-    !qualityChecks.some(check => check.id === 'check:test-runtime-governance')
+    !qualityChecks.some(check => check.id === 'check:test-governance')
   ) {
-    issues.push('CI must enforce check:test-runtime-governance through check:quality.');
+    issues.push('CI must enforce check:test-governance through check:quality.');
   }
   if (!packageJson.scripts?.['report:unit-shard-runtime-profile']) {
     issues.push('package.json is missing script report:unit-shard-runtime-profile.');

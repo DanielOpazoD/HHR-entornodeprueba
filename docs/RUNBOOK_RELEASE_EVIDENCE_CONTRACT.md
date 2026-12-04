@@ -17,7 +17,7 @@ evidencia por existir en un checkout: deben regenerarse y pasar freshness estric
 
 - `npm run check:report-freshness:strict`: todos los informes primarios corresponden
   al checkout actual y a sus dependencias reales (`generatedFor.dependencyFingerprint`).
-- `npm run check:ci-artifact-contracts`: comprueba productor, orden, ruta y consumidor
+- `npm run check:guardrail-governance`: comprueba productor, orden, ruta y consumidor
   de cobertura crítica, preview y build.
 - `npm run check:preview-bootstrap-evidence`: verifica la procedencia del smoke de preview.
 - `npm run check:flow-performance-budget`: bloquea regresiones sobre los límites E2E.

@@ -17,6 +17,8 @@ const writeFixtureWorkspace = (extraRunbookContent?: string) => {
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.mkdirSync(path.join(root, 'functions'), { recursive: true });
   fs.mkdirSync(path.join(root, 'reports'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'src/services/repositories'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'src/services/storage'), { recursive: true });
 
   fs.writeFileSync(
     path.join(root, 'package.json'),
@@ -35,6 +37,14 @@ const writeFixtureWorkspace = (extraRunbookContent?: string) => {
   );
 
   const docs: Record<string, string> = {
+    'docs/DOCUMENTATION_MAP.md': [
+      '- [Sync](./RUNBOOK_SYNC_RESILIENCE.md)',
+      '- [Support](./RUNBOOK_SUPPORT_OPERATIONS.md)',
+      '- [Budgets](./RUNBOOK_OPERATIONAL_BUDGETS.md)',
+      '- [Serverless](./RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md)',
+      '- [AI](./RUNBOOK_AI_PROVIDER_OPERATIONS.md)',
+      '- [Auth](./RUNBOOK_AUTH_ACCESS_INCIDENTS.md)',
+    ].join('\n'),
     'docs/RUNBOOK_SYNC_RESILIENCE.md':
       'reports/operational-health.md conflictos por contexto RUNBOOK_OPERATIONAL_BUDGETS.md',
     'docs/RUNBOOK_SUPPORT_OPERATIONS.md':
@@ -48,6 +58,10 @@ const writeFixtureWorkspace = (extraRunbookContent?: string) => {
     'docs/SERVERLESS_SENSITIVE_CONTRACTS.md': 'send-census-email cie10-ai-search',
     'docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md':
       extraRunbookContent ?? 'cd functions && npm run audit:legacy-viewer-alias',
+    'src/services/repositories/README.md':
+      'schemaEvolutionPolicy.ts migrationLedger.ts dailyRecordAggregate.ts docs/RUNBOOK_OPERATIONAL_BUDGETS.md reports/operational-health.md',
+    'src/services/storage/README.md':
+      'sync/syncQueueEngine.ts firestore/firestoreQuerySupport.ts firestore/firestoreWriteSupport.ts storage/sync docs/RUNBOOK_OPERATIONAL_BUDGETS.md check:operational-runbooks reports/operational-health.md',
   };
   for (const [relativePath, content] of Object.entries(docs)) {
     fs.writeFileSync(path.join(root, relativePath), content);

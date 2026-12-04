@@ -125,7 +125,7 @@ jobs:
     needs: [build, final-confidence-and-readiness]
     steps:
       - name: Validate CI artifact contract
-        run: npm run check:ci-artifact-contracts
+        run: npm run check:guardrail-governance
       - name: Verify build artifact availability
         run: node scripts/verify-github-run-artifact.mjs --artifact dist --producer build-budget
       - name: Verify preview bootstrap artifact availability
@@ -162,7 +162,7 @@ jobs:
     needs: [build]
     steps:
       - name: Validate CI artifact contract
-        run: npm run check:ci-artifact-contracts
+        run: npm run check:guardrail-governance
       - name: Verify build artifact availability
         run: node scripts/verify-github-run-artifact.mjs --artifact dist --producer build-budget
       - name: Download build artifacts

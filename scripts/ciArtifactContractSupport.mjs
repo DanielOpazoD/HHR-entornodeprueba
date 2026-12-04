@@ -194,9 +194,9 @@ export const collectCiArtifactContractIssues = workflowText => {
 
   const postmergeJob = jobs.get('postmerge-evidence');
   if (postmergeJob) {
-    if (!runPosition(postmergeJob, 'npm run check:ci-artifact-contracts')) {
+    if (!runPosition(postmergeJob, 'npm run check:guardrail-governance')) {
       issues.push(
-        'postmerge-evidence: must run check:ci-artifact-contracts before downloading dist.'
+        'postmerge-evidence: must run check:guardrail-governance before downloading dist.'
       );
     }
     if (!runPosition(postmergeJob, 'scripts/verify-github-run-artifact.mjs')) {

@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildFirestoreRulesGovernanceReport } from '../../../scripts/check-firestore-rules-governance.mjs';
-import { collectRulesSourceGovernanceIssues } from '../../../scripts/check-rules-source-governance.mjs';
+import {
+  buildFirestoreRulesGovernanceReport,
+  collectRulesSourceGovernanceIssues,
+} from '../../../scripts/check-firestore-rules-governance.mjs';
 import { normalizeGeneratedRuleFragment } from '../../../scripts/rulesSourceSupport.mjs';
 
 describe('firestoreRulesGovernanceSupport', () => {
@@ -226,9 +228,6 @@ describe('rules source governance', () => {
       fs.readFileSync(path.resolve(__dirname, '../../../package.json'), 'utf8')
     ) as { scripts: Record<string, string> };
 
-    expect(packageJson.scripts['check:security']).toContain(
-      'node scripts/check-rules-source-governance.mjs'
-    );
     expect(packageJson.scripts['check:security']).toContain(
       'npm run check:firestore-rules-governance'
     );

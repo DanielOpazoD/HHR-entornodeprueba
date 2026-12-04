@@ -66,7 +66,7 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
       'reports/ci-quality-static-profile.json',
       '.github/workflows/ci-cd.yml',
       '.github/workflows/nightly-test-runtime.yml',
-      'scripts/check-test-runtime-governance.mjs',
+      'scripts/check-test-governance.mjs',
       'scripts/config/test-runtime-governance.json',
       'scripts/report-test-runtime-governance.mjs',
       'scripts/testRuntimeGovernanceSupport.mjs',

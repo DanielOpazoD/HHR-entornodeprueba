@@ -58,7 +58,7 @@ describe('CI change scope governance', () => {
     expect(jobs['docs-scope-gate'].name).toBe('docs-scope-gate');
     expect(jobs['docs-scope-gate'].if).toBe("needs.ci-scope.outputs.scope == 'docs-only'");
     expect(jobs['docs-scope-gate'].steps.map(step => step.run)).toContain(
-      'npm run check:docs-drift && npm run check:operational-runbooks'
+      'npm run check:operational-runbooks'
     );
     expect(jobs['functions-scope-gate'].name).toBe('functions-scope-gate');
     expect(jobs['functions-scope-gate'].if).toBe(
@@ -69,7 +69,7 @@ describe('CI change scope governance', () => {
       'src/tests/build/firebaseFunctionDeployVerification.test.ts',
       'src/tests/build/firebaseFunctionDeleteResult.test.ts',
       'src/tests/build/firebaseFunctionRegionVerification.test.ts',
-      'npm run check:serverless-sensitive-coverage',
+      'npm run check:serverless-runtime-governance',
       'npm --prefix functions run check:clinical-pdf-runtime',
     ])
       expect(commandsOf('functions-scope-gate')).toContain(command);
@@ -86,7 +86,6 @@ describe('CI change scope governance', () => {
       'src/tests/build/gmailClientBundle.test.ts',
       'src/tests/config/netlifyFunctionDevServer.test.ts',
       'npm run check:netlify-functions-bundle',
-      'npm run check:serverless-sensitive-coverage',
       'npm run check:serverless-runtime-governance',
       'npm run check:folder-dependencies',
       'npm run check:secret-leaks',

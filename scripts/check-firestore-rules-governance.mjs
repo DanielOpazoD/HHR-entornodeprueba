@@ -10,6 +10,10 @@ const CONFIG_PATH = path.join('scripts', 'config', 'firestore-rules-governance.j
 const OWNERSHIP_PATH = path.join('scripts', 'config', 'technical-ownership-map.json');
 const VALID_RISKS = new Set(['low', 'medium', 'high', 'critical']);
 
+export const DEFAULT_RULES_SOURCE_GOVERNANCE_LIMITS = {
+  maxFirestoreFragmentLines: 180,
+};
+
 const readJson = filePath => JSON.parse(fs.readFileSync(filePath, 'utf8'));
 
 const countSourceLines = content => {
@@ -173,9 +177,36 @@ export const buildFirestoreRulesGovernanceReport = (root, options = {}) => {
   };
 };
 
+/**
+ * @param {string} root
+ * @param {{ maxFirestoreFragmentLines?: number, firestoreSources?: string[] }} [limits]
+ * @returns {string[]}
+ */
+export const collectRulesSourceGovernanceIssues = (root, limits = {}) => {
+  const maxFirestoreFragmentLines =
+    limits.maxFirestoreFragmentLines ??
+    DEFAULT_RULES_SOURCE_GOVERNANCE_LIMITS.maxFirestoreFragmentLines;
+  const firestoreSources = limits.firestoreSources ?? RULE_ASSETS.firestore.sources;
+
+  return firestoreSources.flatMap(relativePath => {
+    const absolutePath = path.join(root, relativePath);
+    if (!fs.existsSync(absolutePath)) {
+      return [`${relativePath} is missing from the editable Firestore rules source.`];
+    }
+
+    const lineCount = countSourceLines(fs.readFileSync(absolutePath, 'utf8'));
+    return lineCount > maxFirestoreFragmentLines
+      ? [
+          `${relativePath} has ${lineCount} lines; split or simplify before exceeding ${maxFirestoreFragmentLines} lines.`,
+        ]
+      : [];
+  });
+};
+
 if (isDirectCliEntry(import.meta.url)) {
   const root = process.cwd();
   const report = buildFirestoreRulesGovernanceReport(root);
+  const sourceLimitIssues = collectRulesSourceGovernanceIssues(root);
   const generatedRulesPath = path.join(root, report.generatedRules.file);
   const matrixDriftIssues = fs.existsSync(generatedRulesPath)
     ? findCriticalAccessMatrixDrift(fs.readFileSync(generatedRulesPath, 'utf8'))
@@ -183,7 +214,7 @@ if (isDirectCliEntry(import.meta.url)) {
   runIssueListCli({
     tag: 'firestore-rules-governance',
     failureHeader: 'Governance gaps found:',
-    issues: [...report.issues, ...matrixDriftIssues],
-    okMessage: `OK (${report.generatedRules.lines}/${report.generatedRules.maxLines} generated lines, ${report.fragments.length} owned fragments, critical access matrix verified)`,
+    issues: [...report.issues, ...sourceLimitIssues, ...matrixDriftIssues],
+    okMessage: `OK (${report.generatedRules.lines}/${report.generatedRules.maxLines} generated lines, ${report.fragments.length} owned fragments, source limits and critical access matrix verified)`,
   });
 }

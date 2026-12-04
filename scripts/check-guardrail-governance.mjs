@@ -2,12 +2,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { collectCiArtifactContractIssues } from './ciArtifactContractSupport.mjs';
 import { EVIDENCE_DEPENDENCY_GRAPH } from './evidenceDependencyGraph.mjs';
 import { isDirectCliEntry, runIssueListCli } from './lib/cliEntry.mjs';
 
 const CONFIG_PATH = 'scripts/config/guardrail-governance.json';
 const PACKAGE_JSON_PATH = 'package.json';
 const RELEASE_CONFIDENCE_CONFIG_PATH = 'scripts/config/release-confidence-pack.json';
+const CI_WORKFLOW_PATH = '.github/workflows/ci-cd.yml';
 
 const readJson = filePath => JSON.parse(fs.readFileSync(filePath, 'utf8'));
 
@@ -273,19 +275,30 @@ export const collectGuardrailGovernanceIssues = root => {
     enforceCeiling('maxPackageScripts', Object.keys(scripts).length, 'package.json scripts');
   }
 
+  const ciWorkflowPath = path.join(root, CI_WORKFLOW_PATH);
+  if (fs.existsSync(ciWorkflowPath)) {
+    const workflow = fs.readFileSync(ciWorkflowPath, 'utf8');
+    for (const issue of collectCiArtifactContractIssues(workflow)) {
+      issues.push(`ci-artifacts: ${issue}`);
+    }
+  }
+
   return issues;
 };
 
 if (isDirectCliEntry(import.meta.url)) {
   const root = process.cwd();
   const issues = collectGuardrailGovernanceIssues(root);
+  if (!fs.existsSync(path.join(root, CI_WORKFLOW_PATH))) {
+    issues.push(`ci-artifacts: Missing workflow file: ${CI_WORKFLOW_PATH}`);
+  }
   const summary = issues.length === 0 ? readGuardrailGovernanceSummary(root) : null;
   runIssueListCli({
     tag: 'guardrail-governance',
     failureHeader: 'Governance gaps found:',
     issues,
     okMessage: summary
-      ? `OK (${summary.qualityCheckCount} quality checks, ${summary.reportOnlyCount} report-only guards, ${summary.checkScriptFileCount} check-*.mjs, ${summary.packageScriptCount} package scripts)`
+      ? `OK (${summary.qualityCheckCount} quality checks, ${summary.reportOnlyCount} report-only guards, ${summary.checkScriptFileCount} check-*.mjs, ${summary.packageScriptCount} package scripts, CI artifact contract verified)`
       : 'OK',
   });
 }

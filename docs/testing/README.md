@@ -35,7 +35,7 @@ Superficie pública mínima recomendada para trabajo diario: [docs/DEVELOPER_COM
 | `npm run test:emulator:ui`                  | Suite de emulador UI                                                                                                      |
 | `npm run profile:unit-shard-runtime`        | Ejecuta la suite unitaria con reporter JSON y regenera el perfil real por archivo/shard                                   |
 | `npm run report:unit-shard-runtime-profile` | Regenera `reports/unit-shard-runtime-profile.*` desde el último perfil real o estimaciones deterministas                  |
-| `npm run check:test-runtime-governance`     | Verifica el contrato PR vs nightly, balance de los 4 shards, budgets y watchlist de fixtures duplicadas                   |
+| `npm run check:test-governance`             | Verifica marcadores `skip`/`only`, contrato PR vs nightly, balance de los 4 shards, budgets y watchlist de fixtures       |
 | `npm run report:test-runtime-governance`    | Genera `reports/test-runtime-governance.*` con señales de runtime lento y duplicación de fixtures                         |
 | `npm run check:changed`                     | Controles formales sobre lo cambiado antes de subir (`pre-push`)                                                          |
 | `npm run test:changed`                      | Pruebas unitarias que alcanzan lo cambiado                                                                                |
@@ -62,7 +62,6 @@ npx vitest run src/tests/functions \
   src/tests/build/firebaseFunctionDeployVerification.test.ts \
   src/tests/build/firebaseFunctionDeleteResult.test.ts \
   src/tests/build/firebaseFunctionRegionVerification.test.ts
-npm run check:serverless-sensitive-coverage
 npm run check:serverless-runtime-governance
 npm --prefix functions run check:clinical-pdf-runtime
 ```
@@ -147,7 +146,7 @@ locales/CI y expone señales de duplicación de fixtures. Su objetivo es bajar r
 sin sacar cobertura clínica crítica del PR.
 
 El balance estimado/local de los 4 unit-risk shards vive en `scripts/config/unit-shard-balance.json` y se
-valida con `npm run check:test-runtime-governance`. El script `test:ci:unit:shard` no usa el sharding
+valida con `npm run check:test-governance`. El script `test:ci:unit:shard` no usa el sharding
 nativo de Vitest; llama a `scripts/run-unit-shard.mjs`, que selecciona archivos mediante una
 asignación determinista por duración medida/estimada. Para refrescar la medición:
 
@@ -155,7 +154,7 @@ asignación determinista por duración medida/estimada. Para refrescar la medici
 2. Revisar `reports/unit-shard-runtime-profile.md`.
 3. Si el spread supera la tolerancia, ajustar `perFileOverheadMs`, `durationHints`, `affinityGroups` o
    `lockedAssignments` sin mover cobertura crítica fuera del PR.
-4. Cerrar con `npm run check:test-runtime-governance`.
+4. Cerrar con `npm run check:test-governance`.
 
 El perfil debe responder qué shard es más lento, qué archivos explican el costo y si el balance
 sigue bajo la tolerancia. La suite clínica crítica sigue cubierta por `unit-risk-shards`,

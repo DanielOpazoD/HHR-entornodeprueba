@@ -156,6 +156,5 @@ Regla práctica:
 ```bash
 npm run report:operational-health
 npm run check:runtime-asset-margin
-npm run check:docs-drift
 npm run check:operational-runbooks
 ```

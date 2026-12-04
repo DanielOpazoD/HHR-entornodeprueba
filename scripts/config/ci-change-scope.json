@@ -36,7 +36,6 @@
       "scripts/check-declared-dependencies.mjs",
       "scripts/check-empty-on-failure-reads.mjs",
       "scripts/check-firestore-emulator-governance.mjs",
-      "scripts/check-guardrail-governance.mjs",
       "scripts/check-import-cycles.mjs",
       "scripts/check-legacy-retirement-debt.mjs",
       "scripts/check-module-size.mjs",
@@ -44,7 +43,6 @@
       "scripts/check-runtime-contracts.mjs",
       "scripts/check-source-patterns.mjs",
       "scripts/check-sync-invariants.mjs",
-      "scripts/check-test-governance.mjs",
       "scripts/check-unreachable-modules.mjs"
     ],
     "paths": ["src/tests/scripts/**", "src/tests/build/**"]
