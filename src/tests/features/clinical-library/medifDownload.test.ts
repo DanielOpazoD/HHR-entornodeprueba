@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyMedifValues } from '@/features/clinical-library/domain/medifDraft';
 import { emptyMedifPreferences } from '@/features/clinical-library/domain/medifPreferences';

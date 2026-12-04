@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * @fileoverview Unit tests for the Syslab laboratory service.
  * Tests RUT cleaning, URL building, and API call behavior.
