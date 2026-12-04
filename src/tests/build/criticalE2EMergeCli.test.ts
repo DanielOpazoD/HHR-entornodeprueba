@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { afterEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { mergeCriticalE2ELanes } from '../../../scripts/merge-critical-e2e-lanes.mjs';
 import {
   buildRequiredCiSuites,
   captureTestSourceIdentity,
@@ -11,6 +12,44 @@ import {
 
 const root = process.cwd();
 const temporary: string[] = [];
+let baseGitTemplateDir = '';
+let baseIdentity: ReturnType<typeof captureTestSourceIdentity>;
+let basePlaywrightSuites: ReturnType<typeof buildRequiredCiSuites>;
+
+beforeAll(() => {
+  baseGitTemplateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'critical-merge-template-'));
+  const archive = execFileSync(
+    'git',
+    ['archive', 'HEAD', 'package.json', 'scripts/config', '.gitignore'],
+    { maxBuffer: 64 * 1024 * 1024 }
+  );
+  execFileSync('tar', ['-x', '-C', baseGitTemplateDir], { input: archive });
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: baseGitTemplateDir, stdio: 'pipe' });
+  write(baseGitTemplateDir, 'scripts/config/unit-shard-balance.json', { shardCount: 4 });
+  git('init', '-q');
+  git('add', '.');
+  git(
+    '-c',
+    'user.name=Synthetic',
+    '-c',
+    'user.email=synthetic@example.test',
+    'commit',
+    '-qm',
+    'fixture'
+  );
+  baseIdentity = captureTestSourceIdentity(baseGitTemplateDir);
+  basePlaywrightSuites = buildRequiredCiSuites(baseGitTemplateDir).filter(
+    suite => suite.kind === 'playwright'
+  );
+});
+
+afterAll(() => {
+  if (baseGitTemplateDir) {
+    fs.rmSync(baseGitTemplateDir, { recursive: true, force: true });
+  }
+});
+
 afterEach(() =>
   temporary.splice(0).forEach(dir => fs.rmSync(dir, { recursive: true, force: true }))
 );
@@ -23,27 +62,9 @@ const write = (dir: string, file: string, value: unknown) => {
 const fixture = (attempts: Record<string, number> = { '1': 1, '2': 1, '3': 1 }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'critical-merge-'));
   temporary.push(dir);
-  const archive = execFileSync(
-    'git',
-    ['archive', 'HEAD', 'package.json', 'scripts/config', '.gitignore'],
-    { maxBuffer: 64 * 1024 * 1024 }
-  );
-  execFileSync('tar', ['-x', '-C', dir], { input: archive });
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
-  write(dir, 'scripts/config/unit-shard-balance.json', { shardCount: 4 });
-  git('init', '-q');
-  git('add', '.');
-  git(
-    '-c',
-    'user.name=Synthetic',
-    '-c',
-    'user.email=synthetic@example.test',
-    'commit',
-    '-qm',
-    'fixture'
-  );
-  const identity = captureTestSourceIdentity(dir);
-  const suites = buildRequiredCiSuites(dir).filter(suite => suite.kind === 'playwright');
+  fs.cpSync(baseGitTemplateDir, dir, { recursive: true });
+  const identity = baseIdentity;
+  const suites = basePlaywrightSuites;
   for (const suite of suites) {
     const lane = suite.suiteId.startsWith('critical-') ? suite.suiteId.slice(-1) : '3';
     const base = `reports/critical-lanes/e2e-critical-lane-${attempts[lane]}-${lane}`;
@@ -113,7 +134,7 @@ const fixture = (attempts: Record<string, number> = { '1': 1, '2': 1, '3': 1 }) 
   );
   return dir;
 };
-const run = (dir: string, attempt = '1') =>
+const runCli = (dir: string, attempt = '1') =>
   spawnSync(process.execPath, [path.join(root, 'scripts/merge-critical-e2e-lanes.mjs')], {
     cwd: dir,
     encoding: 'utf8',
@@ -125,9 +146,21 @@ const run = (dir: string, attempt = '1') =>
     },
   });
 
+const runInProcess = (dir: string, attempt = '1') => {
+  try {
+    mergeCriticalE2ELanes({ root: dir, runId: '123', runAttempt: attempt });
+    return { status: 0, stderr: '' };
+  } catch (error) {
+    return {
+      status: 1,
+      stderr: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    };
+  }
+};
+
 it('merges all three lanes without Playwright on PATH and produces every downstream artifact', () => {
   const dir = fixture();
-  const result = run(dir);
+  const result = runCli(dir);
   expect(result.stderr).toBe('');
   expect(result.status).toBe(0);
   for (const suite of ['critical', 'flow', 'cudyr'])
@@ -157,7 +190,7 @@ it('after re-running only lane 3, merges lanes 1 and 2 from attempt 1 and lane 3
     staleFile,
     JSON.stringify({ ...JSON.parse(fs.readFileSync(staleFile, 'utf8')), exitCode: 1 })
   );
-  const result = run(dir, '2');
+  const result = runCli(dir, '2');
   expect(result.stderr).toBe('');
   expect(result.status).toBe(0);
   const index = JSON.parse(
@@ -188,7 +221,7 @@ it('rejects a lane whose evidence was captured in another attempt than its artif
       ci: { runId: '123', runAttempt: '1', job: 'e2e-critical-lanes' },
     })
   );
-  const result = run(dir, '2');
+  const result = runInProcess(dir, '2');
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(
     'e2e-critical-lane-2-3/cudyr.evidence.json was captured in another attempt'
@@ -226,7 +259,7 @@ it.each([
     }
     fs.writeFileSync(file, JSON.stringify(evidence));
   }
-  const result = run(dir);
+  const result = runInProcess(dir);
   expect(result.status).not.toBe(0);
   expect(result.stderr).not.toMatch(/playwright.*not found/);
   expect(result.stderr).toMatch(
@@ -258,7 +291,7 @@ it.each(
     }
   }
   fs.writeFileSync(file, JSON.stringify(evidence));
-  const result = run(dir);
+  const result = runInProcess(dir);
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(suite);
   expect(result.stderr).toContain('synthetic first');

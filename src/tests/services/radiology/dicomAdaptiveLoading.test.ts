@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { DICOM_DEFAULT_DOWNLOADS } from '@/features/radiology/services/dicomDownloadLimits';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startDicomSeries } from '@/features/radiology/services/dicomSeriesLoader';

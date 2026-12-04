@@ -4,13 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
+import { evaluateBundleBudget } from '../../../scripts/check-bundle-budget.mjs';
 
 const roots: string[] = [];
 afterEach(() => {
   roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
 });
 
-const runBudget = (size: number, category: string, severity = 'error') => {
+const createBudgetFixture = (size: number, category: string, severity = 'error') => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-message-'));
   roots.push(root);
   fs.mkdirSync(path.join(root, 'scripts/config'), { recursive: true });
@@ -34,11 +35,17 @@ const runBudget = (size: number, category: string, severity = 'error') => {
   fs.writeFileSync(path.join(root, 'dist/index.html'), '<script src="/assets/entry.js"></script>');
   fs.writeFileSync(path.join(root, 'dist/assets/entry.js'), Buffer.alloc(size));
   fs.writeFileSync(path.join(root, 'dist/service-worker.js'), '{"url":"assets/entry.js"}');
-  return spawnSync(process.execPath, [path.resolve('scripts/check-bundle-budget.mjs')], {
+  return root;
+};
+
+const runBudget = (size: number, category: string, severity = 'error') =>
+  evaluateBundleBudget(createBudgetFixture(size, category, severity));
+
+const runBudgetCli = (root: string) =>
+  spawnSync(process.execPath, [path.resolve('scripts/check-bundle-budget.mjs')], {
     cwd: root,
     encoding: 'utf8',
   });
-};
 
 const categories = [
   ['entry', 'entryMaxBytes'],
@@ -65,8 +72,8 @@ describe('bundle budget messages', () => {
     }
   });
 
-  it('preserves the success output and exit code below the limits', () => {
-    const result = runBudget(1024, 'entry');
+  it('preserves the CLI success output and exit code below the limits', () => {
+    const result = runBudgetCli(createBudgetFixture(1024, 'entry'));
     expect(result.status).toBe(0);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
@@ -77,6 +84,12 @@ describe('bundle budget messages', () => {
         '[bundle-budget] Entry asset: entry.js (1.0 KB)\n' +
         '[bundle-budget] Largest chunk: entry.js (1.0 KB)\n'
     );
+  });
+
+  it('preserves non-zero CLI exit code on violation', () => {
+    const result = runBudgetCli(createBudgetFixture(635137, 'entry'));
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('+1 B');
   });
 
   it('reports transitive pre-login static JS bytes while excluding dynamic imports', () => {
@@ -112,10 +125,7 @@ describe('bundle budget messages', () => {
     fs.writeFileSync(path.join(root, 'dist/assets/lazy.js'), padTo('export const b=2;', 8192));
     fs.writeFileSync(path.join(root, 'dist/service-worker.js'), '{"url":"assets/entry.js"}');
 
-    const result = spawnSync(process.execPath, [path.resolve('scripts/check-bundle-budget.mjs')], {
-      cwd: root,
-      encoding: 'utf8',
-    });
+    const result = evaluateBundleBudget(root);
 
     expect(result.status).toBe(0);
     expect(result.stderr).toContain('[bundle-budget] Pre-login static JS: 7.0 KB (3 files)');

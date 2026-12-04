@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDicomReviewCache } from '@/features/radiology/services/dicomReviewCache';
 import { createDicomStudyPrefetch } from '@/features/radiology/services/dicomStudyPrefetch';
