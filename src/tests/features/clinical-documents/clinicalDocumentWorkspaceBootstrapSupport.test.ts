@@ -99,7 +99,6 @@ describe('clinicalDocumentWorkspaceBootstrapSupport', () => {
       filterClinicalDocumentsForCurrentEpisode({
         documents: [oldPatientDocument, currentPatientDocument],
         currentEpisodeKey: 'ep_stale_bed_episode',
-        allowedEpisodeKeys: ['ep_stale_bed_episode'],
         currentPatientRut: '10.000.129-2',
       }).map(document => document.id)
     ).toEqual(['current-patient-doc']);

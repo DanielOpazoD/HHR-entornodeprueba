@@ -1,7 +1,4 @@
-import {
-  buildClinicalEpisodeLookupKeys,
-  buildPatientPresenceSnapshot,
-} from '@/domain/clinical-episode/clinicalEpisode';
+import { buildPatientPresenceSnapshot } from '@/domain/clinical-episode/clinicalEpisode';
 import type {
   ClinicalDocumentCountsByBed,
   UnifiedBedRow,
@@ -25,7 +22,6 @@ export const projectClinicalDocumentPresence = (
 export interface BedEpisodeBinding {
   bedId: string;
   episodeKey: string;
-  episodeKeys?: string[];
   currentPatientRut?: string;
 }
 
@@ -49,7 +45,6 @@ export const buildBedEpisodeBindings = (unifiedRows: UnifiedBedRow[]): BedEpisod
         {
           bedId: snapshot.bedId,
           episodeKey: snapshot.episodeKey,
-          episodeKeys: buildClinicalEpisodeLookupKeys(row.data, snapshot.episodeKey),
           currentPatientRut: snapshot.patientRut,
         },
       ];
@@ -82,12 +77,8 @@ export const countActiveClinicalDocumentsByBed = (
   const counts: Record<string, number> = {};
   for (const binding of bindings) {
     let totalCount = 0;
-    // Repeated aliases must not count the same source record twice.
-    const keys = new Set(binding.episodeKeys?.length ? binding.episodeKeys : [binding.episodeKey]);
-    for (const key of keys) {
-      for (const record of byEpisode.get(key) || []) {
-        if (recordMatchesPatientRut(record, binding)) totalCount++;
-      }
+    for (const record of byEpisode.get(binding.episodeKey) || []) {
+      if (recordMatchesPatientRut(record, binding)) totalCount++;
     }
     counts[binding.bedId] = totalCount;
   }

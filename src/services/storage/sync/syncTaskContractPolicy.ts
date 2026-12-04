@@ -1,4 +1,4 @@
-import { resolveClinicalEpisodeIdentifier } from '@/domain/clinical-episode/clinicalEpisode';
+import { resolvePatientEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { SyncTask, SyncTaskContract } from '@/services/storage/syncQueueTypes';
@@ -20,7 +20,7 @@ const collectPatientEpisodeKeys = (patient: PatientData | undefined): string[] =
     return [];
   }
 
-  const keys = [resolveClinicalEpisodeIdentifier(patient)];
+  const keys = [resolvePatientEpisodeKey(patient)];
 
   if (patient.clinicalCrib) {
     keys.push(...collectPatientEpisodeKeys(patient.clinicalCrib));

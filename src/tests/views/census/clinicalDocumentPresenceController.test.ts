@@ -19,30 +19,22 @@ import { BedType } from '@/types/domain/beds';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const bindings: BedEpisodeBinding[] = [
-  {
-    bedId: 'R1',
-    episodeKey: 'episode-canonical-r1',
-    episodeKeys: ['episode-canonical-r1', '12345678-9__2026-01-10'],
-  },
-  { bedId: 'R2', episodeKey: '98765432-1__2026-02-15' },
-  {
-    bedId: 'NEO1',
-    episodeKey: 'canonical-neo',
-    episodeKeys: ['canonical-neo', '11111111-1__2026-03-01'],
-  },
+  { bedId: 'R1', episodeKey: 'ep_canonical_r1' },
+  { bedId: 'R2', episodeKey: 'ep_canonical_r2' },
+  { bedId: 'NEO1', episodeKey: 'ep_canonical_neo' },
 ];
 
 const records = [
-  { status: 'published', episodeKey: '12345678-9__2026-01-10' },
-  { status: 'draft', episodeKey: '12345678-9__2026-01-10' },
-  { status: 'published', episodeKey: '98765432-1__2026-02-15' },
-  { status: 'archived', episodeKey: '12345678-9__2026-01-10' },
-  { status: 'archived', episodeKey: '11111111-1__2026-03-01' },
+  { status: 'published', episodeKey: 'ep_canonical_r1' },
+  { status: 'draft', episodeKey: 'ep_canonical_r1' },
+  { status: 'published', episodeKey: 'ep_canonical_r2' },
+  { status: 'archived', episodeKey: 'ep_canonical_r1' },
+  { status: 'archived', episodeKey: 'ep_canonical_neo' },
 ];
 
 describe('clinicalDocumentPresenceController', () => {
   describe('buildBedEpisodeBindings', () => {
-    it('does not bind canonical patients to legacy episode keys from prior bed occupants', () => {
+    it('binds occupied patients exclusively to their canonical clinicalEpisodeId', () => {
       const result = buildBedEpisodeBindings([
         {
           kind: 'occupied',
@@ -64,7 +56,6 @@ describe('clinicalDocumentPresenceController', () => {
           bedId: 'R1',
           currentPatientRut: '11.111.111-1',
           episodeKey: 'ep_current_admission',
-          episodeKeys: ['ep_current_admission'],
         },
       ]);
     });
@@ -96,28 +87,27 @@ it('checks the status of each document at most once across 20 beds', () => {
   expect(statusReads).toBeLessThanOrEqual(documents.length);
 });
 
-it('preserves episode aliases, archived exclusion and patient identity in the document counts', () => {
+it('enforces exact episode match, archived exclusion and patient identity in document counts', () => {
   const counts = countActiveClinicalDocumentsByBed(
     [
       {
         bedId: 'R1',
-        episodeKey: 'canonical',
-        episodeKeys: ['canonical', 'legacy', 'legacy'],
+        episodeKey: 'ep_canonical',
         currentPatientRut: '12.345.678-K',
       },
-      { bedId: 'R2', episodeKey: 'canonical', currentPatientRut: '9-0' },
-      { bedId: 'R3', episodeKey: 'absent' },
+      { bedId: 'R2', episodeKey: 'ep_canonical', currentPatientRut: '9-0' },
+      { bedId: 'R3', episodeKey: 'ep_absent' },
     ],
     [
-      { episodeKey: 'canonical', status: 'draft', patientRut: '12345678-k' },
-      { episodeKey: 'legacy', status: 'published', patientRut: '12.345.678-K' },
-      { episodeKey: 'canonical', status: 'archived', patientRut: '12.345.678-K' },
-      { episodeKey: 'canonical', status: 'published', patientRut: '9-0' },
-      { episodeKey: 'canonical', status: 'draft' },
+      { episodeKey: 'ep_canonical', status: 'draft', patientRut: '12345678-k' },
+      { episodeKey: 'legacy_tuple', status: 'published', patientRut: '12.345.678-K' },
+      { episodeKey: 'ep_canonical', status: 'archived', patientRut: '12.345.678-K' },
+      { episodeKey: 'ep_canonical', status: 'published', patientRut: '9-0' },
+      { episodeKey: 'ep_canonical', status: 'draft' },
       { episodeKey: 'unrelated', status: 'published', patientRut: '12.345.678-K' },
     ]
   );
-  expect(counts).toEqual({ R1: 3, R2: 2, R3: 0 });
+  expect(counts).toEqual({ R1: 2, R2: 2, R3: 0 });
 });
 
 describe('clinical document presence for census rows', () => {
@@ -129,7 +119,7 @@ describe('clinical document presence for census rows', () => {
         bed: BEDS.find(bed => bed.id === 'R1')!,
         data: DataFactory.createMockPatient('R1', {
           patientName: 'Main',
-          clinicalEpisodeId: 'episode-canonical-r1',
+          clinicalEpisodeId: 'ep_canonical_r1',
           rut: '11.111.111-1',
           admissionDate: '2026-03-05',
           admissionTime: '08:30',
@@ -163,15 +153,8 @@ describe('clinical document presence for census rows', () => {
     expect(buildBedEpisodeBindings(unifiedRows)).toEqual([
       {
         bedId: 'R1',
-        episodeKey: 'episode-canonical-r1',
+        episodeKey: 'ep_canonical_r1',
         currentPatientRut: '11.111.111-1',
-        episodeKeys: [
-          'episode-canonical-r1',
-          '11.111.111-1__2026-03-05__08:30',
-          '11111111-1__2026-03-05__08:30',
-          '11.111.111-1__2026-03-05',
-          '11111111-1__2026-03-05',
-        ],
       },
     ]);
   });
@@ -181,7 +164,6 @@ describe('clinical document presence for census rows', () => {
       {
         bedId: 'R3',
         episodeKey: 'ep_shared_hospitalization',
-        episodeKeys: ['ep_shared_hospitalization'],
         currentPatientRut: '11.111.111-1',
       },
     ];
@@ -201,7 +183,6 @@ describe('clinical document presence for census rows', () => {
       {
         bedId: 'R4',
         episodeKey: 'ep_afternoon_readmission',
-        episodeKeys: ['ep_afternoon_readmission'],
         currentPatientRut: '11.111.111-1',
       },
     ];
@@ -221,12 +202,11 @@ describe('clinical document presence for census rows', () => {
     expect(countActiveClinicalDocumentsByBed(bindings, documents)).toEqual({ R4: 0 });
   });
 
-  it('does not count documents from another patient even if a legacy episode key collides', () => {
+  it('does not count documents from another patient even if an episode key collides', () => {
     const bindings = [
       {
         bedId: 'R1',
         episodeKey: '11.111.111-1__2026-03-05',
-        episodeKeys: ['11.111.111-1__2026-03-05'],
         currentPatientRut: '11.111.111-1',
       },
     ];
