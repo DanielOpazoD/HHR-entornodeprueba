@@ -26,7 +26,7 @@ pruebas: [MMRAD_DICOM.md](features/MMRAD_DICOM.md).
 `mmradDicomSantiago` (Firebase HTTP Gen2, `southamerica-west1`; `POST`, `OPTIONS`) trae
 los originales de más de 3,5 MB que `mmrad-dicom` no puede llevar, hasta 30 MB. Exige
 Bearer Firebase verificado con el Admin SDK, los mismos roles que `mmrad-dicom` con la
-lógica de `checkUserRole`, un origen HHR y una capacidad Universitas vigente del mismo
+lógica de `checkUserRoleSantiago`, un origen HHR y una capacidad Universitas vigente del mismo
 usuario, firmada y sellada con `MMRAD_PASSWORD` (Secret Manager). Sólo consulta la URL
 WADO fija del visor; responde `400`, `401`, `403` (`ticket-expired` si venció), `405`,
 `413`, `422`, `429`, `502` o `503`, siempre `no-store` y sin registrar capacidades,
@@ -37,7 +37,7 @@ cookies, sesiones, UID ni excepciones.
 - Toda Function sensible debe parsear JSON con helper compartido.
 - Toda Function sensible debe responder con envelope consistente por runtime.
 - Ninguna Function Netlify debe depender de `firebase-functions/v1`.
-- Toda Function Netlify sensible que dependa del rol del usuario debe converger con el callable `checkUserRole`, no con una lectura paralela de `config/roles`. En proxies clínicos de lectura (`syslab-proxy`, `mmrad-search`, `mmrad-dicom`, IA clínica), `firebase-auth.ts` aplica coalescing single-flight y caché positivo acotado a 20 s por hash de token (acotado por `exp` y sesión de 12 h, sin cachear `unauthorized` ni errores); las funciones administrativas y de correo (`admin-ai-provider-*`, `send-census-email`, `send-fuga-notification`) exigen `bypassRoleCache: true` (ventana de revocación 0 s).
+- Toda Function Netlify sensible que dependa del rol del usuario debe converger con el callable `checkUserRoleSantiago`, no con una lectura paralela de `config/roles`. En proxies clínicos de lectura (`syslab-proxy`, `mmrad-search`, `mmrad-dicom`, IA clínica), `firebase-auth.ts` aplica coalescing single-flight y caché positivo acotado a 20 s por hash de token (acotado por `exp` y sesión de 12 h, sin cachear `unauthorized` ni errores); las funciones administrativas y de correo (`admin-ai-provider-*`, `send-census-email`, `send-fuga-notification`) exigen `bypassRoleCache: true` (ventana de revocación 0 s).
 - `mmrad-search` sólo envía credenciales/cookies a `https://ris.mmrad.cl`, sin usuario o contraseña en la URL. Valida enlaces antes del login y cada destino de redirección; conserva rutas relativas institucionales y limita a cinco las redirecciones automáticas. Un enlace externo devuelve `400`; un destino inválido recibido del portal falla sin consultarlo.
 
 ## Firebase callable clínico
@@ -149,7 +149,7 @@ Contrato, límites y validación: [CUDYR_HISTORY.md](./CUDYR_HISTORY.md).
 Para `syslab-proxy` y `mmrad-search`:
 
 - la fuente de verdad sigue siendo `config/roles`;
-- la resolución efectiva del rol debe pasar por el callable `checkUserRole`;
+- la resolución efectiva del rol debe pasar por el callable `checkUserRoleSantiago`;
 - no se debe reintroducir una vía separada de lectura de Firestore con semántica distinta;
 - claims sincronizados no reemplazan esta convergencia.
 

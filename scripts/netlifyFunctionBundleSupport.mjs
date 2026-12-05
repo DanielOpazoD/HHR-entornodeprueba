@@ -162,9 +162,9 @@ export const checkMailBundleBudgets = (bundles, policy) => {
         `${name}: gzipBytes ${bundle.gzipBytes} exceeds maxGzipBytes ${limits.maxGzipBytes}`
       );
     }
-    if (bundle.googleApis.length !== 1 || bundle.googleApis[0] !== 'gmail') {
+    if (bundle.googleApis.length > 0) {
       failures.push(
-        `${name}: expected only the Gmail Google API; found ${bundle.googleApis.join(', ') || 'none'}`
+        `${name}: googleapis SDK must not be bundled; found ${bundle.googleApis.join(', ')}`
       );
     }
   }

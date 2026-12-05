@@ -39,7 +39,7 @@ Si se perdió acceso administrativo, la recuperación válida es:
 
 - restaurar el correo correcto en `config/roles` con rol `admin`
 - forzar re-login o `syncCurrentUserRoleClaim`
-- verificar que `checkUserRole` y el claim resuelto converjan
+- verificar que `checkUserRoleSantiago` y el claim resuelto converjan
 
 ## Caso 1: el correo está en Gestión de Roles pero no puede entrar
 
@@ -49,17 +49,17 @@ Si se perdió acceso administrativo, la recuperación válida es:
    - rol válido.
 2. validar que el frontend publicado use el flujo actual:
    - popup Google;
-   - callable `checkUserRole`;
+   - callable `checkUserRoleSantiago`;
    - rechazo con `signOut` si no hay rol.
 3. validar que las Functions publicadas correspondan al mismo modelo:
-   - `checkUserRole` debe consultar `config/roles`;
+   - `checkUserRoleSantiago` debe consultar `config/roles`;
    - no debe depender de listas legacy para login general.
 4. si el correo viene de una migración antigua:
    - abrir Gestión de Roles;
    - usar `Actualizar Lista` para forzar recanonización de aliases legacy;
    - confirmar si aparece un aviso de normalización/sync.
 5. revisar consola/red:
-   - error en callable `checkUserRole`;
+   - error en callable `checkUserRoleSantiago`;
    - CSP bloqueando Cloud Functions;
    - build viejo en Netlify.
    - `/.netlify/functions/firebase-config` respondiendo `500` o con campos faltantes (`apiKey`, `projectId`, `appId`).
@@ -129,7 +129,7 @@ Orden correcto de revisión:
 2. confirmar que el shell efectivamente entró con ese mismo correo
 3. confirmar que la Netlify Function esté usando la ruta canónica:
    - `netlify/functions/lib/firebase-auth.ts`
-   - callable `checkUserRole`
+   - callable `checkUserRoleSantiago`
 4. no asumir que un `403 unauthorized` implica ausencia del correo en `config/roles`
 5. si Netlify auth volvió a leer Firestore por una vía paralela, tratarlo como regresión de arquitectura y no como incidente operativo menor
 
