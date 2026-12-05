@@ -30,8 +30,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
 
-    const result = await functionsApi.saveDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: '2026-05-13',
         expectedLastUpdated: '2026-05-13T10:00:00.000Z',
         mode: 'enforced',
@@ -42,8 +42,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
         },
         record: makeRecord(),
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     // El historial se escribe después del commit, fuera de la transacción.
     expect(historySet).toHaveBeenCalledWith(
@@ -124,8 +124,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    const result = await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: '2026-05-13',
         expectedLastUpdated: '2026-05-13T10:00:05.000Z',
         mode: 'enforced',
@@ -141,8 +141,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
           'beds.R1.pathology': 'Diagnostico local nuevo',
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     // El historial se escribe después del commit, fuera de la transacción.
     expect(historySet).toHaveBeenCalledWith(
@@ -210,8 +210,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: '2026-05-13',
         expectedLastUpdated: '2026-05-13T10:00:00.000Z',
         mode: 'enforced',
@@ -238,8 +238,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
           'bedTypeOverrides.R1': 'UCI',
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(update).toHaveBeenCalledWith(
       docRef,
@@ -265,8 +265,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: makeRecord().lastUpdated,
           date: '2026-05-13',
           mode: 'enforced',
@@ -275,8 +275,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
             'beds.R1.patientName': 'Nombre alterado desde callable',
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'invalid-argument',
     });
@@ -295,8 +295,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: makeRecord().lastUpdated,
           date: '2026-05-13',
           mode: 'enforced',
@@ -305,8 +305,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
             'beds.R9.pathology': 'Diagnostico en cama inexistente',
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
     });
@@ -334,8 +334,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: '2026-05-13',
           expectedLastUpdated: '2026-05-13T10:00:00.000Z',
           mode: 'enforced',
@@ -344,8 +344,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
             'beds.R1.pathology': 'Diagnostico stale desde cliente',
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
     });
@@ -370,8 +370,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: '2026-05-13',
           expectedLastUpdated: '2026-05-13T10:00:00.000Z',
           mode: 'enforced',
@@ -386,8 +386,8 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
             'beds.R1.pathology': 'Diagnostico con revision obsoleta',
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
       message: expect.stringContaining('revision_mismatch'),
@@ -410,14 +410,14 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: makeRecord().lastUpdated,
           date: '2026-05-13',
           record,
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
     });
@@ -440,14 +440,14 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: '2026-05-13',
           expectedLastUpdated: '2026-05-13T10:00:00.000Z',
           record: makeRecord(),
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
     });
@@ -464,14 +464,14 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: makeRecord().lastUpdated,
           date: '2026-05-13',
           record: makeRecord(),
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'permission-denied',
     });

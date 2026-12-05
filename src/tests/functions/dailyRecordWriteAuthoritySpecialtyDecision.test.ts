@@ -65,8 +65,8 @@ describe('specialty decision through the real clinical authority callable', () =
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
     const context = { ...makeContext(), auth: { ...makeContext().auth, uid: 'synthetic-user' } };
-    const response = await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const response = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: remote.date,
         patch: { 'beds.R1.specialty': 'Cirugía' },
         syncContract: {
@@ -83,8 +83,8 @@ describe('specialty decision through the real clinical authority callable', () =
           expectedDecisionId: null,
         },
       },
-      context
-    );
+      ...context,
+    });
     expect(response.success).toBe(true);
     expect(update).toHaveBeenCalledOnce();
     expect(update).toHaveBeenCalledWith(
@@ -153,8 +153,8 @@ describe('specialty decision through the real clinical authority callable', () =
       Timestamp: admin.firestore.Timestamp,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
-    const response = await api.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const response = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: base.date,
         patch: { 'beds.R1.age': '42' },
         syncContract: {
@@ -163,8 +163,9 @@ describe('specialty decision through the real clinical authority callable', () =
           changedPaths: ['beds.R1.age'],
         },
       },
-      { ...makeContext(), auth: { ...makeContext().auth, uid: 'synthetic-user' } }
-    );
+      ...makeContext(),
+      auth: { ...makeContext().auth, uid: 'synthetic-user' },
+    });
     expect(response.success).toBe(true);
     const write = update.mock.calls.find(([reference]) => reference === docRef)?.[1] as Record<
       string,
@@ -225,8 +226,8 @@ describe('specialty decision through the real clinical authority callable', () =
       Timestamp: admin.firestore.Timestamp,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
-    const response = await api.saveDailyRecordWithClinicalAuthority.run(
-      {
+    const response = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: base.date,
         expectedLastUpdated: base.lastUpdated,
         mode: 'enforced',
@@ -239,8 +240,8 @@ describe('specialty decision through the real clinical authority callable', () =
           mutationId: 'first-eloisa-import',
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     expect(response.success).toBe(true);
     expect(set).toHaveBeenCalledWith(
       docRef,
@@ -273,8 +274,8 @@ describe('specialty decision through the real clinical authority callable', () =
       Timestamp: admin.firestore.Timestamp,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
-    const response = await api.saveDailyRecordWithClinicalAuthority.run(
-      {
+    const response = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: base.date,
         expectedLastUpdated: base.lastUpdated,
         mode: 'enforced',
@@ -287,8 +288,8 @@ describe('specialty decision through the real clinical authority callable', () =
           mutationId: 'ordinary-episode-update',
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     expect(response.success).toBe(true);
     expect(
       transaction.get.mock.calls.some(
@@ -360,8 +361,8 @@ describe('specialty decision through the real clinical authority callable', () =
       Timestamp: admin.firestore.Timestamp,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
-    const response = await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const response = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: base.date,
         patch,
         syncContract: {
@@ -370,8 +371,9 @@ describe('specialty decision through the real clinical authority callable', () =
           changedPaths: Object.keys(patch),
         },
       },
-      { ...makeContext(), auth: { ...makeContext().auth, uid: 'synthetic-user' } }
-    );
+      ...makeContext(),
+      auth: { ...makeContext().auth, uid: 'synthetic-user' },
+    });
     expect(response.success).toBe(true);
     expect(update).toHaveBeenCalledWith(
       docRef,
@@ -456,7 +458,10 @@ describe('specialty decision through the real clinical authority callable', () =
         expectedDecisionId: null,
       },
     };
-    await functionsApi.patchDailyRecordWithClinicalAuthority.run(payload, context);
+    await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: payload,
+      ...context,
+    });
     expect(update).toHaveBeenCalledWith(
       docRef,
       expect.objectContaining({
@@ -482,7 +487,7 @@ describe('specialty decision through the real clinical authority callable', () =
     update.mockClear();
     aiRequestData.expiresAt = new Date(Date.now() - 60_000).toISOString();
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(payload, context)
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...context })
     ).rejects.toThrow(/stale or unavailable/i);
     expect(update).not.toHaveBeenCalled();
   });

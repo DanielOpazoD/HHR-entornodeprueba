@@ -88,20 +88,20 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
     });
     const record = await db.doc(`${hospital}/dailyRecords/${date}`).get();
     const responses = await Promise.all([
-      fns.archiveCudyrHistory.run(payload, context),
-      fns.archiveCudyrHistory.run(payload, context),
+      fns.archiveCudyrHistorySantiago.run({ data: payload, ...context }),
+      fns.archiveCudyrHistorySantiago.run({ data: payload, ...context }),
     ]);
     expect(responses.every(r => r.persisted)).toBe(true);
     expect(
       responses.flatMap(r => r.results.map((item: { status: string }) => item.status)).sort()
     ).toEqual(['already-recorded', 'recorded']);
-    const firstPage = await fns.readCudyrHistory.run(query, context);
+    const firstPage = await fns.readCudyrHistorySantiago.run({ data: query, ...context });
     expect(firstPage.observations).toHaveLength(1);
     expect(firstPage.nextCursor).toBeNull();
     const original = firstPage.observations[0];
     expect(original.captureContexts[0].section).toBe('discharges');
-    await fns.archiveCudyrHistory.run(
-      {
+    await fns.archiveCudyrHistorySantiago.run({
+      data: {
         ...payload,
         evaluations: [
           { ...evaluation, author: '', authorId: '' },
@@ -114,17 +114,17 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
           { ...evaluation, isDeleted: true },
         ],
       },
-      context
-    );
+      ...context,
+    });
     // The old response may arrive again; it cannot replace any later observation.
-    await fns.archiveCudyrHistory.run(payload, context);
+    await fns.archiveCudyrHistorySantiago.run({ data: payload, ...context });
     const observations: CudyrHistoryObservation[] = [];
     let cursor: CudyrHistoryCursor | null = null;
     do {
-      const page: ReadCudyrHistoryResult = await fns.readCudyrHistory.run(
-        { ...query, ...(cursor ? { cursor } : {}) },
-        context
-      );
+      const page: ReadCudyrHistoryResult = await fns.readCudyrHistorySantiago.run({
+        data: { ...query, ...(cursor ? { cursor } : {}) },
+        ...context,
+      });
       observations.push(...page.observations);
       cursor = page.nextCursor;
     } while (cursor);
@@ -139,7 +139,10 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
     expect((await db.doc(`${hospital}/dailyRecords/${date}`).get()).data()).toEqual(record.data());
     // Invalid authority cannot produce an archive observation.
     await expect(
-      fns.archiveCudyrHistory.run({ ...payload, runId: 'unconfirmed-run' }, context)
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...payload, runId: 'unconfirmed-run' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     expect((await db.collection(`${hospital}/cudyrHistory`).get()).size).toBe(5);
   });
@@ -162,11 +165,13 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
       totalEvaluations: 1,
     };
     const replies = await Promise.all(
-      [1, 2].map(() => fns.archiveCudyrHistory.run({ ...payload, capture }, context))
+      [1, 2].map(() =>
+        fns.archiveCudyrHistorySantiago.run({ data: { ...payload, capture }, ...context })
+      )
     );
     expect(replies[0].captureReceiptId).toBe(replies[1].captureReceiptId);
-    await fns.archiveCudyrHistory.run(
-      {
+    await fns.archiveCudyrHistorySantiago.run({
+      data: {
         ...payload,
         evaluations: [],
         capture: {
@@ -177,16 +182,16 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
           metadataStatus: 'unknown',
         },
       },
-      context
-    );
-    const first: ReadCudyrCapturesResult = await fns.readCudyrHistory.run(
-      { ...query, kind: 'captures' },
-      context
-    );
-    const second: ReadCudyrCapturesResult = await fns.readCudyrHistory.run(
-      { ...query, kind: 'captures', cursor: first.nextCursor },
-      context
-    );
+      ...context,
+    });
+    const first: ReadCudyrCapturesResult = await fns.readCudyrHistorySantiago.run({
+      data: { ...query, kind: 'captures' },
+      ...context,
+    });
+    const second: ReadCudyrCapturesResult = await fns.readCudyrHistorySantiago.run({
+      data: { ...query, kind: 'captures', cursor: first.nextCursor },
+      ...context,
+    });
     const receipts = [...first.captures, ...second.captures];
     expect(receipts).toHaveLength(2);
     expect(second.nextCursor).toBeNull();
@@ -195,10 +200,10 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
     expect(observed.observationIds).toEqual([replies[0].results[0].id]);
     expect(observed.captureContexts[0].section).toBe('discharges');
     await expect(
-      fns.archiveCudyrHistory.run(
-        { ...payload, capture: { ...capture, metadataStatus: 'unknown' } },
-        context
-      )
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...payload, capture: { ...capture, metadataStatus: 'unknown' } },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'already-exists' });
     expect((await db.collection(`${hospital}/cudyrCaptures`).get()).size).toBe(2);
   });
@@ -221,22 +226,22 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
       sourceEvaluationId: `multipart-${index}`,
     }));
     const outcomes = await Promise.allSettled([
-      fns.archiveCudyrHistory.run(
-        {
+      fns.archiveCudyrHistorySantiago.run({
+        data: {
           ...payload,
           evaluations,
           capture: { ...capture, part: 0, totalEvaluations: 65, totalParts: 3 },
         },
-        context
-      ),
-      fns.archiveCudyrHistory.run(
-        {
+        ...context,
+      }),
+      fns.archiveCudyrHistorySantiago.run({
+        data: {
           ...payload,
           evaluations: [{ ...evaluation, sourceEvaluationId: 'multipart-last' }],
           capture: { ...capture, part: 1, totalEvaluations: 33, totalParts: 2 },
         },
-        context
-      ),
+        ...context,
+      }),
     ]);
     expect(outcomes.filter(outcome => outcome.status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.find(outcome => outcome.status === 'rejected')).toMatchObject({
@@ -271,8 +276,8 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
         modality: 'cuna',
       },
     ];
-    const result = await fns.archiveCudyrHistory.run(
-      {
+    const result = await fns.archiveCudyrHistorySantiago.run({
+      data: {
         ...payload,
         capture: {
           id: '00000000-0000-4000-8000-000000000004',
@@ -287,8 +292,8 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
           sourcePlacements,
         },
       },
-      context
-    );
+      ...context,
+    });
     const read = {
       kind: 'episode-captures',
       clinicalEpisodeIds: [evaluation.clinicalEpisodeId],
@@ -297,10 +302,10 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
     const captures: ReadCudyrCapturesResult['captures'] = [];
     let cursor: CudyrHistoryCursor | null = null;
     do {
-      const page: ReadCudyrCapturesResult = await fns.readCudyrHistory.run(
-        { ...read, ...(cursor ? { cursor } : {}) },
-        context
-      );
+      const page: ReadCudyrCapturesResult = await fns.readCudyrHistorySantiago.run({
+        data: { ...read, ...(cursor ? { cursor } : {}) },
+        ...context,
+      });
       captures.push(...page.captures);
       cursor = page.nextCursor;
     } while (cursor);
@@ -309,10 +314,14 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
       captures.find(item => item.id === result.captureReceiptId)?.capture.sourcePlacements
     ).toEqual(sourcePlacements);
     expect(
-      (await fns.readCudyrHistory.run({ ...read, clinicalEpisodeIds: ['other-episode'] }, context))
-        .captures
+      (
+        await fns.readCudyrHistorySantiago.run({
+          data: { ...read, clinicalEpisodeIds: ['other-episode'] },
+          ...context,
+        })
+      ).captures
     ).toEqual([]);
-    await expect(fns.readCudyrHistory.run(read, {})).rejects.toMatchObject({
+    await expect(fns.readCudyrHistorySantiago.run({ data: read })).rejects.toMatchObject({
       code: 'unauthenticated',
     });
     const denied = createCudyrHistoryFunctions({
@@ -320,7 +329,9 @@ describeEmulator('permanent CUDYR observations in Firestore', () => {
       resolveRoleForEmail: async () => 'viewer',
       hasCallableClinicalAccess: async () => false,
     });
-    await expect(denied.readCudyrHistory.run(read, context)).rejects.toMatchObject({
+    await expect(
+      denied.readCudyrHistorySantiago.run({ data: read, ...context })
+    ).rejects.toMatchObject({
       code: 'permission-denied',
     });
   });

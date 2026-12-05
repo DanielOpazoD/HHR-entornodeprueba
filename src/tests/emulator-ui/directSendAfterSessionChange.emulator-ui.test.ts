@@ -82,8 +82,7 @@ type HeldStep = { read: string; skip?: number } | 'authority';
 const slowStep = vi.hoisted(() => {
   const state = {
     next: undefined as
-      | undefined
-      | { step: HeldStep; reached: () => void; released: Promise<void>; seen: number },
+      undefined | { step: HeldStep; reached: () => void; released: Promise<void>; seen: number },
     hold: async (matches: (step: HeldStep) => boolean) => {
       const held = state.next;
       if (!held || !matches(held.step)) return;
@@ -113,8 +112,9 @@ const server = vi.hoisted(() => ({
   api: undefined as
     | undefined
     | Record<
-        'saveDailyRecordWithClinicalAuthority' | 'patchDailyRecordWithClinicalAuthority',
-        { run: (payload: unknown, context: unknown) => Promise<unknown> }
+        | 'saveDailyRecordWithClinicalAuthoritySantiago'
+        | 'patchDailyRecordWithClinicalAuthoritySantiago',
+        { run: (request: unknown) => Promise<unknown> }
       >,
 }));
 vi.mock('@/services/storage/firestore/dailyRecordAuthorityTransport', async () => {
@@ -127,7 +127,8 @@ vi.mock('@/services/storage/firestore/dailyRecordAuthorityTransport', async () =
       server.dispatched++;
       const uid = scope.getStore()?.uid;
       try {
-        return await server.api?.[`${operation}DailyRecordWithClinicalAuthority`].run(payload, {
+        return await server.api?.[`${operation}DailyRecordWithClinicalAuthoritySantiago`].run({
+          data: payload,
           auth: { uid, token: { email: `${uid}@example.invalid` } },
         });
       } catch (error) {

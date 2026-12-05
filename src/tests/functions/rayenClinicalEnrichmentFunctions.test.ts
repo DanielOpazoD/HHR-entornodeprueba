@@ -29,10 +29,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
 
   it('applies all allowlisted patient fields with one census read and one run snapshot', async () => {
     const admin = createClinicalAdminMock();
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
 
     expect(admin.policyGet).toHaveBeenCalledTimes(1);
     expect(admin.recordGet).toHaveBeenCalledTimes(1);
@@ -101,7 +101,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const admin = createClinicalAdminMock(remote, { policyRevision: 8, runPolicy: 'missing' });
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({
       success: true,
       authorityStatus: 'idempotent',
@@ -118,7 +121,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const payload = { ...makePayload(), baseRevision: 3 };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
       message: expect.stringContaining('revision_mismatch'),
@@ -131,7 +137,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const payload = { ...makePayload(), baseRevision: null };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ success: true, revision: 5 });
 
     expect(admin.set).toHaveBeenCalledOnce();
@@ -143,7 +152,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     payload.patches[0].clinicalEpisodeId = 'another-episode';
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(admin.set).not.toHaveBeenCalled();
   });
@@ -177,7 +189,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     ];
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'An administrative CUDYR adjustment cannot be replaced by synchronization.',
@@ -213,7 +228,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     ];
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(admin.set).not.toHaveBeenCalled();
   });
@@ -230,10 +248,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       },
     ];
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ targetCount: 1, fieldCount: 1 });
     expect(admin.set).toHaveBeenCalledWith(
@@ -254,7 +272,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     payload.patches[0].fields = { patientName: 'Nombre alterado' };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
     expect(admin.set).not.toHaveBeenCalled();
@@ -277,7 +298,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     ];
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
     expect(admin.set).not.toHaveBeenCalled();
@@ -297,7 +321,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     });
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
     expect(admin.set).not.toHaveBeenCalled();
@@ -308,7 +335,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const payload = { ...makePayload(), expectedLastUpdated: undefined };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
     expect(admin.set).not.toHaveBeenCalled();
@@ -323,7 +353,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
     expect(admin.set).not.toHaveBeenCalled();
@@ -335,10 +368,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
   ])('rejects an invalid calendar %s before reading the census', async (field, value) => {
     const admin = createClinicalAdminMock();
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-        { ...makePayload(), [field]: value },
-        makeContext()
-      )
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: { ...makePayload(), [field]: value },
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
   });
@@ -351,7 +384,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(admin.get).not.toHaveBeenCalled();
     expect(admin.create).not.toHaveBeenCalled();
@@ -372,10 +408,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       baseRevision: remote.meta.revision,
       expectedLastUpdated: remote.lastUpdated,
     };
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({
       success: true,
@@ -404,7 +440,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
       message: expect.stringContaining('revision_mismatch'),
@@ -417,10 +456,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     async mode => {
       const admin = createClinicalAdminMock();
       await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-          { ...makePayload(), mode },
-          makeContext()
-        )
+        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: { ...makePayload(), mode },
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({
         code: 'invalid-argument',
         message: 'Clinical enrichment mode must be enforced.',
@@ -445,10 +484,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       ],
     });
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(admin.policyGet).toHaveBeenCalledTimes(1);
     expect(admin.recordGet).toHaveBeenCalledTimes(1);
@@ -478,10 +517,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const admin = createClinicalAdminMock();
     const payload = { ...makePayload(), mode: 'enforced', dryRun: true };
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ success: true, mode: 'enforced' });
     expect(admin.create).toHaveBeenCalledTimes(1);

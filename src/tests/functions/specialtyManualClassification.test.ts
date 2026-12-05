@@ -82,7 +82,10 @@ describe('manual specialty classification commits as one decision', () => {
         },
       };
       const context = { ...makeContext(), auth: { ...makeContext().auth, uid: 'synthetic-user' } };
-      const response = await api.patchDailyRecordWithClinicalAuthority.run(request, context);
+      const response = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: request,
+        ...context,
+      });
       expect(response.success).toBe(true);
       expect(update).toHaveBeenCalledExactlyOnceWith(
         docRef,
@@ -124,13 +127,13 @@ describe('manual specialty classification commits as one decision', () => {
 
       update.mockClear();
       await expect(
-        api.patchDailyRecordWithClinicalAuthority.run(
-          {
+        api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             ...request,
             patch: { ...request.patch, [`${prefix}.pathology`]: 'Another change' },
           },
-          context
-        )
+          ...context,
+        })
       ).rejects.toThrow('only change');
       expect(update).not.toHaveBeenCalled();
     }

@@ -60,12 +60,12 @@ describe('clinical authority callables · client runtime contract version', () =
 
   it.each([
     [
-      'saveDailyRecordWithClinicalAuthority',
+      'saveDailyRecordWithClinicalAuthoritySantiago',
       () => save({ date, record, mode: 'enforced', syncContract }),
       { date, record, mode: 'enforced', syncContract },
     ],
     [
-      'patchDailyRecordWithClinicalAuthority',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
       () =>
         patch({
           date,

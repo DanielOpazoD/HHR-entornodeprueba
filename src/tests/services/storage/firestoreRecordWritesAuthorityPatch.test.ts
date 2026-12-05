@@ -140,7 +140,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
     expect(mockGetFunctions).toHaveBeenCalled();
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'patchDailyRecordWithClinicalAuthority',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockAuthorityCallable).toHaveBeenCalledWith(
@@ -191,7 +191,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
 
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'patchDailyRecordWithClinicalAuthority',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockAuthorityCallable).toHaveBeenCalledWith(
@@ -234,7 +234,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
 
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'patchDailyRecordWithClinicalAuthority',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockAuthorityCallable).toHaveBeenCalledWith(
@@ -298,7 +298,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
 
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'patchDailyRecordWithClinicalAuthority',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockAuthorityCallable).toHaveBeenCalledTimes(1);

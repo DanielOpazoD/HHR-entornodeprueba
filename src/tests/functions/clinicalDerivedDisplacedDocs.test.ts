@@ -106,10 +106,10 @@ describe('displaced episode documents (D14)', () => {
     const leftover = leftoverOf('ep_pasaporte_2', 'R2', 66);
     fake.seed(episodePath('ep_pasaporte_2'), leftover);
 
-    await batchApi(fake).applyRayenClinicalEnrichmentBatch.run(
-      checkpointOnlyBatch(),
-      makeContext()
-    );
+    await batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: checkpointOnlyBatch(),
+      ...makeContext(),
+    });
 
     const generation = (fake.read(dayPath()) as Day & { clinicalDerivedLayout: Data })
       .clinicalDerivedLayout.generation;
@@ -131,8 +131,8 @@ describe('displaced episode documents (D14)', () => {
     fake.seed(episodePath('ep_madre_1'), mother);
     fake.seed(episodePath('ep_rn_1'), newborn);
 
-    await batchApi(fake).applyRayenClinicalEnrichmentBatch.run(
-      checkpointOnlyBatch({
+    await batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: checkpointOnlyBatch({
         patches: [
           {
             bedId: 'R1',
@@ -148,8 +148,8 @@ describe('displaced episode documents (D14)', () => {
         ],
         checkpoints: [],
       }),
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(keptDocuments(fake, 'ep_madre_1')).toContainEqual(mother);
     expect(keptDocuments(fake, 'ep_rn_1')).toContainEqual(newborn);
@@ -167,10 +167,10 @@ describe('displaced episode documents (D14)', () => {
       episodeDoc('ep_pasaporte_2', { vitalSignsHistory: [vitals('2026-11-01', 70)] })
     );
 
-    await batchApi(fake).applyRayenClinicalEnrichmentBatch.run(
-      checkpointOnlyBatch(),
-      makeContext()
-    );
+    await batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: checkpointOnlyBatch(),
+      ...makeContext(),
+    });
 
     expect(fake.paths(`${dayPath()}/history/`)).toEqual([]);
     expect(fake.read(episodePath('ep_pasaporte_2'))).toMatchObject({
@@ -187,16 +187,16 @@ describe('displaced episode documents (D14)', () => {
     const leftover = leftoverOf('ep_pasaporte_2', 'R2', 66);
     fake.seed(episodePath('ep_pasaporte_2'), leftover);
 
-    await writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthority.run(
-      {
+    await writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: DAY,
         mode: 'shadow',
         origin: 'backup_restore',
         record: recreatedDay({ clinicalDerivedLayout: marker('gen-deleted-day') }),
         clientRuntimeContractVersion: 3,
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(fake.read(dayPath())?.clinicalDerivedLayout).not.toEqual(marker('gen-deleted-day'));
     expect(fake.read(episodePath('ep_pasaporte_2'))).toEqual(leftover);

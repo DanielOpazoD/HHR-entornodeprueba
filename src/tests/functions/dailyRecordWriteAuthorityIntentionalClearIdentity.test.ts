@@ -38,8 +38,8 @@ const executeClear = async ({
     Timestamp: admin.firestore.Timestamp,
     resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
   });
-  const result = functionsApi.patchDailyRecordWithClinicalAuthority.run(
-    {
+  const result = functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+    data: {
       date: remote.date,
       expectedLastUpdated: requestVersion ?? remote.lastUpdated,
       mode: 'enforced',
@@ -51,8 +51,8 @@ const executeClear = async ({
       },
       patch: { 'beds.R1': requestedBed },
     },
-    makeContext()
-  );
+    ...makeContext(),
+  });
   return { result, set, update };
 };
 

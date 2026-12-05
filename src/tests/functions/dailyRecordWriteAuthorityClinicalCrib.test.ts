@@ -74,8 +74,8 @@ describe('dailyRecordWriteAuthorityFunctions clinical crib erasure guard', () =>
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -88,8 +88,8 @@ describe('dailyRecordWriteAuthorityFunctions clinical crib erasure guard', () =>
           },
           patch: { 'beds.R1.clinicalCrib': null },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ success: true, mutationId: 'clear-r1-crib' });
 
     // La transacción escribe sólo los paths tocados: el clear de la cuna viaja
@@ -118,15 +118,15 @@ describe('dailyRecordWriteAuthorityFunctions clinical crib erasure guard', () =>
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
           patch: { 'beds.R1.clinicalCrib': null },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toBeDefined();
 
     expect(set).not.toHaveBeenCalled();

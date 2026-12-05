@@ -6,7 +6,6 @@ const {
 } = require('./cudyrVerifiedContextStore');
 const { saveCudyrCensusSource, readCudyrCensusSources } = require('./cudyrCensusSourceStore');
 const { saveCudyrExclusion, readCudyrExclusions } = require('./cudyrExclusionStore');
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { isDeepStrictEqual } = require('node:util');
 const { FieldPath } = require('firebase-admin/firestore');
@@ -280,14 +279,6 @@ const createCudyrHistoryFunctions = ({
     };
   };
 
-  const archiveCudyrHistory = functions
-    .region('southamerica-east1')
-    .runWith({ memory: '1GB' })
-    .https.onCall(archiveCudyrHistoryHandler);
-  const readCudyrHistory = functions
-    .region('southamerica-east1')
-    .runWith({ memory: '1GB' })
-    .https.onCall(readCudyrHistoryHandler);
   const archiveCudyrHistorySantiago = createSantiagoCallable(archiveCudyrHistoryHandler, {
     memory: '1GiB',
     cpu: 1,
@@ -297,9 +288,7 @@ const createCudyrHistoryFunctions = ({
     cpu: 1,
   });
   return {
-    archiveCudyrHistory,
     archiveCudyrHistorySantiago,
-    readCudyrHistory,
     readCudyrHistorySantiago,
   };
 };

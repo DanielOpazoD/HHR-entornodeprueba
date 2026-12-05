@@ -76,10 +76,10 @@ const enabled =
         },
       },
     };
-    await api.saveDailyRecordWithClinicalAuthority.run(
-      { date: today, mode: 'shadow', record: request },
-      makeContext()
-    );
+    await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: { date: today, mode: 'shadow', record: request },
+      ...makeContext(),
+    });
     const destination = db.doc(`${hospital}/dailyRecords/${today}`);
     const saved = (await destination.get()).data()!;
     expect(saved.beds.R1.vitalSigns).toEqual(patient.vitalSigns);
@@ -91,15 +91,15 @@ const enabled =
       vitalsPending: true,
       devicesPending: true,
     });
-    await api.saveDailyRecordWithClinicalAuthority.run(
-      {
+    await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: today,
         mode: 'shadow',
         record: request,
         syncContract: { baseRevision: saved.meta.revision },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     const repeated = (await destination.get()).data()!.beds.R1;
     for (const field of [
       'vitalSigns',

@@ -196,7 +196,7 @@ export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin', daily
   });
   const calls: string[] = [];
   const requests: { endpoint: string; kind: string }[] = [];
-  for (const endpoint of ['readCudyrHistory', 'archiveCudyrHistory'])
+  for (const endpoint of ['readCudyrHistorySantiago', 'archiveCudyrHistorySantiago'] as const)
     await page.route('**/' + endpoint, async route => {
       if (route.request().method() === 'OPTIONS') {
         await route.fulfill({ status: 204, headers: cors });
@@ -205,7 +205,7 @@ export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin', daily
       calls.push(endpoint);
       const data = route.request().postDataJSON().data;
       requests.push({ endpoint, kind: data.kind || 'observations' });
-      const result = await fns[endpoint].run(data, context);
+      const result = await fns[endpoint].run({ data, ...context });
       await route.fulfill({ status: 200, headers: cors, json: { result } });
     });
   const errors: string[] = [];

@@ -53,16 +53,16 @@ const runSave = async ({
     resolveRoleForEmail: vi.fn().mockResolvedValue(role),
   });
   const record = makeBackupRecord();
-  await functionsApi.saveDailyRecordWithClinicalAuthority.run(
-    {
+  await functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+    data: {
       expectedLastUpdated: remoteData?.lastUpdated,
       date: record.date,
       mode: 'enforced',
       origin,
       record,
     },
-    makeContext()
-  );
+    ...makeContext(),
+  });
   const persisted = mock.set.mock.calls.at(-1)?.[1] as { beds: Record<string, unknown> };
   return persisted.beds.R1 as Record<string, unknown>;
 };

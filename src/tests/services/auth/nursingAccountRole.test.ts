@@ -32,7 +32,7 @@ vi.mock('firebase/auth', () => ({
 }));
 vi.mock('firebase/functions', () => ({
   httpsCallable: (_functions: unknown, name: string) => async () => {
-    if (name === 'checkUserRole') {
+    if (name === 'checkUserRoleSantiago') {
       runtime.roleCalls += 1;
       return { data: { role: runtime.role } };
     }

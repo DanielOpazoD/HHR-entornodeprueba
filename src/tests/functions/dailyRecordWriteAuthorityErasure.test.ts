@@ -80,16 +80,16 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     // The incoming record only has R1, so R2's cloud patient would be erased — and there is no
     // movement accounting for it. The in-transaction guard must block the write.
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: '2026-05-13',
           expectedLastUpdated: '2026-05-13T10:00:00.000Z',
           mode: 'enforced',
           origin: 'outbox',
           record: makeRecord(),
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
     });
@@ -114,8 +114,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    const result = await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: remote.date,
         expectedLastUpdated: remote.lastUpdated,
         mode: 'enforced',
@@ -129,8 +129,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
         },
         patch: { 'beds.R1': emptyBed },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ success: true, mutationId: 'clear-r1' });
     // El historial se escribe después del commit, fuera de la transacción.
@@ -165,8 +165,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -180,8 +180,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
             },
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
 
     expect(set).not.toHaveBeenCalled();
@@ -203,8 +203,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -216,8 +216,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
             },
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
 
     expect(set).not.toHaveBeenCalled();
@@ -239,8 +239,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -249,8 +249,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
             'beds.R1': { ...makeCanonicalEmptyBedWithSpecialty('R1', ''), bedMode: 'Cuna' },
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
 
     expect(set).not.toHaveBeenCalled();
@@ -273,8 +273,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: '2026-05-13T10:00:00.000Z',
           mode: 'enforced',
@@ -289,8 +289,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
             },
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
 
     expect(set).not.toHaveBeenCalled();
@@ -312,16 +312,16 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
           intentionalBedClear: makeIntentionalBedClear(remote, '2026-05-13T09:59:59.000Z'),
           patch: { 'beds.R1': makeCanonicalEmptyBedWithSpecialty() },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
 
     expect(set).not.toHaveBeenCalled();
@@ -351,8 +351,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -367,8 +367,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
           },
           patch: { 'beds.R1': makeCanonicalEmptyBedWithSpecialty() },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
 
     expect(set).not.toHaveBeenCalled();
@@ -400,8 +400,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -423,8 +423,8 @@ describe('dailyRecordWriteAuthorityFunctions erasure guard', () => {
             },
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
 
     expect(set).not.toHaveBeenCalled();

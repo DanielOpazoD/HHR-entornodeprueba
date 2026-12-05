@@ -95,7 +95,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.patchDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -104,7 +107,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.saveDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }

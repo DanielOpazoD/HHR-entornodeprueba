@@ -81,10 +81,10 @@ it.each([false, true])(
         Timestamp: admin.firestore.Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
-      const promise = api.saveDailyRecordWithClinicalAuthority.run(
-        { date: base.date, record: candidate, expectedLastUpdated: base.lastUpdated },
-        makeContext()
-      );
+      const promise = api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { date: base.date, record: candidate, expectedLastUpdated: base.lastUpdated },
+        ...makeContext(),
+      });
       if (!trusted) {
         await expect(promise).rejects.toThrow(/Unverified specialty provenance/);
         continue;

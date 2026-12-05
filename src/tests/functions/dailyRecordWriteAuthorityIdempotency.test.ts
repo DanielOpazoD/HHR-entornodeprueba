@@ -25,8 +25,8 @@ describe('dailyRecordWriteAuthorityFunctions idempotency', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    const result = await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: '2026-05-13',
         expectedLastUpdated: '2026-05-13T10:00:00.000Z',
         mode: 'enforced',
@@ -41,8 +41,8 @@ describe('dailyRecordWriteAuthorityFunctions idempotency', () => {
           'beds.R1.pathology': 'Diagnostico ya aplicado previamente',
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(set).not.toHaveBeenCalled();
     expect(result).toMatchObject({
@@ -82,8 +82,8 @@ describe('dailyRecordWriteAuthorityFunctions idempotency', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('doctor_urgency'),
     });
 
-    const result = await functionsApi.saveDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: '2026-05-13',
         expectedLastUpdated: '2026-05-13T10:00:00.000Z',
         mode: 'enforced',
@@ -96,8 +96,8 @@ describe('dailyRecordWriteAuthorityFunctions idempotency', () => {
         },
         record: makeRecord(),
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(set).not.toHaveBeenCalled();
     expect(result).toMatchObject({

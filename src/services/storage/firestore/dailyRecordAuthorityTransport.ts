@@ -1,8 +1,7 @@
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import {
   AUTHORITY_READBACK_TIMEOUT_MS,
   DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
-  DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION,
   normalizeDailyRecordAuthorityError,
 } from './dailyRecordAuthorityCallableClient';
 import { getDocFromServer } from 'firebase/firestore';
@@ -97,13 +96,11 @@ export const invokeAuthority = async (
   check();
   const baseName = `${operation}DailyRecordWithClinicalAuthority`;
   try {
-    const result = await invokeSantiagoPreferredCallable<
+    const result = await invokeSantiagoCallable<
       typeof payload,
       DailyRecordAuthorityCallableResponse
     >(withClientRuntimeContractVersion(payload), {
-      santiagoName: `${baseName}Santiago`,
-      fallbackName: baseName,
-      fallbackRegion: DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION,
+      name: `${baseName}Santiago`,
       timeoutMs: DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
       checkSession: check,
     });

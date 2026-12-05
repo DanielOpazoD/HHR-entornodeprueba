@@ -47,7 +47,12 @@ describeEmulator('approval of a month that needed no documentary reconciliation'
     })),
   });
   const read = async () =>
-    (await fns().readCudyrHistory.run({ kind: 'verified-context', month }, context)).review;
+    (
+      await fns().readCudyrHistorySantiago.run({
+        data: { kind: 'verified-context', month },
+        ...context,
+      })
+    ).review;
   beforeAll(async () => {
     if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || ''))
       throw new Error('Local emulator required.');
@@ -61,8 +66,14 @@ describeEmulator('approval of a month that needed no documentary reconciliation'
   it('creates revision 1 with the approval, rejects a racing approval and reopens on a later reconciliation', async () => {
     expect(await read()).toBeNull();
     const [first, second] = await Promise.allSettled([
-      fns().archiveCudyrHistory.run(approval('synthetic-approval-race-01'), context),
-      fns().archiveCudyrHistory.run(approval('synthetic-approval-race-02'), context),
+      fns().archiveCudyrHistorySantiago.run({
+        data: approval('synthetic-approval-race-01'),
+        ...context,
+      }),
+      fns().archiveCudyrHistorySantiago.run({
+        data: approval('synthetic-approval-race-02'),
+        ...context,
+      }),
     ]);
     const outcomes = [first, second].map(r => r.status).sort();
     expect(outcomes).toEqual(['fulfilled', 'rejected']);
@@ -96,13 +107,16 @@ describeEmulator('approval of a month that needed no documentary reconciliation'
 
     // A re-approval after the month changed keeps the document honest about its origin.
     expect(
-      await fns().archiveCudyrHistory.run(approval('synthetic-approval-again-01', 1), context)
+      await fns().archiveCudyrHistorySantiago.run({
+        data: approval('synthetic-approval-again-01', 1),
+        ...context,
+      })
     ).toEqual({ persisted: true, revision: 2 });
     expect(await read()).toMatchObject({ revision: 2, verification: 'census_approval_only' });
 
     // A later documentary save replaces the document without the approval: the month reopens.
-    await fns().archiveCudyrHistory.run(
-      {
+    await fns().archiveCudyrHistorySantiago.run({
+      data: {
         kind: 'save-verified-context',
         schemaVersion: 1,
         confirmed: true,
@@ -115,8 +129,8 @@ describeEmulator('approval of a month that needed no documentary reconciliation'
         files: [],
         reconstructedDays: [],
       },
-      context
-    );
+      ...context,
+    });
     const reopened = await read();
     expect(reopened).toMatchObject({ revision: 3, verification: 'reviewed_documentary_context' });
     expect(reopened).not.toHaveProperty('censusApproval');

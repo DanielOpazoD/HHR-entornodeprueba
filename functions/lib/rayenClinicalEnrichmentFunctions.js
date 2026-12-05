@@ -1,9 +1,4 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
-// Retain the original endpoint for already-loaded clients during the regional rollout.
-const clinicalFunctions = functions
-  .region('us-central1', 'southamerica-east1')
-  .runWith({ memory: '1GB' });
 const { performance } = require('node:perf_hooks');
 const { getHospitalRef } = require('./runtime/runtimeConfig');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
@@ -435,9 +430,6 @@ const createRayenClinicalEnrichmentFunctions = ({
   };
 
   return {
-    applyRayenClinicalEnrichmentBatch: clinicalFunctions.https.onCall(
-      applyRayenClinicalEnrichmentBatchHandler
-    ),
     applyRayenClinicalEnrichmentBatchSantiago: createSantiagoCallable(
       applyRayenClinicalEnrichmentBatchHandler,
       {

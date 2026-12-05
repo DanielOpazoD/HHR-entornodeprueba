@@ -44,18 +44,20 @@ describeEmulator('persistent documentary reviews', () => {
     if (app) await deleteApp(app);
   });
   it('requires authenticated authorized roles and ignores supplied reviewer identity', async () => {
-    await expect(create().archiveCudyrHistory.run(reviewRequest(), {})).rejects.toMatchObject({
+    await expect(
+      create().archiveCudyrHistorySantiago.run({ data: reviewRequest() })
+    ).rejects.toMatchObject({
       code: 'unauthenticated',
     });
     for (const role of ['viewer', 'doctor_specialist', 'doctor_urgency', 'editor'])
       await expect(
-        create(role).archiveCudyrHistory.run(reviewRequest(), context)
+        create(role).archiveCudyrHistorySantiago.run({ data: reviewRequest(), ...context })
       ).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(
-      create('viewer', false).readCudyrHistory.run(
-        { kind: 'monthly-reviews', month: '2026-07' },
-        context
-      )
+      create('viewer', false).readCudyrHistorySantiago.run({
+        data: { kind: 'monthly-reviews', month: '2026-07' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
   });
   it('retries idempotently and leaves census, evaluations, discharges and supplements unchanged', async () => {
@@ -63,8 +65,8 @@ describeEmulator('persistent documentary reviews', () => {
     const fns = create();
     const request = { ...reviewRequest(), reviewedBy: { uid: 'forged' } };
     const [a, b] = await Promise.all([
-      fns.archiveCudyrHistory.run(request, context),
-      fns.archiveCudyrHistory.run(request, context),
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context }),
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context }),
     ]);
     expect(a).toEqual(b);
     expect(a.review.revision).toBe(1);
@@ -79,10 +81,13 @@ describeEmulator('persistent documentary reviews', () => {
     ])
       expect((await db.collection(hospital + '/' + collection).get()).empty).toBe(true);
     await expect(
-      fns.archiveCudyrHistory.run(
-        { ...request, decision: { ...request.decision, reason: 'Different request content' } },
-        context
-      )
+      fns.archiveCudyrHistorySantiago.run({
+        data: {
+          ...request,
+          decision: { ...request.decision, reason: 'Different request content' },
+        },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'already-exists' });
   });
   it('rejects stale concurrent edits and preserves both revisions for audit and reopening', async () => {
@@ -98,15 +103,18 @@ describeEmulator('persistent documentary reviews', () => {
         reason: 'Fuente revisada sin vínculo confirmado',
       },
     };
-    const result = await fns.archiveCudyrHistory.run(update, context);
+    const result = await fns.archiveCudyrHistorySantiago.run({ data: update, ...context });
     expect(result.review.revision).toBe(2);
     await expect(
-      fns.archiveCudyrHistory.run({ ...update, operationId: 'synthetic-operation-0003' }, context)
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...update, operationId: 'synthetic-operation-0003' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
-    const restored = await fns.readCudyrHistory.run(
-      { kind: 'monthly-reviews', month: '2026-07' },
-      context
-    );
+    const restored = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'monthly-reviews', month: '2026-07' },
+      ...context,
+    });
     expect(restored.reviews[0]).toEqual(result.review);
     const query = {
       kind: 'monthly-reviews',
@@ -114,13 +122,20 @@ describeEmulator('persistent documentary reviews', () => {
       reviewId: result.review.id,
       limit: 1,
     };
-    const first = await fns.readCudyrHistory.run(query, context);
-    const second = await fns.readCudyrHistory.run({ ...query, cursor: first.nextCursor }, context);
+    const first = await fns.readCudyrHistorySantiago.run({ data: query, ...context });
+    const second = await fns.readCudyrHistorySantiago.run({
+      data: { ...query, cursor: first.nextCursor },
+      ...context,
+    });
     expect([first.reviews[0].revision, second.reviews[0].revision].sort()).toEqual([1, 2]);
     expect(second.nextCursor).toBeNull();
     expect(
-      (await fns.readCudyrHistory.run({ kind: 'monthly-reviews', month: '2026-08' }, context))
-        .reviews
+      (
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'monthly-reviews', month: '2026-08' },
+          ...context,
+        })
+      ).reviews
     ).toEqual([]);
   });
   it('rejects malformed requests without writes', async () => {
@@ -135,7 +150,7 @@ describeEmulator('persistent documentary reviews', () => {
       { evidence: { ...reviewRequest().evidence, contextHash: 'bad' } },
     ])
       await expect(
-        fns.archiveCudyrHistory.run({ ...reviewRequest(), ...change }, context)
+        fns.archiveCudyrHistorySantiago.run({ data: { ...reviewRequest(), ...change }, ...context })
       ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });

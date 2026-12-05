@@ -57,17 +57,17 @@ describe('specialty reason across server and client boundaries', () => {
     };
     const call =
       mode === 'save'
-        ? api.saveDailyRecordWithClinicalAuthority.run(
-            {
+        ? api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               ...common,
               record: { ...remote, beds: { R1: { ...remote.beds.R1, specialty: 'Cirugía' } } },
             },
-            makeContext()
-          )
-        : api.patchDailyRecordWithClinicalAuthority.run(
-            { ...common, patch: { 'beds.R1.specialty': 'Cirugía' } },
-            makeContext()
-          );
+            ...makeContext(),
+          })
+        : api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: { ...common, patch: { 'beds.R1.specialty': 'Cirugía' } },
+            ...makeContext(),
+          });
     const error = await call.then(
       () => {
         throw new Error('Expected authority rejection');
@@ -103,7 +103,7 @@ describe('specialty reason across server and client boundaries', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: makePayload(), ...makeContext() })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       message: legacyMessage,
@@ -129,8 +129,8 @@ describe('specialty reason across server and client boundaries', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       monotonicNow: () => 100,
     });
-    const error = await api.applyRayenClinicalEnrichmentBatch
-      .run(makePayload(), makeContext())
+    const error = await api.applyRayenClinicalEnrichmentBatchSantiago
+      .run({ data: makePayload(), ...makeContext() })
       .catch((failure: unknown) => failure);
     expect(error.details).toEqual({
       targetScope: 'current',

@@ -110,8 +110,13 @@ test('measures authenticated census readiness after a real emulator read', async
 
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
-      const isSignIn = url.pathname.endsWith('/signInWithRut');
-      if (isSignIn || url.pathname.endsWith('/checkUserRole')) {
+      const isSignIn =
+        url.pathname.endsWith('/signInWithRut') || url.pathname.endsWith('/signInWithRutSantiago');
+      if (
+        isSignIn ||
+        url.pathname.endsWith('/checkUserRoleSantiago') ||
+        url.pathname.endsWith('/checkUserRole')
+      ) {
         const requestedHeaders = route.request().headers()['access-control-request-headers'];
         if (route.request().method() === 'OPTIONS') {
           return route.fulfill({

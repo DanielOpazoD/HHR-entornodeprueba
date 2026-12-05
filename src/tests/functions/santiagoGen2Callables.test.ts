@@ -168,22 +168,12 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
         });
       }
 
-      // Strangler Phase A invariant: Gen 1 twins stay untouched for live clients.
-      expect(writeAuthority.saveDailyRecordWithClinicalAuthority.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        region: ['southamerica-east1'],
-        availableMemoryMb: 1024,
-      });
-      expect(writeAuthority.patchDailyRecordWithClinicalAuthority.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        region: ['southamerica-east1'],
-        availableMemoryMb: 1024,
-      });
-      expect(rayenBatch.applyRayenClinicalEnrichmentBatch.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        region: ['us-central1', 'southamerica-east1'],
-        availableMemoryMb: 1024,
-      });
+      // Phase C Block 2 invariant: clinical authority, CUDYR history, Rayen batch & role Gen 1 twins retired.
+      expect(writeAuthority.saveDailyRecordWithClinicalAuthority).toBeUndefined();
+      expect(writeAuthority.patchDailyRecordWithClinicalAuthority).toBeUndefined();
+      expect(rayenBatch.applyRayenClinicalEnrichmentBatch).toBeUndefined();
+      expect(cudyrHistory.archiveCudyrHistory).toBeUndefined();
+      expect(cudyrHistory.readCudyrHistory).toBeUndefined();
 
       expect(authFunctions.checkUserRoleSantiago.__endpoint).toMatchObject({
         platform: 'gcfv2',
@@ -218,10 +208,10 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
         concurrency: 5,
         cpu: 1,
       });
-      expect(authFunctions.checkUserRole.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        availableMemoryMb: 1024,
-      });
+      expect(authFunctions.checkUserRole).toBeUndefined();
+      expect(authFunctions.setUserRole).toBeUndefined();
+      expect(authFunctions.syncCurrentUserRoleClaim).toBeUndefined();
+      expect(authFunctions.onUserCreated).toBeDefined();
 
       // Wave 2 / Wave 3 / Wave 4 Santiago Gen 2 callables.
       const pdfRender = createClinicalDocumentPdfRenderFunctions({

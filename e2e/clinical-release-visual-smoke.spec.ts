@@ -332,7 +332,7 @@ const createCudyrEvidence = async (page: Page) => {
   );
   // Layout/download fixture only. Persistence and callable authorization are covered
   // by cudyr-flow-critical.spec.ts and the cudyr-*.emulator tests against the emulator.
-  await page.route('**/readCudyrHistory', async route => {
+  await page.route('**/readCudyrHistorySantiago', async route => {
     const headers = {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': '*',

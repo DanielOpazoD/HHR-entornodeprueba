@@ -2,10 +2,7 @@ import type { User } from 'firebase/auth';
 import type { UserRole } from '@/types/authRoleTypes';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import {
-  invokeSantiagoPreferredCallable,
-  shouldPreferSantiagoForRegionEnv,
-} from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { isGeneralLoginRole } from '@/shared/access/roleAccessMatrix';
 import { authClaimSyncLogger } from '@/services/auth/authLoggers';
 import { emitAuthOperationalEvent } from '@/services/auth/authOperationalTelemetry';
@@ -60,27 +57,12 @@ export const createAuthClaimSyncService = (
       Pick<FunctionsRuntime, 'getRegionalFunctions' | 'getProjectId'>
     > = defaultFunctionsRuntime
 ) => {
-  const santiagoCooldowns = new Map<string, number>();
-
   return {
     syncCurrentUserRoleClaim: async (): Promise<{ role: UserRole | null }> => {
-      const data = await invokeSantiagoPreferredCallable<undefined, { role?: UserRole | null }>(
-        undefined,
-        {
-          santiagoName: 'syncCurrentUserRoleClaimSantiago',
-          fallbackName: 'syncCurrentUserRoleClaim',
-          runtime: functionsRuntime,
-          preferSantiago: shouldPreferSantiagoForRegionEnv(
-            import.meta.env.VITE_AUTH_FUNCTIONS_REGION,
-            functionsRuntime.getProjectId?.()
-          ),
-          isRecoverableError: error => {
-            const code = (error as { code?: string } | null)?.code;
-            return code !== 'functions/permission-denied' && code !== 'functions/unauthenticated';
-          },
-          cooldownStore: santiagoCooldowns,
-        }
-      );
+      const data = await invokeSantiagoCallable<undefined, { role?: UserRole | null }>(undefined, {
+        name: 'syncCurrentUserRoleClaimSantiago',
+        runtime: functionsRuntime,
+      });
       return {
         role: data?.role ?? null,
       };

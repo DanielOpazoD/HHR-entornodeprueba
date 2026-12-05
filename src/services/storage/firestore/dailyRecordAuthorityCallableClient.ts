@@ -94,13 +94,10 @@ export interface DailyRecordAuthorityPatchCallablePayload {
 }
 
 /**
- * Las callables de autoridad del censo se sirven cerca de Firestore
- * (Firestore: southamerica-west1; Functions Gen1 no existe ahí, así que se usa
- * southamerica-east1): cada transacción mueve el registro completo y servirla
- * desde us-central1 costaba un cruce de continente por operación. Debe coincidir
- * con functions.region(...) en functions/lib/dailyRecordWriteAuthorityFunctions.js.
+ * Las callables de autoridad del censo se sirven en Cloud Functions Gen 2 Santiago
+ * (`southamerica-west1`), colocalizadas con Firestore.
  */
-export const DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION = 'southamerica-east1';
+export const DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION = 'southamerica-west1';
 
 /**
  * Techo explícito por llamada. El default del SDK (70 s) alargaba los cuelgues:

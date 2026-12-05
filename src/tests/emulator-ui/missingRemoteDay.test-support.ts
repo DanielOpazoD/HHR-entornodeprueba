@@ -184,7 +184,10 @@ export const describeMissingRemoteDay = (
         async payload => {
           calls.patch++;
           try {
-            return await api.patchDailyRecordWithClinicalAuthority.run(payload, context());
+            return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+              data: payload,
+              ...context(),
+            });
           } catch (error) {
             throw authority.normalizeDailyRecordAuthorityError(error);
           }
@@ -194,7 +197,10 @@ export const describeMissingRemoteDay = (
         async payload => {
           calls.save++;
           try {
-            return await api.saveDailyRecordWithClinicalAuthority.run(payload, context());
+            return await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+              data: payload,
+              ...context(),
+            });
           } catch (error) {
             throw authority.normalizeDailyRecordAuthorityError(error);
           }

@@ -91,49 +91,60 @@ describe('Firebase function region verification', () => {
 });
 
 describe('clinical callable regional rollout', () => {
-  const BATCH_NAME = 'applyRayenClinicalEnrichmentBatch';
+  const BATCH_NAME = 'applyRayenClinicalEnrichmentBatchSantiago';
+  const RETIRED_GEN1_BATCH_NAME = 'applyRayenClinicalEnrichmentBatch';
 
-  it('declares both endpoints with the real Firebase SDK, retaining old clients', () => {
+  it('declares the Santiago Gen 2 1GB endpoint with the real Firebase SDK and omits retired Gen 1', () => {
     const output = execFileSync(
       process.execPath,
       [
         '-e',
         `
       const { createRayenClinicalEnrichmentFunctions } = require('./functions/lib/rayenClinicalEnrichmentFunctions');
-      const callable = createRayenClinicalEnrichmentFunctions({}).${BATCH_NAME};
-      console.log(JSON.stringify(callable.__endpoint));
+      const made = createRayenClinicalEnrichmentFunctions({});
+      console.log(JSON.stringify({
+        santiago: made.${BATCH_NAME}.__endpoint,
+        retiredGen1: Boolean(made.${RETIRED_GEN1_BATCH_NAME}),
+      }));
     `,
       ],
       { cwd: process.cwd(), encoding: 'utf8' }
     );
 
-    const endpoint = JSON.parse(output);
-    expect(endpoint.region).toEqual(['us-central1', 'southamerica-east1']);
+    const parsed = JSON.parse(output);
+    expect(parsed.retiredGen1).toBe(false);
+    expect(parsed.santiago.platform).toBe('gcfv2');
+    expect(parsed.santiago.region).toEqual(['southamerica-west1']);
     // At the default 256 MB this batch took about 11 s on a cold instance; its siblings use 1 GB.
-    expect(endpoint.availableMemoryMb).toBe(1024);
+    expect(parsed.santiago.availableMemoryMb).toBe(1024);
   });
 
-  it('fails deployment verification if either compatibility or destination endpoint is absent', () => {
+  it('verifies Santiago presence and retired Gen 1 absence in deploy-functions.yml', () => {
     const workflow = readFileSync('.github/workflows/deploy-functions.yml', 'utf8');
-    const required = [`${BATCH_NAME}@southamerica-east1`, `${BATCH_NAME}@us-central1`];
+    const required = [`${BATCH_NAME}@southamerica-west1`];
+    const forbidden = [
+      `${RETIRED_GEN1_BATCH_NAME}@southamerica-east1`,
+      `${RETIRED_GEN1_BATCH_NAME}@us-central1`,
+    ];
     required.forEach(spec => expect(workflow).toContain(spec));
-    for (const region of ['southamerica-east1', 'us-central1']) {
-      expect(
-        evaluateFirebaseFunctionRegions({ result: [{ id: BATCH_NAME, region }] }, required, [])
-          .missing
-      ).toHaveLength(1);
-    }
+    forbidden.forEach(spec => expect(workflow).toContain(`'!${spec}'`));
     expect(
       evaluateFirebaseFunctionRegions(
-        {
-          result: required.map(spec => {
-            const [id, region] = spec.split('@');
-            return { id, region };
-          }),
-        },
+        { result: [{ id: RETIRED_GEN1_BATCH_NAME, region: 'southamerica-east1' }] },
         required,
-        []
-      ).missing
-    ).toEqual([]);
+        forbidden
+      )
+    ).toEqual({
+      invalid: [],
+      missing: required,
+      lingering: [`${RETIRED_GEN1_BATCH_NAME}@southamerica-east1`],
+    });
+    expect(
+      evaluateFirebaseFunctionRegions(
+        { result: [{ id: BATCH_NAME, region: 'southamerica-west1' }] },
+        required,
+        forbidden
+      )
+    ).toEqual({ invalid: [], missing: [], lingering: [] });
   });
 });

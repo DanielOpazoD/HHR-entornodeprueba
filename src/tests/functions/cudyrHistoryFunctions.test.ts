@@ -89,7 +89,9 @@ describe('CUDYR archive callable boundaries', () => {
   it.each(['complete', 'partial'])('archives under an already settled %s run', async status => {
     const h = harness();
     h.record.rayenSyncHistory[0].status = status;
-    expect(await h.archiveCudyrHistory.run(payload, context)).toMatchObject({ persisted: true });
+    expect(await h.archiveCudyrHistorySantiago.run({ data: payload, ...context })).toMatchObject({
+      persisted: true,
+    });
     expect(h.writes).toHaveLength(1);
   });
 
@@ -101,7 +103,9 @@ describe('CUDYR archive callable boundaries', () => {
       h.policy.revision = 2;
       // The persisted run policy is independent of the current settings document.
       h.record.rayenSyncHistory[0].policy = { ...h.policy, revision: 1 };
-      await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toMatchObject({
+      await expect(
+        h.archiveCudyrHistorySantiago.run({ data: payload, ...context })
+      ).rejects.toMatchObject({
         code: 'failed-precondition',
       });
       expect(h.writes).toHaveLength(0);
@@ -113,7 +117,9 @@ describe('CUDYR archive callable boundaries', () => {
     async status => {
       const h = harness();
       h.record.rayenSyncHistory[0].status = status;
-      await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toMatchObject({
+      await expect(
+        h.archiveCudyrHistorySantiago.run({ data: payload, ...context })
+      ).rejects.toMatchObject({
         code: 'failed-precondition',
       });
       expect(h.writes).toHaveLength(0);
@@ -125,7 +131,9 @@ describe('CUDYR archive callable boundaries', () => {
     h.firestore.runTransaction.mockRejectedValueOnce(
       Object.assign(new Error('concurrent create'), { code: 6 })
     );
-    expect(await h.archiveCudyrHistory.run(payload, context)).toMatchObject({ persisted: true });
+    expect(await h.archiveCudyrHistorySantiago.run({ data: payload, ...context })).toMatchObject({
+      persisted: true,
+    });
     expect(h.firestore.runTransaction).toHaveBeenCalledTimes(2);
     expect(h.writes).toHaveLength(1);
   });
@@ -142,7 +150,9 @@ describe('CUDYR archive callable boundaries', () => {
       vi.stubEnv('FIRESTORE_EMULATOR_HOST', host);
       const h = harness();
       h.firestore.runTransaction.mockRejectedValueOnce(closedTransaction());
-      expect(await h.archiveCudyrHistory.run(payload, context)).toMatchObject({ persisted: true });
+      expect(await h.archiveCudyrHistorySantiago.run({ data: payload, ...context })).toMatchObject({
+        persisted: true,
+      });
       expect(h.firestore.runTransaction).toHaveBeenCalledTimes(2);
       expect(h.writes).toHaveLength(1);
     }
@@ -153,7 +163,9 @@ describe('CUDYR archive callable boundaries', () => {
     const h = harness();
     const error = closedTransaction();
     h.firestore.runTransaction.mockRejectedValue(error);
-    await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toBe(error);
+    await expect(h.archiveCudyrHistorySantiago.run({ data: payload, ...context })).rejects.toBe(
+      error
+    );
     expect(h.firestore.runTransaction).toHaveBeenCalledTimes(3);
     expect(h.writes).toHaveLength(0);
   });
@@ -166,7 +178,9 @@ describe('CUDYR archive callable boundaries', () => {
       h.policy.revision = 2;
       throw closedTransaction();
     });
-    await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toMatchObject({
+    await expect(
+      h.archiveCudyrHistorySantiago.run({ data: payload, ...context })
+    ).rejects.toMatchObject({
       code: 'failed-precondition',
     });
     expect(h.firestore.runTransaction).toHaveBeenCalledTimes(2);
@@ -180,7 +194,9 @@ describe('CUDYR archive callable boundaries', () => {
       const h = harness();
       const error = closedTransaction();
       h.firestore.runTransaction.mockRejectedValueOnce(error);
-      await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toBe(error);
+      await expect(h.archiveCudyrHistorySantiago.run({ data: payload, ...context })).rejects.toBe(
+        error
+      );
       expect(h.firestore.runTransaction).toHaveBeenCalledTimes(1);
       expect(h.writes).toHaveLength(0);
     }
@@ -191,7 +207,9 @@ describe('CUDYR archive callable boundaries', () => {
     const h = harness();
     const error = Object.assign(new Error('Invalid field path'), { code: 3 });
     h.firestore.runTransaction.mockRejectedValueOnce(error);
-    await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toBe(error);
+    await expect(h.archiveCudyrHistorySantiago.run({ data: payload, ...context })).rejects.toBe(
+      error
+    );
     expect(h.firestore.runTransaction).toHaveBeenCalledTimes(1);
     expect(h.writes).toHaveLength(0);
   });
@@ -210,7 +228,10 @@ describe('CUDYR archive callable boundaries', () => {
 
   it('commits source observations and their capture receipt together', async () => {
     const h = harness();
-    const result = await h.archiveCudyrHistory.run({ ...payload, capture }, context);
+    const result = await h.archiveCudyrHistorySantiago.run({
+      data: { ...payload, capture },
+      ...context,
+    });
     expect(result.captureReceiptId).toMatch(/^[a-f0-9]{64}$/);
     expect(h.writes).toHaveLength(3);
     const receipt = h.writes.find((write: { path: string; value: Record<string, unknown> }) =>
@@ -222,7 +243,7 @@ describe('CUDYR archive callable boundaries', () => {
       observationIds: [result.results[0].id],
       captureContexts: [{ patientName: 'Paciente prueba' }],
     });
-    await h.archiveCudyrHistory.run({ ...payload, capture }, context);
+    await h.archiveCudyrHistorySantiago.run({ data: { ...payload, capture }, ...context });
     expect(
       h.writes.filter((write: { path: string }) => write.path.includes('/cudyrCaptures/'))
     ).toHaveLength(1);
@@ -230,8 +251,8 @@ describe('CUDYR archive callable boundaries', () => {
 
   it('records an empty or failed source observation without inventing a CUDYR evaluation', async () => {
     const h = harness();
-    await h.archiveCudyrHistory.run(
-      {
+    await h.archiveCudyrHistorySantiago.run({
+      data: {
         ...payload,
         evaluations: [],
         capture: {
@@ -241,8 +262,8 @@ describe('CUDYR archive callable boundaries', () => {
           totalEvaluations: 0,
         },
       },
-      context
-    );
+      ...context,
+    });
     expect(h.writes).toHaveLength(2);
     expect(h.writes[0].path).toContain('/cudyrCaptures/');
     expect(h.writes[0].value).toMatchObject({
@@ -253,12 +274,12 @@ describe('CUDYR archive callable boundaries', () => {
 
   it('rejects conflicting content under the same source capture identity', async () => {
     const h = harness();
-    await h.archiveCudyrHistory.run({ ...payload, capture }, context);
+    await h.archiveCudyrHistorySantiago.run({ data: { ...payload, capture }, ...context });
     await expect(
-      h.archiveCudyrHistory.run(
-        { ...payload, evaluations: [{ ...evaluation, category: 'D3' }], capture },
-        context
-      )
+      h.archiveCudyrHistorySantiago.run({
+        data: { ...payload, evaluations: [{ ...evaluation, category: 'D3' }], capture },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'already-exists' });
     expect(h.writes).toHaveLength(3);
   });
@@ -273,7 +294,10 @@ describe('CUDYR archive callable boundaries', () => {
   ])('rejects an inconsistent capture without storing a partial receipt: %j', async invalid => {
     const h = harness();
     await expect(
-      h.archiveCudyrHistory.run({ ...payload, capture: { ...capture, ...invalid } }, context)
+      h.archiveCudyrHistorySantiago.run({
+        data: { ...payload, capture: { ...capture, ...invalid } },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(h.writes).toHaveLength(0);
   });
@@ -284,30 +308,34 @@ describe('CUDYR archive callable boundaries', () => {
       ...evaluation,
       sourceEvaluationId: `event-${index}`,
     }));
-    await h.archiveCudyrHistory.run(
-      { ...payload, evaluations, capture: { ...capture, totalEvaluations: 65, totalParts: 3 } },
-      context
-    );
+    await h.archiveCudyrHistorySantiago.run({
+      data: {
+        ...payload,
+        evaluations,
+        capture: { ...capture, totalEvaluations: 65, totalParts: 3 },
+      },
+      ...context,
+    });
     const before = h.writes.length;
     await expect(
-      h.archiveCudyrHistory.run(
-        { ...payload, capture: { ...capture, part: 1, totalEvaluations: 33, totalParts: 2 } },
-        context
-      )
+      h.archiveCudyrHistorySantiago.run({
+        data: { ...payload, capture: { ...capture, part: 1, totalEvaluations: 33, totalParts: 2 } },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'already-exists' });
     await expect(
-      h.archiveCudyrHistory.run(
-        {
+      h.archiveCudyrHistorySantiago.run({
+        data: {
           ...payload,
           evaluations,
           capture: { ...capture, part: 1, totalEvaluations: 65, totalParts: 3 },
         },
-        context
-      )
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'already-exists' });
     expect(h.writes).toHaveLength(before);
-    await h.archiveCudyrHistory.run(
-      {
+    await h.archiveCudyrHistorySantiago.run({
+      data: {
         ...payload,
         evaluations: evaluations.map(item => ({
           ...item,
@@ -315,35 +343,35 @@ describe('CUDYR archive callable boundaries', () => {
         })),
         capture: { ...capture, part: 1, totalEvaluations: 65, totalParts: 3 },
       },
-      context
-    );
+      ...context,
+    });
   });
 
   it('validates complete metadata server-side while allowing a genuinely empty observation', async () => {
     const h = harness();
     await expect(
-      h.archiveCudyrHistory.run(
-        { ...payload, capture: { ...capture, metadataStatus: 'complete' } },
-        context
-      )
+      h.archiveCudyrHistorySantiago.run({
+        data: { ...payload, capture: { ...capture, metadataStatus: 'complete' } },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(h.writes).toHaveLength(0);
     expect(
-      await h.archiveCudyrHistory.run(
-        {
+      await h.archiveCudyrHistorySantiago.run({
+        data: {
           ...payload,
           evaluations: [],
           capture: { ...capture, metadataStatus: 'complete', totalEvaluations: 0 },
         },
-        context
-      )
+        ...context,
+      })
     ).toMatchObject({ persisted: true });
   });
 
   it('binds capture to an authoritative run and episode without modifying the daily census', async () => {
     const h = harness();
     const before = structuredClone(h.record);
-    const result = await h.archiveCudyrHistory.run(payload, context);
+    const result = await h.archiveCudyrHistorySantiago.run({ data: payload, ...context });
     expect(result).toMatchObject({ persisted: true, results: [{ status: 'recorded' }] });
     expect(h.record).toEqual(before);
     expect(h.writes).toHaveLength(1);
@@ -361,7 +389,9 @@ describe('CUDYR archive callable boundaries', () => {
     async role => {
       const h = harness();
       h.resolveRoleForEmail.mockResolvedValue(role);
-      await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toMatchObject({
+      await expect(
+        h.archiveCudyrHistorySantiago.run({ data: payload, ...context })
+      ).rejects.toMatchObject({
         code: 'permission-denied',
       });
       expect(h.firestore.runTransaction).not.toHaveBeenCalled();
@@ -369,7 +399,9 @@ describe('CUDYR archive callable boundaries', () => {
   );
 
   it('rejects an unauthenticated caller', async () => {
-    await expect(harness().archiveCudyrHistory.run(payload, {})).rejects.toMatchObject({
+    await expect(
+      harness().archiveCudyrHistorySantiago.run({ data: payload })
+    ).rejects.toMatchObject({
       code: 'unauthenticated',
     });
   });
@@ -384,7 +416,9 @@ describe('CUDYR archive callable boundaries', () => {
         mismatch === 'episode'
           ? { ...payload, evaluations: [evaluation, { ...evaluation, clinicalEpisodeId: 'other' }] }
           : payload;
-      await expect(h.archiveCudyrHistory.run(request, context)).rejects.toMatchObject({
+      await expect(
+        h.archiveCudyrHistorySantiago.run({ data: request, ...context })
+      ).rejects.toMatchObject({
         code: 'failed-precondition',
       });
       expect(h.writes).toHaveLength(0);
@@ -395,15 +429,19 @@ describe('CUDYR archive callable boundaries', () => {
     const h = harness();
     h.hasCallableClinicalAccess.mockResolvedValue(false);
     await expect(
-      h.readCudyrHistory.run({ from: '2026-10-01', to: '2026-10-31' }, context)
+      h.readCudyrHistorySantiago.run({ data: { from: '2026-10-01', to: '2026-10-31' }, ...context })
     ).rejects.toMatchObject({ code: 'permission-denied' });
-    await expect(h.readCudyrHistory.run({}, {})).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(h.readCudyrHistorySantiago.run({ data: {} })).rejects.toMatchObject({
+      code: 'unauthenticated',
+    });
   });
 
   it('rejects oversized authoritative context atomically instead of creating an unpageable history', async () => {
     const h = harness();
     h.record.beds.R1.patientName = 'x'.repeat(41_000);
-    await expect(h.archiveCudyrHistory.run(payload, context)).rejects.toMatchObject({
+    await expect(
+      h.archiveCudyrHistorySantiago.run({ data: payload, ...context })
+    ).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
     expect(h.writes).toHaveLength(0);

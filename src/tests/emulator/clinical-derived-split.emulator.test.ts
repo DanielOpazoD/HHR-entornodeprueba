@@ -85,8 +85,8 @@ const enabled =
       mutationId: string,
       overrides: Data = {}
     ) =>
-      nurse.applyRayenClinicalEnrichmentBatch.run(
-        clinicalBatch(
+      nurse.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: clinicalBatch(
           [{ bedId, clinicalEpisodeId: bedId === 'R1' ? 'ep_madre_1' : 'ep_pasaporte_2', fields }],
           {
             expectedLastUpdated: await version(),
@@ -94,8 +94,8 @@ const enabled =
             ...overrides,
           }
         ),
-        makeContext()
-      );
+        ...makeContext(),
+      });
 
     // 1. First moved-field write: marks the day, deletes both embedded copies, writes the doc.
     const first = await writeFields('R2', { vitalSignsHistory: [vitals(DAY, 72)] }, 'm-1');
@@ -154,8 +154,8 @@ const enabled =
         policy: { mode: 'preview', revision: 5, clinicalBatchMode: 'enforced' },
       }),
     });
-    const batch = await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(
-      {
+    const batch = await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: {
         date: DAY,
         authorityDate: DAY,
         runId: 'run-synthetic-2',
@@ -176,8 +176,8 @@ const enabled =
         ],
         clientRuntimeContractVersion: 3,
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     expect(batch).toMatchObject({ authorityStatus: 'ok', revision: 10, historySnapshots: 1 });
     day = await read();
     expect(day.clinicalDerivedLayout.generation).toBe(generation);
@@ -206,8 +206,8 @@ const enabled =
     ]);
 
     // 5b. A later chunk of that run splits the newborn: its value moves out of the copy's crib.
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(
-      {
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: {
         date: DAY,
         authorityDate: DAY,
         runId: 'run-synthetic-2',
@@ -227,8 +227,8 @@ const enabled =
         checkpoints: [],
         clientRuntimeContractVersion: 3,
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     const extended = (await batchCopy.ref.get()).data();
     expect(extended?.beds.R1.clinicalCrib).not.toHaveProperty('vitalSignsHistory');
     expect(extended?.clinicalDerivedPrevious.ep_rn_1).toEqual({
@@ -243,15 +243,15 @@ const enabled =
     const base = await read();
     const stale = makeDay();
     (stale.beds as Record<string, Data>).R2.pathology = 'Cambio estructural';
-    await api('admin').saveDailyRecordWithClinicalAuthority.run(
-      {
+    await api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: DAY,
         mode: 'shadow',
         record: stale,
         syncContract: { baseRevision: base.meta.revision },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     day = await read();
     expect(day.clinicalDerivedLayout.generation).toBe(generation);
     expect(day.beds.R2.pathology).toBe('Cambio estructural');
@@ -266,31 +266,31 @@ const enabled =
       .doc(`${hospital}/settings/rayenImportPolicy`)
       .set({ ...shadowPolicy, clinicalBatchMode: 'enforced' });
     await dayDoc().set(makeDay());
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(
-      clinicalBatch([
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: clinicalBatch([
         {
           bedId: 'R2',
           clinicalEpisodeId: 'ep_pasaporte_2',
           fields: { vitalSignsHistory: [vitals(DAY, 72), vitals(PRIOR_DAY, 70)] },
         },
       ]),
-      makeContext()
-    );
+      ...makeContext(),
+    });
     const backupDay = await read();
     const leftover = (await episodeRef('ep_pasaporte_2').get()).data();
     await dayDoc().delete();
 
     // The full save writes no episode document: the restored day gets a new generation.
-    await api('admin').saveDailyRecordWithClinicalAuthority.run(
-      {
+    await api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: DAY,
         mode: 'shadow',
         origin: 'backup_restore',
         record: backupDay,
         clientRuntimeContractVersion: 3,
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     const restored = await read();
     expect(restored.clinicalDerivedLayout.generation).not.toBe(leftover?.layoutGeneration);
     expect((await episodeRef('ep_pasaporte_2').get()).data()).toEqual(leftover);
@@ -307,8 +307,8 @@ const enabled =
         policy: { mode: 'preview', revision: 5, clinicalBatchMode: 'enforced' },
       }),
     });
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(
-      {
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: {
         date: DAY,
         authorityDate: DAY,
         runId: 'run-synthetic-2',
@@ -323,8 +323,8 @@ const enabled =
         ],
         clientRuntimeContractVersion: 3,
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect((await episodeRef('ep_pasaporte_2').get()).data()).toMatchObject({
       layoutGeneration: restored.clinicalDerivedLayout.generation,
@@ -362,11 +362,10 @@ const enabled =
     delete r2.vitalSignsHistory;
     r2.clinicalCarryover = { sourceDate: PRIOR_DAY };
 
-    await api('admin').saveDailyRecordWithClinicalAuthority.run(
-      // No client version: under the Rayen fence the server reseeds the moved fields itself.
-      { date: DAY, mode: 'shadow', record: request },
-      makeContext()
-    );
+    await api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: { date: DAY, mode: 'shadow', record: request },
+      ...makeContext(),
+    });
 
     const day = await read();
     expect(day.clinicalDerivedLayout.generation).not.toMatch(/client-forged|gen-prior/);

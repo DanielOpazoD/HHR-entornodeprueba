@@ -19,12 +19,6 @@
       ]
     },
     {
-      "id": "cudyr_permanent_history",
-      "functionFile": "functions/lib/cudyrHistoryFunctions.js",
-      "endpoint": "archiveCudyrHistory",
-      "testFiles": ["src/tests/functions/cudyrHistoryFunctions.test.ts"]
-    },
-    {
       "id": "cudyr_permanent_history_santiago",
       "functionFile": "functions/lib/cudyrHistoryFunctions.js",
       "endpoint": "archiveCudyrHistorySantiago",
@@ -32,12 +26,6 @@
         "src/tests/functions/cudyrHistoryFunctions.test.ts",
         "src/tests/functions/santiagoGen2Callables.test.ts"
       ]
-    },
-    {
-      "id": "cudyr_permanent_history_read",
-      "functionFile": "functions/lib/cudyrHistoryFunctions.js",
-      "endpoint": "readCudyrHistory",
-      "testFiles": ["src/tests/functions/cudyrHistoryFunctions.test.ts"]
     },
     {
       "id": "cudyr_permanent_history_read_santiago",
@@ -59,12 +47,6 @@
       "functionFile": "netlify/functions/cie10-ai-search.ts",
       "endpoint": "cie10-ai-search",
       "testFiles": ["src/tests/netlify/cie10AiSearch.test.ts"]
-    },
-    {
-      "id": "rayen_clinical_enrichment_batch",
-      "functionFile": "functions/lib/rayenClinicalEnrichmentFunctions.js",
-      "endpoint": "applyRayenClinicalEnrichmentBatch",
-      "testFiles": ["src/tests/functions/rayenClinicalEnrichmentFunctions.test.ts"]
     },
     {
       "id": "rayen_clinical_enrichment_batch_santiago",

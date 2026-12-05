@@ -471,7 +471,7 @@ describe('santiagoCallableRouter', () => {
       'southamerica-west1:listPrescriptionUploadPatientOptionsSantiago',
     ]);
 
-    // Direct Gen 2 Block 1 callers invoke Santiago without falling back to retired Gen 1 twins.
+    // Direct Gen 2 callers invoke Santiago without falling back to retired Gen 1 twins.
     mocks.httpsCallable.mockClear();
     mocks.invoke.mockRejectedValueOnce({ code: 'functions/unavailable', message: 'Transient' });
     await expect(clinicalChecklist({ action: 'templates' })).rejects.toMatchObject({
@@ -483,19 +483,18 @@ describe('santiagoCallableRouter', () => {
       )
     ).toEqual(['southamerica-west1:clinicalChecklistsSantiago']);
 
-    // Verify fail-safe Gen 1 fallback still works for Block 2 Strangler endpoints (setUserRole).
     mocks.httpsCallable.mockClear();
-    mocks.invoke
-      .mockRejectedValueOnce({ code: 'functions/internal', message: 'CORS/403 before invoker' })
-      .mockResolvedValueOnce({
-        data: { success: true, message: 'ok' },
-      });
-    await roleService.forceSyncUser('clinico@example.test', 'nurse_hospital');
+    mocks.invoke.mockRejectedValueOnce({ code: 'functions/unavailable', message: 'Transient' });
+    await expect(
+      roleService.forceSyncUser('clinico@example.test', 'nurse_hospital')
+    ).rejects.toMatchObject({
+      code: 'functions/unavailable',
+    });
     expect(
       mocks.httpsCallable.mock.calls.map(
         ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
       )
-    ).toEqual(['southamerica-west1:setUserRoleSantiago', 'us-central1:setUserRole']);
+    ).toEqual(['southamerica-west1:setUserRoleSantiago']);
   });
 
   it('invokeSantiagoCallable always routes directly to southamerica-west1 without projectId gate', async () => {

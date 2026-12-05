@@ -68,7 +68,7 @@ vi.mock(
         Timestamp: admin.firestore.Timestamp,
         resolveRoleForEmail: async () => 'admin',
       })
-        .saveDailyRecordWithClinicalAuthority.run(payload, makeContext())
+        .saveDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...makeContext() })
         .catch(async (error: unknown) => {
           const { normalizeDailyRecordAuthorityError } =
             await importOriginal<

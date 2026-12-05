@@ -108,10 +108,10 @@ describe('split-day fences of the clinical batch', () => {
       clientRuntimeContractVersion: undefined,
     });
 
-    const response = await batchApi(fake).applyRayenClinicalEnrichmentBatch.run(
-      request,
-      makeContext()
-    );
+    const response = await batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: request,
+      ...makeContext(),
+    });
 
     expect(response).toMatchObject({ authorityStatus: 'idempotent', patientWrites: 0 });
     expect(writes(fake)).toEqual([]);
@@ -124,7 +124,10 @@ describe('split-day fences of the clinical batch', () => {
     const fake = setupSplit();
 
     await expect(
-      batchApi(fake).applyRayenClinicalEnrichmentBatch.run(batch(overrides), makeContext())
+      batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: batch(overrides),
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
 
     expect(writes(fake)).toEqual([]);
@@ -155,7 +158,10 @@ describe('split-day fences of the clinical batch', () => {
     const fake = setupSplit({ layout: { version: 2, generation: 'g-next' } });
 
     await expect(
-      batchApi(fake).applyRayenClinicalEnrichmentBatch.run(request, makeContext())
+      batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: request,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       message: expect.stringMatching(/^clinical_derived_layout_unsupported:/),
@@ -179,7 +185,10 @@ describe('split-day fences of the clinical batch', () => {
         fake.seed(dayPath(), makeDay({ rayenSyncHistory: [runEvent(mode)] }));
       }
 
-      await batchApi(fake).applyRayenClinicalEnrichmentBatch.run(batch({ mode }), makeContext());
+      await batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: batch({ mode }),
+        ...makeContext(),
+      });
 
       expect(lastTelemetry(fake).parityContractVersion).toBe(version);
     }
@@ -201,16 +210,16 @@ describe('partial moved-field paths', () => {
         else fake.docs.delete(POLICY_PATH);
 
         await expect(
-          writeApi(fake, 'admin').patchDailyRecordWithClinicalAuthority.run(
-            {
+          writeApi(fake, 'admin').patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date: DAY,
               expectedLastUpdated: `${DAY}T10:00:00.000Z`,
               patch: partialCheckpoint,
               syncContract: { mutationId: 'm-admin', changedPaths: Object.keys(partialCheckpoint) },
               clientRuntimeContractVersion: 3,
             },
-            makeContext()
-          )
+            ...makeContext(),
+          })
         ).rejects.toMatchObject({
           code: 'failed-precondition',
           message: expect.stringMatching(refusal),
@@ -258,16 +267,16 @@ describe('split counters describe the attempt that answered', () => {
       'full save creating the day',
       (fake: Fake) => {
         fake.docs.delete(dayPath());
-        return writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthority.run(
-          {
+        return writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date: DAY,
             mode: 'shadow',
             record: makeDay(),
             syncContract: { mutationId: 'mutation-save-1' },
             clientRuntimeContractVersion: 3,
           },
-          makeContext()
-        );
+          ...makeContext(),
+        });
       },
     ],
     [
@@ -275,7 +284,10 @@ describe('split counters describe the attempt that answered', () => {
       (fake: Fake) => {
         fake.seed(POLICY_PATH, { ...shadowPolicy, clinicalBatchMode: 'enforced' });
         fake.seed(dayPath(), makeDay({ rayenSyncHistory: [runEvent('enforced')] }));
-        return batchApi(fake).applyRayenClinicalEnrichmentBatch.run(batch(), makeContext());
+        return batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: batch(),
+          ...makeContext(),
+        });
       },
     ],
   ])('%s: a receipt found on retry reports no split', async (_label, call) => {

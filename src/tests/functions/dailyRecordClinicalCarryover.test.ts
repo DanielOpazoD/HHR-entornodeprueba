@@ -56,15 +56,15 @@ const run = async (
     Timestamp: mock.admin.firestore.Timestamp,
     resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
   });
-  await api.saveDailyRecordWithClinicalAuthority.run(
-    {
+  await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+    data: {
       date: '2026-05-13',
       mode: 'shadow',
       record: request(),
       expectedLastUpdated: remoteData?.lastUpdated,
     },
-    makeContext()
-  );
+    ...makeContext(),
+  });
   return mock;
 };
 describe('authoritative new-day clinical carryover', () => {

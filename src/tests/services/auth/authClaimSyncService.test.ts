@@ -40,24 +40,22 @@ describe('authClaimSyncService Santiago routing', () => {
     expect(getFunctions).not.toHaveBeenCalled();
   });
 
-  it('falls back to us-central1 syncCurrentUserRoleClaim on regional transport failure', async () => {
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+  it('propagates regional transport errors from Santiago without falling back to retired Gen 1', async () => {
     const getRegionalFunctions = vi.fn().mockResolvedValue({ region: 'southamerica-west1' });
     const getFunctions = vi.fn().mockResolvedValue({ region: 'us-central1' });
     const santiagoCall = vi.fn().mockRejectedValue({ code: 'functions/internal' });
-    const usCall = vi.fn().mockResolvedValue({ data: { role: 'admin' } });
-    httpsCallableMock.mockImplementation((_runtime: unknown, name: string) =>
-      name === 'syncCurrentUserRoleClaimSantiago' ? santiagoCall : usCall
-    );
+    httpsCallableMock.mockReturnValue(santiagoCall);
 
     const service = createAuthClaimSyncService({
       getFunctions,
       getRegionalFunctions,
     } as never);
 
-    await expect(service.syncCurrentUserRoleClaim()).resolves.toEqual({ role: 'admin' });
+    await expect(service.syncCurrentUserRoleClaim()).rejects.toMatchObject({
+      code: 'functions/internal',
+    });
     expect(santiagoCall).toHaveBeenCalledTimes(1);
-    expect(usCall).toHaveBeenCalledTimes(1);
+    expect(getFunctions).not.toHaveBeenCalled();
   });
 
   it('propagates authoritative permission denials from Santiago without falling back', async () => {

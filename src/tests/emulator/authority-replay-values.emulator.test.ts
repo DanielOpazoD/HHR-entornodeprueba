@@ -33,10 +33,10 @@ const patient = (bedId: string, rut: string) => ({
 emulator('the value a resend asks for, after another computer saved another bed', () => {
   let app: App;
   let db: Firestore;
-  type Handler = { run: (data: unknown, ctx: unknown) => Promise<unknown> };
+  type Handler = { run: (request: unknown) => Promise<unknown> };
   let api: {
-    patchDailyRecordWithClinicalAuthority: Handler;
-    saveDailyRecordWithClinicalAuthority: Handler;
+    patchDailyRecordWithClinicalAuthoritySantiago: Handler;
+    saveDailyRecordWithClinicalAuthoritySantiago: Handler;
   };
   let date: string;
   const dayRef = () => db.doc(`${root}/dailyRecords/${date}`);
@@ -68,7 +68,7 @@ emulator('the value a resend asks for, after another computer saved another bed'
     };
   };
   const patchOn = (uid: string, data: unknown) =>
-    api.patchDailyRecordWithClinicalAuthority.run(data, context(uid));
+    api.patchDailyRecordWithClinicalAuthoritySantiago.run({ data: data, ...context(uid) });
 
   beforeAll(async () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST ?? '';
@@ -133,7 +133,10 @@ emulator('the value a resend asks for, after another computer saved another bed'
     else parent[key] = value;
     const { patch: _patch, ...args } = data;
     return () =>
-      api.saveDailyRecordWithClinicalAuthority.run({ ...args, record: day }, context(writer));
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { ...args, record: day },
+        ...context(writer),
+      });
   };
   type Answer = { authorityStatus?: string; revision?: number };
   const answerOf = async (send: () => Promise<unknown>): Promise<Answer> => {

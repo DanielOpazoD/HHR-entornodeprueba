@@ -175,7 +175,7 @@ describe('sync queue clinical authority', () => {
     expect(mockGetFunctions).toHaveBeenCalled();
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'saveDailyRecordWithClinicalAuthority',
+      'saveDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockAuthorityCallable).toHaveBeenCalledWith(

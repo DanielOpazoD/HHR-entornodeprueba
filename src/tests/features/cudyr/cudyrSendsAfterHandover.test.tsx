@@ -26,7 +26,7 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 // The transport records who this browser holds at the moment each write leaves.
 vi.mock('firebase/functions', () => ({
   httpsCallable: (_runtime: unknown, name: string) => async (payload: { kind?: string }) => {
-    if (name === 'readCudyrHistory') return { data: { review: null } };
+    if (name === 'readCudyrHistorySantiago') return { data: { review: null } };
     p.sent(name, payload.kind, getSessionOwner());
     return { data: { persisted: true, status: 'recorded', id: 'synthetic' } };
   },
@@ -86,7 +86,7 @@ describe('what A confirmed in CUDYR never leaves once the browser holds B', () =
     ['approval', 'save-verified-context'],
   ] as const)('%s: A still signed in, the write leaves once in A’s name', async (flow, kind) => {
     await confirmAs(flow, () => {});
-    expect(p.sent.mock.calls).toEqual([['archiveCudyrHistory', kind, A]]);
+    expect(p.sent.mock.calls).toEqual([['archiveCudyrHistorySantiago', kind, A]]);
   });
 
   it.each(['supplement', 'approval'] as const)(

@@ -1,6 +1,6 @@
 import type { RayenOwnedClinicalField as RayenClinicalEnrichmentField } from '@/types/domain/rayenClinicalFields';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { withClientRuntimeContractVersion } from '@/services/storage/clinicalAuthorityClientVersion';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 
@@ -77,21 +77,17 @@ export interface RayenClinicalEnrichmentBatchResponse {
   };
 }
 
-const CALLABLE_REGION = 'southamerica-east1';
-const CALLABLE_NAME = 'applyRayenClinicalEnrichmentBatch';
 const SANTIAGO_CALLABLE_NAME = 'applyRayenClinicalEnrichmentBatchSantiago';
 
 export const callRayenClinicalEnrichmentBatch = async (
   payload: RayenClinicalEnrichmentBatchPayload
 ): Promise<RayenClinicalEnrichmentBatchResponse> => {
   const { check } = guardAuthoringSession();
-  return invokeSantiagoPreferredCallable<
+  return invokeSantiagoCallable<
     RayenClinicalEnrichmentBatchPayload,
     RayenClinicalEnrichmentBatchResponse
   >(withClientRuntimeContractVersion(payload), {
-    santiagoName: SANTIAGO_CALLABLE_NAME,
-    fallbackName: CALLABLE_NAME,
-    fallbackRegion: CALLABLE_REGION,
+    name: SANTIAGO_CALLABLE_NAME,
     timeoutMs: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
     checkSession: check,
   });
@@ -109,14 +105,11 @@ export const callRayenClinicalEnrichmentBatch = async (
  */
 export const warmRayenClinicalEnrichmentBatch = async (): Promise<void> => {
   try {
-    await invokeSantiagoPreferredCallable<{ warmup: true }, unknown>(
+    await invokeSantiagoCallable<{ warmup: true }, unknown>(
       { warmup: true },
       {
-        santiagoName: SANTIAGO_CALLABLE_NAME,
-        fallbackName: CALLABLE_NAME,
-        fallbackRegion: CALLABLE_REGION,
+        name: SANTIAGO_CALLABLE_NAME,
         timeoutMs: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
-        allowFallback: false,
       }
     );
   } catch {

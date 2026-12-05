@@ -125,12 +125,12 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
               ? record.lastUpdated.toDate().toISOString()
               : record.lastUpdated,
         });
-        await writes.patchDailyRecordWithClinicalAuthority.run(
-          patch(await read(), 'default-write', {
+        await writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: patch(await read(), 'default-write', {
             [`${patientPath}.pathology`]: 'Synthetic update',
           }),
-          auth
-        );
+          ...auth,
+        });
         const base = await read();
         const untouched = base.beds.R3;
         const manual = {
@@ -163,8 +163,11 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
         };
         // Both real callables start from the same revision. Firestore decides the winner.
         const results = await Promise.allSettled([
-          writes.patchDailyRecordWithClinicalAuthority.run(manual, auth),
-          clinical.applyRayenClinicalEnrichmentBatch.run(clinicalPayload, auth),
+          writes.patchDailyRecordWithClinicalAuthoritySantiago.run({ data: manual, ...auth }),
+          clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: clinicalPayload,
+            ...auth,
+          }),
         ]);
         expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
         const rejected = results.find(
@@ -176,16 +179,19 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
         // Retry only the rejected operation after a fresh read; retain its original semantic intent.
         const current = await read();
         if (results[0].status === 'rejected') {
-          await writes.patchDailyRecordWithClinicalAuthority.run(
-            {
+          await writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               ...manual,
               syncContract: { ...manual.syncContract, baseRevision: current.meta.revision },
             },
-            auth
-          );
+            ...auth,
+          });
         } else {
           clinicalPayload = { ...clinicalPayload, ...baseline(current) };
-          await clinical.applyRayenClinicalEnrichmentBatch.run(clinicalPayload, auth);
+          await clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: clinicalPayload,
+            ...auth,
+          });
         }
         const settled = await read();
         const decision = patient(settled).specialtyAssignment;
@@ -197,8 +203,8 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
         expect((await recordRef.collection('specialtyDecisions').get()).size).toBe(2);
 
         // The episode moves while a response from its former location can still arrive.
-        await writes.saveDailyRecordWithClinicalAuthority.run(
-          {
+        await writes.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             record: {
               ...settled,
@@ -215,8 +221,8 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
               changedPaths: ['beds.R1', 'beds.R2'],
             },
           },
-          auth
-        );
+          ...auth,
+        });
         const moved = await read();
         expect(patient(moved, 'R2').specialtyAssignment).toEqual(decision);
         expect(patient(moved, 'R2').specialty).toBe(value);
@@ -226,14 +232,17 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
         const historyCount = (await recordRef.collection('history').get()).size;
 
         // A lost acknowledgement is a receipt lookup, even with the obsolete bed and revision.
-        const replay = await clinical.applyRayenClinicalEnrichmentBatch.run(clinicalPayload, auth);
+        const replay = await clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: clinicalPayload,
+          ...auth,
+        });
         expect(replay.authorityStatus).toBe('idempotent');
         expect(await read()).toEqual(moved);
 
         // Updating a revision alone must never authorize a fresh write to the old location.
         await expect(
-          clinical.applyRayenClinicalEnrichmentBatch.run(
-            {
+          clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: {
               ...clinicalPayload,
               ...baseline(moved),
               mutationId: 'late-new-clinical-write',
@@ -242,12 +251,12 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
                 fields: { vitalSigns: { temperature: 37.2 } },
               })),
             },
-            auth
-          )
+            ...auth,
+          })
         ).rejects.toThrow(/no longer active|episode no longer matches/);
         await expect(
-          writes.patchDailyRecordWithClinicalAuthority.run(
-            {
+          writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               ...manual,
               syncContract: {
                 ...manual.syncContract,
@@ -255,8 +264,8 @@ describeEmulator('specialty and clinical writers across concurrency and bed move
                 baseRevision: moved.meta.revision,
               },
             },
-            auth
-          )
+            ...auth,
+          })
         ).rejects.toThrow(
           /Specialty episode changed|target bed has no active clinical episode identity/
         );

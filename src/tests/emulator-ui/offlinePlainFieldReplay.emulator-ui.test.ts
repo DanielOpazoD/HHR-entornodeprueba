@@ -223,7 +223,10 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         reachable();
         calls.authority++;
         try {
-          return await api.patchDailyRecordWithClinicalAuthority.run(payload, context());
+          return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context(),
+          });
         } catch (error) {
           throw authority.normalizeDailyRecordAuthorityError(error);
         }
@@ -234,7 +237,10 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         reachable();
         calls.authority++;
         try {
-          return await api.saveDailyRecordWithClinicalAuthority.run(payload, context());
+          return await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context(),
+          });
         } catch (error) {
           throw authority.normalizeDailyRecordAuthorityError(error);
         }

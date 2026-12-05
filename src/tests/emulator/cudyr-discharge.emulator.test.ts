@@ -81,11 +81,15 @@ describeEmulator('actual discharge authority and immutable audit', () => {
     if (app) await deleteApp(app);
   });
   it('rejects unauthenticated, non-clinical and clinical read-only users on correction and history dispatch', async () => {
-    await expect(create().archiveCudyrHistory.run(request, {})).rejects.toMatchObject({
-      code: 'unauthenticated',
-    });
+    await expect(create().archiveCudyrHistorySantiago.run({ data: request })).rejects.toMatchObject(
+      {
+        code: 'unauthenticated',
+      }
+    );
     for (const role of ['viewer', 'doctor_specialist', 'doctor_urgency', 'editor']) {
-      await expect(create(role).archiveCudyrHistory.run(request, context)).rejects.toMatchObject({
+      await expect(
+        create(role).archiveCudyrHistorySantiago.run({ data: request, ...context })
+      ).rejects.toMatchObject({
         code: 'permission-denied',
       });
     }
@@ -93,11 +97,11 @@ describeEmulator('actual discharge authority and immutable audit', () => {
       { kind: 'discharge-corrections', clinicalEpisodeIds: [episode] },
       { kind: 'discharge-audit', clinicalEpisodeId: episode },
     ]) {
-      await expect(create().readCudyrHistory.run(data, {})).rejects.toMatchObject({
+      await expect(create().readCudyrHistorySantiago.run({ data: data })).rejects.toMatchObject({
         code: 'unauthenticated',
       });
       await expect(
-        create('viewer', false).readCudyrHistory.run(data, context)
+        create('viewer', false).readCudyrHistorySantiago.run({ data: data, ...context })
       ).rejects.toMatchObject({ code: 'permission-denied' });
     }
     expect((await db.collection(hospital + '/cudyrDischargeCorrections').get()).size).toBe(0);
@@ -106,8 +110,8 @@ describeEmulator('actual discharge authority and immutable audit', () => {
     const before = (await db.doc(hospital + '/dailyRecords/' + authorityDate).get()).data();
     const fns = create();
     const results = await Promise.all([
-      fns.archiveCudyrHistory.run(request, context),
-      fns.archiveCudyrHistory.run(request, context),
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context }),
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context }),
     ]);
     expect(results.map(r => r.correction.revision)).toEqual([1, 1]);
     expect(results[0].correction.updatedBy).toEqual({
@@ -129,15 +133,15 @@ describeEmulator('actual discharge authority and immutable audit', () => {
     const fns = create('admin');
     const replies = await Promise.allSettled(
       [2, 3].map(index =>
-        fns.archiveCudyrHistory.run(
-          {
+        fns.archiveCudyrHistorySantiago.run({
+          data: {
             ...request,
             operationId: '00000000-0000-4000-8000-00000000000' + index,
             expectedRevision: 1,
             actualDischarge: { ...request.actualDischarge, time: index === 2 ? '12:00' : '13:00' },
           },
-          context
-        )
+          ...context,
+        })
       )
     );
     expect(replies.filter(r => r.status === 'fulfilled')).toHaveLength(1);
@@ -148,40 +152,48 @@ describeEmulator('actual discharge authority and immutable audit', () => {
       await db.doc(hospital + '/cudyrDischargeCorrections/' + dischargeKey(episode)).get()
     ).data();
     expect(current?.revision).toBe(2);
-    const audit = await fns.readCudyrHistory.run(
-      { kind: 'discharge-audit', clinicalEpisodeId: episode, limit: 1 },
-      context
-    );
+    const audit = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'discharge-audit', clinicalEpisodeId: episode, limit: 1 },
+      ...context,
+    });
     expect(audit.entries).toHaveLength(1);
     expect(audit.nextCursor).toBeTruthy();
     expect(audit.entries[0]).not.toHaveProperty('request');
-    const next = await fns.readCudyrHistory.run(
-      { kind: 'discharge-audit', clinicalEpisodeId: episode, limit: 1, cursor: audit.nextCursor },
-      context
-    );
+    const next = await fns.readCudyrHistorySantiago.run({
+      data: {
+        kind: 'discharge-audit',
+        clinicalEpisodeId: episode,
+        limit: 1,
+        cursor: audit.nextCursor,
+      },
+      ...context,
+    });
     expect(next.entries).toHaveLength(1);
     expect(next.nextCursor).toBeNull();
-    const read = await fns.readCudyrHistory.run(
-      { kind: 'discharge-corrections', clinicalEpisodeIds: [episode] },
-      context
-    );
+    const read = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'discharge-corrections', clinicalEpisodeIds: [episode] },
+      ...context,
+    });
     expect(read.corrections[0].revision).toBe(2);
     expect(
       (
-        await fns.readCudyrHistory.run(
-          { kind: 'discharge-audit', clinicalEpisodeId: 'another-episode' },
-          context
-        )
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'discharge-audit', clinicalEpisodeId: 'another-episode' },
+          ...context,
+        })
       ).entries
     ).toHaveLength(0);
   });
   it('rejects an absent episode and a cross-hospital override without writing', async () => {
     const fns = create();
     await expect(
-      fns.archiveCudyrHistory.run({ ...request, clinicalEpisodeId: 'absent' }, context)
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...request, clinicalEpisodeId: 'absent' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     await expect(
-      fns.archiveCudyrHistory.run({ ...request, hospitalId: 'other' }, context)
+      fns.archiveCudyrHistorySantiago.run({ data: { ...request, hospitalId: 'other' }, ...context })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect((await db.collection(hospital + '/cudyrDischargeAudit').get()).size).toBe(2);
   });

@@ -98,15 +98,15 @@ describe('clinical batch run copy across the chunks of one run (D11)', () => {
       fake.seed(POLICY_PATH, ENFORCED);
       fake.seed(dayPath(), day);
 
-      const first = await api.applyRayenClinicalEnrichmentBatch.run(
-        chunk(fake, 'mutation-chunk-1', PASSPORT, { vitalSignsHistory: [vitals(DAY, 72)] }),
-        makeContext()
-      );
+      const first = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: chunk(fake, 'mutation-chunk-1', PASSPORT, { vitalSignsHistory: [vitals(DAY, 72)] }),
+        ...makeContext(),
+      });
       const firstCopyBytes = bytes(runCopy(fake));
-      const second = await api.applyRayenClinicalEnrichmentBatch.run(
-        chunk(fake, 'mutation-chunk-2', MOTHER, { vitalSignsHistory: [vitals(DAY, 88)] }),
-        makeContext()
-      );
+      const second = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: chunk(fake, 'mutation-chunk-2', MOTHER, { vitalSignsHistory: [vitals(DAY, 88)] }),
+        ...makeContext(),
+      });
 
       expect(first, String(switchValue)).toMatchObject({ authorityStatus: 'ok' });
       expect(second, String(switchValue)).toMatchObject({
@@ -130,16 +130,16 @@ describe('clinical batch run copy across the chunks of one run (D11)', () => {
     fake.seed(dayPath(), day);
     // First chunk while the switch is still off for this date: the mother's value stays embedded.
     vi.stubEnv(SPLIT_ENV, '2026-11-03');
-    await api.applyRayenClinicalEnrichmentBatch.run(
-      chunk(fake, 'mutation-chunk-1', MOTHER, { vitalSignsHistory: [vitals(DAY, 85)] }),
-      makeContext()
-    );
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: chunk(fake, 'mutation-chunk-1', MOTHER, { vitalSignsHistory: [vitals(DAY, 85)] }),
+      ...makeContext(),
+    });
     vi.stubEnv(SPLIT_ENV, DAY);
 
-    await api.applyRayenClinicalEnrichmentBatch.run(
-      chunk(fake, 'mutation-chunk-2', MOTHER, { vitalSignsHistory: [vitals(DAY, 88)] }),
-      makeContext()
-    );
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: chunk(fake, 'mutation-chunk-2', MOTHER, { vitalSignsHistory: [vitals(DAY, 88)] }),
+      ...makeContext(),
+    });
 
     const copy = runCopy(fake);
     // The value before the run first wrote the episode stays in the beds; the one this write
@@ -162,21 +162,21 @@ describe('clinical batch run copy across the chunks of one run (D11)', () => {
     beds.R2.pathology = 'p'.repeat(220_000);
     fake.seed(dayPath(), day);
     vi.stubEnv(SPLIT_ENV, '2026-11-03');
-    await api.applyRayenClinicalEnrichmentBatch.run(
-      chunk(fake, 'mutation-chunk-1', MOTHER, {
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: chunk(fake, 'mutation-chunk-1', MOTHER, {
         vitalSignsHistory: [{ ...vitals(DAY, 85), note: 'b'.repeat(350_000) }],
       }),
-      makeContext()
-    );
+      ...makeContext(),
+    });
     vi.stubEnv(SPLIT_ENV, DAY);
     const before = structuredClone([...fake.docs.entries()]);
     const logLength = fake.log.length;
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(
-        chunk(fake, 'mutation-chunk-2', MOTHER, { vitalSignsHistory: [vitals(DAY, 88)] }),
-        makeContext()
-      )
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: chunk(fake, 'mutation-chunk-2', MOTHER, { vitalSignsHistory: [vitals(DAY, 88)] }),
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'resource-exhausted' });
 
     expect(fake.log.slice(logLength).filter(entry => entry.op !== 'get')).toEqual([]);

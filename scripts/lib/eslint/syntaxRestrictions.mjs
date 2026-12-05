@@ -116,12 +116,9 @@ export const FUNCTIONS_ROLE_RESTRICTIONS = [
 export const LEGACY_FUNCTIONS_V1_FILES = [
   'functions/lib/accounts/accountFunctions.js',
   'functions/lib/auth/authFunctionsFactory.js',
-  'functions/lib/cudyrHistoryFunctions.js',
-  'functions/lib/dailyRecordWriteAuthorityFunctions.js',
   'functions/lib/nursingHandoffDevice.js',
   'functions/lib/nursingHandoffHosted.js',
   'functions/lib/pruneDailyRecordHistory.js',
-  'functions/lib/rayenClinicalEnrichmentFunctions.js',
   'functions/lib/woundCareMobileUploadFunctions.js',
 ];
 

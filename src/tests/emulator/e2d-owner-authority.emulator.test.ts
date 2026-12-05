@@ -100,8 +100,8 @@ it.each(['specialty', 'clear', 'structural'])(
     const api = createDailyRecordWriteAuthorityFunctions(deps);
     let result;
     if (kind === 'structural') {
-      result = await api.saveDailyRecordWithClinicalAuthority.run(
-        {
+      result = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date,
           record: { ...base(), notes: 'SYNTHETIC STRUCTURE BY A' },
           expectedLastUpdated: version,
@@ -111,8 +111,8 @@ it.each(['specialty', 'clear', 'structural'])(
             changedPaths: ['*'],
           },
         },
-        context
-      );
+        ...context,
+      });
     } else {
       const patch =
         kind === 'specialty'
@@ -120,8 +120,8 @@ it.each(['specialty', 'clear', 'structural'])(
           : { 'beds.R1': { ...makeCanonicalEmptyBed(), secondarySpecialty: null } };
       process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
       try {
-        result = await api.patchDailyRecordWithClinicalAuthority.run(
-          {
+        result = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             patch,
             expectedLastUpdated: version,
@@ -150,8 +150,8 @@ it.each(['specialty', 'clear', 'structural'])(
                   },
                 }),
           },
-          context
-        );
+          ...context,
+        });
       } finally {
         delete process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT;
       }

@@ -81,10 +81,13 @@ describeEmulator('verified documentary context archive', () => {
   };
   it('enforces clinical roles before accepting documentary corrections', async () => {
     await expect(
-      create().archiveCudyrHistory.run(request('a'.repeat(64)), {})
+      create().archiveCudyrHistorySantiago.run({ data: request('a'.repeat(64)) })
     ).rejects.toMatchObject({ code: 'unauthenticated' });
     await expect(
-      create('doctor_urgency').archiveCudyrHistory.run(request('a'.repeat(64)), context)
+      create('doctor_urgency').archiveCudyrHistorySantiago.run({
+        data: request('a'.repeat(64)),
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
   });
   it('retries idempotently, rejects stale edits and preserves withdrawal audit without changing original census', async () => {
@@ -93,35 +96,35 @@ describeEmulator('verified documentary context archive', () => {
       ...supplementRequest(),
       capture: { source: 'extension_monthly_report', observedAt: '2026-10-10T12:00:00.000Z' },
     };
-    const imported = await fns.archiveCudyrHistory.run(source, context);
+    const imported = await fns.archiveCudyrHistorySantiago.run({ data: source, ...context });
     const data = request(imported.id);
     const before = (await db.doc(hospital + '/dailyRecords/2026-10-01').get()).data();
     const replies = await Promise.all([
-      fns.archiveCudyrHistory.run(data, context),
-      fns.archiveCudyrHistory.run(data, context),
+      fns.archiveCudyrHistorySantiago.run({ data: data, ...context }),
+      fns.archiveCudyrHistorySantiago.run({ data: data, ...context }),
     ]);
     expect(replies).toEqual([
       { persisted: true, revision: 1 },
       { persisted: true, revision: 1 },
     ]);
     await expect(
-      fns.archiveCudyrHistory.run(
-        { ...data, operationId: 'synthetic-context-operation-02' },
-        context
-      )
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...data, operationId: 'synthetic-context-operation-02' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
-    const saved = await fns.readCudyrHistory.run(
-      { kind: 'verified-context', month: '2026-10' },
-      context
-    );
+    const saved = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'verified-context', month: '2026-10' },
+      ...context,
+    });
     expect(saved.review).toMatchObject({
       revision: 1,
       entries: data.entries,
       reviewedBy: { uid: context.auth.uid },
     });
     expect(saved.review.files[0]).not.toHaveProperty('base64');
-    await fns.archiveCudyrHistory.run(
-      {
+    await fns.archiveCudyrHistorySantiago.run({
+      data: {
         ...data,
         action: 'withdraw',
         expectedRevision: 1,
@@ -130,12 +133,12 @@ describeEmulator('verified documentary context archive', () => {
         files: [],
         reconstructedDays: [],
       },
-      context
-    );
-    const withdrawn = await fns.readCudyrHistory.run(
-      { kind: 'verified-context', month: '2026-10' },
-      context
-    );
+      ...context,
+    });
+    const withdrawn = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'verified-context', month: '2026-10' },
+      ...context,
+    });
     expect(withdrawn.review).toMatchObject({ revision: 2, entries: [] });
     expect(
       (await db.collection(hospital + '/cudyrVerifiedContexts/2026-10/revisions').get()).size

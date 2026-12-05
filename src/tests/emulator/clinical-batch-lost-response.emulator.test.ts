@@ -119,15 +119,18 @@ describeEmulator('clinical batch client recovers a lost committed response', () 
       let historyCount = 0;
       const invoke = vi.fn(async (payload: RayenClinicalEnrichmentBatchPayload) => {
         sequence.push('invoke');
-        const response = await clinical.applyRayenClinicalEnrichmentBatch.run(payload, auth);
+        const response = await clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...auth,
+        });
         if (!firstPayload) {
           firstPayload = structuredClone(payload);
           expect(response.authorityStatus).toBe('ok');
           expect(response.historySnapshots).toBe(1);
           if (concurrentWriter) {
             const committed = await read();
-            await writes.patchDailyRecordWithClinicalAuthority.run(
-              {
+            await writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+              data: {
                 date,
                 patch: { 'beds.R1.handoffNote': 'Synthetic concurrent note' },
                 syncContract: {
@@ -136,8 +139,8 @@ describeEmulator('clinical batch client recovers a lost committed response', () 
                   changedPaths: ['beds.R1.handoffNote'],
                 },
               },
-              auth
-            );
+              ...auth,
+            });
           }
           expectedPersisted = await read();
           historyCount = (await recordRef.collection('history').get()).size;
@@ -322,7 +325,7 @@ describeEmulator('clinical batch client recovers a lost committed response', () 
           'meta.revision': 3,
           lastUpdated: `${date}T11:00:00.000Z`,
         });
-      return api.applyRayenClinicalEnrichmentBatch.run(payload, makeContext());
+      return api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: payload, ...makeContext() });
     });
     const input = {
       dailyRecord: repository,

@@ -138,7 +138,10 @@ describeUiEmulator('UI sync flow silent refresh with Firestore emulator', () => 
     vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
       async payload => {
         try {
-          return await api.patchDailyRecordWithClinicalAuthority.run(payload, context);
+          return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context,
+          });
         } catch (error) {
           throw authority.normalizeDailyRecordAuthorityError(error);
         }
@@ -147,7 +150,10 @@ describeUiEmulator('UI sync flow silent refresh with Firestore emulator', () => 
     vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
       async payload => {
         try {
-          return await api.saveDailyRecordWithClinicalAuthority.run(payload, context);
+          return await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context,
+          });
         } catch (error) {
           throw authority.normalizeDailyRecordAuthorityError(error);
         }

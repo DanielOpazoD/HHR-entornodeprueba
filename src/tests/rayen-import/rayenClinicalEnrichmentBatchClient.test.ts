@@ -8,7 +8,7 @@ import {
 } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 
 const mocks = vi.hoisted(() => ({
-  regionalInstance: { region: 'southamerica-east1' },
+  regionalInstance: { region: 'southamerica-west1' },
   getRegionalFunctions: vi.fn(),
   getFunctions: vi.fn(),
   httpsCallable: vi.fn(),
@@ -76,10 +76,10 @@ describe('clinical batch regional client', () => {
     mocks.invoke.mockResolvedValue({ data: response });
 
     await expect(callRayenClinicalEnrichmentBatch(payload)).resolves.toBe(response);
-    expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-east1');
+    expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-west1');
     expect(mocks.httpsCallable).toHaveBeenCalledExactlyOnceWith(
       mocks.regionalInstance,
-      'applyRayenClinicalEnrichmentBatch',
+      'applyRayenClinicalEnrichmentBatchSantiago',
       { timeout: 20_000 }
     );
     // The version travels as its own top-level field; the caller's payload is not mutated.

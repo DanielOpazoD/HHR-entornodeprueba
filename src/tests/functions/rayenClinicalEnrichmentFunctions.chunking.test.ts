@@ -38,7 +38,10 @@ describe('applyRayenClinicalEnrichmentBatch chunking', () => {
     };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ authorityStatus: 'ok', historySnapshots: 0 });
     expect(admin.historyDoc).toHaveBeenCalledOnce();
     expect(admin.create).not.toHaveBeenCalled();
@@ -59,10 +62,10 @@ describe('applyRayenClinicalEnrichmentBatch chunking', () => {
     const admin = createClinicalAdminMock(remote);
     const api = createApi(admin);
 
-    const firstResult = await api.applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const firstResult = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
     const afterFirst = {
       ...admin.set.mock.calls[0]?.[1],
       lastUpdated: '2026-07-28T10:01:00.000Z',
@@ -82,10 +85,10 @@ describe('applyRayenClinicalEnrichmentBatch chunking', () => {
       ],
     };
 
-    const secondResult = await api.applyRayenClinicalEnrichmentBatch.run(
-      secondPayload,
-      makeContext()
-    );
+    const secondResult = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: secondPayload,
+      ...makeContext(),
+    });
 
     expect(firstResult).toMatchObject({ authorityStatus: 'ok', historySnapshots: 1 });
     expect(secondResult).toMatchObject({ authorityStatus: 'ok', historySnapshots: 0 });
@@ -119,7 +122,10 @@ describe('applyRayenClinicalEnrichmentBatch chunking', () => {
     };
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ authorityStatus: 'ok', historySnapshots: 0 });
     expect(admin.create).not.toHaveBeenCalled();
     expect(admin.set).toHaveBeenCalledOnce();

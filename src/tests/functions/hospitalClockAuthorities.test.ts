@@ -31,15 +31,15 @@ describe('hospital-day authority at 02:00 UTC', () => {
       Timestamp: admin.firestore.Timestamp,
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
-    await api.patchDailyRecordWithClinicalAuthority.run(
-      {
+    await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: remote.date,
         expectedLastUpdated: remote.lastUpdated,
         mode: 'enforced',
         patch: { 'beds.R1.patientName': 'Paciente Sintético' },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     expect(update).toHaveBeenCalledWith(
       docRef,
       expect.objectContaining({
@@ -61,10 +61,10 @@ describe('hospital-day authority at 02:00 UTC', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
     await expect(
-      nurseApi.saveDailyRecordWithClinicalAuthority.run(
-        { date: oldDate, record, mode: 'enforced' },
-        makeContext()
-      )
+      nurseApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { date: oldDate, record, mode: 'enforced' },
+        ...makeContext(),
+      })
     ).rejects.toThrow(/nurse editing window/i);
 
     const adminApi = createDailyRecordWriteAuthorityFunctions({
@@ -73,10 +73,10 @@ describe('hospital-day authority at 02:00 UTC', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
     await expect(
-      adminApi.saveDailyRecordWithClinicalAuthority.run(
-        { date: oldDate, record, mode: 'enforced' },
-        makeContext()
-      )
+      adminApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { date: oldDate, record, mode: 'enforced' },
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ success: true, authorityStatus: 'ok' });
   });
 

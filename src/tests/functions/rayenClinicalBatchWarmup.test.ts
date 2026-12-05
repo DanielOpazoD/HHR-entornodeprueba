@@ -73,7 +73,10 @@ describe('clinical batch warm-up on the server', () => {
     const { api, reads, otherAccess } = createApi({ 'nurse@example.com': 'nurse_hospital' });
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run({ warmup: true }, googleContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: { warmup: true },
+        ...googleContext(),
+      })
     ).resolves.toEqual({ warmed: true });
 
     // The role lookup is the connection-opening RPC: no daily record, history, clinicalDerived,
@@ -90,7 +93,7 @@ describe('clinical batch warm-up on the server', () => {
     const { api, reads, otherAccess } = createApi({ 'nurse@example.com': 'nurse_hospital' });
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run({ warmup: true }, {})
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: { warmup: true } })
     ).rejects.toMatchObject({ code: 'unauthenticated' });
     expect(reads).toEqual([]);
     expect(otherAccess).toEqual([]);
@@ -100,7 +103,10 @@ describe('clinical batch warm-up on the server', () => {
     const { api, reads, otherAccess } = createApi({ 'nurse@example.com': 'viewer' });
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run({ warmup: true }, googleContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: { warmup: true },
+        ...googleContext(),
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
     expect(reads).toEqual([
       'hhr_account_access/synthetic-nurse-1',
@@ -128,7 +134,10 @@ describe('clinical batch warm-up on the server', () => {
     // transaction (refused here by the recording database) instead of answering `warmed`.
     const { api, otherAccess } = createApi({ 'nurse@example.com': 'nurse_hospital' });
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run({ ...makePayload(), warmup: true }, makeContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: { ...makePayload(), warmup: true },
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'internal' });
     expect(otherAccess).toContain('transaction');
   });

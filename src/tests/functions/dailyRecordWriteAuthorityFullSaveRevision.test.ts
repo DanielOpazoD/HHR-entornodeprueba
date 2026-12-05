@@ -34,8 +34,8 @@ describe('dailyRecordWriteAuthorityFunctions full save revisions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: '2026-05-13',
           expectedLastUpdated: '2026-05-13T10:00:00.000Z',
           mode: 'enforced',
@@ -48,8 +48,8 @@ describe('dailyRecordWriteAuthorityFunctions full save revisions', () => {
           },
           record: makeRecord(),
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
       message: expect.stringContaining('revision_mismatch'),
@@ -72,8 +72,8 @@ describe('dailyRecordWriteAuthorityFunctions full save revisions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           expectedLastUpdated: remote.lastUpdated,
           mode: 'enforced',
@@ -86,8 +86,8 @@ describe('dailyRecordWriteAuthorityFunctions full save revisions', () => {
           },
           record: remote,
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ success: true, revision: 10 });
 
     expect(set).toHaveBeenCalledWith(
@@ -108,10 +108,10 @@ describe('dailyRecordWriteAuthorityFunctions full save revisions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        { date: remote.date, record: remote },
-        makeContext()
-      )
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { date: remote.date, record: remote },
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
 
     expect(set).not.toHaveBeenCalled();
@@ -127,16 +127,16 @@ describe('dailyRecordWriteAuthorityFunctions full save revisions', () => {
     });
 
     await expect(
-      functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote.date,
           record: {
             ...remote,
             beds: { R1: { ...remote.beds.R1, patientName: 'Cambio no autorizado' } },
           },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
 
     expect(set).not.toHaveBeenCalled();

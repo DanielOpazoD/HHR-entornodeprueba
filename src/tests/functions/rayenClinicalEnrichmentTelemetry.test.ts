@@ -52,7 +52,10 @@ describe('Rayen clinical enrichment telemetry', () => {
         },
       });
       const expected = { authorizationMs: 7, transactionMs: 31, telemetryMs: 59, handlerMs: 97 };
-      const call = api.applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext());
+      const call = api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: makePayload(),
+        ...makeContext(),
+      });
       if (fails) {
         await expect(call).rejects.toMatchObject({ details: { serverTimingsMs: expected } });
       } else {
@@ -79,7 +82,7 @@ describe('Rayen clinical enrichment telemetry', () => {
       },
     });
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: makePayload(), ...makeContext() })
     ).rejects.toMatchObject({
       details: { serverTimingsMs: { authorizationMs: 7, telemetryMs: 0, handlerMs: 20 } },
     });
@@ -100,7 +103,7 @@ describe('Rayen clinical enrichment telemetry', () => {
       },
     });
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: makePayload(), ...makeContext() })
     ).rejects.toMatchObject({
       details: { serverTimingsMs: { authorizationMs: 5, telemetryMs: 0, handlerMs: 5 } },
     });
@@ -123,7 +126,7 @@ describe('Rayen clinical enrichment telemetry', () => {
     let clock = 0;
     await createApi(admin, {
       monotonicNow: () => (clock += 120),
-    }).applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext());
+    }).applyRayenClinicalEnrichmentBatchSantiago.run({ data: makePayload(), ...makeContext() });
 
     expect(admin.telemetryAdd).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -150,10 +153,10 @@ describe('Rayen clinical enrichment telemetry', () => {
       return callback(admin.transaction);
     });
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ transactionAttempts: 2, transactionRetries: 1 });
     expect(admin.telemetryAdd).toHaveBeenCalledWith(
@@ -177,7 +180,10 @@ describe('Rayen clinical enrichment telemetry', () => {
     });
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: makePayload(),
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'internal',
       details: {
@@ -195,10 +201,10 @@ describe('Rayen clinical enrichment telemetry', () => {
     const admin = createClinicalAdminMock();
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-        { ...makePayload(), date: undefined },
-        makeContext()
-      )
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: { ...makePayload(), date: undefined },
+        ...makeContext(),
+      })
     ).rejects.toThrow();
 
     expect(admin.telemetryAdd).toHaveBeenCalledWith(
@@ -253,10 +259,10 @@ const measuredApi = (admin: ReturnType<typeof createClinicalAdminMock>, attempts
 describe('clinical transaction stage attribution', () => {
   it('separates direct reads, other callback work and SDK work', async () => {
     const admin = createClinicalAdminMock();
-    const result = await measuredApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const result = await measuredApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
     const expected = {
       callbackMs: 34,
       documentReadMs: 24,
@@ -276,10 +282,10 @@ describe('clinical transaction stage attribution', () => {
 
   it('aggregates both retry callbacks while attributing backoff outside them', async () => {
     const admin = createClinicalAdminMock();
-    const result = await measuredApi(admin, 2).applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const result = await measuredApi(admin, 2).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
     expect(result.transactionAttempts).toBe(2);
     expect(result.transactionRetries).toBe(1);
     expect(result.transactionTimingsMs).toEqual({
@@ -296,7 +302,7 @@ describe('clinical transaction stage attribution', () => {
     const admin = createClinicalAdminMock();
     admin.recordGet.mockRejectedValueOnce(new Error('synthetic private read failure'));
     const error = await measuredApi(admin)
-      .applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext())
+      .applyRayenClinicalEnrichmentBatchSantiago.run({ data: makePayload(), ...makeContext() })
       .catch((failure: unknown) => failure);
     expect(error.details.transactionTimingsMs).toEqual({
       callbackMs: 8,
@@ -313,13 +319,16 @@ describe('clinical transaction stage attribution', () => {
 
   it('records only the receipt read on an exact replay without policy or history writes', async () => {
     const first = createClinicalAdminMock();
-    await measuredApi(first).applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext());
+    await measuredApi(first).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
     const written = first.set.mock.calls[0][1];
     const replay = createClinicalAdminMock(written);
-    const result = await measuredApi(replay).applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const result = await measuredApi(replay).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
     expect(result.authorityStatus).toBe('idempotent');
     expect(result.transactionTimingsMs).toEqual({
       callbackMs: 8,
@@ -365,10 +374,10 @@ describe('clinical transaction stage attribution', () => {
       }
       return originalGet(reference);
     });
-    const result = await measuredApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      makePayload(),
-      makeContext()
-    );
+    const result = await measuredApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
     expect(result.transactionTimingsMs).toEqual({
       callbackMs: 42,
       documentReadMs: 24,
@@ -390,8 +399,8 @@ describe('clinical transaction stage attribution', () => {
       monotonicNow: () => 0,
       resolveRoleForEmail: async () => 'viewer',
     });
-    const error = await api.applyRayenClinicalEnrichmentBatch
-      .run(makePayload(), makeContext())
+    const error = await api.applyRayenClinicalEnrichmentBatchSantiago
+      .run({ data: makePayload(), ...makeContext() })
       .catch((failure: unknown) => failure);
     expect(error.details).not.toHaveProperty('transactionTimingsMs');
     expect(admin.telemetryAdd.mock.calls[0][0].context).not.toHaveProperty('transactionTimingsMs');

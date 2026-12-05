@@ -116,8 +116,7 @@ const network = vi.hoisted(() => ({
   requestsLost: 0,
   answerLost: undefined as undefined | { downAfterCut: number },
   down: 0,
-  api: undefined as
-    undefined | Record<string, { run: (payload: unknown, context: unknown) => Promise<unknown> }>,
+  api: undefined as undefined | Record<string, { run: (request: unknown) => Promise<unknown> }>,
 }));
 /** Whether this network call fails because the connection is still down. */
 const isDown = () => network.down > 0 && network.down-- > 0;
@@ -157,7 +156,8 @@ vi.mock('firebase/functions', () => ({
     const uid = scope.getStore()?.uid;
     let data: unknown;
     try {
-      data = await network.api?.[name].run(payload, {
+      data = await network.api?.[name].run({
+        data: payload,
         auth: { uid, token: { email: `${uid}@example.invalid` } },
       });
     } catch (error) {
@@ -508,8 +508,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     const otherComputerSaves = async (patch: Record<string, unknown>) => {
       const stored = (await admin.doc(dayPath).get()).data()!;
       const stamp = stored.lastUpdated;
-      await network.api!.patchDailyRecordWithClinicalAuthority.run(
-        {
+      await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date,
           patch,
           expectedLastUpdated:
@@ -523,8 +523,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
             baseRevision: stored.meta?.revision,
           },
         },
-        { auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } } }
-      );
+        auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
+      });
     };
     /**
      * Clinical, for a real conflict: the server keeps `diagnosis` at `revision`, and the whole
@@ -971,8 +971,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
           if (restored) await otherComputerTypesDiagnosis(BASE);
           const record = await readServer();
           record.beds.R2.status = PatientStatus.GRAVE;
-          await network.api!.saveDailyRecordWithClinicalAuthority.run(
-            {
+          await network.api!.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               record,
               expectedLastUpdated: record.lastUpdated,
@@ -984,8 +984,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
                 changedPaths: ['*'],
               },
             },
-            { auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } } }
-          );
+            auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
+          });
         });
         const stored = await readServer();
         expect(stored.beds.R2.status).toBe('Grave');
@@ -1146,8 +1146,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         if (writer === 'a whole-day save') {
           const record = await readServer();
           record.beds.R2.status = PatientStatus.GRAVE;
-          await network.api!.saveDailyRecordWithClinicalAuthority.run(
-            {
+          await network.api!.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               record,
               expectedLastUpdated: day.lastUpdated,
@@ -1158,8 +1158,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
                 changedPaths: ['*'],
               },
             },
-            P2
-          );
+            ...P2,
+          });
         } else if (writer === 'a Rayen batch') {
           const { createRayenClinicalEnrichmentFunctions } = createRequire(import.meta.url)(
             '../../../functions/lib/rayenClinicalEnrichmentFunctions.js'
@@ -1168,8 +1168,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
             firestore: admin,
             Timestamp,
             resolveRoleForEmail: async () => 'nurse_hospital',
-          }).applyRayenClinicalEnrichmentBatch.run(
-            {
+          }).applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: {
               date,
               authorityDate: date,
               runId: 'synthetic-run',
@@ -1187,13 +1187,13 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
                 },
               ],
             },
-            P2
-          );
+            ...P2,
+          });
         } else {
           // The same computer and person, another tab.
           const [queued] = await hospitalDB.syncQueue.toArray();
-          await network.api!.patchDailyRecordWithClinicalAuthority.run(
-            {
+          await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               patch: { 'beds.R2.pathology': OTHER },
               expectedLastUpdated: day.lastUpdated,
@@ -1206,8 +1206,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
                 changedPaths: ['beds.R2.pathology'],
               },
             },
-            { auth: { uid: computer.uid, token: { email: `${computer.uid}@example.invalid` } } }
-          );
+            auth: { uid: computer.uid, token: { email: `${computer.uid}@example.invalid` } },
+          });
         }
         expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(2);
         network.requestsLost = 0;

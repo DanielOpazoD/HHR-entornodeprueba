@@ -31,16 +31,16 @@ const save = (
   record: Record<string, unknown>,
   client: Record<string, unknown> = { clientRuntimeContractVersion: 3 }
 ) =>
-  writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthority.run(
-    {
+  writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+    data: {
       date: record.date,
       mode: 'shadow',
       record,
       expectedLastUpdated: record.lastUpdated,
       ...client,
     },
-    makeContext()
-  );
+    ...makeContext(),
+  });
 
 const writesTo = (fake: ReturnType<typeof createFakeFirestore>, fragment: string) =>
   fake.log.filter(entry => entry.op !== 'get' && entry.path.includes(fragment));

@@ -24,10 +24,14 @@ export const createEmulatorAuthorityBridge = (projectId: string, actor: () => Au
     return { auth: { uid, token: { email } } };
   };
   const call =
-    (handler: 'patchDailyRecordWithClinicalAuthority' | 'saveDailyRecordWithClinicalAuthority') =>
+    (
+      handler:
+        | 'patchDailyRecordWithClinicalAuthoritySantiago'
+        | 'saveDailyRecordWithClinicalAuthoritySantiago'
+    ) =>
     async (payload: unknown) => {
       try {
-        return await api[handler].run(payload, context());
+        return await api[handler].run({ data: payload, ...context() });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -52,10 +56,10 @@ export const createEmulatorAuthorityBridge = (projectId: string, actor: () => Au
         clinicalBatchMode: 'enforced',
       });
       vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
-        call('patchDailyRecordWithClinicalAuthority') as never
+        call('patchDailyRecordWithClinicalAuthoritySantiago') as never
       );
       vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
-        call('saveDailyRecordWithClinicalAuthority') as never
+        call('saveDailyRecordWithClinicalAuthoritySantiago') as never
       );
     },
     close: async () => {

@@ -88,7 +88,10 @@ describe('Rayen clinical enrichment patch semantics', () => {
     } as never;
     const admin = createClinicalAdminMock(remote);
 
-    await createApi(admin).applyRayenClinicalEnrichmentBatch.run(makePayload(), makeContext());
+    await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makePayload(),
+      ...makeContext(),
+    });
 
     expect(admin.set).toHaveBeenCalledWith(
       admin.docRef,
@@ -115,7 +118,10 @@ describe('Rayen clinical enrichment patch semantics', () => {
     payload.patches[0].fields = { devices: ['VVP'] } as never;
     const admin = createClinicalAdminMock(remote);
 
-    await createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext());
+    await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(admin.set.mock.calls[0]?.[1]?.beds?.H2C1?.devices).toEqual(['VVP']);
     const parsed = parseClinicalEnrichmentPayload(payload);
@@ -151,7 +157,10 @@ describe('Rayen clinical enrichment patch semantics', () => {
       deviceInstanceHistory: [retired],
     } as never;
     const admin = createClinicalAdminMock(remote);
-    await createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext());
+    await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
     const saved = admin.set.mock.calls[0][1];
     expect(saved.beds.H2C1.devices).toEqual([]);
     expect(saved.beds.H2C1.deviceInstanceHistory).toEqual([retired]);
@@ -172,7 +181,10 @@ describe('Rayen clinical enrichment patch semantics', () => {
     const { fieldContractVersion: _removed, ...payload } = makePayload();
     const admin = createClinicalAdminMock(remote);
 
-    await createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext());
+    await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(admin.set.mock.calls[0]?.[1]?.beds?.H2C1).toMatchObject({
       evaluationScores: { braden: { total: 17 }, downton: { total: 3 } },

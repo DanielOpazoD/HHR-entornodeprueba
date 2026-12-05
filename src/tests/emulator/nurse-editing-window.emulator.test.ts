@@ -50,8 +50,8 @@ const enabled =
     });
   };
   const save = (dateTimestamp: number) =>
-    api.saveDailyRecordWithClinicalAuthority.run(
-      {
+    api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date,
         mode: 'enforced',
         expectedLastUpdated: stamp,
@@ -61,8 +61,8 @@ const enabled =
           beds: { R1: { ...makeRecord().beds.R1, pathology: 'CAMBIO SINTETICO' } },
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
   // Every nurse patch keeps to the window: a structural field (bed type) and a clinical one
   // (diagnosis), as the rules do for any direct nurse update.
   const patches = [
@@ -70,10 +70,10 @@ const enabled =
     ['clinical', { 'beds.R1.pathology': 'DIAGNOSTICO SINTETICO' }],
   ] as const;
   const patchWith = (fields: Record<string, unknown>) => () =>
-    api.patchDailyRecordWithClinicalAuthority.run(
-      { date, mode: 'enforced', expectedLastUpdated: stamp, patch: fields },
-      makeContext()
-    );
+    api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: { date, mode: 'enforced', expectedLastUpdated: stamp, patch: fields },
+      ...makeContext(),
+    });
   const patch = patchWith(patches[0][1]);
   const expectUnchanged = async (attempt: () => Promise<unknown>) => {
     const before = await db.doc(dayPath).get();

@@ -126,10 +126,10 @@ beforeAll(async () => {
       h.sent.push(JSON.stringify(payload));
       if (h.holdPatch) await h.holdPatch;
       try {
-        const answer = await authorityApi.patchDailyRecordWithClinicalAuthority.run(
-          payload,
-          context()
-        );
+        const answer = await authorityApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
         h.accepted.push(JSON.stringify(payload));
         return answer;
       } catch (error) {
@@ -140,7 +140,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.saveDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }

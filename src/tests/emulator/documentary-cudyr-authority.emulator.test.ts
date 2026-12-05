@@ -129,7 +129,7 @@ local('documentary CUDYR transaction authority', () => {
       };
     };
     const invoke = (body: unknown) =>
-      api.applyRayenClinicalEnrichmentBatch.run(body, makeContext());
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: body, ...makeContext() });
     const readmission = () =>
       db.doc(`${root}/dailyRecords/${sourceDate}`).update({
         'beds.R2': sanitizeForFirestore({

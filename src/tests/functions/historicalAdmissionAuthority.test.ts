@@ -60,25 +60,25 @@ it('accepts a historical admission into an empty bed through the actual server a
   // Even a single manual clinical field makes the old admission payload invalid:
   // that channel requires an episode already present in the remote bed.
   await expect(
-    api.patchDailyRecordWithClinicalAuthority.run(
-      {
+    api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: remote.date,
         mode: 'enforced',
         expectedLastUpdated: remote.lastUpdated,
         patch: { ...flattenObject(patch), 'beds.R1.pathology': 'Current-day diagnosis' },
       },
-      makeContext()
-    )
+      ...makeContext(),
+    })
   ).rejects.toThrow('no active clinical episode identity');
-  const result = await api.patchDailyRecordWithClinicalAuthority.run(
-    {
+  const result = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+    data: {
       date: remote.date,
       mode: 'enforced',
       expectedLastUpdated: remote.lastUpdated,
       patch: extractDailyRecordBedTreePatch(wirePatch),
     },
-    makeContext()
-  );
+    ...makeContext(),
+  });
   expect(result.recordState.record.beds.R1.patientName).toBe(record.beds.R1.patientName);
   expect(result.recordState.record.beds.R1.clinicalEpisodeId).toBe('ep-uno');
   expect(result.recordState.record.beds.R1.pathology).toBe(remote.beds.R1.pathology);
@@ -120,16 +120,16 @@ it.each([false, true])(
           Timestamp: admin.firestore.Timestamp,
           resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
         });
-        const result = await api.patchDailyRecordWithClinicalAuthority.run(
-          {
+        const result = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             mode: 'enforced',
             expectedLastUpdated: remote.lastUpdated,
             patch:
               'beds.H4C1.pathology' in patch ? patch : extractDailyRecordBedTreePatch(wirePatch),
           },
-          makeContext()
-        );
+          ...makeContext(),
+        });
         remote = result.recordState.record;
         return {
           date,

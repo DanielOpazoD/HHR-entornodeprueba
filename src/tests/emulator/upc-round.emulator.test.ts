@@ -79,8 +79,8 @@ it.each([false, true])(
       Timestamp,
       resolveRoleForEmail: async () => 'nurse_hospital',
     });
-    const confirmation = authority.patchDailyRecordWithClinicalAuthority.run(
-      {
+    const confirmation = authority.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date,
         patch,
         syncContract: {
@@ -89,8 +89,8 @@ it.each([false, true])(
           changedPaths: Object.keys(patch!),
         },
       },
-      { auth: { uid: actor.uid, token: { email: 'nurse@example.invalid' } } }
-    );
+      auth: { uid: actor.uid, token: { email: 'nurse@example.invalid' } },
+    });
     if (stale) {
       await expect(confirmation).rejects.toMatchObject({ code: 'aborted' });
       expect((await ref.get()).data()).toEqual(before);

@@ -118,8 +118,7 @@ let client: QueryClient;
 const server = async () => (await admin.doc(dayPath).get()).data() as DailyRecord;
 const shown = () =>
   client.getQueryData<DailyRecordQueryResult>(getDailyRecordQueryKey(date)) as
-    | DailyRecordQueryResult
-    | undefined;
+    DailyRecordQueryResult | undefined;
 
 beforeAll(async () => {
   const [host, port] = process.env.FIRESTORE_EMULATOR_HOST!.split(':');
@@ -152,7 +151,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.patchDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -161,7 +163,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.saveDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -518,7 +523,7 @@ const readLive = async () => {
     // The listener answers from the SDK cache first and then from the server, through the same
     // admission as a point read; once the answers settle, the last one is the server's.
     await waitFor(() => expect(delivered.length).toBeGreaterThan(0), { timeout: 10000 });
-    for (let seen = 0; seen !== delivered.length; ) {
+    for (let seen = 0; seen !== delivered.length;) {
       seen = delivered.length;
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
@@ -648,8 +653,8 @@ it.each(cases)(
           resolveRoleForEmail: async () => 'admin',
         });
         const prior = await server();
-        const response = await api.applyRayenClinicalEnrichmentBatch.run(
-          {
+        const response = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: {
             date,
             authorityDate: date,
             runId: 'synthetic-run',
@@ -669,8 +674,8 @@ it.each(cases)(
               },
             ],
           },
-          { auth: { uid: 'synthetic-rayen', token: { email: 'rayen@example.invalid' } } }
-        );
+          auth: { uid: 'synthetic-rayen', token: { email: 'rayen@example.invalid' } },
+        });
         expect(response.authorityStatus).toBe('ok');
         expect(response.patientWrites).toBe(1);
       } else
