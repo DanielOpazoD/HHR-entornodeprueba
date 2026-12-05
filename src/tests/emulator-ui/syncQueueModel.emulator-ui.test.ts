@@ -1246,6 +1246,22 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
+  it('drains a compacted plain-day edit after a lost diagnosis answer and a direct remote write', async () => {
+    const m = await resetWorld();
+    await loseAnswer.run(m, {});
+    await editOnB('handoffNovedadesDayShift').run(m, {});
+    await writeOnA('handoffNovedadesNightShift').run(m, {});
+    await checkSettledAfterDrain(m);
+    expect(await readServer()).toMatchObject({
+      handoffNovedadesDayShift: 'B2',
+      handoffNovedadesNightShift: 'A3',
+      beds: expect.objectContaining({
+        [BED]: expect.objectContaining({ pathology: 'B1' }),
+      }),
+    });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
   describe('an unrelated offline edit after a conflict', () => {
     let statusAfterEdit: SyncTask['status'];
     beforeAll(async () => {

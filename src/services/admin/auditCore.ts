@@ -188,7 +188,10 @@ export const createAuditCoreService = (
     entry: AuditLogEntry
   ): Promise<Exclude<AuditWriteDelivery, 'local'>> => {
     try {
-      await database.setDoc(COLLECTION_NAME(), entry.id, entry);
+      const sanitizedEntry = Object.fromEntries(
+        Object.entries(entry).filter(([, value]) => value !== undefined)
+      ) as AuditLogEntry;
+      await database.setDoc(COLLECTION_NAME(), entry.id, sanitizedEntry);
       return 'stored';
     } catch (error) {
       if (isPermissionDeniedAuditError(error)) {

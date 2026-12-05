@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   set: vi.fn(),
   transactionRead: vi.fn(),
   saveCallable: vi.fn(),
+  updateRecordPartial: vi.fn(),
 }));
 
 vi.mock('firebase/firestore', async original => ({
@@ -31,6 +32,10 @@ vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
 
 vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () => ({
   saveDailyRecordWithClinicalAuthorityCallable: mocks.saveCallable,
+}));
+
+vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
+  updateRecordPartial: mocks.updateRecordPartial,
 }));
 
 const DATE = '2026-05-13';
@@ -136,5 +141,85 @@ describe('sync queue replay respects unified clinical authority rules (ID-01)', 
 
     await expect(replay(makeTask(record, 'block-closed-no-rut'))).rejects.toThrow(ConcurrencyError);
     expect(mocks.saveCallable).not.toHaveBeenCalled();
+  });
+
+  it('replays only the remaining plain day field when an earlier bed edit in the same task is already applied remotely', async () => {
+    const patient = createClinicalSyncPatient('R1', {
+      patientName: 'Paciente Sintetico Lost Ack',
+      rut: '12.345.678-5',
+      clinicalEpisodeId: 'synthetic-episode-r1',
+      pathology: 'B1',
+      admissionDate: DATE,
+    });
+    const remoteRecord = {
+      ...createClinicalSyncCensusRecord({
+        date: DATE,
+        lastUpdated: '2026-05-13T08:05:00.000Z',
+        handoffNovedadesDayShift: '',
+        handoffNovedadesNightShift: 'A3',
+        beds: { R1: patient },
+      }),
+      meta: {
+        revision: 2,
+        updatedAt: '2026-05-13T08:02:00.000Z',
+        lastMutationId: 'mut-b1',
+        lastChangedPaths: ['beds.R1.pathology'],
+      },
+    };
+    const queuedRecord = createClinicalSyncCensusRecord({
+      date: DATE,
+      lastUpdated: BASE_VERSION,
+      handoffNovedadesDayShift: 'B2',
+      handoffNovedadesNightShift: '',
+      beds: { R1: patient },
+    });
+    const committedRecord = {
+      ...remoteRecord,
+      handoffNovedadesDayShift: 'B2',
+      lastUpdated: '2026-05-13T08:06:00.000Z',
+    };
+    mocks.read.mockResolvedValue({ exists: () => true, data: () => remoteRecord });
+    mocks.updateRecordPartial.mockResolvedValue({
+      recordState: { lastUpdated: committedRecord.lastUpdated, record: committedRecord },
+    });
+
+    const task: SyncTask = {
+      opId: 'compacted-lost-ack-plain-field',
+      type: 'UPDATE_DAILY_RECORD',
+      payload: queuedRecord,
+      timestamp: 1,
+      retryCount: 0,
+      status: 'PENDING',
+      patchBaseValues: {
+        'beds.R1.pathology': '',
+        handoffNovedadesDayShift: '',
+      },
+      syncContract: {
+        mutationId: 'mut-b2',
+        mutationIds: ['mut-b1', 'mut-b2'],
+        clientId: 'synthetic-pc',
+        tabId: 'synthetic-pc-tab-1',
+        expectedVersion: BASE_VERSION,
+        baseRevision: 1,
+        changedPaths: ['beds.R1.pathology', 'handoffNovedadesDayShift'],
+      },
+    };
+
+    const result = await replay(task);
+
+    expect(result).toEqual({ authoritativeRecord: committedRecord });
+    expect(mocks.saveCallable).not.toHaveBeenCalled();
+    expect(mocks.updateRecordPartial).toHaveBeenCalledTimes(1);
+    expect(mocks.updateRecordPartial).toHaveBeenCalledWith(
+      DATE,
+      { handoffNovedadesDayShift: 'B2' },
+      BASE_VERSION,
+      expect.objectContaining({
+        returnCommittedRecord: true,
+        syncContract: expect.objectContaining({
+          changedPaths: ['handoffNovedadesDayShift'],
+        }),
+      })
+    );
   });
 });

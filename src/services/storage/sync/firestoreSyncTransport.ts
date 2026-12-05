@@ -64,7 +64,22 @@ interface ResolvedSyncRecordForTask {
   canRebasePatch?: boolean;
   /** Task narrowed after stripping edits for a bed or crib whose occupant changed. */
   stripped?: StrippedOccupantWork;
+  /** Task narrowed to the paths still not applied on the server. */
+  publishTask?: SyncTask;
 }
+
+const withoutAppliedPaths = (source: SyncTask, applied: string[]): SyncTask => {
+  if (!applied.length) return source;
+  return {
+    ...source,
+    syncContract: {
+      ...source.syncContract,
+      changedPaths: normalizeChangedPaths(source.syncContract?.changedPaths).filter(
+        path => !applied.includes(path)
+      ),
+    },
+  };
+};
 
 /** The day task's occupant and replay checks, loaded with the outbox. */
 type ReplayChecks = Pick<
@@ -99,7 +114,7 @@ const resolveRecordForSyncTask = async (
   const remoteData = remoteSnap.data() as Record<string, unknown>;
   const remoteLastUpdated = getRemoteLastUpdated(remoteData);
   // An earlier edit of this task the server saved while its answer was lost is this task's base.
-  const ownTask = withOwnEarlierWriteAsBase(task, remoteData);
+  let ownTask = withOwnEarlierWriteAsBase(task, remoteData);
   task = ownTask;
   const contract = task.syncContract;
   const compacted = contract?.mutationIds?.some(id => id !== contract.mutationId);
@@ -152,6 +167,8 @@ const resolveRecordForSyncTask = async (
         applied.map(path => [path, getValueAtPath(remoteRecord, path)])
       ) as DailyRecordPatch
     );
+    task = withoutAppliedPaths(task, applied);
+    ownTask = withoutAppliedPaths(ownTask, applied);
   }
   // Its write compares each field with its base inside its transaction (replayPlainDayFields).
   if (plainDayFieldReplayPaths(task))
@@ -160,6 +177,7 @@ const resolveRecordForSyncTask = async (
       resolution: 'accepted',
       acceptedVersion: remoteLastUpdated,
       storedData: remoteData,
+      publishTask: task,
     };
   const rebasedPart = withoutUnchangedPlainDayFields(ownTask, remoteRecord, queuedRecord);
   const canRebasePatch =
@@ -187,6 +205,7 @@ const resolveRecordForSyncTask = async (
       resolution: 'accepted',
       acceptedVersion: record.lastUpdated,
       storedData: remoteData,
+      publishTask: task,
     };
   }
 
@@ -212,6 +231,7 @@ const resolveRecordForSyncTask = async (
     storedData: remoteData,
     stripped,
     canRebasePatch,
+    publishTask: task,
   };
 };
 
@@ -254,7 +274,7 @@ const syncDailyRecord = async (
     'syncQueue.writeDailyRecord',
     async (): Promise<SyncTransportResult> => {
       const resolved = await resolveRecordForSyncTask(task, record, runtime, occupants);
-      const publishTask = resolved.stripped?.task ?? task;
+      const publishTask = resolved.publishTask ?? resolved.stripped?.task ?? task;
       if (resolved.resolution === 'already_applied') {
         recordSyncQueueTruthSelectionTelemetry(task, {
           resolution: resolved.resolution,
