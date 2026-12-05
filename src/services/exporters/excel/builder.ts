@@ -1,7 +1,7 @@
 import type { Workbook } from 'exceljs';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { createWorkbook } from '../excelUtils';
-import type { CensusMasterWorkbookOptions } from './censusWorkbookContracts';
+import type { CensusMasterWorkbookOptions } from '@/shared/contracts/censusWorkbookContracts';
 import { buildCensusWorkbookSheetDescriptors } from './censusWorkbookSheetDescriptorController';
 import { createCensusWorkbookDaySheet } from './censusWorkbookDaySheetBuilder';
 import { addCensusHiddenSheets } from './censusHiddenSheetsBuilder';

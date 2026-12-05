@@ -12,7 +12,7 @@ import type {
   AdmitPatientInput,
   AdmitPatientPort,
   AdmittedPatientSnapshot,
-} from '@/application/daily-record/commands/admitPatientCommand';
+} from '@/shared/contracts/admitPatientContracts';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { resolveClinicalEpisodeIdForAdmission } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';

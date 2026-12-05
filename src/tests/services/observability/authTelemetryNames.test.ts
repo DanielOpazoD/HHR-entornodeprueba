@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 
 const { dispatched, mockGetDynamicRoleForEmail } = vi.hoisted(() => ({
   dispatched: [] as OperationalTelemetryEvent[],

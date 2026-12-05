@@ -1,5 +1,5 @@
 import { buildCensusEmailBody } from '@/constants/email';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 
 interface BuildConfirmationTextParams {
   currentDateString: string;

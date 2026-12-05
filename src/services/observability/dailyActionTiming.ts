@@ -16,7 +16,7 @@
  */
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { dispatchOperationalTelemetryExternally } from './operationalTelemetryExternalAdapter';
-import type { OperationalTelemetryCategory } from './operationalTelemetryTypes';
+import type { OperationalTelemetryCategory } from '@/shared/observability/operationalTelemetryTypes';
 import type { DailyAction } from '../../shared/observability/dailyActionSummaryContract';
 
 export type { DailyAction } from '../../shared/observability/dailyActionSummaryContract';

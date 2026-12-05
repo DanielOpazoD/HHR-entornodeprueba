@@ -1,4 +1,4 @@
-import type { BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupType } from '@/shared/contracts/backupFileBrowser';
 import type { BaseStoredFile, StorageListReport, StoredPdfFile } from '@/types/backupArtifacts';
 import type { StorageLookupResult } from '@/services/backup/storageLookupContracts';
 

@@ -45,7 +45,7 @@ const conflictDomainPolicy = await importRuntimeModule(
   'src/services/repositories/conflictResolutionDomainPolicy.ts'
 );
 const operationalRuntimeState = await importRuntimeModule(
-  'src/services/observability/operationalRuntimeState.ts'
+  'src/shared/observability/operationalRuntimeState.ts'
 );
 const authConfigModule = await importRuntimeModule('functions/lib/auth/authConfig.js');
 const authConfig = authConfigModule.default ?? authConfigModule;
@@ -185,7 +185,7 @@ const authAccess = {
   authIncidentRunbook: 'docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md',
 };
 const operationalRuntimeStates = {
-  contract: 'src/services/observability/operationalRuntimeState.ts',
+  contract: 'src/shared/observability/operationalRuntimeState.ts',
   states: [...operationalRuntimeState.OPERATIONAL_RUNTIME_STATES],
 };
 const authBootstrap = {

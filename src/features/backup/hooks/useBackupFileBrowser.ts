@@ -10,7 +10,7 @@ import {
   resolveCanRunMagicBackfill,
 } from '@/features/backup/hooks/backupFileBrowserController';
 import { presentBackupListingOutcome } from '@/hooks/controllers/backupStorageOutcomeController';
-import type { BackupFolder, BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupFolder, BackupType } from '@/shared/contracts/backupFileBrowser';
 import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 

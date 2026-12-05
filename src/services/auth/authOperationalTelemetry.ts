@@ -9,7 +9,7 @@ import { createDomainObservability } from '@/services/observability/domainObserv
 import {
   toOperationalTelemetryStatus,
   type OperationalRuntimeState,
-} from '@/services/observability/operationalRuntimeState';
+} from '@/shared/observability/operationalRuntimeState';
 
 const authObservability = createDomainObservability('auth', 'Auth');
 

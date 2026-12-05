@@ -1,5 +1,5 @@
 import { getSessionOwner } from '@/services/session/sessionStorageTransition';
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 import {
   canUseOperationalTelemetryLocalStorage,
   OPERATIONAL_TELEMETRY_STORAGE_KEY,

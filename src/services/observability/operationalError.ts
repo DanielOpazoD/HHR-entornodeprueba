@@ -1,4 +1,4 @@
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 
 export type OperationalErrorSeverity = 'info' | 'warning' | 'error' | 'critical';
 

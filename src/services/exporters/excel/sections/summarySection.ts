@@ -1,5 +1,5 @@
 import type { Worksheet } from 'exceljs';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { CensusStatistics } from '../../../calculations/statsCalculator';
 import {
   getActiveCma,

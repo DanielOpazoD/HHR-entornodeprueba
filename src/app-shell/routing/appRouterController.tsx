@@ -29,20 +29,14 @@ import {
 import { resolveSpecialistCensusAccessProfile } from '@/shared/access/specialistAccessPolicy';
 import { isE2EEditableRecordOverrideEnabled } from '@/shared/runtime/e2eRuntime';
 
+import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
+
+export type { AppRouterShellState };
+
 export interface AppRouterResolvedContext {
   censusAccessProfile: ReturnType<typeof resolveSpecialistCensusAccessProfile>;
   visibleModules: ModuleType[];
   e2eEditableOverride: boolean;
-}
-
-export interface AppRouterShellState {
-  selectedDay: number;
-  selectedMonth: number;
-  currentDateString: string;
-  role: UserRole;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
-  onOpenCensusDate?: (date: string) => void;
 }
 
 interface SimpleModuleRouteDefinition {

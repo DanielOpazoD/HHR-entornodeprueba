@@ -7,7 +7,7 @@
  * Manual downloads are NOT encrypted because xlsx-populate doesn't work in browsers.
  */
 
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { MONTH_NAMES } from '@/constants/export';
 import { getRecordsForMonth } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getMonthRecordsFromFirestore } from '../storage/firestore';

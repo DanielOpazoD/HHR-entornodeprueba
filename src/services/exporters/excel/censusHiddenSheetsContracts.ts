@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/excel/censusWorkbookContracts';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusWorkbookSheetDescriptor } from '@/shared/contracts/censusWorkbookContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 
 export interface CensusWorkbookSnapshotSheet {
   record: CensusExportRecord;

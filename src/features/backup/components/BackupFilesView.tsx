@@ -8,7 +8,7 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { useBackupFileBrowser } from '@/features/backup/hooks/useBackupFileBrowser';
-import type { BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupType } from '@/shared/contracts/backupFileBrowser';
 import { BackupFilesToolbar } from './internal/BackupFilesToolbar';
 import { BackupFilesContent } from './internal/BackupFilesContent';
 import { BackupFilesPreview } from './internal/BackupFilesPreview';

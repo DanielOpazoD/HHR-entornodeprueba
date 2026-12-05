@@ -1,4 +1,4 @@
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
 import { deepClone } from '@/utils/deepClone';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';

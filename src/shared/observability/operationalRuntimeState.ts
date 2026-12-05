@@ -1,9 +1,5 @@
 export type OperationalRuntimeState =
-  | 'retryable'
-  | 'recoverable'
-  | 'degraded'
-  | 'blocked'
-  | 'unauthorized';
+  'retryable' | 'recoverable' | 'degraded' | 'blocked' | 'unauthorized';
 
 export const OPERATIONAL_RUNTIME_STATES = [
   'retryable',

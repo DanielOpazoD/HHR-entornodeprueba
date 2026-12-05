@@ -2,7 +2,7 @@ import type { OperationalTelemetryOperation } from '@/shared/observability/opera
 import type {
   OperationalTelemetryCategory,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
+} from '@/shared/observability/operationalTelemetryTypes';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { maskRut } from '@/types/auditLogTypes';
 

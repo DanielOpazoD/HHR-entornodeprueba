@@ -1,5 +1,5 @@
 import type { Worksheet } from 'exceljs';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { MAIN_TITLE_STYLE } from '../styles';
 import { resolvePresentedNightShiftNurses } from '@/services/staff/dailyRecordStaffingPresentation';
 

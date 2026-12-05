@@ -1,5 +1,5 @@
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import type { OperationalTelemetryStatus } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryStatus } from '@/shared/observability/operationalTelemetryTypes';
 
 /** Numeric diagnostics only. Instrumentation must never interrupt a clinical operation. */
 export const recordCudyrOperation = (

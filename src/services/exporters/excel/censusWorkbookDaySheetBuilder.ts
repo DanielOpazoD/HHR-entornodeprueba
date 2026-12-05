@@ -1,6 +1,6 @@
 import type { Workbook, Worksheet } from 'exceljs';
 
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { calculateStats } from '@/services/calculations/statsCalculator';
 import { addHeaderSection } from '@/services/exporters/excel/sections/headerSection';
 import { addSummarySection } from '@/services/exporters/excel/sections/summarySection';

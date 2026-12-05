@@ -1,4 +1,4 @@
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 
 export type OperationalTelemetrySink = (
   input: Omit<OperationalTelemetryEvent, 'timestamp'>,

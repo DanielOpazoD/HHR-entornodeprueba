@@ -1,6 +1,6 @@
 import type { OperationalTelemetrySummary } from '@/services/observability/operationalTelemetryContracts';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 import {
   buildTopObservedOperationalKey,
   isObservedOperationalTelemetryStatus,
