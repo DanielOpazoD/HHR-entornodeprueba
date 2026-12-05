@@ -86,7 +86,7 @@ Una change queda lista solo si cumple todo lo siguiente (acreditable por CI del 
 - **Cuándo abrir una excepción:** sólo si partir el archivo o corregir en esa iteración rompe contratos o añade riesgo clínico/operativo **y** la excepción queda registrada en la allowlist/backlog con límite, motivo, owner y criterio de cierre. Si no se cumplen ambas condiciones, resolver en la misma change.
 - **Cómo agregar un guardrail nuevo:** preferir `scripts/check-*.mjs` o `scripts/report-*.mjs` antes que tooling externo; si es informativo, empezar como `report-only` y declararlo en `scripts/config/guardrail-governance.json` (ver también [ENGINEERING_CHANGE_DECISION_POLICY.md](./ENGINEERING_CHANGE_DECISION_POLICY.md)).
 - **Revisión local de deuda (sin confundir snapshots con estado actual):** los archivos de `reports/` no se versionan y corresponden al SHA en que se generaron. Para revisar deuda localmente, ejecutar:
-  `npm run report:quality-metrics` y `npm run check:legacy-retirement-debt`.
+  `npm run report:quality-metrics` y `npm run check:guardrail-governance`.
 
 ## Gates activos
 

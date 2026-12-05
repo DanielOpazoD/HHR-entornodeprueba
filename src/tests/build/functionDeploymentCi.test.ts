@@ -440,7 +440,9 @@ describe('validated Functions deployment', () => {
       'node scripts/capture-firebase-functions-list.mjs --project hhr-pruebas'
     );
     expect(normalizedRun).toContain('node scripts/functionDeploymentSupport.mjs --select-deletes');
-    expect(normalizedRun).toContain('node scripts/check-firebase-function-delete-result.mjs');
+    expect(normalizedRun).toContain(
+      'node scripts/functionDeploymentSupport.mjs --check-delete-result'
+    );
     // Pre-deploy capture must happen before any functions:delete invocation.
     expect(normalizedRun.indexOf('capture-firebase-functions-list.mjs')).toBeLessThan(
       normalizedRun.indexOf('firebase functions:delete')

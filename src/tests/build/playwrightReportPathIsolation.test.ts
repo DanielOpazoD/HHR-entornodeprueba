@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectPlaywrightReportPathIsolationIssues } from '../../../scripts/check-playwright-report-path-isolation.mjs';
+import { collectPlaywrightReportPathIsolationIssues } from '../../../scripts/check-playwright-report-clean.mjs';
 
 const tmpRoots: string[] = [];
 

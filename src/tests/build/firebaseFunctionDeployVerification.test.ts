@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectDeployedFunctionNames,
   findMissingFirebaseFunctions,
-} from '../../../scripts/check-deployed-firebase-functions.mjs';
+} from '../../../scripts/functionDeploymentSupport.mjs';
 
 describe('Firebase function deployment verification', () => {
   it('recognizes exact endpoint ids from the Firebase CLI result', () => {

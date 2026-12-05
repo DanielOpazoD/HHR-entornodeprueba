@@ -30,7 +30,7 @@ El puente de lectura de Firebase antiguo y el alias de rol heredado `viewer_cens
 ## Phases
 
 1. Inventory
-   - Ejecutar `npm run check:legacy-retirement-debt` y revisar consumidores por owner y riesgo clínico.
+   - Ejecutar `npm run test:risk:platform` (`legacyRoleAliasStatic.test.ts`) y `npm run check:runtime-contracts` para confirmar cero reintroducciones de superficies retiradas.
 
 2. Encapsulation
    - Mover acceso legacy a loaders/controllers dedicados.

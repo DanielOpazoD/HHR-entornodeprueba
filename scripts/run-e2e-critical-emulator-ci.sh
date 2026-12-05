@@ -11,7 +11,7 @@ critical_report="${PLAYWRIGHT_JSON_OUTPUT:-reports/e2e/critical-playwright-repor
 performance_report="${E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT:-reports/e2e/flow-performance-playwright-report.json}"
 
 mkdir -p "$(dirname "$critical_report")" "$(dirname "$performance_report")"
-node scripts/check-playwright-report-path-isolation.mjs "$critical_report" "$performance_report"
+node scripts/check-playwright-report-clean.mjs --check-isolation "$critical_report" "$performance_report"
 
 export E2E_CRITICAL_PLAYWRIGHT_JSON_OUTPUT="$critical_report"
 export E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT="$performance_report"

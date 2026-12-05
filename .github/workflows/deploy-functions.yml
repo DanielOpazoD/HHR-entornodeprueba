@@ -252,7 +252,7 @@ jobs:
             set -e
 
             if [ "$status" -ne 0 ]; then
-              if printf '%s\n' "$output" | node scripts/check-firebase-function-delete-result.mjs; then
+              if printf '%s\n' "$output" | node scripts/functionDeploymentSupport.mjs --check-delete-result; then
                 echo "Firebase function was already absent: ${target}"
               else
                 echo "$output"
@@ -282,7 +282,7 @@ jobs:
           node scripts/capture-firebase-functions-list.mjs \
             --project hhr-pruebas \
             "$RUNNER_TEMP/firebase/functions-list.json"
-          node scripts/check-deployed-firebase-functions.mjs \
+          node scripts/functionDeploymentSupport.mjs --check-deployed \
             "$RUNNER_TEMP/firebase/functions-list.json" \
             applyRayenClinicalEnrichmentBatchSantiago \
             saveDailyRecordWithClinicalAuthoritySantiago \
@@ -302,7 +302,7 @@ jobs:
             pruneDailyRecordHistory
           # Todas las callables clínicas, de roles y de cuentas de enfermería viven SOLO en
           # southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
-          node scripts/check-firebase-function-regions.mjs \
+          node scripts/functionDeploymentSupport.mjs --check-regions \
             "$RUNNER_TEMP/firebase/functions-list.json" \
             pruneDailyRecordHistory@southamerica-east1 \
             registerNursingHandoffDevice@southamerica-east1 \

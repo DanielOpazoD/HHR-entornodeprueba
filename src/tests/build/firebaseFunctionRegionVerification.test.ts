@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectDeployedFunctionLocations,
   evaluateFirebaseFunctionRegions,
-} from '../../../scripts/check-firebase-function-regions.mjs';
+} from '../../../scripts/functionDeploymentSupport.mjs';
 
 const SAVE = 'saveDailyRecordWithClinicalAuthority';
 const PATCH = 'patchDailyRecordWithClinicalAuthority';
