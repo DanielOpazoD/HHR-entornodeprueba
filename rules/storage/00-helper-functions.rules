@@ -91,6 +91,14 @@ service firebase.storage {
       ]);
     }
 
+    // Mirrors Firestore canEdit() on woundCareConsents / woundCarePhotos.
+    function canWriteWoundCare() {
+      return hasNormalizedRole([
+        'admin',
+        'nurse_hospital'
+      ]);
+    }
+
     function canWriteReminderAssets() {
       return hasNormalizedRole(['admin']);
     }

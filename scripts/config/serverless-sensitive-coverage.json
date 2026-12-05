@@ -256,6 +256,12 @@
       "functionFile": "netlify/functions/operational-telemetry-retry.ts",
       "endpoint": "operational-telemetry-retry",
       "testFiles": ["src/tests/netlify/operationalTelemetryRetry.test.ts"]
+    },
+    {
+      "id": "eloisa_drift_alert",
+      "functionFile": "netlify/functions/eloisa-drift-alert.ts",
+      "endpoint": "eloisa-drift-alert",
+      "testFiles": ["src/tests/netlify/eloisaDriftAlert.test.ts"]
     }
   ],
   "exempt": [
