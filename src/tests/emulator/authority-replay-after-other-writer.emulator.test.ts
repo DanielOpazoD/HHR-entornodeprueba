@@ -349,15 +349,15 @@ emulator('a replay of a committed edit after another computer saved', () => {
       firestore: db,
       Timestamp,
       resolveRoleForEmail: async () => 'admin',
-    }).restoreDailyRecord.run(
-      {
+    }).restoreDailyRecordSantiago.run({
+      data: {
         date,
         backupId: 'restore_synthetic',
         confirmationDate: date,
         expectedLastUpdated: versionOf(restored),
       },
-      context('admin')
-    );
+      ...context('admin'),
+    });
     await checkReplay(sent, 'aborted');
     await write('C', 'intervening', { 'beds.R2.pathology': 'TRES' });
     expect((await stored()).meta).toMatchObject({ fieldWrites: { incompleteThrough: 3 } });
@@ -458,16 +458,16 @@ emulator('a replay of a committed edit after another computer saved', () => {
       const {
         createAdminCudyrResultFunctions,
       } = require('../../../functions/lib/adminCudyrResultFunctions');
-      await createAdminCudyrResultFunctions(deps).setAdminCudyrResult.run(
-        {
+      await createAdminCudyrResultFunctions(deps).setAdminCudyrResultSantiago.run({
+        data: {
           date,
           expectedLastUpdated: versionOf(day),
           clinicalEpisodeId: `synthetic-episode-${bed}`,
           bedId: bed,
           category: 'B1',
         },
-        context('admin')
-      );
+        ...context('admin'),
+      });
       expect((await stored()).beds[bed]).toMatchObject({
         evaluationScores: { cudyr: { category: 'B1' } },
       });
@@ -514,8 +514,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
         memory: [],
       };
       await db.doc(`${root}/specialtyPolicies/active`).set(policy);
-      await createSpecialtyPolicyFunctions(deps).configureSpecialtyPolicy.run(
-        {
+      await createSpecialtyPolicyFunctions(deps).configureSpecialtyPolicySantiago.run({
+        data: {
           ...policy,
           confirmed: true,
           expectedRevision: 1,
@@ -532,8 +532,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
             },
           ],
         },
-        context('admin')
-      );
+        ...context('admin'),
+      });
       expect((await stored()).beds[bed].specialty).toBe('Med Interna');
     }
     expect((await stored()).meta).toMatchObject({ fieldWrites: { revision: 4 } });
