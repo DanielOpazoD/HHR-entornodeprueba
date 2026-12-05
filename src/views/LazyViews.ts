@@ -91,12 +91,6 @@ export const CommunicationsView = lazyWithRetry(() =>
   }))
 );
 
-export const WoundCareMobileUploadView = lazyWithRetry(() =>
-  import('@/features/wound-care').then(module => ({
-    default: module.WoundCareMobileUploadView,
-  }))
-);
-
 export const PrescriptionUploadView = lazyWithRetry(() =>
   import('@/features/prescriptions').then(module => ({
     default: module.PrescriptionUploadView,

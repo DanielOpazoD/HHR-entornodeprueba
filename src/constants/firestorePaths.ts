@@ -62,8 +62,6 @@ export const HOSPITAL_COLLECTIONS = {
   WOUND_CARE_CONSENTS: 'woundCareConsents',
   /** Wound care photo metadata records */
   WOUND_CARE_PHOTOS: 'woundCarePhotos',
-  /** Transient wound care mobile upload QR sessions */
-  WOUND_CARE_MOBILE_UPLOAD_SESSIONS: 'woundCareMobileUploadSessions',
   /** Server-owned statistical specialty reclassifications for analytics reporting */
   ANALYTICS_SPECIALTY_RECLASSIFICATIONS: 'analyticsSpecialtyReclassifications',
   /** Eloísa episodes marked «paciente no válido»; the sync never brings them back */
@@ -147,9 +145,6 @@ export const getWoundCareConsentsPath = (hospitalId: string = getActiveHospitalI
  */
 export const getWoundCarePhotosPath = (hospitalId: string = getActiveHospitalId()) =>
   `${COLLECTIONS.HOSPITALS}/${hospitalId}/${HOSPITAL_COLLECTIONS.WOUND_CARE_PHOTOS}` as const;
-
-export const getWoundCareMobileUploadSessionsPath = (hospitalId: string = getActiveHospitalId()) =>
-  `${COLLECTIONS.HOSPITALS}/${hospitalId}/${HOSPITAL_COLLECTIONS.WOUND_CARE_MOBILE_UPLOAD_SESSIONS}` as const;
 
 export const getAnalyticsSpecialtyReclassificationsPath = (
   hospitalId: string = getActiveHospitalId()

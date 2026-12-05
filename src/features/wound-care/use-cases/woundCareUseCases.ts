@@ -20,10 +20,3 @@ export {
   executeUpdatePhotoDescription,
   executeDeleteWoundCarePhoto,
 } from './woundCarePhotoUseCases';
-
-export {
-  executeListActiveWoundCareMobileUploadSessions,
-  executeCreateWoundCareMobileUploadSession,
-  executeRevokeWoundCareMobileUploadSession,
-  executeValidateWoundCareMobileUploadSession,
-} from './woundCareMobileUploadSessionUseCases';

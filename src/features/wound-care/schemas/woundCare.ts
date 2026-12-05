@@ -77,28 +77,8 @@ export const WoundCarePhotoSchema = z.looseObject({
 });
 
 // ============================================================================
-// Mobile QR Upload Session
-// ============================================================================
-
-export const WoundCareMobileUploadSessionSchema = z.looseObject({
-  sessionId: StringSchema,
-  hospitalId: StringSchema,
-  episodeKey: StringSchema,
-  patientRut: StringSchema,
-  patientName: StringSchema,
-  createdBy: WoundCareAuditActorSchema,
-  createdAt: StringSchema,
-  expiresAt: StringSchema,
-  scope: z.literal('wound_care_upload_only'),
-  revokedAt: NullableOptionalStringSchema,
-  revokedBy: OptionalWoundCareAuditActorSchema,
-});
-
-// ============================================================================
 // Parse helpers
 // ============================================================================
 
 export const safeParseWoundCareConsent = (data: unknown) => WoundCareConsentSchema.safeParse(data);
 export const safeParseWoundCarePhoto = (data: unknown) => WoundCarePhotoSchema.safeParse(data);
-export const safeParseWoundCareMobileUploadSession = (data: unknown) =>
-  WoundCareMobileUploadSessionSchema.safeParse(data);

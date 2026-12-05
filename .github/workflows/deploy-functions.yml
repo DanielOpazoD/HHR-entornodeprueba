@@ -212,6 +212,8 @@ jobs:
             requestNursingPasswordRecovery
             resetNursingPassword
             changeNursingPassword
+            validateWoundCareMobileUploadSession
+            uploadWoundCareMobilePhoto
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)
@@ -370,7 +372,9 @@ jobs:
             '!requestSpecialtyJevSuggestion@southamerica-east1' \
             '!clinicalChecklists@southamerica-east1' \
             '!previewDailyRecordRestore@southamerica-east1' \
-            '!restoreDailyRecord@southamerica-east1'
+            '!restoreDailyRecord@southamerica-east1' \
+            '!validateWoundCareMobileUploadSession@us-central1' \
+            '!uploadWoundCareMobilePhoto@us-central1'
 
       - name: Cleanup credentials
         if: always()

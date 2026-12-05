@@ -1,8 +1,6 @@
-import React, { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Camera, QrCode, RefreshCw } from 'lucide-react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AlertTriangle, Camera, RefreshCw } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import {
   executeUpdatePhotoDescription,
   type EpisodeContext,
@@ -24,12 +22,6 @@ import { WoundCareErrorBoundary } from './WoundCareErrorBoundary';
 import { WoundCareEpisodeSection } from './WoundCareEpisodeSection';
 import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
-
-const LazyWoundCareMobileQrPanel = lazyWithRetry(() =>
-  import('./WoundCareMobileQrPanel').then(module => ({
-    default: module.WoundCareMobileQrPanel,
-  }))
-);
 
 interface WoundCareRetryAlertProps {
   message: string;
@@ -86,23 +78,17 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
   episodeContext,
   readOnly = false,
 }) => {
-  const isMobileQrUploadEnabled = useFeatureFlag('WOUND_CARE_MOBILE_UPLOAD');
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
-  const [showMobileQr, setShowMobileQr] = useState(false);
   const [selectedPhotoDraft, setSelectedPhotoDraft] = useState<{
     file: File;
     episodeKey: string;
   } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const scopeReset = useChangedOnRender([patientRut, isOpen]);
-  if (
-    scopeReset &&
-    (!isOpen || showConsentModal || showPhotoModal || showMobileQr || selectedPhotoDraft)
-  ) {
+  if (scopeReset && (!isOpen || showConsentModal || showPhotoModal || selectedPhotoDraft)) {
     setShowConsentModal(false);
     setShowPhotoModal(false);
-    setShowMobileQr(false);
     setSelectedPhotoDraft(null);
   }
   const activeScopeRef = useRef({
@@ -326,34 +312,12 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
                       {!readOnly && (
                         <div className="mt-3 inline-flex items-center gap-1.5">
                           <PhotoUploadButton onFileSelected={handleFileSelected} />
-                          {isMobileQrUploadEnabled && (
-                            <button
-                              type="button"
-                              onClick={() => setShowMobileQr(current => !current)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-md transition-colors"
-                            >
-                              <QrCode className="w-3.5 h-3.5" />
-                              <span>Ver QR</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {isMobileQrUploadEnabled && showMobileQr && !readOnly && (
-                        <div className="mt-3 text-left">
-                          <Suspense fallback={null}>
-                            <LazyWoundCareMobileQrPanel episodeContext={episodeContext} />
-                          </Suspense>
                         </div>
                       )}
                     </div>
                   )
                 ) : (
                   <>
-                    {isMobileQrUploadEnabled && showMobileQr && !readOnly && (
-                      <Suspense fallback={null}>
-                        <LazyWoundCareMobileQrPanel episodeContext={episodeContext} />
-                      </Suspense>
-                    )}
                     {episodes.map(group => (
                       <WoundCareEpisodeSection
                         key={group.episodeKey}
@@ -371,11 +335,6 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
                           if (!consentUploadBlocked) setShowConsentModal(true);
                         }}
                         onPrintConsent={handlePrintConsent}
-                        onShowMobileQr={
-                          isMobileQrUploadEnabled
-                            ? () => setShowMobileQr(current => !current)
-                            : undefined
-                        }
                       />
                     ))}
                   </>

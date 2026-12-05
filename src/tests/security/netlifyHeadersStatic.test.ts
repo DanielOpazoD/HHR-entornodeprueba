@@ -38,6 +38,7 @@ describe('netlify security headers', () => {
     expect(content).toContain('https://www.gstatic.com');
     expect(content).toContain('https://*.cloudfunctions.net');
     expect(content).toContain("worker-src 'self' blob:");
+    expect(content).not.toContain('https://generativelanguage.googleapis.com');
     expect(content).not.toContain('https://fonts.googleapis.com');
     expect(content).not.toContain('https://fonts.gstatic.com');
     // Google Identity Services loads its button styles from this exact path.

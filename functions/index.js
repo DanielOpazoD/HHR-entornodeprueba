@@ -21,7 +21,6 @@ const { createSpecialtyJevFunctions } = require('./lib/specialtyJevFunctions');
 const {
   createClinicalDocumentPdfRenderFunctions,
 } = require('./lib/clinicalDocumentPdfRenderFunctions');
-const { createWoundCareMobileUploadFunctions } = require('./lib/woundCareMobileUploadFunctions');
 const { createPrescriptionAccessFunctions } = require('./lib/prescriptionAccessFunctions');
 const {
   validatePinAgainstConfig,
@@ -110,11 +109,6 @@ module.exports = {
   }),
   ...createClinicalDocumentPdfRenderFunctions({
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
-  }),
-  ...createWoundCareMobileUploadFunctions({
-    firestore,
-    storage,
-    FieldValue,
   }),
   ...createPrescriptionAccessFunctions({
     firestore,
