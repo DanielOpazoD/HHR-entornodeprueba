@@ -55,7 +55,7 @@ la API nube. Consultar su [guía de nube](../../../apps/horas-extras/cloud-setup
 - Líneas discontinuas: ruta alternativa o dependiente de configuración.
 - Cloud Functions usa Admin SDK; las reglas de cliente no sustituyen su autorización.
   Netlify verifica tokens/roles en los endpoints que lo requieren y también puede
-  resolver roles por `checkUserRole`; no se dibuja cada dependencia auxiliar.
+  resolver roles por `checkUserRoleSantiago`; no se dibuja cada dependencia auxiliar.
 - Proxies institucionales Syslab y bot WhatsApp: servicios externos configurables,
   no servidores implementados en este checkout. IA depende del proveedor seleccionado.
 

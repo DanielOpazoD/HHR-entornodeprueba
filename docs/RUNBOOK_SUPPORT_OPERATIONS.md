@@ -277,7 +277,7 @@ roles, denegación, vencimiento, interrupción de transporte y desmontaje.
 
 Si las lecturas básicas devuelven `permission-denied`, comparar el ruleset activo
 del proyecto autorizado con Firestore/Storage del SHA validado. La aceptación de
-la contraseña y de `checkUserRole` no acredita permisos en las reglas. Conservar
+la contraseña y de `checkUserRoleSantiago` no acredita permisos en las reglas. Conservar
 la guarda que cierra sesiones sin permisos; alinear reglas y cliente antes de
 repetir ingreso y recarga con una cuenta sintética, sin modificar datos clínicos.
 
