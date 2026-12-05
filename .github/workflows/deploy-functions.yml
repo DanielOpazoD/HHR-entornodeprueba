@@ -214,7 +214,6 @@ jobs:
             changeNursingPassword
             validateWoundCareMobileUploadSession
             uploadWoundCareMobilePhoto
-            pruneDailyRecordHistory
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)
@@ -300,12 +299,12 @@ jobs:
             configureSpecialtyPolicySantiago \
             publishSpecialtyMemorySantiago \
             requestSpecialtyJevSuggestionSantiago \
-            pruneDailyRecordHistorySantiago
+            pruneDailyRecordHistory
           # Todas las callables clínicas, de roles y de cuentas de enfermería viven SOLO en
           # southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
           node scripts/check-firebase-function-regions.mjs \
             "$RUNNER_TEMP/firebase/functions-list.json" \
-            pruneDailyRecordHistorySantiago@southamerica-west1 \
+            pruneDailyRecordHistory@southamerica-east1 \
             registerNursingHandoffDevice@southamerica-east1 \
             nursingHandoffDevice@southamerica-east1 \
             applyRayenClinicalEnrichmentBatchSantiago@southamerica-west1 \
@@ -375,8 +374,7 @@ jobs:
             '!previewDailyRecordRestore@southamerica-east1' \
             '!restoreDailyRecord@southamerica-east1' \
             '!validateWoundCareMobileUploadSession@us-central1' \
-            '!uploadWoundCareMobilePhoto@us-central1' \
-            '!pruneDailyRecordHistory@southamerica-east1'
+            '!uploadWoundCareMobilePhoto@us-central1'
 
       - name: Cleanup credentials
         if: always()
