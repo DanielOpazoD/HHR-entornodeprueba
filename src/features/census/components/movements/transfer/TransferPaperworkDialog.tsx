@@ -7,11 +7,16 @@ import {
   type TransferPaperworkAction,
 } from '@/features/census/controllers/transferPaperworkController';
 import {
-  getTransferPaperworkFieldValue,
   transferPaperworkSharedFields,
   type TransferPaperworkDocument,
   type TransferPaperworkField,
 } from '@/features/census/services/transfer-paperwork/catalog';
+import {
+  getTransferPaperworkConfiguredFieldValue,
+  getTransferPaperworkDocumentConfiguration,
+  type TransferPaperworkConfiguration,
+  type TransferPaperworkDocumentConfiguration,
+} from '@/features/census/services/transfer-paperwork/configuration';
 import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
@@ -20,6 +25,7 @@ import {
   missingPaperworkFields,
   paperworkSecondaryButtonClass,
   TransferPaperworkChecklist,
+  TransferPaperworkConfiguredValues,
   TransferPaperworkDocumentActions,
   TransferPaperworkMilestones,
 } from './TransferPaperworkWorkflow';
@@ -32,6 +38,9 @@ interface TransferPaperworkDialogProps {
   assessments: readonly { label: string; value: string }[];
   initialValues: Readonly<Record<string, string>>;
   initialDraft?: TransferPaperworkDraft;
+  packId?: string;
+  policy?: TransferPaperworkConfiguration;
+  policyStatus?: 'loading' | 'ready' | 'error';
   egressConfirmed?: boolean;
   onSave?: (values: Record<string, string>) => Promise<boolean>;
   onAction?: (
@@ -122,12 +131,16 @@ function PaperworkInput({
   );
 }
 
-const getCommonFields = (documents: readonly TransferPaperworkDocument[]) => {
+const getCommonFields = (
+  documents: readonly TransferPaperworkDocument[],
+  configurations: ReadonlyMap<string, TransferPaperworkDocumentConfiguration>
+) => {
   const firstOccurrences = new Map<string, TransferPaperworkField>();
   const common = new Map<string, TransferPaperworkField>();
   const sharedKeys = new Set<string>();
   for (const document of documents) {
     for (const field of document.fields) {
+      if (configurations.get(document.id)?.[field.key]) continue;
       if (field.sharedKey) sharedKeys.add(field.sharedKey);
       const first = common.get(field.key) ?? firstOccurrences.get(field.key);
       if (first) common.set(field.key, { ...first, required: first.required || field.required });
@@ -154,6 +167,9 @@ export function TransferPaperworkDialog({
   assessments,
   initialValues,
   initialDraft,
+  packId,
+  policy,
+  policyStatus = 'ready',
   egressConfirmed = false,
   onSave,
   onAction,
@@ -181,9 +197,19 @@ export function TransferPaperworkDialog({
     key => (values[key] || '') !== (savedValues[key] || '')
   );
   const reviewedValues = { ...values, ...sourceValues };
-  const commonFields = getCommonFields(documents);
+  const configurations = new Map(
+    policy && packId
+      ? documents.map(document => [
+          document.id,
+          getTransferPaperworkDocumentConfiguration(policy, packId, document),
+        ])
+      : []
+  );
+  const policyReady = policyStatus === 'ready';
+  const commonFields = getCommonFields(documents, configurations);
   const activeDocument =
     documents.find(document => document.id === activeDocumentId) ?? documents[0];
+  const activeConfiguration = activeDocument && configurations.get(activeDocument.id);
   const workflowDraft =
     actionDraft && (!initialDraft || actionDraft.updatedAt >= initialDraft.updatedAt)
       ? actionDraft
@@ -191,7 +217,13 @@ export function TransferPaperworkDialog({
   const documentStatuses = new Map(
     documents.map(document => [
       document.id,
-      getTransferPaperworkDocumentStatus(document, values, sourceValues, workflowDraft),
+      getTransferPaperworkDocumentStatus(
+        document,
+        values,
+        sourceValues,
+        workflowDraft,
+        configurations.get(document.id)
+      ),
     ])
   );
   const activeStatus = activeDocument && documentStatuses.get(activeDocument.id);
@@ -213,7 +245,7 @@ export function TransferPaperworkDialog({
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!onSave || pending.current) return;
+    if (!policyReady || !onSave || pending.current) return;
     pending.current = true;
     setBusy('save');
     setError('');
@@ -235,7 +267,11 @@ export function TransferPaperworkDialog({
   };
 
   const identifyMissingFields = (document: TransferPaperworkDocument): boolean => {
-    const missing = missingPaperworkFields(document, reviewedValues);
+    const missing = missingPaperworkFields(
+      document,
+      reviewedValues,
+      configurations.get(document.id)
+    );
     if (!missing.length) return false;
 
     setInvalidDocumentId(document.id);
@@ -251,7 +287,7 @@ export function TransferPaperworkDialog({
     document: TransferPaperworkDocument,
     type: TransferPaperworkAction['type']
   ) => {
-    if (!onAction || pending.current) return;
+    if (!policyReady || !onAction || pending.current) return;
     setError('');
     setStatus('');
     if (type === 'review' && identifyMissingFields(document)) return;
@@ -259,7 +295,13 @@ export function TransferPaperworkDialog({
     pending.current = true;
     setBusy(type);
     try {
-      if (type === 'review') resolveTransferPaperworkTemplateValues(document, reviewedValues);
+      if (type === 'review') {
+        resolveTransferPaperworkTemplateValues(
+          document,
+          reviewedValues,
+          configurations.get(document.id)
+        );
+      }
       const nextDraft = await onAction({ ...values }, { type, documentId: document.id });
       if (!nextDraft) {
         setError('No se pudo registrar el cambio. Los datos siguen abiertos para reintentar.');
@@ -283,7 +325,7 @@ export function TransferPaperworkDialog({
   };
 
   const download = async (document: TransferPaperworkDocument) => {
-    if (pending.current) return;
+    if (!policyReady || pending.current) return;
     setError('');
     setStatus('');
     if (identifyMissingFields(document)) return;
@@ -294,13 +336,18 @@ export function TransferPaperworkDialog({
     try {
       const { downloadTransferPaperworkDocument } =
         await import('@/features/census/services/transfer-paperwork/download');
+      const configuration = configurations.get(document.id);
       const result = Object.fromEntries(
         document.fields.map(field => [
           field.key,
-          getTransferPaperworkFieldValue(field, reviewedValues) ?? '',
+          getTransferPaperworkConfiguredFieldValue(field, reviewedValues, configuration),
         ])
       );
-      await downloadTransferPaperworkDocument(document, result);
+      if (configuration && Object.keys(configuration).length) {
+        await downloadTransferPaperworkDocument(document, result, configuration);
+      } else {
+        await downloadTransferPaperworkDocument(document, result);
+      }
       setStatus(
         hasChanges
           ? 'Descarga iniciada. Guarda el borrador para conservar los cambios.'
@@ -320,7 +367,7 @@ export function TransferPaperworkDialog({
 
   const renderField = (field: TransferPaperworkField, locked = false) => {
     const rawValue = reviewedValues[field.key] ?? '';
-    const effectiveValue = getTransferPaperworkFieldValue(field, reviewedValues) ?? '';
+    const effectiveValue = getTransferPaperworkConfiguredFieldValue(field, reviewedValues);
     const isReadOnly = !onSave || locked || isImported(field.key);
     return (
       <PaperworkInput
@@ -357,10 +404,12 @@ export function TransferPaperworkDialog({
         <p className="text-sm text-slate-700">{hospitalLabel || 'Centro de destino pendiente'}</p>
       </div>
 
-      <TransferPaperworkMilestones
-        statuses={[...documentStatuses.values()]}
-        egressConfirmed={egressConfirmed}
-      />
+      {policyReady && (
+        <TransferPaperworkMilestones
+          statuses={[...documentStatuses.values()]}
+          egressConfirmed={egressConfirmed}
+        />
+      )}
 
       <form
         ref={form}
@@ -370,7 +419,16 @@ export function TransferPaperworkDialog({
         onSubmit={event => void save(event)}
         className="space-y-5"
       >
-        {activeDocument ? (
+        {!policyReady ? (
+          <p
+            role={policyStatus === 'error' ? 'alert' : 'status'}
+            className="text-sm text-slate-700"
+          >
+            {policyStatus === 'error'
+              ? 'No se pudo verificar la configuración de los formularios. Vuelve a abrir el traslado para reintentar.'
+              : 'Cargando configuración de los formularios…'}
+          </p>
+        ) : activeDocument ? (
           <>
             {commonFields.size > 0 && (
               <fieldset
@@ -391,6 +449,7 @@ export function TransferPaperworkDialog({
               prefix={prefix}
               documents={documents}
               values={reviewedValues}
+              configurations={configurations}
               statuses={documentStatuses}
               activeDocumentId={activeDocument.id}
               disabled={busy !== null}
@@ -413,7 +472,9 @@ export function TransferPaperworkDialog({
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {activeDocument.fields
-                  .filter(field => !commonFields.has(field.key))
+                  .filter(
+                    field => !commonFields.has(field.key) && !activeConfiguration?.[field.key]
+                  )
                   .map(field =>
                     renderField(
                       field,
@@ -421,6 +482,10 @@ export function TransferPaperworkDialog({
                     )
                   )}
               </div>
+              <TransferPaperworkConfiguredValues
+                document={activeDocument}
+                configuration={activeConfiguration}
+              />
               {activeStatus && (
                 <TransferPaperworkDocumentActions
                   status={activeStatus}
@@ -470,7 +535,7 @@ export function TransferPaperworkDialog({
             id={inputId('assessmentNote')}
             value={values.assessmentNote ?? ''}
             imported={false}
-            readOnly={!onSave}
+            readOnly={!onSave || !policyReady}
             invalid={false}
             onChange={value => updateValue('assessmentNote', value)}
           />
@@ -519,7 +584,7 @@ export function TransferPaperworkDialog({
           {onSave && (
             <button
               type="submit"
-              disabled={busy !== null}
+              disabled={busy !== null || !policyReady}
               className="min-h-10 rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
             >
               {busy === 'save' ? 'Guardando…' : saveLabel}

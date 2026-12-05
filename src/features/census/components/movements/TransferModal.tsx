@@ -7,6 +7,7 @@ import { TransferReceivingSection } from '@/features/census/components/movements
 import { MovementDateTimeField } from '@/features/census/components/movements/shared/MovementDateTimeField';
 import { MovementFinalStateNotice } from '@/features/census/components/movements/shared/MovementFinalStateNotice';
 import { useTransferModalForm } from '@/features/census/components/movements/useTransferModalForm';
+import { useTransferPaperworkPolicy } from '@/features/census/hooks/useTransferPaperworkPolicy';
 import type { TransferModalProps } from '@/features/census/types/censusActionModalContracts';
 import { useOptionalDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useOptionalDailyRecordPatch } from '@/context/useDailyRecordScopedActions';
@@ -78,6 +79,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   const [openedPaperwork, setOpenedPaperwork] = useState<OpenPaperwork>();
   const activePaperwork =
     openedPaperwork?.visible && openedPaperwork.key === paperworkKey ? openedPaperwork : undefined;
+  const paperworkPolicy = useTransferPaperworkPolicy(Boolean(activePaperwork && pack));
   const storedDraft = pack ? getPreparedPaperworkForHospital(patient, pack.id) : undefined;
 
   const openPaperwork = async () => {
@@ -206,6 +208,9 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         patientName={patient.patientName}
         hospitalLabel={pack.label}
         documents={pack.documents}
+        packId={pack.id}
+        policy={paperworkPolicy.policy}
+        policyStatus={paperworkPolicy.status}
         sourceValues={sourceValues}
         assessments={getRecordedTransferAssessments({ originalData: patient })}
         initialValues={previous?.values ?? {}}
@@ -213,25 +218,29 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         egressConfirmed={false}
         saveLabel="Guardar preparación"
         saveSuccessMessage="Preparación guardada. Puedes retomarla en el próximo turno."
-        onSave={values =>
+        onSave={async values =>
+          paperworkPolicy.status === 'ready' &&
           persist(
             buildTransferPaperworkDraft(
               pack,
               values,
               sourceValues,
               previous,
-              new Date().toISOString()
+              new Date().toISOString(),
+              paperworkPolicy.policy
             )
           )
         }
         onAction={async (values, action) => {
+          if (paperworkPolicy.status !== 'ready') return undefined;
           const draft = applyTransferPaperworkAction(
             pack,
             action,
             values,
             sourceValues,
             previous,
-            new Date().toISOString()
+            new Date().toISOString(),
+            paperworkPolicy.policy
           );
           return draft && (await persist(draft)) ? draft : undefined;
         }}

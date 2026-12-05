@@ -22,6 +22,7 @@ import {
   type TransferPaperworkAction,
 } from '@/features/census/controllers/transferPaperworkController';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { useTransferPaperworkPolicy } from '@/features/census/hooks/useTransferPaperworkPolicy';
 import {
   resolveMovementDocumentType,
   resolveMovementHistoricalAdmissionDate,
@@ -96,6 +97,7 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
     const savedDraft = pack ? getSavedMovementPaperwork(item, pack.id) : undefined;
     const savedRevision = pack ? item.paperwork?.[pack.id]?.updatedAt : undefined;
     const showPaperwork = paperworkSession?.center === center;
+    const paperworkPolicy = useTransferPaperworkPolicy(Boolean(showPaperwork && pack));
     const paperworkSources = showPaperwork
       ? getTransferPaperworkSourceValues(item, recordDate)
       : {};
@@ -104,7 +106,13 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
       values: Record<string, string>,
       action?: TransferPaperworkAction
     ): Promise<TransferPaperworkDraft | undefined> => {
-      if (!onUpdate || !pack || !showPaperwork || savedRevision !== paperworkSession.revision) {
+      if (
+        !onUpdate ||
+        !pack ||
+        !showPaperwork ||
+        paperworkPolicy.status !== 'ready' ||
+        savedRevision !== paperworkSession.revision
+      ) {
         return undefined;
       }
       const updatedAt = new Date().toISOString();
@@ -115,9 +123,17 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
             values,
             paperworkSources,
             savedDraft,
-            updatedAt
+            updatedAt,
+            paperworkPolicy.policy
           )
-        : buildTransferPaperworkDraft(pack, values, paperworkSources, savedDraft, updatedAt);
+        : buildTransferPaperworkDraft(
+            pack,
+            values,
+            paperworkSources,
+            savedDraft,
+            updatedAt,
+            paperworkPolicy.policy
+          );
       if (!draft) return undefined;
       const saved = await onUpdate(
         item.id,
@@ -159,6 +175,9 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
             patientName={item.patientName}
             hospitalLabel={pack?.label || center || 'Destino sin informar'}
             documents={pack?.documents || []}
+            packId={pack?.id}
+            policy={paperworkPolicy.policy}
+            policyStatus={pack ? paperworkPolicy.status : 'ready'}
             sourceValues={paperworkSources}
             initialDraft={savedDraft}
             initialValues={savedDraft?.values || {}}

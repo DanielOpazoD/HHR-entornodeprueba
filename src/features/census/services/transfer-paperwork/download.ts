@@ -1,6 +1,7 @@
 import PizZip from 'pizzip';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { TransferPaperworkDocument } from './catalog';
+import type { TransferPaperworkDocumentConfiguration } from './configuration';
 import { TransferPaperworkDownloadError } from './downloadError';
 import { resolveTransferPaperworkTemplateValues } from './templateValues';
 
@@ -20,9 +21,10 @@ const templateFilename = ({ id, version, format }: TransferPaperworkDocument): s
 export const buildTransferPaperworkDocument = (
   document: TransferPaperworkDocument,
   bytes: Uint8Array,
-  values: Readonly<Record<string, string>>
+  values: Readonly<Record<string, string>>,
+  configuration?: TransferPaperworkDocumentConfiguration
 ): Uint8Array => {
-  const templateValues = resolveTransferPaperworkTemplateValues(document, values);
+  const templateValues = resolveTransferPaperworkTemplateValues(document, values, configuration);
   const archive = new PizZip(bytes);
   const part = mainPart[document.format];
   const template = archive.file(part)?.asText();
@@ -49,7 +51,8 @@ export const buildTransferPaperworkDocument = (
 
 export const downloadTransferPaperworkDocument = async (
   document: TransferPaperworkDocument,
-  values: Readonly<Record<string, string>>
+  values: Readonly<Record<string, string>>,
+  configuration?: TransferPaperworkDocumentConfiguration
 ): Promise<void> => {
   const filename = templateFilename(document);
   const response = await fetch(import.meta.env.BASE_URL + 'docs/transfer-paperwork/' + filename);
@@ -58,7 +61,7 @@ export const downloadTransferPaperworkDocument = async (
   }
 
   const template = new Uint8Array(await response.arrayBuffer());
-  const generated = buildTransferPaperworkDocument(document, template, values);
+  const generated = buildTransferPaperworkDocument(document, template, values, configuration);
   downloadBlob(
     new Blob([new Uint8Array(generated).buffer], { type: mediaType[document.format] }),
     document.id + '.' + document.format

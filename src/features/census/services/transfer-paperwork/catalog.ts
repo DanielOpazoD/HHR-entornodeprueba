@@ -6,6 +6,7 @@ export interface TransferPaperworkField {
   multiline?: boolean;
   maxLength?: number;
   sharedKey?: 'preparedBy';
+  configuration?: 'protected' | 'institutional';
 }
 
 export interface TransferPaperworkDocument {
@@ -43,7 +44,7 @@ export const isTransferPaperworkYesNo = (field: TransferPaperworkField): boolean
 
 const personFields: readonly TransferPaperworkField[] = [
   { key: 'patientName', label: 'Nombre del paciente', required: true, maxLength: 100 },
-  { key: 'rut', label: 'RUN', maxLength: 20 },
+  { key: 'rut', label: 'RUN', maxLength: 20, configuration: 'protected' },
 ];
 
 const yesNo = (key: string, label: string): TransferPaperworkField => ({
@@ -52,10 +53,14 @@ const yesNo = (key: string, label: string): TransferPaperworkField => ({
   options: transferPaperworkYesNo,
 });
 
-const contactFields = (key: string, label: string): TransferPaperworkField[] => [
+const contactFields = (
+  key: string,
+  label: string,
+  configuration?: 'institutional'
+): TransferPaperworkField[] => [
   { key: key + 'Name', label: label + ' · Nombre', maxLength: 44 },
-  { key: key + 'Phone', label: label + ' · Teléfono', maxLength: 24 },
-  { key: key + 'Email', label: label + ' · Correo', maxLength: 70 },
+  { key: key + 'Phone', label: label + ' · Teléfono', maxLength: 24, configuration },
+  { key: key + 'Email', label: label + ' · Correo', maxLength: 70, configuration },
 ];
 
 const salvador: TransferPaperworkPack = {
@@ -69,7 +74,12 @@ const salvador: TransferPaperworkPack = {
       version: '1',
       fields: [
         ...personFields,
-        { key: 'admissionDate', label: 'Fecha de ingreso a hospitalización', maxLength: 20 },
+        {
+          key: 'admissionDate',
+          label: 'Fecha de ingreso a hospitalización',
+          maxLength: 20,
+          configuration: 'protected',
+        },
         yesNo('iaasBasicBed', 'Estuvo en cama básica'),
         yesNo('iaasIntermediateIcu', 'Estuvo en intermedio o UCI'),
         yesNo('iaasMicrobiology', 'Se realizó estudio microbiológico'),
@@ -97,9 +107,9 @@ const salvador: TransferPaperworkPack = {
         yesNo('iaasAirbornePrecautions', 'Precauciones por vía aérea'),
         yesNo('iaasDropletPrecautions', 'Precauciones por gotitas'),
         yesNo('iaasProtectedEnvironment', 'Requiere ambiente protegido'),
-        ...contactFields('iaasUgc', 'UGC'),
-        ...contactFields('iaasInfectionControl', 'IAAS'),
-        ...contactFields('iaasMicrobiology', 'Microbiología'),
+        ...contactFields('iaasUgc', 'UGC', 'institutional'),
+        ...contactFields('iaasInfectionControl', 'IAAS', 'institutional'),
+        ...contactFields('iaasMicrobiology', 'Microbiología', 'institutional'),
         ...contactFields('iaasTreatingTeam', 'Equipo tratante'),
         {
           key: 'iaasPreparedBy',
@@ -128,7 +138,12 @@ const salvador: TransferPaperworkPack = {
           maxLength: 56,
           sharedKey: 'preparedBy',
         },
-        { key: 'covidPreparedRole', label: 'Cargo de la persona responsable', maxLength: 30 },
+        {
+          key: 'covidPreparedRole',
+          label: 'Cargo de la persona responsable',
+          maxLength: 30,
+          configuration: 'institutional',
+        },
       ],
     },
     {
@@ -138,15 +153,26 @@ const salvador: TransferPaperworkPack = {
       version: '1',
       fields: [
         ...personFields,
-        { key: 'diagnosis', label: 'Diagnóstico registrado', multiline: true },
+        {
+          key: 'diagnosis',
+          label: 'Diagnóstico registrado',
+          multiline: true,
+          configuration: 'protected',
+        },
         {
           key: 'ambulanceDiagnosisSummary',
           label: 'Diagnóstico para la solicitud (si requiere resumir)',
           multiline: true,
           maxLength: 240,
+          configuration: 'protected',
         },
         { key: 'ambulancePhysician', label: 'Médico tratante', maxLength: 70 },
-        { key: 'hospitalOrigin', label: 'Hospital solicitante', maxLength: 70 },
+        {
+          key: 'hospitalOrigin',
+          label: 'Hospital solicitante',
+          maxLength: 70,
+          configuration: 'protected',
+        },
         { key: 'ambulanceReceivingService', label: 'Unidad o servicio de destino', maxLength: 70 },
         yesNo('ambulanceLying', 'Viaja acostado'),
         yesNo('ambulanceSeated', 'Viaja sentado'),
@@ -163,7 +189,7 @@ const salvador: TransferPaperworkPack = {
         { key: 'ambulanceFlightDestination', label: 'Destino del vuelo', maxLength: 28 },
         { key: 'ambulanceDepartureTime', label: 'Hora de despegue', maxLength: 12 },
         { key: 'ambulanceArrivalTime', label: 'Hora de arribo', maxLength: 12 },
-        { key: 'escort', label: 'Acompañante en vuelo', maxLength: 70 },
+        { key: 'escort', label: 'Acompañante en vuelo', maxLength: 70, configuration: 'protected' },
         { key: 'ambulanceContactPhone', label: 'Celular de contacto', maxLength: 24 },
         { key: 'ambulanceNotes', label: 'Observaciones', multiline: true, maxLength: 240 },
         {
@@ -178,6 +204,8 @@ const salvador: TransferPaperworkPack = {
 };
 
 const salvadorNames = new Set(['hospital salvador', 'hospital del salvador', 'hds']);
+
+export const transferPaperworkPacks: readonly TransferPaperworkPack[] = [salvador];
 
 export const resolveTransferPaperworkPack = (center: string): TransferPaperworkPack | undefined => {
   const normalized = center.normalize('NFC').toLocaleLowerCase('es-CL').trim().replace(/\s+/g, ' ');

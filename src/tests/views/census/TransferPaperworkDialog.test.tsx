@@ -38,6 +38,7 @@ const documents: readonly TransferPaperworkDocument[] = [
       { key: 'patientName', label: 'Nombre del paciente', required: true },
       { key: 'isolation', label: 'Aislamiento', options: ['Sí', 'No'] },
       { key: 'iaasResponsible', label: 'Responsable de IAAS', sharedKey: 'preparedBy' },
+      { key: 'officePhone', label: 'Teléfono institucional', configuration: 'institutional' },
     ],
   },
 ];
@@ -90,9 +91,43 @@ describe('TransferPaperworkDialog', () => {
         patientName: 'Persona sintética',
         isolation: 'No',
         iaasResponsible: '',
+        officePhone: '',
       })
     );
     expect(await screen.findByText(/Descarga iniciada/)).toBeInTheDocument();
+  });
+
+  it('shows fixed values as reference and omits configured fields from editing and export', async () => {
+    const rules = {
+      isolation: { mode: 'hidden' },
+      officePhone: { mode: 'fixed', value: '111 222' },
+    } as const;
+    showDialog({
+      packId: 'hospital-demo',
+      policy: { 'hospital-demo': { 'demo-iaas': rules } },
+      initialValues: { isolation: 'Sí', officePhone: '000 000' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Formulario IAAS/ }));
+    expect(screen.queryByLabelText('Aislamiento')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Teléfono institucional')).not.toBeInTheDocument();
+    expect(screen.getByText('Valores fijos del formulario (1)')).toBeInTheDocument();
+    expect(screen.getByText('111 222')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar XLSX' }));
+    await waitFor(() =>
+      expect(downloadDocument).toHaveBeenCalledWith(
+        documents[1],
+        expect.objectContaining({ isolation: '', officePhone: '111 222' }),
+        rules
+      )
+    );
+  });
+
+  it('does not offer form entry or downloads before the settings are verified', () => {
+    showDialog({ policyStatus: 'loading' });
+    expect(screen.getByText(/Cargando configuración/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /Formulario IAAS/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Descargar DOCX' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeDisabled();
   });
 
   it('retains a partial draft on failure and lets nursing retry without filling missing fields', async () => {

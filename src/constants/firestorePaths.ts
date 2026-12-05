@@ -88,6 +88,7 @@ export const SETTINGS_DOCS = {
   CLINICAL_DOCUMENT_INDICATIONS: 'clinicalDocumentIndications',
   /** Global Rayen import apply policy */
   RAYEN_IMPORT_POLICY: 'rayenImportPolicy',
+  TRANSFER_PAPERWORK_POLICY: 'transferPaperworkPolicy',
 } as const;
 
 /**

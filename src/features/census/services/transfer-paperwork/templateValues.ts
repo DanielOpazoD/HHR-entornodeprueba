@@ -1,9 +1,12 @@
 import {
-  getTransferPaperworkFieldValue,
   isTransferPaperworkYesNo,
   transferPaperworkYesNo,
   type TransferPaperworkDocument,
 } from './catalog';
+import {
+  getTransferPaperworkConfiguredFieldValue,
+  type TransferPaperworkDocumentConfiguration,
+} from './configuration';
 import { TransferPaperworkDownloadError } from './downloadError';
 
 const escapeXml = (value: string): string =>
@@ -36,17 +39,22 @@ const formatTemplateValue = (
 
 export const resolveTransferPaperworkTemplateValues = (
   document: TransferPaperworkDocument,
-  values: Readonly<Record<string, string>>
+  values: Readonly<Record<string, string>>,
+  configuration?: TransferPaperworkDocumentConfiguration
 ): Map<string, string> => {
   const templateValues = new Map<string, string>();
   const diagnosisSummary = document.fields.find(field => field.key === 'ambulanceDiagnosisSummary');
-  const summary = normalizeFieldText(values.ambulanceDiagnosisSummary ?? '');
+  const summary = diagnosisSummary
+    ? normalizeFieldText(
+        getTransferPaperworkConfiguredFieldValue(diagnosisSummary, values, configuration)
+      )
+    : '';
   for (const field of document.fields) {
     if (field === diagnosisSummary) continue;
     const formDiagnosis = field.key === 'diagnosis' && diagnosisSummary;
     const normalized =
       (formDiagnosis && summary) ||
-      normalizeFieldText(getTransferPaperworkFieldValue(field, values));
+      normalizeFieldText(getTransferPaperworkConfiguredFieldValue(field, values, configuration));
     const value = field.multiline ? normalized : normalized.replaceAll(/\s+/g, ' ');
     if (field.required && !value) {
       throw new TransferPaperworkDownloadError('Completa el campo «' + field.label + '».');

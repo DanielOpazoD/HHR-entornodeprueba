@@ -74,3 +74,30 @@ describe('Descarga de solicitud de ambulancia', () => {
     expect(xml).not.toContain('Responsable compartida');
   });
 });
+
+it('usa el contacto fijo institucional al exportar y omite respuestas ocultas del borrador', () => {
+  const form = resolveTransferPaperworkPack('Hospital Salvador')?.documents.find(
+    document => document.id === 'salvador-iaas'
+  );
+  if (!form) throw new Error('Falta el formulario IAAS');
+  const generated = new PizZip(
+    buildTransferPaperworkDocument(
+      form,
+      readFileSync('public/docs/transfer-paperwork/salvador-iaas.v1.xlsx'),
+      {
+        patientName: 'Persona de prueba',
+        iaasUgcEmail: 'borrador@example.invalid',
+        iaasMicrobiologySample1: 'Antecedente oculto',
+        iaasPrecautions: 'No',
+      },
+      {
+        iaasUgcEmail: { mode: 'fixed', value: 'institucional@example.invalid' },
+        iaasMicrobiologySample1: { mode: 'hidden' },
+      }
+    )
+  );
+  const xml = generated.file('xl/worksheets/sheet1.xml')?.asText();
+  expect(xml).toContain('institucional@example.invalid');
+  expect(xml).not.toContain('borrador@example.invalid');
+  expect(xml).not.toContain('Antecedente oculto');
+});

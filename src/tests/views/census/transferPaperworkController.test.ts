@@ -11,6 +11,7 @@ import {
   invalidateTransferPaperworkReview,
 } from '@/features/census/controllers/transferPaperworkController';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { getTransferPaperworkDocumentConfiguration } from '@/features/census/services/transfer-paperwork/configuration';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
@@ -174,6 +175,41 @@ describe('Revisión y registro de envío de formularios', () => {
     ).toBe('pending-review');
     expect(
       getTransferPaperworkDocumentStatus({ ...covid, version: '2' }, values, sources, draft).state
+    ).toBe('pending-review');
+  });
+
+  it('reabre solo el documento cuyo valor fijo cambió sin sobrescribir el borrador', () => {
+    const data = { iaasUgcEmail: 'borrador@example.invalid' };
+    const configure = (mail: string) => ({
+      [pack.id]: { [iaas.id]: { iaasUgcEmail: { mode: 'fixed' as const, value: mail } } },
+    });
+    const oldPolicy = configure('oficina-anterior@example.invalid');
+    const newPolicy = configure('oficina-nueva@example.invalid');
+    let draft: TransferPaperworkDraft | undefined;
+    for (const document of pack.documents) {
+      draft = applyTransferPaperworkAction(
+        pack,
+        { type: 'review', documentId: document.id },
+        data,
+        sources,
+        draft,
+        recordedAt,
+        oldPolicy
+      );
+    }
+    const changed = buildTransferPaperworkDraft(pack, data, sources, draft, amendedAt, newPolicy);
+    expect(changed.documents?.[iaas.id]).toBeUndefined();
+    expect(changed.documents?.[covid.id]?.review).toBeDefined();
+    expect(changed.documents?.[ambulance.id]?.review).toBeDefined();
+    expect(changed.values.iaasUgcEmail).toBeUndefined();
+    expect(
+      getTransferPaperworkDocumentStatus(
+        iaas,
+        data,
+        sources,
+        draft,
+        getTransferPaperworkDocumentConfiguration(newPolicy, pack.id, iaas)
+      ).state
     ).toBe('pending-review');
   });
 

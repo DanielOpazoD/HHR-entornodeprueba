@@ -18,11 +18,15 @@ import {
 import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
 import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';
 import { fieldValueDigest } from '@/services/storage/sync/fieldWriteAttribution';
+import {
+  getTransferPaperworkDocumentConfiguration,
+  type TransferPaperworkConfiguration,
+  type TransferPaperworkDocumentConfiguration,
+} from '@/features/census/services/transfer-paperwork/configuration';
 import type { PatientData } from '@/types/domain/patient';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
-export const isTransferPaperworkEnabled = () =>
-  import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true';
+export { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
 
 export const getTransferPaperworkSubject = (
   patient: Pick<
@@ -186,11 +190,16 @@ interface TransferPaperworkDocumentStatus {
 const documentRevision = (
   document: TransferPaperworkDocument,
   values: Readonly<Record<string, string>>,
-  sources: Readonly<Record<string, string>>
+  sources: Readonly<Record<string, string>>,
+  configuration?: TransferPaperworkDocumentConfiguration
 ): string | undefined => {
   const destination = sources.receivingCenter ?? '';
   try {
-    const resolved = resolveTransferPaperworkTemplateValues(document, { ...values, ...sources });
+    const resolved = resolveTransferPaperworkTemplateValues(
+      document,
+      { ...values, ...sources },
+      configuration
+    );
     return fieldValueDigest([
       document.id,
       document.version,
@@ -208,13 +217,14 @@ export const getTransferPaperworkDocumentStatus = (
   document: TransferPaperworkDocument,
   values: Readonly<Record<string, string>>,
   sources: Readonly<Record<string, string>>,
-  draft?: TransferPaperworkDraft
+  draft?: TransferPaperworkDraft,
+  configuration?: TransferPaperworkDocumentConfiguration
 ): TransferPaperworkDocumentStatus => {
   const record = draft?.documents?.[document.id];
   const review = record?.review;
   const sent = record?.sent;
   const previousSend = sent ? { lastSentAt: sent.sentAt } : {};
-  if (!review || review.revision !== documentRevision(document, values, sources)) {
+  if (!review || review.revision !== documentRevision(document, values, sources, configuration)) {
     return { state: 'pending-review', ...previousSend };
   }
   if (sent?.revision === review.revision && sent.reviewedAt === review.reviewedAt) {
@@ -256,15 +266,25 @@ export const buildTransferPaperworkDraft = (
   values: Readonly<Record<string, string>>,
   sources: Readonly<Record<string, string>>,
   previous: TransferPaperworkDraft | undefined,
-  updatedAt: string
+  updatedAt: string,
+  policy?: TransferPaperworkConfiguration
 ): TransferPaperworkDraft => {
   const editable = new Map<string, number>([
     ['assessmentNote', 1500],
     ...transferPaperworkSharedFields.map(field => [field.key, field.maxLength] as [string, number]),
   ]);
+  const configurations = new Map(
+    pack.documents.map(document => [
+      document.id,
+      policy && getTransferPaperworkDocumentConfiguration(policy, pack.id, document),
+    ])
+  );
   for (const document of pack.documents) {
+    const configuration = configurations.get(document.id);
     for (const field of document.fields) {
-      if (!Object.hasOwn(sources, field.key)) editable.set(field.key, field.maxLength ?? 250);
+      if (!Object.hasOwn(sources, field.key) && !configuration?.[field.key]) {
+        editable.set(field.key, field.maxLength ?? 250);
+      }
     }
   }
   const nextValues = { ...previous?.values };
@@ -280,8 +300,13 @@ export const buildTransferPaperworkDraft = (
   for (const document of pack.documents) {
     if (
       documents[document.id]?.review &&
-      getTransferPaperworkDocumentStatus(document, nextValues, sources, previous).state ===
-        'pending-review'
+      getTransferPaperworkDocumentStatus(
+        document,
+        nextValues,
+        sources,
+        previous,
+        configurations.get(document.id)
+      ).state === 'pending-review'
     ) {
       clearDocumentReview(documents, document.id);
     }
@@ -303,11 +328,12 @@ export const applyTransferPaperworkAction = (
   values: Readonly<Record<string, string>>,
   sources: Readonly<Record<string, string>>,
   previous: TransferPaperworkDraft | undefined,
-  updatedAt: string
+  updatedAt: string,
+  policy?: TransferPaperworkConfiguration
 ): TransferPaperworkDraft | undefined => {
   const document = pack.documents.find(item => item.id === action.documentId);
   if (!document) return undefined;
-  const draft = buildTransferPaperworkDraft(pack, values, sources, previous, updatedAt);
+  const draft = buildTransferPaperworkDraft(pack, values, sources, previous, updatedAt, policy);
   const documents = { ...draft.documents };
   const current = documents[document.id];
 
@@ -319,8 +345,15 @@ export const applyTransferPaperworkAction = (
     return draft;
   }
 
-  const revision = documentRevision(document, draft.values, sources);
-  const submittedRevision = documentRevision(document, { ...previous?.values, ...values }, sources);
+  const configuration =
+    policy && getTransferPaperworkDocumentConfiguration(policy, pack.id, document);
+  const revision = documentRevision(document, draft.values, sources, configuration);
+  const submittedRevision = documentRevision(
+    document,
+    { ...previous?.values, ...values },
+    sources,
+    configuration
+  );
   if (!revision || revision !== submittedRevision) return undefined;
 
   if (action.type === 'review') {

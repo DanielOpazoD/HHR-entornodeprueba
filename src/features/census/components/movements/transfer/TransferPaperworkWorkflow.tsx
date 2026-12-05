@@ -5,10 +5,13 @@ import type {
   TransferPaperworkAction,
 } from '@/features/census/controllers/transferPaperworkController';
 import {
-  getTransferPaperworkFieldValue,
   isTransferPaperworkYesNo,
   type TransferPaperworkDocument,
 } from '@/features/census/services/transfer-paperwork/catalog';
+import {
+  getTransferPaperworkConfiguredFieldValue,
+  type TransferPaperworkDocumentConfiguration,
+} from '@/features/census/services/transfer-paperwork/configuration';
 import { formatClinicalClock, formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 
 export const paperworkSecondaryButtonClass =
@@ -18,11 +21,43 @@ type DocumentStatus = ReturnType<typeof getTransferPaperworkDocumentStatus>;
 
 export const missingPaperworkFields = (
   document: TransferPaperworkDocument,
-  values: Readonly<Record<string, string>>
+  values: Readonly<Record<string, string>>,
+  configuration?: TransferPaperworkDocumentConfiguration
 ) =>
   document.fields.filter(
-    field => field.required && !getTransferPaperworkFieldValue(field, values).trim()
+    field =>
+      field.required &&
+      !getTransferPaperworkConfiguredFieldValue(field, values, configuration).trim()
   );
+
+export function TransferPaperworkConfiguredValues({
+  document,
+  configuration,
+}: {
+  document: TransferPaperworkDocument;
+  configuration?: TransferPaperworkDocumentConfiguration;
+}) {
+  const fixed = document.fields.flatMap(field => {
+    const rule = configuration?.[field.key];
+    return rule?.mode === 'fixed' ? [{ ...field, value: rule.value }] : [];
+  });
+  if (!fixed.length) return null;
+  return (
+    <details className="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700">
+      <summary className="cursor-pointer font-medium">
+        Valores fijos del formulario ({fixed.length})
+      </summary>
+      <dl className="mt-2 space-y-1">
+        {fixed.map(({ key, label, value }) => (
+          <div key={key} className="grid gap-0.5 break-words sm:grid-cols-2">
+            <dt>{label}</dt>
+            <dd className="font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
 
 const stateLabels: Record<DocumentStatus['state'], string> = {
   'pending-review': 'Pendiente de revisión',
@@ -77,6 +112,7 @@ interface TransferPaperworkChecklistProps {
   documents: readonly TransferPaperworkDocument[];
   values: Readonly<Record<string, string>>;
   statuses: ReadonlyMap<string, DocumentStatus>;
+  configurations?: ReadonlyMap<string, TransferPaperworkDocumentConfiguration>;
   activeDocumentId: string;
   disabled: boolean;
   onSelect: (documentId: string) => void;
@@ -87,6 +123,7 @@ export function TransferPaperworkChecklist({
   documents,
   values,
   statuses,
+  configurations,
   activeDocumentId,
   disabled,
   onSelect,
@@ -95,10 +132,13 @@ export function TransferPaperworkChecklist({
     <fieldset className="space-y-2" disabled={disabled}>
       <legend className="mb-1 text-sm font-semibold text-slate-900">Selecciona un documento</legend>
       {documents.map(document => {
-        const missingCount = missingPaperworkFields(document, values).length;
+        const configuration = configurations?.get(document.id);
+        const missingCount = missingPaperworkFields(document, values, configuration).length;
         const unclearCount = document.fields.filter(
           field =>
-            isTransferPaperworkYesNo(field) && !getTransferPaperworkFieldValue(field, values).trim()
+            !configuration?.[field.key] &&
+            isTransferPaperworkYesNo(field) &&
+            !getTransferPaperworkConfiguredFieldValue(field, values, configuration).trim()
         ).length;
         const stateLabel = stateLabels[statuses.get(document.id)?.state ?? 'pending-review'];
         const optionId = `${prefix}-document-${document.id}`;
