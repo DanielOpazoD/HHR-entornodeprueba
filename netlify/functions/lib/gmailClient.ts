@@ -1,5 +1,10 @@
-import { auth, gmail } from 'googleapis/build/src/apis/gmail/index.js';
 import { buildCensusEmailBody, buildCensusEmailSubject } from '../../../src/constants/email';
+
+const GOOGLE_OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const GMAIL_SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+
+const createGmailHttpError = (message: string, status: number): Error =>
+  Object.assign(new Error(message), { status, response: { status } });
 
 interface SendCensusEmailParams {
   date: string;
@@ -29,7 +34,7 @@ export const DEFAULT_GMAIL_SENDER = Object.freeze({
   email: 'hospitalizados@hospitalhangaroa.cl',
 });
 
-const getOAuth2Client = (refreshTokenOverride?: string) => {
+const resolveGmailCredentials = (refreshTokenOverride?: string) => {
   const clientId = process.env.GMAIL_CLIENT_ID;
   const clientSecret = process.env.GMAIL_CLIENT_SECRET;
   const refreshToken = refreshTokenOverride || process.env.GMAIL_REFRESH_TOKEN;
@@ -40,9 +45,37 @@ const getOAuth2Client = (refreshTokenOverride?: string) => {
     );
   }
 
-  const oauth2Client = new auth.OAuth2(clientId, clientSecret);
-  oauth2Client.setCredentials({ refresh_token: refreshToken });
-  return oauth2Client;
+  return { clientId, clientSecret, refreshToken };
+};
+
+const fetchGmailAccessToken = async (
+  credentials: { clientId: string; clientSecret: string; refreshToken: string },
+  signal?: AbortSignal
+): Promise<string> => {
+  const tokenResponse = await fetch(GOOGLE_OAUTH_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: credentials.clientId,
+      client_secret: credentials.clientSecret,
+      refresh_token: credentials.refreshToken,
+      grant_type: 'refresh_token',
+    }),
+    ...(signal ? { signal } : {}),
+  });
+
+  if (!tokenResponse.ok) {
+    throw createGmailHttpError(
+      `Gmail OAuth2 token exchange failed (HTTP ${tokenResponse.status}).`,
+      tokenResponse.status
+    );
+  }
+
+  const payload = (await tokenResponse.json()) as { access_token?: unknown };
+  if (typeof payload.access_token !== 'string' || !payload.access_token) {
+    throw new Error('Gmail OAuth2 token response omitted access_token.');
+  }
+  return payload.access_token;
 };
 
 const base64UrlEncode = (value: Buffer) =>
@@ -124,19 +157,27 @@ const buildMimeMessage = (params: SendCensusEmailParams) => {
 };
 
 export const sendCensusEmail = async (params: SendCensusEmailParams) => {
-  const oauth2Client = getOAuth2Client(params.refreshToken);
-  const gmailClient = gmail({ version: 'v1', auth: oauth2Client });
-
+  const credentials = resolveGmailCredentials(params.refreshToken);
   const mimeMessage = buildMimeMessage(params);
   const raw = base64UrlEncode(Buffer.from(mimeMessage));
+  const signal = params.deliveryOptions
+    ? AbortSignal.timeout(params.deliveryOptions.timeoutMs)
+    : undefined;
 
-  const response = await gmailClient.users.messages.send(
-    {
-      userId: 'me',
-      requestBody: { raw },
+  const accessToken = await fetchGmailAccessToken(credentials, signal);
+  const response = await fetch(GMAIL_SEND_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
     },
-    params.deliveryOptions ? { timeout: params.deliveryOptions.timeoutMs, retry: false } : undefined
-  );
+    body: JSON.stringify({ raw }),
+    ...(signal ? { signal } : {}),
+  });
 
-  return response.data;
+  if (!response.ok) {
+    throw createGmailHttpError(`Gmail API send failed (HTTP ${response.status}).`, response.status);
+  }
+
+  return (await response.json()) as { id?: string; threadId?: string };
 };

@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 
 describe('server-side Gmail bundle', () => {
-  it('includes Gmail without bundling clients for unrelated Google APIs', async () => {
+  it('bundles the native REST Gmail client without pulling googleapis into the artifact', async () => {
     const result = await build({
       entryPoints: [path.resolve('netlify/functions/lib/gmailClient.ts')],
       tsconfig: path.resolve('tsconfig.json'),
@@ -20,6 +20,6 @@ describe('server-side Gmail bundle', () => {
       return api ? [api] : [];
     });
 
-    expect([...new Set(bundledApis)]).toEqual(['gmail']);
+    expect([...new Set(bundledApis)]).toEqual([]);
   });
 });

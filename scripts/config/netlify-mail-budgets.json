@@ -2,20 +2,20 @@
   "version": 1,
   "functions": {
     "send-census-email": {
-      "maxBytes": 4000000,
-      "maxGzipBytes": 800000
+      "maxBytes": 900000,
+      "maxGzipBytes": 220000
     },
     "send-fuga-notification": {
-      "maxBytes": 4000000,
-      "maxGzipBytes": 750000
+      "maxBytes": 450000,
+      "maxGzipBytes": 120000
     },
     "operational-telemetry": {
-      "maxBytes": 1500000,
-      "maxGzipBytes": 300000
+      "maxBytes": 300000,
+      "maxGzipBytes": 80000
     },
     "operational-telemetry-retry": {
-      "maxBytes": 1500000,
-      "maxGzipBytes": 300000
+      "maxBytes": 300000,
+      "maxGzipBytes": 80000
     }
   }
 }

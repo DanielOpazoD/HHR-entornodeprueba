@@ -150,7 +150,7 @@ la espera, mientras que Chile, Brasil y Francia respondieron. Por eso `mmrad-dic
 (`[functions."mmrad-dicom"] region = "gru"` en `netlify.toml`): en una vista previa, Ohio agotó los
 8 s tres veces y São Paulo respondió 200 en 0,2 a 0,8 s. Desde el 2026-11-03 la búsqueda (`mmrad-search`) también corre en São Paulo. Sondas temporales en una
 vista previa midieron 3 rondas por región. Desde Ohio, el inicio de sesión RIS tomó 2,0–2,3 s y cada
-búsqueda unos 400 ms; desde São Paulo, 1,3–1,9 s y unos 300 ms. La consulta de rol a `checkUserRole`
+búsqueda unos 400 ms; desde São Paulo, 1,3–1,9 s y unos 300 ms. La consulta de rol a `checkUserRoleSantiago`
 (us-central1) sube de unos 65 ms a unos 220 ms, pero la búsqueda de los 10 dígitos alternativos ahorra
 alrededor de 1 s y Firestore está en `southamerica-west1`.
 
@@ -195,7 +195,7 @@ Las instancias requieren una capacidad HMAC de 30 minutos, ligada al usuario,
 estudio, serie y SOP; no admite URLs arbitrarias. Se transporta por POST, sin
 identificadores clínicos en la URL de la Function. Abrir el estudio (metadatos) exige
 Bearer y rol. Cada imagen exige el token de Firebase del mismo usuario, verificado en la función,
-pero no repite la consulta de rol: esa consulta es una llamada a `checkUserRole` en us-central1 de
+pero no repite la consulta de rol: esa consulta es una llamada a `checkUserRoleSantiago` en southamerica-west1 de
 330–500 ms. Una serie de 227 cortes la repetía 227 veces, cerca de la mitad del tiempo de cada
 imagen (medido el 2026-11-03). Un rol revocado deja de abrir estudios de inmediato. Los tickets ya
 emitidos vencen solos en unos 9 minutos en Universitas, y como máximo en 30. Se usa el secreto MMRAD existente con separación de dominio
@@ -222,7 +222,7 @@ respuestas de hasta 32 MiB y Santiago llega a `visorammym.mmrad.cl`.
   (`https://*.cloudfunctions.net`). Cuenta de servicio Appspot explícita, 1 GiB, 1 CPU, 4 solicitudes
   a la vez, 0 a 10 instancias y 180 s.
 - **Qué recibe:** `POST {ticket}` con el Bearer Firebase de la sesión. Verifica el token con el Admin
-  SDK y exige los mismos roles que `mmrad-search`, resueltos con la misma lógica que `checkUserRole`.
+  SDK y exige los mismos roles que `mmrad-search`, resueltos con la misma lógica que `checkUserRoleSantiago`.
   Solo admite orígenes de HHR (`hhr-hospitalizados.app`, `testinghhr.netlify.app`,
   `hhr-entorno-prueba.netlify.app` y sus deploy previews). Cuota por usuario: 60 originales por
   minuto en cada instancia.

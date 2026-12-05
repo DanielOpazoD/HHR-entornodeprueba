@@ -6,15 +6,20 @@ import {
 } from '../../../netlify/functions/lib/telemetry-alerts/mail';
 import { sendCensusEmail } from '../../../netlify/functions/lib/gmailClient';
 import type { SanitizedOperationalTelemetryEvent } from '../../shared/observability/operationalTelemetryIngestPolicy';
-const mocks = vi.hoisted(() => ({ send: vi.fn() }));
-vi.mock('googleapis/build/src/apis/gmail/index.js', () => ({
-  auth: {
-    OAuth2: class {
-      setCredentials = vi.fn();
-    },
-  },
-  gmail: () => ({ users: { messages: { send: mocks.send } } }),
-}));
+
+const createGmailFetchMock = () =>
+  vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
+    if (String(input) === 'https://oauth2.googleapis.com/token') {
+      return new Response(JSON.stringify({ access_token: 'synthetic-access-token' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ id: 'provider-id' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
 const env = {
   GMAIL_CLIENT_ID: 'test-client',
   GMAIL_CLIENT_SECRET: 'test-secret',
@@ -30,12 +35,15 @@ const event: SanitizedOperationalTelemetryEvent = {
   issues: [],
   droppedContextKeys: [],
 };
+let fetchMock: ReturnType<typeof createGmailFetchMock>;
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.send.mockResolvedValue({ data: { id: 'provider-id' } });
+  fetchMock = createGmailFetchMock();
+  vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -120,16 +128,19 @@ describe('operational alert delivery policy', () => {
       }),
     })(event, 'abc-123');
     expect(result.kind).toBe('sent');
-    const [request, options] = mocks.send.mock.calls[0];
-    expect(options).toEqual({ timeout: 8000, retry: false });
-    const mime = Buffer.from(request.requestBody.raw, 'base64url').toString();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [sendUrl, sendInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(sendUrl).toBe('https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
+    expect(sendInit.signal).toBeInstanceOf(AbortSignal);
+    const requestBody = JSON.parse(String(sendInit.body)) as { raw: string };
+    const mime = Buffer.from(requestBody.raw, 'base64url').toString();
     expect(mime).toContain('Message-ID: <hhr-alert-abc-123@hospitalhangaroa.cl>');
     expect(mime).toContain(
       `From: =?UTF-8?B?${Buffer.from('Daniel Opazo · HHR').toString('base64')}?= <daniel@example.com>`
     );
     expect(mime).not.toContain('dedicated-secret');
   });
-  it('rejects header injection and leaves ordinary census calls without new request options', async () => {
+  it('rejects header injection and leaves ordinary census calls without a timeout signal', async () => {
     for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
     await expect(
       sendCensusEmail({
@@ -139,6 +150,7 @@ describe('operational alert delivery policy', () => {
       })
     ).rejects.toThrow('Remitente');
     await sendCensusEmail({ date: '2026-09-11', recipients: ['a@example.com'] });
-    expect(mocks.send.mock.calls[0][1]).toBeUndefined();
+    const sendInit = fetchMock.mock.calls[1]?.[1] as RequestInit | undefined;
+    expect(sendInit?.signal).toBeUndefined();
   });
 });

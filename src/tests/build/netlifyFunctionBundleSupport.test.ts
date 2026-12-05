@@ -28,7 +28,7 @@ const bundle = (name: string) => ({
   bytes: 1000,
   gzipBytes: 500,
   sha256: 'fixture',
-  googleApis: ['gmail'],
+  googleApis: [] as string[],
   externalImports: [],
 });
 
@@ -115,19 +115,20 @@ describe('Netlify function bundle support', () => {
     ]);
   });
 
-  it.each([{ googleApis: [] }, { googleApis: ['drive'] }, { googleApis: ['gmail', 'drive'] }])(
-    'rejects Google API directories $googleApis',
-    ({ googleApis }) => {
-      expect(
-        checkMailBundleBudgets(
-          [{ ...bundle('send-census-email'), googleApis }, bundle('send-fuga-notification')],
-          policy
-        )
-      ).toEqual([
-        `send-census-email: expected only the Gmail Google API; found ${googleApis.join(', ') || 'none'}`,
-      ]);
-    }
-  );
+  it.each([
+    { googleApis: ['gmail'] },
+    { googleApis: ['drive'] },
+    { googleApis: ['gmail', 'drive'] },
+  ])('rejects bundled googleapis SDK directories $googleApis', ({ googleApis }) => {
+    expect(
+      checkMailBundleBudgets(
+        [{ ...bundle('send-census-email'), googleApis }, bundle('send-fuga-notification')],
+        policy
+      )
+    ).toEqual([
+      `send-census-email: googleapis SDK must not be bundled; found ${googleApis.join(', ')}`,
+    ]);
+  });
 
   it.each([
     null,

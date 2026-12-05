@@ -18,7 +18,7 @@ La fuente de verdad del rol sigue siendo:
 
 La ruta canónica para resolver ese rol es:
 
-- callable Firebase `checkUserRole`
+- callable Firebase `checkUserRoleSantiago`
 
 No es canónico para Netlify Functions:
 
@@ -37,7 +37,7 @@ El incidente que motivó esta arquitectura fue concreto:
 
 La causa no era el dato en `config/roles`, sino una divergencia:
 
-- login general resolvía rol por `checkUserRole`;
+- login general resolvía rol por `checkUserRoleSantiago`;
 - Netlify Functions intentaban resolver rol por una lectura interna separada;
 - al fallar esa lectura, degradaban a `unauthorized`.
 
@@ -48,7 +48,7 @@ La causa no era el dato en `config/roles`, sino una divergencia:
 ```text
 Google / Firebase Auth
   -> frontend obtiene sesión
-  -> frontend llama callable checkUserRole
+  -> frontend llama callable checkUserRoleSantiago
   -> Firebase Functions consulta config/roles
   -> shell entra o hace signOut
 ```
@@ -59,7 +59,7 @@ Google / Firebase Auth
 Browser obtiene Firebase ID token
   -> Bearer token a Netlify Function
   -> Netlify verifica firma / issuer / audience del token
-  -> Netlify resuelve el rol por `checkUserRole` con single-flight + caché positivo acotado (20 s, por hash de token, acotado por `exp` y 12 h en sesiones por contraseña)
+  -> Netlify resuelve el rol por `checkUserRoleSantiago` con single-flight + caché positivo acotado (20 s, por hash de token, acotado por `exp` y 12 h en sesiones por contraseña)
   -> callable consulta `config/roles` y estado de cuenta vigente (`hhr_account_access`)
   -> Netlify valida `allowedRoles` del endpoint
   -> endpoint permite o rechaza
@@ -72,7 +72,7 @@ Browser obtiene Firebase ID token
 
 Estos puntos no deben romperse:
 
-1. `checkUserRole` es la ruta canónica para rol efectivo de usuario.
+1. `checkUserRoleSantiago` es la ruta canónica para rol efectivo de usuario.
 2. `config/roles` sigue siendo la fuente de verdad.
 3. Netlify Functions sensibles no deben usar una ruta de resolución con semántica distinta al shell.
 4. Claims pueden sincronizarse por performance o ergonomía, pero no deben volver a ser la fuente primaria de autorización de `LAB/MMRAD`.
@@ -84,10 +84,10 @@ Piezas clave:
 
 - [netlify/functions/lib/firebase-auth.ts](../../netlify/functions/lib/firebase-auth.ts)
   - verifica el bearer token Firebase
-  - construye la URL HTTPS callable de `checkUserRole`
+  - construye la URL HTTPS callable de `checkUserRoleSantiago`
   - usa esa respuesta como rol canónico
 - [functions/lib/auth/authFunctionsFactory.js](../../functions/lib/auth/authFunctionsFactory.js)
-  - expone `checkUserRole`
+  - expone `checkUserRoleSantiago`
 - [functions/lib/auth/authHelpersFactory.js](../../functions/lib/auth/authHelpersFactory.js)
   - consulta `config/roles`
 - [netlify/functions/syslab-proxy.ts](../../netlify/functions/syslab-proxy.ts)
@@ -120,7 +120,7 @@ Evitar estos cambios salvo rediseño explícito:
 
 1. abrir [docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md](../RUNBOOK_AUTH_ACCESS_INCIDENTS.md)
 2. confirmar que el correo exista en `config/roles`
-3. confirmar que el shell resuelva rol por `checkUserRole`
+3. confirmar que el shell resuelva rol por `checkUserRoleSantiago`
 4. confirmar que `netlify/functions/lib/firebase-auth.ts` siga llamando al callable canónico
 5. confirmar que el proyecto/region de Firebase usado por Netlify correspondan al entorno correcto
 

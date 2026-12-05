@@ -191,7 +191,7 @@ Si no cumple eso:
 Google popup
   -> Firebase Auth user
   -> frontend pide rol efectivo
-  -> callable checkUserRole
+  -> callable checkUserRoleSantiago
   -> backend consulta config/roles
   -> rol válido / no autorizado
   -> entrar al shell / signOut + volver a login
@@ -218,7 +218,7 @@ El cliente espera el usuario Firebase y exige coincidencia de UID y correo con e
 respuesta antes de usar el rol. La respuesta queda ligada al intento vigente, tanto
 si primero llega el observador como si primero termina el SDK. Ese ingreso comparte
 la confirmación con el monitor mediante la ventana existente de diez segundos y
-no llama `checkUserRole`. Cancelar, cerrar o reemplazar la sesión invalida el intento.
+no llama `checkUserRoleSantiago`. Cancelar, cerrar o reemplazar la sesión invalida el intento.
 El rol confirmado queda recordado para la misma cuenta según el contrato de F5.
 
 Una respuesta antigua sin rol o sin identidad suficiente usa la consulta habitual.
@@ -236,7 +236,7 @@ fallback no crean esta confirmación. Sin registro válido, el arranque espera l
 consulta habitual. La admisión sigue esperando la reconciliación del propietario
 del almacenamiento antes de mostrar datos.
 
-El observador confirma `checkUserRole` en segundo plano. Un rol idéntico no cambia
+El observador confirma `checkUserRoleSantiago` en segundo plano. Un rol idéntico no cambia
 la pantalla; uno distinto aplica los permisos mediante la admisión existente. Una
 respuesta sin rol o denegación autoritativa retira la confirmación y activa el cierre automático existente
 si el shell ya estaba admitido (o cierra Firebase durante el arranque), conservando la cola durable. Un fallo temporal conserva
@@ -313,7 +313,7 @@ forzar logout de una sesión clínica real.
 
 Regla vigente:
 
-- el shell resuelve rol por el callable `checkUserRole`;
+- el shell resuelve rol por el callable `checkUserRoleSantiago`;
 - las Netlify Functions sensibles también deben resolver el rol efectivo por ese mismo callable;
 - el backend resuelve cuentas individuales por UID/estado/versión y Google según la política de transición;
 - claims sincronizados son auxiliares, no la fuente primaria para `LAB/MMRAD`.
@@ -376,14 +376,14 @@ Efecto esperado:
 1. confirmar que el correo esté presente y bien escrito en `config/roles`
 2. confirmar que el rol asignado sea válido
 3. si el documento viene de una migración antigua, recargar Gestión de Roles para forzar recanonización del alias legacy y reintento de sync del claim
-4. confirmar que frontend publicado incluya la resolución actual por `checkUserRole`
+4. confirmar que frontend publicado incluya la resolución actual por `checkUserRoleSantiago`
 5. confirmar que functions publicadas consulten `config/roles`
 6. confirmar que `firestore.rules` publicadas no hayan cambiado el perímetro
 
 ## 10. Qué revisar si un usuario “removido” sigue entrando
 
 1. verificar que el correo realmente ya no esté en `config/roles`
-2. verificar que el callable `checkUserRole` ya esté desplegado
+2. verificar que el callable `checkUserRoleSantiago` ya esté desplegado
 3. verificar que el frontend publicado ya no dependa de fuentes legacy
 4. hacer recarga dura y repetir login
 
@@ -406,7 +406,7 @@ La vía válida es:
 
 1. restaurar el correo en `config/roles` con rol `admin`
 2. volver a iniciar sesión o ejecutar `syncCurrentUserRoleClaim`
-3. verificar que `checkUserRole` y el claim sincronizado converjan al mismo rol
+3. verificar que `checkUserRoleSantiago` y el claim sincronizado converjan al mismo rol
 
 Reglas operativas:
 

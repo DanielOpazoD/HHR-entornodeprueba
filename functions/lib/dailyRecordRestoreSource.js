@@ -70,15 +70,23 @@ const createDailyRecordPitrReader =
   };
 
 const readDatabaseMetadata = async firestore => {
-  const { google } = require('googleapis');
-  const auth = new google.auth.GoogleAuth({
-    scopes: ['https://www.googleapis.com/auth/datastore'],
+  const { applicationDefault } = require('firebase-admin/app');
+  const tokenResponse = await applicationDefault().getAccessToken();
+  const accessToken = tokenResponse?.access_token;
+  if (typeof accessToken !== 'string' || !accessToken) {
+    throw new Error('Failed to obtain Application Default Credentials access token.');
+  }
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firestore.projectId
+  )}/databases/${encodeURIComponent(firestore.databaseId)}`;
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(15_000),
   });
-  const client = google.firestore({ version: 'v1', auth });
-  const response = await client.projects.databases.get({
-    name: `projects/${firestore.projectId}/databases/${firestore.databaseId}`,
-  });
-  return response.data;
+  if (!response.ok) {
+    throw new Error(`Firestore database metadata lookup failed (HTTP ${response.status}).`);
+  }
+  return response.json();
 };
 
 const readRestoreBackup = async (firestore, ref, backupId, now) =>
