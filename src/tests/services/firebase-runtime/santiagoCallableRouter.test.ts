@@ -3,10 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SANTIAGO_FUNCTIONS_REGION,
   invokeSantiagoCallable,
-  invokeSantiagoPreferredCallable,
-  isRecoverableSantiagoEndpointError,
-  resetSantiagoCallableCooldownsForTest,
-  shouldPreferSantiagoFunctions,
 } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { callCudyrFunction } from '@/services/cudyr/cudyrFunctionsCall';
 import {
@@ -45,6 +41,7 @@ import {
   submitScannedDocument,
 } from '@/features/document-scanner/services/documentScannerQueueService';
 import { listPatientOptionsWithPrescriptionPin } from '@/features/document-scanner/services/qrDocumentAccessService';
+import { callAccount } from '@/services/auth/nursingAccountService';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const mocks = vi.hoisted(() => ({
@@ -69,8 +66,6 @@ describe('santiagoCallableRouter', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.unstubAllEnvs();
-    vi.useRealTimers();
-    resetSantiagoCallableCooldownsForTest();
     mocks.getRegionalFunctions.mockImplementation(async (region: string) => ({ region }));
     mocks.getFunctions.mockResolvedValue({ region: 'us-central1' });
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
@@ -78,166 +73,36 @@ describe('santiagoCallableRouter', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    vi.useRealTimers();
-    resetSantiagoCallableCooldownsForTest();
   });
 
-  it('prefers Santiago by default for hhr-pruebas and honors explicit overrides', () => {
-    expect(shouldPreferSantiagoFunctions()).toBe(false);
-
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
-    expect(shouldPreferSantiagoFunctions()).toBe(true);
-
-    vi.stubEnv('VITE_CLINICAL_FUNCTIONS_REGION', 'legacy');
-    expect(shouldPreferSantiagoFunctions()).toBe(false);
-
-    vi.stubEnv('VITE_CLINICAL_FUNCTIONS_REGION', 'southamerica-east1');
-    expect(shouldPreferSantiagoFunctions()).toBe(false);
-
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'demo-hhr');
-    vi.stubEnv('VITE_CLINICAL_FUNCTIONS_REGION', 'southamerica-west1');
-    expect(shouldPreferSantiagoFunctions()).toBe(true);
-  });
-
-  it('routes to Santiago using runtime FirebaseApp projectId when build-time VITE_FIREBASE_PROJECT_ID is unset', async () => {
-    expect(shouldPreferSantiagoFunctions('hhr-pruebas')).toBe(true);
-    expect(shouldPreferSantiagoFunctions('other-project')).toBe(false);
-
+  it('invokeSantiagoCallable routes directly to southamerica-west1 with optional timeout', async () => {
     mocks.invoke.mockResolvedValueOnce({ data: { ok: true } });
-    await invokeSantiagoPreferredCallable(
+    const result = await invokeSantiagoCallable(
       { ok: true },
-      {
-        santiagoName: 'clinicalChecklistsSantiago',
-        fallbackName: 'clinicalChecklists',
-        fallbackRegion: 'southamerica-east1',
-        runtime: {
-          getFunctions: mocks.getFunctions,
-          getRegionalFunctions: mocks.getRegionalFunctions,
-          getProjectId: () => 'hhr-pruebas',
-        },
-      }
+      { name: 'clinicalChecklistsSantiago', timeoutMs: 15_000 }
     );
-
+    expect(result).toEqual({ ok: true });
     expect(mocks.getRegionalFunctions).toHaveBeenCalledWith(SANTIAGO_FUNCTIONS_REGION);
     expect(mocks.httpsCallable).toHaveBeenCalledWith(
       { region: SANTIAGO_FUNCTIONS_REGION },
-      'clinicalChecklistsSantiago'
+      'clinicalChecklistsSantiago',
+      { timeout: 15_000 }
     );
+    expect(mocks.getFunctions).not.toHaveBeenCalled();
   });
 
-  it('classifies only transport/availability failures as recoverable for Santiago fallback', () => {
-    expect(isRecoverableSantiagoEndpointError({ code: 'functions/unavailable' })).toBe(true);
-    expect(isRecoverableSantiagoEndpointError({ code: 'unavailable' })).toBe(true);
-    expect(isRecoverableSantiagoEndpointError({ code: 'functions/internal' })).toBe(true);
-    expect(isRecoverableSantiagoEndpointError(new TypeError('Failed to fetch'))).toBe(true);
-
-    // Structured handler details prove the Santiago callable itself executed.
-    expect(
-      isRecoverableSantiagoEndpointError({
-        code: 'functions/internal',
-        details: { serverTimingsMs: { handlerMs: 12 } },
-      })
-    ).toBe(false);
-
-    for (const code of [
-      'functions/permission-denied',
-      'functions/unauthenticated',
-      'functions/invalid-argument',
-      'functions/failed-precondition',
-      'functions/aborted',
-      'functions/already-exists',
-      'functions/not-found',
-      'functions/deadline-exceeded',
-      'functions/resource-exhausted',
-      'functions/cancelled',
-    ]) {
-      expect(isRecoverableSantiagoEndpointError({ code }), code).toBe(false);
-    }
-    expect(isRecoverableSantiagoEndpointError(new Error('La sesión cambió.'))).toBe(false);
-  });
-
-  it('falls back to Gen 1 on recoverable Santiago fault and cools down only that endpoint', async () => {
-    vi.useFakeTimers();
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
-    mocks.invoke
-      .mockRejectedValueOnce({ code: 'functions/unavailable', message: 'Regional outage' })
-      .mockResolvedValueOnce({ data: { from: 'legacy' } })
-      .mockResolvedValueOnce({ data: { from: 'legacy-cooldown' } })
-      .mockResolvedValueOnce({ data: { from: 'other-santiago' } });
-
-    const first = await invokeSantiagoPreferredCallable(
-      { ok: true },
-      {
-        santiagoName: 'archiveCudyrHistorySantiago',
-        fallbackName: 'archiveCudyrHistory',
-        fallbackRegion: 'southamerica-east1',
-        timeoutMs: 20_000,
-      }
-    );
-    expect(first).toEqual({ from: 'legacy' });
-    expect(mocks.getRegionalFunctions).toHaveBeenNthCalledWith(1, SANTIAGO_FUNCTIONS_REGION);
-    expect(mocks.getRegionalFunctions).toHaveBeenNthCalledWith(2, 'southamerica-east1');
-    expect(mocks.httpsCallable).toHaveBeenNthCalledWith(
-      1,
-      { region: SANTIAGO_FUNCTIONS_REGION },
-      'archiveCudyrHistorySantiago',
-      { timeout: 20_000 }
-    );
-    expect(mocks.httpsCallable).toHaveBeenNthCalledWith(
-      2,
-      { region: 'southamerica-east1' },
-      'archiveCudyrHistory',
-      { timeout: 20_000 }
-    );
-
-    // Within cooldown window, the same endpoint skips Santiago directly.
-    const second = await invokeSantiagoPreferredCallable(
-      { ok: true },
-      {
-        santiagoName: 'archiveCudyrHistorySantiago',
-        fallbackName: 'archiveCudyrHistory',
-        fallbackRegion: 'southamerica-east1',
-      }
-    );
-    expect(second).toEqual({ from: 'legacy-cooldown' });
-    expect(mocks.httpsCallable).toHaveBeenNthCalledWith(
-      3,
-      { region: 'southamerica-east1' },
-      'archiveCudyrHistory'
-    );
-
-    // A different endpoint still uses Santiago unaffected by the first cooldown.
-    const other = await invokeSantiagoPreferredCallable(
-      { ok: true },
-      {
-        santiagoName: 'readCudyrHistorySantiago',
-        fallbackName: 'readCudyrHistory',
-        fallbackRegion: 'southamerica-east1',
-      }
-    );
-    expect(other).toEqual({ from: 'other-santiago' });
-    expect(mocks.httpsCallable).toHaveBeenNthCalledWith(
-      4,
-      { region: SANTIAGO_FUNCTIONS_REGION },
-      'readCudyrHistorySantiago'
-    );
-  });
-
-  it('aborts without falling back when authoring session changes during Santiago call', async () => {
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+  it('aborts when authoring session guard fails before or after the Santiago call', async () => {
     let sessionAlive = true;
     mocks.invoke.mockImplementationOnce(async () => {
       sessionAlive = false;
-      throw { code: 'functions/unavailable' };
+      return { data: { ok: true } };
     });
 
     await expect(
-      invokeSantiagoPreferredCallable(
+      invokeSantiagoCallable(
         { ok: true },
         {
-          santiagoName: 'archiveCudyrHistorySantiago',
-          fallbackName: 'archiveCudyrHistory',
-          fallbackRegion: 'southamerica-east1',
+          name: 'archiveCudyrHistorySantiago',
           checkSession: () => {
             if (!sessionAlive) throw new Error('La sesión cambió.');
           },
@@ -249,8 +114,18 @@ describe('santiagoCallableRouter', () => {
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
   });
 
-  it('routes all 11 Phase-B clinical callables to southamerica-west1 in hhr-pruebas', async () => {
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+  it('falls back to runtime.getFunctions only when a test runtime omits getRegionalFunctions', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { ok: true } });
+    const result = await invokeSantiagoCallable(undefined, {
+      name: 'listNursingAccountsSantiago',
+      runtime: { getFunctions: mocks.getFunctions },
+    });
+    expect(result).toEqual({ ok: true });
+    expect(mocks.getFunctions).toHaveBeenCalledOnce();
+    expect(mocks.invoke).toHaveBeenCalledWith();
+  });
+
+  it('routes all Wave 1 clinical callables directly to southamerica-west1', async () => {
     const guard = { check: vi.fn() } as unknown as Parameters<typeof callCudyrFunction>[2];
     mocks.invoke.mockResolvedValue({
       data: {
@@ -366,8 +241,7 @@ describe('santiagoCallableRouter', () => {
     expect(mocks.getFunctions).not.toHaveBeenCalled();
   });
 
-  it('routes all Wave 2/3 frontend callable services to Santiago in hhr-pruebas and falls back on unavailable', async () => {
-    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
+  it('routes all Wave 2/3/4 frontend callable services directly to Santiago without Gen 1 fallback', async () => {
     const restoreSummary = {
       lastUpdated: '2026-12-02T10:00:00.000Z',
       revision: 3,
@@ -412,7 +286,8 @@ describe('santiagoCallableRouter', () => {
       .mockResolvedValueOnce({ data: { id: 'scan-1', createdAt: '2026-12-02T10:00:00.000Z' } })
       .mockResolvedValueOnce({ data: { documents: [] } })
       .mockResolvedValueOnce({ data: { ok: true, purged: true } })
-      .mockResolvedValueOnce({ data: { date: '2026-12-02', patientOptions: [] } });
+      .mockResolvedValueOnce({ data: { date: '2026-12-02', patientOptions: [] } })
+      .mockResolvedValue({ data: { ok: true } });
 
     await clinicalChecklist({ action: 'templates' });
     await previewDailyRecordRestore({ date: '2026-12-02', backupId: 'b0' });
@@ -449,6 +324,8 @@ describe('santiagoCallableRouter', () => {
     await listScannedDocuments();
     await confirmScannedDocumentUploaded('scan-1');
     await listPatientOptionsWithPrescriptionPin('1234');
+    await callAccount('signInWithRut', { rut: '111111111' });
+    await callAccount('listNursingAccounts');
 
     const calledEndpoints = mocks.httpsCallable.mock.calls.map(
       ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
@@ -469,9 +346,11 @@ describe('santiagoCallableRouter', () => {
       'southamerica-west1:listScannedDocumentsSantiago',
       'southamerica-west1:confirmScannedDocumentUploadedSantiago',
       'southamerica-west1:listPrescriptionUploadPatientOptionsSantiago',
+      'southamerica-west1:signInWithRutSantiago',
+      'southamerica-west1:listNursingAccountsSantiago',
     ]);
 
-    // Direct Gen 2 callers invoke Santiago without falling back to retired Gen 1 twins.
+    // Direct Gen 2 callers propagate errors without falling back to retired Gen 1 twins.
     mocks.httpsCallable.mockClear();
     mocks.invoke.mockRejectedValueOnce({ code: 'functions/unavailable', message: 'Transient' });
     await expect(clinicalChecklist({ action: 'templates' })).rejects.toMatchObject({
@@ -495,20 +374,6 @@ describe('santiagoCallableRouter', () => {
         ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
       )
     ).toEqual(['southamerica-west1:setUserRoleSantiago']);
-  });
-
-  it('invokeSantiagoCallable always routes directly to southamerica-west1 without projectId gate', async () => {
-    mocks.invoke.mockResolvedValueOnce({ data: { ok: true } });
-    const result = await invokeSantiagoCallable(
-      { ok: true },
-      { name: 'clinicalChecklistsSantiago', timeoutMs: 15_000 }
-    );
-    expect(result).toEqual({ ok: true });
-    expect(mocks.getRegionalFunctions).toHaveBeenCalledWith(SANTIAGO_FUNCTIONS_REGION);
-    expect(mocks.httpsCallable).toHaveBeenCalledWith(
-      { region: SANTIAGO_FUNCTIONS_REGION },
-      'clinicalChecklistsSantiago',
-      { timeout: 15_000 }
-    );
+    expect(mocks.getFunctions).not.toHaveBeenCalled();
   });
 });

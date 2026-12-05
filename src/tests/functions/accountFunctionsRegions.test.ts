@@ -4,25 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { createAccountFunctions } = require('../../../functions/lib/accounts/accountFunctions.js');
-const { SUPPORTED_REGIONS } = require('firebase-functions/v1');
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe('RUT callable regional deployment binding', () => {
-  it('preserves the existing US endpoint and adds a supported Gen1 region near Firestore', () => {
-    const { signInWithRut } = createAccountFunctions({});
-    expect(signInWithRut.__endpoint).toMatchObject({
-      platform: 'gcfv1',
-      region: ['us-central1', 'southamerica-east1'],
-      timeoutSeconds: 60,
-      maxInstances: 10,
-      secretEnvironmentVariables: [],
-      callableTrigger: {},
-    });
-    expect(SUPPORTED_REGIONS).toContain('southamerica-east1');
-    expect(SUPPORTED_REGIONS).not.toContain('southamerica-west1');
-  });
-
+describe('Wave 4 account callable regional deployment binding', () => {
   it.each(['demo-hhr-account-regions', 'hhr-pruebas'])(
     'retains the Gen1 service identity in the Santiago declaration for %s',
     projectId => {
@@ -40,13 +25,30 @@ describe('RUT callable regional deployment binding', () => {
         timeoutSeconds: 60,
         httpsTrigger: {},
       });
+      expect(typeof signInWithRutSantiago.run).toBe('function');
+      expect(Object.keys(signInWithRutSantiago)).not.toContain('run');
     }
   );
 
-  it('keeps all Gen 1 account endpoints in their existing region and binds Santiago Phase A twins to southamerica-west1', () => {
+  it('retires all 9 Wave 4 Gen 1 callables and binds all Santiago endpoints to southamerica-west1', () => {
     vi.stubEnv('GCLOUD_PROJECT', 'demo-hhr-account-regions');
     const endpoints = createAccountFunctions({});
-    const santiagoTwinNames = [
+    const retiredGen1Names = [
+      'signInWithRut',
+      'createNursingAccount',
+      'listNursingAccounts',
+      'manageNursingAccount',
+      'enableIndividualAccounts',
+      'activateNursingAccount',
+      'requestNursingPasswordRecovery',
+      'resetNursingPassword',
+      'changeNursingPassword',
+    ];
+    for (const name of retiredGen1Names) {
+      expect(endpoints[name], name).toBeUndefined();
+    }
+
+    const santiagoCallableNames = [
       'createNursingAccountSantiago',
       'listNursingAccountsSantiago',
       'manageNursingAccountSantiago',
@@ -56,29 +58,28 @@ describe('RUT callable regional deployment binding', () => {
       'resetNursingPasswordSantiago',
       'changeNursingPasswordSantiago',
     ];
-    for (const name of Object.keys(endpoints)) {
-      if (name === 'signInWithRut' || name === 'signInWithRutSantiago') continue;
-      const callable = endpoints[name];
-      if (santiagoTwinNames.includes(name)) {
-        expect(callable.__endpoint, name).toMatchObject({
-          platform: 'gcfv2',
-          region: ['southamerica-west1'],
-          serviceAccountEmail: 'demo-hhr-account-regions@appspot.gserviceaccount.com',
-          availableMemoryMb: 256,
-          cpu: 'gcf_gen1',
-          concurrency: 1,
-          minInstances: 0,
-          maxInstances: 10,
-          timeoutSeconds: 60,
-          callableTrigger: {},
-        });
-        continue;
-      }
-      expect(callable.__endpoint.region, name).toBeUndefined();
-      expect(callable.__endpoint.timeoutSeconds, name).toBe(60);
-      expect(callable.__endpoint.maxInstances, name).toBe(10);
-      expect(callable.__endpoint.serviceAccountEmail, name).not.toBeTypeOf('string');
+    for (const name of santiagoCallableNames) {
+      expect(endpoints[name].__endpoint, name).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: 'demo-hhr-account-regions@appspot.gserviceaccount.com',
+        availableMemoryMb: 256,
+        cpu: 'gcf_gen1',
+        concurrency: 1,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+        callableTrigger: {},
+      });
     }
+
+    expect(Object.keys(endpoints).sort()).toEqual(
+      [...santiagoCallableNames, 'signInWithRutSantiago', 'deliverNursingPasswordRecovery'].sort()
+    );
+
+    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.region).toBeUndefined();
+    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.timeoutSeconds).toBe(60);
+    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.maxInstances).toBe(10);
     expect(endpoints.deliverNursingPasswordRecovery.__endpoint.secretEnvironmentVariables).toEqual([
       { key: 'GMAIL_CLIENT_ID' },
       { key: 'GMAIL_CLIENT_SECRET' },

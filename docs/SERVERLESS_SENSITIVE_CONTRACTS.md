@@ -51,18 +51,18 @@ cookies, sesiones, UID ni excepciones.
 Este callable recibe un lote acotado, no acepta rutas arbitrarias y registra únicamente
 telemetría agregada sin identificadores de pacientes ni valores clínicos.
 
-### Réplicas paralelas Gen 2 en Santiago (`southamerica-west1`, Strangler Fase A/B)
+### Callables Gen 2 en Santiago (`southamerica-west1`)
 
-Para acercar los callables clínicos críticos a Firestore (`southamerica-west1`) y avanzar la migración a Cloud Functions Gen 2 sin corte de servicio, se publican en paralelo mediante `functions/lib/runtime/santiagoCallable.js` (cuenta de servicio `${projectId}@appspot.gserviceaccount.com`, concurrencia 1 salvo `checkUserRoleSantiago`, `minInstances: 0`, `maxInstances: 10`, compartiendo exactamente los mismos handlers, autenticación, redacción de errores y transacciones que sus equivalentes Gen 1):
+Todos los callables de usuario (Olas 1–4) se ejecutan exclusivamente en Cloud Functions Gen 2 (`southamerica-west1`, junto a Firestore) mediante `functions/lib/runtime/santiagoCallable.js` y `functions/lib/accounts/accountSantiagoFunction.js` (cuenta de servicio `${projectId}@appspot.gserviceaccount.com`, concurrencia 1 salvo `checkUserRoleSantiago`, `minInstances: 0`, `maxInstances: 10`):
 
 - **Autoridad de censo y enriquecimiento clínico (`1 GiB`, `cpu: 1`):** `saveDailyRecordWithClinicalAuthoritySantiago`, `patchDailyRecordWithClinicalAuthoritySantiago`, `applyRayenClinicalEnrichmentBatchSantiago`.
 - **Historial CUDYR (`1 GiB`, `cpu: 1`):** `archiveCudyrHistorySantiago`, `readCudyrHistorySantiago`.
 - **Ajuste CUDYR, MINSAL y políticas de especialidad (`256 MiB`, `gcf_gen1`):** `setAdminCudyrResultSantiago`, `calculateMinsalStatsSantiago`, `setMinsalSpecialtyReclassificationSantiago`, `publishSpecialtyMemorySantiago`, `configureSpecialtyPolicySantiago`.
 - **Sugerencia Jev (`512 MiB`, `gcf_gen1`, `timeoutSeconds: 30`, secreto `TYPESAFE_API_KEY`):** `requestSpecialtyJevSuggestionSantiago`.
 - **Documentos clínicos, pautas, entrega médica y restauración (`Ola 2/3`):** `renderClinicalDocumentPdfFromHtmlSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 120`), `openMedicalHandoffSpreadsheetSantiago` (`256 MiB`, secretos `MEDICAL_HANDOFF_APPS_SCRIPT_URL` y `MEDICAL_HANDOFF_SHARED_SECRET`), `clinicalChecklistsSantiago` (`256 MiB`), `previewDailyRecordRestoreSantiago` y `restoreDailyRecordSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 540`), `setUserRoleSantiago` (`256 MiB`), `validatePrescriptionAccessPinSantiago`, `listPrescriptionUploadPatientOptionsSantiago`, `listPrescriptionUploadReadonlyRecordsSantiago`, `submitPrescriptionPhotoSantiago` (`512 MiB`), `setPrescriptionAccessPinSantiago`, `submitScannedDocumentSantiago` (`512 MiB`, `timeoutSeconds: 120`), `listScannedDocumentsSantiago` y `confirmScannedDocumentUploadedSantiago`.
-- **Cuentas individuales de enfermería (`Ola 4` Fase A paralela, `256 MiB`, `gcf_gen1`, `timeoutSeconds: 60`):** `createNursingAccountSantiago`, `listNursingAccountsSantiago`, `manageNursingAccountSantiago`, `enableIndividualAccountsSantiago`, `activateNursingAccountSantiago`, `requestNursingPasswordRecoverySantiago`, `resetNursingPasswordSantiago` y `changeNursingPasswordSantiago` (el cliente de cuentas mantiene su ruta Gen 1 hasta habilitar `roles/run.invoker` y completar la validación de Ola 4).
+- **Cuentas individuales de enfermería (`Ola 4`, `256 MiB`, `gcf_gen1`, `timeoutSeconds: 60`):** `signInWithRutSantiago`, `createNursingAccountSantiago`, `listNursingAccountsSantiago`, `manageNursingAccountSantiago`, `enableIndividualAccountsSantiago`, `activateNursingAccountSantiago`, `requestNursingPasswordRecoverySantiago`, `resetNursingPasswordSantiago` y `changeNursingPasswordSantiago`.
 
-Los clientes web y Netlify Functions de Olas 1–3 (Bloques 1 y 2 de Fase C) invocan directamente sus callables Gen 2 `*Santiago` en `southamerica-west1` (sin copias Gen 1 en producción). Solo los callables de cuentas individuales de enfermería de Ola 4 conservan ruteo fail-safe hacia `*Santiago` en `hhr-pruebas` con fallback a Gen 1 hasta completar su ventana de confianza de 48–72 h (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
+El 100 % de los clientes web y Netlify Functions invocan directamente sus endpoints Gen 2 `*Santiago` en `southamerica-west1`, sin copias Gen 1 activas ni fallback Strangler (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
 
 `setAdminCudyrResultSantiago` acepta únicamente las categorías CUDYR `A1` a `D3` o `null`
 para eliminar el resultado. Exige administrador, coincidencia exacta del episodio clínico y
@@ -174,22 +174,24 @@ No se añaden endpoints o permisos IAM. El importador no es autor del CUDYR fuen
 
 ## Cuentas individuales de enfermería
 
-`createNursingAccount`, `listNursingAccounts` y `manageNursingAccount` requieren
-administrador vigente y autenticación reciente de hasta quince minutos.
-`enableIndividualAccounts` exige además el UID de Daniel y verifica los dos
+`createNursingAccountSantiago`, `listNursingAccountsSantiago` y `manageNursingAccountSantiago`
+requieren administrador vigente y autenticación reciente de hasta quince minutos.
+`enableIndividualAccountsSantiago` exige además el UID de Daniel y verifica los dos
 Google protegidos antes de cerrar los accesos legacy. No borra identidades ni
 reescribe históricos.
 
-`activateNursingAccount` acepta un código privado de un uso, con vencimiento de
+`activateNursingAccountSantiago` acepta un código privado de un uso, con vencimiento de
 una hora, ligado al RUT verificado; sólo entonces permite elegir la contraseña.
-`signInWithRut` verifica la contraseña mediante Firebase Auth del mismo proyecto.
-`changeNursingPassword` exige sesión individual vigente y contraseña actual.
+`signInWithRutSantiago` verifica la contraseña mediante Firebase Auth del mismo proyecto.
+`changeNursingPasswordSantiago` exige sesión individual vigente y contraseña actual.
+`requestNursingPasswordRecoverySantiago` y `resetNursingPasswordSantiago` operan la
+recuperación por correo junto al trigger Firestore `deliverNursingPasswordRecovery`.
 Versiones y locks cierran el acceso durante cambios/revocaciones incompletos.
 El transporte limita intentos por cuenta/IP, usa destino fijo y nunca registra
 contraseñas, códigos o cuerpos del proveedor. Los callables usan el envelope de
-Firebase, límite de 60 segundos y errores públicos genéricos.
+Firebase, límite de 60 segundos y errores públicos genéricos en `southamerica-west1` (Gen 2).
 
-`signInWithRutSantiago` conserva ese mismo callable dentro de un adaptador HTTP
+`signInWithRutSantiago` conserva el protocolo callable dentro de un adaptador HTTP
 Gen2 en `southamerica-west1`; no implementa otra ruta de validación de cuenta.
 Mantiene envelope de datos/respuesta, CORS/preflight, contexto de autorización,
 rechazo de entrada inválida y errores `HttpsError`. La cuenta de servicio Appspot
@@ -197,22 +199,13 @@ del proyecto es explícita; memoria 256 MiB, CPU `gcf_gen1`, concurrencia 1,
 mínimo 0, máximo 10 instancias y timeout de 60 segundos. El transporte invocable
 no reemplaza la validación de credenciales y estado de la cuenta.
 
-El cliente selecciona Santiago por defecto sólo en `hhr-pruebas`; los overrides
-US/São Paulo/Santiago tienen allowlist y un valor inválido usa US. Si la ruta
-regional no entrega respuesta utilizable (`internal`, `unavailable` o
-`deadline-exceeded`), repite el ingreso una sola vez en el callable US y
-registra `auth`/`rut_sign_in_region_fallback` con región y código, sin
-credenciales ni correo de alerta; los rechazos de credenciales, límite o entrada
-no se repiten. `signInWithRut` conserva sus endpoints Gen1 US/São Paulo para
-compatibilidad; los otros callables de cuentas y el correo de recuperación no
-cambian de región.
-
-Pruebas específicas: `accountFunctionsRegions.test.ts`,
-`accountSantiagoFunction.test.ts` y `nursingAccountRegion.test.ts`. El protocolo
-HTTP se prueba con el SDK real, incluidos preflight, autorización malformada y
+El cliente web invoca directamente los 9 endpoints `*Santiago` en `southamerica-west1`
+(copias Gen 1 retiradas en Fase C Ola 4). Pruebas específicas: `accountFunctionsRegions.test.ts`,
+`accountSantiagoFunction.test.ts`, `santiagoGen2Callables.test.ts` y `nursingAccountRegion.test.ts`.
+El protocolo HTTP se prueba con el SDK real, incluidos preflight, autorización malformada y
 errores estructurados; se conserva el ciclo de vida/emulador de cuentas existente.
 
-`signInWithRut` agrupa límites IP/cuenta e índice privado en una transacción con
+`signInWithRutSantiago` agrupa límites IP/cuenta e índice privado en una transacción con
 `getAll`; sólo expone el índice del intento cuyo commit terminó. El límite sigue
 siendo 100/IP y 10/cuenta por cinco minutos: un rechazo de cuenta consume IP y un
 rechazo de IP no consume cuenta. Activación, recuperación y cambio de clave
