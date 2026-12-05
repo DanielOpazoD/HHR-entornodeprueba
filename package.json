@@ -58,7 +58,6 @@
     "lint:fix": "eslint . --fix",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:source-patterns": "node scripts/check-source-patterns.mjs",
-    "check:legacy-retirement-debt": "node scripts/check-legacy-retirement-debt.mjs",
     "check:operational-runbooks": "npm run report:operational-health && node scripts/check-operational-runbooks.mjs",
     "check:runtime-contracts": "node scripts/check-runtime-contracts.mjs",
     "check:sync-invariants": "node scripts/check-sync-invariants.mjs",

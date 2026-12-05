@@ -14,12 +14,7 @@
   },
   "functionsOnly": {
     "directories": ["functions/**"],
-    "supportFiles": [
-      "scripts/check-deployed-firebase-functions.mjs",
-      "scripts/check-firebase-function-delete-result.mjs",
-      "scripts/check-firebase-function-regions.mjs",
-      "scripts/list-firebase-function-targets.mjs"
-    ],
+    "supportFiles": ["scripts/list-firebase-function-targets.mjs"],
     "excluded": ["functions/package.json", "functions/package-lock.json"]
   },
   "netlifyOnly": {
@@ -37,7 +32,6 @@
       "scripts/check-empty-on-failure-reads.mjs",
       "scripts/check-firestore-emulator-governance.mjs",
       "scripts/check-import-cycles.mjs",
-      "scripts/check-legacy-retirement-debt.mjs",
       "scripts/check-module-size.mjs",
       "scripts/check-repo-hygiene.mjs",
       "scripts/check-runtime-contracts.mjs",

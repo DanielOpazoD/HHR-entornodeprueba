@@ -5,8 +5,8 @@
 El registro cerrado de abajo conserva evidencia de sus ciclos, no acredita cero
 deuda actual. Para priorizar, consultar `quality-metrics` y los controles de
 retiro del commit evaluado; seguir [estado verificable](../PROJECT_STATUS.md).
-Los criterios de retiro de compatibilidad viven en
-[`legacy-retirement-debt.json`](../scripts/config/legacy-retirement-debt.json).
+Las superficies heredadas ya retiradas (`viewer_census`, hidratación v1 de documentos clínicos e hidratación multi-clave de episodios) se bloquean en cero consumidores mediante
+[`legacyRoleAliasStatic.test.ts`](../src/tests/security/legacyRoleAliasStatic.test.ts).
 No duplicar aquí sus estados generados ni retirar una protección por antigüedad.
 
 ## Registro de ciclos cerrados

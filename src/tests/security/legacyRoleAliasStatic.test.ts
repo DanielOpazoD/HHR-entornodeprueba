@@ -66,7 +66,7 @@ const collectFiles = (relativeRoot: string, accumulator: string[]): void => {
   }
 };
 
-describe('legacy role alias governance', () => {
+describe('retired legacy surfaces governance', () => {
   it('forbids viewer_census references across production, rules, and config surfaces', () => {
     const candidateFiles: string[] = [];
     for (const root of SEARCH_ROOTS) collectFiles(root, candidateFiles);
@@ -77,5 +77,61 @@ describe('legacy role alias governance', () => {
       .sort();
 
     expect(matches).toEqual(ALLOWED_COMPATIBILITY_REFERENCES.slice().sort());
+  });
+
+  it('forbids retired legacy clinical-document hydration markers in production source', () => {
+    const markers = ['normalizeLegacyAuditActors', 'LEGACY_AUDIT_ACTOR_DEFAULTS'];
+    const candidateFiles: string[] = [];
+    for (const root of ['src/application', 'src/domain', 'src/features', 'src/services']) {
+      collectFiles(root, candidateFiles);
+    }
+
+    const matches = candidateFiles
+      .map(toPosix)
+      .filter(
+        relative =>
+          !/\.test\./.test(relative) && relative !== 'src/features/clinical-documents/public.ts'
+      )
+      .filter(relative => {
+        const content = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+        return markers.some(marker => content.includes(marker));
+      })
+      .sort();
+
+    expect(matches).toEqual([]);
+  });
+
+  it('forbids retired multi-key legacy episode hydration markers in clinical surfaces', () => {
+    const markers = [
+      'buildClinicalDocumentEpisodeKeyCandidates',
+      'buildClinicalEpisodeKeyCandidates',
+      'resolveClinicalEpisodeIdentifier',
+      'isLegacyEpisodeKey',
+      'alternateEpisodeKeys',
+    ];
+    const candidateFiles: string[] = [];
+    for (const root of [
+      'src/domain/clinical-episode/clinicalEpisode.ts',
+      'src/features/census/components/global-search',
+      'src/features/census/controllers/clinicalDocumentPresenceController.ts',
+      'src/features/clinical-documents',
+    ]) {
+      collectFiles(root, candidateFiles);
+    }
+
+    const matches = candidateFiles
+      .map(toPosix)
+      .filter(
+        relative =>
+          !/\.test\./.test(relative) &&
+          relative !== 'src/features/clinical-documents/domain/clinicalDocumentEpisodeTypes.ts'
+      )
+      .filter(relative => {
+        const content = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+        return markers.some(marker => content.includes(marker));
+      })
+      .sort();
+
+    expect(matches).toEqual([]);
   });
 });

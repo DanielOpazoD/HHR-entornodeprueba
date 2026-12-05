@@ -21,9 +21,6 @@ export const FUNCTION_DEPLOYMENT_FILES = new Set([
   'src/utils/clinicalDateUtils.ts',
   'src/utils/deepClone.ts',
   '.github/workflows/deploy-functions.yml',
-  'scripts/check-deployed-firebase-functions.mjs',
-  'scripts/check-firebase-function-regions.mjs',
-  'scripts/check-firebase-function-delete-result.mjs',
   'scripts/list-firebase-function-targets.mjs',
   'scripts/check-function-deployment-ci.mjs',
   'scripts/functionDeploymentSupport.mjs',
@@ -229,17 +226,168 @@ export const selectDeployedFunctionsToDelete = (payload, specs) => {
   return selected;
 };
 
+export const collectDeployedFunctionNames = payload => {
+  const endpoints = Array.isArray(payload) ? payload : payload?.result;
+  if (!Array.isArray(endpoints)) return new Set();
+  return new Set(
+    endpoints
+      .map(endpoint => (endpoint && typeof endpoint === 'object' ? endpoint.id : null))
+      .filter(id => typeof id === 'string' && id.length > 0)
+  );
+};
+
+export const findMissingFirebaseFunctions = (payload, requiredNames) => {
+  const deployed = collectDeployedFunctionNames(payload);
+  return requiredNames.filter(required => !deployed.has(required));
+};
+
+const ANSI_ESCAPE_SEQUENCE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
+
+const normalizeFirebaseCliLine = output =>
+  String(output ?? '')
+    .replace(ANSI_ESCAPE_SEQUENCE, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+const FUNCTION_ABSENCE_PATTERNS = [
+  /^(?:error:\s*)?the specified filters do not match any existing functions(?: in project [^.]+)?\.?$/,
+  /^(?:error:\s*)?no (?:matching )?functions? (?:were )?(?:found|present)\.?$/,
+  /^(?:error:\s*)?functions? [a-z0-9_:-]+ (?:was |were )?(?:not found|does not exist)\.?$/,
+];
+
+const BENIGN_OUTPUT_PATTERNS = [/^npm (?:warn|notice)\b/];
+
+export const isFirebaseFunctionAlreadyAbsent = output => {
+  const lines = String(output ?? '')
+    .split(/\r?\n/)
+    .map(normalizeFirebaseCliLine)
+    .filter(Boolean);
+
+  const isAbsenceLine = line => FUNCTION_ABSENCE_PATTERNS.some(pattern => pattern.test(line));
+  const hasAbsenceLine = lines.some(isAbsenceLine);
+
+  return (
+    hasAbsenceLine &&
+    lines.every(
+      line => isAbsenceLine(line) || BENIGN_OUTPUT_PATTERNS.some(pattern => pattern.test(line))
+    )
+  );
+};
+
+const parseRegionSpec = spec => {
+  const at = typeof spec === 'string' ? spec.lastIndexOf('@') : -1;
+  if (at <= 0 || at === spec.length - 1) return null;
+  return { id: spec.slice(0, at), region: spec.slice(at + 1) };
+};
+
+export const collectDeployedFunctionLocations = payload => {
+  const endpoints = Array.isArray(payload) ? payload : payload?.result;
+  if (!Array.isArray(endpoints)) return new Set();
+  return new Set(
+    endpoints
+      .filter(
+        endpoint =>
+          endpoint &&
+          typeof endpoint === 'object' &&
+          typeof endpoint.id === 'string' &&
+          endpoint.id.length > 0 &&
+          typeof endpoint.region === 'string' &&
+          endpoint.region.length > 0
+      )
+      .map(endpoint => `${endpoint.id}@${endpoint.region}`)
+  );
+};
+
+/** Specs requeridos que faltan y specs prohibidos que siguen presentes. */
+export const evaluateFirebaseFunctionRegions = (payload, requiredSpecs, forbiddenSpecs) => {
+  const deployed = collectDeployedFunctionLocations(payload);
+  const invalid = [...requiredSpecs, ...forbiddenSpecs].filter(spec => !parseRegionSpec(spec));
+  return {
+    invalid,
+    missing: requiredSpecs.filter(spec => parseRegionSpec(spec) && !deployed.has(spec)),
+    lingering: forbiddenSpecs.filter(spec => parseRegionSpec(spec) && deployed.has(spec)),
+  };
+};
+
 const main = () => {
-  const [, , mode, listPath, ...specs] = process.argv;
-  if (mode !== '--select-deletes' || !listPath || specs.length === 0) {
-    console.error(
-      'Usage: functionDeploymentSupport.mjs --select-deletes <functions-list.json> <name | name@region ...>'
-    );
-    process.exit(2);
+  const [, , mode, evidencePath, ...args] = process.argv;
+
+  if (mode === '--select-deletes') {
+    if (!evidencePath || args.length === 0) {
+      console.error(
+        'Usage: functionDeploymentSupport.mjs --select-deletes <functions-list.json> <name | name@region ...>'
+      );
+      process.exit(2);
+    }
+    const payload = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+    const targets = selectDeployedFunctionsToDelete(payload, args);
+    if (targets.length > 0) process.stdout.write(`${targets.join('\n')}\n`);
+    return;
   }
-  const payload = JSON.parse(fs.readFileSync(listPath, 'utf8'));
-  const targets = selectDeployedFunctionsToDelete(payload, specs);
-  if (targets.length > 0) process.stdout.write(`${targets.join('\n')}\n`);
+
+  if (mode === '--check-delete-result') {
+    const output = fs.readFileSync(0, 'utf8');
+    process.exit(isFirebaseFunctionAlreadyAbsent(output) ? 0 : 1);
+  }
+
+  if (mode === '--check-deployed') {
+    if (!evidencePath || args.length === 0) {
+      console.error(
+        'Usage: functionDeploymentSupport.mjs --check-deployed <functions-list.json> <required-function...>'
+      );
+      process.exit(2);
+    }
+    const payload = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+    const missing = findMissingFirebaseFunctions(payload, args);
+    if (missing.length > 0) {
+      console.error(`[firebase-deploy] Missing deployed functions: ${missing.join(', ')}`);
+      process.exit(1);
+    }
+    console.log(`[firebase-deploy] Verified deployed functions: ${args.join(', ')}`);
+    return;
+  }
+
+  if (mode === '--check-regions') {
+    const requiredSpecs = args.filter(spec => !spec.startsWith('!'));
+    const forbiddenSpecs = args.filter(spec => spec.startsWith('!')).map(spec => spec.slice(1));
+    if (!evidencePath || requiredSpecs.length + forbiddenSpecs.length === 0) {
+      console.error(
+        'Usage: functionDeploymentSupport.mjs --check-regions <functions-list.json> <name@region | !name@region ...>'
+      );
+      process.exit(2);
+    }
+    const payload = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+    const { invalid, missing, lingering } = evaluateFirebaseFunctionRegions(
+      payload,
+      requiredSpecs,
+      forbiddenSpecs
+    );
+    if (invalid.length > 0) {
+      console.error(`[firebase-deploy] Invalid name@region specs: ${invalid.join(', ')}`);
+      process.exit(2);
+    }
+    if (missing.length > 0) {
+      console.error(
+        `[firebase-deploy] Missing deployed functions by region: ${missing.join(', ')}`
+      );
+    }
+    if (lingering.length > 0) {
+      console.error(
+        `[firebase-deploy] Retired copies still deployed (delete did not take effect): ${lingering.join(', ')}`
+      );
+    }
+    if (missing.length > 0 || lingering.length > 0) process.exit(1);
+    console.log(
+      `[firebase-deploy] Verified regions: present ${requiredSpecs.join(', ')}; absent ${forbiddenSpecs.join(', ') || '(none)'}`
+    );
+    return;
+  }
+
+  console.error(
+    'Usage: functionDeploymentSupport.mjs <--select-deletes | --check-delete-result | --check-deployed | --check-regions> ...'
+  );
+  process.exit(2);
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main();

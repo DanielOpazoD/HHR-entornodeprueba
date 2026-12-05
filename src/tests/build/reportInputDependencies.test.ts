@@ -127,7 +127,7 @@ it('runs documentation and legacy controls without preexisting generated reports
       if (['reports', '.git', 'coverage', 'dist'].includes(entry)) continue;
       fs.symlinkSync(path.join(process.cwd(), entry), path.join(root, entry));
     }
-    for (const command of ['check:operational-runbooks', 'check:legacy-retirement-debt']) {
+    for (const command of ['check:operational-runbooks']) {
       const result = spawnSync('npm', ['run', '-s', command], {
         cwd: root,
         encoding: 'utf8',

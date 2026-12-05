@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { affectsFunctionDeployment } from '../../../scripts/functionDeploymentSupport.mjs';
-import { isFirebaseFunctionAlreadyAbsent } from '../../../scripts/check-firebase-function-delete-result.mjs';
+import {
+  affectsFunctionDeployment,
+  isFirebaseFunctionAlreadyAbsent,
+} from '../../../scripts/functionDeploymentSupport.mjs';
 
 describe('Firebase retired function deletion', () => {
   it('accepts the real Firebase CLI response when retired functions are already absent', () => {
@@ -53,14 +55,14 @@ describe('Firebase retired function deletion', () => {
       'utf8'
     );
 
-    expect(workflow).toContain('node scripts/check-firebase-function-delete-result.mjs');
+    expect(workflow).toContain('node scripts/functionDeploymentSupport.mjs --check-delete-result');
     expect(workflow).not.toContain("grep -Eiq 'not found|does not exist|no function'");
   });
 
   it('redeploys functions when a deployment helper changes', () => {
     for (const file of [
-      'scripts/check-deployed-firebase-functions.mjs',
-      'scripts/check-firebase-function-delete-result.mjs',
+      'scripts/functionDeploymentSupport.mjs',
+      'scripts/capture-firebase-functions-list.mjs',
       'scripts/list-firebase-function-targets.mjs',
     ])
       expect(affectsFunctionDeployment(file)).toBe(true);

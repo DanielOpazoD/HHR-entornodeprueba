@@ -30,7 +30,9 @@ describe('E2E critical script governance', () => {
 
   it('validates critical evidence before generating an isolated flow performance report', () => {
     const script = readCriticalCiScript().replace(/\s+/g, ' ').replaceAll('\\"', '"');
-    const pathGuard = script.indexOf('node scripts/check-playwright-report-path-isolation.mjs');
+    const pathGuard = script.indexOf(
+      'node scripts/check-playwright-report-clean.mjs --check-isolation'
+    );
     const criticalRun = script.indexOf(
       'PLAYWRIGHT_JSON_OUTPUT="\\$E2E_CRITICAL_PLAYWRIGHT_JSON_OUTPUT" npm run test:e2e:critical'
     );

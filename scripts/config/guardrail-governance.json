@@ -2,10 +2,10 @@
   "version": 1,
   "blockingTiers": [],
   "budgets": {
-    "maxQualityChecks": 23,
+    "maxQualityChecks": 22,
     "maxReportOnlyGuards": 3,
-    "maxCheckScriptFiles": 47,
-    "maxPackageScripts": 116
+    "maxCheckScriptFiles": 42,
+    "maxPackageScripts": 115
   },
   "releaseConfidence": {
     "script": "test:release-confidence",
@@ -41,7 +41,6 @@
     "checks": [
       { "id": "check:architecture", "group": "boundaries" },
       { "id": "check:source-patterns", "group": "boundaries" },
-      { "id": "check:legacy-retirement-debt", "group": "governance" },
       { "id": "check:runtime-contracts", "group": "governance" },
       { "id": "check:sync-invariants", "group": "governance" },
       { "id": "check:serverless-runtime-governance", "group": "governance" },
