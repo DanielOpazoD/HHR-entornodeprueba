@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * JSON import when the split-day restore cannot load (offline: it loads on demand and is not in
  * the install precache, D10 of DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md). Every day is still

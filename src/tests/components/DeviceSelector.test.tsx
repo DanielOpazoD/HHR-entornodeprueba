@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * DeviceSelector Component Tests
  * Tests for read-only mode display behavior

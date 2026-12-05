@@ -1,9 +1,8 @@
+// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import type { AuthUser } from '@/types/authRoleTypes';
-
-vi.unmock('@/hooks/useAuthState');
 
 const mocks = vi.hoisted(() => ({
   authCallback: null as ((state: AuthSessionState) => void) | null,

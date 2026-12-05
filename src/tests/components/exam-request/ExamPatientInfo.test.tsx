@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * ExamPatientInfo Component Tests
  * Tests for the patient information display component.

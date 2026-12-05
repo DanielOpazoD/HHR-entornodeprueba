@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests for HandoffCalendarView component
  * Tests file grouping, sorting, and rendering

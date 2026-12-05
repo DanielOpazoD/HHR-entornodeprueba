@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { render, screen, cleanup } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';

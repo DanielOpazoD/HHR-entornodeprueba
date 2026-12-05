@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { DocumentScannerQueueView } from '@/features/document-scanner/components/DocumentScannerQueueView';

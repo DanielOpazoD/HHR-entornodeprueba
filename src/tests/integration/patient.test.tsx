@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Integration Test: Patient Management Flow
  * Tests the complete flow of adding, editing, and displaying patients.

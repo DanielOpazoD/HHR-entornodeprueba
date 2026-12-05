@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * NavbarMenu Component Tests
  * Tests for the extracted navbar menu dropdown component.

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * ExamFormHeader Component Tests
  * Tests for the institutional header component.

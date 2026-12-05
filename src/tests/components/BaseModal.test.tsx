@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * BaseModal z-index Test
  * Verifies that the modal covers all application content (Navbar, DateStrip, etc.)

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests for the bed-grid view. Mocks the daily-record loader and the
  * Storage URL resolver so the component renders deterministically, then

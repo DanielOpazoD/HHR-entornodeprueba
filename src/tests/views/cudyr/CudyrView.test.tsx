@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { confirmedReportInput } from '@/tests/services/cudyr/reportFixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';

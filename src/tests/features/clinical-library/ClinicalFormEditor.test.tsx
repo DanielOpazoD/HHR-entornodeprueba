@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { useState } from 'react';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';

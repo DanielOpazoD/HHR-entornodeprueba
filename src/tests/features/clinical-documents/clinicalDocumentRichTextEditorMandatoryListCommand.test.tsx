@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Regression test for the mandatory-list guard on the COMMAND path.
  *

@@ -1,11 +1,10 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import Dexie, { type Table } from 'dexie';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbCatalogContracts';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
-
-vi.unmock('@/services/repositories/CatalogRepository');
 vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   const db = new Dexie('catalog-point-read-synthetic');
   db.version(1).stores({ catalogs: 'id' });

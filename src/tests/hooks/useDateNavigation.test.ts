@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * useDateNavigation Hook Tests
  * Tests for date navigation state and operations

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 vi.unmock('@/application/ports/dailyRecordPort');
 import 'fake-indexeddb/auto';
 import { it, expect, vi, afterEach } from 'vitest';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 vi.mock(
   '@/features/clinical-documents/controllers/clinicalDocumentTemplateController',
   async importOriginal => ({

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -90,14 +91,12 @@ it('preserves every public telemetry field for pending, processing and quarantin
   ];
   await hospitalDB.syncQueue.bulkAdd(
     OWNERS.flatMap((owner, ownerIndex) =>
-      states.map(
-        (status, index): SyncTask => ({
-          ...task(ownerIndex * states.length + index + 1, status, owner),
-          timestamp: index % 3 === 0 ? 0 : index % 3 === 1 ? NOW - 6000 : NOW + 6000,
-          retryCount: index % 3 === 0 ? 0 : index % 3 === 1 ? 3 : 99,
-          origin: index % 3 ? 'direct_queue' : undefined,
-        })
-      )
+      states.map((status, index): SyncTask => ({
+        ...task(ownerIndex * states.length + index + 1, status, owner),
+        timestamp: index % 3 === 0 ? 0 : index % 3 === 1 ? NOW - 6000 : NOW + 6000,
+        retryCount: index % 3 === 0 ? 0 : index % 3 === 1 ? 3 : 99,
+        origin: index % 3 ? 'direct_queue' : undefined,
+      }))
     )
   );
   expect(await getSyncQueueTelemetry()).toEqual({

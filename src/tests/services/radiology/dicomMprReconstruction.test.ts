@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@cornerstonejs/core', () => ({
   Enums: {

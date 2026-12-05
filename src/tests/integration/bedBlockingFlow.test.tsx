@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { useCallback, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';

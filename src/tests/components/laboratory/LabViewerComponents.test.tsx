@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * @fileoverview Unit tests for individual laboratory viewer components.
  * Each component is tested in isolation with mocked dependencies.

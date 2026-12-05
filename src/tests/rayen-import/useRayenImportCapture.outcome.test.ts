@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { createExecutionHarness } from './support/executionHarness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HandoffSaveDropdown } from '@/components/layout/date-strip/actions/HandoffSaveDropdown';

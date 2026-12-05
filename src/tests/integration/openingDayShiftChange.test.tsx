@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { markRecentAuthenticatedSessionHint } from '@/services/auth/authStorageHints';
@@ -29,6 +30,9 @@ vi.mock('@/context/AuthContext', async importOriginal => ({
   ...(await importOriginal<object>()),
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => auth,
+}));
+vi.mock('@/context/AuthProvider', () => ({
+  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('@/components/layout/AuthSessionOverlays', () => ({ AuthSessionOverlays: () => null }));
 vi.mock('@/components/ui/FunctionsRecovery', () => ({ FunctionsRecovery: () => null }));

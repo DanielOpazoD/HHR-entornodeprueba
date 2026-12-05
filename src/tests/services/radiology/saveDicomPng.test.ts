@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { saveDicomPng } from '@/features/radiology/services/saveDicomPng';

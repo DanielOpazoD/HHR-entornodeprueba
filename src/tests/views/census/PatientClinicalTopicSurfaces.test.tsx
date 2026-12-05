@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { PatientData } from '@/types/domain/patient';
 
 import React from 'react';

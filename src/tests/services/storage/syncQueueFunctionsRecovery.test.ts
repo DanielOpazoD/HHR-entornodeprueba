@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -32,8 +33,8 @@ afterEach(() => {
 it.each(['Importing a module script failed.', "'text/html' is not a valid JavaScript MIME type."])(
   'keeps pending work and retry budget through %s, then syncs after recovery',
   async message => {
-    const importModule = vi.fn(
-      (): ReturnType<typeof loadFunctionsModule> => Promise.reject(new TypeError(message))
+    const importModule = vi.fn((): ReturnType<typeof loadFunctionsModule> =>
+      Promise.reject(new TypeError(message))
     );
     const payload = { date: '2026-10-24', beds: {}, synthetic: 'pending-change' };
     await hospitalDB.syncQueue.add({

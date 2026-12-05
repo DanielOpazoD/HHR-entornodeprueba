@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { BaseModal } from '@/components/shared/BaseModal';

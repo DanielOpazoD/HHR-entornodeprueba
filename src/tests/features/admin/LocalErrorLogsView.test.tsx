@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'viewer' }) }));
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, render, screen, waitFor } from '@testing-library/react';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { readDailyRecordQuery } from '@/tests/utils/readDailyRecordQuery';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';

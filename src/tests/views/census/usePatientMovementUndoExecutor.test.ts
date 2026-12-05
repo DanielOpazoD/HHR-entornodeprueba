@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { PatientData } from '@/types/domain/patient';
 
 import { describe, expect, it, vi } from 'vitest';

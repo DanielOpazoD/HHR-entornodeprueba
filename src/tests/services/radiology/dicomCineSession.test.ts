@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { StackViewport } from '@cornerstonejs/core';
 vi.mock('@/features/radiology/services/dicomRenderReady', () => ({

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { EgresoReportRow } from '@/features/rayen-import';
 import {

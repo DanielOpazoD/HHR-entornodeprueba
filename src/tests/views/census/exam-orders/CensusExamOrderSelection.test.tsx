@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { buildTestCensusRows } from '../censusBedRows.testSupport';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';

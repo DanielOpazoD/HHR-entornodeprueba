@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * UserMenu Component Tests
  * Tests for the extracted user menu dropdown component.

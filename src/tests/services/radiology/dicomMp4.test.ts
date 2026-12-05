@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportDicomMp4, type DicomMp4Settings } from '@/features/radiology/services/dicomMp4';
 import type { DicomCineSession } from '@/features/radiology/services/dicomCine';

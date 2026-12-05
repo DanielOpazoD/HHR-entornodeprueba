@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ begin: vi.fn(() => 'visit-1'), mark: vi.fn() }));
 vi.mock('@/shared/runtime/censusStartupPerf', () => ({

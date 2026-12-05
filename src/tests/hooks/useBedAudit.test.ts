@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PATIENT_CLINICAL_AUDIT_DEBOUNCE_MS, useBedAudit } from '@/hooks/useBedAudit';

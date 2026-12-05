@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/context/AuthProvider';
@@ -9,7 +10,6 @@ import { setSessionGeneration } from '@/services/session/sessionStorageTransitio
 import type { AuthUser } from '@/types/authRoleTypes';
 
 vi.unmock('@/context/AuthContext');
-vi.unmock('@/context/AuthProvider');
 const mocks = vi.hoisted(() => ({
   attempt: vi.fn(),
   resume: vi.fn(),

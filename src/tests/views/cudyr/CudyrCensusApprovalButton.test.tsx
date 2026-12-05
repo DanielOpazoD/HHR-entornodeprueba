@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CudyrCensusApprovalButton } from '@/features/cudyr/components/CudyrCensusApprovalButton';

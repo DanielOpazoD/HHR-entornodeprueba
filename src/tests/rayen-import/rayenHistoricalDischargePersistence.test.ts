@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { QueryClient } from '@tanstack/react-query';

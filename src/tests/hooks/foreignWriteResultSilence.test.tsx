@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { authoredOptions } from '@/services/session/authoringSession';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react';

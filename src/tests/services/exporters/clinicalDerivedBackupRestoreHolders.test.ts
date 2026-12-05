@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Restoring a split day from a JSON backup (D10 of DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md):
  * a marked day the section does not list, and an episode id more than one holder of the day

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { createRef } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MutableRefObject } from 'react';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * @fileoverview Unit tests for the LabResultsViewerModal component.
  * Tests rendering states: empty, exam list, PDF viewer, analysis, and error display.

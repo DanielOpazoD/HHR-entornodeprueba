@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { authoredOptions } from '@/services/session/authoringSession';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 vi.unmock('@/application/ports/dailyRecordPort');

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   RAYEN_CONNECTION_REPAIR_REQUEST_TYPE,

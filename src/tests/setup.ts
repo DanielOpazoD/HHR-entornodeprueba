@@ -13,9 +13,8 @@ if (typeof document !== 'undefined') {
 
 wrapConsoleForOperationalNoise(['log', 'warn', 'error', 'info', 'debug']);
 
-// Mock localStorage and sessionStorage for JSDOM
-// We use a more direct approach here to ensure availability during module evaluation
-const storageMock = () => {
+// Lightweight Web Storage double available before module evaluation in both Node and jsdom.
+const createStorageMock = () => {
   let store: Record<string, string> = {};
   return {
     getItem: vi.fn((key: string) =>
@@ -37,18 +36,17 @@ const storageMock = () => {
   };
 };
 
-const mockLS = storageMock();
-const mockSS = storageMock();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: createStorageMock(),
+  configurable: true,
+  writable: true,
+});
+Object.defineProperty(globalThis, 'sessionStorage', {
+  value: createStorageMock(),
+  configurable: true,
+  writable: true,
+});
 
-// Stub globals before any other imports
-vi.stubGlobal('localStorage', mockLS);
-vi.stubGlobal('sessionStorage', mockSS);
-
-// Force them onto global object too
-Object.defineProperty(global, 'localStorage', { value: mockLS, configurable: true });
-Object.defineProperty(global, 'sessionStorage', { value: mockSS, configurable: true });
-
-// Mock Worker for Vitest environment
 class MockWorker {
   onmessage: ((ev: MessageEvent) => void) | null = null;
   postMessage = vi.fn();
@@ -56,25 +54,12 @@ class MockWorker {
   addEventListener = vi.fn();
   removeEventListener = vi.fn();
 }
-vi.stubGlobal('Worker', MockWorker);
-Object.defineProperty(global, 'Worker', { value: MockWorker, configurable: true });
+Object.defineProperty(globalThis, 'Worker', {
+  value: MockWorker,
+  configurable: true,
+  writable: true,
+});
 
-// Mock crypto.randomUUID
-if (!global.crypto) {
-  Object.defineProperty(global, 'crypto', {
-    value: { randomUUID: vi.fn(() => '00000000-0000-0000-0000-000000000000') },
-    configurable: true,
-    writable: true,
-  });
-} else if (!global.crypto.randomUUID) {
-  Object.defineProperty(global.crypto, 'randomUUID', {
-    value: vi.fn(() => '00000000-0000-0000-0000-000000000000'),
-    configurable: true,
-    writable: true,
-  });
-}
-
-// Mock Firebase Auth user
 const mockUser = {
   uid: 'test-user-123',
   email: 'test@hospital.cl',
@@ -82,7 +67,6 @@ const mockUser = {
   getIdToken: vi.fn().mockResolvedValue('mock-token'),
 };
 
-// Mock Firebase Auth
 const mockAuth = {
   currentUser: null as typeof mockUser | null,
   onAuthStateChanged: vi.fn((callback: (user: typeof mockUser | null) => void) => {
@@ -94,7 +78,6 @@ const mockAuth = {
   onIdTokenChanged: vi.fn(() => vi.fn()),
 };
 
-// Mock Firestore
 const mockDoc = {
   id: 'mock-doc-id',
   data: () => ({}),
@@ -124,8 +107,7 @@ const mockFirestore = {
   })),
 };
 
-// Mock Firebase to prevent initialization errors in tests
-const firebaseMock = {
+vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   auth: mockAuth,
   db: mockFirestore,
   storage: {},
@@ -136,11 +118,8 @@ const firebaseMock = {
   activateFirebaseAppCheckIfConfigured: vi.fn().mockResolvedValue(null),
   firebaseReady: Promise.resolve({ auth: mockAuth, db: mockFirestore }),
   mountConfigWarning: () => {},
-};
+}));
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => firebaseMock);
-
-// Mock firebase/auth module
 vi.mock('firebase/auth', () => ({
   getAuth: vi.fn(() => mockAuth),
   onAuthStateChanged: vi.fn((_auth, callback) => {
@@ -159,7 +138,6 @@ vi.mock('firebase/auth', () => ({
   createUserWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockUser }),
 }));
 
-// Mock firestore module
 vi.mock('firebase/firestore', () => {
   const mockSnap = {
     id: 'mock-doc-id',
@@ -222,7 +200,6 @@ vi.mock('firebase/firestore', () => {
   };
 });
 
-// Mock storage module
 vi.mock('firebase/storage', () => ({
   getStorage: vi.fn(() => ({})),
   ref: vi.fn(() => ({
@@ -240,7 +217,6 @@ vi.mock('firebase/storage', () => ({
   }),
 }));
 
-// Mock auditService globally
 const mockAuditService = {
   logAuditEvent: vi.fn(),
   logThrottledViewEvent: vi.fn(),
@@ -259,11 +235,7 @@ const mockAuditService = {
   getAuditLogsForDate: vi.fn().mockResolvedValue([]),
   getLocalAuditLogs: vi.fn().mockReturnValue([]),
 };
-
-// Use factory function to prevent shared state issues across different imports
-const mockAuditFactory = () => mockAuditService;
-
-vi.mock('@/services/admin/auditService', () => mockAuditFactory());
+vi.mock('@/services/admin/auditService', () => mockAuditService);
 
 // The audit connection tracker writes through Firestore; tests opt into it explicitly.
 vi.mock('@/services/admin/auditSession/auditConnectionRuntime', () => ({
@@ -273,21 +245,6 @@ vi.mock('@/services/admin/auditSession/auditConnectionRuntime', () => ({
   markCurrentAuditConnectionOnline: vi.fn().mockResolvedValue(undefined),
   endCurrentAuditConnection: vi.fn().mockResolvedValue(undefined),
 }));
-
-const globalCatalogRepositoryMock = {
-  getNurses: vi.fn().mockResolvedValue(['Enfermero/a 1', 'Enfermero/a 2', 'Test Nurse']),
-  saveNurses: vi.fn().mockResolvedValue(undefined),
-  subscribeNurses: vi.fn(cb => {
-    cb(['Enfermero/a 1', 'Enfermero/a 2', 'Test Nurse']);
-    return () => {};
-  }),
-  getTens: vi.fn().mockResolvedValue(['TENS 1', 'TENS 2']),
-  saveTens: vi.fn().mockResolvedValue(undefined),
-  subscribeTens: vi.fn(cb => {
-    cb(['TENS 1', 'TENS 2']);
-    return () => {};
-  }),
-};
 
 const globalDailyRecordRepositoryPortMock = {
   getForDate: vi.fn().mockResolvedValue(null),
@@ -332,11 +289,6 @@ const globalDailyRecordRepositoryPortMock = {
   }),
 } satisfies Record<keyof DailyRecordRepositoryPort, ReturnType<typeof vi.fn>>;
 
-vi.mock('@/services/repositories/CatalogRepository', () => ({
-  CatalogRepository: globalCatalogRepositoryMock,
-  ...globalCatalogRepositoryMock,
-}));
-
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: globalDailyRecordRepositoryPortMock,
   defaultDailyRecordWritePort: {
@@ -347,7 +299,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordRepositoryPort: globalDailyRecordRepositoryPortMock,
 }));
 
-// Mock StaffContext
 const mockStaffContextValue = {
   nursesList: ['Enfermera 1', 'Enfermera 2'],
   tensList: ['TENS 1', 'TENS 2'],
@@ -357,21 +308,12 @@ const mockStaffContextValue = {
   saveNurses: vi.fn(),
   saveTens: vi.fn(),
 };
-
-vi.mock('@/context/StaffContext', () => ({
+vi.mock('@/context/StaffContext', async () => ({
+  StaffContext: (await import('react')).createContext(undefined),
   StaffProvider: ({ children }: { children: React.ReactNode }) => children,
   useStaffContext: () => mockStaffContextValue,
 }));
 
-vi.mock('@/context/StaffProvider', () => ({
-  StaffProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
-vi.mock('@/context/DeferredStaffProvider', () => ({
-  DeferredStaffProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
-// Mock useStabilityRules hook
 const mockStabilityRules = {
   isDateLocked: false,
   isDayShiftLocked: false,
@@ -380,37 +322,9 @@ const mockStabilityRules = {
   canPerformActions: true,
   lockReason: undefined,
 };
-
 vi.mock('@/hooks/useStabilityRules', () => ({
   useStabilityRules: () => mockStabilityRules,
 }));
-
-// Mock useAuthState hook
-const mockAuthState = {
-  sessionState: {
-    status: 'authorized',
-    user: mockUser,
-  },
-  currentUser: mockUser,
-  authorizedUser: mockUser,
-  role: 'admin' as const,
-  authLoading: false,
-  isEditor: true,
-  isViewer: false,
-  isAuthenticated: true,
-  isLoading: false,
-  isFirebaseConnected: true,
-};
-
-vi.mock('@/hooks/useAuthState', () => ({
-  useAuthState: () => mockAuthState,
-}));
-
-// Mock canonical auth entrypoints globally
-const mockAuthGoogleFlow = {
-  signInWithGoogle: vi.fn(),
-  warmGoogleSignInRuntime: vi.fn(),
-};
 
 const mockAuthSession = {
   signOut: vi.fn(),
@@ -424,37 +338,8 @@ const mockAuthSession = {
     user: null,
   }),
 };
+vi.mock('@/services/auth/authSession', () => mockAuthSession);
 
-const mockAuthFallback = {
-  signInWithGoogleRedirect: vi.fn(),
-  handleSignInRedirectResult: vi.fn().mockResolvedValue(null),
-  hasActiveFirebaseSession: vi.fn().mockReturnValue(false),
-};
-
-const mockAuthGoogleFlowFactory = () => mockAuthGoogleFlow;
-const mockAuthSessionFactory = () => mockAuthSession;
-const mockAuthFallbackFactory = () => mockAuthFallback;
-
-vi.mock('@/services/auth/authGoogleFlow', () => mockAuthGoogleFlowFactory());
-vi.mock('@/services/auth/authSession', () => mockAuthSessionFactory());
-vi.mock('@/services/auth/authFallback', () => mockAuthFallbackFactory());
-
-vi.mock('@/application/auth/authSessionUseCases', () => ({
-  executeGoogleSignIn: vi.fn(),
-  executeGoogleSignInWarmup: vi.fn(),
-  executeRedirectAuthResolution: vi.fn().mockResolvedValue({
-    status: 'success',
-    data: null,
-    issues: [],
-  }),
-  executeResolvedCurrentAuthSessionState: vi.fn().mockResolvedValue({
-    status: 'success',
-    data: null,
-    issues: [],
-  }),
-}));
-
-// Mock AuthContext and useAuth
 const mockAuthContextValue = {
   currentUser: mockUser,
   authorizedUser: mockUser,
@@ -466,7 +351,6 @@ const mockAuthContextValue = {
   isFirebaseConnected: true,
   signOut: vi.fn().mockResolvedValue(undefined),
 };
-
 vi.mock('@/context/AuthContext', async () => ({
   // No provider by default: components that read the context directly see nobody signed in.
   AuthContext: (await import('react')).createContext(undefined),
@@ -475,11 +359,6 @@ vi.mock('@/context/AuthContext', async () => ({
   useCanEdit: () => true,
 }));
 
-vi.mock('@/context/AuthProvider', () => ({
-  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
-// Mock AuditContext
 const mockAuditContextValue = {
   logPatientAdmission: vi.fn(),
   logPatientDischarge: vi.fn(),
@@ -498,13 +377,11 @@ const mockAuditContextValue = {
   fetchLogs: vi.fn().mockResolvedValue([]),
   userId: 'test-user-123',
 };
-
 vi.mock('@/context/AuditContext', () => ({
   AuditProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuditContext: () => mockAuditContextValue,
 }));
 
-// Mock VersionContext
 const mockVersionContextValue = {
   isOutdated: false,
   appVersion: 1,
@@ -515,20 +392,9 @@ const mockVersionContextValue = {
   checkRuntimeContract: vi.fn(),
   forceUpdate: vi.fn(),
 };
-
 vi.mock('@/context/VersionContext', () => ({
   VersionProvider: ({ children }: { children: React.ReactNode }) => children,
   useVersion: () => mockVersionContextValue,
 }));
 
-// Export mocks for use in tests
-export {
-  mockUser,
-  mockAuth,
-  mockFirestore,
-  mockAuditContextValue,
-  mockAuthContextValue,
-  mockAuditService,
-  mockAuthSession,
-  mockAuthFallback,
-};
+export { mockAuditContextValue, mockAuthContextValue };

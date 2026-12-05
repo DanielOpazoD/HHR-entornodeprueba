@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   RAYEN_OPEN_ENCOUNTER_REQUEST_TYPE,

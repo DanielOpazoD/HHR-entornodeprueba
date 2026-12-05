@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /* Synthetic only: a closed session's unsent work must stop competing for the day and the queue. */
 import 'fake-indexeddb/auto';

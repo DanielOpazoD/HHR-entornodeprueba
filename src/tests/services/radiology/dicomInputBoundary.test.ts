@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('@cornerstonejs/tools', () => ({
   Enums: { Events: { MOUSE_DOWN: 'down', MOUSE_DOWN_ACTIVATE: 'activate' } },

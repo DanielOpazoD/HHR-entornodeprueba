@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import Dexie from 'dexie';
 import { useState } from 'react';
 import { act, renderHook } from '@testing-library/react';
@@ -130,12 +131,7 @@ const sessionLabel = () => {
 
 type Route = 'automatic' | 'reviewed';
 type Handover =
-  | 'none'
-  | 'owner'
-  | 'generation'
-  | 'day-turn-owner'
-  | 'day-turn-generation'
-  | 'after-commit';
+  'none' | 'owner' | 'generation' | 'day-turn-owner' | 'day-turn-generation' | 'after-commit';
 
 const runSync = async (route: Route, handover: Handover) => {
   const base = emptyRecordFor(date, { beds: route === 'reviewed' ? { H1C1: patient } : {} });

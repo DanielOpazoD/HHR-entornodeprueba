@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests the detail modal's inline type editor flow: clicking "Cambiar"
  * reveals a select, picking a different type and clicking Save fires

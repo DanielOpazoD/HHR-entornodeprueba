@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests for DeviceMenu Logic
  * Verifies device menu logic without complex component rendering.

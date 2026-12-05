@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.unmock('@/application/auth/authSessionUseCases');
-
 const mockSignInWithGoogle = vi.fn();
 const mockHandleSignInRedirectResult = vi.fn();
 const mockGetCurrentAuthSessionState = vi.fn();

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render, renderHook, screen } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';

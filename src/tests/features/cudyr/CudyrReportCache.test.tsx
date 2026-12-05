@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import * as pendingPolicy from '@/domain/cudyr/cudyrPending';
 import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
 import { readCudyrReadView, saveCudyrReadView } from '@/features/cudyr/report/cudyrReadView';

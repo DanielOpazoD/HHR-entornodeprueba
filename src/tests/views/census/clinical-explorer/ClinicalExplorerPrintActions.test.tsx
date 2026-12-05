@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { buildTestCensusRows } from '../censusBedRows.testSupport';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';

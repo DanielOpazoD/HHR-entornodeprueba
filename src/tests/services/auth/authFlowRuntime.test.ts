@@ -20,9 +20,6 @@ vi.mock('@/services/auth/authE2EPopupRuntime', () => ({
   consumeE2EPopupMockUser: vi.fn(() => null),
 }));
 
-vi.unmock('@/services/auth/authFallback');
-vi.unmock('@/services/auth/authGoogleFlow');
-
 import { signInWithGoogle } from '@/services/auth/authGoogleFlow';
 import {
   handleSignInRedirectResult,

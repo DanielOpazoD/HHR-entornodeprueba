@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

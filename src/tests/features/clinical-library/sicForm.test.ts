@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { readFileSync, writeFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import PizZip from 'pizzip';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /**
  * DailyRecordRepository Tests (Expanded)
@@ -34,7 +35,6 @@ vi.unmock('@/services/repositories/dailyRecordRepositoryReadService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryInitializationService');
 vi.unmock('@/services/repositories/dailyRecordRepositorySyncService');
-vi.unmock('@/services/repositories/CatalogRepository');
 
 const { firestoreMock } = vi.hoisted(() => ({
   firestoreMock: {

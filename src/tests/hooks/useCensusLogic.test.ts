@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * useCensusLogic Hook Tests
  * Tests for census view logic and data management
