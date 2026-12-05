@@ -64,7 +64,19 @@ interface ResolvedSyncRecordForTask {
   canRebasePatch?: boolean;
   /** Task narrowed after stripping edits for a bed or crib whose occupant changed. */
   stripped?: StrippedOccupantWork;
+  /** Task narrowed to unapplied plain day fields for per-field replay. */
+  publishTask?: SyncTask;
 }
+
+const withoutAppliedPaths = (source: SyncTask, applied: string[]): SyncTask => ({
+  ...source,
+  syncContract: {
+    ...source.syncContract,
+    changedPaths: normalizeChangedPaths(source.syncContract?.changedPaths).filter(
+      path => !applied.includes(path)
+    ),
+  },
+});
 
 /** The day task's occupant and replay checks, loaded with the outbox. */
 type ReplayChecks = Pick<
@@ -154,12 +166,17 @@ const resolveRecordForSyncTask = async (
     );
   }
   // Its write compares each field with its base inside its transaction (replayPlainDayFields).
-  if (plainDayFieldReplayPaths(task))
+  // When every remaining unapplied path is a plain day field, replay only those fields directly
+  // without rewriting already-applied bed paths (e.g. a lost-ACK bed write followed by a direct
+  // remote write outside the bed tree).
+  const remainingPlainTask = applied.length ? withoutAppliedPaths(task, applied) : task;
+  if (plainDayFieldReplayPaths(remainingPlainTask))
     return {
       record,
       resolution: 'accepted',
       acceptedVersion: remoteLastUpdated,
       storedData: remoteData,
+      publishTask: remainingPlainTask,
     };
   const rebasedPart = withoutUnchangedPlainDayFields(ownTask, remoteRecord, queuedRecord);
   const canRebasePatch =
@@ -254,7 +271,7 @@ const syncDailyRecord = async (
     'syncQueue.writeDailyRecord',
     async (): Promise<SyncTransportResult> => {
       const resolved = await resolveRecordForSyncTask(task, record, runtime, occupants);
-      const publishTask = resolved.stripped?.task ?? task;
+      const publishTask = resolved.publishTask ?? resolved.stripped?.task ?? task;
       if (resolved.resolution === 'already_applied') {
         recordSyncQueueTruthSelectionTelemetry(task, {
           resolution: resolved.resolution,

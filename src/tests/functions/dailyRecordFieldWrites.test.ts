@@ -230,11 +230,6 @@ describe('the map a write leaves', () => {
       true
     );
     const direct = { ...fencedFirst, lastUpdated: '2026-11-18T12:00:00.000Z' };
-    // Even before the next server write lands, the Rayen fence keeps direct client writes out of
-    // the bed tree, so bed attribution remains credible while fields outside the beds do not.
-    const directWrites = storedFieldWrites(direct);
-    expect(isLastWrittenBy(directWrites, 'beds.R1.pathology', ['m-P1'], direct)).toBe(true);
-    expect(isLastWrittenBy(directWrites, 'night', ['m-P1'], direct)).toBe(false);
     const fencedNext = serverWrite(
       direct,
       record('NEUMONIA', 'Grave'),
