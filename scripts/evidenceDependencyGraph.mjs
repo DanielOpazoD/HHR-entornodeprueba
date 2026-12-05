@@ -59,7 +59,6 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
   }),
   'test-runtime-governance': reportNode({
     command: 'report:test-runtime-governance',
-    dependencies: ['unit-shard-runtime-profile'],
     artifacts: ['reports/test-runtime-governance.json', 'reports/test-runtime-governance.md'],
     fileDependencies: [
       'reports/e2e/critical-operational-metrics.json',
@@ -68,9 +67,13 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
       '.github/workflows/nightly-test-runtime.yml',
       'scripts/check-test-governance.mjs',
       'scripts/config/test-runtime-governance.json',
+      'scripts/config/unit-shard-balance.json',
       'scripts/report-test-runtime-governance.mjs',
+      'scripts/run-unit-shard.mjs',
       'scripts/testRuntimeGovernanceSupport.mjs',
+      'scripts/unitShardBalanceSupport.mjs',
       'src/tests/build/testRuntimeGovernanceSupport.test.ts',
+      'src/tests/build/unitShardBalanceSupport.test.ts',
       'src/tests/build/ciWorkflowGovernance.test.ts',
       'src/tests/support/clinicalSyncSimulator/clinicalSyncSimulator.census.test.ts',
       'src/tests/support/clinicalSyncSimulator/clinicalSyncSimulator.dmi-episode.test.ts',
@@ -78,19 +81,6 @@ export const EVIDENCE_DEPENDENCY_GRAPH = {
       'src/tests/support/clinicalSyncSimulator/clinicalSyncSimulator.test.ts',
       'src/tests/support/clinicalSyncSimulator/clinicalSyncSimulatorFixtures.ts',
       'src/tests/support/clinicalSyncSimulator/rayenSyncAcceptanceFixtures.ts',
-    ],
-  }),
-  'unit-shard-runtime-profile': reportNode({
-    command: 'report:unit-shard-runtime-profile',
-    artifacts: ['reports/unit-shard-runtime-profile.json', 'reports/unit-shard-runtime-profile.md'],
-    fileDependencies: [
-      'reports/unit-shard-vitest-profile.json',
-      'scripts/config/unit-shard-balance.json',
-      'scripts/profile-unit-shard-runtime.mjs',
-      'scripts/report-unit-shard-runtime-profile.mjs',
-      'scripts/run-unit-shard.mjs',
-      'scripts/unitShardBalanceSupport.mjs',
-      'src/tests/build/unitShardBalanceSupport.test.ts',
     ],
   }),
 };

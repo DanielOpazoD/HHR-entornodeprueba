@@ -175,15 +175,15 @@ export const parseUnitShardRunArguments = args => {
   };
 };
 
-const NODE_ENVIRONMENT_DIRECTIVE = /@vitest-environment\s+node\b/;
+const JSDOM_ENVIRONMENT_DIRECTIVE = /@vitest-environment\s+jsdom\b/;
 
-const hasNodeEnvironmentDirective = (root, file) => {
+const hasJsdomEnvironmentDirective = (root, file) => {
   try {
     const fd = fs.openSync(path.join(root, file), 'r');
     try {
       const buffer = Buffer.alloc(400);
       const bytesRead = fs.readSync(fd, buffer, 0, 400, 0);
-      return NODE_ENVIRONMENT_DIRECTIVE.test(buffer.toString('utf8', 0, bytesRead));
+      return JSDOM_ENVIRONMENT_DIRECTIVE.test(buffer.toString('utf8', 0, bytesRead));
     } finally {
       fs.closeSync(fd);
     }
@@ -193,13 +193,13 @@ const hasNodeEnvironmentDirective = (root, file) => {
 };
 
 const resolvePerFileOverheadMs = (root, file, config) => {
-  const defaultOverheadMs = Number(config?.perFileOverheadMs || 0);
+  const jsdomOverheadMs = Number(config?.perFileOverheadMs || 0);
   if (config?.nodePerFileOverheadMs === undefined || config?.nodePerFileOverheadMs === null) {
-    return defaultOverheadMs;
+    return jsdomOverheadMs;
   }
-  return hasNodeEnvironmentDirective(root, file)
-    ? Number(config.nodePerFileOverheadMs || 0)
-    : defaultOverheadMs;
+  return hasJsdomEnvironmentDirective(root, file)
+    ? jsdomOverheadMs
+    : Number(config.nodePerFileOverheadMs || 0);
 };
 
 export const estimateDurationByFile = ({
@@ -485,14 +485,13 @@ export const buildUnitShardBalanceReport = (
 ) => {
   const config = preloadedConfig ?? loadUnitShardBalanceConfig(root);
   const files = preloadedFiles ?? discoverUnitTestFiles(root, config);
-  const persistedProfile = safeReadJson(root, REPORT_PATH);
   // Published calibration makes every runner use the same inputs. Historical
   // snapshots and private profiling output must not silently reshuffle CI files.
   const measuredDurations =
     config.durationSource === 'hints' && !useLocalMeasurements
       ? {}
       : {
-          ...normalizePersistedDurationByFile(persistedProfile, config, root),
+          ...normalizePersistedDurationByFile(safeReadJson(root, REPORT_PATH), config, root),
           ...readVitestJsonDurations(root, RAW_VITEST_PROFILE_PATH),
         };
 

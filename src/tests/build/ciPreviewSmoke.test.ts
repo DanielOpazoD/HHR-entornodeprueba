@@ -87,11 +87,16 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
     // decompressing, so download-artifact never stream-unzips a zip within a zip.
     const blob = `preview-smoke-blob-${lane}.zip`;
     const producerJob = lane === 'app' ? appLanes : dicomLanes;
-    const upload = producerJob.steps.find(step => step.with?.name === blob);
-    expect(upload?.if).toBe(`always() && matrix.lane == '${lane}'`);
+    const expectedUploadName = lane === 'app' ? blob : 'preview-smoke-blob-${{ matrix.lane }}.zip';
+    const expectedUploadPath =
+      lane === 'app'
+        ? `reports/e2e/preview-blobs/${lane}/${blob}`
+        : 'reports/e2e/preview-blobs/${{ matrix.lane }}/preview-smoke-blob-${{ matrix.lane }}.zip';
+    const upload = producerJob.steps.find(step => step.with?.name === expectedUploadName);
+    expect(upload?.if).toBe(lane === 'app' ? `always() && matrix.lane == '${lane}'` : 'always()');
     expect(upload?.uses).toBe('actions/upload-artifact@v7');
     expect(upload?.with).toMatchObject({
-      path: `reports/e2e/preview-blobs/${lane}/${blob}`,
+      path: expectedUploadPath,
       archive: false,
       'if-no-files-found': 'error',
     });

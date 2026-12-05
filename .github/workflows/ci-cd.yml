@@ -237,21 +237,11 @@ jobs:
         uses: ./.github/actions/setup-ci-dependencies
       - name: Run critical coverage shard
         run: node scripts/run-critical-coverage.mjs --shard=${{ matrix.shard }}/2
-      - name: Upload complete shard 1 report
-        if: matrix.shard == 1
+      - name: Upload complete shard report
         uses: actions/upload-artifact@v7
         with:
-          name: critical-coverage-shard-1
-          path: reports/critical-coverage-blobs/shard-1.json
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-      - name: Upload complete shard 2 report
-        if: matrix.shard == 2
-        uses: actions/upload-artifact@v7
-        with:
-          name: critical-coverage-shard-2
-          path: reports/critical-coverage-blobs/shard-2.json
+          name: critical-coverage-shard-${{ matrix.shard }}
+          path: reports/critical-coverage-blobs/shard-${{ matrix.shard }}.json
           if-no-files-found: error
           overwrite: true
           retention-days: 7
@@ -433,39 +423,12 @@ jobs:
         env:
           CI: true
 
-      - name: Upload unit 1 execution evidence
-        if: always() && matrix.shard == 1
+      - name: Upload unit shard execution evidence
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-execution-evidence-unit-1
-          path: reports/execution/unit-1.evidence.json
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload unit 2 execution evidence
-        if: always() && matrix.shard == 2
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-evidence-unit-2
-          path: reports/execution/unit-2.evidence.json
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload unit 3 execution evidence
-        if: always() && matrix.shard == 3
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-evidence-unit-3
-          path: reports/execution/unit-3.evidence.json
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload unit 4 execution evidence
-        if: always() && matrix.shard == 4
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-evidence-unit-4
-          path: reports/execution/unit-4.evidence.json
+          name: test-execution-evidence-unit-${{ matrix.shard }}
+          path: reports/execution/unit-${{ matrix.shard }}.evidence.json
           overwrite: true
           if-no-files-found: error
           retention-days: 30
@@ -709,37 +672,11 @@ jobs:
         env:
           CI: true
 
-      - name: Upload isolated lane 1 evidence and diagnostics
-        if: always() && matrix.lane == '1'
+      - name: Upload isolated lane evidence and diagnostics
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-critical-lane-${{ github.run_attempt }}-1
-          path: |
-            reports/e2e/**
-            reports/execution/**
-            playwright-report/**
-            test-results/**
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload isolated lane 2 evidence and diagnostics
-        if: always() && matrix.lane == '2'
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-critical-lane-${{ github.run_attempt }}-2
-          path: |
-            reports/e2e/**
-            reports/execution/**
-            playwright-report/**
-            test-results/**
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload isolated lane 3 evidence and diagnostics
-        if: always() && matrix.lane == '3'
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-critical-lane-${{ github.run_attempt }}-3
+          name: e2e-critical-lane-${{ github.run_attempt }}-${{ matrix.lane }}
           path: |
             reports/e2e/**
             reports/execution/**
@@ -894,46 +831,13 @@ jobs:
         env:
           CI: true
 
-      - name: Upload dicom-graphics-stress lane report
-        if: always() && matrix.lane == 'dicom-graphics-stress'
+      - name: Upload preview lane report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           # archive: false names the artifact after the file; keep both equal.
-          name: preview-smoke-blob-dicom-graphics-stress.zip
-          path: reports/e2e/preview-blobs/dicom-graphics-stress/preview-smoke-blob-dicom-graphics-stress.zip
-          archive: false
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-      - name: Upload dicom-1 lane report
-        if: always() && matrix.lane == 'dicom-1'
-        uses: actions/upload-artifact@v7
-        with:
-          # archive: false names the artifact after the file; keep both equal.
-          name: preview-smoke-blob-dicom-1.zip
-          path: reports/e2e/preview-blobs/dicom-1/preview-smoke-blob-dicom-1.zip
-          archive: false
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-      - name: Upload dicom-2 lane report
-        if: always() && matrix.lane == 'dicom-2'
-        uses: actions/upload-artifact@v7
-        with:
-          # archive: false names the artifact after the file; keep both equal.
-          name: preview-smoke-blob-dicom-2.zip
-          path: reports/e2e/preview-blobs/dicom-2/preview-smoke-blob-dicom-2.zip
-          archive: false
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-      - name: Upload dicom-3 lane report
-        if: always() && matrix.lane == 'dicom-3'
-        uses: actions/upload-artifact@v7
-        with:
-          # archive: false names the artifact after the file; keep both equal.
-          name: preview-smoke-blob-dicom-3.zip
-          path: reports/e2e/preview-blobs/dicom-3/preview-smoke-blob-dicom-3.zip
+          name: preview-smoke-blob-${{ matrix.lane }}.zip
+          path: reports/e2e/preview-blobs/${{ matrix.lane }}/preview-smoke-blob-${{ matrix.lane }}.zip
           archive: false
           if-no-files-found: error
           overwrite: true
