@@ -64,12 +64,14 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   const patchRecord = useOptionalDailyRecordPatch();
   const repository = useOptionalRepositories()?.dailyRecord;
   const recordRef = useLatestRef(record);
-  const patient = isOpen && !isEditing && bedId ? record?.beds[bedId] : undefined;
+  const patient =
+    isOpen && !isEditing && bedId && record?.date === recordDate ? record.beds[bedId] : undefined;
   const center = getTransferCenterLabel({ receivingCenter, receivingCenterOther });
   const pack =
-    isTransferPaperworkEnabled() && patient?.patientName
+    isOpen && !isEditing && isTransferPaperworkEnabled()
       ? resolveTransferPaperworkPack(center)
       : undefined;
+  const canPrepare = Boolean(patient?.patientName && patchRecord && recordDate);
   const subject = patient ? getTransferPaperworkSubject(patient) : '';
   const paperworkKey = JSON.stringify([recordDate, bedId, subject, pack?.id]);
   const paperworkKeyRef = useLatestRef(paperworkKey);
@@ -325,19 +327,24 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               />
             </label>
           )}
-          {pack && patchRecord && (
-            <div className="space-y-1">
+          {pack && (
+            <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3 sm:p-4">
               <button
                 type="button"
-                disabled={loadingPaperwork === paperworkKey}
+                disabled={!canPrepare || loadingPaperwork === paperworkKey}
                 onClick={() => void openPaperwork()}
-                className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60"
               >
                 <ClipboardList size={16} aria-hidden="true" />
                 {loadingPaperwork === paperworkKey
                   ? 'Buscando preparación…'
                   : 'Preparar formularios'}
               </button>
+              {!canPrepare && (
+                <p className="text-sm text-slate-700">
+                  Vuelve a abrir el traslado cuando el Censo tenga los datos de esta cama.
+                </p>
+              )}
               {storedDraft && (
                 <p className="text-xs text-slate-600">Hay una preparación guardada en el censo.</p>
               )}

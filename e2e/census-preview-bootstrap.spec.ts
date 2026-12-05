@@ -1344,6 +1344,8 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
       (element as HTMLButtonElement).click();
     });
     await page.getByText('Trasladar', { exact: true }).click();
+    await confirm.getByLabel('Medio de Evacuación').selectOption('Avión comercial');
+    await confirm.getByLabel('Acompañante vuelo comercial').selectOption({ label: 'Enfermera' });
     await confirm.getByLabel('Centro que Recibe').selectOption('Hospital Salvador');
   };
   const prepare = confirm.getByRole('button', { name: /Preparar|Continuar|Retomar/ });
