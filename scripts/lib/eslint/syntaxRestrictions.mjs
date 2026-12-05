@@ -119,7 +119,6 @@ export const LEGACY_FUNCTIONS_V1_FILES = [
   'functions/lib/nursingHandoffDevice.js',
   'functions/lib/nursingHandoffHosted.js',
   'functions/lib/pruneDailyRecordHistory.js',
-  'functions/lib/woundCareMobileUploadFunctions.js',
 ];
 
 export const FUNCTIONS_V1_RESTRICTION = {

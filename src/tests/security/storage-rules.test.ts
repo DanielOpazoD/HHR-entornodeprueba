@@ -342,8 +342,9 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     await assertFails(getBytes(ref(unauth, target)));
   });
 
-  it('restricts reminders storage writes to clinical write roles', async () => {
+  it('restricts reminders storage writes to admins, matching Firestore rules', async () => {
     const target = 'reminders/hhr/banner.png';
+    const admin = testEnv.authenticatedContext('reminder_admin', { role: 'admin' }).storage();
     const nurse = testEnv
       .authenticatedContext('reminder_nurse', { role: 'nurse_hospital' })
       .storage();
@@ -353,8 +354,9 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     const viewer = testEnv.authenticatedContext('reminder_viewer', { role: 'viewer' }).storage();
     const unauth = testEnv.unauthenticatedContext().storage();
 
-    await assertSucceeds(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/png'));
+    await assertSucceeds(uploadClinicalAttachment(admin, target, new Uint8Array(64), 'image/png'));
     await assertSucceeds(getBytes(ref(doctor, target)));
+    await assertFails(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/png'));
     await assertFails(uploadClinicalAttachment(doctor, target, new Uint8Array(64), 'image/png'));
     await assertFails(uploadClinicalAttachment(viewer, target, new Uint8Array(64), 'image/png'));
     await assertFails(uploadClinicalAttachment(unauth, target, new Uint8Array(64), 'image/png'));

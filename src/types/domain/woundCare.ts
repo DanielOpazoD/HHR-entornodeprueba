@@ -88,40 +88,6 @@ export interface WoundCarePhoto {
 }
 
 // ============================================================================
-// Mobile QR Upload Session
-// ============================================================================
-
-export type WoundCareMobileUploadScope = 'wound_care_upload_only';
-
-export interface WoundCareMobileUploadSession {
-  sessionId: string;
-  hospitalId: string;
-  episodeKey: string;
-  patientRut: string;
-  patientName: string;
-  createdBy: WoundCareAuditActor;
-  createdAt: string;
-  expiresAt: string;
-  scope: WoundCareMobileUploadScope;
-  revokedAt?: string;
-  revokedBy?: WoundCareAuditActor;
-  /**
-   * Maximum number of photos that can be uploaded against this session
-   * before the backend rejects further attempts. Caps the blast radius
-   * of a leaked QR code. Sessions persisted before this field was
-   * added may omit it; the backend treats `undefined` as a generous
-   * default.
-   */
-  maxUploads?: number;
-  /**
-   * Number of photos already uploaded through this session. Incremented
-   * by `uploadWoundCareMobilePhoto` after a successful write. Starts at
-   * 0 on creation.
-   */
-  uploadCount?: number;
-}
-
-// ============================================================================
 // Timeline / Aggregates
 // ============================================================================
 

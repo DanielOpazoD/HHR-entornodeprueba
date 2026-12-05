@@ -31,7 +31,6 @@ import {
   PrescriptionAdminView,
   PrescriptionUploadView,
   PrescriptionVisorView,
-  WoundCareMobileUploadView,
 } from '@/views/LazyViews';
 import { resolveRuntimeLoadingScreenMode } from '@/app-shell/bootstrap/appShellLoadingPolicy';
 import { AuditProvider } from '@/context/AuditContext';
@@ -98,7 +97,6 @@ function App({ openingDay }: { openingDay: string }) {
   }, [bootstrapState.status]);
 
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-  const isWoundCareMobileUploadRoute = pathname.startsWith('/wound-care/mobile-upload/');
   const isPrescriptionsUploadRoute = pathname.startsWith('/recetas/upload');
   const isPrescriptionsVisorRoute = pathname.startsWith('/recetas/visor');
   const isPrescriptionsAdminRoute = pathname.startsWith('/admin/recetas-config');
@@ -109,10 +107,7 @@ function App({ openingDay }: { openingDay: string }) {
   const isDocumentScannerLocalQueueRoute =
     import.meta.env.DEV && pathname.startsWith('/documentos/pendientes-local');
   const isPublicStandaloneRoute =
-    isWoundCareMobileUploadRoute ||
-    isPrescriptionsUploadRoute ||
-    isDocumentScannerDemoRoute ||
-    isDocumentScannerLocalQueueRoute;
+    isPrescriptionsUploadRoute || isDocumentScannerDemoRoute || isDocumentScannerLocalQueueRoute;
   const isAuthenticatedStandaloneRoute =
     bootstrapState.status === 'authenticated' &&
     (isPrescriptionsVisorRoute || isPrescriptionsAdminRoute || isDocumentScannerQueueRoute);
@@ -140,16 +135,6 @@ function App({ openingDay }: { openingDay: string }) {
           bootstrapState,
         })
       : null;
-
-  if (isWoundCareMobileUploadRoute) {
-    return (
-      <VersionedAppShell>
-        <React.Suspense fallback={<ViewLoader />}>
-          <WoundCareMobileUploadView />
-        </React.Suspense>
-      </VersionedAppShell>
-    );
-  }
 
   if (isPrescriptionsUploadRoute) {
     return (

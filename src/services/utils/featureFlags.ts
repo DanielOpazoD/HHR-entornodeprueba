@@ -1,7 +1,6 @@
 export const FEATURE_FLAGS = {
   SPECIALTY_RULES_MEMORY: false,
   SPECIALTY_JEV_CONSULTATION: false,
-  WOUND_CARE_MOBILE_UPLOAD: false,
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;

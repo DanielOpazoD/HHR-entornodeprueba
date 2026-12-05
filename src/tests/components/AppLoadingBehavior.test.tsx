@@ -35,7 +35,6 @@ vi.mock('@/views/LazyViews', () => ({
   PrescriptionUploadView: () => <div>Prescription upload</div>,
   PrescriptionVisorView: () => <div>Prescription viewer</div>,
   PrescriptionAdminView: () => <div>Prescription admin</div>,
-  WoundCareMobileUploadView: () => <div>Wound upload</div>,
 }));
 
 const createAuth = (
@@ -108,7 +107,6 @@ describe('App loading behavior', () => {
     ['/recetas/upload', 'unauthenticated'],
     ['/recetas/visor', 'authenticated'],
     ['/admin/recetas-config', 'authenticated'],
-    ['/wound-care/mobile-upload/synthetic', 'unauthenticated'],
   ])('mounts one shared recovery on %s (%s)', async (pathname, status) => {
     window.location.pathname = pathname;
     mockUseAppBootstrapState.mockReturnValue({

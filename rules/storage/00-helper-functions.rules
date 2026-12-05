@@ -92,7 +92,7 @@ service firebase.storage {
     }
 
     function canWriteReminderAssets() {
-      return hasClinicalWriteRole();
+      return hasNormalizedRole(['admin']);
     }
 
     function canReadClinicalStorage() {

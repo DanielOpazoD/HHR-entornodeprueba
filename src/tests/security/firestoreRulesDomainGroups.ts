@@ -416,13 +416,14 @@ export function registerFirestoreRulesDomainGroups({
     });
   });
 
-  describe('Wound Care Mobile Upload Sessions', () => {
+  describe('Wound Care Mobile Upload Sessions (retired)', () => {
     const sessionPath = 'hospitals/H1/woundCareMobileUploadSessions/session-1';
 
-    it('Allows admin and nurse_hospital to read active upload sessions while denying viewers and specialists', async () => {
-      await setupDoc(admin(), sessionPath, { status: 'active', patientRut: '12.345.678-5' });
-      await assertSucceeds(admin().doc(sessionPath).get());
-      await assertSucceeds(nurse().doc(sessionPath).get());
+    it('Denies all client access after retiring mobile QR upload sessions', async () => {
+      await setupDocBypass(sessionPath, { status: 'active', patientRut: '12.345.678-5' });
+      await assertFails(admin().doc(sessionPath).get());
+      await assertFails(admin().doc(sessionPath).set({ status: 'active' }));
+      await assertFails(nurse().doc(sessionPath).get());
       await assertFails(authed().doc(sessionPath).get());
       await assertFails(specialist().doc(sessionPath).get());
       await assertFails(unauth().doc(sessionPath).get());

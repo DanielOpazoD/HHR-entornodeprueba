@@ -380,7 +380,6 @@
         "src/tests/components/laboratory/LabResultsViewerModal.test.tsx",
         "src/tests/features/backup/backupComponents.test.tsx",
         "src/tests/features/clinical-documents/ClinicalDocumentPharmacyForms.test.tsx",
-        "src/tests/features/wound-care/useWoundCareMobileUploadSession.test.tsx",
         "src/tests/functions/userFacingFunctionMemory.test.ts",
         "src/tests/hooks/laboratory/useLabViewer.test.ts",
         "src/tests/hooks/useDailyRecord.census-action-matrix.test.tsx",
