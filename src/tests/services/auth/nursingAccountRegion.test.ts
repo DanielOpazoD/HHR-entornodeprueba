@@ -24,11 +24,13 @@ vi.mock('@/services/auth/authRoleLookup', () => ({ clearRecentAuthRoleLookups: v
 
 import { callAccount, accountErrorMessage } from '@/services/auth/nursingAccountService';
 import { loadFunctionsModule } from '@/services/firebase-runtime/functionsModuleLoader';
+import { resetSantiagoCallableCooldownsForTest } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 
 describe('RUT callable regional rollout', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    resetSantiagoCallableCooldownsForTest();
     vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'hhr-pruebas');
     vi.stubEnv('VITE_ACCOUNT_FUNCTIONS_REGION', undefined);
     mocks.getFunctions.mockResolvedValue(mocks.defaultFunctions);
@@ -36,7 +38,10 @@ describe('RUT callable regional rollout', () => {
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
     mocks.invoke.mockResolvedValue({ data: { ok: true } });
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    resetSantiagoCallableCooldownsForTest();
+    vi.unstubAllEnvs();
+  });
 
   it.each([undefined, ''])('defaults only hhr-pruebas to Santiago with flag %j', async flag => {
     vi.stubEnv('VITE_ACCOUNT_FUNCTIONS_REGION', flag);
@@ -109,9 +114,25 @@ describe('RUT callable regional rollout', () => {
     'requestNursingPasswordRecovery',
     'resetNursingPassword',
     'changeNursingPassword',
-  ])('preserves the existing route for %s under every regional flag', async name => {
-    for (const region of [undefined, 'us-central1', 'southamerica-east1', 'southamerica-west1']) {
+  ])('routes Wave 4 callable %s to Santiago on hhr-pruebas and honors legacy flags', async name => {
+    for (const region of [undefined, 'southamerica-west1']) {
       vi.clearAllMocks();
+      resetSantiagoCallableCooldownsForTest();
+      vi.stubEnv('VITE_ACCOUNT_FUNCTIONS_REGION', region);
+      await callAccount(name);
+      expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-west1');
+      expect(mocks.getFunctions).not.toHaveBeenCalled();
+      expect(mocks.httpsCallable).toHaveBeenCalledExactlyOnceWith(
+        mocks.regionalFunctions,
+        `${name}Santiago`,
+        { timeout: 60000 }
+      );
+      expect(mocks.invoke).toHaveBeenCalledOnce();
+    }
+
+    for (const region of ['us-central1', 'southamerica-east1']) {
+      vi.clearAllMocks();
+      resetSantiagoCallableCooldownsForTest();
       vi.stubEnv('VITE_ACCOUNT_FUNCTIONS_REGION', region);
       await callAccount(name);
       expect(mocks.getFunctions).toHaveBeenCalledOnce();
@@ -247,14 +268,58 @@ describe('RUT callable regional rollout', () => {
     }
   );
 
-  it('never moves other account operations to another endpoint after a transport failure', async () => {
-    const error = functionsError('functions/internal');
-    mocks.invoke.mockRejectedValue(error);
-    await expect(callAccount('changeNursingPassword', credentials)).rejects.toBe(error);
-    expect(mocks.invoke).toHaveBeenCalledOnce();
-    expect(mocks.getRegionalFunctions).not.toHaveBeenCalled();
-    expect(mocks.recordTelemetry).not.toHaveBeenCalled();
-  });
+  it.each(['functions/unavailable', 'functions/internal'])(
+    'falls back to US Gen 1 for Wave 4 account operations on recoverable Santiago %s and cools down',
+    async code => {
+      mocks.invoke
+        .mockRejectedValueOnce(functionsError(code))
+        .mockResolvedValueOnce({ data: { ok: true, source: 'us-fallback' } })
+        .mockResolvedValueOnce({ data: { ok: true, source: 'us-cooldown' } });
+
+      await expect(callAccount('listNursingAccounts')).resolves.toEqual({
+        ok: true,
+        source: 'us-fallback',
+      });
+      expect(mocks.httpsCallable.mock.calls).toEqual([
+        [mocks.regionalFunctions, 'listNursingAccountsSantiago', { timeout: 60000 }],
+        [mocks.defaultFunctions, 'listNursingAccounts', { timeout: 60000 }],
+      ]);
+
+      // Within the 5-minute cooldown, the same endpoint goes straight to US Gen 1.
+      await expect(callAccount('listNursingAccounts')).resolves.toEqual({
+        ok: true,
+        source: 'us-cooldown',
+      });
+      expect(mocks.httpsCallable).toHaveBeenCalledTimes(3);
+      expect(mocks.httpsCallable).toHaveBeenLastCalledWith(
+        mocks.defaultFunctions,
+        'listNursingAccounts',
+        { timeout: 60000 }
+      );
+      expect(mocks.recordTelemetry).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    functionsError('functions/deadline-exceeded'),
+    functionsError('functions/permission-denied'),
+    functionsError('functions/already-exists'),
+    functionsError('functions/invalid-argument'),
+    Object.assign(new Error('handler failure'), {
+      code: 'functions/internal',
+      details: { reason: 'handler_executed' },
+    }),
+  ])(
+    'never falls back for Wave 4 mutations after a non-recoverable Santiago error: %s',
+    async error => {
+      mocks.invoke.mockRejectedValueOnce(error);
+      await expect(callAccount('changeNursingPassword', credentials)).rejects.toBe(error);
+      expect(mocks.invoke).toHaveBeenCalledOnce();
+      expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-west1');
+      expect(mocks.getFunctions).not.toHaveBeenCalled();
+      expect(mocks.recordTelemetry).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('nursing account error messages', () => {

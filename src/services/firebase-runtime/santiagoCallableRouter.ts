@@ -15,17 +15,23 @@ export const resetSantiagoCallableCooldownsForTest = (): void => {
   santiagoFallbackUntilByEndpoint.clear();
 };
 
-export const shouldPreferSantiagoFunctions = (runtimeProjectId?: string): boolean => {
-  const requested = import.meta.env.VITE_CLINICAL_FUNCTIONS_REGION;
-  if (requested === 'legacy' || requested === 'southamerica-east1' || requested === 'us-central1') {
-    return false;
-  }
-  if (requested === SANTIAGO_FUNCTIONS_REGION) {
-    return true;
+export const shouldPreferSantiagoForRegionEnv = (
+  requested: string | undefined,
+  runtimeProjectId?: string
+): boolean => {
+  const normalized = requested?.trim();
+  if (normalized) {
+    return normalized === SANTIAGO_FUNCTIONS_REGION;
   }
   const activeProjectId = runtimeProjectId?.trim() || import.meta.env.VITE_FIREBASE_PROJECT_ID;
   return activeProjectId === 'hhr-pruebas';
 };
+
+export const shouldPreferSantiagoFunctions = (runtimeProjectId?: string): boolean =>
+  shouldPreferSantiagoForRegionEnv(
+    import.meta.env.VITE_CLINICAL_FUNCTIONS_REGION,
+    runtimeProjectId
+  );
 
 const normalizeCallableErrorCode = (error: unknown): string =>
   String((error as { code?: unknown } | null)?.code ?? '')
@@ -70,6 +76,12 @@ export interface SantiagoPreferredCallableOptions {
     Partial<Pick<FunctionsRuntime, 'getRegionalFunctions' | 'getProjectId'>>;
   /** Disable fallback for best-effort calls (such as warmups) that should not fire twice. */
   allowFallback?: boolean;
+  /** Explicit regional preference override (defaults to `shouldPreferSantiagoFunctions`). */
+  preferSantiago?: boolean;
+  /** Custom fallback eligibility classifier (defaults to `isRecoverableSantiagoEndpointError`). */
+  isRecoverableError?: (error: unknown) => boolean;
+  /** Optional isolated cooldown map (defaults to the shared module-level map). */
+  cooldownStore?: Map<string, number>;
 }
 
 export const invokeSantiagoPreferredCallable = async <Request, Result>(
@@ -84,14 +96,20 @@ export const invokeSantiagoPreferredCallable = async <Request, Result>(
     checkSession,
     runtime = defaultFunctionsRuntime,
     allowFallback = true,
+    preferSantiago,
+    isRecoverableError = isRecoverableSantiagoEndpointError,
+    cooldownStore = santiagoFallbackUntilByEndpoint,
   } = options;
   const callableOptions = timeoutMs ? { timeout: timeoutMs } : undefined;
+  const invokeCallable = (callable: (data?: Request) => Promise<{ data: Result }>) =>
+    payload === undefined ? callable() : callable(payload);
 
   checkSession?.();
 
-  const cooldownUntil = santiagoFallbackUntilByEndpoint.get(santiagoName) ?? 0;
+  const cooldownUntil = cooldownStore.get(santiagoName) ?? 0;
+  const prefersRegional = preferSantiago ?? shouldPreferSantiagoFunctions(runtime.getProjectId?.());
   const shouldTrySantiago =
-    shouldPreferSantiagoFunctions(runtime.getProjectId?.()) &&
+    prefersRegional &&
     typeof runtime.getRegionalFunctions === 'function' &&
     Date.now() >= cooldownUntil;
 
@@ -105,15 +123,15 @@ export const invokeSantiagoPreferredCallable = async <Request, Result>(
       : httpsCallable<Request, Result>(santiagoRuntime, santiagoName);
     checkSession?.();
     try {
-      const response = await santiagoCallable(payload);
+      const response = await invokeCallable(santiagoCallable);
       checkSession?.();
       return response.data;
     } catch (error) {
       checkSession?.();
-      if (!allowFallback || !isRecoverableSantiagoEndpointError(error)) {
+      if (!allowFallback || !isRecoverableError(error)) {
         throw error;
       }
-      santiagoFallbackUntilByEndpoint.set(santiagoName, Date.now() + SANTIAGO_FALLBACK_COOLDOWN_MS);
+      cooldownStore.set(santiagoName, Date.now() + SANTIAGO_FALLBACK_COOLDOWN_MS);
     }
   }
 
@@ -128,7 +146,7 @@ export const invokeSantiagoPreferredCallable = async <Request, Result>(
     : httpsCallable<Request, Result>(fallbackRuntime, fallbackName);
   checkSession?.();
   try {
-    const response = await fallbackCallable(payload);
+    const response = await invokeCallable(fallbackCallable);
     checkSession?.();
     return response.data;
   } catch (error) {

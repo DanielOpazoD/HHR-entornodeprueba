@@ -9,6 +9,10 @@ import type { Functions } from 'firebase/functions';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { isSessionPersistenceConfigured } from '@/services/firebase-runtime/firebaseServiceBootstrap';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import {
+  invokeSantiagoPreferredCallable,
+  shouldPreferSantiagoForRegionEnv,
+} from '@/services/firebase-runtime/santiagoCallableRouter';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import {
   clearConfirmedAuthRole,
@@ -43,6 +47,17 @@ export interface NursingAccountList {
   recentAudit: { id: string; actorUid: string; targetUid: string; action: string; at: number }[];
 }
 
+const WAVE4_SANTIAGO_ACCOUNT_CALLABLES = new Set([
+  'createNursingAccount',
+  'listNursingAccounts',
+  'manageNursingAccount',
+  'enableIndividualAccounts',
+  'activateNursingAccount',
+  'requestNursingPasswordRecovery',
+  'resetNursingPassword',
+  'changeNursingPassword',
+]);
+
 // The SDK reports these when a regional endpoint gave no usable answer (network or CORS-less
 // platform failure, timeout) or failed unexpectedly. Credential and rate-limit rejections are final.
 const REGIONAL_SIGN_IN_FALLBACK_CODES = new Set([
@@ -68,6 +83,18 @@ export const callAccount = async <T>(
   data: Record<string, unknown> = {}
 ): Promise<T> => {
   const requestedRegion = import.meta.env.VITE_ACCOUNT_FUNCTIONS_REGION;
+  if (WAVE4_SANTIAGO_ACCOUNT_CALLABLES.has(name)) {
+    return invokeSantiagoPreferredCallable<Record<string, unknown>, T>(data, {
+      santiagoName: `${name}Santiago`,
+      fallbackName: name,
+      timeoutMs: 60000,
+      runtime: defaultFunctionsRuntime,
+      preferSantiago: shouldPreferSantiagoForRegionEnv(
+        requestedRegion,
+        defaultFunctionsRuntime.getProjectId?.()
+      ),
+    });
+  }
   const defaultRegion =
     import.meta.env.VITE_FIREBASE_PROJECT_ID === 'hhr-pruebas'
       ? 'southamerica-west1'
@@ -120,10 +147,7 @@ export interface InitialAccountSetup {
 
 export const establishNursingSession = async (
   action:
-    | 'signInWithRut'
-    | 'activateNursingAccount'
-    | 'changeNursingPassword'
-    | 'resetNursingPassword',
+    'signInWithRut' | 'activateNursingAccount' | 'changeNursingPassword' | 'resetNursingPassword',
   data: Record<string, unknown>,
   isCurrent: () => boolean = () => true
 ): Promise<void | InitialAccountSetup> => {
