@@ -123,7 +123,12 @@ describe('useCensusTableBindingsModel', () => {
     vi.mocked(useCensusTableRuntime).mockReturnValue(
       asHookValue<ReturnType<typeof useCensusTableRuntime>>({
         beds: {},
-        meta: { date: '2026-03-10', rayenCoverageCompletedAt: '', activeExtraBeds: [] },
+        meta: {
+          date: '2026-03-10',
+          rayenCoverageCompletedAt: '',
+          activeExtraBeds: [],
+          bedTypeOverrides: {},
+        },
         columns: defaultColumns,
         isEditMode: false,
         canDeleteRecord: true,
@@ -158,7 +163,12 @@ describe('useCensusTableBindingsModel', () => {
     const handleRowAction = vi.fn();
     const handleColumnResize = vi.fn();
     const sharedRuntime = {
-      meta: { date: '2026-03-10', rayenCoverageCompletedAt: '', activeExtraBeds: [] },
+      meta: {
+        date: '2026-03-10',
+        rayenCoverageCompletedAt: '',
+        activeExtraBeds: [],
+        bedTypeOverrides: {},
+      },
       columns: defaultColumns,
       isEditMode: false,
       canDeleteRecord: true,

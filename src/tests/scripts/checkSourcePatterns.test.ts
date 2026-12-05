@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const GUARD = path.resolve('scripts/check-source-patterns.mjs');
 const roots: string[] = [];
 const CONTROLLERS = 'src/features/census/controllers/';
-const LAZY_VIEWS = 'src/views/LazyViews.ts';
+const LAZY_VIEWS = 'src/app-shell/routing/LazyViews.ts';
 
 /** Runs the guard on a synthetic repository made of `files`. */
 const runGuard = (files: Record<string, string>) => {

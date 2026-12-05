@@ -40,7 +40,7 @@
     {
       "layer": 6,
       "name": "composición",
-      "folders": ["app-shell", "views", "(raíz)"],
+      "folders": ["app-shell", "(raíz)"],
       "responsibility": "Arranque, rutas y vistas perezosas; (raíz) son los archivos directos de src/."
     }
   ],

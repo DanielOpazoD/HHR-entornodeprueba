@@ -339,6 +339,7 @@ describe('DailyRecordContext', () => {
       date: '2026-10-10',
       rayenCoverageCompletedAt: '',
       activeExtraBeds: [],
+      bedTypeOverrides: {},
     });
 
     // Unrelated sync tick, staff edit, and movement edit must not re-render either narrow consumer.

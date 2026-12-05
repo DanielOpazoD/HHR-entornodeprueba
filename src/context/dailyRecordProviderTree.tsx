@@ -66,13 +66,10 @@ export interface DailyRecordMetaValue {
   date?: string;
   rayenCoverageCompletedAt: string;
   activeExtraBeds: string[];
+  bedTypeOverrides: Record<string, string>;
 }
 
 export const DailyRecordMetaContext = createContext<DailyRecordMetaValue | undefined>(undefined);
-
-export const DailyRecordOverridesContext = createContext<Record<string, string> | undefined>(
-  undefined
-);
 
 interface DailyRecordProviderTreeProps {
   actionsValue: React.ComponentProps<typeof DailyRecordActionsContext.Provider>['value'];
@@ -85,7 +82,6 @@ interface DailyRecordProviderTreeProps {
   metaValue: React.ComponentProps<typeof DailyRecordMetaContext.Provider>['value'];
   recordValue: React.ComponentProps<typeof DailyRecordRecordContext.Provider>['value'];
   dataValue: React.ComponentProps<typeof DailyRecordDataContext.Provider>['value'];
-  overridesValue: React.ComponentProps<typeof DailyRecordOverridesContext.Provider>['value'];
   children: React.ReactNode;
 }
 
@@ -100,7 +96,6 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
   metaValue,
   recordValue,
   dataValue,
-  overridesValue,
   children,
 }) => (
   <DailyRecordActionsContext.Provider value={actionsValue}>
@@ -113,9 +108,7 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
                 <DailyRecordMetaContext.Provider value={metaValue}>
                   <DailyRecordRecordContext.Provider value={recordValue}>
                     <DailyRecordDataContext.Provider value={dataValue}>
-                      <DailyRecordOverridesContext.Provider value={overridesValue}>
-                        {children}
-                      </DailyRecordOverridesContext.Provider>
+                      {children}
                     </DailyRecordDataContext.Provider>
                   </DailyRecordRecordContext.Provider>
                 </DailyRecordMetaContext.Provider>

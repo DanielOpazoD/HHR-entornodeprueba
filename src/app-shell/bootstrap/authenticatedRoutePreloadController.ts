@@ -3,7 +3,7 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { resolveInitialModuleFromLocation } from '@/hooks/controllers/appStateNavigationController';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { createScopedLogger } from '@/services/utils/loggerScope';
-import { loadCensusRouteView } from '@/views/censusRouteLoader';
+import { loadCensusRouteView } from '@/app-shell/routing/censusRouteLoader';
 
 type LoadRuntime = () => Promise<unknown>;
 type AuthenticatedAppShellComponent =

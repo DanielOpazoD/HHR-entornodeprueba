@@ -1,46 +1,37 @@
 /**
  * DailyRecordContext
  *
- * Fragmented context system for optimal rendering of census data.
+ * Fragmented context system for optimal rendering performance.
+ * Each native React Context isolates a distinct update frequency so consumers
+ * update in a single concurrent render commit without SyncLane bridge overhead.
  *
  * 📘 GUÍA DE ESTILO: Para elegir el hook correcto y evitar problemas de performance,
  * consulta «El registro diario» en docs/architecture.md
  */
 import React, { useContext, useMemo } from 'react';
 import { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
-import { DailyRecordProviderTree } from '@/context/dailyRecordProviderTree';
-import { buildDailyRecordStatusModel } from '@/context/dailyRecordStatusController';
-
-import { useDailyRecordFragmentedValues } from '@/context/useDailyRecordFragmentedValues';
 import {
   DailyRecordBedsContext,
   DailyRecordBootstrapPhaseContext,
   DailyRecordDataContext,
   DailyRecordMetaContext,
   DailyRecordMovementsContext,
-  DailyRecordOverridesContext,
+  DailyRecordProviderTree,
   DailyRecordRecordContext,
-  DailyRecordStaffContext,
   DailyRecordStabilityContext,
+  DailyRecordStaffContext,
   DailyRecordSyncContext,
-} from './dailyRecordProviderTree';
+} from '@/context/dailyRecordProviderTree';
+import { buildDailyRecordStatusModel } from '@/context/dailyRecordStatusController';
+import { useDailyRecordFragmentedValues } from '@/context/useDailyRecordFragmentedValues';
 
 const EMPTY_OVERRIDES: Record<string, string> = {};
 
-const useRequiredContextValue = <T,>(
-  context: React.Context<T | undefined>,
-  hookName: string
-): T => {
-  const value = useContext(context);
-  if (value === undefined) {
-    throw new Error(`${hookName} must be used within a DailyRecordProvider`);
-  }
-  return value;
-};
-
 /**
- * Fragmented Provider
- * Wraps children in multiple specialized contexts to optimize re-renders.
+ * Provides fragmented DailyRecord contexts for optimal performance.
+ *
+ * Splits the monolithic DailyRecordContext into specialized contexts to prevent
+ * unnecessary re-renders when unrelated state changes.
  */
 export const DailyRecordProvider: React.FC<{
   value: DailyRecordContextType;
@@ -55,7 +46,6 @@ export const DailyRecordProvider: React.FC<{
     movementsValue,
     stabilityValue,
     staffValue,
-    overridesValue,
     dataValue,
     actionsValue,
   } = useDailyRecordFragmentedValues(value);
@@ -72,21 +62,24 @@ export const DailyRecordProvider: React.FC<{
       metaValue={metaValue}
       recordValue={recordValue}
       dataValue={dataValue}
-      overridesValue={overridesValue}
     >
       {children}
     </DailyRecordProviderTree>
   );
 };
 
-// 2. Optimized Hooks
+// 2. Optimized Granular Hooks
 
 /**
  * Access only the current DailyRecord without subscribing to syncStatus,
  * lastSyncTime, bootstrapPhase, inventory, or stabilityRules ticks.
  */
 export const useDailyRecordRecord = () => {
-  return useRequiredContextValue(DailyRecordRecordContext, 'useDailyRecordRecord');
+  const context = useContext(DailyRecordRecordContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordRecord must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 export const useOptionalDailyRecordRecord = () => useContext(DailyRecordRecordContext);
@@ -96,7 +89,11 @@ export const useOptionalDailyRecordRecord = () => useContext(DailyRecordRecordCo
  * Re-renders when ANY part of the record or sync status changes.
  */
 export const useDailyRecordData = () => {
-  return useRequiredContextValue(DailyRecordDataContext, 'useDailyRecordData');
+  const context = useContext(DailyRecordDataContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordData must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
@@ -104,44 +101,63 @@ export const useDailyRecordData = () => {
  * Re-renders only when record.beds changes.
  */
 export const useDailyRecordBeds = () => {
-  return useRequiredContextValue(DailyRecordBedsContext, 'useDailyRecordBeds');
+  const context = useContext(DailyRecordBedsContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordBeds must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
  * Optional beds reader for host boundaries that may be rendered outside DailyRecordProvider in
  * isolated tests. Returns `undefined` when no provider is mounted.
  */
-export const useOptionalDailyRecordBeds = () => {
-  return useContext(DailyRecordBedsContext);
-};
+export const useOptionalDailyRecordBeds = () => useContext(DailyRecordBedsContext);
 
 /**
- * Access stable day metadata (date, Rayen coverage completion timestamp, active extra beds).
+ * Access stable day metadata (date, Rayen coverage completion timestamp, active extra beds,
+ * and bed type overrides).
  * Avoids re-rendering on bed edits, sync status ticks, staff edits, or movement updates.
  */
 export const useDailyRecordMeta = () => {
-  return useRequiredContextValue(DailyRecordMetaContext, 'useDailyRecordMeta');
+  const context = useContext(DailyRecordMetaContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordMeta must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
  * Access only movement data (discharges, transfers, cma).
  */
 export const useDailyRecordMovements = () => {
-  return useRequiredContextValue(DailyRecordMovementsContext, 'useDailyRecordMovements');
+  const context = useContext(DailyRecordMovementsContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordMovements must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
  * Access only sync status.
  */
 export const useDailyRecordSync = () => {
-  return useRequiredContextValue(DailyRecordSyncContext, 'useDailyRecordSync');
+  const context = useContext(DailyRecordSyncContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordSync must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
  * Access only bootstrapPhase without subscribing to saving/saved sync ticks or lastSyncTime.
  */
 export const useDailyRecordBootstrapPhase = () => {
-  return useRequiredContextValue(DailyRecordBootstrapPhaseContext, 'useDailyRecordBootstrapPhase');
+  const context = useContext(DailyRecordBootstrapPhaseContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordBootstrapPhase must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
@@ -165,24 +181,33 @@ export const useDailyRecordStatus = () => {
  * Access stability rules.
  */
 export const useDailyRecordStability = () => {
-  return useRequiredContextValue(DailyRecordStabilityContext, 'useDailyRecordStability');
+  const context = useContext(DailyRecordStabilityContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordStability must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
  * Access staff data.
  */
 export const useDailyRecordStaff = () => {
-  return useRequiredContextValue(DailyRecordStaffContext, 'useDailyRecordStaff');
+  const context = useContext(DailyRecordStaffContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordStaff must be used within a DailyRecordProvider');
+  }
+  return context;
 };
 
 /**
- * Access bed type overrides.
+ * Access bed type overrides from the shared day metadata slice.
  */
 export const useDailyRecordOverrides = () => {
-  return (
-    useRequiredContextValue(DailyRecordOverridesContext, 'useDailyRecordOverrides') ||
-    EMPTY_OVERRIDES
-  );
+  const context = useContext(DailyRecordMetaContext);
+  if (context === undefined) {
+    throw new Error('useDailyRecordOverrides must be used within a DailyRecordProvider');
+  }
+  return context.bedTypeOverrides || EMPTY_OVERRIDES;
 };
 
 export {

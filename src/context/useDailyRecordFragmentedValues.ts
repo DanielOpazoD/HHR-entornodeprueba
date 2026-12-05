@@ -45,7 +45,6 @@ interface UseDailyRecordFragmentedValuesResult {
     staffingDetailsV1: NonNullable<DailyRecordContextType['record']>['staffingDetailsV1'];
     activeExtraBeds: string[];
   } | null;
-  overridesValue: Record<string, string>;
   dataValue: DailyRecordDataContextType;
   actionsValue: DailyRecordActionsContextType;
 }
@@ -108,13 +107,15 @@ export const useDailyRecordFragmentedValues = (
   const rayenCoverageCompletedAt = rayenSync?.coverage?.completedAt || '';
   const normalizedActiveExtraBeds =
     activeExtraBeds && activeExtraBeds.length > 0 ? activeExtraBeds : EMPTY_EXTRA_BEDS;
+  const bedTypeOverrides = record?.bedTypeOverrides || EMPTY_OVERRIDES;
   const metaValue = useMemo<DailyRecordMetaValue>(
     () => ({
       date,
       rayenCoverageCompletedAt,
       activeExtraBeds: normalizedActiveExtraBeds,
+      bedTypeOverrides,
     }),
-    [date, rayenCoverageCompletedAt, normalizedActiveExtraBeds]
+    [date, rayenCoverageCompletedAt, normalizedActiveExtraBeds, bedTypeOverrides]
   );
   const movementsValue = useMemo(() => {
     if (!hasRecord) return null;
@@ -148,11 +149,6 @@ export const useDailyRecordFragmentedValues = (
     staffingDetailsV1,
     activeExtraBeds,
   ]);
-
-  const overridesValue = useMemo(
-    () => value?.record?.bedTypeOverrides || EMPTY_OVERRIDES,
-    [value?.record?.bedTypeOverrides]
-  );
 
   const dataValue: DailyRecordDataContextType = useMemo(
     () => ({
@@ -224,7 +220,6 @@ export const useDailyRecordFragmentedValues = (
     movementsValue,
     stabilityValue,
     staffValue,
-    overridesValue,
     dataValue,
     actionsValue,
   };

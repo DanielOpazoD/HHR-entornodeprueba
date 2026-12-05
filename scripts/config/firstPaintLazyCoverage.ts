@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { OFFLINE_BOOT_CHUNKS } from './pwaPrecacheGraph';
 
 const GUARDED_TARGETS: Record<string, string> = {
+  'src/app-shell/routing/CensusRouteView': 'CensusRouteView',
   'src/app-shell/runtime/AuthenticatedAppShell': 'app-authenticated-shell',
   'src/components/bookmarks/BookmarkBar': 'BookmarkBar',
   'src/components/clinical-conflicts/CensusConflictQuickAction': 'CensusConflictQuickAction',
@@ -180,7 +181,27 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Table config JSON import/export loads only on explicit admin action.',
 };
 
+const ALTERNATE_ROUTE_TARGETS: Record<string, string> = {
+  'src/features/admin': 'Admin routes load on explicit navigation outside first-paint census.',
+  'src/features/analytics/public':
+    'Analytics route loads on explicit navigation outside first-paint census.',
+  'src/features/audit-documents':
+    'Audit documents route loads on explicit navigation outside first-paint census.',
+  'src/features/backup/public':
+    'Backup archive route loads on explicit navigation outside first-paint census.',
+  'src/features/document-scanner':
+    'Document scanner routes load on explicit navigation outside first-paint census.',
+  'src/features/handoff':
+    'Handoff route loads on navigation and is precached via OFFLINE_MODULE_ROOTS.',
+  'src/features/prescriptions':
+    'Prescription routes load on explicit navigation outside first-paint census.',
+  'src/features/reminders/public':
+    'Reminders admin route loads on explicit navigation outside first-paint census.',
+};
+
 const OPTIONAL_IMPORTS_BY_FILE: Record<string, Record<string, string>> = {
+  'src/app-shell/routing/LazyViews.ts': ALTERNATE_ROUTE_TARGETS,
+  'src/app-shell/routing/moduleRoutePreloader.ts': ALTERNATE_ROUTE_TARGETS,
   'src/features/census/services/transfer-paperwork/policyStore.ts': {
     'firebase/firestore':
       'The transfer policy connects to Firestore only after an authorized user opens the pilot.',
@@ -194,46 +215,89 @@ export interface FirstPaintSource {
   source: string;
 }
 
+const resolveModuleSpecifier = (file: string, target: string): string =>
+  target.startsWith('@/')
+    ? path.posix.normalize(`src/${target.slice(2)}`)
+    : target.startsWith('.')
+      ? path.posix.normalize(path.posix.join(path.posix.dirname(file), target))
+      : target;
+
+const stripTsExtension = (file: string): string => file.replace(/\.tsx?$/, '');
+
 export const assertFirstPaintLazyCoverage = (sources: readonly FirstPaintSource[]) => {
   const violations: string[] = [];
-  for (const { file, source } of sources) {
+  const parsedSources = sources.map(({ file, source }) => {
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     const declarations = new Map<string, ts.Node>();
+    const imports = new Map<string, { moduleKey: string; exportedName: string }>();
     const index = (node: ts.Node) => {
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
         declarations.set(node.name.text, node.initializer);
       }
       if (ts.isFunctionDeclaration(node) && node.name) declarations.set(node.name.text, node);
+      if (
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteralLike(node.moduleSpecifier) &&
+        node.importClause?.namedBindings &&
+        ts.isNamedImports(node.importClause.namedBindings)
+      ) {
+        const moduleKey = resolveModuleSpecifier(file, node.moduleSpecifier.text);
+        for (const spec of node.importClause.namedBindings.elements) {
+          imports.set(spec.name.text, {
+            moduleKey,
+            exportedName: spec.propertyName?.text ?? spec.name.text,
+          });
+        }
+      }
       ts.forEachChild(node, index);
     };
     index(ast);
-    const importTargets = (node: ts.Node, seen = new Set<ts.Node>()): string[] => {
-      if (seen.has(node)) return [];
-      seen.add(node);
-      if (ts.isIdentifier(node)) {
-        const declaration = declarations.get(node.text);
-        if (declaration) return importTargets(declaration, seen);
+    return { file, ast, declarations, imports };
+  });
+
+  const byModuleKey = new Map(parsedSources.map(entry => [stripTsExtension(entry.file), entry]));
+
+  const importTargets = (
+    entry: (typeof parsedSources)[number],
+    node: ts.Node,
+    seen = new Set<ts.Node>()
+  ): Array<{ ownerFile: string; target: string }> => {
+    if (seen.has(node)) return [];
+    seen.add(node);
+    if (ts.isIdentifier(node)) {
+      const declaration = entry.declarations.get(node.text);
+      if (declaration) return importTargets(entry, declaration, seen);
+      const imported = entry.imports.get(node.text);
+      const targetEntry = imported ? byModuleKey.get(imported.moduleKey) : undefined;
+      const exportedDecl =
+        imported && targetEntry ? targetEntry.declarations.get(imported.exportedName) : undefined;
+      if (targetEntry && exportedDecl) {
+        return importTargets(targetEntry, exportedDecl, seen);
       }
-      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-        const target = node.arguments[0];
-        return target && ts.isStringLiteralLike(target) ? [target.text] : ['<nonliteral import>'];
-      }
-      const targets: string[] = [];
-      ts.forEachChild(node, child => {
-        targets.push(...importTargets(child, seen));
-      });
-      return targets;
-    };
-    const classify = (target: string, node: ts.Node) => {
-      const resolved = target.startsWith('@/')
-        ? path.posix.normalize(`src/${target.slice(2)}`)
-        : target.startsWith('.')
-          ? path.posix.normalize(path.posix.join(path.posix.dirname(file), target))
-          : target;
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const target = node.arguments[0];
+      return target && ts.isStringLiteralLike(target)
+        ? [{ ownerFile: entry.file, target: target.text }]
+        : [{ ownerFile: entry.file, target: '<nonliteral import>' }];
+    }
+    const targets: Array<{ ownerFile: string; target: string }> = [];
+    ts.forEachChild(node, child => {
+      targets.push(...importTargets(entry, child, seen));
+    });
+    return targets;
+  };
+
+  for (const entry of parsedSources) {
+    const { file, ast } = entry;
+    const classify = (ownerFile: string, target: string, node: ts.Node) => {
+      const resolved = resolveModuleSpecifier(ownerFile, target);
       const root = GUARDED_TARGETS[resolved];
       if (root && OFFLINE_BOOT_CHUNKS.includes(root)) return;
       const optionalReason =
-        OPTIONAL_IMPORTS_BY_FILE[file]?.[resolved] ?? OPTIONAL_TARGETS[resolved];
+        OPTIONAL_IMPORTS_BY_FILE[file]?.[resolved] ??
+        OPTIONAL_IMPORTS_BY_FILE[ownerFile]?.[resolved] ??
+        OPTIONAL_TARGETS[resolved];
       if (optionalReason?.trim()) return;
       const line = ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1;
       violations.push(
@@ -243,7 +307,9 @@ export const assertFirstPaintLazyCoverage = (sources: readonly FirstPaintSource[
     const visit = (node: ts.Node) => {
       if (ts.isCallExpression(node)) {
         if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-          importTargets(node).forEach(target => classify(target, node));
+          importTargets(entry, node).forEach(({ ownerFile, target }) =>
+            classify(ownerFile, target, node)
+          );
         } else {
           const name = ts.isIdentifier(node.expression)
             ? node.expression.text
@@ -251,9 +317,9 @@ export const assertFirstPaintLazyCoverage = (sources: readonly FirstPaintSource[
               ? node.expression.name.text
               : '';
           if (name === 'lazy' || name === 'lazyWithRetry') {
-            const targets = node.arguments[0] ? importTargets(node.arguments[0]) : [];
-            if (!targets.length) classify('<unclassified lazy loader>', node);
-            targets.forEach(target => classify(target, node));
+            const targets = node.arguments[0] ? importTargets(entry, node.arguments[0]) : [];
+            if (!targets.length) classify(file, '<unclassified lazy loader>', node);
+            targets.forEach(({ ownerFile, target }) => classify(ownerFile, target, node));
           }
         }
       }

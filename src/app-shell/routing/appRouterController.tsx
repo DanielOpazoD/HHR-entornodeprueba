@@ -20,7 +20,7 @@ import {
   ReminderAdminView,
   RoleManagementView,
   SystemDiagnosticsView,
-} from '@/views/LazyViews';
+} from '@/app-shell/routing/LazyViews';
 import {
   canAccessAppModuleRoute,
   canEditAppModule,
