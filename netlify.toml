@@ -73,6 +73,9 @@
 [functions."operational-telemetry"]
   region = "gru"
 
+[functions."eloisa-drift-alert"]
+  region = "gru"
+
 # Public decorative data only, served same-origin without expanding connect-src.
 # Keep these exact routes above the SPA fallback. The renderer validates hashes and sizes.
 [[redirects]]

@@ -98,6 +98,14 @@ export const CRITICAL_FIRESTORE_ACCESS_MATRIX = [
     delete: 'isAdmin() && !isIndividualAccessEnabled()',
   },
   {
+    path: 'functionsTelemetry',
+    matchPath: '/functionsTelemetry/{entryId}',
+    read: 'canReadAppendOnlyOperationalLog()',
+    create: 'false',
+    update: 'false',
+    delete: 'false',
+  },
+  {
     path: 'configPrescriptionsAccess',
     matchPath: '/config/prescriptionsAccess',
     read: 'isAdmin()',

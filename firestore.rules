@@ -579,8 +579,7 @@ service cloud.firestore {
       }
       match /functionsTelemetry/{entryId} {
         allow read: if canReadAppendOnlyOperationalLog();
-        allow create: if canCreateAppendOnlyOperationalLogEntry();
-        allow update, delete: if false;
+        allow create, update, delete: if false;
       }
     }
     function hasNurseTemplatesSession(userId) {
@@ -632,14 +631,6 @@ service cloud.firestore {
     match /hospitals/{hospitalId}/specialtyPolicies/{policyId} {
       allow read: if canReadClinicalData();
       allow create, update, delete: if false;
-    }
-    match /auditLogs/{logId} {
-      allow read: if canReadAppendOnlyOperationalLog();
-      allow create: if canCreateOwnAuditLogEntry();
-      allow update, delete: if false;
-    }
-    match /allowedUsers/{userId} {
-      allow read, write: if false;
     }
     match /staffCatalogs/{catalogType} {
       allow read: if canReadClinicalData();

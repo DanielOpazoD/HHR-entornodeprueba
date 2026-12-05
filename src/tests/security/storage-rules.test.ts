@@ -307,10 +307,17 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     });
   });
 
-  it('allows wound-care deletion only for the existing clinical writers', async () => {
+  it('allows wound-care upload and deletion only for admin and nurse_hospital (matching Firestore canEdit)', async () => {
     const nurse = testEnv.authenticatedContext('wound_nurse', { role: 'nurse_hospital' }).storage();
+    const editorStorage = testEnv
+      .authenticatedContext('wound_editor', { role: 'editor' })
+      .storage();
     const target = 'wound-care/hhr/test/photo.png';
+    await assertFails(
+      uploadClinicalAttachment(editorStorage, target, new Uint8Array(64), 'image/png')
+    );
     await assertSucceeds(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/png'));
+    await assertFails(deleteObject(ref(editorStorage, target)));
     await assertFails(
       deleteObject(
         ref(

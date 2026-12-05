@@ -575,4 +575,43 @@ export function registerFirestoreRulesDomainGroups({
       await assertFails(admin().doc(reclassificationPath).delete());
     });
   });
+
+  describe('Functions Telemetry & Legacy Root Audit Logs', () => {
+    const telemetryPath = 'hospitals/H1/functionsTelemetry/entry-1';
+    const telemetryPayload = {
+      service: 'dailyRecordWriteAuthority',
+      operation: 'patchDailyRecordWithClinicalAuthority',
+      status: 'success',
+      timestamp: new Date(NOW_MS).toISOString(),
+    };
+
+    it('allows only admins to read functionsTelemetry and denies every client write', async () => {
+      await setupDocBypass(telemetryPath, telemetryPayload);
+
+      await assertSucceeds(admin().doc(telemetryPath).get());
+      await assertFails(nurse().doc(telemetryPath).get());
+      await assertFails(authed().doc(telemetryPath).get());
+
+      for (const client of [admin(), nurse(), doctor(), editor(), authed()]) {
+        await assertFails(
+          client.doc('hospitals/H1/functionsTelemetry/forged-entry').set(telemetryPayload)
+        );
+      }
+      await assertFails(admin().doc(telemetryPath).update({ status: 'failure' }));
+      await assertFails(admin().doc(telemetryPath).delete());
+    });
+
+    it('denies client reads and writes to the retired root /auditLogs collection', async () => {
+      await setupDocBypass('auditLogs/legacy-1', { action: 'LEGACY' });
+
+      await assertFails(admin().doc('auditLogs/legacy-1').get());
+      await assertFails(
+        admin().doc('auditLogs/new-root-entry').set({
+          action: 'TEST',
+          userUid: 'user_admin',
+          userId: 'admin@example.com',
+        })
+      );
+    });
+  });
 }
