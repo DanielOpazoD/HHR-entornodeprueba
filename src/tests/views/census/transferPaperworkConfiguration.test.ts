@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type TransferPaperworkDocument,
@@ -12,6 +12,9 @@ import {
   resolveTransferPaperworkFieldRule,
   type TransferPaperworkConfiguration,
 } from '@/features/census/services/transfer-paperwork/configuration';
+import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
+
+afterEach(() => vi.unstubAllEnvs());
 
 const [salvador] = transferPaperworkPacks;
 const [iaas, covid, ambulance] = salvador.documents;
@@ -23,6 +26,17 @@ function field(document: TransferPaperworkDocument, key: string): TransferPaperw
 }
 
 describe('Configuración de campos de traslado', () => {
+  it('requiere el interruptor y el sitio autorizado aunque producción reciba el mismo build', () => {
+    vi.stubEnv('VITE_TRANSFER_PAPERWORK_PILOT', 'false');
+    expect(isTransferPaperworkEnabled('hhr-entorno-prueba.netlify.app')).toBe(false);
+
+    vi.stubEnv('VITE_TRANSFER_PAPERWORK_PILOT', 'true');
+    expect(isTransferPaperworkEnabled('hhr-entorno-prueba.netlify.app')).toBe(true);
+    expect(isTransferPaperworkEnabled('127.0.0.1')).toBe(true);
+    expect(isTransferPaperworkEnabled('hhr-hospitalizados.app')).toBe(false);
+    expect(isTransferPaperworkEnabled('testinghhr.netlify.app')).toBe(false);
+  });
+
   it('protege la identidad, los datos del episodio y los campos necesarios para emitir', () => {
     const protectedFields = [
       field(iaas, 'admissionDate'),

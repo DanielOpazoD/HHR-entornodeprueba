@@ -45,6 +45,7 @@ import { buildManualMovementProvenanceSeed } from '@/application/census/movement
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`Transfer ${action} persistence failed`, error);
@@ -123,6 +124,7 @@ export const usePatientTransfers = (
         const activePackId = resolveTransferPaperworkPack(getTransferCenterLabel(previous))?.id;
         const nextDraft = updates.paperwork?.[packId];
         if (
+          !patchRecord ||
           activePackId !== packId ||
           previous.paperwork?.[packId]?.updatedAt !== revision ||
           !nextDraft
@@ -134,12 +136,22 @@ export const usePatientTransfers = (
           paperwork: { ...previous.paperwork, [packId]: nextDraft },
         };
       }
-      return executeMovementMutation(recordToMutate =>
-        resolveUpdateTransferMovement({
-          record: recordToMutate,
-          id,
-          updates: confirmedUpdates,
-        })
+      const paperworkPersistence =
+        paperworkPrecondition && !isE2ELocalOnlySyncForced()
+          ? {
+              consistency: 'remote_confirmed' as const,
+              requireAtomicCas: true,
+              baseRecord: currentRecord,
+            }
+          : undefined;
+      return executeMovementMutation(
+        recordToMutate =>
+          resolveUpdateTransferMovement({
+            record: recordToMutate,
+            id,
+            updates: confirmedUpdates,
+          }),
+        paperworkPersistence
       )
         .then(() => {
           if (
@@ -172,7 +184,7 @@ export const usePatientTransfers = (
           return false;
         });
     },
-    [executeMovementMutation, logDischargeDiagnosisChange, recordRef]
+    [executeMovementMutation, logDischargeDiagnosisChange, patchRecord, recordRef]
   );
 
   const deleteTransfer: DeleteTransferAction = useCallback(

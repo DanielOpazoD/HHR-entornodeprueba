@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransferPaperworkConfiguration } from '@/features/census/services/transfer-paperwork/configuration';
 import {
