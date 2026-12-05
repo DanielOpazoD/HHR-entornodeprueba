@@ -27,7 +27,10 @@ const setup = (remoteChanges: Record<string, unknown> = {}) => {
   return {
     ...mock,
     write: (input: Record<string, unknown>) =>
-      api.patchDailyRecordWithClinicalAuthority.run({ date, patch, ...input }, makeContext()),
+      api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { date, patch, ...input },
+        ...makeContext(),
+      }),
   };
 };
 

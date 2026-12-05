@@ -71,8 +71,8 @@ const runBatch = async () => {
       ],
     })
   );
-  const response = await batchApi(fake).applyRayenClinicalEnrichmentBatch.run(
-    {
+  const response = await batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
+    data: {
       date: DAY,
       authorityDate: DAY,
       runId: RUN_ID,
@@ -92,8 +92,8 @@ const runBatch = async () => {
         { bedId: 'R1', clinicalEpisodeId: 'ep_madre_1', checkpoint: checkpoint('m-2') },
       ],
     },
-    makeContext()
-  );
+    ...makeContext(),
+  });
   return { fake, response };
 };
 
@@ -107,14 +107,19 @@ const runSaves = async () => {
   (created.beds as Record<string, Record<string, unknown>>).R2.clinicalCarryover = {
     sourceDate: PRIOR_DAY,
   };
-  const creation = await api.saveDailyRecordWithClinicalAuthority.run(
-    { date: DAY, mode: 'shadow', record: created },
-    makeContext()
-  );
-  const update = await api.saveDailyRecordWithClinicalAuthority.run(
-    { date: PRIOR_DAY, mode: 'shadow', record: prior, expectedLastUpdated: prior.lastUpdated },
-    makeContext()
-  );
+  const creation = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+    data: { date: DAY, mode: 'shadow', record: created },
+    ...makeContext(),
+  });
+  const update = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+    data: {
+      date: PRIOR_DAY,
+      mode: 'shadow',
+      record: prior,
+      expectedLastUpdated: prior.lastUpdated,
+    },
+    ...makeContext(),
+  });
   return { fake, response: [creation, update] };
 };
 

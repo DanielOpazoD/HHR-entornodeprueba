@@ -46,7 +46,7 @@ beforeEach(async () => {
           firestore: admin.firestore(),
           Timestamp: { now: () => new Date(stamp) },
           resolveRoleForEmail: async () => 'admin',
-        }).saveDailyRecordWithClinicalAuthority.run(payload, makeContext());
+        }).saveDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...makeContext() });
         h.remote = JSON.parse(JSON.stringify(response.recordState.record));
         return response;
       } catch (error) {

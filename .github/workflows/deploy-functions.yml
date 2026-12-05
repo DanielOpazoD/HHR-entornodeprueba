@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           # Deploy only touches exported targets, so a function removed from
           # functions/index.js keeps running until it is listed here.
-          # Includes historical retired exports plus Fase C Bloque 1 Gen 1 callables.
+          # Includes historical retired exports plus Fase C Bloques 1 y 2 Gen 1 callables.
           RETIRED_FUNCTIONS=(
             mirrorDailyRecords
             mirrorAuditLogs
@@ -195,25 +195,25 @@ jobs:
             submitScannedDocument
             listScannedDocuments
             confirmScannedDocumentUploaded
-          )
-          # Las callables de autoridad viven SOLO en southamerica-east1 (región del
-          # cliente). Las copias en us-central1 quedaron huérfanas y se retiran si
-          # siguen listadas; el paso de verificación posterior PRUEBA su ausencia.
-          ORPHANED_US_CENTRAL1_FUNCTIONS=(
+            archiveCudyrHistory
+            readCudyrHistory
+            applyRayenClinicalEnrichmentBatch
             saveDailyRecordWithClinicalAuthority
             patchDailyRecordWithClinicalAuthority
+            checkUserRole
+            setUserRole
+            syncCurrentUserRoleClaim
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)
-          # instead of issuing 10 unretried `functions:delete` calls on every deploy.
+          # instead of issuing unretried `functions:delete` calls on every deploy.
           node scripts/capture-firebase-functions-list.mjs \
             --project hhr-pruebas \
             "$RUNNER_TEMP/firebase/functions-list-pre-deploy.json"
 
           targets="$(node scripts/functionDeploymentSupport.mjs --select-deletes \
             "$RUNNER_TEMP/firebase/functions-list-pre-deploy.json" \
-            "${RETIRED_FUNCTIONS[@]}" \
-            "${ORPHANED_US_CENTRAL1_FUNCTIONS[@]/%/@us-central1}")"
+            "${RETIRED_FUNCTIONS[@]}")"
 
           if [ -z "$targets" ]; then
             echo "No retired or orphaned Firebase functions are currently deployed; skipping delete."
@@ -273,7 +273,12 @@ jobs:
             "$RUNNER_TEMP/firebase/functions-list.json"
           node scripts/check-deployed-firebase-functions.mjs \
             "$RUNNER_TEMP/firebase/functions-list.json" \
-            applyRayenClinicalEnrichmentBatch \
+            applyRayenClinicalEnrichmentBatchSantiago \
+            saveDailyRecordWithClinicalAuthoritySantiago \
+            patchDailyRecordWithClinicalAuthoritySantiago \
+            archiveCudyrHistorySantiago \
+            readCudyrHistorySantiago \
+            checkUserRoleSantiago \
             setAdminCudyrResultSantiago \
             previewDailyRecordRestoreSantiago \
             restoreDailyRecordSantiago \
@@ -281,17 +286,21 @@ jobs:
             publishSpecialtyMemorySantiago \
             requestSpecialtyJevSuggestionSantiago \
             pruneDailyRecordHistory
-          # Las callables de autoridad deben vivir en la región del cliente y en
-          # ninguna otra: esta es la evidencia de que el borrado surtió efecto.
+          # Las callables clínicas y de roles viven SOLO en southamerica-west1 (Gen 2) y
+          # ninguna copia Gen 1 retirada sigue desplegada: evidencia de que el borrado surtió efecto.
           node scripts/check-firebase-function-regions.mjs \
             "$RUNNER_TEMP/firebase/functions-list.json" \
             pruneDailyRecordHistory@southamerica-east1 \
             registerNursingHandoffDevice@southamerica-east1 \
             nursingHandoffDevice@southamerica-east1 \
-            applyRayenClinicalEnrichmentBatch@southamerica-east1 \
-            applyRayenClinicalEnrichmentBatch@us-central1 \
-            saveDailyRecordWithClinicalAuthority@southamerica-east1 \
-            patchDailyRecordWithClinicalAuthority@southamerica-east1 \
+            applyRayenClinicalEnrichmentBatchSantiago@southamerica-west1 \
+            saveDailyRecordWithClinicalAuthoritySantiago@southamerica-west1 \
+            patchDailyRecordWithClinicalAuthoritySantiago@southamerica-west1 \
+            archiveCudyrHistorySantiago@southamerica-west1 \
+            readCudyrHistorySantiago@southamerica-west1 \
+            checkUserRoleSantiago@southamerica-west1 \
+            setUserRoleSantiago@southamerica-west1 \
+            syncCurrentUserRoleClaimSantiago@southamerica-west1 \
             setAdminCudyrResultSantiago@southamerica-west1 \
             previewDailyRecordRestoreSantiago@southamerica-west1 \
             restoreDailyRecordSantiago@southamerica-west1 \
@@ -301,8 +310,17 @@ jobs:
             clinicalChecklistsSantiago@southamerica-west1 \
             openMedicalHandoffSpreadsheetSantiago@southamerica-west1 \
             renderClinicalDocumentPdfFromHtmlSantiago@southamerica-west1 \
+            '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
+            '!applyRayenClinicalEnrichmentBatch@us-central1' \
+            '!saveDailyRecordWithClinicalAuthority@southamerica-east1' \
             '!saveDailyRecordWithClinicalAuthority@us-central1' \
+            '!patchDailyRecordWithClinicalAuthority@southamerica-east1' \
             '!patchDailyRecordWithClinicalAuthority@us-central1' \
+            '!archiveCudyrHistory@southamerica-east1' \
+            '!readCudyrHistory@southamerica-east1' \
+            '!checkUserRole@us-central1' \
+            '!setUserRole@us-central1' \
+            '!syncCurrentUserRoleClaim@us-central1' \
             '!setAdminCudyrResult@us-central1' \
             '!calculateMinsalStats@us-central1' \
             '!setMinsalSpecialtyReclassification@us-central1' \

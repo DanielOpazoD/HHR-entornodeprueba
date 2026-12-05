@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,19 @@ const retiredFunctionNames = (): string[] => {
   return list.split(/\s+/).filter(Boolean);
 };
 
+const exportedFunctionTargets = (): Set<string> => {
+  const output = execFileSync(process.execPath, ['scripts/list-firebase-function-targets.mjs'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+  }).trim();
+  return new Set(
+    output
+      .split(',')
+      .filter(Boolean)
+      .map(target => target.replace(/^functions:/, ''))
+  );
+};
+
 describe('firebase mirror retirement', () => {
   it('does not deploy official-to-testing Firestore mirror functions', () => {
     const functionsIndex = readProjectFile('functions/index.js');
@@ -37,18 +51,29 @@ describe('firebase mirror retirement', () => {
     expect(projectPathExists('functions/lib/mirrorFunctions.js')).toBe(false);
   });
 
-  it('deletes the old medical handoff callables on deploy and no longer defines them', () => {
+  it('deletes retired callables on deploy and no longer exports any of them', () => {
     const retired = retiredFunctionNames();
-    expect(retired).toEqual(
-      expect.arrayContaining([
-        'updateSpecialistMedicalHandoff',
-        'getMedicalHandoffSignaturePayload',
-        'submitMedicalHandoffSignature',
-      ])
-    );
-    // A retired name that is still defined would be deleted and then deployed again.
-    const sources = functionSources();
+    const removedLegacyNames = [
+      'mirrorDailyRecords',
+      'mirrorAuditLogs',
+      'mirrorSettings',
+      'mirrorTransferRequests',
+      'mirrorClinicalDocuments',
+      'updateSpecialistMedicalHandoff',
+      'getMedicalHandoffSignaturePayload',
+      'submitMedicalHandoffSignature',
+    ];
+    expect(retired).toEqual(expect.arrayContaining(removedLegacyNames));
+
+    // A retired name that is still exported would be deleted and then deployed again.
+    const exported = exportedFunctionTargets();
     for (const name of retired) {
+      expect(exported.has(name), name).toBe(false);
+    }
+
+    // Truly obsolete mirror/handoff features stay absent from all backend sources.
+    const sources = functionSources();
+    for (const name of removedLegacyNames) {
       expect(
         sources.some(source => new RegExp(`\\b${name}\\b`).test(source)),
         name

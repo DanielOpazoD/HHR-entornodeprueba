@@ -4,10 +4,7 @@ import { normalizeEmail } from '@/services/auth/authShared';
 import { isGeneralLoginRole } from '@/shared/access/roleAccessMatrix';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import {
-  invokeSantiagoPreferredCallable,
-  shouldPreferSantiagoForRegionEnv,
-} from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { createAuthError } from '@/services/auth/authShared';
 import { AUTH_BOOTSTRAP_TIMEOUTS_MS } from '@/services/auth/authBootstrapBudgets';
 import { markPerf } from '@/shared/runtime/perfAudit';
@@ -132,26 +129,15 @@ export const createAuthRoleLookupService = (
     { generation: number; lookup: Promise<UserRole | null> }
   >();
   const recentLookups = new Map<string, { role: UserRole | null; expiresAt: number }>();
-  const santiagoCooldowns = new Map<string, number>();
   let lookupGeneration = 0;
 
   const invokeCheckUserRole = (): Promise<CheckUserRoleCallableData | null | undefined> =>
-    invokeSantiagoPreferredCallable<Record<string, never>, CheckUserRoleCallableData>(
+    invokeSantiagoCallable<Record<string, never>, CheckUserRoleCallableData>(
       {},
       {
-        santiagoName: 'checkUserRoleSantiago',
-        fallbackName: 'checkUserRole',
+        name: 'checkUserRoleSantiago',
         timeoutMs: AUTH_ROLE_LOOKUP_TIMEOUT_MS,
         runtime: functionsRuntime,
-        preferSantiago: shouldPreferSantiagoForRegionEnv(
-          import.meta.env.VITE_AUTH_FUNCTIONS_REGION,
-          functionsRuntime.getProjectId?.()
-        ),
-        isRecoverableError: error => {
-          const code = (error as { code?: string } | null)?.code;
-          return !(code && AUTHORITATIVE_DENIAL_CODES.has(code));
-        },
-        cooldownStore: santiagoCooldowns,
       }
     );
 

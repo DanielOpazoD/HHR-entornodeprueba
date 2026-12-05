@@ -98,21 +98,18 @@ const createAuthFunctions = ({ auth, helpers }) => {
 
   return {
     onUserCreated: functions.auth.user().onCreate(async user => helpers.assignRole(user)),
-    setUserRole: functions.https.onCall(setUserRoleHandler),
     setUserRoleSantiago: createSantiagoCallable(setUserRoleHandler, {
       memory: '256MiB',
       concurrency: 1,
       maxInstances: 10,
       timeoutSeconds: 60,
     }),
-    syncCurrentUserRoleClaim: functions.https.onCall(syncCurrentUserRoleClaimHandler),
     syncCurrentUserRoleClaimSantiago: createSantiagoCallable(syncCurrentUserRoleClaimHandler, {
       memory: '256MiB',
       concurrency: 1,
       maxInstances: 10,
       timeoutSeconds: 60,
     }),
-    checkUserRole: functions.runWith({ memory: '1GB' }).https.onCall(checkUserRoleHandler),
     checkUserRoleSantiago: createSantiagoCallable(checkUserRoleHandler, {
       memory: '512MiB',
       cpu: 1,

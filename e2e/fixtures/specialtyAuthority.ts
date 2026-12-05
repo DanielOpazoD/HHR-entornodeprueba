@@ -86,7 +86,10 @@ export const createSpecialtyAuthority = async () => {
       });
     },
     commit: async (payload: AuthorityCallablePayload): Promise<Record<string, unknown>> => {
-      const result = await functions.patchDailyRecordWithClinicalAuthority.run(payload, context);
+      const result = await functions.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: payload,
+        ...context,
+      });
       if (!result.success || !result.recordState?.record) {
         throw new Error('Synthetic specialty authority did not confirm a canonical record.');
       }

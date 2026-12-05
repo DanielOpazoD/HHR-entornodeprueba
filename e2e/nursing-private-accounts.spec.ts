@@ -72,15 +72,21 @@ test('initial RUT access, password visibility, mandatory setup and email recover
           }
           adminContext = { uid: decoded.uid, token: decoded };
         }
-        if (name === 'checkUserRole' && holdRoleCheck) {
+        const isCheckUserRole = name === 'checkUserRoleSantiago' || name === 'checkUserRole';
+        if (isCheckUserRole && holdRoleCheck) {
           pendingRoleChecks += 1;
           await roleGate;
         }
-        const result = await api[name].run(route.request().postDataJSON()?.data, {
+        const callData = route.request().postDataJSON()?.data;
+        const callContext = {
           auth: decoded ? { uid: decoded.uid, token: decoded } : undefined,
           rawRequest: { ip: '127.0.0.1' },
-        });
-        if (name === 'checkUserRole' && result.role === 'nurse_hospital') successfulRoleChecks += 1;
+        };
+        const result =
+          api[name].__endpoint?.platform === 'gcfv2'
+            ? await api[name].run({ data: callData, ...callContext })
+            : await api[name].run(callData, callContext);
+        if (isCheckUserRole && result.role === 'nurse_hospital') successfulRoleChecks += 1;
         if (name === 'createNursingAccount') createdNurseUid = result.uid;
         await route.fulfill({
           headers,

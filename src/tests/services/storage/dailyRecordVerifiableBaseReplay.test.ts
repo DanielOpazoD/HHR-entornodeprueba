@@ -34,16 +34,16 @@ vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOrigin
         firestore: admin.firestore(),
         Timestamp: admin.firestore.Timestamp,
         resolveRoleForEmail: async () => 'admin',
-      }).patchDailyRecordWithClinicalAuthority.run(
-        {
+      }).patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date,
           patch: extractClinicalAuthorityPatch(patch),
           expectedLastUpdated,
           syncContract: options?.syncContract,
           mode: 'enforced',
         },
-        makeContext()
-      );
+        ...makeContext(),
+      });
       h.remote = JSON.parse(JSON.stringify(response.recordState.record));
       return response;
     } catch (error) {

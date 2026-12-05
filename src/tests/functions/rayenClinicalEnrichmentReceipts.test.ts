@@ -38,10 +38,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       ],
     };
     const admin = createClinicalAdminMock(remote, { runStatus: 'complete' });
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ authorityStatus: 'idempotent' });
     expect(admin.set).not.toHaveBeenCalled();
@@ -64,10 +64,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       expectedLastUpdated: remote.lastUpdated,
     };
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({
       authorityStatus: 'idempotent',
@@ -105,10 +105,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
     const admin = createClinicalAdminMock(remote);
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({
       authorityStatus: 'ok',
@@ -161,10 +161,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
     const admin = createClinicalAdminMock(remote);
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ authorityStatus: 'idempotent', patientWrites: 0 });
     expect(admin.set).not.toHaveBeenCalled();
@@ -196,10 +196,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
     const admin = createClinicalAdminMock(remote);
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({
       authorityStatus: 'ok',
@@ -235,7 +235,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const admin = createClinicalAdminMock(remote);
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'aborted',
       message: expect.stringContaining('revision_mismatch'),
@@ -263,10 +266,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
     const admin = createClinicalAdminMock(remote);
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ authorityStatus: 'idempotent', patientWrites: 0 });
     expect(admin.set).not.toHaveBeenCalled();
@@ -291,7 +294,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     const admin = createClinicalAdminMock(remote);
 
     await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload,
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(admin.set).not.toHaveBeenCalled();
     expect(admin.create).not.toHaveBeenCalled();
@@ -331,10 +337,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       return callback(admin.transaction);
     });
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({
       authorityStatus: 'idempotent',
@@ -377,10 +383,10 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     };
     const admin = createClinicalAdminMock(remote);
 
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatch.run(
-      payload,
-      makeContext()
-    );
+    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect(result).toMatchObject({ authorityStatus: 'idempotent', revision: 5 });
     expect(admin.historyDoc).not.toHaveBeenCalled();

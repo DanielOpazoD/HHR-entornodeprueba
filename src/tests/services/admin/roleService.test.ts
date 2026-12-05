@@ -102,7 +102,7 @@ describe('roleService', () => {
     });
 
     expect(getFunctionsMock).toHaveBeenCalledTimes(1);
-    expect(httpsCallable).toHaveBeenCalledWith({ name: 'functions' }, 'setUserRole');
+    expect(httpsCallable).toHaveBeenCalledWith({ name: 'functions' }, 'setUserRoleSantiago');
     expect(callableMock).toHaveBeenCalledWith({
       email: 'nurse@hospital.cl',
       role: 'nurse_hospital',

@@ -193,30 +193,16 @@ const normalizeConfiguredRole = (role: unknown): string =>
   typeof role === 'string' && role.trim() ? role : 'unauthorized';
 
 const SANTIAGO_FUNCTIONS_REGION = 'southamerica-west1';
-const US_FUNCTIONS_REGION = 'us-central1';
 
-const resolveFunctionsRegion = (projectId = resolveFirebaseProjectId()): string => {
+const resolveFunctionsRegion = (): string => {
   const explicitRegion = String(process.env.FIREBASE_FUNCTIONS_REGION || '').trim();
-  if (explicitRegion) {
-    return explicitRegion;
-  }
-  return projectId === 'hhr-pruebas' ? SANTIAGO_FUNCTIONS_REGION : US_FUNCTIONS_REGION;
+  return explicitRegion || SANTIAGO_FUNCTIONS_REGION;
 };
 
-const buildCheckUserRoleCallableUrlForRegion = (projectId: string, region: string): string => {
-  const callableName =
-    region === SANTIAGO_FUNCTIONS_REGION ? 'checkUserRoleSantiago' : 'checkUserRole';
-  return `https://${region}-${projectId}.cloudfunctions.net/${callableName}`;
-};
-
-const buildCheckUserRoleCandidateUrls = (): string[] => {
+const buildCheckUserRoleCallableUrl = (): string => {
   const projectId = resolveFirebaseProjectId();
-  const primaryRegion = resolveFunctionsRegion(projectId);
-  const primaryUrl = buildCheckUserRoleCallableUrlForRegion(projectId, primaryRegion);
-  if (primaryRegion !== SANTIAGO_FUNCTIONS_REGION) {
-    return [primaryUrl];
-  }
-  return [primaryUrl, buildCheckUserRoleCallableUrlForRegion(projectId, US_FUNCTIONS_REGION)];
+  const region = resolveFunctionsRegion();
+  return `https://${region}-${projectId}.cloudfunctions.net/checkUserRoleSantiago`;
 };
 
 const parseCallableRoleResponse = (payload: CallableEnvelope): string => {
@@ -227,8 +213,6 @@ const parseCallableRoleResponse = (payload: CallableEnvelope): string => {
   const resultRole = payload?.result?.role ?? payload?.data?.role;
   return normalizeConfiguredRole(resultRole);
 };
-
-const isAuthoritativeRoleHttpDenial = (status: number): boolean => status === 401 || status === 403;
 
 const invokeCheckUserRoleUrl = async (
   url: string,
@@ -264,29 +248,15 @@ const resolveRoleViaCanonicalCallable = async (
   bearerToken: string,
   fetchImpl: FetchLike
 ): Promise<string> => {
-  const candidateUrls = buildCheckUserRoleCandidateUrls();
-  let lastError: unknown;
-
-  for (const [index, url] of candidateUrls.entries()) {
-    const hasFallback = index < candidateUrls.length - 1;
-    try {
-      const outcome = await invokeCheckUserRoleUrl(url, bearerToken, fetchImpl);
-      if (outcome.ok) {
-        return outcome.role;
-      }
-      lastError = new Error(outcome.message);
-      if (!hasFallback || isAuthoritativeRoleHttpDenial(outcome.status)) {
-        throw lastError;
-      }
-    } catch (error) {
-      lastError = error;
-      if (!hasFallback) {
-        throw error;
-      }
-    }
+  const outcome = await invokeCheckUserRoleUrl(
+    buildCheckUserRoleCallableUrl(),
+    bearerToken,
+    fetchImpl
+  );
+  if (outcome.ok) {
+    return outcome.role;
   }
-
-  throw lastError instanceof Error ? lastError : new Error('Canonical role lookup failed.');
+  throw new Error(outcome.message);
 };
 
 const resolveRoleViaCanonicalCallableWithCoalescing = async (

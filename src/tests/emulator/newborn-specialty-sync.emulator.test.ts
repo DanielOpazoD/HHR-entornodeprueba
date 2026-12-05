@@ -108,8 +108,8 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
         const unrelatedCrib = (await read()).beds.R2;
 
         // The production callable assigns the default and creates its audit in one transaction.
-        await writes.patchDailyRecordWithClinicalAuthority.run(
-          {
+        await writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             patch: { [`${patientPath}.pathology`]: 'Synthetic update' },
             syncContract: {
@@ -118,8 +118,8 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
               changedPaths: [`${patientPath}.pathology`],
             },
           },
-          auth
-        );
+          ...auth,
+        });
         const defaulted = await read();
         expect(patient(defaulted).specialty).toBe('Pediatría');
         expect(patient(defaulted).specialtyAssignment.source).toBe('rule');
@@ -136,8 +136,8 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
           rules: [],
           memory: [],
         });
-        await writes.patchDailyRecordWithClinicalAuthority.run(
-          {
+        await writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             patch: { [`${patientPath}.specialty`]: value },
             syncContract: {
@@ -154,15 +154,15 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
               expectedDecisionId: patient(defaulted).specialtyAssignment.decisionId,
             },
           },
-          auth
-        );
+          ...auth,
+        });
         const manual = await read();
         const decision = patient(manual).specialtyAssignment;
 
         // A subsequent structural census save must retain the explicit choice (including blank).
         patient(manual).pathology = 'Next synthetic census';
-        await writes.saveDailyRecordWithClinicalAuthority.run(
-          {
+        await writes.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             record: manual,
             expectedLastUpdated: manual.lastUpdated,
@@ -172,8 +172,8 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
               changedPaths: [`${patientPath}.pathology`],
             },
           },
-          auth
-        );
+          ...auth,
+        });
         const synchronized = await read();
         expect(patient(synchronized).specialty).toBe(value);
         expect(patient(synchronized).specialtyAssignment).toEqual(decision);
@@ -208,7 +208,7 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
             },
           ],
         };
-        await clinical.applyRayenClinicalEnrichmentBatch.run(payload, auth);
+        await clinical.applyRayenClinicalEnrichmentBatchSantiago.run({ data: payload, ...auth });
         const persisted = await read();
         expect(patient(persisted).vitalSigns).toEqual({ temperature: 36.7 });
         expect(patient(persisted).specialty).toBe(value);
@@ -219,7 +219,10 @@ describeEmulator('newborn specialty through persisted census and clinical synchr
         const historyCount = (await recordRef.collection('history').get()).size;
 
         // A lost acknowledgement replays the original request, including its old revision.
-        const retry = await clinical.applyRayenClinicalEnrichmentBatch.run(payload, auth);
+        const retry = await clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...auth,
+        });
         expect(retry.authorityStatus).toBe('idempotent');
         expect(await read()).toEqual(persisted);
         expect((await recordRef.collection('history').get()).size).toBe(historyCount);

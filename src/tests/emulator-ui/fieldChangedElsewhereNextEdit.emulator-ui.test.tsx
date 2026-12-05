@@ -118,8 +118,7 @@ let client: QueryClient;
 const server = async () => (await admin.doc(dayPath).get()).data() as DailyRecord;
 const shown = () =>
   client.getQueryData<DailyRecordQueryResult>(getDailyRecordQueryKey(date)) as
-    | DailyRecordQueryResult
-    | undefined;
+    DailyRecordQueryResult | undefined;
 
 beforeAll(async () => {
   const [host, port] = process.env.FIRESTORE_EMULATOR_HOST!.split(':');
@@ -152,7 +151,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.patchDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }
@@ -161,7 +163,10 @@ beforeAll(async () => {
   vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
     async payload => {
       try {
-        return await authorityApi.saveDailyRecordWithClinicalAuthority.run(payload, context());
+        return await authorityApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);
       }

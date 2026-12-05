@@ -22,10 +22,10 @@ const setup = (remoteData: Record<string, unknown> | undefined) => {
   return {
     ...mock,
     save: (extra: Record<string, unknown> = {}) =>
-      api.saveDailyRecordWithClinicalAuthority.run(
-        { date: '2026-05-13', record: makeRecord(), mode: 'enforced', ...extra },
-        makeContext()
-      ),
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: { date: '2026-05-13', record: makeRecord(), mode: 'enforced', ...extra },
+        ...makeContext(),
+      }),
   };
 };
 describe('existing-record full-save base used by outbox replay', () => {
@@ -160,15 +160,15 @@ describe('existing-record full-save base used by outbox replay', () => {
       });
 
       await expect(
-        api.saveDailyRecordWithClinicalAuthority.run(
-          {
+        api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date: remote.date,
             record: makeRecord(),
             expectedLastUpdated: stamp,
             syncContract: { baseRevision: 2, changedPaths: ['*'] },
           },
-          makeContext()
-        )
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({
         code: 'aborted',
         message: expect.stringContaining('version_mismatch'),
@@ -201,15 +201,15 @@ describe('existing-record full-save base used by outbox replay', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
     await expect(
-      api.patchDailyRecordWithClinicalAuthority.run(
-        {
+      api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: '2026-05-13',
           expectedLastUpdated: '2026-05-13T12:00:00.001Z',
           syncContract: { baseRevision: 2, changedPaths: ['*'] },
           patch: { 'beds.R1.pathology': 'Cambio sintético' },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).resolves.toMatchObject({ success: true, revision: 3 });
     expect(set).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledOnce();

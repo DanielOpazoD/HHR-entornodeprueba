@@ -136,7 +136,10 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     vi.spyOn(authority, 'patchDailyRecordWithClinicalAuthorityCallable').mockImplementation(
       async payload => {
         try {
-          return await api.patchDailyRecordWithClinicalAuthority.run(payload, context());
+          return await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context(),
+          });
         } catch (error) {
           throw authority.normalizeDailyRecordAuthorityError(error);
         }
@@ -145,7 +148,10 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     vi.spyOn(authority, 'saveDailyRecordWithClinicalAuthorityCallable').mockImplementation(
       async payload => {
         try {
-          return await api.saveDailyRecordWithClinicalAuthority.run(payload, context());
+          return await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload,
+            ...context(),
+          });
         } catch (error) {
           throw authority.normalizeDailyRecordAuthorityError(error);
         }
@@ -280,8 +286,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     });
     const batch = (base: DailyRecord) =>
       actor('A', () =>
-        clinical.applyRayenClinicalEnrichmentBatch.run(
-          {
+        clinical.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: {
             date,
             authorityDate: date,
             runId: 'synthetic-run',
@@ -299,8 +305,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
               },
             ],
           },
-          context()
-        )
+          ...context(),
+        })
       );
     const results = await Promise.allSettled([
       patch('B', { 'beds.R2.pathology': 'MEDICO' }),

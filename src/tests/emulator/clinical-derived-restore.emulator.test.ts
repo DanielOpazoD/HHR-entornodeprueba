@@ -123,8 +123,8 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
         expected: string | undefined,
         options: { writeOrigin?: string }
       ) => {
-        await api(restorerRole).saveDailyRecordWithClinicalAuthority.run(
-          {
+        await api(restorerRole).saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date: record.date,
             // As the callable client sends it: JSON, so undefined fields are left out.
             record: JSON.parse(JSON.stringify(record)),
@@ -138,8 +138,8 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
             origin: options.writeOrigin,
             clientRuntimeContractVersion: 3,
           },
-          makeContext()
-        );
+          ...makeContext(),
+        });
         const saved = await read();
         await boundary.afterSave?.();
         return {
@@ -166,16 +166,16 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
     beds.R1.clinicalSyncCheckpoint = checkpoint('m-1');
     beds.R2.clinicalSyncCheckpoint = checkpoint('p-1');
     await dayDoc().set(day);
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(
-      clinicalBatch([
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: clinicalBatch([
         {
           bedId: 'R2',
           clinicalEpisodeId: 'ep_pasaporte_2',
           fields: { vitalSignsHistory: HISTORY, clinicalSyncCheckpoint: checkpoint('p-2') },
         },
       ]),
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     // The JSON backup of the split day: the day without R2's moved fields, plus its section.
     const splitDay = await read();
@@ -242,8 +242,14 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
       clientRuntimeContractVersion: 3,
     };
     // Sent twice, as a retry after a lost response would.
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(batch, makeContext());
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(batch, makeContext());
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: batch,
+      ...makeContext(),
+    });
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: batch,
+      ...makeContext(),
+    });
 
     expect((await read()).beds.R2).not.toHaveProperty('vitalSignsHistory');
     expect((await episodeRef('ep_pasaporte_2').get()).data()).toMatchObject({
@@ -378,16 +384,16 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
       if (restore.kind !== 'embedded') throw new Error('The synthetic backup must restore.');
 
       await expect(
-        api('admin').saveDailyRecordWithClinicalAuthority.run(
-          {
+        api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date: DAY,
             record: JSON.parse(JSON.stringify(restore.record)),
             mode: 'shadow',
             origin: 'backup_restore',
             clientRuntimeContractVersion: 2,
           },
-          makeContext()
-        )
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({
         code: 'failed-precondition',
         message: expect.stringContaining('clinical_derived_client_outdated'),
@@ -408,8 +414,14 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
       ],
     });
 
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(payload, makeContext());
-    await api('nurse_hospital').applyRayenClinicalEnrichmentBatch.run(payload, makeContext());
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
+    await api('nurse_hospital').applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload,
+      ...makeContext(),
+    });
 
     expect((await episodeRef('ep_pasaporte_2').get()).data()).toMatchObject({
       vitalSignsHistory: HISTORY,

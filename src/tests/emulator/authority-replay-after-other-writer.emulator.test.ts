@@ -30,10 +30,10 @@ const patient = (bedId: string, rut: string) => ({
 emulator('a replay of a committed edit after another computer saved', () => {
   let app: App;
   let db: Firestore;
-  type Handler = { run: (data: unknown, ctx: unknown) => Promise<unknown> };
+  type Handler = { run: (request: unknown) => Promise<unknown> };
   let api: {
-    patchDailyRecordWithClinicalAuthority: Handler;
-    saveDailyRecordWithClinicalAuthority: Handler;
+    patchDailyRecordWithClinicalAuthoritySantiago: Handler;
+    saveDailyRecordWithClinicalAuthoritySantiago: Handler;
   };
   let date: string;
   const dayRef = () => db.doc(`${root}/dailyRecords/${date}`);
@@ -65,7 +65,7 @@ emulator('a replay of a committed edit after another computer saved', () => {
     };
   };
   const patchOn = (uid: string, data: unknown) =>
-    api.patchDailyRecordWithClinicalAuthority.run(data, context(uid));
+    api.patchDailyRecordWithClinicalAuthoritySantiago.run({ data: data, ...context(uid) });
 
   beforeAll(async () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST ?? '';
@@ -158,7 +158,10 @@ emulator('a replay of a committed edit after another computer saved', () => {
       },
     };
     await expect(
-      api.saveDailyRecordWithClinicalAuthority.run(sent, context('synthetic-A'))
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: sent,
+        ...context('synthetic-A'),
+      })
     ).resolves.toMatchObject({ revision: 2 });
     await patchOn(
       'synthetic-B',
@@ -167,7 +170,10 @@ emulator('a replay of a committed edit after another computer saved', () => {
     const afterB = await stored();
 
     await expect(
-      api.saveDailyRecordWithClinicalAuthority.run(sent, context('synthetic-A'))
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: sent,
+        ...context('synthetic-A'),
+      })
     ).resolves.toMatchObject({ authorityStatus: 'idempotent', revision: 3 });
     expect(await stored()).toEqual(afterB);
   });
@@ -245,8 +251,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
         },
       };
       await expect(
-        api.saveDailyRecordWithClinicalAuthority.run(
-          {
+        api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             record: next,
             expectedLastUpdated: versionOf({ ...day, meta }),
@@ -258,8 +264,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
               changedPaths: ['beds.R1'],
             },
           },
-          context('admin-B')
-        )
+          ...context('admin-B'),
+        })
       ).resolves.toMatchObject({ revision: 3 });
       expect((await stored()).beds.R1).toMatchObject({
         clinicalEpisodeId: 'review-next-episode',
@@ -286,14 +292,14 @@ emulator('a replay of a committed edit after another computer saved', () => {
       const answer =
         mode === 'patch'
           ? patchOn(uid, fresh)
-          : api.saveDailyRecordWithClinicalAuthority.run(
-              {
+          : api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+              data: {
                 ...fresh,
                 patch: undefined,
                 record: { ...day, beds: { ...day.beds, R1: { ...day.beds.R1, pathology: 'DOS' } } },
               },
-              context(uid)
-            );
+              ...context(uid),
+            });
       expect(await statusOf(answer)).toBe('ok');
       expect((await stored()).beds.R1.pathology).toBe('DOS');
     }
@@ -314,14 +320,14 @@ emulator('a replay of a committed edit after another computer saved', () => {
       const answer =
         mode === 'patch'
           ? patchOn('A', fresh)
-          : api.saveDailyRecordWithClinicalAuthority.run(
-              {
+          : api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+              data: {
                 ...fresh,
                 patch: undefined,
                 record: { ...day, beds: { ...day.beds, R1: { ...day.beds.R1, pathology: 'DOS' } } },
               },
-              context('A')
-            );
+              ...context('A'),
+            });
       expect(await statusOf(answer)).toBe('ok');
       expect(await stored()).toMatchObject({
         meta: { revision: 4 },
@@ -381,8 +387,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
     );
     const { meta, ...day } = await stored();
     await expect(
-      api.saveDailyRecordWithClinicalAuthority.run(
-        {
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date,
           expectedLastUpdated: versionOf({ ...day, meta }),
           record: { ...day, ...many },
@@ -394,8 +400,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
             changedPaths: ['*'],
           },
         },
-        context('admin-B')
-      )
+        ...context('admin-B'),
+      })
     ).resolves.toMatchObject({ revision: 3 });
     expect((await stored()).meta).not.toHaveProperty(['fieldWrites', 'fields', diagnosis]);
     await checkReplay(sent, 'aborted');
@@ -475,8 +481,10 @@ emulator('a replay of a committed edit after another computer saved', () => {
       const {
         createRayenClinicalEnrichmentFunctions,
       } = require('../../../functions/lib/rayenClinicalEnrichmentFunctions');
-      await createRayenClinicalEnrichmentFunctions(deps).applyRayenClinicalEnrichmentBatch.run(
-        {
+      await createRayenClinicalEnrichmentFunctions(
+        deps
+      ).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: {
           date,
           authorityDate: date,
           runId: 'synthetic-run',
@@ -494,8 +502,8 @@ emulator('a replay of a committed edit after another computer saved', () => {
             },
           ],
         },
-        context('admin')
-      );
+        ...context('admin'),
+      });
       expect((await stored()).beds[bed]).toMatchObject({
         evaluationScores: { braden: { total: 17 } },
       });

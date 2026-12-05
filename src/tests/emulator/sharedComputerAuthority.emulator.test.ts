@@ -183,8 +183,8 @@ emulator(
         );
         await assertSucceeds(nurse(uid).doc(`${root}/settings/rayenImportPolicy`).get());
         await expect(
-          functions.saveDailyRecordWithClinicalAuthority.run(
-            {
+          functions.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               expectedLastUpdated: base().lastUpdated,
               mode: 'enforced',
@@ -196,8 +196,8 @@ emulator(
                 changedPaths: ['rayenSyncHistory'],
               },
             },
-            context
-          )
+            ...context,
+          })
         ).resolves.toMatchObject({ success: true });
         const structural = (await db.doc(`${root}/dailyRecords/${date}`).get()).data();
         const structuralVersion =
@@ -205,17 +205,17 @@ emulator(
             ? structural.lastUpdated.toDate().toISOString()
             : structural?.lastUpdated;
         await expect(
-          functions.applyRayenClinicalEnrichmentBatch.run(
-            {
+          functions.applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: {
               ...clinicalPayload(uid),
               expectedLastUpdated: structuralVersion,
               baseRevision: structural?.meta.revision,
             },
-            context
-          )
+            ...context,
+          })
         ).resolves.toMatchObject({ success: true });
         await expect(
-          functions.archiveCudyrHistory.run(archivePayload(uid), context)
+          functions.archiveCudyrHistorySantiago.run({ data: archivePayload(uid), ...context })
         ).resolves.toMatchObject({ persisted: true });
         const stored = await assertSucceeds(nurse(uid).doc(`${root}/dailyRecords/${date}`).get());
         expect(stored.data()?.beds.R1.evaluationScores.braden.total).toBe(17);
@@ -230,7 +230,10 @@ emulator(
         // Archive collections are server-only: the UI reads them through the clinical callable.
         await assertFails(nurse(uid).doc(history.docs[0].ref.path).get());
         await expect(
-          functions.readCudyrHistory.run({ from: date, to: date, limit: 10 }, context)
+          functions.readCudyrHistorySantiago.run({
+            data: { from: date, to: date, limit: 10 },
+            ...context,
+          })
         ).resolves.toMatchObject({
           observations: [expect.objectContaining({ firstCapturedBy: context.auth.token.email })],
         });
@@ -265,12 +268,18 @@ emulator(
         ],
       };
       await expect(
-        functions.applyRayenClinicalEnrichmentBatch.run(payload, contextFor(uid))
+        functions.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...contextFor(uid),
+        })
       ).resolves.toMatchObject({ success: true, authorityStatus: 'ok' });
       const confirmed = (await db.doc(`${root}/dailyRecords/${previous}`).get()).data();
       expect(confirmed?.beds.R1.evaluationScores.cudyr.category).toBe('C2');
       await expect(
-        functions.applyRayenClinicalEnrichmentBatch.run(payload, contextFor(uid))
+        functions.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...contextFor(uid),
+        })
       ).resolves.toMatchObject({ success: true, authorityStatus: 'idempotent' });
       expect((await db.doc(`${root}/dailyRecords/${previous}`).get()).data()).toEqual(confirmed);
     });
@@ -296,7 +305,8 @@ emulator(
           ],
         };
         await expect(
-          functions.applyRayenClinicalEnrichmentBatch.run(payload, {
+          functions.applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: payload,
             auth: { ...context.auth, token: { ...context.auth.token, role } },
           })
         ).rejects.toMatchObject({ code: 'permission-denied' });
@@ -312,13 +322,13 @@ emulator(
       await db.doc(`${root}/dailyRecords/${date}`).set({ ...base(), rayenSyncHistory: [run(a)] });
       await db.doc(`${root}/dailyRecords/${previous}`).set({ ...base(), date: previous });
       await expect(
-        functions.applyRayenClinicalEnrichmentBatch.run(
-          {
+        functions.applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: {
             ...clinicalPayload(a),
             date: previous,
           },
-          contextFor(a)
-        )
+          ...contextFor(a),
+        })
       ).rejects.toMatchObject({ code: 'invalid-argument' });
       expect(
         (await db.doc(`${root}/dailyRecords/${previous}`).get()).data()?.beds.R1.evaluationScores
@@ -354,16 +364,25 @@ emulator(
           nurse(b, age).doc(`${root}/dailyRecords/${date}`).update({ notes: 'DENIED' })
         );
         await expect(
-          functions.saveDailyRecordWithClinicalAuthority.run({ date, record: base() }, context)
+          functions.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: { date, record: base() },
+            ...context,
+          })
         ).rejects.toMatchObject({ code: 'permission-denied' });
         await expect(
-          functions.applyRayenClinicalEnrichmentBatch.run(clinicalPayload(b), context)
+          functions.applyRayenClinicalEnrichmentBatchSantiago.run({
+            data: clinicalPayload(b),
+            ...context,
+          })
         ).rejects.toMatchObject({ code: 'permission-denied' });
         await expect(
-          functions.archiveCudyrHistory.run(archivePayload(b), context)
+          functions.archiveCudyrHistorySantiago.run({ data: archivePayload(b), ...context })
         ).rejects.toMatchObject({ code: 'permission-denied' });
         await expect(
-          functions.readCudyrHistory.run({ from: date, to: date, limit: 10 }, context)
+          functions.readCudyrHistorySantiago.run({
+            data: { from: date, to: date, limit: 10 },
+            ...context,
+          })
         ).rejects.toMatchObject({ code: 'permission-denied' });
         expect((await db.doc(`${root}/dailyRecords/${date}`).get()).data()?.meta.revision).toBe(1);
         expect((await db.collection(`${root}/cudyrHistory`).get()).empty).toBe(true);

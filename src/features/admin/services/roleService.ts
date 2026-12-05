@@ -10,7 +10,7 @@ import {
   defaultFunctionsRuntime,
   type FunctionsRuntime,
 } from '@/services/firebase-runtime/functionsRuntime';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export interface UserRoleMap {
   [email: string]: UserRole;
@@ -133,14 +133,13 @@ export const createRoleService = (
     email: string,
     role: ManagedUserRole | 'unauthorized'
   ): Promise<{ success?: boolean; message?: string }> {
-    const data = await invokeSantiagoPreferredCallable<
+    const data = await invokeSantiagoCallable<
       { email: string; role: ManagedUserRole | 'unauthorized' },
       { success?: boolean; message?: string } | undefined
     >(
       { email, role },
       {
-        santiagoName: 'setUserRoleSantiago',
-        fallbackName: 'setUserRole',
+        name: 'setUserRoleSantiago',
         runtime: functionsRuntime,
       }
     );

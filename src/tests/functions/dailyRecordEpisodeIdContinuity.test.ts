@@ -53,8 +53,8 @@ const setup = (remote: ReturnType<typeof storedDay> | undefined, fenced = false)
       record: ReturnType<typeof makeRecord>,
       options: { origin?: string; expectedLastUpdated?: string; baseRevision?: number } = {}
     ) =>
-      api.saveDailyRecordWithClinicalAuthority.run(
-        {
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: record.date,
           record,
           expectedLastUpdated: options.expectedLastUpdated ?? stamp,
@@ -67,11 +67,11 @@ const setup = (remote: ReturnType<typeof storedDay> | undefined, fenced = false)
             changedPaths: ['*'],
           },
         },
-        makeContext()
-      ),
+        ...makeContext(),
+      }),
     patch: (patch: Record<string, unknown>) =>
-      api.patchDailyRecordWithClinicalAuthority.run(
-        {
+      api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: remote?.date,
           patch,
           expectedLastUpdated: stamp,
@@ -84,8 +84,8 @@ const setup = (remote: ReturnType<typeof storedDay> | undefined, fenced = false)
             changedPaths: Object.keys(patch),
           },
         },
-        makeContext()
-      ),
+        ...makeContext(),
+      }),
   };
 };
 

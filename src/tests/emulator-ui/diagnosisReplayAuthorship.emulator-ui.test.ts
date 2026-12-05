@@ -86,9 +86,7 @@ const network = vi.hoisted(() => ({
   answerLost: undefined as undefined | { downAfterCut: number },
   afterFirstReply: undefined as undefined | (() => Promise<void>),
   down: 0,
-  api: undefined as
-    | undefined
-    | Record<string, { run: (payload: unknown, context: unknown) => Promise<unknown> }>,
+  api: undefined as undefined | Record<string, { run: (request: unknown) => Promise<unknown> }>,
 }));
 /** Whether this network call fails because the connection is still down. */
 const isDown = () => network.down > 0 && network.down-- > 0;
@@ -128,7 +126,8 @@ vi.mock('firebase/functions', () => ({
     const uid = scope.getStore()?.uid;
     let data: unknown;
     try {
-      data = await network.api?.[name].run(payload, {
+      data = await network.api?.[name].run({
+        data: payload,
         auth: { uid, token: { email: `${uid}@example.invalid` } },
       });
     } catch (error) {
@@ -356,8 +355,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     const otherComputerSaves = async (patch: Record<string, unknown>, id?: string) => {
       const stored = (await admin.doc(dayPath).get()).data()!;
       const stamp = stored.lastUpdated;
-      await network.api!.patchDailyRecordWithClinicalAuthority.run(
-        {
+      await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date,
           patch,
           expectedLastUpdated:
@@ -371,8 +370,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
             baseRevision: stored.meta?.revision,
           },
         },
-        { auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } } }
-      );
+        auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
+      });
     };
     it('confirms a diagnosis whose answer was lost after another computer saved another bed', async () => {
       network.answerLost = { downAfterCut: 0 };
@@ -424,8 +423,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         value: DIAGNOSIS,
       });
       if (!patch) throw new Error('Missing diagnosis patch');
-      await network.api!.patchDailyRecordWithClinicalAuthority.run(
-        {
+      await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date,
           patch,
           expectedLastUpdated: day.lastUpdated,
@@ -436,8 +435,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
             baseRevision: 1,
           },
         },
-        { auth: { uid: computer.uid, token: { email: `${computer.uid}@example.invalid` } } }
-      );
+        auth: { uid: computer.uid, token: { email: `${computer.uid}@example.invalid` } },
+      });
       await otherComputerSaves({ 'beds.R2.pathology': OTHER }, 'independent-edit');
       await hospitalDB.dailyRecords.put(await readServer());
 
@@ -456,8 +455,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         // Another computer moves the patient to R2 and admits the next one in R1, same text.
         const current = await readServer();
         await expect(
-          network.api!.saveDailyRecordWithClinicalAuthority.run(
-            {
+          network.api!.saveDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               record: {
                 ...current,
@@ -482,8 +481,8 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
                 changedPaths: ['beds.R1'],
               },
             },
-            { auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } } }
-          )
+            auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
+          })
         ).resolves.toMatchObject({ revision: 3 });
       };
 

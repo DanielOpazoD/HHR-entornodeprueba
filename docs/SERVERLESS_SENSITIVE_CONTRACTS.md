@@ -42,11 +42,11 @@ cookies, sesiones, UID ni excepciones.
 
 ## Firebase callable clínico
 
-| Endpoint                                | Auth               | Roles                                                                      | Autoridad                                                                  |
-| --------------------------------------- | ------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `applyRayenClinicalEnrichmentBatch`     | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | allowlist de campos, episodio y revisión verificados dentro de transacción |
-| `setAdminCudyrResultSantiago`           | Firebase requerida | `admin`                                                                    | categoría cerrada, episodio y versión exacta verificados en transacción    |
-| `openMedicalHandoffSpreadsheetSantiago` | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | filas clínicas validadas y envío exclusivo a Apps Script institucional     |
+| Endpoint                                    | Auth               | Roles                                                                      | Autoridad                                                                  |
+| ------------------------------------------- | ------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `applyRayenClinicalEnrichmentBatchSantiago` | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | allowlist de campos, episodio y revisión verificados dentro de transacción |
+| `setAdminCudyrResultSantiago`               | Firebase requerida | `admin`                                                                    | categoría cerrada, episodio y versión exacta verificados en transacción    |
+| `openMedicalHandoffSpreadsheetSantiago`     | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | filas clínicas validadas y envío exclusivo a Apps Script institucional     |
 
 Este callable recibe un lote acotado, no acepta rutas arbitrarias y registra únicamente
 telemetría agregada sin identificadores de pacientes ni valores clínicos.
@@ -62,7 +62,7 @@ Para acercar los callables clínicos críticos a Firestore (`southamerica-west1`
 - **Documentos clínicos, pautas, entrega médica y restauración (`Ola 2/3`):** `renderClinicalDocumentPdfFromHtmlSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 120`), `openMedicalHandoffSpreadsheetSantiago` (`256 MiB`, secretos `MEDICAL_HANDOFF_APPS_SCRIPT_URL` y `MEDICAL_HANDOFF_SHARED_SECRET`), `clinicalChecklistsSantiago` (`256 MiB`), `previewDailyRecordRestoreSantiago` y `restoreDailyRecordSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 540`), `setUserRoleSantiago` (`256 MiB`), `validatePrescriptionAccessPinSantiago`, `listPrescriptionUploadPatientOptionsSantiago`, `listPrescriptionUploadReadonlyRecordsSantiago`, `submitPrescriptionPhotoSantiago` (`512 MiB`), `setPrescriptionAccessPinSantiago`, `submitScannedDocumentSantiago` (`512 MiB`, `timeoutSeconds: 120`), `listScannedDocumentsSantiago` y `confirmScannedDocumentUploadedSantiago`.
 - **Cuentas individuales de enfermería (`Ola 4` Fase A paralela, `256 MiB`, `gcf_gen1`, `timeoutSeconds: 60`):** `createNursingAccountSantiago`, `listNursingAccountsSantiago`, `manageNursingAccountSantiago`, `enableIndividualAccountsSantiago`, `activateNursingAccountSantiago`, `requestNursingPasswordRecoverySantiago`, `resetNursingPasswordSantiago` y `changeNursingPasswordSantiago` (el cliente de cuentas mantiene su ruta Gen 1 hasta habilitar `roles/run.invoker` y completar la validación de Ola 4).
 
-Los clientes web de Fase C Bloque 1 invocan directamente sus callables Gen 2 `*Santiago` en `southamerica-west1` (sin copia Gen 1 en producción). Los callables restantes de autoridad/CUDYR/roles y Ola 4 conservan ruteo fail-safe hacia `*Santiago` en `hhr-pruebas` con fallback a Gen 1 hasta completar su retiro (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
+Los clientes web y Netlify Functions de Olas 1–3 (Bloques 1 y 2 de Fase C) invocan directamente sus callables Gen 2 `*Santiago` en `southamerica-west1` (sin copias Gen 1 en producción). Solo los callables de cuentas individuales de enfermería de Ola 4 conservan ruteo fail-safe hacia `*Santiago` en `hhr-pruebas` con fallback a Gen 1 hasta completar su ventana de confianza de 48–72 h (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
 
 `setAdminCudyrResultSantiago` acepta únicamente las categorías CUDYR `A1` a `D3` o `null`
 para eliminar el resultado. Exige administrador, coincidencia exacta del episodio clínico y
@@ -132,11 +132,11 @@ usa Firebase Auth y Firestore emulados y datos sintéticos.
 
 ## Historial CUDYR
 
-`archiveCudyrHistory` conserva observaciones oficiales por episodio/evaluación con
+`archiveCudyrHistorySantiago` conserva observaciones oficiales por episodio/evaluación con
 los roles existentes de escritura clínica y autoridad de sincronización verificada
-en transacción. `readCudyrHistory` exige acceso clínico callable y pagina por período
+en transacción. `readCudyrHistorySantiago` exige acceso clínico callable y pagina por período
 o por un conjunto de hasta 30 episodios (100 recibos por página) para el contexto temporal.
-Ambos fijan el establecimiento en el servidor y viven en `southamerica-east1`.
+Ambos fijan el establecimiento en el servidor y viven en `southamerica-west1` (Gen 2).
 No alteran censos históricos ni habilitan acceso directo a la colección.
 La operación `correct-discharge` exige `admin` o `nurse_hospital`, confirmación, motivo,
 identidad exacta del episodio y revisión optimista. Persiste alta real y auditoría atómicamente,

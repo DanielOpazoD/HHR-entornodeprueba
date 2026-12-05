@@ -41,7 +41,9 @@ describe('functions authFunctionsFactory', () => {
       },
     });
 
-    await expect(functionsApi.setUserRole.run({}, { auth: null })).rejects.toMatchObject({
+    await expect(
+      functionsApi.setUserRoleSantiago.run({ data: {}, auth: null })
+    ).rejects.toMatchObject({
       code: 'permission-denied',
     });
   });
@@ -80,10 +82,10 @@ describe('functions authFunctionsFactory', () => {
         helpers: { normalizeEmail: (value: string) => value.toLowerCase(), resolveRoleForEmail },
       });
       await expect(
-        functionsApi.setUserRole.run(
-          { email: 'target@example.invalid', role: 'admin' },
-          { auth: { token: { email: 'revoked@example.invalid', role: 'admin' } } }
-        )
+        functionsApi.setUserRoleSantiago.run({
+          data: { email: 'target@example.invalid', role: 'admin' },
+          auth: { token: { email: 'revoked@example.invalid', role: 'admin' } },
+        })
       ).rejects.toThrow();
       expect(resolveRoleForEmail).toHaveBeenCalledWith(
         'revoked@example.invalid',
@@ -113,10 +115,10 @@ describe('functions authFunctionsFactory', () => {
       },
     });
     await expect(
-      functionsApi.setUserRole.run(
-        { email: 'target@example.invalid', role: 'viewer' },
-        { auth: { token: { email: 'admin@example.invalid', role: 'viewer' } } }
-      )
+      functionsApi.setUserRoleSantiago.run({
+        data: { email: 'target@example.invalid', role: 'viewer' },
+        auth: { token: { email: 'admin@example.invalid', role: 'viewer' } },
+      })
     ).resolves.toMatchObject({ success: true });
     expect(setCustomUserClaims).toHaveBeenCalledWith('target', {
       featureFlag: true,
@@ -141,17 +143,15 @@ describe('functions authFunctionsFactory', () => {
       },
     });
 
-    const result = await functionsApi.syncCurrentUserRoleClaim.run(
-      {},
-      {
-        auth: {
-          uid: 'u-sync',
-          token: {
-            email: 'admin@example.com',
-          },
+    const result = await functionsApi.syncCurrentUserRoleClaimSantiago.run({
+      data: {},
+      auth: {
+        uid: 'u-sync',
+        token: {
+          email: 'admin@example.com',
         },
-      }
-    );
+      },
+    });
 
     expect(resolveRoleForEmail).toHaveBeenCalledWith(
       'admin@example.com',
@@ -204,14 +204,16 @@ describe('functions authFunctionsFactory', () => {
     });
 
     it('answers checkUserRole with a failure the client cannot take for a denial', async () => {
-      await expect(createFailingRolesApi().checkUserRole.run({}, context)).rejects.toMatchObject({
+      await expect(
+        createFailingRolesApi().checkUserRoleSantiago.run({ data: {}, ...context })
+      ).rejects.toMatchObject({
         code: 'internal',
       });
     });
 
     it('leaves the role claim of the session in place', async () => {
       await expect(
-        createFailingRolesApi().syncCurrentUserRoleClaim.run({}, context)
+        createFailingRolesApi().syncCurrentUserRoleClaimSantiago.run({ data: {}, ...context })
       ).rejects.toMatchObject({ code: 'internal' });
       expect(setCustomUserClaims).not.toHaveBeenCalled();
     });
@@ -227,10 +229,10 @@ describe('functions authFunctionsFactory', () => {
       },
     });
     await expect(
-      api.syncCurrentUserRoleClaim.run(
-        {},
-        { auth: { uid: 'hhrn_test', token: { email: 'hhrn_test@accounts.hhr.invalid' } } }
-      )
+      api.syncCurrentUserRoleClaimSantiago.run({
+        data: {},
+        auth: { uid: 'hhrn_test', token: { email: 'hhrn_test@accounts.hhr.invalid' } },
+      })
     ).resolves.toMatchObject({ role: 'nurse_hospital', synced: false });
     expect(setCustomUserClaims).not.toHaveBeenCalled();
   });
@@ -246,10 +248,10 @@ describe('functions authFunctionsFactory', () => {
       },
     });
     await expect(
-      api.setUserRole.run(
-        { email: 'old@example.invalid', role: 'admin' },
-        { auth: { uid: 'admin', token: { email: 'admin@example.invalid' } } }
-      )
+      api.setUserRoleSantiago.run({
+        data: { email: 'old@example.invalid', role: 'admin' },
+        auth: { uid: 'admin', token: { email: 'admin@example.invalid' } },
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
     expect(setCustomUserClaims).not.toHaveBeenCalled();
   });

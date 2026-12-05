@@ -71,17 +71,19 @@ describeEmulator('daily source archive', () => {
     };
   };
   it('rejects unauthorized writes and reads without creating evidence', async () => {
-    await expect(create().archiveCudyrHistory.run(request(), {})).rejects.toMatchObject({
+    await expect(
+      create().archiveCudyrHistorySantiago.run({ data: request() })
+    ).rejects.toMatchObject({
       code: 'unauthenticated',
     });
     await expect(
-      create('doctor_urgency').archiveCudyrHistory.run(request(), context)
+      create('doctor_urgency').archiveCudyrHistorySantiago.run({ data: request(), ...context })
     ).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(
-      create('viewer', false).readCudyrHistory.run(
-        { kind: 'daily-census-sources', month: '2026-08' },
-        context
-      )
+      create('viewer', false).readCudyrHistorySantiago.run({
+        data: { kind: 'daily-census-sources', month: '2026-08' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
     expect((await db.collection(hospital + '/cudyrCensusSources').get()).size).toBe(0);
   });
@@ -90,17 +92,17 @@ describeEmulator('daily source archive', () => {
       data = request();
     const before = (await db.doc(hospital + '/dailyRecords/2026-10-01').get()).data();
     const results = await Promise.all([
-      fns.archiveCudyrHistory.run(data, context),
-      fns.archiveCudyrHistory.run(data, context),
+      fns.archiveCudyrHistorySantiago.run({ data: data, ...context }),
+      fns.archiveCudyrHistorySantiago.run({ data: data, ...context }),
     ]);
     expect(results[0]).toEqual(results[1]);
     expect(results[0].persisted).toBe(true);
     expect((await db.collection(hospital + '/cudyrCensusSources').get()).size).toBe(1);
     expect((await db.collection(hospital + '/cudyrSupplementFiles').get()).size).toBe(1);
-    const read = await fns.readCudyrHistory.run(
-      { kind: 'daily-census-sources', month: '2026-08' },
-      context
-    );
+    const read = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'daily-census-sources', month: '2026-08' },
+      ...context,
+    });
     expect(read.reports[0]).toMatchObject({
       source: data.source,
       importedBy: { uid: context.auth.uid },
@@ -109,7 +111,10 @@ describeEmulator('daily source archive', () => {
     expect((await db.doc(hospital + '/dailyRecords/2026-10-01').get()).data()).toEqual(before);
     await db.doc(hospital + '/cudyrSupplementFiles/' + read.reports[0].fileHash).delete();
     await expect(
-      fns.readCudyrHistory.run({ kind: 'daily-census-sources', month: '2026-08' }, context)
+      fns.readCudyrHistorySantiago.run({
+        data: { kind: 'daily-census-sources', month: '2026-08' },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });

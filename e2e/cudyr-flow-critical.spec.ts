@@ -12,7 +12,8 @@ test('reuses the verified period when returning from the explorer without change
   await expect(page.getByRole('button', { name: 'Excel mensual', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Explorar reporte estadístico' }).click();
   await expect(page.getByRole('button', { name: 'Excel para Estadística' })).toBeEnabled();
-  const reads = () => requests.filter(request => request.endpoint === 'readCudyrHistory').length;
+  const reads = () =>
+    requests.filter(request => request.endpoint === 'readCudyrHistorySantiago').length;
   const beforeReturn = reads();
   await page.getByRole('button', { name: 'Volver al registro CUDYR' }).click();
   await expect(page.getByRole('heading', { name: 'CUDYR · control diario' })).toBeVisible();
@@ -28,7 +29,9 @@ test('explores the saved period, preserves group totals in Excel and audits a co
   test.setTimeout(90000);
   const { requests, errors } = await open(page);
   const clinicalWrites = () =>
-    requests.filter(r => r.endpoint === 'archiveCudyrHistory' && r.kind !== 'save-read-view');
+    requests.filter(
+      r => r.endpoint === 'archiveCudyrHistorySantiago' && r.kind !== 'save-read-view'
+    );
   await expect(page.getByRole('region', { name: 'Totales de la vista filtrada' })).toContainText(
     'Elegibles conocidos2'
   );
@@ -93,7 +96,7 @@ test('explores the saved period, preserves group totals in Excel and audits a co
     { timeout: 30000 }
   );
   expect(clinicalWrites()).toEqual([
-    { endpoint: 'archiveCudyrHistory', kind: 'correct-discharge' },
+    { endpoint: 'archiveCudyrHistorySantiago', kind: 'correct-discharge' },
   ]);
   expect((await db.collection(hospital + '/cudyrDischargeAudit').get()).size).toBe(1);
   expect((await db.doc(hospital + '/dailyRecords/' + DATE).get()).data()?.discharges).toEqual([]);
@@ -131,7 +134,7 @@ test('retains the verified copy and blocks exports on a failed refresh, then rec
       json: { error: { status: 'UNAVAILABLE', message: 'Fallo sintético de lectura' } },
     });
   };
-  await page.route('**/readCudyrHistory', fail);
+  await page.route('**/readCudyrHistorySantiago', fail);
   await page.getByRole('button', { name: 'Consultar período' }).click();
   await expect(statistics).toBeDisabled();
   await expect(audit).toBeDisabled();
@@ -140,7 +143,7 @@ test('retains the verified copy and blocks exports on a failed refresh, then rec
   expect(
     await page.getByRole('region', { name: 'Totales de la vista filtrada' }).textContent()
   ).toBe(totals);
-  await page.unroute('**/readCudyrHistory', fail);
+  await page.unroute('**/readCudyrHistorySantiago', fail);
   await page.getByRole('button', { name: 'Consultar período' }).click();
   await expect(statistics).toBeEnabled();
   await expect(audit).toBeEnabled();

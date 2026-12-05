@@ -89,7 +89,7 @@ describe('firestoreRecordWrites', () => {
     expect(mockGetFunctions).toHaveBeenCalled();
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'saveDailyRecordWithClinicalAuthority',
+      'saveDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockCallable).toHaveBeenCalledWith(
@@ -243,7 +243,7 @@ describe('firestoreRecordWrites', () => {
 
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       { name: 'functions-runtime' },
-      'patchDailyRecordWithClinicalAuthority',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
       { timeout: 45_000 }
     );
     expect(mockCallable).toHaveBeenCalledOnce();

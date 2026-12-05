@@ -627,7 +627,7 @@
           "decides": "Guarda cada parte del archivo CUDYR en la cola local antes de enviarla; una respuesta dudosa la deja en la cola para reenviarla."
         },
         {
-          "at": "functions/lib/cudyrHistoryFunctions.js › archiveCudyrHistory",
+          "at": "functions/lib/cudyrHistoryFunctions.js › archiveCudyrHistorySantiago",
           "decides": "El servidor archiva la captura CUDYR de forma idempotente."
         },
         {

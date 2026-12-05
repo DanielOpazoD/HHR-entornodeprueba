@@ -77,15 +77,13 @@ describeEmulator('episode-scoped official CUDYR revisions', () => {
           reconstructionApproval: { approvedAt: '2026-10-08' },
         })),
       };
-      await db
-        .doc(hospital + '/cudyrVerifiedContexts/' + month)
-        .set({
-          revision: 1,
-          verification: 'reviewed_documentary_context',
-          entries: [{ synthetic: true }],
-        });
-      await fns.archiveCudyrHistory.run(
-        {
+      await db.doc(hospital + '/cudyrVerifiedContexts/' + month).set({
+        revision: 1,
+        verification: 'reviewed_documentary_context',
+        entries: [{ synthetic: true }],
+      });
+      await fns.archiveCudyrHistorySantiago.run({
+        data: {
           kind: 'save-verified-context',
           action: 'approve_census',
           schemaVersion: 1,
@@ -100,12 +98,12 @@ describeEmulator('episode-scoped official CUDYR revisions', () => {
             fingerprint: fingerprint(report, day.date),
           })),
         },
-        context
-      );
-      const probe = await fns.readCudyrHistory.run(
-        { kind: 'official-report', month, episodes },
-        context
-      );
+        ...context,
+      });
+      const probe = await fns.readCudyrHistorySantiago.run({
+        data: { kind: 'official-report', month, episodes },
+        ...context,
+      });
       const request = {
         kind: 'save-official-report',
         schemaVersion: 1,
@@ -113,7 +111,7 @@ describeEmulator('episode-scoped official CUDYR revisions', () => {
         report,
         sourceVersion: probe.sourceVersion,
       };
-      const receipt = await fns.archiveCudyrHistory.run(request, context);
+      const receipt = await fns.archiveCudyrHistorySantiago.run({ data: request, ...context });
       return { request, receipt };
     };
     // Forty episodes exercise the second Firestore `in` batch.
@@ -126,13 +124,11 @@ describeEmulator('episode-scoped official CUDYR revisions', () => {
     expect(await sourceVersion(hospitalRef, '2026-08', episodes)).toBe(
       await sourceVersion(hospitalRef, '2026-08', [])
     );
-    await db
-      .doc(hospital + '/dailyRecords/2026-08-31')
-      .set({
-        beds: {
-          R1: { clinicalEpisodeId: target, admissionDate: '2026-07-01', admissionTime: '10:00' },
-        },
-      });
+    await db.doc(hospital + '/dailyRecords/2026-08-31').set({
+      beds: {
+        R1: { clinicalEpisodeId: target, admissionDate: '2026-07-01', admissionTime: '10:00' },
+      },
+    });
     const correction = {
       kind: 'correct-discharge',
       schemaVersion: 1,
@@ -144,70 +140,86 @@ describeEmulator('episode-scoped official CUDYR revisions', () => {
       actualDischarge: { date: '2026-08-02', time: '10:00', timeZone: 'Pacific/Easter' },
       reason: 'Salida física cotejada con evidencia sintética.',
     };
-    const first = await fns.archiveCudyrHistory.run(correction, context);
+    const first = await fns.archiveCudyrHistorySantiago.run({ data: correction, ...context });
     const marker = db.doc(hospital + '/cudyrArchiveVersions/discharge-' + dischargeKey(target));
     const markerBefore = (await marker.get()).updateTime;
-    expect(await fns.archiveCudyrHistory.run(correction, context)).toEqual(first);
+    expect(await fns.archiveCudyrHistorySantiago.run({ data: correction, ...context })).toEqual(
+      first
+    );
     expect((await marker.get()).updateTime?.isEqual(markerBefore!)).toBe(true);
     expect((await legacy.get()).updateTime?.isEqual(legacyBefore!)).toBe(true);
     for (const month of ['2026-08', '2026-09']) {
-      const stale = await fns.readCudyrHistory.run({ kind: 'official-report', month }, context);
+      const stale = await fns.readCudyrHistorySantiago.run({
+        data: { kind: 'official-report', month },
+        ...context,
+      });
       expect(stale.state).toBe('missing');
       expect(stale.report).toBeUndefined();
     }
-    const unaffected = await fns.readCudyrHistory.run(
-      { kind: 'official-report', month: '2026-07', knownVersion: july.receipt.version },
-      context
-    );
+    const unaffected = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'official-report', month: '2026-07', knownVersion: july.receipt.version },
+      ...context,
+    });
     expect(unaffected.state).toBe('unchanged');
     expect(unaffected.report).toBeUndefined();
     // Even an unrelated correction during reconstruction rejects an old publication token.
-    await expect(fns.archiveCudyrHistory.run(july.request, context)).rejects.toMatchObject({
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({ data: july.request, ...context })
+    ).rejects.toMatchObject({
       code: 'aborted',
     });
-    await expect(fns.archiveCudyrHistory.run(august.request, context)).rejects.toMatchObject({
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({ data: august.request, ...context })
+    ).rejects.toMatchObject({
       code: 'aborted',
     });
-    await expect(fns.archiveCudyrHistory.run(september.request, context)).rejects.toMatchObject({
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({ data: september.request, ...context })
+    ).rejects.toMatchObject({
       code: 'aborted',
     });
     // A fresh reconstruction token can publish again and subsequently use the fast read.
-    const fresh = await fns.readCudyrHistory.run(
-      { kind: 'official-report', month: '2026-08', episodes },
-      context
-    );
-    const saved = await fns.archiveCudyrHistory.run(
-      { ...august.request, sourceVersion: fresh.sourceVersion },
-      context
-    );
+    const fresh = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'official-report', month: '2026-08', episodes },
+      ...context,
+    });
+    const saved = await fns.archiveCudyrHistorySantiago.run({
+      data: { ...august.request, sourceVersion: fresh.sourceVersion },
+      ...context,
+    });
     expect(saved.version).not.toBe(august.receipt.version);
     expect(
       (
-        await fns.readCudyrHistory.run(
-          { kind: 'official-report', month: '2026-08', knownVersion: saved.version },
-          context
-        )
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'official-report', month: '2026-08', knownVersion: saved.version },
+          ...context,
+        })
       ).state
     ).toBe('unchanged');
     // Clearing a correction is also a revision, not a return to an old official artifact.
-    await fns.archiveCudyrHistory.run(
-      {
+    await fns.archiveCudyrHistorySantiago.run({
+      data: {
         ...correction,
         expectedRevision: 1,
         operationId: '00000000-0000-4000-8000-000000000002',
         actualDischarge: null,
       },
-      context
-    );
+      ...context,
+    });
     expect(
-      (await fns.readCudyrHistory.run({ kind: 'official-report', month: '2026-08' }, context)).state
+      (
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'official-report', month: '2026-08' },
+          ...context,
+        })
+      ).state
     ).toBe('missing');
     expect(
       (
-        await fns.readCudyrHistory.run(
-          { kind: 'official-report', month: '2026-07', knownVersion: july.receipt.version },
-          context
-        )
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'official-report', month: '2026-07', knownVersion: july.receipt.version },
+          ...context,
+        })
       ).state
     ).toBe('unchanged');
   });

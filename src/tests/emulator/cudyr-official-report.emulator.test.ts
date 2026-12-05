@@ -92,22 +92,22 @@ describeEmulator('official CUDYR monthly artifact', () => {
       })),
     };
     await expect(
-      create('doctor_urgency').archiveCudyrHistory.run(approval, context)
+      create('doctor_urgency').archiveCudyrHistorySantiago.run({ data: approval, ...context })
     ).rejects.toMatchObject({ code: 'permission-denied' });
     expect(
       await Promise.all([
-        fns.archiveCudyrHistory.run(approval, context),
-        fns.archiveCudyrHistory.run(approval, context),
+        fns.archiveCudyrHistorySantiago.run({ data: approval, ...context }),
+        fns.archiveCudyrHistorySantiago.run({ data: approval, ...context }),
       ])
     ).toEqual([
       { persisted: true, revision: 2 },
       { persisted: true, revision: 2 },
     ]);
     report.rows[0].verifiedContext.revision = 2;
-    const probe = await fns.readCudyrHistory.run(
-      { kind: 'official-report', month, episodes: ['synthetic-episode'] },
-      context
-    );
+    const probe = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'official-report', month, episodes: ['synthetic-episode'] },
+      ...context,
+    });
     expect(probe.state).toBe('missing');
     const request = {
       kind: 'save-official-report',
@@ -117,52 +117,75 @@ describeEmulator('official CUDYR monthly artifact', () => {
       sourceVersion: probe.sourceVersion,
     };
     const [first, second] = await Promise.all([
-      fns.archiveCudyrHistory.run(request, context),
-      fns.archiveCudyrHistory.run(request, context),
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context }),
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context }),
     ]);
     expect(first.version).toBe(second.version);
     expect(first.savedAt).toBe(second.savedAt);
     expect(
       (await db.collection(hospital + '/cudyrOfficialReports/' + month + '/versions').get()).size
     ).toBe(1);
-    const ready = await fns.readCudyrHistory.run({ kind: 'official-report', month }, context);
+    const ready = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'official-report', month },
+      ...context,
+    });
     expect(ready.state).toBe('ready');
     expect(ready.report).toBe(first.report);
-    const unchanged = await fns.readCudyrHistory.run(
-      { kind: 'official-report', month, knownVersion: first.version },
-      context
-    );
+    const unchanged = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'official-report', month, knownVersion: first.version },
+      ...context,
+    });
     expect(unchanged.state).toBe('unchanged');
     expect(unchanged.report).toBeUndefined();
     await expect(
-      create('doctor_urgency', false).readCudyrHistory.run(
-        { kind: 'official-report', month },
-        context
-      )
+      create('doctor_urgency', false).readCudyrHistorySantiago.run({
+        data: { kind: 'official-report', month },
+        ...context,
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
     // Routine census refresh is not a revision of a closed official month.
     await db.doc(hospital + '/dailyRecords/2026-08-01').set({ synthetic: 'refresh' });
     expect(
-      (await fns.readCudyrHistory.run({ kind: 'official-report', month }, context)).state
+      (
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'official-report', month },
+          ...context,
+        })
+      ).state
     ).toBe('ready');
     // Explicit correction of an actual discharge must invalidate the approved artifact.
     const correctionRef = db.doc(hospital + '/cudyrArchiveVersions/dischargeCorrections');
     await correctionRef.set({ synthetic: true });
     expect(
-      (await fns.readCudyrHistory.run({ kind: 'official-report', month }, context)).state
+      (
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'official-report', month },
+          ...context,
+        })
+      ).state
     ).toBe('missing');
     await correctionRef.delete();
     expect(
-      (await fns.readCudyrHistory.run({ kind: 'official-report', month }, context)).state
+      (
+        await fns.readCudyrHistorySantiago.run({
+          data: { kind: 'official-report', month },
+          ...context,
+        })
+      ).state
     ).toBe('ready');
     // An explicit exception makes the existing snapshot stale and rejects a concurrent old publisher.
     await db
       .doc(hospital + '/cudyrDailyExclusions/synthetic-exception')
       .set({ month, date: month + '-01' });
-    const invalidated = await fns.readCudyrHistory.run({ kind: 'official-report', month }, context);
+    const invalidated = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'official-report', month },
+      ...context,
+    });
     expect(invalidated.state).toBe('missing');
     expect(invalidated.report).toBeUndefined();
-    await expect(fns.archiveCudyrHistory.run(request, context)).rejects.toMatchObject({
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({ data: request, ...context })
+    ).rejects.toMatchObject({
       code: 'aborted',
     });
   });

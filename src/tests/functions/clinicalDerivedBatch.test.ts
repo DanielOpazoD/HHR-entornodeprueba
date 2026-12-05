@@ -115,7 +115,10 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     seedSplitDocs(fake);
     const remote = structuredClone(fake.read(dayPath())) as Day;
 
-    const response = await api.applyRayenClinicalEnrichmentBatch.run(payload(), makeContext());
+    const response = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload(),
+      ...makeContext(),
+    });
 
     expect(response).toMatchObject({
       authorityStatus: 'ok',
@@ -187,7 +190,10 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
       ],
     });
 
-    const response = await api.applyRayenClinicalEnrichmentBatch.run(request, makeContext());
+    const response = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: request,
+      ...makeContext(),
+    });
 
     expect(response).toMatchObject({ authorityStatus: 'idempotent', patientWrites: 0 });
     expect(writes(fake)).toEqual([]);
@@ -198,7 +204,10 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     seedSplitDocs(fake);
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(payload({ fieldContractVersion: 1 }), makeContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload({ fieldContractVersion: 1 }),
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       message: expect.stringMatching(/^clinical_derived_field_contract_unsupported:/),
@@ -215,7 +224,7 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
       clientRuntimeContractVersion: undefined,
     });
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(vitalsOnly, makeContext())
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: vitalsOnly, ...makeContext() })
     ).resolves.toMatchObject({ authorityStatus: 'ok' });
     expect(
       fake.log.slice(logStart).filter(entry => entry.path.includes('/clinicalDerived/'))
@@ -228,23 +237,23 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     seedSplitDocs(fake);
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(
-        payload({ clientRuntimeContractVersion: 2 }),
-        makeContext()
-      )
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload({ clientRuntimeContractVersion: 2 }),
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       message: expect.stringMatching(/^clinical_derived_client_outdated:/),
     });
     expect(writes(fake)).toEqual([]);
 
-    await api.applyRayenClinicalEnrichmentBatch.run(payload(), makeContext());
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: payload(), ...makeContext() });
     const committed = structuredClone(fake.read(dayPath()));
     const committedWrites = writes(fake).length;
-    const retry = await api.applyRayenClinicalEnrichmentBatch.run(
-      payload({ clientRuntimeContractVersion: undefined }),
-      makeContext()
-    );
+    const retry = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload({ clientRuntimeContractVersion: undefined }),
+      ...makeContext(),
+    });
 
     expect(retry).toMatchObject({ authorityStatus: 'idempotent', revision: 8 });
     expect(writes(fake)).toHaveLength(committedWrites);
@@ -255,7 +264,10 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     vi.stubEnv(SPLIT_ENV, DAY);
     const { fake, api } = setup(makeDay({ rayenSyncHistory: [runEvent('enforced')] }));
 
-    await api.applyRayenClinicalEnrichmentBatch.run(payload({ patches: [] }), makeContext());
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload({ patches: [] }),
+      ...makeContext(),
+    });
 
     const day = fake.read(dayPath()) as Day & { clinicalDerivedLayout: { generation: string } };
     expect(day.clinicalDerivedLayout).toEqual({ version: 1, generation: expect.any(String) });
@@ -274,7 +286,7 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
   it('adds the episodes of a later chunk of the same run to the existing run copy', async () => {
     vi.stubEnv(SPLIT_ENV, DAY);
     const { fake, api } = setup(makeDay({ rayenSyncHistory: [runEvent('enforced')] }));
-    await api.applyRayenClinicalEnrichmentBatch.run(payload(), makeContext());
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({ data: payload(), ...makeContext() });
     const [firstCopyPath] = fake.paths(`${dayPath()}/history/`);
     const firstCopy = structuredClone(fake.read(firstCopyPath)) as Day & {
       clinicalDerivedPrevious: Record<string, unknown>;
@@ -305,7 +317,10 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
       checkpoints: [],
     });
 
-    const response = await api.applyRayenClinicalEnrichmentBatch.run(nextChunk, makeContext());
+    const response = await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: nextChunk,
+      ...makeContext(),
+    });
 
     expect(response.historySnapshots).toBe(0);
     const [copyPath, ...others] = fake.paths(`${dayPath()}/history/`);
@@ -341,8 +356,8 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
       fake.seed(dayPath(PRIOR_DAY), prior);
       const cudyr = { category: 'C2', recordedDate: PRIOR_DAY, source: 'Rayen sintético' };
 
-      await batchApi(fake, 'admin').applyRayenClinicalEnrichmentBatch.run(
-        payload({
+      await batchApi(fake, 'admin').applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload({
           date: PRIOR_DAY,
           expectedLastUpdated: `${PRIOR_DAY}T10:00:00.000Z`,
           patches: [
@@ -355,8 +370,8 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
           checkpoints: [],
           clientRuntimeContractVersion: undefined,
         }),
-        makeContext()
-      );
+        ...makeContext(),
+      });
 
       const stored = fake.read(dayPath(PRIOR_DAY)) as Day;
       expect(stored.clinicalDerivedLayout).toEqual(priorMarker);
@@ -371,8 +386,8 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     const day = makeDay({ rayenSyncHistory: [runEvent('enforced')] });
     (day.beds as Day['beds']).R2.clinicalEpisodeId = 'ep/invalid';
     const { fake, api } = setup(day);
-    await api.applyRayenClinicalEnrichmentBatch.run(
-      payload({
+    await api.applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: payload({
         patches: [
           {
             bedId: 'R2',
@@ -382,8 +397,8 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
         ],
         checkpoints: [],
       }),
-      makeContext()
-    );
+      ...makeContext(),
+    });
     expect((fake.read(dayPath()) as Day).beds.R2.vitalSignsHistory).toEqual(NEW_VITALS);
     expect(fake.touched('/clinicalDerived/')).toEqual([]);
   });
@@ -398,15 +413,15 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     expect(Buffer.byteLength(JSON.stringify(day))).toBeLessThan(600_000);
 
     await expect(
-      api.applyRayenClinicalEnrichmentBatch.run(
-        payload({
+      api.applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: payload({
           patches: [],
           checkpoints: [
             { bedId: 'R2', clinicalEpisodeId: 'ep_pasaporte_2', checkpoint: largeCheckpoint },
           ],
         }),
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'resource-exhausted' });
     expect(writes(fake)).toEqual([]);
   });

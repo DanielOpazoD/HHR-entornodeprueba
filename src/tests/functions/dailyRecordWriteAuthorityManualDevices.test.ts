@@ -43,8 +43,8 @@ describe('daily-record clinical fence · edición manual de dispositivos', () =>
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         expectedLastUpdated: remote.lastUpdated,
         date: remote.date,
         mode: 'enforced',
@@ -56,8 +56,8 @@ describe('daily-record clinical fence · edición manual de dispositivos', () =>
           ],
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(update).toHaveBeenCalledWith(
       docRef,
@@ -83,15 +83,15 @@ describe('daily-record clinical fence · toggle manual de tipo de cama', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: remote.lastUpdated,
           date: remote.date,
           mode: 'enforced',
           patch: { 'bedTypeOverrides.R1': 'UCI' },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ message: expect.stringContaining('accompany a UPC patch') });
     expect(update).not.toHaveBeenCalled();
   });
@@ -110,15 +110,15 @@ describe('daily-record clinical fence · toggle manual de tipo de cama', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         expectedLastUpdated: remote.lastUpdated,
         date: remote.date,
         mode: 'enforced',
         patch: { 'bedTypeOverrides.R1': 'UCI', 'beds.R1.isUPC': false },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(update).toHaveBeenCalledWith(
       docRef,

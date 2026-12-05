@@ -21,26 +21,33 @@ describe('functions someone waits for, declared with the real Firebase SDK', () 
         firestore: { collection: () => ({ doc: () => doc }) },
       });
       console.log(JSON.stringify({
-        archive: made.archiveCudyrHistory.__endpoint.availableMemoryMb,
-        read: made.readCudyrHistory.__endpoint.availableMemoryMb,
+        archive: made.archiveCudyrHistorySantiago.__endpoint.availableMemoryMb,
+        read: made.readCudyrHistorySantiago.__endpoint.availableMemoryMb,
       }));
     `);
     expect(memory).toEqual({ archive: 1024, read: 1024 });
   });
 
-  it('gives the role check and the RUT sign-in the same memory, and only them', () => {
+  it('gives the Santiago role check dedicated 512MiB/1CPU concurrency and preserves Wave 4 account memory', () => {
     const memory = declaredMemory(`
       const { createAccountFunctions } = require('./functions/lib/accounts/accountFunctions');
       const { createAuthFunctions } = require('./functions/lib/auth/authFunctionsFactory');
       const accounts = createAccountFunctions({});
       const auth = createAuthFunctions({ auth: {}, helpers: {} });
       console.log(JSON.stringify({
-        role: auth.checkUserRole.__endpoint.availableMemoryMb,
+        role: auth.checkUserRoleSantiago.__endpoint.availableMemoryMb,
+        roleConcurrency: auth.checkUserRoleSantiago.__endpoint.concurrency,
         signIn: accounts.signInWithRut.__endpoint.availableMemoryMb,
         santiago: accounts.signInWithRutSantiago.__endpoint.availableMemoryMb,
         activate: accounts.activateNursingAccount.__endpoint.availableMemoryMb,
       }));
     `);
-    expect(memory).toEqual({ role: 1024, signIn: 1024, santiago: 256, activate: 256 });
+    expect(memory).toEqual({
+      role: 512,
+      roleConcurrency: 20,
+      signIn: 1024,
+      santiago: 256,
+      activate: 256,
+    });
   });
 });

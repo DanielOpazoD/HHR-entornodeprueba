@@ -90,7 +90,7 @@ it('restores mother and crib with their saved clinical data and rejects forged s
   };
   const request = { date: base.date, record: candidate, expectedLastUpdated: base.lastUpdated };
   await expect(
-    api.saveDailyRecordWithClinicalAuthority.run(request, makeContext())
+    api.saveDailyRecordWithClinicalAuthoritySantiago.run({ data: request, ...makeContext() })
   ).rejects.toThrow(/Unverified specialty provenance/);
   await doc.collection('specialtyDecisions').doc(metadata.decisionId).set({
     recordDate: base.date,
@@ -100,7 +100,7 @@ it('restores mother and crib with their saved clinical data and rejects forged s
     metadata,
   });
   await expect(
-    api.saveDailyRecordWithClinicalAuthority.run(request, makeContext())
+    api.saveDailyRecordWithClinicalAuthoritySantiago.run({ data: request, ...makeContext() })
   ).resolves.toMatchObject({ success: true });
   const stored = (await doc.get()).data();
   expect(stored?.beds.R1).toMatchObject({ ...mother, clinicalCrib: crib });

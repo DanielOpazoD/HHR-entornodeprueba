@@ -197,7 +197,7 @@ const editOf = (m: Model, value: unknown) => m.edits.find(edit => edit.value ===
 /** The texts an edit was written over: its base, the base of that one if it was ours, and so on. */
 const replacedBy = (m: Model, edit: Edit): unknown[] => {
   const chain: unknown[] = [];
-  for (let base: unknown = edit.base; ; ) {
+  for (let base: unknown = edit.base; ;) {
     chain.push(base);
     const previous = editOf(m, base);
     if (!previous || previous.path !== edit.path) return chain;
@@ -894,7 +894,10 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
       async (
         payload: Parameters<typeof authority.patchDailyRecordWithClinicalAuthorityCallable>[0]
       ) => {
-        const result = await api.patchDailyRecordWithClinicalAuthority.run(payload, context());
+        const result = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload,
+          ...context(),
+        });
         const base = payload.syncContract?.baseRevision;
         const touchesBed = Object.keys(payload.patch ?? {}).some(path => path.startsWith('beds.'));
         const revision = (result as { revision?: number } | undefined)?.revision;
@@ -912,7 +915,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
       'autoridad',
       async (
         payload: Parameters<typeof authority.saveDailyRecordWithClinicalAuthorityCallable>[0]
-      ) => api.saveDailyRecordWithClinicalAuthority.run(payload, context())
+      ) => api.saveDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...context() })
     );
     // Each tab is its own module graph (memory, write lock, session) over one IndexedDB, as two
     // browser tabs are. The database and the stateless outbox helpers that the code imports on

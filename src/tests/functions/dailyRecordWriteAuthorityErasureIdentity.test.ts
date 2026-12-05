@@ -38,16 +38,16 @@ describe('write authority protects newborn identity during full saves', () => {
       });
 
       await expect(
-        api.saveDailyRecordWithClinicalAuthority.run(
-          {
+        api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date: remote.date,
             expectedLastUpdated: remote.lastUpdated,
             mode: 'enforced',
             origin: 'outbox',
             record: incoming,
           },
-          makeContext()
-        )
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({
         code: 'failed-precondition',
         message: expect.stringContaining('R1 (cuna RN)'),
@@ -81,16 +81,16 @@ describe('write authority protects newborn identity during full saves', () => {
       Timestamp: admin.firestore.Timestamp,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
-    const result = await api.saveDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         date: remote.date,
         expectedLastUpdated: remote.lastUpdated,
         mode: 'enforced',
         origin: 'outbox',
         record: { ...makeRecord(), beds: { R2: relocated } },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
     expect(result).toMatchObject({ success: true });
     expect(set).toHaveBeenCalledWith(
       docRef,

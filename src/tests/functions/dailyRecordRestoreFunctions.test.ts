@@ -202,8 +202,8 @@ describe('daily record administrative restore', () => {
       resolveRoleForEmail: async () => 'admin',
     });
     await expect(
-      authority.saveDailyRecordWithClinicalAuthority.run(
-        {
+      authority.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: DATE,
           record: record(),
           expectedLastUpdated: record().lastUpdated,
@@ -211,8 +211,8 @@ describe('daily record administrative restore', () => {
           origin: 'direct_save',
           syncContract: { mutationId: 'pending-other-team', baseRevision: 10, changedPaths: ['*'] },
         },
-        CONTEXT
-      )
+        ...CONTEXT,
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
     expect(h.log.filter(write => write.path === DAY)).toHaveLength(0);
     expect(h.docs.get(DAY)?.meta).toMatchObject({ revision: 11 });

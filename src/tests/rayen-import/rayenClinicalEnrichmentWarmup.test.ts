@@ -6,7 +6,7 @@ import {
 } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 
 const mocks = vi.hoisted(() => ({
-  regionalInstance: { region: 'southamerica-east1' },
+  regionalInstance: { region: 'southamerica-west1' },
   getRegionalFunctions: vi.fn(),
   httpsCallable: vi.fn(),
   invoke: vi.fn(),
@@ -29,10 +29,10 @@ describe('clinical batch warm-up', () => {
 
     await warmRayenClinicalEnrichmentBatch();
 
-    expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-east1');
+    expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-west1');
     expect(mocks.httpsCallable).toHaveBeenCalledExactlyOnceWith(
       mocks.regionalInstance,
-      'applyRayenClinicalEnrichmentBatch',
+      'applyRayenClinicalEnrichmentBatchSantiago',
       { timeout: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS }
     );
     // Exactly the marker the server recognizes: no patient data, date or contract stamp.

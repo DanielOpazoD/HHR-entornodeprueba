@@ -48,15 +48,15 @@ describe('daily-record authoritative clinical field fence', () => {
         resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
       });
 
-      await functionsApi.saveDailyRecordWithClinicalAuthority.run(
-        {
+      await functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: remote.lastUpdated,
           date: remote.date,
           mode: 'shadow',
           record: incoming,
         },
-        makeContext()
-      );
+        ...makeContext(),
+      });
 
       expect(set).toHaveBeenCalledWith(
         docRef,
@@ -106,15 +106,15 @@ describe('daily-record authoritative clinical field fence', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    const result = await functionsApi.saveDailyRecordWithClinicalAuthority.run(
-      {
+    const result = await functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         expectedLastUpdated: remote.lastUpdated,
         date: remote.date,
         mode: 'enforced',
         record: incoming,
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     expect(set).toHaveBeenCalledWith(
       docRef,
@@ -162,8 +162,8 @@ describe('daily-record authoritative clinical field fence', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
     });
 
-    await functionsApi.patchDailyRecordWithClinicalAuthority.run(
-      {
+    await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
         expectedLastUpdated: remote.lastUpdated,
         date: remote.date,
         mode: 'enforced',
@@ -171,8 +171,8 @@ describe('daily-record authoritative clinical field fence', () => {
           'beds.R1.patientName': 'Nombre estructural actualizado',
         },
       },
-      makeContext()
-    );
+      ...makeContext(),
+    });
 
     // La transacción escribe sólo el path tocado; los campos server-owned no
     // viajan porque no cambiaron (viven intactos en el documento).
@@ -206,15 +206,15 @@ describe('daily-record authoritative clinical field fence', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: remote.lastUpdated,
           date: remote.date,
           mode: 'enforced',
           patch: { 'beds.R1.vitalSigns': { systolic: 60 } },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       message: expect.stringContaining('authoritative clinical batch'),
@@ -242,15 +242,15 @@ describe('daily-record authoritative clinical field fence', () => {
       });
 
       await expect(
-        functionsApi.patchDailyRecordWithClinicalAuthority.run(
-          {
+        functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             expectedLastUpdated: remote.lastUpdated,
             date: remote.date,
             mode: 'shadow',
             patch: { 'beds.R1.vitalSigns': { systolic: 60 } },
           },
-          makeContext()
-        )
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(set).not.toHaveBeenCalled();
     }
@@ -279,13 +279,16 @@ describe('daily-record authoritative clinical field fence', () => {
         expectedLastUpdated: remote.lastUpdated,
         patch: { 'beds.R1.devices': ['VVP'] },
       };
-      await api.patchDailyRecordWithClinicalAuthority.run(request, makeContext());
+      await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: request,
+        ...makeContext(),
+      });
       set.mockClear();
       update.mockClear();
 
       await expect(
-        api.patchDailyRecordWithClinicalAuthority.run(
-          {
+        api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             ...request,
             rayenClinicalWriteGuard:
               clinicalBatchMode === null
@@ -299,8 +302,8 @@ describe('daily-record authoritative clinical field fence', () => {
                     recordScope: 'run',
                   },
           },
-          makeContext()
-        )
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({
         code: 'failed-precondition',
         message: 'Legacy Rayen clinical write guards are no longer supported.',
@@ -327,15 +330,15 @@ describe('daily-record authoritative clinical field fence', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: remote.lastUpdated,
           date: remote.date,
           mode: 'enforced',
           patch: { 'beds.R1.patientName': 'Edición histórica fuera de ventana' },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
 
     expect(set).not.toHaveBeenCalled();
@@ -353,15 +356,15 @@ describe('daily-record authoritative clinical field fence', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: makeRecord().lastUpdated,
           date: '2026-05-13',
           mode: 'enforced',
           patch: { 'rayenSyncHistory.0.status': 'complete' },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
 
     expect(set).not.toHaveBeenCalled();
@@ -379,15 +382,15 @@ describe('daily-record authoritative clinical field fence', () => {
     });
 
     await expect(
-      functionsApi.patchDailyRecordWithClinicalAuthority.run(
-        {
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           expectedLastUpdated: makeRecord().lastUpdated,
           date: '2026-05-13',
           mode: 'enforced',
           patch: { beds: {} },
         },
-        makeContext()
-      )
+        ...makeContext(),
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
 
     expect(set).not.toHaveBeenCalled();

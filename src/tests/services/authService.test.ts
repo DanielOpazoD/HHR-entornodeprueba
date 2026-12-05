@@ -34,7 +34,7 @@ vi.mock('firebase/auth', () => {
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: vi.fn((_functions: unknown, callableName: string) => {
-    if (callableName === 'checkUserRole') {
+    if (callableName === 'checkUserRoleSantiago') {
       return mockCheckUserRoleCallable;
     }
     return vi.fn().mockResolvedValue({ data: {} });

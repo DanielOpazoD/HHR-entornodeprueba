@@ -170,20 +170,20 @@ describe('server-owned newborn specialty default', () => {
       };
       const result =
         mode === 'save'
-          ? await api.saveDailyRecordWithClinicalAuthority.run(
-              {
+          ? await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
+              data: {
                 ...common,
                 record: {
                   ...remote,
                   beds: { ...remote.beds, R1: { ...remote.beds.R1, pathology: 'Updated' } },
                 },
               },
-              makeContext()
-            )
-          : await api.patchDailyRecordWithClinicalAuthority.run(
-              { ...common, patch: { 'beds.R1.pathology': 'Updated' } },
-              makeContext()
-            );
+              ...makeContext(),
+            })
+          : await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+              data: { ...common, patch: { 'beds.R1.pathology': 'Updated' } },
+              ...makeContext(),
+            });
       expect(result.success).toBe(true);
       expect(
         set.mock.calls.some(([, data]) => data?.bedId === 'R2' && data?.value === 'Pediatría')

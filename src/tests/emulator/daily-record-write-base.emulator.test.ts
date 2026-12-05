@@ -49,10 +49,10 @@ const enabled =
             },
           }
         : { patch: { 'beds.R1.pathology': 'CAMBIO SINTETICO' } };
-    return api[`${operation}DailyRecordWithClinicalAuthority`].run(
-      { date, mode: 'enforced', ...change, ...extra },
-      makeContext()
-    );
+    return api[`${operation}DailyRecordWithClinicalAuthoritySantiago`].run({
+      data: { date, mode: 'enforced', ...change, ...extra },
+      ...makeContext(),
+    });
   };
   describe.each(['save', 'patch'] as const)(
     '%s authority base in a real transaction',

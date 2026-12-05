@@ -235,8 +235,8 @@ describe('manual identity edits preserve diagnosis, server authority and Eloísa
           Timestamp: mock.admin.firestore.Timestamp,
           resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
         });
-        const response = await api.patchDailyRecordWithClinicalAuthority.run(
-          {
+        const response = await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date: '2026-11-26',
             patch,
             expectedLastUpdated: STAMP,
@@ -249,8 +249,8 @@ describe('manual identity edits preserve diagnosis, server authority and Eloísa
               changedPaths: Object.keys(patch),
             },
           },
-          makeContext()
-        );
+          ...makeContext(),
+        });
         expect(response.success).toBe(true);
         expect(response.recordState.record.beds.R1).toMatchObject({
           clinicalEpisodeId: '149901',

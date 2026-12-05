@@ -119,8 +119,8 @@ describeEmulator('specialty policy publication and current census transaction', 
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
-      await writes.patchDailyRecordWithClinicalAuthority.run(
-        {
+      await writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
           date: future,
           patch: { 'beds.R1.diagnosisComments': 'Seguimiento sintético' },
           syncContract: {
@@ -129,8 +129,8 @@ describeEmulator('specialty policy publication and current census transaction', 
             changedPaths: ['beds.R1.diagnosisComments'],
           },
         },
-        auth
-      );
+        ...auth,
+      });
       expect(
         (await db.doc(`${hospital}/dailyRecords/${future}`).get()).data()?.beds.R1.specialty
       ).toBe('Med Interna');
@@ -211,8 +211,8 @@ describeEmulator('specialty policy publication and current census transaction', 
       });
       const [publication, manual] = await Promise.allSettled([
         api.configureSpecialtyPolicySantiago.run({ data: input, ...auth }),
-        writes.patchDailyRecordWithClinicalAuthority.run(
-          {
+        writes.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             patch: { 'beds.R1.specialty': 'Cirugía' },
             syncContract: {
@@ -229,8 +229,8 @@ describeEmulator('specialty policy publication and current census transaction', 
               expectedDecisionId: null,
             },
           },
-          auth
-        ),
+          ...auth,
+        }),
       ]);
       expect(publication.status).toBe('fulfilled');
       const saved = (await db.doc(recordPath).get()).data()?.beds.R1;

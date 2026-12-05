@@ -81,11 +81,14 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
           },
         });
         const results = await Promise.allSettled([
-          api.patchDailyRecordWithClinicalAuthority.run(payload('Cirugía', 'first-decision'), auth),
-          api.patchDailyRecordWithClinicalAuthority.run(
-            payload('Pediatría', 'second-decision'),
-            auth
-          ),
+          api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload('Cirugía', 'first-decision'),
+            ...auth,
+          }),
+          api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload('Pediatría', 'second-decision'),
+            ...auth,
+          }),
         ]);
         expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
         const snapshot = await db.doc(recordPath).get();
@@ -132,8 +135,8 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
       process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
       try {
         await expect(
-          api.patchDailyRecordWithClinicalAuthority.run(
-            {
+          api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               patch,
               syncContract: {
@@ -150,8 +153,9 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
                 expectedDecisionId: null,
               },
             },
-            { ...makeContext(), auth: { ...makeContext().auth, uid: 'synthetic-user' } }
-          )
+            ...makeContext(),
+            auth: { ...makeContext().auth, uid: 'synthetic-user' },
+          })
         ).rejects.toThrow(/only change/);
         const stored = (await db.doc(recordPath).get()).data();
         expect(stored?.meta.revision).toBe(2);
@@ -207,8 +211,8 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
       process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
       try {
         await expect(
-          api.patchDailyRecordWithClinicalAuthority.run(
-            {
+          api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: {
               date,
               patch: { 'beds.R1.age': '21' },
               syncContract: {
@@ -217,8 +221,8 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
                 changedPaths: ['beds.R1.age'],
               },
             },
-            auth
-          )
+            ...auth,
+          })
         ).rejects.toThrow(/unverified specialty provenance/i);
 
         await db.doc(recordPath).set({
@@ -243,20 +247,20 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
             expectedDecisionId,
           },
         });
-        await api.patchDailyRecordWithClinicalAuthority.run(
-          payload('Cirugía', 'first-decision', 2, null),
-          auth
-        );
-        await api.patchDailyRecordWithClinicalAuthority.run(
-          payload('Pediatría', 'second-decision', 3, 'first-decision'),
-          auth
-        );
+        await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload('Cirugía', 'first-decision', 2, null),
+          ...auth,
+        });
+        await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: payload('Pediatría', 'second-decision', 3, 'first-decision'),
+          ...auth,
+        });
         const confirmed = (await db.doc(recordPath).get()).data();
         await expect(
-          api.patchDailyRecordWithClinicalAuthority.run(
-            payload('Traumatología', 'first-decision', 4, 'second-decision'),
-            auth
-          )
+          api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+            data: payload('Traumatología', 'first-decision', 4, 'second-decision'),
+            ...auth,
+          })
         ).rejects.toThrow(/already used/i);
         expect((await db.doc(recordPath).get()).data()).toEqual(confirmed);
         const audits = await db.doc(recordPath).collection('specialtyDecisions').get();
@@ -336,8 +340,8 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
       };
       process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
       try {
-        await api.patchDailyRecordWithClinicalAuthority.run(
-          {
+        await api.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
             date,
             patch,
             syncContract: {
@@ -346,8 +350,9 @@ describeEmulator('specialty decision with real Firestore transactions', () => {
               changedPaths: Object.keys(patch),
             },
           },
-          { ...makeContext(), auth: { ...makeContext().auth, uid: 'synthetic-user' } }
-        );
+          ...makeContext(),
+          auth: { ...makeContext().auth, uid: 'synthetic-user' },
+        });
         const stored = (await db.doc(recordPath).get()).data();
         expect(stored?.beds.R2.specialtyAssignment).toEqual(metadata);
         expect(stored?.beds.R2.specialty).toBe('Cirugía');

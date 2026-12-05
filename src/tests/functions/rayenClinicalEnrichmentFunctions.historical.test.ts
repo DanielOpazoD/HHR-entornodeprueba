@@ -57,10 +57,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
       const admin = createHistoricalAdmin();
 
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(
-          makeHistoricalCudyrPayload(),
-          makeContext()
-        )
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: makeHistoricalCudyrPayload(),
+          ...makeContext(),
+        })
       ).resolves.toMatchObject({
         success: true,
         authorityStatus: 'ok',
@@ -112,10 +112,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
         authorityRemoteData: makeClinicalRecord(),
       });
 
-      await createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(
-        makeHistoricalCudyrPayload(),
-        makeContext()
-      );
+      await createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: makeHistoricalCudyrPayload(),
+        ...makeContext(),
+      });
 
       expect(admin.set).toHaveBeenCalledWith(
         admin.docRef,
@@ -155,10 +155,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
       });
 
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(
-          makeHistoricalCudyrPayload(),
-          makeContext()
-        )
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: makeHistoricalCudyrPayload(),
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({
         code: 'failed-precondition',
         message: 'An administrative CUDYR adjustment cannot be replaced by synchronization.',
@@ -173,10 +173,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
     async role => {
       const admin = createHistoricalAdmin();
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(
-          makeHistoricalCudyrPayload(),
-          makeContext()
-        )
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: makeHistoricalCudyrPayload(),
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({ code: 'permission-denied' });
       expect(admin.set).not.toHaveBeenCalled();
     }
@@ -189,7 +189,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
       const payload = { ...makeHistoricalCudyrPayload(), authorityDate: undefined };
 
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(admin.recordGet).toHaveBeenCalledTimes(1);
       expect(admin.set).not.toHaveBeenCalled();
@@ -221,7 +224,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
       });
 
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...makeContext(),
+        })
       ).resolves.toMatchObject({ authorityStatus: 'idempotent', revision: 6 });
       expect(admin.policyGet).not.toHaveBeenCalled();
       expect(admin.set).not.toHaveBeenCalled();
@@ -233,13 +239,13 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
     async role => {
       const admin = createHistoricalAdmin();
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(
-          {
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: {
             ...makeHistoricalCudyrPayload(),
             date: '2026-07-26',
           },
-          makeContext()
-        )
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({ code: 'invalid-argument' });
       expect(admin.set).not.toHaveBeenCalled();
     }
@@ -261,7 +267,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
       };
 
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({ code: 'invalid-argument' });
       expect(admin.set).not.toHaveBeenCalled();
     }
@@ -278,7 +287,10 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
       } as never;
 
       await expect(
-        createApi(admin, role).applyRayenClinicalEnrichmentBatch.run(payload, makeContext())
+        createApi(admin, role).applyRayenClinicalEnrichmentBatchSantiago.run({
+          data: payload,
+          ...makeContext(),
+        })
       ).rejects.toMatchObject({ code: 'invalid-argument' });
       expect(admin.set).not.toHaveBeenCalled();
     }
@@ -302,10 +314,13 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
         })
     );
 
-    const pending = createApi(admin, 'nurse_hospital').applyRayenClinicalEnrichmentBatch.run(
-      makeHistoricalCudyrPayload(),
-      makeContext()
-    );
+    const pending = createApi(
+      admin,
+      'nurse_hospital'
+    ).applyRayenClinicalEnrichmentBatchSantiago.run({
+      data: makeHistoricalCudyrPayload(),
+      ...makeContext(),
+    });
 
     await vi.waitFor(() => expect(releases).toHaveLength(2));
     expect(maxInFlight).toBe(2);
