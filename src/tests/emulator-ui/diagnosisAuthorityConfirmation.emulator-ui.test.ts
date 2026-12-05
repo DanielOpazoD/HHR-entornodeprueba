@@ -117,8 +117,7 @@ const network = vi.hoisted(() => ({
   answerLost: undefined as undefined | { downAfterCut: number },
   down: 0,
   api: undefined as
-    | undefined
-    | Record<string, { run: (payload: unknown, context: unknown) => Promise<unknown> }>,
+    undefined | Record<string, { run: (payload: unknown, context: unknown) => Promise<unknown> }>,
 }));
 /** Whether this network call fails because the connection is still down. */
 const isDown = () => network.down > 0 && network.down-- > 0;
@@ -784,16 +783,16 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
               firestore: admin,
               Timestamp,
               resolveRoleForEmail: async () => 'admin',
-            }).setAdminCudyrResult.run(
-              {
+            }).setAdminCudyrResultSantiago.run({
+              data: {
                 date,
                 expectedLastUpdated: (await readServer()).lastUpdated,
                 clinicalEpisodeId: 'synthetic-episode-R1',
                 bedId: 'R1',
                 category: 'B1',
               },
-              { auth: { uid: 'synthetic-admin', token: { email: 'admin@example.invalid' } } }
-            );
+              auth: { uid: 'synthetic-admin', token: { email: 'admin@example.invalid' } },
+            });
           } else {
             // Another nurse's census saves it as the handoff screen does: a direct partial write.
             const nurse = {
@@ -928,15 +927,15 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
           });
           const minute = new Date(Math.floor((Date.now() - 60_000) / 60_000) * 60_000);
           const restore = async (source: object) =>
-            api.restoreDailyRecord.run(
-              {
+            api.restoreDailyRecordSantiago.run({
+              data: {
                 ...source,
                 date,
                 confirmationDate: date,
                 expectedLastUpdated: (await readServer()).lastUpdated,
               },
-              { auth: { uid: 'synthetic-admin', token: { email: 'admin@example.invalid' } } }
-            );
+              auth: { uid: 'synthetic-admin', token: { email: 'admin@example.invalid' } },
+            });
           const changed = await restore({ readTime: minute.toISOString() });
           expect(await serverDiagnosis()).toBe(OTHER);
           if (undo) {
@@ -1016,16 +1015,16 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         firestore: admin,
         Timestamp,
         resolveRoleForEmail: async () => 'admin',
-      }).setAdminCudyrResult.run(
-        {
+      }).setAdminCudyrResultSantiago.run({
+        data: {
           date,
           expectedLastUpdated: (await readServer()).lastUpdated,
           clinicalEpisodeId: 'synthetic-episode-R1',
           bedId: 'R1',
           category: 'B1',
         },
-        { auth: { uid: 'synthetic-admin', token: { email: 'admin@example.invalid' } } }
-      );
+        auth: { uid: 'synthetic-admin', token: { email: 'admin@example.invalid' } },
+      });
       const credited = async () => {
         const data = (await admin.doc(dayPath).get()).data()!;
         return isLastWrittenBy(storedFieldWrites(data), path, [inherited], data);

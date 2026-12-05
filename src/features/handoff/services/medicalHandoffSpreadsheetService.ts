@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import type { MedicalHandoffSpreadsheetRow } from '@/features/handoff/controllers/medicalHandoffSpreadsheetController';
 
 interface OpenMedicalHandoffSpreadsheetRequest {
@@ -27,12 +27,11 @@ export const createMedicalHandoffSpreadsheetService = (
   openOrCreate: async (
     payload: OpenMedicalHandoffSpreadsheetRequest
   ): Promise<OpenMedicalHandoffSpreadsheetResult> => {
-    const rawData = await invokeSantiagoPreferredCallable<
+    const rawData = await invokeSantiagoCallable<
       OpenMedicalHandoffSpreadsheetRequest,
       OpenMedicalHandoffSpreadsheetResult
     >(payload, {
-      santiagoName: 'openMedicalHandoffSpreadsheetSantiago',
-      fallbackName: 'openMedicalHandoffSpreadsheet',
+      name: 'openMedicalHandoffSpreadsheetSantiago',
       runtime: functionsRuntime,
     });
     return responseSchema.parse(rawData);

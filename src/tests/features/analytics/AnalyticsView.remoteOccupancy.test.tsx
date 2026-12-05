@@ -44,6 +44,7 @@ vi.mock('@/services/records/recordQueryService', () => ({
 
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   getFunctionsInstance: vi.fn().mockResolvedValue({}),
+  getRegionalFunctionsInstance: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock('firebase/functions', () => ({

@@ -2,20 +2,6 @@
 import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-
-      constructor(code: string, message: string) {
-        super(message);
-        this.code = code;
-      }
-    },
-  },
-}));
-
 const require = createRequire(import.meta.url);
 const { createMinsalFunctions } = require('../../../functions/lib/minsalFunctions.js');
 
@@ -104,7 +90,9 @@ describe('functions minsalFunctions', () => {
       hasCallableClinicalAccess: vi.fn(),
     });
 
-    await expect(functionsApi.calculateMinsalStats.run({}, { auth: null })).rejects.toMatchObject({
+    await expect(
+      functionsApi.calculateMinsalStatsSantiago.run({ data: {}, auth: null })
+    ).rejects.toMatchObject({
       code: 'unauthenticated',
     });
   });
@@ -142,14 +130,14 @@ describe('functions minsalFunctions', () => {
       hasCallableClinicalAccess: vi.fn().mockResolvedValue(true),
     });
 
-    const result = await functionsApi.calculateMinsalStats.run(
-      {
+    const result = await functionsApi.calculateMinsalStatsSantiago.run({
+      data: {
         hospitalId: 'hanga_roa',
         startDate: '2026-03-01',
         endDate: '2026-03-02',
       },
-      { auth: { token: { email: 'user@example.com' } } }
-    );
+      auth: { token: { email: 'user@example.com' } },
+    });
 
     expect(result.totalDays).toBe(1);
     expect(get).toHaveBeenCalled();
@@ -183,28 +171,26 @@ describe('functions minsalFunctions', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
 
-    const result = await functionsApi.setMinsalSpecialtyReclassification.run(
-      {
+    const result = await functionsApi.setMinsalSpecialtyReclassificationSantiago.run({
+      data: {
         hospitalId: 'hanga_roa',
         date: '2026-03-05',
         movementKind: 'discharge',
         movementId: 'd-1',
         reportingSpecialty: 'Cirugía',
       },
-      {
-        auth: {
-          uid: 'admin-uid',
-          token: {
-            email: 'admin@example.com',
-            name: 'Admin HHR',
-          },
+      auth: {
+        uid: 'admin-uid',
+        token: {
+          email: 'admin@example.com',
+          name: 'Admin HHR',
         },
-        rawRequest: {
-          ip: '203.0.113.9',
-          get: (header: string) => (header.toLowerCase() === 'user-agent' ? 'TestAgent' : ''),
-        },
-      }
-    );
+      },
+      rawRequest: {
+        ip: '203.0.113.9',
+        get: (header: string) => (header.toLowerCase() === 'user-agent' ? 'TestAgent' : ''),
+      },
+    });
 
     const saved = fake.state.analyticsSpecialtyReclassifications['2026-03-05_discharge_d-1'];
     expect(result).toEqual({ ok: true, active: true });
@@ -267,30 +253,28 @@ describe('functions minsalFunctions', () => {
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
     });
 
-    const result = await functionsApi.setMinsalSpecialtyReclassification.run(
-      {
+    const result = await functionsApi.setMinsalSpecialtyReclassificationSantiago.run({
+      data: {
         hospitalId: 'hanga_roa',
         date: '2026-03-05',
         movementKind: 'discharge',
         movementId: 'd-1',
         reportingSpecialty: null,
       },
-      {
-        auth: {
-          uid: 'admin-uid',
-          token: {
-            email: 'admin@example.com',
-            name: 'Admin HHR',
-          },
+      auth: {
+        uid: 'admin-uid',
+        token: {
+          email: 'admin@example.com',
+          name: 'Admin HHR',
         },
-        rawRequest: {
-          headers: {
-            'x-forwarded-for': '198.51.100.11, 10.0.0.1',
-            'user-agent': 'DeactivateAgent',
-          },
+      },
+      rawRequest: {
+        headers: {
+          'x-forwarded-for': '198.51.100.11, 10.0.0.1',
+          'user-agent': 'DeactivateAgent',
         },
-      }
-    );
+      },
+    });
 
     const saved = fake.state.analyticsSpecialtyReclassifications['2026-03-05_discharge_d-1'];
     expect(result).toEqual({ ok: true, active: false });
@@ -335,16 +319,16 @@ describe('functions minsalFunctions', () => {
     });
 
     await expect(
-      functionsApi.setMinsalSpecialtyReclassification.run(
-        {
+      functionsApi.setMinsalSpecialtyReclassificationSantiago.run({
+        data: {
           hospitalId: 'hanga_roa',
           date: '2026-03-05',
           movementKind: 'discharge',
           movementId: 'd-1',
           reportingSpecialty: 'Cirugía',
         },
-        { auth: { uid: 'doctor-uid', token: { email: 'doctor@example.com' } } }
-      )
+        auth: { uid: 'doctor-uid', token: { email: 'doctor@example.com' } },
+      })
     ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
@@ -393,8 +377,8 @@ describe('functions minsalFunctions', () => {
       hasCallableClinicalAccess: vi.fn().mockResolvedValue(true),
     });
 
-    const result = await functionsApi.calculateMinsalStats.run(
-      {
+    const result = await functionsApi.calculateMinsalStatsSantiago.run({
+      data: {
         hospitalId: 'hanga_roa',
         startDate: '2026-03-05',
         endDate: '2026-03-05',
@@ -409,8 +393,8 @@ describe('functions minsalFunctions', () => {
           ],
         },
       },
-      { auth: { token: { email: 'user@example.com' } } }
-    );
+      auth: { token: { email: 'user@example.com' } },
+    });
 
     expect(
       result.porEspecialidad.find(

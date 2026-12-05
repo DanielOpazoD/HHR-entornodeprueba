@@ -166,6 +166,7 @@ jobs:
           set -euo pipefail
           # Deploy only touches exported targets, so a function removed from
           # functions/index.js keeps running until it is listed here.
+          # Includes historical retired exports plus Fase C Bloque 1 Gen 1 callables.
           RETIRED_FUNCTIONS=(
             mirrorDailyRecords
             mirrorAuditLogs
@@ -175,6 +176,25 @@ jobs:
             updateSpecialistMedicalHandoff
             getMedicalHandoffSignaturePayload
             submitMedicalHandoffSignature
+            setAdminCudyrResult
+            calculateMinsalStats
+            setMinsalSpecialtyReclassification
+            publishSpecialtyMemory
+            configureSpecialtyPolicy
+            requestSpecialtyJevSuggestion
+            previewDailyRecordRestore
+            restoreDailyRecord
+            renderClinicalDocumentPdfFromHtml
+            openMedicalHandoffSpreadsheet
+            clinicalChecklists
+            validatePrescriptionAccessPin
+            listPrescriptionUploadPatientOptions
+            listPrescriptionUploadReadonlyRecords
+            submitPrescriptionPhoto
+            setPrescriptionAccessPin
+            submitScannedDocument
+            listScannedDocuments
+            confirmScannedDocumentUploaded
           )
           # Las callables de autoridad viven SOLO en southamerica-east1 (región del
           # cliente). Las copias en us-central1 quedaron huérfanas y se retiran si
@@ -254,12 +274,12 @@ jobs:
           node scripts/check-deployed-firebase-functions.mjs \
             "$RUNNER_TEMP/firebase/functions-list.json" \
             applyRayenClinicalEnrichmentBatch \
-            setAdminCudyrResult \
-            previewDailyRecordRestore \
-            restoreDailyRecord \
-            configureSpecialtyPolicy \
-            publishSpecialtyMemory \
-            requestSpecialtyJevSuggestion \
+            setAdminCudyrResultSantiago \
+            previewDailyRecordRestoreSantiago \
+            restoreDailyRecordSantiago \
+            configureSpecialtyPolicySantiago \
+            publishSpecialtyMemorySantiago \
+            requestSpecialtyJevSuggestionSantiago \
             pruneDailyRecordHistory
           # Las callables de autoridad deben vivir en la región del cliente y en
           # ninguna otra: esta es la evidencia de que el borrado surtió efecto.
@@ -272,8 +292,36 @@ jobs:
             applyRayenClinicalEnrichmentBatch@us-central1 \
             saveDailyRecordWithClinicalAuthority@southamerica-east1 \
             patchDailyRecordWithClinicalAuthority@southamerica-east1 \
+            setAdminCudyrResultSantiago@southamerica-west1 \
+            previewDailyRecordRestoreSantiago@southamerica-west1 \
+            restoreDailyRecordSantiago@southamerica-west1 \
+            configureSpecialtyPolicySantiago@southamerica-west1 \
+            publishSpecialtyMemorySantiago@southamerica-west1 \
+            requestSpecialtyJevSuggestionSantiago@southamerica-west1 \
+            clinicalChecklistsSantiago@southamerica-west1 \
+            openMedicalHandoffSpreadsheetSantiago@southamerica-west1 \
+            renderClinicalDocumentPdfFromHtmlSantiago@southamerica-west1 \
             '!saveDailyRecordWithClinicalAuthority@us-central1' \
-            '!patchDailyRecordWithClinicalAuthority@us-central1'
+            '!patchDailyRecordWithClinicalAuthority@us-central1' \
+            '!setAdminCudyrResult@us-central1' \
+            '!calculateMinsalStats@us-central1' \
+            '!setMinsalSpecialtyReclassification@us-central1' \
+            '!renderClinicalDocumentPdfFromHtml@us-central1' \
+            '!openMedicalHandoffSpreadsheet@us-central1' \
+            '!validatePrescriptionAccessPin@us-central1' \
+            '!listPrescriptionUploadPatientOptions@us-central1' \
+            '!listPrescriptionUploadReadonlyRecords@us-central1' \
+            '!submitPrescriptionPhoto@us-central1' \
+            '!setPrescriptionAccessPin@us-central1' \
+            '!submitScannedDocument@us-central1' \
+            '!listScannedDocuments@us-central1' \
+            '!confirmScannedDocumentUploaded@us-central1' \
+            '!publishSpecialtyMemory@southamerica-east1' \
+            '!configureSpecialtyPolicy@southamerica-east1' \
+            '!requestSpecialtyJevSuggestion@southamerica-east1' \
+            '!clinicalChecklists@southamerica-east1' \
+            '!previewDailyRecordRestore@southamerica-east1' \
+            '!restoreDailyRecord@southamerica-east1'
 
       - name: Cleanup credentials
         if: always()

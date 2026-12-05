@@ -14,7 +14,7 @@ import type {
   SpecialtyReclassification,
 } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export const loadMinsalRangeRecords = async (params: {
   previousPeriodStart: string;
@@ -84,7 +84,7 @@ export const fetchRemoteMinsalStatsSnapshot = async (params: {
           filterReclassificationsForRange(reclassState.data ?? [], startDate, endDate)
         )
       : null;
-  const stats = await invokeSantiagoPreferredCallable<
+  const stats = await invokeSantiagoCallable<
     {
       hospitalId: string;
       startDate: string;
@@ -100,8 +100,7 @@ export const fetchRemoteMinsalStatsSnapshot = async (params: {
       options: safeRemoteOptions,
     },
     {
-      santiagoName: 'calculateMinsalStatsSantiago',
-      fallbackName: 'calculateMinsalStats',
+      name: 'calculateMinsalStatsSantiago',
     }
   );
   return {

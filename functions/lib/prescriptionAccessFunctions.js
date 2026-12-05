@@ -1,16 +1,15 @@
 /**
  * Prescription Access Cloud Functions
  *
- * Callable endpoints that mediate the prescription-photo backup module:
- *   - `validatePrescriptionAccessPin({ pin })`
- *   - `submitPrescriptionPhoto({ pin?, ... })`
- *   - `listPrescriptionUploadPatientOptions({ pin?, date? })`
- *   - `listPrescriptionUploadReadonlyRecords({ pin?, date? })`
- *   - `setPrescriptionAccessPin({ newPin })`
+ * Callable endpoints (Gen 2 southamerica-west1) that mediate the prescription-photo backup module:
+ *   - `validatePrescriptionAccessPinSantiago({ pin })`
+ *   - `submitPrescriptionPhotoSantiago({ pin?, ... })`
+ *   - `listPrescriptionUploadPatientOptionsSantiago({ pin?, date? })`
+ *   - `listPrescriptionUploadReadonlyRecordsSantiago({ pin?, date? })`
+ *   - `setPrescriptionAccessPinSantiago({ newPin })`
  */
 
 const crypto = require('crypto');
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
@@ -398,29 +397,24 @@ const createPrescriptionAccessFunctions = ({ firestore, storage, resolveRoleForE
   });
 
   return {
-    validatePrescriptionAccessPin: functions.https.onCall(validatePinHandler),
     validatePrescriptionAccessPinSantiago: createSantiagoCallable(
       validatePinHandler,
       standardSantiagoOptions
     ),
-    listPrescriptionUploadPatientOptions: functions.https.onCall(listPatientOptionsHandler),
     listPrescriptionUploadPatientOptionsSantiago: createSantiagoCallable(
       listPatientOptionsHandler,
       standardSantiagoOptions
     ),
-    listPrescriptionUploadReadonlyRecords: functions.https.onCall(listReadonlyRecordsHandler),
     listPrescriptionUploadReadonlyRecordsSantiago: createSantiagoCallable(
       listReadonlyRecordsHandler,
       standardSantiagoOptions
     ),
-    submitPrescriptionPhoto: functions.https.onCall(submitHandler),
     submitPrescriptionPhotoSantiago: createSantiagoCallable(submitHandler, {
       memory: '512MiB',
       concurrency: 1,
       maxInstances: 10,
       timeoutSeconds: 60,
     }),
-    setPrescriptionAccessPin: functions.https.onCall(setPinHandler),
     setPrescriptionAccessPinSantiago: createSantiagoCallable(
       setPinHandler,
       standardSantiagoOptions

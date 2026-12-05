@@ -115,23 +115,13 @@ export const FUNCTIONS_ROLE_RESTRICTIONS = [
 // This list only shrinks; new modules must use firebase-functions/v2.
 export const LEGACY_FUNCTIONS_V1_FILES = [
   'functions/lib/accounts/accountFunctions.js',
-  'functions/lib/adminCudyrResultFunctions.js',
   'functions/lib/auth/authFunctionsFactory.js',
-  'functions/lib/checklists/checklistFunctions.js',
-  'functions/lib/clinicalDocumentPdfRenderFunctions.js',
   'functions/lib/cudyrHistoryFunctions.js',
-  'functions/lib/dailyRecordRestoreFunctions.js',
   'functions/lib/dailyRecordWriteAuthorityFunctions.js',
-  'functions/lib/documentScannerFunctions.js',
-  'functions/lib/medicalHandoffSpreadsheetFunctions.js',
-  'functions/lib/minsalFunctions.js',
   'functions/lib/nursingHandoffDevice.js',
   'functions/lib/nursingHandoffHosted.js',
-  'functions/lib/prescriptionAccessFunctions.js',
   'functions/lib/pruneDailyRecordHistory.js',
   'functions/lib/rayenClinicalEnrichmentFunctions.js',
-  'functions/lib/specialtyJevFunctions.js',
-  'functions/lib/specialtyPolicyFunctions.js',
   'functions/lib/woundCareMobileUploadFunctions.js',
 ];
 

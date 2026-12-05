@@ -89,7 +89,7 @@ describe('real mobile dates against server handlers at 22:30 hospital time', () 
       resolvePatientOption: resolveUploadPatientOptionForExactDate,
     });
     transport.call.mockImplementation(async (name: string, payload: unknown) => ({
-      data: await (name === 'listPrescriptionUploadPatientOptions'
+      data: await (name === 'listPrescriptionUploadPatientOptionsSantiago'
         ? list(payload)
         : upload(payload)),
     }));

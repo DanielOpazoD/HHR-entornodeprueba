@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const crypto = require('node:crypto');
 const {
@@ -222,13 +221,7 @@ const createSpecialtyPolicyFunctions = ({
   };
 
   return {
-    publishSpecialtyMemory: functions
-      .region('southamerica-east1')
-      .https.onCall(publishSpecialtyMemoryHandler),
     publishSpecialtyMemorySantiago: createSantiagoCallable(publishSpecialtyMemoryHandler),
-    configureSpecialtyPolicy: functions
-      .region('southamerica-east1')
-      .https.onCall(configureSpecialtyPolicyHandler),
     configureSpecialtyPolicySantiago: createSantiagoCallable(configureSpecialtyPolicyHandler),
   };
 };

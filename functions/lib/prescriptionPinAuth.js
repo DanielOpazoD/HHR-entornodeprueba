@@ -190,7 +190,7 @@ const resolveUploadPickerAccess = async ({ firestore, context, payload, resolveR
 };
 
 /**
- * Resolves the uploader identity for a `submitPrescriptionPhoto` call.
+ * Resolves the uploader identity for a `submitPrescriptionPhotoSantiago` call.
  * Authenticated clinicians with an upload-allowed role take precedence;
  * otherwise the call must include a valid PIN (QR flow). Mixed flows
  * (authenticated user without role + PIN) fall back to the PIN path.

@@ -6,7 +6,6 @@
  * exists in Eloisa, purge the temporary PDF and its identifying metadata.
  */
 
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
@@ -362,23 +361,18 @@ const createDocumentScannerFunctions = ({
   });
 
   return {
-    submitScannedDocument: functions
-      .runWith({ timeoutSeconds: SUBMIT_TIMEOUT_SECONDS })
-      .https.onCall(submitHandler),
     submitScannedDocumentSantiago: createSantiagoCallable(submitHandler, {
       memory: '512MiB',
       concurrency: 1,
       maxInstances: 10,
       timeoutSeconds: SUBMIT_TIMEOUT_SECONDS,
     }),
-    listScannedDocuments: functions.https.onCall(listHandler),
     listScannedDocumentsSantiago: createSantiagoCallable(listHandler, {
       memory: '256MiB',
       concurrency: 1,
       maxInstances: 10,
       timeoutSeconds: 60,
     }),
-    confirmScannedDocumentUploaded: functions.https.onCall(confirmHandler),
     confirmScannedDocumentUploadedSantiago: createSantiagoCallable(confirmHandler, {
       memory: '256MiB',
       concurrency: 1,

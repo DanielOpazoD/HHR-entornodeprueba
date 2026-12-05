@@ -2,7 +2,7 @@ import {
   getActiveHospitalId,
   getAnalyticsSpecialtyReclassificationsPath,
 } from '@/constants/firestorePaths';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { firestoreDb, type IDatabaseProvider } from '@/services/storage/firestore';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 import type {
@@ -148,8 +148,7 @@ export const saveAnalyticsSpecialtyReclassification = async ({
     return;
   }
 
-  await invokeSantiagoPreferredCallable(payload, {
-    santiagoName: 'setMinsalSpecialtyReclassificationSantiago',
-    fallbackName: 'setMinsalSpecialtyReclassification',
+  await invokeSantiagoCallable(payload, {
+    name: 'setMinsalSpecialtyReclassificationSantiago',
   });
 };

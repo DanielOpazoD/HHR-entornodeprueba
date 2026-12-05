@@ -1,4 +1,7 @@
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import {
+  invokeSantiagoCallable,
+  invokeSantiagoPreferredCallable,
+} from '@/services/firebase-runtime/santiagoCallableRouter';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
 
 /** Where each CUDYR Function runs, and its client timeout (undefined: the SDK's default). */
@@ -7,16 +10,19 @@ const ENDPOINTS = {
     santiagoName: 'archiveCudyrHistorySantiago',
     region: 'southamerica-east1',
     timeout: 20_000,
+    retiredGen1: false,
   },
   readCudyrHistory: {
     santiagoName: 'readCudyrHistorySantiago',
     region: 'southamerica-east1',
     timeout: 20_000,
+    retiredGen1: false,
   },
   setAdminCudyrResult: {
     santiagoName: 'setAdminCudyrResultSantiago',
     region: undefined,
     timeout: undefined,
+    retiredGen1: true,
   },
 } as const;
 export type CudyrFunctionEndpoint = keyof typeof ENDPOINTS;
@@ -32,7 +38,14 @@ export const callCudyrFunction = async <Result, Request = unknown>(
   request: Request,
   guard: AuthoringSessionGuard
 ): Promise<Result> => {
-  const { santiagoName, region, timeout } = ENDPOINTS[endpoint];
+  const { santiagoName, region, timeout, retiredGen1 } = ENDPOINTS[endpoint];
+  if (retiredGen1) {
+    return invokeSantiagoCallable<Request, Result>(request, {
+      name: santiagoName,
+      timeoutMs: timeout,
+      checkSession: () => guard.check(),
+    });
+  }
   return invokeSantiagoPreferredCallable<Request, Result>(request, {
     santiagoName,
     fallbackName: endpoint,

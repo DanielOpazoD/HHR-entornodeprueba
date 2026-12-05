@@ -6,7 +6,7 @@ import type { ClinicalDocumentAnnexPrintMode } from '@/features/clinical-documen
 import { generateClinicalDocumentDomSnapshotPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfSnapshotSupport';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { clinicalDocumentPdfRenderLogger } from '@/features/clinical-documents/services/clinicalDocumentLoggers';
 
 const decodeBase64PdfBlob = (contentBase64: string, mimeType: string): Blob => {
@@ -40,14 +40,13 @@ export const createClinicalDocumentPdfRenderService = (
     Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ) => {
   const generateBackendPrintStyledPdfBlob = async (html: string): Promise<Blob> => {
-    const rawData = await invokeSantiagoPreferredCallable<
+    const rawData = await invokeSantiagoCallable<
       RenderClinicalDocumentPdfPayload,
       RenderClinicalDocumentPdfResult
     >(
       { html },
       {
-        santiagoName: 'renderClinicalDocumentPdfFromHtmlSantiago',
-        fallbackName: 'renderClinicalDocumentPdfFromHtml',
+        name: 'renderClinicalDocumentPdfFromHtmlSantiago',
         runtime: functionsRuntime,
       }
     );

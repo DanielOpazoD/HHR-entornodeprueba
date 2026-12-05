@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SANTIAGO_FUNCTIONS_REGION,
+  invokeSantiagoCallable,
   invokeSantiagoPreferredCallable,
   isRecoverableSantiagoEndpointError,
   resetSantiagoCallableCooldownsForTest,
@@ -470,21 +471,45 @@ describe('santiagoCallableRouter', () => {
       'southamerica-west1:listPrescriptionUploadPatientOptionsSantiago',
     ]);
 
-    // Verify fail-safe Gen 1 fallback when a newly deployed Santiago service lacks invoker IAM.
+    // Direct Gen 2 Block 1 callers invoke Santiago without falling back to retired Gen 1 twins.
     mocks.httpsCallable.mockClear();
-    mocks.invoke
-      .mockRejectedValueOnce({ code: 'functions/internal', message: 'CORS/403 before invoker' })
-      .mockResolvedValueOnce({
-        data: { templates: [], manage: false, uid: 'u1', authorName: 'A' },
-      });
-    await clinicalChecklist({ action: 'templates' });
+    mocks.invoke.mockRejectedValueOnce({ code: 'functions/unavailable', message: 'Transient' });
+    await expect(clinicalChecklist({ action: 'templates' })).rejects.toMatchObject({
+      code: 'functions/unavailable',
+    });
     expect(
       mocks.httpsCallable.mock.calls.map(
         ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
       )
-    ).toEqual([
-      'southamerica-west1:clinicalChecklistsSantiago',
-      'southamerica-east1:clinicalChecklists',
-    ]);
+    ).toEqual(['southamerica-west1:clinicalChecklistsSantiago']);
+
+    // Verify fail-safe Gen 1 fallback still works for Block 2 Strangler endpoints (setUserRole).
+    mocks.httpsCallable.mockClear();
+    mocks.invoke
+      .mockRejectedValueOnce({ code: 'functions/internal', message: 'CORS/403 before invoker' })
+      .mockResolvedValueOnce({
+        data: { success: true, message: 'ok' },
+      });
+    await roleService.forceSyncUser('clinico@example.test', 'nurse_hospital');
+    expect(
+      mocks.httpsCallable.mock.calls.map(
+        ([runtime, name]) => `${(runtime as { region: string }).region}:${String(name)}`
+      )
+    ).toEqual(['southamerica-west1:setUserRoleSantiago', 'us-central1:setUserRole']);
+  });
+
+  it('invokeSantiagoCallable always routes directly to southamerica-west1 without projectId gate', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { ok: true } });
+    const result = await invokeSantiagoCallable(
+      { ok: true },
+      { name: 'clinicalChecklistsSantiago', timeoutMs: 15_000 }
+    );
+    expect(result).toEqual({ ok: true });
+    expect(mocks.getRegionalFunctions).toHaveBeenCalledWith(SANTIAGO_FUNCTIONS_REGION);
+    expect(mocks.httpsCallable).toHaveBeenCalledWith(
+      { region: SANTIAGO_FUNCTIONS_REGION },
+      'clinicalChecklistsSantiago',
+      { timeout: 15_000 }
+    );
   });
 });

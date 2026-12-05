@@ -370,22 +370,23 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
         });
       }
 
-      // Strangler invariant for Wave 2/3: Gen 1 twins stay untouched.
-      expect(checklists.clinicalChecklists.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        region: ['southamerica-east1'],
-      });
-      expect(restore.previewDailyRecordRestore.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        region: ['southamerica-east1'],
-        availableMemoryMb: 1024,
-        timeoutSeconds: 540,
-      });
-      expect(pdfRender.renderClinicalDocumentPdfFromHtml.__endpoint).toMatchObject({
-        platform: 'gcfv1',
-        availableMemoryMb: 1024,
-        timeoutSeconds: 120,
-      });
+      // Phase C Block 1 invariant: retired Wave 1–3 Gen 1 twins are no longer exported.
+      expect(adminCudyr.setAdminCudyrResult).toBeUndefined();
+      expect(minsal.calculateMinsalStats).toBeUndefined();
+      expect(minsal.setMinsalSpecialtyReclassification).toBeUndefined();
+      expect(specialtyPolicy.publishSpecialtyMemory).toBeUndefined();
+      expect(specialtyPolicy.configureSpecialtyPolicy).toBeUndefined();
+      expect(specialtyJev.requestSpecialtyJevSuggestion).toBeUndefined();
+      expect(checklists.clinicalChecklists).toBeUndefined();
+      expect(restore.previewDailyRecordRestore).toBeUndefined();
+      expect(restore.restoreDailyRecord).toBeUndefined();
+      expect(pdfRender.renderClinicalDocumentPdfFromHtml).toBeUndefined();
+      expect(handoffSheet.openMedicalHandoffSpreadsheet).toBeUndefined();
+      expect(prescriptions.validatePrescriptionAccessPin).toBeUndefined();
+      expect(prescriptions.submitPrescriptionPhoto).toBeUndefined();
+      expect(scanner.submitScannedDocument).toBeUndefined();
+      expect(scanner.listScannedDocuments).toBeUndefined();
+      expect(scanner.confirmScannedDocumentUploaded).toBeUndefined();
     }
   );
 });

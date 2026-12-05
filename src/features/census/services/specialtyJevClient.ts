@@ -1,5 +1,5 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/dailyRecordRepositoryWriteOutcome';
@@ -7,8 +7,6 @@ import type { SpecialtyIntent } from '@/types/domain/specialtyDecision';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { loadCIE10Database } from '@/services/terminology/cie10SpanishDatabase';
 import pilotConfig from '../../../../config/specialty-jev-pilot.hhr-pruebas.json';
-
-const REGION = 'southamerica-east1';
 
 export class JevSuggestionUnavailableError extends Error {}
 export class JevSuggestionPendingError extends Error {}
@@ -109,15 +107,13 @@ export interface SpecialtyRoundSetup {
 }
 
 const loadSpecialtyPolicy = async (): Promise<SpecialtyRoundSetup['policy']> => {
-  const data = await invokeSantiagoPreferredCallable<
+  const data = await invokeSantiagoCallable<
     { action: 'read_policy' },
     SpecialtyRoundSetup['policy']
   >(
     { action: 'read_policy' },
     {
-      santiagoName: 'requestSpecialtyJevSuggestionSantiago',
-      fallbackName: 'requestSpecialtyJevSuggestion',
-      fallbackRegion: REGION,
+      name: 'requestSpecialtyJevSuggestionSantiago',
       timeoutMs: 30_000,
     }
   );
@@ -154,7 +150,7 @@ export const saveSpecialtyRules = async (
   memory: SpecialtyCatalogRule[] = policy.memory,
   applyDate?: string
 ): Promise<{ appliedDecisions?: number; applicationStatus?: string }> =>
-  invokeSantiagoPreferredCallable<
+  invokeSantiagoCallable<
     Record<string, unknown>,
     {
       appliedDecisions?: number;
@@ -175,9 +171,7 @@ export const saveSpecialtyRules = async (
         : {}),
     },
     {
-      santiagoName: 'configureSpecialtyPolicySantiago',
-      fallbackName: 'configureSpecialtyPolicy',
-      fallbackRegion: REGION,
+      name: 'configureSpecialtyPolicySantiago',
       timeoutMs: 30_000,
     }
   );
@@ -187,7 +181,7 @@ export const requestSpecialtySuggestion = async (
   requestId: string,
   preparation: JevConsultationPreparation
 ): Promise<JevSuggestion> => {
-  const data = await invokeSantiagoPreferredCallable<
+  const data = await invokeSantiagoCallable<
     SpecialtyTarget & { requestId: string; expectedCode: string; expectedCanonicalLabel: string },
     { status: string; result?: JevSuggestion }
   >(
@@ -198,9 +192,7 @@ export const requestSpecialtySuggestion = async (
       expectedCanonicalLabel: preparation.canonicalLabel,
     },
     {
-      santiagoName: 'requestSpecialtyJevSuggestionSantiago',
-      fallbackName: 'requestSpecialtyJevSuggestion',
-      fallbackRegion: REGION,
+      name: 'requestSpecialtyJevSuggestionSantiago',
       timeoutMs: 30_000,
     }
   );
@@ -267,7 +259,7 @@ export const publishSpecialtyMemory = async (
   expectedDecisionId: string
 ): Promise<void> => {
   const { revision: expectedRevision } = await loadSpecialtyPolicy();
-  await invokeSantiagoPreferredCallable<
+  await invokeSantiagoCallable<
     SpecialtyTarget & {
       specialty: string;
       expectedCie10Code: string;
@@ -286,9 +278,7 @@ export const publishSpecialtyMemory = async (
       confirmed: true,
     },
     {
-      santiagoName: 'publishSpecialtyMemorySantiago',
-      fallbackName: 'publishSpecialtyMemory',
-      fallbackRegion: REGION,
+      name: 'publishSpecialtyMemorySantiago',
       timeoutMs: 30_000,
     }
   );

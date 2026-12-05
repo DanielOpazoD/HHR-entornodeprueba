@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_ID, getHospitalRef } = require('./runtime/runtimeConfig');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
@@ -279,10 +278,6 @@ const createSpecialtyJevFunctions = ({ firestore, resolveRoleForEmail }) => {
   };
 
   return {
-    requestSpecialtyJevSuggestion: functions
-      .region('southamerica-east1')
-      .runWith({ timeoutSeconds: 30, memory: '512MB', secrets: ['TYPESAFE_API_KEY'] })
-      .https.onCall(requestSpecialtyJevSuggestionHandler),
     requestSpecialtyJevSuggestionSantiago: createSantiagoCallable(
       requestSpecialtyJevSuggestionHandler,
       {

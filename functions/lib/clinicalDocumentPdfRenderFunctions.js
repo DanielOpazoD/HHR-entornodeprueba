@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { canRenderClinicalDocumentPdfRole } = require('./auth/rolePredicates');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
@@ -211,12 +210,6 @@ const createClinicalDocumentPdfRenderFunctions = ({
   };
 
   return {
-    renderClinicalDocumentPdfFromHtml: functions
-      .runWith({
-        memory: '1GB',
-        timeoutSeconds: 120,
-      })
-      .https.onCall(renderHandler),
     renderClinicalDocumentPdfFromHtmlSantiago: createSantiagoCallable(renderHandler, {
       memory: '1GiB',
       cpu: 1,

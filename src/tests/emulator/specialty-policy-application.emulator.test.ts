@@ -79,24 +79,24 @@ describeEmulator('specialty policy publication and current census transaction', 
     await environment.withSecurityRulesDisabled(async context => {
       const db = context.firestore();
       await db.doc(`${hospital}/settings/rayenImportPolicy`).set({ schemaVersion: 2 });
-      await db
-        .doc(policyPath)
-        .set({
-          schemaVersion: 1,
-          revision: 1,
-          autoEnabled: false,
-          memoryEnabled: false,
-          aiMode: 'off',
-          rules: [],
-          memory: [],
-        });
+      await db.doc(policyPath).set({
+        schemaVersion: 1,
+        revision: 1,
+        autoEnabled: false,
+        memoryEnabled: false,
+        aiMode: 'off',
+        rules: [],
+        memory: [],
+      });
       await db.doc(recordPath).set(pendingRecord());
       const api = createSpecialtyPolicyFunctions({
         firestore: db,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
-      expect(await api.configureSpecialtyPolicy.run(input, auth)).toMatchObject({
+      expect(
+        await api.configureSpecialtyPolicySantiago.run({ data: input, ...auth })
+      ).toMatchObject({
         appliedDecisions: 1,
       });
       expect((await db.doc(recordPath).get()).data()?.beds.R1).toMatchObject({
@@ -105,7 +105,10 @@ describeEmulator('specialty policy publication and current census transaction', 
       });
       expect((await db.doc(recordPath).collection('specialtyDecisions').get()).size).toBe(1);
       expect(
-        await api.configureSpecialtyPolicy.run({ ...input, expectedRevision: 2 }, auth)
+        await api.configureSpecialtyPolicySantiago.run({
+          data: { ...input, expectedRevision: 2 },
+          ...auth,
+        })
       ).toMatchObject({ appliedDecisions: 0 });
       expect((await db.doc(recordPath).collection('specialtyDecisions').get()).size).toBe(1);
       const future = '2026-10-17';
@@ -165,7 +168,9 @@ describeEmulator('specialty policy publication and current census transaction', 
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
-      expect(await api.configureSpecialtyPolicy.run(input, auth)).toMatchObject({
+      expect(
+        await api.configureSpecialtyPolicySantiago.run({ data: input, ...auth })
+      ).toMatchObject({
         appliedDecisions: 1,
       });
       const saved = (await db.doc(recordPath).get()).data()?.beds.R1;
@@ -184,17 +189,15 @@ describeEmulator('specialty policy publication and current census transaction', 
     await environment.withSecurityRulesDisabled(async context => {
       const db = context.firestore();
       await db.doc(`${hospital}/settings/rayenImportPolicy`).set({ schemaVersion: 2 });
-      await db
-        .doc(policyPath)
-        .set({
-          schemaVersion: 1,
-          revision: 1,
-          autoEnabled: false,
-          memoryEnabled: false,
-          aiMode: 'off',
-          rules: [],
-          memory: [],
-        });
+      await db.doc(policyPath).set({
+        schemaVersion: 1,
+        revision: 1,
+        autoEnabled: false,
+        memoryEnabled: false,
+        aiMode: 'off',
+        rules: [],
+        memory: [],
+      });
       await db.doc(recordPath).set(pendingRecord());
       const api = createSpecialtyPolicyFunctions({
         firestore: db,
@@ -207,7 +210,7 @@ describeEmulator('specialty policy publication and current census transaction', 
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
       const [publication, manual] = await Promise.allSettled([
-        api.configureSpecialtyPolicy.run(input, auth),
+        api.configureSpecialtyPolicySantiago.run({ data: input, ...auth }),
         writes.patchDailyRecordWithClinicalAuthority.run(
           {
             date,

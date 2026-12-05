@@ -12,13 +12,24 @@ import {
   createDailyRecordWriteAuthorityFunctions,
 } from './dailyRecordRestore.test-support';
 
+const runPreview = (h: ReturnType<typeof harness>, data: unknown, context = CONTEXT) =>
+  h.api.previewDailyRecordRestoreSantiago.run({ data, ...context });
+const runRestore = (
+  h: ReturnType<typeof harness>,
+  data: unknown,
+  context: Record<string, unknown> = CONTEXT
+) => h.api.restoreDailyRecordSantiago.run({ data, ...context });
+
 describe('daily record administrative restore', () => {
   it.each(['viewer', 'editor', 'nurse_hospital', 'doctor'])(
     'rejects %s before clinical reads',
     async role => {
       const h = harness(role);
-      for (const callable of [h.api.previewDailyRecordRestore, h.api.restoreDailyRecord])
-        await expect(callable.run(h.request, CONTEXT)).rejects.toMatchObject({
+      for (const callable of [
+        h.api.previewDailyRecordRestoreSantiago,
+        h.api.restoreDailyRecordSantiago,
+      ])
+        await expect(callable.run({ data: h.request, ...CONTEXT })).rejects.toMatchObject({
           code: 'permission-denied',
         });
       expect(h.reads()).toBe(0);
@@ -27,7 +38,7 @@ describe('daily record administrative restore', () => {
   );
   it('rejects unauthenticated callers', async () => {
     const h = harness();
-    await expect(h.api.restoreDailyRecord.run(h.request, {})).rejects.toMatchObject({
+    await expect(runRestore(h, h.request, {})).rejects.toMatchObject({
       code: 'unauthenticated',
     });
   });
@@ -42,15 +53,13 @@ describe('daily record administrative restore', () => {
     { backupId: '../copy' },
   ])('rejects invalid source %j without writes', async invalid => {
     const h = harness();
-    await expect(
-      h.api.previewDailyRecordRestore.run({ ...h.source, ...invalid }, CONTEXT)
-    ).rejects.toThrow();
+    await expect(runPreview(h, { ...h.source, ...invalid })).rejects.toThrow();
     expect(h.reads()).toBe(0);
     expect(h.log).toHaveLength(0);
   });
   it('compares recognizable identities, movements, documents and clinical warnings without full data', async () => {
     const h = harness();
-    const result = await h.api.previewDailyRecordRestore.run(h.source, CONTEXT);
+    const result = await runPreview(h, h.source);
     expect(result.current).toMatchObject({
       revision: 10,
       lastUpdated: record().lastUpdated,
@@ -67,14 +76,12 @@ describe('daily record administrative restore', () => {
   it('propagates failed historical and current reads as failure, never an empty day', async () => {
     const h = harness();
     h.failRead();
-    await expect(h.api.previewDailyRecordRestore.run(h.source, CONTEXT)).rejects.toMatchObject({
+    await expect(runPreview(h, h.source)).rejects.toMatchObject({
       code: 'unavailable',
     });
     const missing = harness();
     missing.docs.delete(DAY);
-    await expect(
-      missing.api.previewDailyRecordRestore.run(missing.source, CONTEXT)
-    ).rejects.toMatchObject({ code: 'not-found' });
+    await expect(runPreview(missing, missing.source)).rejects.toMatchObject({ code: 'not-found' });
   });
   it.each([
     { confirmationDate: '2026-10-31' },
@@ -82,16 +89,14 @@ describe('daily record administrative restore', () => {
     { expectedLastUpdated: null },
   ])('rejects confirmation/version %j atomically', async invalid => {
     const h = harness();
-    await expect(
-      h.api.restoreDailyRecord.run({ ...h.request, ...invalid }, CONTEXT)
-    ).rejects.toThrow();
+    await expect(runRestore(h, { ...h.request, ...invalid })).rejects.toThrow();
     expect(h.docs.get(DAY)).toEqual(record());
     expect(h.log).toHaveLength(0);
   });
   it('detects a concurrent edit on transaction retry without committing backup or overwrite', async () => {
     const h = harness();
     h.concurrent(() => h.docs.set(DAY, { ...record(), lastUpdated: '2026-11-01T15:59:00.000Z' }));
-    await expect(h.api.restoreDailyRecord.run(h.request, CONTEXT)).rejects.toMatchObject({
+    await expect(runRestore(h, h.request)).rejects.toMatchObject({
       code: 'aborted',
     });
     expect(h.log).toHaveLength(0);
@@ -99,7 +104,7 @@ describe('daily record administrative restore', () => {
   it('backs up complete state first, restores a new revision and atomically audits the administrator', async () => {
     const h = harness();
     h.docs.set(`${DAY}/clinicalDerived/later`, episode('later'));
-    const result = await h.api.restoreDailyRecord.run(h.request, CONTEXT);
+    const result = await runRestore(h, h.request);
     expect(result).toMatchObject({ success: true, revision: 11 });
     const backup = h.docs.get(`${DAY}/conflictSnapshots/${result.backupId}`);
     expect(backup?.record).toEqual(record());
@@ -125,7 +130,7 @@ describe('daily record administrative restore', () => {
     async path => {
       const h = harness();
       h.failCommit(path);
-      await expect(h.api.restoreDailyRecord.run(h.request, CONTEXT)).rejects.toMatchObject({
+      await expect(runRestore(h, h.request)).rejects.toMatchObject({
         code: 'unavailable',
       });
       expect(h.docs.get(DAY)).toEqual(record());
@@ -134,14 +139,15 @@ describe('daily record administrative restore', () => {
   );
   it('undoes from the exact pre-restore copy, with another backup and increasing revision', async () => {
     const h = harness();
-    const first = await h.api.restoreDailyRecord.run(h.request, CONTEXT);
+    const first = await runRestore(h, h.request);
     const source = { date: DATE, backupId: first.backupId };
-    const preview = await h.api.previewDailyRecordRestore.run(source, CONTEXT);
+    const preview = await runPreview(h, source);
     expect(preview.selected.revision).toBe(10);
-    const undo = await h.api.restoreDailyRecord.run(
-      { ...source, expectedLastUpdated: first.lastUpdated, confirmationDate: DATE },
-      CONTEXT
-    );
+    const undo = await runRestore(h, {
+      ...source,
+      expectedLastUpdated: first.lastUpdated,
+      confirmationDate: DATE,
+    });
     expect(undo.revision).toBe(12);
     expect(h.docs.get(`${DAY}/clinicalDerived/episode-1`)).toMatchObject({
       vitalSignsHistory: [{ pulse: 80 }],
@@ -151,19 +157,19 @@ describe('daily record administrative restore', () => {
   });
   it('refuses an expired or incomplete undo backup', async () => {
     const h = harness();
-    const first = await h.api.restoreDailyRecord.run(h.request, CONTEXT);
+    const first = await runRestore(h, h.request);
     const root = h.docs.get(`${DAY}/conflictSnapshots/${first.backupId}`);
     h.docs.delete(`${DAY}/conflictSnapshots/${first.backupId}_ep_0`);
-    await expect(
-      h.api.previewDailyRecordRestore.run({ date: DATE, backupId: first.backupId }, CONTEXT)
-    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(runPreview(h, { date: DATE, backupId: first.backupId })).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
     h.docs.set(`${DAY}/conflictSnapshots/${first.backupId}`, {
       ...root,
       expireAt: Timestamp.fromMillis(NOW - 1),
     });
-    await expect(
-      h.api.previewDailyRecordRestore.run({ date: DATE, backupId: first.backupId }, CONTEXT)
-    ).rejects.toMatchObject({ code: 'not-found' });
+    await expect(runPreview(h, { date: DATE, backupId: first.backupId })).rejects.toMatchObject({
+      code: 'not-found',
+    });
   });
   it('rejects large 300KB episode sets rather than splitting the replacement into batches', async () => {
     const h = harness();
@@ -172,7 +178,7 @@ describe('daily record administrative restore', () => {
         ...episode(`big-${i}`),
         padding: 'x'.repeat(300000),
       });
-    await expect(h.api.restoreDailyRecord.run(h.request, CONTEXT)).rejects.toMatchObject({
+    await expect(runRestore(h, h.request)).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
     expect(h.log).toHaveLength(0);
@@ -182,13 +188,13 @@ describe('daily record administrative restore', () => {
     const h = harness();
     Reflect.deleteProperty(h.historical.record, 'clinicalDerivedLayout');
     h.historical.docs = [];
-    await h.api.restoreDailyRecord.run(h.request, CONTEXT);
+    await runRestore(h, h.request);
     expect(h.docs.get(DAY)?.clinicalDerivedLayout).toBeUndefined();
     expect(h.docs.get(`${DAY}/clinicalDerived/episode-1`)).toEqual(episode());
   });
   it('rejects a pending full save from another team against the restored version', async () => {
     const h = harness();
-    await h.api.restoreDailyRecord.run(h.request, CONTEXT);
+    await runRestore(h, h.request);
     h.log.length = 0;
     const authority = createDailyRecordWriteAuthorityFunctions({
       firestore: h.firestore,
@@ -214,20 +220,20 @@ describe('daily record administrative restore', () => {
   it('rejects incoherent episode documents and unsupported layouts without writing', async () => {
     const h = harness();
     h.historical.docs[0].data.dayRevision = 50;
-    await expect(h.api.restoreDailyRecord.run(h.request, CONTEXT)).rejects.toMatchObject({
+    await expect(runRestore(h, h.request)).rejects.toMatchObject({
       code: 'failed-precondition',
     });
     expect(h.log).toHaveLength(0);
     h.historical.docs[0].data.dayRevision = 3;
     h.historical.record.clinicalDerivedLayout.version = 2;
-    await expect(h.api.previewDailyRecordRestore.run(h.source, CONTEXT)).rejects.toMatchObject({
+    await expect(runPreview(h, h.source)).rejects.toMatchObject({
       code: 'failed-precondition',
     });
   });
   it('can repair a current day whose episode revision is inconsistent, keeping the complete prior copy', async () => {
     const h = harness();
     h.docs.set(`${DAY}/clinicalDerived/episode-1`, { ...episode(), dayRevision: 500 });
-    const result = await h.api.restoreDailyRecord.run(h.request, CONTEXT);
+    const result = await runRestore(h, h.request);
     expect(result.success).toBe(true);
     expect(h.docs.get(`${DAY}/clinicalDerived/episode-1`)?.dayRevision).toBe(11);
     expect(h.docs.get(`${DAY}/conflictSnapshots/${result.backupId}_ep_0`)?.document).toMatchObject({
@@ -238,7 +244,7 @@ describe('daily record administrative restore', () => {
     const h = harness();
     for (let i = 0; i < 201; i++)
       h.docs.set(`${DAY}/clinicalDerived/small-${i}`, episode(`small-${i}`));
-    await expect(h.api.restoreDailyRecord.run(h.request, CONTEXT)).rejects.toMatchObject({
+    await expect(runRestore(h, h.request)).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
     expect(h.log).toHaveLength(0);

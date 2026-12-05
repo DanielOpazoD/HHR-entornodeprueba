@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { requireAuthenticatedEmail } = require('./auth/authPolicies');
 const { canWriteDailyRecordRole } = require('./auth/rolePredicates');
@@ -307,13 +306,6 @@ const createMedicalHandoffSpreadsheetFunctions = ({
   };
 
   return {
-    openMedicalHandoffSpreadsheet: functions
-      .runWith({
-        timeoutSeconds: 60,
-        memory: '256MB',
-        secrets: ['MEDICAL_HANDOFF_APPS_SCRIPT_URL', 'MEDICAL_HANDOFF_SHARED_SECRET'],
-      })
-      .https.onCall(openHandler),
     openMedicalHandoffSpreadsheetSantiago: createSantiagoCallable(openHandler, {
       memory: '256MiB',
       concurrency: 1,
