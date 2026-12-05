@@ -4,6 +4,10 @@ import { normalizeEmail } from '@/services/auth/authShared';
 import { isGeneralLoginRole } from '@/shared/access/roleAccessMatrix';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import {
+  invokeSantiagoPreferredCallable,
+  shouldPreferSantiagoForRegionEnv,
+} from '@/services/firebase-runtime/santiagoCallableRouter';
 import { createAuthError } from '@/services/auth/authShared';
 import { AUTH_BOOTSTRAP_TIMEOUTS_MS } from '@/services/auth/authBootstrapBudgets';
 import { markPerf } from '@/shared/runtime/perfAudit';
@@ -112,21 +116,11 @@ const AUTHORITATIVE_DENIAL_CODES = new Set([
   'auth/invalid-user-token',
 ]);
 
-const SANTIAGO_REGION = 'southamerica-west1';
-const SANTIAGO_FALLBACK_COOLDOWN_MS = 5 * 60 * 1000;
-
-const resolvePreferredRoleLookupRegion = (): 'southamerica-west1' | 'us-central1' => {
-  const requested = import.meta.env.VITE_AUTH_FUNCTIONS_REGION;
-  if (requested === 'us-central1') return 'us-central1';
-  if (requested === SANTIAGO_REGION) return SANTIAGO_REGION;
-  return import.meta.env.VITE_FIREBASE_PROJECT_ID === 'hhr-pruebas'
-    ? SANTIAGO_REGION
-    : 'us-central1';
-};
-
 export const createAuthRoleLookupService = (
   functionsRuntime: Pick<FunctionsRuntime, 'getFunctions'> &
-    Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime,
+    Partial<
+      Pick<FunctionsRuntime, 'getRegionalFunctions' | 'getProjectId'>
+    > = defaultFunctionsRuntime,
   retryDelaysMs: readonly number[] = ROLE_LOOKUP_RETRY_DELAYS_MS
 ) => {
   // Login and the auth-state observer can request the same role concurrently;
@@ -138,45 +132,28 @@ export const createAuthRoleLookupService = (
     { generation: number; lookup: Promise<UserRole | null> }
   >();
   const recentLookups = new Map<string, { role: UserRole | null; expiresAt: number }>();
+  const santiagoCooldowns = new Map<string, number>();
   let lookupGeneration = 0;
-  let santiagoFallbackUntilMs = 0;
 
-  const invokeCheckUserRole = async (): Promise<CheckUserRoleCallableData | null | undefined> => {
-    const { httpsCallable } = await import('firebase/functions');
-    const shouldTrySantiago =
-      resolvePreferredRoleLookupRegion() === SANTIAGO_REGION &&
-      typeof functionsRuntime.getRegionalFunctions === 'function' &&
-      Date.now() >= santiagoFallbackUntilMs;
-
-    if (shouldTrySantiago) {
-      try {
-        const santiagoFunctions = await functionsRuntime.getRegionalFunctions!(SANTIAGO_REGION);
-        const checkUserRoleSantiago = httpsCallable<
-          Record<string, never>,
-          CheckUserRoleCallableData
-        >(santiagoFunctions, 'checkUserRoleSantiago', { timeout: AUTH_ROLE_LOOKUP_TIMEOUT_MS });
-        const response = await checkUserRoleSantiago({});
-        return response.data;
-      } catch (error) {
-        const code = (error as { code?: string } | null)?.code;
-        if (code && AUTHORITATIVE_DENIAL_CODES.has(code)) {
-          throw error;
-        }
-        // Regional endpoint unavailable (e.g. cold rollout before IAM invoker binding or regional fault):
-        // cool down for 5 minutes and fall back immediately to the legacy us-central1 callable.
-        santiagoFallbackUntilMs = Date.now() + SANTIAGO_FALLBACK_COOLDOWN_MS;
+  const invokeCheckUserRole = (): Promise<CheckUserRoleCallableData | null | undefined> =>
+    invokeSantiagoPreferredCallable<Record<string, never>, CheckUserRoleCallableData>(
+      {},
+      {
+        santiagoName: 'checkUserRoleSantiago',
+        fallbackName: 'checkUserRole',
+        timeoutMs: AUTH_ROLE_LOOKUP_TIMEOUT_MS,
+        runtime: functionsRuntime,
+        preferSantiago: shouldPreferSantiagoForRegionEnv(
+          import.meta.env.VITE_AUTH_FUNCTIONS_REGION,
+          functionsRuntime.getProjectId?.()
+        ),
+        isRecoverableError: error => {
+          const code = (error as { code?: string } | null)?.code;
+          return !(code && AUTHORITATIVE_DENIAL_CODES.has(code));
+        },
+        cooldownStore: santiagoCooldowns,
       }
-    }
-
-    const functions = await functionsRuntime.getFunctions();
-    const checkUserRole = httpsCallable<Record<string, never>, CheckUserRoleCallableData>(
-      functions,
-      'checkUserRole',
-      { timeout: AUTH_ROLE_LOOKUP_TIMEOUT_MS }
     );
-    const response = await checkUserRole({});
-    return response.data;
-  };
 
   const runRoleLookup = async (
     cleanEmail: string,
