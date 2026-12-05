@@ -32,17 +32,6 @@
       allow create, update, delete: if false;
     }
 
-    match /auditLogs/{logId} {
-      allow read: if canReadAppendOnlyOperationalLog();
-      allow create: if canCreateOwnAuditLogEntry();
-      // Append-only: admin tampering prevention. Consolidation is read-time.
-      allow update, delete: if false;
-    }
-
-    match /allowedUsers/{userId} {
-      allow read, write: if false;
-    }
-
     match /staffCatalogs/{catalogType} {
       allow read: if canReadClinicalData();
       allow write: if isAdmin();

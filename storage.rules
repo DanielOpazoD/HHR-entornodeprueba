@@ -91,6 +91,14 @@ service firebase.storage {
       ]);
     }
 
+    // Mirrors Firestore canEdit() on woundCareConsents / woundCarePhotos.
+    function canWriteWoundCare() {
+      return hasNormalizedRole([
+        'admin',
+        'nurse_hospital'
+      ]);
+    }
+
     function canWriteReminderAssets() {
       return hasNormalizedRole(['admin']);
     }
@@ -183,10 +191,10 @@ service firebase.storage {
     // Wound care: clinical photography and informed consent documents.
     match /wound-care/{allPaths=**} {
       allow read: if canReadClinicalStorage();
-      allow create, update: if hasClinicalWriteRole()
+      allow create, update: if canWriteWoundCare()
                       && request.resource.size < 15 * 1024 * 1024
                       && request.resource.contentType.matches('image/.*|application/pdf');
-      allow delete: if hasClinicalWriteRole();
+      allow delete: if canWriteWoundCare();
     }
 
     // Default: deny all other access

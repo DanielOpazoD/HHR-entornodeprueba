@@ -146,11 +146,9 @@
         allow delete: if isAdmin();
       }
 
-      // Append-only. Writes mostly come from server-side Admin SDK (bypasses rules).
-      // Client rule mirrors auditLogs: admin read-only.
+      // Append-only server telemetry written exclusively by Cloud Functions Admin SDK.
       match /functionsTelemetry/{entryId} {
         allow read: if canReadAppendOnlyOperationalLog();
-        allow create: if canCreateAppendOnlyOperationalLogEntry();
-        allow update, delete: if false;
+        allow create, update, delete: if false;
       }
     }
