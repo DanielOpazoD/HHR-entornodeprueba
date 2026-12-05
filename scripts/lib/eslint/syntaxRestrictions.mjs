@@ -118,7 +118,6 @@ export const LEGACY_FUNCTIONS_V1_FILES = [
   'functions/lib/auth/authFunctionsFactory.js',
   'functions/lib/nursingHandoffDevice.js',
   'functions/lib/nursingHandoffHosted.js',
-  'functions/lib/pruneDailyRecordHistory.js',
 ];
 
 export const FUNCTIONS_V1_RESTRICTION = {
