@@ -42,11 +42,11 @@ cookies, sesiones, UID ni excepciones.
 
 ## Firebase callable clínico
 
-| Endpoint                            | Auth               | Roles                                                                      | Autoridad                                                                  |
-| ----------------------------------- | ------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `applyRayenClinicalEnrichmentBatch` | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | allowlist de campos, episodio y revisión verificados dentro de transacción |
-| `setAdminCudyrResult`               | Firebase requerida | `admin`                                                                    | categoría cerrada, episodio y versión exacta verificados en transacción    |
-| `openMedicalHandoffSpreadsheet`     | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | filas clínicas validadas y envío exclusivo a Apps Script institucional     |
+| Endpoint                                | Auth               | Roles                                                                      | Autoridad                                                                  |
+| --------------------------------------- | ------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `applyRayenClinicalEnrichmentBatch`     | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | allowlist de campos, episodio y revisión verificados dentro de transacción |
+| `setAdminCudyrResultSantiago`           | Firebase requerida | `admin`                                                                    | categoría cerrada, episodio y versión exacta verificados en transacción    |
+| `openMedicalHandoffSpreadsheetSantiago` | Firebase requerida | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor` | filas clínicas validadas y envío exclusivo a Apps Script institucional     |
 
 Este callable recibe un lote acotado, no acepta rutas arbitrarias y registra únicamente
 telemetría agregada sin identificadores de pacientes ni valores clínicos.
@@ -62,19 +62,19 @@ Para acercar los callables clínicos críticos a Firestore (`southamerica-west1`
 - **Documentos clínicos, pautas, entrega médica y restauración (`Ola 2/3`):** `renderClinicalDocumentPdfFromHtmlSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 120`), `openMedicalHandoffSpreadsheetSantiago` (`256 MiB`, secretos `MEDICAL_HANDOFF_APPS_SCRIPT_URL` y `MEDICAL_HANDOFF_SHARED_SECRET`), `clinicalChecklistsSantiago` (`256 MiB`), `previewDailyRecordRestoreSantiago` y `restoreDailyRecordSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 540`), `setUserRoleSantiago` (`256 MiB`), `validatePrescriptionAccessPinSantiago`, `listPrescriptionUploadPatientOptionsSantiago`, `listPrescriptionUploadReadonlyRecordsSantiago`, `submitPrescriptionPhotoSantiago` (`512 MiB`), `setPrescriptionAccessPinSantiago`, `submitScannedDocumentSantiago` (`512 MiB`, `timeoutSeconds: 120`), `listScannedDocumentsSantiago` y `confirmScannedDocumentUploadedSantiago`.
 - **Cuentas individuales de enfermería (`Ola 4` Fase A paralela, `256 MiB`, `gcf_gen1`, `timeoutSeconds: 60`):** `createNursingAccountSantiago`, `listNursingAccountsSantiago`, `manageNursingAccountSantiago`, `enableIndividualAccountsSantiago`, `activateNursingAccountSantiago`, `requestNursingPasswordRecoverySantiago`, `resetNursingPasswordSantiago` y `changeNursingPasswordSantiago` (el cliente de cuentas mantiene su ruta Gen 1 hasta habilitar `roles/run.invoker` y completar la validación de Ola 4).
 
-Los clientes web de Ola 1/2/3 prefieren las rutas `*Santiago` en `hhr-pruebas` con fallback automático y circuit breaker hacia Gen 1 ante fallas transitorias de disponibilidad o mientras se habilita `roles/run.invoker` por servicio en Cloud Run (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
+Los clientes web de Fase C Bloque 1 invocan directamente sus callables Gen 2 `*Santiago` en `southamerica-west1` (sin copia Gen 1 en producción). Los callables restantes de autoridad/CUDYR/roles y Ola 4 conservan ruteo fail-safe hacia `*Santiago` en `hhr-pruebas` con fallback a Gen 1 hasta completar su retiro (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
 
-`setAdminCudyrResult` acepta únicamente las categorías CUDYR `A1` a `D3` o `null`
+`setAdminCudyrResultSantiago` acepta únicamente las categorías CUDYR `A1` a `D3` o `null`
 para eliminar el resultado. Exige administrador, coincidencia exacta del episodio clínico y
 control optimista de versión; conserva las demás escalas y guarda historia y auditoría.
 
-`previewDailyRecordRestore` y `restoreDailyRecord` exigen administrador y viven en
-`southamerica-east1`. La vista previa no escribe. La restauración exige la fecha como
+`previewDailyRecordRestoreSantiago` y `restoreDailyRecordSantiago` exigen administrador y viven en
+`southamerica-west1`. La vista previa no escribe. La restauración exige la fecha como
 confirmación y control optimista de versión, guarda antes una copia del día vigente y
 reemplaza el día y su auditoría en una sola transacción. Procedimiento:
 [RUNBOOK_DAILY_RECORD_RESTORE.md](./RUNBOOK_DAILY_RECORD_RESTORE.md).
 
-`openMedicalHandoffSpreadsheet` recibe como máximo 80 filas, no acepta RUT ni columnas
+`openMedicalHandoffSpreadsheetSantiago` recibe como máximo 80 filas, no acepta RUT ni columnas
 arbitrarias, valida claves estables y envía la carga únicamente a una URL institucional
 de Apps Script configurada en el backend. El secreto compartido nunca se expone al navegador.
 

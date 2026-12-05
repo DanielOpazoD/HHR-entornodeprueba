@@ -35,6 +35,7 @@ vi.mock('@/features/analytics/services/minsalStatsCalculator', () => ({
 
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   getFunctionsInstance: (...args: unknown[]) => mockGetFunctionsInstance(...args),
+  getRegionalFunctionsInstance: (...args: unknown[]) => mockGetFunctionsInstance(...args),
 }));
 
 vi.mock('firebase/functions', () => ({

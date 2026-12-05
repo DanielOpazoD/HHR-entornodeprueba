@@ -2,25 +2,6 @@
 import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  runWith: () => ({
-    https: {
-      onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    },
-  }),
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-
-      constructor(code: string, message: string) {
-        super(message);
-        this.code = code;
-      }
-    },
-  },
-}));
-
 const require = createRequire(import.meta.url);
 const {
   classifyObservedRequestOrigin,
@@ -48,7 +29,7 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
     });
 
     await expect(
-      functionsApi.renderClinicalDocumentPdfFromHtml.run({}, { auth: null })
+      functionsApi.renderClinicalDocumentPdfFromHtmlSantiago.run({ data: {}, auth: null })
     ).rejects.toMatchObject({
       code: 'unauthenticated',
     });
@@ -60,10 +41,10 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
     });
 
     await expect(
-      functionsApi.renderClinicalDocumentPdfFromHtml.run(
-        { html: '<html><body>Hola</body></html>' },
-        { auth: { uid: 'u1', token: { email: 'viewer@hospitalhangaroa.cl' } } }
-      )
+      functionsApi.renderClinicalDocumentPdfFromHtmlSantiago.run({
+        data: { html: '<html><body>Hola</body></html>' },
+        auth: { uid: 'u1', token: { email: 'viewer@hospitalhangaroa.cl' } },
+      })
     ).rejects.toMatchObject({
       code: 'permission-denied',
     });
@@ -76,25 +57,29 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
     });
 
     await expect(
-      functionsApi.renderClinicalDocumentPdfFromHtml.run(
-        { html: '<html><body>Hola</body></html>' },
-        {
-          auth: {
-            uid: 'u1',
-            token: {
-              email: 'removed@hospitalhangaroa.cl',
-              role: 'doctor_urgency',
-            },
+      functionsApi.renderClinicalDocumentPdfFromHtmlSantiago.run({
+        data: { html: '<html><body>Hola</body></html>' },
+        auth: {
+          uid: 'u1',
+          token: {
+            email: 'removed@hospitalhangaroa.cl',
+            role: 'doctor_urgency',
           },
-        }
-      )
+        },
+      })
     ).rejects.toMatchObject({
       code: 'permission-denied',
     });
 
-    expect(resolveRoleForEmail).toHaveBeenCalledWith('removed@hospitalhangaroa.cl', {
-      auth: { uid: 'u1', token: { email: 'removed@hospitalhangaroa.cl', role: 'doctor_urgency' } },
-    });
+    expect(resolveRoleForEmail).toHaveBeenCalledWith(
+      'removed@hospitalhangaroa.cl',
+      expect.objectContaining({
+        auth: {
+          uid: 'u1',
+          token: { email: 'removed@hospitalhangaroa.cl', role: 'doctor_urgency' },
+        },
+      })
+    );
   });
 
   it.each(['doctor_urgency', 'doctor_specialist'])(
@@ -106,12 +91,12 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
         renderPdfFromHtmlOverride: renderOverride,
       });
 
-      const response = await functionsApi.renderClinicalDocumentPdfFromHtml.run(
-        {
+      const response = await functionsApi.renderClinicalDocumentPdfFromHtmlSantiago.run({
+        data: {
           html: '<!doctype html><html><body><div class="clinical-document-sheet">Epicrisis</div></body></html>',
         },
-        { auth: { uid: 'u1', token: { email: 'doctor@hospitalhangaroa.cl' } } }
-      );
+        auth: { uid: 'u1', token: { email: 'doctor@hospitalhangaroa.cl' } },
+      });
 
       expect(response.mimeType).toBe('application/pdf');
       expect(typeof response.contentBase64).toBe('string');
@@ -204,8 +189,7 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
       const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
       const events: string[] = [];
       let requestListener:
-        | ((req: { url: () => string; resourceType: () => string }) => void)
-        | null = null;
+        ((req: { url: () => string; resourceType: () => string }) => void) | null = null;
 
       const page = {
         on: vi.fn(
@@ -316,8 +300,7 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
     it('produces no log for self-contained renders and still logs observed origins when setContent fails', async () => {
       const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
       let requestListener:
-        | ((req: { url: () => string; resourceType: () => string }) => void)
-        | null = null;
+        ((req: { url: () => string; resourceType: () => string }) => void) | null = null;
 
       const makeEnv = (shouldFail: boolean) => {
         const page = {

@@ -1,5 +1,4 @@
 const { createHash } = require('node:crypto');
-const functions = require('firebase-functions/v1');
 const { getHospitalRef } = require('../runtime/runtimeConfig');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 const { isAdminRole, isClinicalStaffRole } = require('../auth/rolePredicates');
@@ -188,7 +187,6 @@ function createChecklistHandler({ firestore, resolveRoleForEmail, now = () => ne
 function createClinicalChecklistFunctions(dependencies) {
   const handler = createChecklistHandler(dependencies);
   return {
-    clinicalChecklists: functions.region('southamerica-east1').https.onCall(handler),
     clinicalChecklistsSantiago: createSantiagoCallable(handler, {
       memory: '256MiB',
       concurrency: 1,

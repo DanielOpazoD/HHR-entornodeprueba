@@ -4,27 +4,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  runWith: () => ({
-    https: {
-      onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    },
-  }),
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-      details?: unknown;
-
-      constructor(code: string, message: string, details?: unknown) {
-        super(message);
-        this.code = code;
-        this.details = details;
-      }
-    },
-  },
-}));
-
 const require = createRequire(import.meta.url);
 const {
   createMedicalHandoffSpreadsheetFunctions,
@@ -69,6 +48,12 @@ const successfulFetch = vi.fn().mockResolvedValue({
   ),
 });
 
+const runOpenSheet = (
+  functionsApi: ReturnType<typeof createMedicalHandoffSpreadsheetFunctions>,
+  data: unknown,
+  context: Record<string, unknown> = authorizedContext
+) => functionsApi.openMedicalHandoffSpreadsheetSantiago.run({ data, ...context });
+
 describe('functions medicalHandoffSpreadsheetFunctions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -81,9 +66,9 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       readConfig: () => validConfig,
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, { auth: null })
-    ).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(runOpenSheet(functionsApi, validRequest, { auth: null })).rejects.toMatchObject({
+      code: 'unauthenticated',
+    });
     expect(successfulFetch).not.toHaveBeenCalled();
   });
 
@@ -94,9 +79,9 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       readConfig: () => validConfig,
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
     expect(successfulFetch).not.toHaveBeenCalled();
   });
 
@@ -107,9 +92,9 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       readConfig: () => ({ appsScriptUrl: '', sharedSecret: '' }),
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
   });
 
   it('allows only the Apps Script deployment host', async () => {
@@ -122,9 +107,9 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       }),
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
     expect(successfulFetch).not.toHaveBeenCalled();
   });
 
@@ -136,25 +121,19 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
     });
 
     await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(
-        { ...validRequest, date: '2026-02-31' },
-        authorizedContext
-      )
+      runOpenSheet(functionsApi, { ...validRequest, date: '2026-02-31' })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(
-        {
-          ...validRequest,
-          rows: [{ ...validRequest.rows[0], stableKey: '=IMPORTDATA("https://example.com")' }],
-        },
-        authorizedContext
-      )
+      runOpenSheet(functionsApi, {
+        ...validRequest,
+        rows: [{ ...validRequest.rows[0], stableKey: '=IMPORTDATA("https://example.com")' }],
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(
-        { ...validRequest, rows: [validRequest.rows[0], validRequest.rows[0]] },
-        authorizedContext
-      )
+      runOpenSheet(functionsApi, {
+        ...validRequest,
+        rows: [validRequest.rows[0], validRequest.rows[0]],
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(successfulFetch).not.toHaveBeenCalled();
   });
@@ -169,10 +148,7 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       auditLogger,
     });
 
-    const result = await functionsApi.openMedicalHandoffSpreadsheet.run(
-      validRequest,
-      authorizedContext
-    );
+    const result = await runOpenSheet(functionsApi, validRequest);
 
     expect(result).toEqual({
       spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/sheet-id/edit',
@@ -183,7 +159,7 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
     });
     expect(resolveRoleForEmail).toHaveBeenCalledWith(
       'medico@hospitalhangaroa.cl',
-      authorizedContext
+      expect.objectContaining(authorizedContext)
     );
     const [, requestInit] = successfulFetch.mock.calls[0];
     const sentPayload = JSON.parse(requestInit.body);
@@ -229,9 +205,7 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       auditLogger,
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
       code: 'unavailable',
       message: expect.stringContaining('carpeta institucional'),
       details: { reason: 'folder_unavailable' },
@@ -264,9 +238,7 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       auditLogger,
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
       code: 'failed-precondition',
       message: expect.stringContaining('configuración'),
       details: { reason: 'request_rejected' },
@@ -293,9 +265,7 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       auditLogger,
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
       code: 'unavailable',
       message: expect.stringContaining('otra solicitud'),
       details: { reason: 'operation_busy' },
@@ -319,9 +289,7 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       readConfig: () => validConfig,
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
       code: 'unavailable',
       message: expect.stringContaining('respuesta inesperada'),
       details: { reason: 'invalid_response' },
@@ -364,9 +332,9 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       auditLogger: vi.fn(),
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
+      code: 'unavailable',
+    });
   });
 
   it('maps an Apps Script timeout to unavailable', async () => {
@@ -378,9 +346,9 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
       auditLogger: vi.fn(),
     });
 
-    await expect(
-      functionsApi.openMedicalHandoffSpreadsheet.run(validRequest, authorizedContext)
-    ).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(runOpenSheet(functionsApi, validRequest)).rejects.toMatchObject({
+      code: 'unavailable',
+    });
   });
 
   it('keeps the callable exported from the deployable entrypoint', () => {
@@ -392,6 +360,8 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
 
     expect(functionsIndex).toContain("require('./lib/medicalHandoffSpreadsheetFunctions')");
     expect(functionsIndex).toContain('...createMedicalHandoffSpreadsheetFunctions({');
-    expect(functionModule).toContain('openMedicalHandoffSpreadsheet: functions');
+    expect(functionModule).toContain(
+      'openMedicalHandoffSpreadsheetSantiago: createSantiagoCallable('
+    );
   });
 });

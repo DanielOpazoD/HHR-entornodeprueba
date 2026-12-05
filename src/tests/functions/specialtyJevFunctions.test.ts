@@ -86,7 +86,9 @@ const harness = () => {
   const callable = createSpecialtyJevFunctions({
     firestore,
     resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
-  }).requestSpecialtyJevSuggestion;
+  }).requestSpecialtyJevSuggestionSantiago;
+  const run = (data: unknown = input, ctx: Record<string, unknown> = context) =>
+    callable.run({ data, ...ctx });
   const input = {
     date,
     bedId: 'R1',
@@ -96,7 +98,7 @@ const harness = () => {
     expectedCode: 'J18.9',
     expectedCanonicalLabel: getCie10Label('J18.9'),
   };
-  return { docs, callable, context, input, date };
+  return { docs, callable, run, context, input, date };
 };
 
 // Freeze only Date: the callable guards and fixtures must share the same instant.
@@ -120,16 +122,16 @@ describe('consultative Jev callable with synthetic provider responses', () => {
   });
 
   it('stays disabled without explicit clinical approval', async () => {
-    const { callable, input, context } = harness();
-    await expect(callable.run(input, context)).rejects.toThrow(/disabled/i);
+    const { run, input, context } = harness();
+    await expect(run(input, context)).rejects.toThrow(/disabled/i);
   });
 
   it('reads only an authorized policy projection without calling Jev or requiring its key', async () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
-    const { callable, context, docs } = harness();
+    const { run, context, docs } = harness();
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const read = () => callable.run({ action: 'read_policy' }, context);
+    const read = () => run({ action: 'read_policy' }, context);
     await expect(read()).resolves.toEqual({
       revision: 1,
       autoEnabled: false,
@@ -163,7 +165,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       rules: [],
       memory: [],
     });
-    await expect(callable.run({ action: 'read_policy' }, { auth: null })).rejects.toThrow();
+    await expect(run({ action: 'read_policy' }, { auth: null })).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -171,11 +173,11 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs } = harness();
+    const { run, input, context, docs } = harness();
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     await expect(
-      callable.run({ ...input, expectedCanonicalLabel: 'Otra etiqueta' }, context)
+      run({ ...input, expectedCanonicalLabel: 'Otra etiqueta' }, context)
     ).rejects.toThrow(/catalog changed/i);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(docs.has('specialtyAiRequests/synthetic-request-001')).toBe(false);
@@ -185,7 +187,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs, date } = harness();
+    const { run, input, context, docs, date } = harness();
     const record = docs.get(`dailyRecords/${date}`)!;
     (record.beds as Record<string, Record<string, unknown>>).R1.cie10Code = 'F23';
     (record.beds as Record<string, Record<string, unknown>>).R1.cie10Description =
@@ -194,10 +196,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       .fn()
       .mockResolvedValue({ ok: true, body: null, text: async () => JSON.stringify(result) });
     vi.stubGlobal('fetch', fetchMock);
-    await callable.run(
-      { ...input, expectedCode: 'F23', expectedCanonicalLabel: 'CIE-10 F23' },
-      context
-    );
+    await run({ ...input, expectedCode: 'F23', expectedCanonicalLabel: 'CIE-10 F23' }, context);
     const requestBody = fetchMock.mock.calls[0][1].body as string;
     expect(requestBody).toContain('CIE-10 F23');
     expect(requestBody).not.toContain('NO DEBE SALIR');
@@ -207,7 +206,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs } = harness();
+    const { run, input, context, docs } = harness();
     docs.set('specialtyPolicies/active', {
       ...policy,
       autoEnabled: true,
@@ -217,7 +216,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    await expect(callable.run(input, context)).rejects.toThrow(/rule requires/i);
+    await expect(run(input, context)).rejects.toThrow(/rule requires/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -225,14 +224,14 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs, date } = harness();
+    const { run, input, context, docs, date } = harness();
     const fetchMock = vi.fn().mockImplementation(async () => ({
       ok: true,
       body: null,
       text: async () => JSON.stringify(result),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    const answer = await callable.run(input, context);
+    const answer = await run(input, context);
     expect(answer).toMatchObject({ status: 'complete', result: { specialty: 'Med Interna' } });
     expect(docs.get(`dailyRecords/${date}`)?.beds).toEqual({
       R1: {
@@ -265,7 +264,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
         return { ok: true, body: null, text: async () => JSON.stringify(result) };
       })
     );
-    expect(await late.callable.run(late.input, late.context)).toEqual({ status: 'obsolete' });
+    expect(await late.run(late.input, late.context)).toEqual({ status: 'obsolete' });
     expect(late.docs.get('specialtyAiRequests/synthetic-request-001')?.status).toBe('obsolete');
   });
 
@@ -273,7 +272,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs } = harness();
+    const { run, input, context, docs } = harness();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async () => ({
@@ -282,7 +281,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
         text: async () => JSON.stringify(result),
       }))
     );
-    expect(await callable.run(input, context)).toMatchObject({ status: 'complete' });
+    expect(await run(input, context)).toMatchObject({ status: 'complete' });
     const existing = docs.get('specialtyAiRequests/synthetic-request-001')!;
     docs.set('specialtyAiRequests/synthetic-request-001', {
       ...existing,
@@ -291,7 +290,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       deadlineAt: new Date(Date.now() - 1000).toISOString(),
       attempt: 1,
     });
-    expect(await callable.run(input, context)).toMatchObject({ status: 'complete' });
+    expect(await run(input, context)).toMatchObject({ status: 'complete' });
     expect(docs.get('specialtyAiUsage/' + input.date.slice(0, 7))?.count).toBe(1);
     const retried = docs.get('specialtyAiRequests/synthetic-request-001')!;
     docs.set('specialtyAiRequests/synthetic-request-001', {
@@ -299,7 +298,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       status: 'pending',
       deadlineAt: new Date(Date.now() - 1000).toISOString(),
     });
-    expect(await callable.run(input, context)).toEqual({ status: 'unavailable' });
+    expect(await run(input, context)).toEqual({ status: 'unavailable' });
     expect(docs.get('specialtyAiRequests/synthetic-request-001')?.status).toBe('failed');
   });
 
@@ -307,16 +306,16 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs } = harness();
+    const { run, input, context, docs } = harness();
     const fetchMock = vi
       .fn()
       .mockRejectedValueOnce(new Error('synthetic timeout'))
       .mockResolvedValue({ ok: true, body: null, text: async () => JSON.stringify(result) });
     vi.stubGlobal('fetch', fetchMock);
 
-    expect(await callable.run(input, context)).toEqual({ status: 'pending' });
+    expect(await run(input, context)).toEqual({ status: 'pending' });
     expect(docs.get('specialtyAiRequests/synthetic-request-001')?.status).toBe('pending');
-    expect(await callable.run(input, context)).toEqual({ status: 'pending' });
+    expect(await run(input, context)).toEqual({ status: 'pending' });
     expect(fetchMock).toHaveBeenCalledOnce();
 
     const pending = docs.get('specialtyAiRequests/synthetic-request-001')!;
@@ -324,7 +323,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       ...pending,
       deadlineAt: new Date(Date.now() - 1000).toISOString(),
     });
-    expect(await callable.run(input, context)).toMatchObject({ status: 'complete' });
+    expect(await run(input, context)).toMatchObject({ status: 'complete' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(docs.get('specialtyAiUsage/' + input.date.slice(0, 7))?.count).toBe(1);
   });
@@ -333,7 +332,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs } = harness();
+    const { run, input, context, docs } = harness();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async () => {
@@ -343,7 +342,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       })
     );
 
-    expect(await callable.run(input, context)).toEqual({ status: 'failed' });
+    expect(await run(input, context)).toEqual({ status: 'failed' });
     expect(docs.get('specialtyAiRequests/synthetic-request-001')).toMatchObject({
       status: 'failed',
       errorCode: 'JEV_EXPIRED',
@@ -355,14 +354,14 @@ describe('consultative Jev callable with synthetic provider responses', () => {
     process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT = 'enabled';
     process.env.HHR_JEV_CLINICAL_APPROVED = 'enabled';
     process.env.TYPESAFE_API_KEY = 'test';
-    const { callable, input, context, docs } = harness();
+    const { run, input, context, docs } = harness();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       body: null,
       text: async () => JSON.stringify(result),
     });
     vi.stubGlobal('fetch', fetchMock);
-    await callable.run(input, context);
+    await run(input, context);
     const key = 'specialtyAiRequests/synthetic-request-001';
     docs.set(key, {
       ...docs.get(key),
@@ -373,7 +372,7 @@ describe('consultative Jev callable with synthetic provider responses', () => {
       expiresAt: new Date(Date.now() + 10_000).toISOString(),
     });
 
-    expect(await callable.run(input, context)).toEqual({ status: 'unavailable' });
+    expect(await run(input, context)).toEqual({ status: 'unavailable' });
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(docs.get(key)).toMatchObject({ status: 'failed', errorCode: 'JEV_EXPIRED' });
   });

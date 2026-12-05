@@ -2,20 +2,6 @@
 import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-
-      constructor(code: string, message: string) {
-        super(message);
-        this.code = code;
-      }
-    },
-  },
-}));
-
 const require = createRequire(import.meta.url);
 const {
   createAdminCudyrResultFunctions,
@@ -115,15 +101,19 @@ const createHarness = ({ role = 'admin', remote = makeRemoteRecord() } = {}) => 
 const findRecordWrite = (set: ReturnType<typeof vi.fn>, recordRef: object) =>
   set.mock.calls.find(([ref]) => ref === recordRef)?.[1];
 
-describe('setAdminCudyrResult', () => {
+const runAdjust = (
+  functionsApi: ReturnType<typeof createAdminCudyrResultFunctions>,
+  data: unknown,
+  context = makeContext()
+) => functionsApi.setAdminCudyrResultSantiago.run({ data, ...context });
+
+describe('setAdminCudyrResultSantiago', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('updates from the controlled category set and preserves adjacent clinical scales', async () => {
     const { functionsApi, payload, set, recordRef, auditRef } = createHarness();
 
-    await expect(
-      functionsApi.setAdminCudyrResult.run(payload, makeContext())
-    ).resolves.toMatchObject({
+    await expect(runAdjust(functionsApi, payload)).resolves.toMatchObject({
       success: true,
       previousCategory: 'C1',
       category: 'B2',
@@ -163,7 +153,7 @@ describe('setAdminCudyrResult', () => {
     };
     const { functionsApi, payload, set, recordRef } = createHarness({ remote });
 
-    await functionsApi.setAdminCudyrResult.run({ ...payload, category: null }, makeContext());
+    await runAdjust(functionsApi, { ...payload, category: null });
 
     const written = findRecordWrite(set, recordRef);
     expect(written.beds.H3C2.evaluationScores.cudyr).toBeUndefined();
@@ -175,15 +165,12 @@ describe('setAdminCudyrResult', () => {
   it('supports the clinical crib only when its exact episode still matches', async () => {
     const { functionsApi, payload, set, recordRef } = createHarness();
 
-    await functionsApi.setAdminCudyrResult.run(
-      {
-        ...payload,
-        clinicalCrib: true,
-        clinicalEpisodeId: 'crib-episode-1',
-        category: 'A3',
-      },
-      makeContext()
-    );
+    await runAdjust(functionsApi, {
+      ...payload,
+      clinicalCrib: true,
+      clinicalEpisodeId: 'crib-episode-1',
+      category: 'A3',
+    });
 
     expect(
       findRecordWrite(set, recordRef).beds.H3C2.clinicalCrib.evaluationScores.cudyr.category
@@ -194,27 +181,24 @@ describe('setAdminCudyrResult', () => {
     const { functionsApi, payload, set, recordRef, auditRef } = createHarness();
 
     await expect(
-      functionsApi.setAdminCudyrResult.run(
-        {
-          date: payload.date,
-          expectedLastUpdated: payload.expectedLastUpdated,
-          adjustments: [
-            {
-              bedId: 'H3C2',
-              clinicalCrib: false,
-              clinicalEpisodeId: 'episode-1',
-              category: null,
-            },
-            {
-              bedId: 'H3C2',
-              clinicalCrib: true,
-              clinicalEpisodeId: 'crib-episode-1',
-              category: null,
-            },
-          ],
-        },
-        makeContext()
-      )
+      runAdjust(functionsApi, {
+        date: payload.date,
+        expectedLastUpdated: payload.expectedLastUpdated,
+        adjustments: [
+          {
+            bedId: 'H3C2',
+            clinicalCrib: false,
+            clinicalEpisodeId: 'episode-1',
+            category: null,
+          },
+          {
+            bedId: 'H3C2',
+            clinicalCrib: true,
+            clinicalEpisodeId: 'crib-episode-1',
+            category: null,
+          },
+        ],
+      })
     ).resolves.toMatchObject({
       success: true,
       changed: true,
@@ -252,14 +236,11 @@ describe('setAdminCudyrResult', () => {
     };
 
     await expect(
-      functionsApi.setAdminCudyrResult.run(
-        {
-          date: payload.date,
-          expectedLastUpdated: payload.expectedLastUpdated,
-          adjustments: [adjustment, adjustment],
-        },
-        makeContext()
-      )
+      runAdjust(functionsApi, {
+        date: payload.date,
+        expectedLastUpdated: payload.expectedLastUpdated,
+        adjustments: [adjustment, adjustment],
+      })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(set).not.toHaveBeenCalled();
   });
@@ -268,27 +249,24 @@ describe('setAdminCudyrResult', () => {
     const { functionsApi, payload, set } = createHarness();
 
     await expect(
-      functionsApi.setAdminCudyrResult.run(
-        {
-          date: payload.date,
-          expectedLastUpdated: payload.expectedLastUpdated,
-          adjustments: [
-            {
-              bedId: 'H3C2',
-              clinicalCrib: false,
-              clinicalEpisodeId: 'episode-1',
-              category: null,
-            },
-            {
-              bedId: 'H3C2',
-              clinicalCrib: true,
-              clinicalEpisodeId: 'stale-crib-episode',
-              category: null,
-            },
-          ],
-        },
-        makeContext()
-      )
+      runAdjust(functionsApi, {
+        date: payload.date,
+        expectedLastUpdated: payload.expectedLastUpdated,
+        adjustments: [
+          {
+            bedId: 'H3C2',
+            clinicalCrib: false,
+            clinicalEpisodeId: 'episode-1',
+            category: null,
+          },
+          {
+            bedId: 'H3C2',
+            clinicalCrib: true,
+            clinicalEpisodeId: 'stale-crib-episode',
+            category: null,
+          },
+        ],
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
     expect(set).not.toHaveBeenCalled();
   });
@@ -297,24 +275,21 @@ describe('setAdminCudyrResult', () => {
     const { functionsApi, payload, set } = createHarness();
 
     await expect(
-      functionsApi.setAdminCudyrResult.run(
-        {
-          date: payload.date,
-          expectedLastUpdated: payload.expectedLastUpdated,
-          adjustments: [
-            {
-              bedId: 'H3C2',
-              clinicalCrib: false,
-              clinicalEpisodeId: 'episode-1',
-              category: null,
-              expectedCurrentCategory: 'B2',
-              expectedRecordedDate: '2026-08-26',
-              expectedSource: 'Eloísa · Gestión de Camas',
-            },
-          ],
-        },
-        makeContext()
-      )
+      runAdjust(functionsApi, {
+        date: payload.date,
+        expectedLastUpdated: payload.expectedLastUpdated,
+        adjustments: [
+          {
+            bedId: 'H3C2',
+            clinicalCrib: false,
+            clinicalEpisodeId: 'episode-1',
+            category: null,
+            expectedCurrentCategory: 'B2',
+            expectedRecordedDate: '2026-08-26',
+            expectedSource: 'Eloísa · Gestión de Camas',
+          },
+        ],
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
     expect(set).not.toHaveBeenCalled();
   });
@@ -323,12 +298,14 @@ describe('setAdminCudyrResult', () => {
     const { functionsApi, payload, set } = createHarness();
 
     await expect(
-      functionsApi.setAdminCudyrResult.run({ ...payload, category: 'CRITICO' }, makeContext())
-    ).rejects.toMatchObject({ code: 'invalid-argument' });
+      runAdjust(functionsApi, { ...payload, category: 'CRITICO' })
+    ).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
     expect(set).not.toHaveBeenCalled();
 
     await expect(
-      functionsApi.setAdminCudyrResult.run({ ...payload, category: 'A1anything' }, makeContext())
+      runAdjust(functionsApi, { ...payload, category: 'A1anything' })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(set).not.toHaveBeenCalled();
   });
@@ -336,28 +313,30 @@ describe('setAdminCudyrResult', () => {
   it('does not create history or a revision when the selected result is unchanged', async () => {
     const { functionsApi, payload, set } = createHarness();
 
-    await expect(
-      functionsApi.setAdminCudyrResult.run({ ...payload, category: 'C1' }, makeContext())
-    ).resolves.toMatchObject({ success: true, changed: false, revision: 5 });
+    await expect(runAdjust(functionsApi, { ...payload, category: 'C1' })).resolves.toMatchObject({
+      success: true,
+      changed: false,
+      revision: 5,
+    });
     expect(set).not.toHaveBeenCalled();
   });
 
   it('rejects stale census versions and changed clinical episodes', async () => {
     const stale = createHarness();
     await expect(
-      stale.functionsApi.setAdminCudyrResult.run(
-        { ...stale.payload, expectedLastUpdated: '2026-08-26T22:00:00.000Z' },
-        makeContext()
-      )
+      runAdjust(stale.functionsApi, {
+        ...stale.payload,
+        expectedLastUpdated: '2026-08-26T22:00:00.000Z',
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
     expect(stale.set).not.toHaveBeenCalled();
 
     const changedEpisode = createHarness();
     await expect(
-      changedEpisode.functionsApi.setAdminCudyrResult.run(
-        { ...changedEpisode.payload, clinicalEpisodeId: 'different-episode' },
-        makeContext()
-      )
+      runAdjust(changedEpisode.functionsApi, {
+        ...changedEpisode.payload,
+        clinicalEpisodeId: 'different-episode',
+      })
     ).rejects.toMatchObject({ code: 'aborted' });
     expect(changedEpisode.set).not.toHaveBeenCalled();
   });
@@ -368,10 +347,10 @@ describe('setAdminCudyrResult', () => {
     const missing = createHarness({ remote: withoutVersion });
 
     await expect(
-      missing.functionsApi.setAdminCudyrResult.run(
-        { ...missing.payload, expectedLastUpdated: '1970-01-01T00:00:00.000Z' },
-        makeContext()
-      )
+      runAdjust(missing.functionsApi, {
+        ...missing.payload,
+        expectedLastUpdated: '1970-01-01T00:00:00.000Z',
+      })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(missing.set).not.toHaveBeenCalled();
   });
@@ -379,9 +358,7 @@ describe('setAdminCudyrResult', () => {
   it('is restricted to administrators', async () => {
     const { functionsApi, payload, set } = createHarness({ role: 'nurse_hospital' });
 
-    await expect(
-      functionsApi.setAdminCudyrResult.run(payload, makeContext())
-    ).rejects.toMatchObject({
+    await expect(runAdjust(functionsApi, payload)).rejects.toMatchObject({
       code: 'permission-denied',
     });
     expect(set).not.toHaveBeenCalled();

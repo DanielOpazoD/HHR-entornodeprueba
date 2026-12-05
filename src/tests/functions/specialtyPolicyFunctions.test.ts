@@ -91,8 +91,9 @@ describe('explicit specialty memory publication', () => {
     const callable = createSpecialtyPolicyFunctions({
       firestore,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
-    }).publishSpecialtyMemory;
+    }).publishSpecialtyMemorySantiago;
     const context = { auth: { uid: 'synthetic-admin', token: { email: 'admin@example.test' } } };
+    const run = (data: unknown) => callable.run({ data, ...context });
     const input = {
       confirmed: true,
       date,
@@ -104,21 +105,19 @@ describe('explicit specialty memory publication', () => {
       expectedCie10Code: 'K35.8',
       expectedRevision: 0,
     };
-    await expect(callable.run({ ...input, expectedCie10Code: 'J18.9' }, context)).rejects.toThrow(
+    await expect(run({ ...input, expectedCie10Code: 'J18.9' })).rejects.toThrow(
       /diagnosis changed/i
     );
     expect(docs.has('specialtyPolicies/active')).toBe(false);
-    expect(await callable.run(input, context)).toMatchObject({ status: 'published', revision: 1 });
+    expect(await run(input)).toMatchObject({ status: 'published', revision: 1 });
     expect(docs.get('specialtyPolicies/active')?.memory as Array<object>).toEqual([
       expect.objectContaining({ cie10Code: 'K35.8', specialty: 'Cirugía' }),
     ]);
-    expect(await callable.run({ ...input, expectedRevision: 1 }, context)).toMatchObject({
+    expect(await run({ ...input, expectedRevision: 1 })).toMatchObject({
       status: 'already_published',
       revision: 1,
     });
-    await expect(callable.run({ ...input, expectedRevision: 0 }, context)).rejects.toThrow(
-      /catalog changed/i
-    );
+    await expect(run({ ...input, expectedRevision: 0 })).rejects.toThrow(/catalog changed/i);
   });
 
   it('atomically replaces, corrects and removes rules under revision CAS', async () => {
@@ -157,8 +156,9 @@ describe('explicit specialty memory publication', () => {
     const callable = createSpecialtyPolicyFunctions({
       firestore,
       resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
-    }).configureSpecialtyPolicy;
+    }).configureSpecialtyPolicySantiago;
     const context = { auth: { uid: 'synthetic-admin', token: { email: 'admin@example.test' } } };
+    const run = (data: unknown) => callable.run({ data, ...context });
     const base = { confirmed: true, autoEnabled: false, memoryEnabled: false, aiMode: 'off' };
     const rule = {
       id: 'synthetic-rule',
@@ -168,24 +168,26 @@ describe('explicit specialty memory publication', () => {
       scope: 'all',
       revision: 1,
     };
-    expect(
-      await callable.run({ ...base, expectedRevision: 0, rules: [rule] }, context)
-    ).toMatchObject({ revision: 1, ruleCount: 1 });
+    expect(await run({ ...base, expectedRevision: 0, rules: [rule] })).toMatchObject({
+      revision: 1,
+      ruleCount: 1,
+    });
     expect(docs.get('settings/specialtyAssignment')?.revision).toBe(20);
-    await expect(
-      callable.run({ ...base, expectedRevision: 0, rules: [] }, context)
-    ).rejects.toThrow(/catalog changed/i);
+    await expect(run({ ...base, expectedRevision: 0, rules: [] })).rejects.toThrow(
+      /catalog changed/i
+    );
     const corrected = { ...rule, specialty: 'Pediatría', revision: 2 };
-    expect(
-      await callable.run({ ...base, expectedRevision: 1, rules: [corrected] }, context)
-    ).toMatchObject({ revision: 2, ruleCount: 1 });
+    expect(await run({ ...base, expectedRevision: 1, rules: [corrected] })).toMatchObject({
+      revision: 2,
+      ruleCount: 1,
+    });
     expect(docs.get('specialtyPolicies/active')?.rules as Array<object>).toEqual([corrected]);
-    expect(await callable.run({ ...base, expectedRevision: 2, rules: [] }, context)).toMatchObject({
+    expect(await run({ ...base, expectedRevision: 2, rules: [] })).toMatchObject({
       revision: 3,
       ruleCount: 0,
     });
-    await expect(
-      callable.run({ ...base, expectedRevision: 3, rules: 'invalid' }, context)
-    ).rejects.toThrow(/replacement lists/i);
+    await expect(run({ ...base, expectedRevision: 3, rules: 'invalid' })).rejects.toThrow(
+      /replacement lists/i
+    );
   });
 });

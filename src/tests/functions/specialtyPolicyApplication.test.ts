@@ -83,7 +83,7 @@ const fixture = () => {
   const callable = createSpecialtyPolicyFunctions({
     firestore,
     resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
-  }).configureSpecialtyPolicy;
+  }).configureSpecialtyPolicySantiago;
   const input = {
     confirmed: true,
     expectedRevision: 1,
@@ -95,7 +95,7 @@ const fixture = () => {
     applyDate: date,
   };
   const context = { auth: { uid: 'synthetic-admin', token: { email: 'admin@example.test' } } };
-  return { docs, input, run: (data = input) => callable.run(data, context) };
+  return { docs, input, run: (data = input) => callable.run({ data, ...context }) };
 };
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

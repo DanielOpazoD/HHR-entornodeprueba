@@ -1,5 +1,5 @@
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 export interface ChecklistField {
   id: string;
@@ -69,10 +69,8 @@ interface Results {
   configure: { template: ChecklistTemplate };
 }
 export async function clinicalChecklist<T extends Request>(data: T): Promise<Results[T['action']]> {
-  return invokeSantiagoPreferredCallable<T, Results[T['action']]>(data, {
-    santiagoName: 'clinicalChecklistsSantiago',
-    fallbackName: 'clinicalChecklists',
-    fallbackRegion: 'southamerica-east1',
+  return invokeSantiagoCallable<T, Results[T['action']]>(data, {
+    name: 'clinicalChecklistsSantiago',
     timeoutMs: 25000,
     runtime: defaultFunctionsRuntime,
   });

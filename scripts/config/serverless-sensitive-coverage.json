@@ -76,12 +76,6 @@
       ]
     },
     {
-      "id": "admin_cudyr_result",
-      "functionFile": "functions/lib/adminCudyrResultFunctions.js",
-      "endpoint": "setAdminCudyrResult",
-      "testFiles": ["src/tests/functions/adminCudyrResultFunctions.test.ts"]
-    },
-    {
       "id": "admin_cudyr_result_santiago",
       "functionFile": "functions/lib/adminCudyrResultFunctions.js",
       "endpoint": "setAdminCudyrResultSantiago",
@@ -91,20 +85,12 @@
       ]
     },
     {
-      "id": "medical_handoff_spreadsheet",
-      "functionFile": "functions/lib/medicalHandoffSpreadsheetFunctions.js",
-      "endpoint": "openMedicalHandoffSpreadsheet",
-      "testFiles": [
-        "src/tests/functions/medicalHandoffSpreadsheetFunctions.test.ts",
-        "src/tests/functions/medicalHandoffAppsScript.test.ts"
-      ]
-    },
-    {
       "id": "medical_handoff_spreadsheet_santiago",
       "functionFile": "functions/lib/medicalHandoffSpreadsheetFunctions.js",
       "endpoint": "openMedicalHandoffSpreadsheetSantiago",
       "testFiles": [
         "src/tests/functions/medicalHandoffSpreadsheetFunctions.test.ts",
+        "src/tests/functions/medicalHandoffAppsScript.test.ts",
         "src/tests/functions/santiagoGen2Callables.test.ts"
       ]
     },
@@ -261,30 +247,13 @@
       ]
     },
     {
-      "id": "preview_daily_record_restore",
-      "functionFile": "functions/lib/dailyRecordRestoreFunctions.js",
-      "endpoint": "previewDailyRecordRestore",
-      "testFiles": [
-        "src/tests/functions/dailyRecordRestoreFunctions.test.ts",
-        "src/tests/functions/dailyRecordPitrReader.test.ts"
-      ]
-    },
-    {
       "id": "preview_daily_record_restore_santiago",
       "functionFile": "functions/lib/dailyRecordRestoreFunctions.js",
       "endpoint": "previewDailyRecordRestoreSantiago",
       "testFiles": [
         "src/tests/functions/dailyRecordRestoreFunctions.test.ts",
+        "src/tests/functions/dailyRecordPitrReader.test.ts",
         "src/tests/functions/santiagoGen2Callables.test.ts"
-      ]
-    },
-    {
-      "id": "restore_daily_record",
-      "functionFile": "functions/lib/dailyRecordRestoreFunctions.js",
-      "endpoint": "restoreDailyRecord",
-      "testFiles": [
-        "src/tests/functions/dailyRecordRestoreFunctions.test.ts",
-        "src/tests/functions/dailyRecordPitrReader.test.ts"
       ]
     },
     {
@@ -293,6 +262,7 @@
       "endpoint": "restoreDailyRecordSantiago",
       "testFiles": [
         "src/tests/functions/dailyRecordRestoreFunctions.test.ts",
+        "src/tests/functions/dailyRecordPitrReader.test.ts",
         "src/tests/functions/santiagoGen2Callables.test.ts"
       ]
     },

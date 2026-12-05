@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { randomUUID } = require('node:crypto');
 const { getHospitalRef } = require('./runtime/runtimeConfig');
@@ -66,11 +65,6 @@ const createDailyRecordRestoreFunctions = ({
       );
     }
   };
-  const callable = wrapped =>
-    functions
-      .region('southamerica-east1')
-      .runWith({ memory: '1GB', timeoutSeconds: 540 })
-      .https.onCall(wrapped);
   const santiagoCallable = wrapped =>
     createSantiagoCallable(wrapped, {
       memory: '1GiB',
@@ -220,9 +214,7 @@ const createDailyRecordRestoreFunctions = ({
     }
   );
   return {
-    previewDailyRecordRestore: callable(previewHandler),
     previewDailyRecordRestoreSantiago: santiagoCallable(previewHandler),
-    restoreDailyRecord: callable(restoreHandler),
     restoreDailyRecordSantiago: santiagoCallable(restoreHandler),
   };
 };

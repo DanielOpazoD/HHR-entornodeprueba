@@ -6,7 +6,7 @@
 
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import type {
   PrescriptionAssignmentScope,
   PrescriptionRecord,
@@ -85,9 +85,8 @@ const buildService = (
     Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>> = defaultFunctionsRuntime
 ) => {
   const call = <Input, Output>(name: string, payload: Input): Promise<Output> =>
-    invokeSantiagoPreferredCallable<Input, Output>(payload, {
-      santiagoName: `${name}Santiago`,
-      fallbackName: name,
+    invokeSantiagoCallable<Input, Output>(payload, {
+      name: `${name}Santiago`,
       runtime: functionsRuntime,
     });
 

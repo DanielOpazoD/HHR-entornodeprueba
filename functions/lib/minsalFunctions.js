@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { calculateMinsalStatistics } = require('./minsal/minsalStatsCalculator');
@@ -67,11 +66,7 @@ const createMinsalFunctions = ({
   };
 
   return {
-    calculateMinsalStats: functions.https.onCall(calculateMinsalStatsHandler),
     calculateMinsalStatsSantiago: createSantiagoCallable(calculateMinsalStatsHandler),
-    setMinsalSpecialtyReclassification: functions.https.onCall(
-      setMinsalSpecialtyReclassificationHandler
-    ),
     setMinsalSpecialtyReclassificationSantiago: createSantiagoCallable(
       setMinsalSpecialtyReclassificationHandler
     ),

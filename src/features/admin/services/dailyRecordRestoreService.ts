@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import { invokeSantiagoPreferredCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 
 const identity = z.object({
   bedId: z.string(),
@@ -39,8 +39,7 @@ export type DailyRestoreSummary = z.infer<typeof summary>;
 export type DailyRestorePreview = z.infer<typeof previewSchema>;
 export type DailyRestoreResult = z.infer<typeof resultSchema>;
 export type DailyRestoreSource = { date: string } & (
-  | { readTime: string; backupId?: never }
-  | { backupId: string; readTime?: never }
+  { readTime: string; backupId?: never } | { backupId: string; readTime?: never }
 );
 export type DailyRestoreRequest = DailyRestoreSource & {
   expectedLastUpdated: string;
@@ -51,10 +50,8 @@ const call = async (
   name: 'previewDailyRecordRestore' | 'restoreDailyRecord',
   payload: DailyRestoreSource | DailyRestoreRequest
 ) =>
-  invokeSantiagoPreferredCallable<typeof payload, unknown>(payload, {
-    santiagoName: `${name}Santiago`,
-    fallbackName: name,
-    fallbackRegion: 'southamerica-east1',
+  invokeSantiagoCallable<typeof payload, unknown>(payload, {
+    name: `${name}Santiago`,
     runtime: defaultFunctionsRuntime,
   });
 export const previewDailyRecordRestore = async (source: DailyRestoreSource) =>
