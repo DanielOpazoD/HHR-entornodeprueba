@@ -19,9 +19,12 @@ import {
   useTableConfig,
   type TableConfigContextType,
 } from './TableConfigContext';
-import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import {
+  useDeferredProviderBridge,
+  type DeferredProviderComponent,
+} from './useDeferredProviderBridge';
 
-export type TableConfigProviderComponent = React.ComponentType<{ children: ReactNode }>;
+export type TableConfigProviderComponent = DeferredProviderComponent;
 
 const TABLE_CONFIG_IDLE_TIMEOUT_MS = 500;
 const noop = () => undefined;
@@ -30,16 +33,6 @@ const rejectedImport = () => Promise.reject(new Error('Configuración de tabla a
 export const loadTableConfigProvider = async (): Promise<TableConfigProviderComponent> => {
   const module = await import('@/context/TableConfigProvider');
   return module.TableConfigProvider;
-};
-
-const TableConfigValueBridge: React.FC<{ onChange: (value: TableConfigContextType) => void }> = ({
-  onChange,
-}) => {
-  const value = useTableConfig();
-  useEffect(() => {
-    onChange(value);
-  }, [onChange, value]);
-  return null;
 };
 
 interface DeferredTableConfigProviderProps {
@@ -55,41 +48,17 @@ export const DeferredTableConfigProvider: React.FC<DeferredTableConfigProviderPr
   ready = true,
 }) => {
   const { remoteSyncStatus } = useAuth();
-  const [Provider, setProvider] = useState<TableConfigProviderComponent | null>(null);
-  const [loadedValue, setLoadedValue] = useState<TableConfigContextType | null>(null);
+  const { loadedValue, loadFailed, requestEagerLoad, bridgeElement } =
+    useDeferredProviderBridge<TableConfigContextType>({
+      loader,
+      useValue: useTableConfig,
+      idleTimeoutMs: TABLE_CONFIG_IDLE_TIMEOUT_MS,
+      ready,
+    });
   const [initialConfig] = useState<TableConfig>(getInitialTableConfig);
   const [pendingEditMode, setPendingEditMode] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [eagerRequested, setEagerRequested] = useState(false);
   const pendingEditModeRef = useRef<boolean | null>(null);
   const remoteTableConfigDisabled = isE2ETableConfigRemoteDisabled();
-
-  useEffect(() => {
-    if (Provider || (!ready && !eagerRequested)) return undefined;
-    let active = true;
-    const startLoad = () => {
-      void loader()
-        .then(component => {
-          if (!active) return;
-          setLoadFailed(false);
-          setProvider(() => component);
-        })
-        .catch(() => {
-          if (active) setLoadFailed(true);
-        });
-    };
-    if (eagerRequested) {
-      startLoad();
-      return () => {
-        active = false;
-      };
-    }
-    const cancelIdle = scheduleWhenIdle(startLoad, TABLE_CONFIG_IDLE_TIMEOUT_MS);
-    return () => {
-      active = false;
-      cancelIdle();
-    };
-  }, [Provider, eagerRequested, loader, ready]);
 
   useEffect(() => {
     if (!loadedValue) return;
@@ -100,11 +69,14 @@ export const DeferredTableConfigProvider: React.FC<DeferredTableConfigProviderPr
     }
   }, [loadedValue]);
 
-  const setDeferredEditMode = useCallback((enabled: boolean) => {
-    pendingEditModeRef.current = enabled;
-    setPendingEditMode(enabled);
-    if (enabled) setEagerRequested(true);
-  }, []);
+  const setDeferredEditMode = useCallback(
+    (enabled: boolean) => {
+      pendingEditModeRef.current = enabled;
+      setPendingEditMode(enabled);
+      if (enabled) requestEagerLoad();
+    },
+    [requestEagerLoad]
+  );
 
   const defaultConfig = useMemo(() => getDefaultConfig(), []);
   const visibleFallbackConfig =
@@ -133,11 +105,7 @@ export const DeferredTableConfigProvider: React.FC<DeferredTableConfigProviderPr
 
   return (
     <TableConfigContext.Provider value={loadedValue ?? fallbackValue}>
-      {Provider ? (
-        <Provider>
-          <TableConfigValueBridge onChange={setLoadedValue} />
-        </Provider>
-      ) : null}
+      {bridgeElement}
       {children}
     </TableConfigContext.Provider>
   );

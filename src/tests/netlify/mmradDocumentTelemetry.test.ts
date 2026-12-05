@@ -6,7 +6,6 @@ describe('MMRAD document telemetry', () => {
   const fetchMock = vi.fn<typeof fetch>();
   const securedHandler = () =>
     createMMRADSearchHandler({
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
       extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
     });

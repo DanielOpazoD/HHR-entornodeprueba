@@ -301,11 +301,6 @@ export const useDailyRecordSyncQuery = (
     [queryClient, currentDateString]
   );
 
-  const markLocalChange = useCallback(() => {
-    // TanStack Query handles local changes via optimistic updates in mutations.
-    // For ad-hoc changes not through mutations, we can manual update cache if needed.
-  }, []);
-
   const refresh = useCallback(() => {
     const requestId = ++refreshRequestIdRef.current;
 
@@ -359,7 +354,6 @@ export const useDailyRecordSyncQuery = (
     bootstrapPhase,
     saveAndUpdate,
     patchRecord,
-    markLocalChange,
     refresh,
   };
 };

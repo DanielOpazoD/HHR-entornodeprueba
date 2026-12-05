@@ -4,14 +4,12 @@ import { createClinicalAttachmentNameSuggestionHandler } from '../../../netlify/
 
 describe('clinical-attachment-name-suggestion netlify function', () => {
   const originalEnv = { ...process.env };
-  const getFirebaseServerMock = vi.fn();
   const authorizeRoleRequestMock = vi.fn();
   const extractBearerTokenMock = vi.fn();
   const resolveClinicalAIProviderConfigMock = vi.fn();
   const generateClinicalAITextMock = vi.fn();
 
   const handler = createClinicalAttachmentNameSuggestionHandler({
-    getFirebaseServer: getFirebaseServerMock as typeof getFirebaseServerMock,
     authorizeRoleRequest: authorizeRoleRequestMock as typeof authorizeRoleRequestMock,
     extractBearerToken: extractBearerTokenMock as typeof extractBearerTokenMock,
     resolveClinicalAIProviderConfig:
@@ -25,7 +23,6 @@ describe('clinical-attachment-name-suggestion netlify function', () => {
       ...originalEnv,
       URL: 'https://app.example.com',
     };
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
     extractBearerTokenMock.mockReturnValue('token-123');
     authorizeRoleRequestMock.mockResolvedValue({
       email: 'doctor@hospital.cl',

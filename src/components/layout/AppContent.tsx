@@ -5,10 +5,7 @@ import { useAppContentRuntime } from '@/components/layout/app-content/useAppCont
 import { useAppContentShellEffects } from '@/components/layout/app-content/useAppContentShellEffects';
 import { buildOpenCensusDateHandler } from '@/components/layout/app-content/appContentCensusDateController';
 import type { ModuleType } from '@/constants/navigationConfig';
-import {
-  loadReminderCenterProvider,
-  type ReminderCenterProviderComponent,
-} from '@/components/layout/app-content/reminderCenterProviderLoader';
+import { loadReminderCenterProvider } from '@/components/layout/app-content/reminderCenterProviderLoader';
 
 const resolveModuleTheme = (mod: ModuleType): 'census' | 'nursing-handoff' =>
   mod === 'NURSING_HANDOFF' || mod === 'CUDYR' ? 'nursing-handoff' : 'census';
@@ -23,7 +20,7 @@ import {
   useReminderCenter,
   type ReminderCenterContextValue,
 } from '@/context/reminderCenterContextContract';
-import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import { useDeferredProviderBridge } from '@/context/useDeferredProviderBridge';
 
 const REMINDER_CENTER_IDLE_TIMEOUT_MS = 600;
 
@@ -51,56 +48,18 @@ interface AppContentProps {
   postRemoteStartupReady?: boolean;
 }
 
-// Publish the deferred runtime through a provider that is present from the first
-// render. Inserting the loaded provider around the chrome remounts the census.
-const ReminderCenterValueBridge = ({
-  onChange,
-}: {
-  onChange: (value: ReminderCenterContextValue) => void;
-}) => {
-  const value = useReminderCenter();
-  React.useEffect(() => onChange(value), [value, onChange]);
-  return null;
-};
-
 const DeferredReminderCenterProvider: React.FC<{
   children: React.ReactNode;
   ready?: boolean;
 }> = ({ children, ready = true }) => {
-  const [Provider, setProvider] = React.useState<ReminderCenterProviderComponent | null>(null);
-  const [loadedValue, setLoadedValue] = React.useState<ReminderCenterContextValue | null>(null);
-  const [loadFailed, setLoadFailed] = React.useState(false);
-  const [eagerRequested, setEagerRequested] = React.useState(false);
+  const { loadedValue, loadFailed, requestEagerLoad, bridgeElement } =
+    useDeferredProviderBridge<ReminderCenterContextValue>({
+      loader: loadReminderCenterProvider,
+      useValue: useReminderCenter,
+      idleTimeoutMs: REMINDER_CENTER_IDLE_TIMEOUT_MS,
+      ready,
+    });
   const pendingOpenRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (Provider || (!ready && !eagerRequested)) return undefined;
-    let mounted = true;
-    const startLoad = () => {
-      void loadReminderCenterProvider()
-        .then(provider => {
-          if (mounted) {
-            setLoadFailed(false);
-            setProvider(() => provider);
-          }
-        })
-        .catch(() => {
-          // Optional reminders must not interrupt the authenticated clinical shell.
-          if (mounted) setLoadFailed(true);
-        });
-    };
-    if (eagerRequested) {
-      startLoad();
-      return () => {
-        mounted = false;
-      };
-    }
-    const cancelIdle = scheduleWhenIdle(startLoad, REMINDER_CENTER_IDLE_TIMEOUT_MS);
-    return () => {
-      mounted = false;
-      cancelIdle();
-    };
-  }, [Provider, eagerRequested, ready]);
 
   React.useEffect(() => {
     if (loadedValue && pendingOpenRef.current) {
@@ -111,8 +70,8 @@ const DeferredReminderCenterProvider: React.FC<{
 
   const deferredOpenCenter = React.useCallback(() => {
     pendingOpenRef.current = true;
-    setEagerRequested(true);
-  }, []);
+    requestEagerLoad();
+  }, [requestEagerLoad]);
 
   const fallbackValue = React.useMemo<ReminderCenterContextValue>(
     () => ({
@@ -125,11 +84,7 @@ const DeferredReminderCenterProvider: React.FC<{
 
   return (
     <ReminderCenterContext.Provider value={loadedValue ?? fallbackValue}>
-      {Provider ? (
-        <Provider>
-          <ReminderCenterValueBridge onChange={setLoadedValue} />
-        </Provider>
-      ) : null}
+      {bridgeElement}
       {children}
     </ReminderCenterContext.Provider>
   );

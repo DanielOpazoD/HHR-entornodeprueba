@@ -21,7 +21,6 @@ import { getCurrentUserEmail } from '@/services/admin/utils/auditUtils';
 
 interface UsePersistenceProps {
   currentDateString: string;
-  markLocalChange: () => void;
   setRecord: (record: DailyRecord | null) => void;
 }
 
@@ -29,11 +28,7 @@ interface UsePersistenceProps {
  * Hook to manage day lifecycle and persistence operations.
  * Extracts "Create", "Delete", and "Demo" logic from useDailyRecord.
  */
-export const usePersistence = ({
-  currentDateString,
-  markLocalChange,
-  setRecord,
-}: UsePersistenceProps) => {
+export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceProps) => {
   const { success, warning, error: notifyError } = useNotification();
   const { dailyRecord } = useRepositories();
   const { logDailyRecordCreated } = useAuditContext();
@@ -94,7 +89,6 @@ export const usePersistence = ({
           notifyError(failureNotice.title, failureNotice.message);
           return false;
         }
-        markLocalChange();
         setRecord(newRecord);
 
         const notifications = buildCreateDayNotifications({
@@ -132,7 +126,6 @@ export const usePersistence = ({
       warning,
       success,
       notifyError,
-      markLocalChange,
       setRecord,
       dailyRecord,
       logDailyRecordCreated,

@@ -1,6 +1,5 @@
 import { readAuthorizationHeader } from './lib/authorization-header';
 import { safeErrorMessage } from './lib/safe-error-message';
-import { getFirebaseServer } from './lib/firebase-server';
 import { authorizeRoleRequest, extractBearerToken } from './lib/firebase-auth';
 import { generateClinicalAIText, resolveClinicalAIProviderConfig } from './lib/ai-provider';
 import { loadClinicalAIRoutingConfigFromFirestore } from './lib/ai-provider-routing';
@@ -30,7 +29,6 @@ import {
 const CLINICAL_DOCUMENT_AI_IMPORT_ALLOWED_ROLES = SERVERLESS_CLINICAL_DOCUMENT_ROLES;
 
 interface ClinicalDocumentAiImportHandlerDependencies {
-  getFirebaseServer: typeof getFirebaseServer;
   authorizeRoleRequest: typeof authorizeRoleRequest;
   extractBearerToken: typeof extractBearerToken;
   resolveClinicalAIProviderConfig: typeof resolveClinicalAIProviderConfig;
@@ -72,7 +70,6 @@ export const buildClinicalDocumentAiImportPrompt = (sourceText: string) => ({
 
 export const createClinicalDocumentAiImportHandler = (
   dependencies: ClinicalDocumentAiImportHandlerDependencies = {
-    getFirebaseServer,
     authorizeRoleRequest,
     extractBearerToken,
     resolveClinicalAIProviderConfig,
@@ -126,9 +123,7 @@ export const createClinicalDocumentAiImportHandler = (
     }
 
     try {
-      const { db } = dependencies.getFirebaseServer();
       await dependencies.authorizeRoleRequest(
-        db,
         authorizationHeader,
         CLINICAL_DOCUMENT_AI_IMPORT_ALLOWED_ROLES
       );

@@ -4,14 +4,12 @@ import { type RestorableSpy, suppressProcessStdout } from '@/tests/utils/console
 describe('mmrad-search study rows and calendar bounds', () => {
   const originalEnv = { ...process.env };
   const fetchMock = vi.fn();
-  const getFirebaseServerMock = vi.fn();
   const authorizeRoleRequestMock = vi.fn();
   const extractBearerTokenMock = vi.fn();
   let stdoutSpy: RestorableSpy;
   const loadHandler = async () => {
     const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
     return createMMRADSearchHandler({
-      getFirebaseServer: getFirebaseServerMock as typeof getFirebaseServerMock,
       authorizeRoleRequest: authorizeRoleRequestMock as typeof authorizeRoleRequestMock,
       extractBearerToken: extractBearerTokenMock as typeof extractBearerTokenMock,
     });
@@ -32,7 +30,6 @@ describe('mmrad-search study rows and calendar bounds', () => {
       MMRAD_PASSWORD: 'testpass',
     };
     vi.stubGlobal('fetch', fetchMock);
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
     authorizeRoleRequestMock.mockResolvedValue({
       email: 'doctor@hospital.cl',
       role: 'doctor_urgency',

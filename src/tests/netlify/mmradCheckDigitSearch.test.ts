@@ -168,7 +168,6 @@ describe('mmrad-search with mistyped check digits', () => {
   const search = async (query: string) => {
     const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
     const handler = createMMRADSearchHandler({
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
       extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
     } as never);
@@ -206,7 +205,6 @@ describe('mmrad-search with mistyped check digits', () => {
     );
     const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
     const response = await createMMRADSearchHandler({
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
       extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
     } as never)({
@@ -239,7 +237,6 @@ describe('mmrad-search with mistyped check digits', () => {
   it('refuses the check-digit request without the census name', async () => {
     const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
     const response = await createMMRADSearchHandler({
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
       extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
     } as never)({

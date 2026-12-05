@@ -3,7 +3,6 @@ import { safeErrorLog, safeErrorMessage } from './lib/safe-error-message';
 import { reserveCensusEmailDiagnoses } from '../../src/domain/census/censusEmailDiagnosisPrivacy';
 import { generateCensusPassword } from '../../src/utils/passwordGenerator';
 import { sendCensusEmail } from './lib/gmailClient';
-import { getFirebaseServer } from './lib/firebase-server';
 import { CENSUS_DEFAULT_RECIPIENTS } from '../../src/constants/email';
 import {
   validateExcelBuffer,
@@ -55,7 +54,6 @@ export const handler = async (event: NetlifyEventLike) => {
   }
 
   try {
-    const { db } = getFirebaseServer();
     const authorizationHeader = readAuthorizationHeader(event);
 
     try {
@@ -67,7 +65,7 @@ export const handler = async (event: NetlifyEventLike) => {
     }
 
     try {
-      await authorizeRoleRequest(db, authorizationHeader, ALLOWED_ROLES, { bypassRoleCache: true });
+      await authorizeRoleRequest(authorizationHeader, ALLOWED_ROLES, { bypassRoleCache: true });
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'No autorizado para enviar correos de censo.';

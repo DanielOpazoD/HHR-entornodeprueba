@@ -5,9 +5,7 @@ import { createExalabProxyHandler } from '../../../netlify/functions/exalab-prox
 const originalEnv = { ...process.env };
 const fetchMock = vi.fn();
 const authorize = vi.fn();
-const getServer = vi.fn();
 const handler = createExalabProxyHandler({
-  getFirebaseServer: getServer,
   authorizeRoleRequest: authorize,
 });
 let requestNumber = 0;
@@ -37,7 +35,6 @@ beforeEach(() => {
     role: 'admin',
     token: { sub: 'operator-a', aud: 'synthetic-project' },
   });
-  getServer.mockReturnValue({ db: {} });
 });
 afterEach(() => {
   process.env = originalEnv;

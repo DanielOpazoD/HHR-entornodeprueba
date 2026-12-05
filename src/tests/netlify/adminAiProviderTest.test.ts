@@ -1,14 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getFirebaseServerMock = vi.fn();
 const authorizeRoleRequestMock = vi.fn();
 const extractBearerTokenMock = vi.fn();
 const resolveClinicalAIProviderConfigMock = vi.fn();
 const generateClinicalAITextMock = vi.fn();
-
-vi.mock('../../../netlify/functions/lib/firebase-server', () => ({
-  getFirebaseServer: () => getFirebaseServerMock(),
-}));
 
 vi.mock('../../../netlify/functions/lib/firebase-auth', () => ({
   authorizeRoleRequest: (...args: unknown[]) => authorizeRoleRequestMock(...args),
@@ -27,7 +22,6 @@ describe('admin-ai-provider-test netlify function', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.URL = 'https://app.example.com';
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
     extractBearerTokenMock.mockReturnValue('token-123');
     authorizeRoleRequestMock.mockResolvedValue({
       email: 'admin@hospital.cl',
@@ -63,12 +57,9 @@ describe('admin-ai-provider-test netlify function', () => {
       model: 'deepseek-chat',
       message: 'Provider test succeeded',
     });
-    expect(authorizeRoleRequestMock).toHaveBeenCalledWith(
-      { kind: 'firestore' },
-      'Bearer token-123',
-      new Set(['admin']),
-      { bypassRoleCache: true }
-    );
+    expect(authorizeRoleRequestMock).toHaveBeenCalledWith('Bearer token-123', new Set(['admin']), {
+      bypassRoleCache: true,
+    });
     expect(generateClinicalAITextMock).toHaveBeenCalledWith(
       expect.objectContaining({
         systemPrompt: expect.stringContaining('health check'),

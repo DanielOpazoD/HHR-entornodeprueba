@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { PatientStatus } from '@/types/domain/patientClassification';
 import {
@@ -180,5 +180,30 @@ describe('dailyRecordPendingPatchController', () => {
     releaseConfirmedPendingDailyRecordPatches('2025-01-08', confirmedRecord, previousRecord);
 
     expect(localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY)).toBeNull();
+  });
+
+  it('does not write synchronously to localStorage during steady-state reads', () => {
+    const record = DataFactory.createMockDailyRecord('2025-01-09');
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem');
+
+    try {
+      applyPendingExplicitCensusPatch('2025-01-09', record, record);
+      expect(setItemSpy).not.toHaveBeenCalled();
+      expect(removeItemSpy).not.toHaveBeenCalled();
+
+      registerPendingDailyRecordPatch('2025-01-09', {
+        'beds.R1.status': PatientStatus.GRAVE,
+      });
+      setItemSpy.mockClear();
+      removeItemSpy.mockClear();
+
+      applyPendingExplicitCensusPatch('2025-01-09', record, record);
+      expect(setItemSpy).not.toHaveBeenCalled();
+      expect(removeItemSpy).not.toHaveBeenCalled();
+    } finally {
+      setItemSpy.mockRestore();
+      removeItemSpy.mockRestore();
+    }
   });
 });

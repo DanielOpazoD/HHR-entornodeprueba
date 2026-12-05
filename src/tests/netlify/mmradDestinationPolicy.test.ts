@@ -9,7 +9,6 @@ describe('MMRAD destination policy', () => {
   let stdoutSpy: RestorableSpy;
   let requestId = 0;
   const handler = createMMRADSearchHandler({
-    getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
     authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
     extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
   });

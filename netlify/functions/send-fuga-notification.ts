@@ -2,7 +2,6 @@ import { readAuthorizationHeader } from './lib/authorization-header';
 import { safeErrorMessage } from './lib/safe-error-message';
 import * as z from 'zod';
 import { sendCensusEmail } from './lib/gmailClient';
-import { getFirebaseServer } from './lib/firebase-server';
 import {
   buildCorsPreflightResponse,
   buildJsonResponse,
@@ -72,7 +71,6 @@ export const handler = async (event: NetlifyEventLike) => {
   }
 
   try {
-    const { db } = getFirebaseServer();
     const authorizationHeader = readAuthorizationHeader(event);
 
     try {
@@ -85,7 +83,7 @@ export const handler = async (event: NetlifyEventLike) => {
 
     let authContext: Awaited<ReturnType<typeof authorizeRoleRequest>>;
     try {
-      authContext = await authorizeRoleRequest(db, authorizationHeader, ALLOWED_ROLES, {
+      authContext = await authorizeRoleRequest(authorizationHeader, ALLOWED_ROLES, {
         bypassRoleCache: true,
       });
     } catch (error) {

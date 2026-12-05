@@ -9,9 +9,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNod
 import { StaffContext, useStaffContext, type StaffContextType } from './StaffContext';
 import type { EloisaStaffIdentity } from '@/services/staff/eloisaStaffIdentity';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
-import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import {
+  useDeferredProviderBridge,
+  type DeferredProviderComponent,
+} from './useDeferredProviderBridge';
 
-export type StaffProviderComponent = React.ComponentType<{ children: ReactNode }>;
+export type StaffProviderComponent = DeferredProviderComponent;
 
 const STAFF_PROVIDER_IDLE_TIMEOUT_MS = 400;
 const EMPTY_NAMES: string[] = [];
@@ -22,18 +25,6 @@ const noop = () => undefined;
 export const loadStaffProvider = async (): Promise<StaffProviderComponent> => {
   const module = await import('@/context/StaffProvider');
   return module.StaffProvider;
-};
-
-// Publish the deferred runtime through a sibling bridge so the outer provider stays
-// mounted from render 0 and never remounts the census tree when the chunk resolves.
-const StaffValueBridge: React.FC<{ onChange: (value: StaffContextType) => void }> = ({
-  onChange,
-}) => {
-  const value = useStaffContext();
-  useEffect(() => {
-    onChange(value);
-  }, [onChange, value]);
-  return null;
 };
 
 interface DeferredStaffProviderProps {
@@ -48,44 +39,18 @@ export const DeferredStaffProvider: React.FC<DeferredStaffProviderProps> = ({
   loader = loadStaffProvider,
   ready = true,
 }) => {
-  const [Provider, setProvider] = useState<StaffProviderComponent | null>(null);
-  const [loadedValue, setLoadedValue] = useState<StaffContextType | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [eagerRequested, setEagerRequested] = useState(false);
+  const { loadedValue, loadFailed, requestEagerLoad, retryLoad, bridgeElement } =
+    useDeferredProviderBridge<StaffContextType>({
+      loader,
+      useValue: useStaffContext,
+      idleTimeoutMs: STAFF_PROVIDER_IDLE_TIMEOUT_MS,
+      ready,
+    });
 
   const [pendingShowNurseManager, setPendingShowNurseManager] = useState(false);
   const [pendingShowTensManager, setPendingShowTensManager] = useState(false);
   const pendingNurseManagerRef = useRef<boolean | null>(null);
   const pendingTensManagerRef = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    if (Provider || (!ready && !eagerRequested)) return undefined;
-    let active = true;
-    const startLoad = () => {
-      void loader()
-        .then(component => {
-          if (!active) return;
-          setLoadFailed(false);
-          setProvider(() => component);
-        })
-        .catch(() => {
-          // SAVE-01: never present a failed staff runtime load as an empty loaded catalog.
-          if (active) setLoadFailed(true);
-        });
-    };
-    if (eagerRequested || loadAttempt > 0) {
-      startLoad();
-      return () => {
-        active = false;
-      };
-    }
-    const cancelIdle = scheduleWhenIdle(startLoad, STAFF_PROVIDER_IDLE_TIMEOUT_MS);
-    return () => {
-      active = false;
-      cancelIdle();
-    };
-  }, [Provider, eagerRequested, loadAttempt, loader, ready]);
 
   useEffect(() => {
     if (!loadedValue) return;
@@ -101,23 +66,23 @@ export const DeferredStaffProvider: React.FC<DeferredStaffProviderProps> = ({
     }
   }, [loadedValue]);
 
-  const setDeferredShowNurseManager = useCallback((show: boolean) => {
-    pendingNurseManagerRef.current = show;
-    setPendingShowNurseManager(show);
-    if (show) setEagerRequested(true);
-  }, []);
+  const setDeferredShowNurseManager = useCallback(
+    (show: boolean) => {
+      pendingNurseManagerRef.current = show;
+      setPendingShowNurseManager(show);
+      if (show) requestEagerLoad();
+    },
+    [requestEagerLoad]
+  );
 
-  const setDeferredShowTensManager = useCallback((show: boolean) => {
-    pendingTensManagerRef.current = show;
-    setPendingShowTensManager(show);
-    if (show) setEagerRequested(true);
-  }, []);
-
-  const retryLoad = useCallback(() => {
-    setLoadFailed(false);
-    setEagerRequested(true);
-    setLoadAttempt(attempt => attempt + 1);
-  }, []);
+  const setDeferredShowTensManager = useCallback(
+    (show: boolean) => {
+      pendingTensManagerRef.current = show;
+      setPendingShowTensManager(show);
+      if (show) requestEagerLoad();
+    },
+    [requestEagerLoad]
+  );
 
   const fallbackValue = useMemo<StaffContextType>(
     () => ({
@@ -150,19 +115,9 @@ export const DeferredStaffProvider: React.FC<DeferredStaffProviderProps> = ({
     ]
   );
 
-  const providerBridge = useMemo(
-    () =>
-      Provider ? (
-        <Provider>
-          <StaffValueBridge onChange={setLoadedValue} />
-        </Provider>
-      ) : null,
-    [Provider]
-  );
-
   return (
     <StaffContext.Provider value={loadedValue ?? fallbackValue}>
-      {providerBridge}
+      {bridgeElement}
       {children}
     </StaffContext.Provider>
   );

@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetlifyEventLike } from '../../../netlify/functions/lib/http';
 
-const { authorize, server, fetcher } = vi.hoisted(() => {
+const { authorize, fetcher } = vi.hoisted(() => {
   const fetcher = vi.fn();
   vi.stubGlobal('fetch', fetcher);
-  return { authorize: vi.fn(), server: vi.fn(), fetcher };
+  return { authorize: vi.fn(), fetcher };
 });
-vi.mock('../../../netlify/functions/lib/firebase-server', () => ({ getFirebaseServer: server }));
 vi.mock('../../../netlify/functions/lib/firebase-auth', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../netlify/functions/lib/firebase-auth')>()),
   authorizeRoleRequest: authorize,
@@ -62,7 +61,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('URL', 'https://app.example.com');
   vi.stubEnv('SYSLAB_PROXY_URL', 'https://bridge.example.com');
-  server.mockReturnValue({ db: {} });
   authorize.mockResolvedValue({
     email: 'synthetic@example.test',
     role: 'admin',

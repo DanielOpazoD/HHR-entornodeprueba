@@ -1,6 +1,5 @@
 import { readAuthorizationHeader } from './lib/authorization-header';
 import { safeErrorLog, safeErrorMessage } from './lib/safe-error-message';
-import { getFirebaseServer } from './lib/firebase-server';
 import { authorizeRoleRequest, extractBearerToken } from './lib/firebase-auth';
 import { generateClinicalAIText, resolveClinicalAIProviderConfig } from './lib/ai-provider';
 import { loadClinicalAIRoutingConfigFromFirestore } from './lib/ai-provider-routing';
@@ -78,11 +77,10 @@ const handler = async (event: NetlifyEventLike) => {
   }
 
   try {
-    const { db } = getFirebaseServer();
     const authorizationHeader = readAuthorizationHeader(event);
 
     const bearerToken = extractBearerToken(authorizationHeader);
-    await authorizeRoleRequest(db, authorizationHeader, CIE10_ALLOWED_ROLES);
+    await authorizeRoleRequest(authorizationHeader, CIE10_ALLOWED_ROLES);
     const routingConfig = await loadClinicalAIRoutingConfigFromFirestore({ bearerToken });
     const providerConfig = resolveClinicalAIProviderConfig({
       action: 'cie10_search',

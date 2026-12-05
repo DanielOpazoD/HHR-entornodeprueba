@@ -200,7 +200,6 @@ describe('MMRAD Universitas viewer', () => {
       authorizeRoleRequest: vi
         .fn()
         .mockResolvedValue({ token: { sub: 'synthetic-user' }, role: 'doctor_urgency' }),
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       verifyIdToken: vi.fn().mockResolvedValue({ sub: 'synthetic-user' }),
       loadVendorStudyMetadata: vi.fn(),
       loadUniversitasManifest: vi.fn().mockResolvedValue({ access: ACCESS, manifest: manifest() }),
@@ -238,7 +237,6 @@ describe('MMRAD Universitas viewer', () => {
     const loadVendorStudyMetadata = vi.fn();
     const handler = createMMRADDicomHandler({
       authorizeRoleRequest: authorize,
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       verifyIdToken: vi.fn().mockResolvedValue({ sub: 'synthetic-user' }),
       loadVendorStudyMetadata,
       loadUniversitasManifest,

@@ -3,13 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
 
-const docMock = vi.fn();
-const getDocMock = vi.fn();
-vi.mock('firebase/firestore', () => ({
-  doc: (...args: unknown[]) => docMock(...args),
-  getDoc: (...args: unknown[]) => getDocMock(...args),
-}));
-
 import {
   authorizeRoleRequest,
   DEFAULT_ROLE_CACHE_TTL_MS,
@@ -28,7 +21,7 @@ describe('firebase-auth netlify helper', () => {
     const logs = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       await expect(
-        resolveRoleForEmail({} as never, 'synthetic@example.test', {
+        resolveRoleForEmail('synthetic@example.test', {
           bearerToken: 'synthetic',
           throwOnLookupError: true,
           fetchImpl: vi.fn().mockRejectedValue(createProviderError()),
@@ -36,7 +29,7 @@ describe('firebase-auth netlify helper', () => {
       ).rejects.toThrow('HTTP 503');
       let message = '';
       try {
-        await resolveRoleForEmail({} as never, 'synthetic@example.test', {
+        await resolveRoleForEmail('synthetic@example.test', {
           bearerToken: 'synthetic',
           throwOnLookupError: true,
           fetchImpl: vi.fn().mockRejectedValue(createProviderError()),
@@ -80,14 +73,6 @@ describe('firebase-auth netlify helper', () => {
         'cache-control': 'public, max-age=3600, must-revalidate, no-transform',
       }),
     }) as typeof fetch;
-
-    docMock.mockReturnValue({ id: 'config-roles-ref' });
-    getDocMock.mockResolvedValue({
-      exists: () => true,
-      data: () => ({
-        'doctor@hospital.cl': 'doctor_urgency',
-      }),
-    });
   });
 
   afterEach(() => {
@@ -197,7 +182,6 @@ describe('firebase-auth netlify helper', () => {
     mockCanonicalRoleLookup('doctor_urgency');
 
     const result = await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
       `Bearer ${createToken()}`,
       new Set(['doctor_urgency'])
     );
@@ -238,11 +222,7 @@ describe('firebase-auth netlify helper', () => {
       } as Response);
 
     await expect(
-      authorizeRoleRequest(
-        { kind: 'firestore' } as never,
-        `Bearer ${createToken()}`,
-        new Set(['doctor_urgency'])
-      )
+      authorizeRoleRequest(`Bearer ${createToken()}`, new Set(['doctor_urgency']))
     ).rejects.toThrow('santiago unavailable');
     expect(vi.mocked(global.fetch)).toHaveBeenCalledTimes(2);
     expect(vi.mocked(global.fetch).mock.calls[1]?.[0]).toBe(
@@ -257,7 +237,6 @@ describe('firebase-auth netlify helper', () => {
       headers: new Headers(),
     } as Response);
     const explicitRegionResult = await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
       `Bearer ${createToken({ iat: Math.floor(Date.now() / 1000) - 1 })}`,
       new Set(['admin']),
       { bypassRoleCache: true }
@@ -286,44 +265,26 @@ describe('firebase-auth netlify helper', () => {
         headers: new Headers(),
       }) as unknown as typeof fetch;
 
-    const result = await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${createToken()}`,
-      new Set(['admin']),
-      { fetchImpl: customFetch }
-    );
+    const result = await authorizeRoleRequest(`Bearer ${createToken()}`, new Set(['admin']), {
+      fetchImpl: customFetch,
+    });
 
     expect(result.role).toBe('admin');
     expect(customFetch).toHaveBeenCalledTimes(2);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('resolves canonical viewer role without normalizing retired legacy aliases', async () => {
-    getDocMock.mockResolvedValue({
-      exists: () => true,
-      data: () => ({
-        'viewer@hospital.cl': 'viewer',
-        'legacy@hospital.cl': 'viewer_census',
-      }),
-    });
-
-    await expect(
-      resolveRoleForEmail({ kind: 'firestore' } as never, 'viewer@hospital.cl')
-    ).resolves.toBe('viewer');
-    await expect(
-      resolveRoleForEmail({ kind: 'firestore' } as never, 'legacy@hospital.cl')
-    ).resolves.toBe('viewer_census');
+  it('fails closed as unauthorized when called without a bearer token (no legacy Firestore fallback)', async () => {
+    await expect(resolveRoleForEmail('viewer@hospital.cl')).resolves.toBe('unauthorized');
+    await expect(resolveRoleForEmail('legacy@hospital.cl')).resolves.toBe('unauthorized');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('rejects authenticated users with roles outside the allowed set', async () => {
     mockCanonicalRoleLookup('doctor_urgency');
 
     await expect(
-      authorizeRoleRequest(
-        { kind: 'firestore' } as never,
-        `Bearer ${createToken()}`,
-        new Set(['admin'])
-      )
+      authorizeRoleRequest(`Bearer ${createToken()}`, new Set(['admin']))
     ).rejects.toThrow("Access denied for role 'doctor_urgency'");
   });
 
@@ -332,7 +293,6 @@ describe('firebase-auth netlify helper', () => {
 
     await expect(
       authorizeRoleRequest(
-        { kind: 'firestore' } as never,
         `Bearer ${createToken({ email: 'daniel.opazo@hospitalhangaroa.cl' })}`,
         new Set(['admin', 'viewer'])
       )
@@ -368,11 +328,7 @@ describe('firebase-auth netlify helper', () => {
 
     try {
       await expect(
-        authorizeRoleRequest(
-          { kind: 'firestore' } as never,
-          `Bearer ${createToken()}`,
-          new Set(['doctor_urgency'])
-        )
+        authorizeRoleRequest(`Bearer ${createToken()}`, new Set(['doctor_urgency']))
       ).rejects.toThrow('canonical backend down');
     } finally {
       restoreConsole(consoleSpies);
@@ -396,16 +352,8 @@ describe('firebase-auth netlify helper', () => {
       .mockReturnValueOnce(pendingRoleResponse);
 
     const token = createToken();
-    const first = authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${token}`,
-      new Set(['doctor_urgency'])
-    );
-    const second = authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${token}`,
-      new Set(['doctor_urgency'])
-    );
+    const first = authorizeRoleRequest(`Bearer ${token}`, new Set(['doctor_urgency']));
+    const second = authorizeRoleRequest(`Bearer ${token}`, new Set(['doctor_urgency']));
 
     resolveLookup({
       ok: true,
@@ -461,48 +409,32 @@ describe('firebase-auth netlify helper', () => {
       } as Response);
 
     // 1st call populates cache
-    await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${baseToken}`,
-      new Set(['doctor_urgency']),
-      { nowMs }
-    );
+    await authorizeRoleRequest(`Bearer ${baseToken}`, new Set(['doctor_urgency']), { nowMs });
     expect(global.fetch).toHaveBeenCalledTimes(2);
 
     // 2nd call within TTL hits cache (no extra fetch)
-    await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${baseToken}`,
-      new Set(['doctor_urgency']),
-      { nowMs: nowMs + DEFAULT_ROLE_CACHE_TTL_MS - 1_000 }
-    );
+    await authorizeRoleRequest(`Bearer ${baseToken}`, new Set(['doctor_urgency']), {
+      nowMs: nowMs + DEFAULT_ROLE_CACHE_TTL_MS - 1_000,
+    });
     expect(global.fetch).toHaveBeenCalledTimes(2);
 
     // bypassRoleCache forces fresh lookup even within TTL
-    await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${baseToken}`,
-      new Set(['doctor_urgency']),
-      { nowMs: nowMs + 1_000, bypassRoleCache: true }
-    );
+    await authorizeRoleRequest(`Bearer ${baseToken}`, new Set(['doctor_urgency']), {
+      nowMs: nowMs + 1_000,
+      bypassRoleCache: true,
+    });
     expect(global.fetch).toHaveBeenCalledTimes(3);
 
     // Rotated token (new iat / signature) must miss cache immediately
-    await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${rotatedToken}`,
-      new Set(['doctor_urgency']),
-      { nowMs: nowMs + 1_000 }
-    );
+    await authorizeRoleRequest(`Bearer ${rotatedToken}`, new Set(['doctor_urgency']), {
+      nowMs: nowMs + 1_000,
+    });
     expect(global.fetch).toHaveBeenCalledTimes(4);
 
     // After TTL expires, baseToken misses cache
-    await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
-      `Bearer ${baseToken}`,
-      new Set(['doctor_urgency']),
-      { nowMs: nowMs + DEFAULT_ROLE_CACHE_TTL_MS + 1_000 }
-    );
+    await authorizeRoleRequest(`Bearer ${baseToken}`, new Set(['doctor_urgency']), {
+      nowMs: nowMs + DEFAULT_ROLE_CACHE_TTL_MS + 1_000,
+    });
     expect(global.fetch).toHaveBeenCalledTimes(5);
   });
 
@@ -552,17 +484,11 @@ describe('firebase-auth netlify helper', () => {
 
     // Unauthorized is rejected and NOT cached
     await expect(
-      authorizeRoleRequest(
-        { kind: 'firestore' } as never,
-        `Bearer ${unauthorizedToken}`,
-        new Set(['doctor_urgency']),
-        { nowMs }
-      )
+      authorizeRoleRequest(`Bearer ${unauthorizedToken}`, new Set(['doctor_urgency']), { nowMs })
     ).rejects.toThrow("Access denied for role 'unauthorized'");
 
     // Newly granted role succeeds immediately without waiting for TTL
     const granted = await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
       `Bearer ${unauthorizedToken}`,
       new Set(['doctor_urgency']),
       { nowMs: nowMs + 500 }
@@ -571,7 +497,6 @@ describe('firebase-auth netlify helper', () => {
 
     // Password account with 5s left in 12h window is clamped to 5s (not 20s)
     const activeNurse = await authorizeRoleRequest(
-      { kind: 'firestore' } as never,
       `Bearer ${expiringPasswordToken}`,
       new Set(['nurse_hospital']),
       { nowMs }
@@ -579,12 +504,9 @@ describe('firebase-auth netlify helper', () => {
     expect(activeNurse.role).toBe('nurse_hospital');
 
     await expect(
-      authorizeRoleRequest(
-        { kind: 'firestore' } as never,
-        `Bearer ${expiringPasswordToken}`,
-        new Set(['nurse_hospital']),
-        { nowMs: nowMs + 6_000 }
-      )
+      authorizeRoleRequest(`Bearer ${expiringPasswordToken}`, new Set(['nurse_hospital']), {
+        nowMs: nowMs + 6_000,
+      })
     ).rejects.toThrow("Access denied for role 'unauthorized'");
 
     resetRoleResolutionCacheForTests();

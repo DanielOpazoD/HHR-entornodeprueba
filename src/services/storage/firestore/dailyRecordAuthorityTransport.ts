@@ -1,9 +1,4 @@
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
-import {
-  AUTHORITY_READBACK_TIMEOUT_MS,
-  DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
-  normalizeDailyRecordAuthorityError,
-} from './dailyRecordAuthorityCallableClient';
 import { getDocFromServer } from 'firebase/firestore';
 import { docToRecord, getRecordDocRef } from './firestoreShared';
 import { withClientRuntimeContractVersion } from '@/services/storage/clinicalAuthorityClientVersion';
@@ -12,6 +7,12 @@ import type {
   DailyRecordAuthorityCallableResponse,
   DailyRecordAuthorityPatchCallablePayload,
 } from './dailyRecordAuthorityCallableClient';
+
+export interface AuthorityTransportConfig {
+  timeoutMs: number;
+  readbackTimeoutMs: number;
+  normalizeError: (error: unknown) => unknown;
+}
 
 /**
  * The authority callables store lastUpdated as a Firestore Timestamp (Timestamp.now()); older
@@ -57,7 +58,8 @@ const readConfirmedAuthorityMutation = async (
 
 const recoverLostAuthorityResponse = async (
   error: unknown,
-  payload: DailyRecordAuthorityCallablePayload | DailyRecordAuthorityPatchCallablePayload
+  payload: DailyRecordAuthorityCallablePayload | DailyRecordAuthorityPatchCallablePayload,
+  config: AuthorityTransportConfig
 ): Promise<DailyRecordAuthorityCallableResponse> => {
   if (
     !payload.dryRun &&
@@ -75,7 +77,7 @@ const recoverLostAuthorityResponse = async (
         new Promise<null>(resolve => {
           timer = setTimeout(() => {
             resolve(null);
-          }, AUTHORITY_READBACK_TIMEOUT_MS);
+          }, config.readbackTimeoutMs);
         }),
       ]);
       if (confirmed) return confirmed;
@@ -85,13 +87,18 @@ const recoverLostAuthorityResponse = async (
       if (timer !== undefined) clearTimeout(timer);
     }
   }
-  throw normalizeDailyRecordAuthorityError(error);
+  throw config.normalizeError(error);
 };
 
 export const invokeAuthority = async (
   operation: 'save' | 'patch',
   payload: DailyRecordAuthorityCallablePayload | DailyRecordAuthorityPatchCallablePayload,
-  check: () => void = () => undefined
+  check: () => void = () => undefined,
+  config: AuthorityTransportConfig = {
+    timeoutMs: 45_000,
+    readbackTimeoutMs: 5_000,
+    normalizeError: error => error,
+  }
 ): Promise<DailyRecordAuthorityCallableResponse> => {
   check();
   const baseName = `${operation}DailyRecordWithClinicalAuthority`;
@@ -101,14 +108,14 @@ export const invokeAuthority = async (
       DailyRecordAuthorityCallableResponse
     >(withClientRuntimeContractVersion(payload), {
       name: `${baseName}Santiago`,
-      timeoutMs: DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
+      timeoutMs: config.timeoutMs,
       checkSession: check,
     });
     check();
     return result;
   } catch (error) {
     check();
-    const result = await recoverLostAuthorityResponse(error, payload);
+    const result = await recoverLostAuthorityResponse(error, payload, config);
     check();
     return result;
   }

@@ -35,6 +35,26 @@ describe('Netlify sensitive function auth governance', () => {
     expect(violations).toEqual([]);
   });
 
+  it('keeps the Firebase Web SDK (firebase/app, firebase/firestore) out of Netlify functions', () => {
+    const filesToCheck = [
+      ...SENSITIVE_NETLIFY_FUNCTIONS,
+      'netlify/functions/clinical-document-ai-import.ts',
+      'netlify/functions/exalab-proxy.ts',
+      'netlify/functions/mmrad-dicom.ts',
+      'netlify/functions/lib/admin-ai-auth.ts',
+      'netlify/functions/lib/firebase-auth.ts',
+    ];
+    const violations = filesToCheck.filter(file => {
+      const contents = readFileSync(path.join(ROOT, file), 'utf8');
+      return (
+        contents.includes('firebase/firestore') ||
+        contents.includes('firebase/app') ||
+        contents.includes('firebase-server')
+      );
+    });
+    expect(violations).toEqual([]);
+  });
+
   it('keeps the beacon telemetry receiver unauthenticated only with its compensating controls', () => {
     // `navigator.sendBeacon` cannot send Authorization, so this endpoint accepts anonymous POSTs.
     // It must therefore keep origin allowlisting, per-IP rate limiting, a body size cap and the

@@ -123,19 +123,28 @@ const readPersistedStore = (): PendingPatchStore => {
     }
 
     const now = getNow();
+    let mutated = false;
     const store = Object.entries(parsed).reduce<PendingPatchStore>((acc, [date, entries]) => {
       if (!Array.isArray(entries)) {
+        mutated = true;
         return acc;
       }
       const normalizedEntries = entries
         .map(entry => normalizePersistedEntry(entry, now))
         .filter((entry): entry is PendingPatchEntry => Boolean(entry));
+      if (normalizedEntries.length !== entries.length) {
+        mutated = true;
+      }
       if (normalizedEntries.length > 0) {
         acc[date] = normalizedEntries;
+      } else if (entries.length === 0) {
+        mutated = true;
       }
       return acc;
     }, {});
-    writePersistedStore(store);
+    if (mutated) {
+      writePersistedStore(store);
+    }
     return store;
   } catch {
     try {
@@ -182,7 +191,12 @@ const getPendingEntriesForDate = (date: string): PendingPatchEntry[] => {
 
   const entries = Array.from(entriesById.values());
   writeMemoryEntriesForDate(date, entries);
-  writePersistedEntriesForDate(date, entries);
+  const persistedChanged =
+    entries.length !== persistedEntries.length ||
+    entries.some((entry, index) => persistedEntries[index]?.id !== entry.id);
+  if (persistedChanged) {
+    writePersistedEntriesForDate(date, entries);
+  }
   return entries;
 };
 

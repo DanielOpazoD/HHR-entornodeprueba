@@ -9,7 +9,6 @@ const validateExcelBufferMock = vi.fn();
 const validateExcelFilenameMock = vi.fn();
 const authorizeRoleRequestMock = vi.fn();
 const extractBearerTokenMock = vi.fn();
-const getFirebaseServerMock = vi.fn();
 
 vi.mock('@/utils/passwordGenerator', () => ({
   generateCensusPassword: vi.fn(() => 'PIN-123'),
@@ -39,10 +38,6 @@ vi.mock('xlsx-populate', () => ({
 vi.mock('../../../netlify/functions/lib/firebase-auth', () => ({
   authorizeRoleRequest: (...args: unknown[]) => authorizeRoleRequestMock(...args),
   extractBearerToken: (...args: unknown[]) => extractBearerTokenMock(...args),
-}));
-
-vi.mock('../../../netlify/functions/lib/firebase-server', () => ({
-  getFirebaseServer: () => getFirebaseServerMock(),
 }));
 
 import { handler } from '../../../netlify/functions/send-census-email';
@@ -98,7 +93,6 @@ describe('send-census-email netlify function', () => {
       role: 'admin',
       token: { sub: 'uid-1' },
     });
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
   });
 
   it('answers trusted preflight requests with scoped CORS headers', async () => {
