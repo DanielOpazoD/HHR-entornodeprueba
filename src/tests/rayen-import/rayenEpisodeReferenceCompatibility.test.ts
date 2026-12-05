@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';

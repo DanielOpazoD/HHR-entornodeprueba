@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * «Paciente no válido» against main (W21-ID2): the legacy cases name what main did; every other
  * case is what main measured, unchanged. Each case runs the real decision, the real mark

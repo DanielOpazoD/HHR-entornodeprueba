@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Tests for the IEEH controller (draft factory and validation).
  */

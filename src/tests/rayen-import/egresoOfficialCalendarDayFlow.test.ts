@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Review probes of W20-EGR1 (PR #1819): official egreso calendar day from the report row through
 // review, the movement, the IndexedDB save and the migrated read. Synthetic data only.
 import 'fake-indexeddb/auto';

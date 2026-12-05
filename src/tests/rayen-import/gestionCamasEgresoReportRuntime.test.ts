@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/gestion-camas-egreso-report-runtime.js';

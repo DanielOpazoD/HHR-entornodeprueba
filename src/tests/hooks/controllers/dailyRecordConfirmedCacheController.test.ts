@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createServerDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 import { createUnconfirmedDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';

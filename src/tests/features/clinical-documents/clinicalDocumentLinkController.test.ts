@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Tests for the clinical document link controller.
  */

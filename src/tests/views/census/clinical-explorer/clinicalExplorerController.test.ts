@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { buildTestCensusRows } from '../censusBedRows.testSupport';
 import { describe, expect, it } from 'vitest';
 import {

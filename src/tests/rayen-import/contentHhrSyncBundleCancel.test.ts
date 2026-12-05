@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';

@@ -5,15 +5,15 @@ import { FugaNotificationModal } from '@/features/census/components/FugaNotifica
 import type { DischargeData } from '@/types/domain/movements';
 
 const sendFugaNotificationMock = vi.fn();
-const useAuthStateMock = vi.fn();
+const useAuthMock = vi.fn();
 const confirmMock = vi.fn();
 
 vi.mock('@/features/census/services/fugaNotificationService', () => ({
   sendFugaNotification: (...args: unknown[]) => sendFugaNotificationMock(...args),
 }));
 
-vi.mock('@/hooks/useAuthState', () => ({
-  useAuthState: () => useAuthStateMock(),
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => useAuthMock(),
 }));
 
 vi.mock('@/context/UIContext', () => ({
@@ -46,7 +46,7 @@ describe('FugaNotificationModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    useAuthStateMock.mockReturnValue({ role: 'nurse_hospital' });
+    useAuthMock.mockReturnValue({ role: 'nurse_hospital' });
     sendFugaNotificationMock.mockResolvedValue({ success: true, message: 'ok', gmailId: '1' });
     confirmMock.mockResolvedValue(true);
   });
@@ -64,6 +64,7 @@ describe('FugaNotificationModal', () => {
     const automaticMessageField = screen.getByRole('textbox', {
       name: /mensaje automático \(editable\)/i,
     }) as HTMLTextAreaElement;
+    expect(screen.queryByLabelText(/modo prueba \(admin\)/i)).not.toBeInTheDocument();
     expect(automaticMessageField.value).toContain('(RUT: 11.111.111-1)');
     expect(automaticMessageField.value).toContain('Fecha de egreso: 31-03-2026');
 
@@ -141,7 +142,7 @@ describe('FugaNotificationModal', () => {
   });
 
   it('admin en modo prueba exige correo válido y envía solo al testRecipient', async () => {
-    useAuthStateMock.mockReturnValue({ role: 'admin' });
+    useAuthMock.mockReturnValue({ role: 'admin' });
 
     render(
       <FugaNotificationModal

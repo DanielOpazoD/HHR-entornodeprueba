@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Recheck probes of W20-EGR1 (PR #1819): rows of one episode are ordered by their Rapa Nui instant,
 // and a malformed legacy row reaches review without stopping the reconstruction. Synthetic data only.
 import 'fake-indexeddb/auto';

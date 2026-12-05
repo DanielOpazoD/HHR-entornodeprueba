@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { normalizeAuditTrailEvents } from '@/features/admin/services/auditTrail/auditTrailNormalize';
 import {

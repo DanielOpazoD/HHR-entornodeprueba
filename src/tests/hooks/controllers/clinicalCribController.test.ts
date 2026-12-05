@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import type { PatientData } from '@/types/domain/patient';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { getCurrentShift } from '@/utils/clinicalDayUtils';
 import { INSTITUTIONAL_ACCOUNTS } from '@/constants/identities';

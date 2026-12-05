@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createRequire } from 'node:module';
 import { describe, it, expect, vi } from 'vitest';
 import { accountFixture } from './nursingAccounts.test-support';

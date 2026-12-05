@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { resolveDeviceMenuPosition } from '@/features/census/components/device-selector/deviceMenuPositionController';
 

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { safeErrorLog, safeErrorMessage } from '../../../netlify/functions/lib/safe-error-message';
 

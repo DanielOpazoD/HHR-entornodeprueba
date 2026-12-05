@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { BEDS } from '@/constants/beds';
 import { resolveBlockedBedsGridItems } from '@/features/census/controllers/bedManagerGridItemsController';

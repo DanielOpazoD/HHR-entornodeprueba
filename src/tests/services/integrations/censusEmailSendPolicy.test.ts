@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { assertCensusEmailSendingAllowed } from '@/services/integrations/censusEmailSendPolicy';

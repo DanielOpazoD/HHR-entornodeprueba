@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_CENSUS_EMAIL_ENDPOINT,

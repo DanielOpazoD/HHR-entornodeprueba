@@ -1,5 +1,7 @@
-// @vitest-environment node
-import { ONLINE_ONLY_ASSET_GLOBS, ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
+import {
+  ONLINE_ONLY_ASSET_GLOBS,
+  ONLINE_ONLY_PRECACHE_PATTERNS,
+} from '../../../scripts/config/onlineOnlyAssets.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'vite';
@@ -10,7 +12,9 @@ it('generates the same precache membership that the budget accounts for', async 
   // vite.config.ts spreads this same list into Workbox's globIgnores.
   const globIgnores = [...ONLINE_ONLY_ASSET_GLOBS];
   expect(globIgnores.length).toBeGreaterThan(0);
-  expect(fs.readFileSync('vite.config.ts', 'utf8')).toContain('globIgnores: [...ONLINE_ONLY_ASSET_GLOBS]');
+  expect(fs.readFileSync('vite.config.ts', 'utf8')).toContain(
+    'globIgnores: [...ONLINE_ONLY_ASSET_GLOBS]'
+  );
   const patterns = ONLINE_ONLY_PRECACHE_PATTERNS.map(pattern => new RegExp(pattern));
   const assets = Array.from(
     new Set([

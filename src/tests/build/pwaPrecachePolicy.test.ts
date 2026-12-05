@@ -1,4 +1,3 @@
-// @vitest-environment node
 import {
   ONLINE_ONLY_ASSETS,
   ONLINE_ONLY_ASSET_GLOBS,

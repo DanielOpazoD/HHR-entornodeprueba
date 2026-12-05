@@ -1,4 +1,3 @@
-// @vitest-environment node
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';

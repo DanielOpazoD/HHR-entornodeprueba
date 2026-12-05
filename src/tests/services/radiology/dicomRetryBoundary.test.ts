@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { createDicomDownloadQueue } from '@/features/radiology/services/dicomDownloadQueue';
 import { DicomTransferError } from '@/features/radiology/services/dicomLoadState';

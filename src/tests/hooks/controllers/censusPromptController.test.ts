@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { readPreviousCensus } from '@/features/census/hooks/censusPromptController';
 import { DataFactory } from '@/tests/factories/DataFactory';

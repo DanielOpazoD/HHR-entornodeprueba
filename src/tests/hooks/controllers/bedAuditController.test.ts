@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { resolvePatientChangeAudit } from '@/hooks/controllers/bedAuditController';
 import type { PatientData } from '@/types/domain/patient';

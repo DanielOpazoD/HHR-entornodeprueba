@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { runClinicalFill, type ClinicalFillDeps } from './support/batchClinicalFill';
 import type { RayenFluidBalanceResult } from '@/features/rayen-import/contracts/patientClinicalBundle';

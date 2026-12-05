@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseEloisaPatientCode } from '@/features/rayen-manual-import/domain/eloisaPatientCode';

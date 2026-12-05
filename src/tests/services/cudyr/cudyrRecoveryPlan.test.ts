@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { confirmedReportInput } from './reportFixtures';
 import { describe, expect, it } from 'vitest';
 import {

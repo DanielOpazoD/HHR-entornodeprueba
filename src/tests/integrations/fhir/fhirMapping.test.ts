@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { mapPatientToFhir } from '@/services/utils/fhirMappers';
 import type { FhirResource } from '@/types/domain/fhir';

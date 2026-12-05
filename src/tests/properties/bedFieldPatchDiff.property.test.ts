@@ -1,4 +1,3 @@
-// @vitest-environment node
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
@@ -127,20 +126,19 @@ const specialtyFieldsArb: fc.Arbitrary<SpecialtyFields> = fc
         }
         return fc
           .option(fc.constantFrom<DeliveryRoute>('Vaginal', 'Cesárea'), { nil: undefined })
-          .chain(
-            (deliveryRoute): fc.Arbitrary<SpecialtyFields> =>
-              fc.record({
-                specialty: fc.constant(specialty),
-                ginecobstetriciaType: fc.constant(ginecobstetriciaType),
-                deliveryRoute: fc.constant(deliveryRoute),
-                deliveryDate: fc.option(fc.constant('2026-04-19'), { nil: undefined }),
-                deliveryCesareanLabor:
-                  deliveryRoute === 'Cesárea'
-                    ? fc.option(fc.constantFrom<CesareanLabor>('Sin TdP', 'Con TdP'), {
-                        nil: undefined,
-                      })
-                    : fc.constant<CesareanLabor | undefined>(undefined),
-              })
+          .chain((deliveryRoute): fc.Arbitrary<SpecialtyFields> =>
+            fc.record({
+              specialty: fc.constant(specialty),
+              ginecobstetriciaType: fc.constant(ginecobstetriciaType),
+              deliveryRoute: fc.constant(deliveryRoute),
+              deliveryDate: fc.option(fc.constant('2026-04-19'), { nil: undefined }),
+              deliveryCesareanLabor:
+                deliveryRoute === 'Cesárea'
+                  ? fc.option(fc.constantFrom<CesareanLabor>('Sin TdP', 'Con TdP'), {
+                      nil: undefined,
+                    })
+                  : fc.constant<CesareanLabor | undefined>(undefined),
+            })
           );
       });
   });
@@ -153,19 +151,18 @@ const upcFieldsArb = (bedId: string): fc.Arbitrary<UpcFields> => {
   const classificationArb = isUciEligibleBedId(bedId)
     ? fc.constantFrom<'UPC_UCI' | 'UPC_UTI'>('UPC_UCI', 'UPC_UTI')
     : fc.constant<'UPC_UTI'>('UPC_UTI');
-  return fc.option(classificationArb, { nil: undefined }).map(
-    (classification): UpcFields =>
-      classification
-        ? {
-            isUPC: true,
-            upcChecklist: {
-              uciCriteria: [],
-              utiCriteria: [],
-              classification,
-              evaluatedAt: '2026-04-19T12:00:00.000Z',
-            },
-          }
-        : { isUPC: false, upcChecklist: undefined }
+  return fc.option(classificationArb, { nil: undefined }).map((classification): UpcFields =>
+    classification
+      ? {
+          isUPC: true,
+          upcChecklist: {
+            uciCriteria: [],
+            utiCriteria: [],
+            classification,
+            evaluatedAt: '2026-04-19T12:00:00.000Z',
+          },
+        }
+      : { isUPC: false, upcChecklist: undefined }
   );
 };
 

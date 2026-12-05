@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Tests for image editor controller (pure logic).
  *

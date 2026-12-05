@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { strFromU8 } from 'fflate';
 import * as PDFLib from 'pdf-lib';

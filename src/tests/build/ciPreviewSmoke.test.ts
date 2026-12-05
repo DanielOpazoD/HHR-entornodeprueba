@@ -1,4 +1,3 @@
-// @vitest-environment node
 import fs from 'node:fs';
 import { expect, it } from 'vitest';
 import { collectE2eOwnershipIssues } from '../../../scripts/testExecutionManifestSupport.mjs';

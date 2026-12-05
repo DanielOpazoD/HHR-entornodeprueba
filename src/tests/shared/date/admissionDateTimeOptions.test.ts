@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { resolveAdmissionDateAudit } from '@/domain/clinical-episode/admissionDatePolicy';
 import { resolveAdmissionDateOptions } from '@/features/census/domain/admissionDateOptions';

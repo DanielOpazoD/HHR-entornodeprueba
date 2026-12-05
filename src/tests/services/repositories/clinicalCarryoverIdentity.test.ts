@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { canCarryClinicalEvidence } from '@/services/repositories/clinicalCarryoverIdentity';

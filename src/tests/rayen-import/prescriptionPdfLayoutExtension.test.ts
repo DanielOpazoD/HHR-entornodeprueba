@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { prescriptionPdf } from './prescriptionPdfTestHarness';
@@ -30,14 +29,30 @@ class LayoutRecorder {
     return this;
   }
 
-  setTextColor(...args: unknown[]) { return this.record('setTextColor', args); }
-  setFont(...args: unknown[]) { return this.record('setFont', args); }
-  setFontSize(...args: unknown[]) { return this.record('setFontSize', args); }
-  text(...args: unknown[]) { return this.record('text', args); }
-  setFillColor(...args: unknown[]) { return this.record('setFillColor', args); }
-  setDrawColor(...args: unknown[]) { return this.record('setDrawColor', args); }
-  rect(...args: unknown[]) { return this.record('rect', args); }
-  line(...args: unknown[]) { return this.record('line', args); }
+  setTextColor(...args: unknown[]) {
+    return this.record('setTextColor', args);
+  }
+  setFont(...args: unknown[]) {
+    return this.record('setFont', args);
+  }
+  setFontSize(...args: unknown[]) {
+    return this.record('setFontSize', args);
+  }
+  text(...args: unknown[]) {
+    return this.record('text', args);
+  }
+  setFillColor(...args: unknown[]) {
+    return this.record('setFillColor', args);
+  }
+  setDrawColor(...args: unknown[]) {
+    return this.record('setDrawColor', args);
+  }
+  rect(...args: unknown[]) {
+    return this.record('rect', args);
+  }
+  line(...args: unknown[]) {
+    return this.record('line', args);
+  }
 
   splitTextToSize(value: unknown, width: number) {
     this.record('splitTextToSize', [value, width]);
@@ -108,7 +123,9 @@ describe('professional prescription PDF layout contract', () => {
       format: 'letter',
       compress: true,
     });
-    expect(recorder.operations.filter(({ name }) => name === 'rect').map(({ args }) => args)).toEqual([
+    expect(
+      recorder.operations.filter(({ name }) => name === 'rect').map(({ args }) => args)
+    ).toEqual([
       [36, 171, 540, 24, 'FD'],
       [36, 195, 540, 38],
     ]);

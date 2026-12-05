@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { randomUUID, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { deleteApp, initializeApp } from 'firebase-admin/app';

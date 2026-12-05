@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { calculateStats } from '@/services/calculations/statsCalculator';
 import type { PatientData } from '@/types/domain/patient';

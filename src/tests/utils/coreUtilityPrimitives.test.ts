@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';

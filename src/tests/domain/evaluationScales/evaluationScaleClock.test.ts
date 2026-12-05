@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { evaluationScaleStampInRapaNui } from '@/features/census/domain/evaluationScaleClock';

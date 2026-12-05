@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { calculateMinsalStats } from '@/features/analytics/services/minsalStatsCalculator';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
