@@ -1,4 +1,4 @@
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { DailyRecordStaffingState } from '@/types/domain/dailyRecordSlices';
 import { resolveHandoffShiftStaff } from '@/services/staff/dailyRecordStaffing';
 

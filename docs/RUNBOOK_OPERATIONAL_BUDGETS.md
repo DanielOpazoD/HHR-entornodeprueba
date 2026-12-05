@@ -135,7 +135,7 @@ Snapshot operativo canónico:
 
 ## Taxonomía Operativa Unificada
 
-El contrato canónico vive en `src/services/observability/operationalRuntimeState.ts`.
+El contrato canónico vive en `src/shared/observability/operationalRuntimeState.ts`.
 
 Estados obligatorios para incidentes operativos:
 

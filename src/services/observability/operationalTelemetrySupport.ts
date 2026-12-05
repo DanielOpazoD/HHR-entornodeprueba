@@ -2,8 +2,8 @@ import type {
   OperationalTelemetryCategory,
   OperationalTelemetryEvent,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
-import { isOperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+} from '@/shared/observability/operationalTelemetryTypes';
+import { isOperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 
 export const OPERATIONAL_TELEMETRY_STORAGE_KEY = 'operationalTelemetryEvents';
 export const OPERATIONAL_TELEMETRY_MAX_EVENTS = 200;

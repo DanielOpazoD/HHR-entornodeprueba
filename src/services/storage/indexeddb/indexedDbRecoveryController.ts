@@ -1,6 +1,6 @@
 import type { OperationalTelemetryOperation } from '@/shared/observability/operationalTelemetryOperations';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 
 export const recordIndexedDbRecoveryFailure = (
   error: unknown,

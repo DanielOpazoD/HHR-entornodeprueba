@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
-import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
+import type { CensusWorkbookSheetDescriptor } from '@/shared/contracts/censusWorkbookContracts';
 
 export const ServerlessErrorResponseSchema = z.object({
   error: z.string(),

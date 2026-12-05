@@ -5,7 +5,7 @@ import { AlertTriangle, Folder, RefreshCw } from 'lucide-react';
 import { FolderCard } from './BackupDriveItems';
 import { HandoffCalendarView } from './HandoffCalendarView';
 import { DailyBackupCalendarView } from './DailyBackupCalendarView';
-import type { BackupFolder, BackupItem, BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupFolder, BackupItem, BackupType } from '@/shared/contracts/backupFileBrowser';
 import { formatFileSize, type BaseStoredFile, type StoredPdfFile } from '@/types/backupArtifacts';
 
 interface BackupFilesContentProps {

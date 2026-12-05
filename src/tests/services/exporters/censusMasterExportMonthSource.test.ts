@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { CensusMonthUnavailableError } from '@/services/storage/firestore/firestoreRecordQueries';
 
 const mocks = vi.hoisted(() => ({

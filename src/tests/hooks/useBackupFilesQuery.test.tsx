@@ -5,7 +5,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { queryClient as appQueryClient } from '@/config/queryClient';
 import { useBackupFilesQuery } from '@/features/backup/hooks/useBackupFilesQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
-import type { BackupFolder } from '@/hooks/backupFileBrowserContracts';
+import type { BackupFolder } from '@/shared/contracts/backupFileBrowser';
 import * as backupExportStorageUseCases from '@/application/backup-export/backupExportStorageUseCases';
 
 vi.mock('@/application/backup-export/backupExportStorageUseCases', async () => {

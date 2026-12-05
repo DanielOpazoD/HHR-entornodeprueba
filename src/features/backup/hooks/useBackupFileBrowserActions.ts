@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { findMonthIndexByName } from '@/constants/export';
 import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
-import type { BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupType } from '@/shared/contracts/backupFileBrowser';
 import { resolveBackupModuleLabel } from '@/features/backup/hooks/backupFileBrowserController';
 import type { ConfirmOptions } from '@/context/uiContracts';
 import { executeDeleteBackupFile } from '@/application/backup-export/backupExportStorageUseCases';

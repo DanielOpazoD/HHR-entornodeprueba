@@ -8,7 +8,7 @@ import * as indexedDbRecoveryBudgets from '@/services/storage/indexeddb/indexedD
 import * as syncQueueBudgets from '@/services/storage/sync/syncQueueOperationalBudgets';
 import * as versionConstants from '@/constants/version';
 import { CONFLICT_CONTEXT_RUNBOOK_ACTIONS } from '@/services/repositories/conflictResolutionDomainPolicy';
-import { OPERATIONAL_RUNTIME_STATES } from '@/services/observability/operationalRuntimeState';
+import { OPERATIONAL_RUNTIME_STATES } from '@/shared/observability/operationalRuntimeState';
 import { resolveSyncDomainRetryProfile } from '@/services/storage/sync/syncDomainPolicy';
 
 // The operational-health report is what a maintainer reads to understand a delay; its runtime
@@ -138,7 +138,7 @@ describe('operational health report runtime budgets', () => {
     ]);
     expect(report.conflictContexts).toEqual(CONFLICT_CONTEXT_RUNBOOK_ACTIONS);
     expect(report.operationalRuntimeStates).toEqual({
-      contract: 'src/services/observability/operationalRuntimeState.ts',
+      contract: 'src/shared/observability/operationalRuntimeState.ts',
       states: [...OPERATIONAL_RUNTIME_STATES],
     });
     expect(report.authAccess).toMatchObject({

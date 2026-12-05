@@ -6,7 +6,7 @@ import { getShiftSchedule } from '@/utils/clinicalDayUtils';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
 import { formatBackupShiftLabel } from '@/shared/backup/backupPresentation';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/domain/dailyRecordSlices';
 import type {
   DailyRecordBackfillRef,

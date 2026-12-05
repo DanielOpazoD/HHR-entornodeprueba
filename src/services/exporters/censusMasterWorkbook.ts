@@ -2,14 +2,14 @@
  * Census Master Workbook Exporter - Facade
  */
 
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { Workbook } from 'exceljs';
 import { buildCensusMasterWorkbook as buildWorkbook } from './excel/builder';
 import { serializeProtectedCensusWorkbook } from './excel/censusWorkbookSerializer';
 import type {
   CensusMasterWorkbookOptions,
   CensusWorkbookSheetDescriptor,
-} from './excel/censusWorkbookContracts';
+} from '@/shared/contracts/censusWorkbookContracts';
 
 export type { CensusMasterWorkbookOptions, CensusWorkbookSheetDescriptor };
 

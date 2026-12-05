@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { PdfViewerModal } from '@/features/backup/components/PdfViewerModal';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import type { BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupType } from '@/shared/contracts/backupFileBrowser';
 import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';

@@ -6,8 +6,8 @@ import type {
   UserHealthStatus,
   VersionUpdateReason,
 } from '@/services/admin/healthService.contracts';
-import type { OperationalTelemetryStatus } from '@/services/observability/operationalTelemetryTypes';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalTelemetryStatus } from '@/shared/observability/operationalTelemetryTypes';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 import type { FirestoreSyncReason } from '@/services/repositories/repositoryConfig';
 
 const toNumber = (value: unknown, fallback = 0): number => {

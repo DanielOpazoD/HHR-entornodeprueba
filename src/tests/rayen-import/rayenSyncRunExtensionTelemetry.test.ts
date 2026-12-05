@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**

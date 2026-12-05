@@ -1,5 +1,5 @@
 import type { JsonImportResult } from '@/services/exporters/exportImportJson';
-import type { BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupType } from '@/shared/contracts/backupFileBrowser';
 import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
 import {

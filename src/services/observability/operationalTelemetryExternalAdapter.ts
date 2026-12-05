@@ -1,7 +1,7 @@
 import type {
   OperationalTelemetryEvent,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
+} from '@/shared/observability/operationalTelemetryTypes';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 
 const EXTERNAL_TELEMETRY_FETCH_TIMEOUT_MS = 8_000;

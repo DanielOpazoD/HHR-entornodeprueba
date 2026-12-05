@@ -3,7 +3,7 @@ import type { OperationalOutcomeLike } from '@/services/observability/operationa
 import type {
   OperationalTelemetryCategory,
   OperationalTelemetryEvent,
-} from '@/services/observability/operationalTelemetryTypes';
+} from '@/shared/observability/operationalTelemetryTypes';
 import {
   normalizeOperationalError,
   type OperationalError,
@@ -12,7 +12,7 @@ import {
 import {
   toOperationalTelemetryStatus,
   type OperationalRuntimeState,
-} from '@/services/observability/operationalRuntimeState';
+} from '@/shared/observability/operationalRuntimeState';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 
 interface OperationalTelemetryRecordOptions {

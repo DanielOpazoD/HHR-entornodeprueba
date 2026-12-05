@@ -1,5 +1,5 @@
 import type { ApplicationIssue } from '@/shared/contracts/applicationOutcomeTypes';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/domain/dailyRecordSlices';
 import type { DailyRecordCriticalValidationState } from '@/types/domain/dailyRecordSlices';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';

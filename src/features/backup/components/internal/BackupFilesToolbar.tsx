@@ -14,7 +14,7 @@ import {
 import clsx from 'clsx';
 
 import { Breadcrumbs } from './BackupDriveItems';
-import type { BackupType } from '@/hooks/backupFileBrowserContracts';
+import type { BackupType } from '@/shared/contracts/backupFileBrowser';
 
 const BACKUP_TABS: ReadonlyArray<{ type: BackupType; label: string; icon: LucideIcon }> = [
   { type: 'handoff', label: 'Entregas', icon: MessageSquare },

@@ -1,5 +1,5 @@
 import type { AuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 import type { LocalPersistenceRuntimeSnapshot } from '@/services/storage/indexeddb/indexedDbCore';
 import type { SyncQueueTelemetry } from '@/services/storage/sync';
 

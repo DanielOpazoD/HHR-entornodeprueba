@@ -17,7 +17,7 @@ import { BackupFilesContent } from '@/features/backup/components/internal/Backup
 import { BackupFilesPreview } from '@/features/backup/components/internal/BackupFilesPreview';
 import { FolderCard, Breadcrumbs } from '@/features/backup/components/internal/BackupDriveItems';
 import { formatFileSize, type BaseStoredFile, type StoredPdfFile } from '@/types/backupArtifacts';
-import type { BackupItem } from '@/hooks/backupFileBrowserContracts';
+import type { BackupItem } from '@/shared/contracts/backupFileBrowser';
 import { formatBackupShiftLabel } from '@/shared/backup/backupPresentation';
 import { SHIFT_TYPE_CONFIG } from '@/types/backup';
 import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';

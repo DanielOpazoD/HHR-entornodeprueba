@@ -9,7 +9,7 @@ import type {
   OperationalTelemetryCategory,
   OperationalTelemetryEvent,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
+} from '@/shared/observability/operationalTelemetryTypes';
 import type { OperationalErrorShape } from '@/services/observability/operationalError';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 

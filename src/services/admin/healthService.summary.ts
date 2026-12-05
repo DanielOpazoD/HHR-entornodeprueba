@@ -2,7 +2,7 @@ import type {
   SystemHealthSummary,
   UserHealthStatus,
 } from '@/services/admin/healthService.contracts';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 
 const topCount = <T extends string>(values: T[]): T | undefined => {
   if (values.length === 0) return undefined;

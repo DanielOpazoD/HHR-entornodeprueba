@@ -38,7 +38,7 @@ import {
   buildCensusQuickActionPatientsFromBeds,
 } from '@/components/layout/app-content/appContentChromeController';
 import type { UseUIStateReturn } from '@/hooks/useUIState';
-import type { AppRouterShellState } from '@/app-shell/routing/appRouterController';
+import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';

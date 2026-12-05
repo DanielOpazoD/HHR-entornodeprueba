@@ -8,7 +8,7 @@ import {
   resolveAuthBootstrapBudget,
   type AuthBootstrapBudgetProfile,
 } from '@/services/auth/authBootstrapBudgets';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 import {
   getAuthClaimSyncSnapshot,
   type AuthClaimSyncStatus,

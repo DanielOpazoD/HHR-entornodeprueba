@@ -13,7 +13,7 @@ import type {
   BackupItem,
   BackupItemType,
   BackupType,
-} from '@/hooks/backupFileBrowserContracts';
+} from '@/shared/contracts/backupFileBrowser';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 export type { BackupFolder, BackupItem, BackupItemType };
 

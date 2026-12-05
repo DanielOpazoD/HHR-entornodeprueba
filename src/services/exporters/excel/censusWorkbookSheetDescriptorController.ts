@@ -1,10 +1,10 @@
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 
 import { formatDateDDMMYYYY } from '@/services/exporters/excel/formatters';
 import type {
   CensusMasterWorkbookOptions,
   CensusWorkbookSheetDescriptor,
-} from '@/services/exporters/excel/censusWorkbookContracts';
+} from '@/shared/contracts/censusWorkbookContracts';
 
 export interface CensusWorkbookResolvedSheetDescriptor {
   record: CensusExportRecord;

@@ -4,8 +4,8 @@ import type {
   SyncQueueTelemetryRow,
 } from '@/services/storage/sync/syncQueuePorts';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
-import type { OperationalTelemetryStatus } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
+import type { OperationalTelemetryStatus } from '@/shared/observability/operationalTelemetryTypes';
 import { sanitizeSyncContractForOperationalSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
 import {
   resolveSyncQueueBudgetState,

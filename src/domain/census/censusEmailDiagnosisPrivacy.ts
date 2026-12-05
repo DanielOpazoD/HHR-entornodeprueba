@@ -1,4 +1,4 @@
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { PatientData } from '@/types/domain/patient';
 
 export const RESERVED_DIAGNOSIS = '[Diagnostico reservado]';

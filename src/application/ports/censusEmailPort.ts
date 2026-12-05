@@ -1,5 +1,5 @@
 import { triggerCensusEmail } from '@/services/integrations/censusEmailService';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
 import {
   createApplicationFailed,

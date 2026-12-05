@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 
 const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(async (_event: OperationalTelemetryEvent) => true),

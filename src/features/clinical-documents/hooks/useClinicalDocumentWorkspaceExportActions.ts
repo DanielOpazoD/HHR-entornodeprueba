@@ -8,7 +8,7 @@ import {
 import type { ClinicalDocumentAnnexPrintMode } from '@/features/clinical-documents/services/clinicalDocumentPrintSupport';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { recordCriticalClinicalAction } from '@/services/observability/criticalClinicalActionRecorder';
-import type { OperationalTelemetryStatus } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryStatus } from '@/shared/observability/operationalTelemetryTypes';
 import type { OperationalTelemetryOperation } from '@/shared/observability/operationalTelemetryOperations';
 import { useAuditContext } from '@/context/AuditContext';
 import { resolveClinicalDocumentExceptionMessage } from './clinicalDocumentWorkspaceActionSupport';

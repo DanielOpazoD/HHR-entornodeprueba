@@ -2,7 +2,7 @@ import type { OperationalTelemetrySummary } from '@/services/observability/opera
 import type {
   OperationalTelemetryEvent,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
+} from '@/shared/observability/operationalTelemetryTypes';
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { buildOperationalTelemetrySummary } from '@/services/observability/operationalTelemetrySummary';
 import {

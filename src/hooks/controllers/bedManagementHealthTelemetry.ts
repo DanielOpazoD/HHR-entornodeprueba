@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
-import type { OperationalTelemetryEvent } from '@/services/observability/operationalTelemetryTypes';
+import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
 import { BEDS } from '@/constants/beds';
 
 const PATIENT_FIELD_LABELS: Partial<Record<keyof PatientData, string>> = {

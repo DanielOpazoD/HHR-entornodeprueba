@@ -11,7 +11,7 @@ const resolveModuleTheme = (mod: ModuleType): 'census' | 'nursing-handoff' =>
   mod === 'NURSING_HANDOFF' || mod === 'CUDYR' ? 'nursing-handoff' : 'census';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
-import type { AppRouterShellState } from '@/app-shell/routing/appRouterController';
+import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentOverlayViews } from '@/components/layout/app-content/AppContentOverlays';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {

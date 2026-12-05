@@ -1,5 +1,5 @@
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
-import type { BackupFolder } from '@/hooks/backupFileBrowserContracts';
+import type { BackupFolder } from '@/shared/contracts/backupFileBrowser';
 import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
 import { MONTH_NAMES } from '@/constants/export';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';

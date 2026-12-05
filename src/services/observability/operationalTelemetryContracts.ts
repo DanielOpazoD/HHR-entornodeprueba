@@ -1,8 +1,8 @@
 import type {
   OperationalTelemetryCategory,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+} from '@/shared/observability/operationalTelemetryTypes';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 
 export interface OperationalTelemetrySummary {
   recentEventCount: number;

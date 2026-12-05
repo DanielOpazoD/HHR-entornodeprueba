@@ -22,7 +22,7 @@ import {
   defaultCensusEmailDeliveryPort,
   type CensusEmailDeliveryPort,
 } from '@/application/ports/censusEmailPort';
-import type { CensusExportRecord } from '@/services/contracts/censusExportServiceContracts';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
 interface BaseCensusEmailInput {

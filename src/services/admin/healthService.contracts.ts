@@ -1,21 +1,15 @@
-import type { OperationalRuntimeState } from '@/services/observability/operationalRuntimeState';
+import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 import type {
   OperationalTelemetryCategory,
   OperationalTelemetryStatus,
-} from '@/services/observability/operationalTelemetryTypes';
+} from '@/shared/observability/operationalTelemetryTypes';
 import type { FirestoreSyncReason } from '@/services/repositories/repositoryConfig';
 
 export type VersionUpdateReason =
-  | 'current'
-  | 'new_build_available'
-  | 'runtime_contract_mismatch'
-  | 'schema_ahead_of_client';
+  'current' | 'new_build_available' | 'runtime_contract_mismatch' | 'schema_ahead_of_client';
 
 export type UserHealthEventSource =
-  | 'local_error'
-  | 'operational'
-  | 'sync_conflict'
-  | 'health_snapshot';
+  'local_error' | 'operational' | 'sync_conflict' | 'health_snapshot';
 
 export type UserHealthEventSeverity = 'info' | 'warning' | 'critical';
 
