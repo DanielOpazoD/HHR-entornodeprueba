@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
 import { compressClinicalAttachmentImage } from '@/features/clinical-documents/controllers/clinicalAttachmentImageCompressionController';

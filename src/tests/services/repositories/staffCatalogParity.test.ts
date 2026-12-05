@@ -1,6 +1,6 @@
+// @vitest-environment jsdom
 // The nurse, TENS and professionals catalogs follow one read, save and subscription contract.
 // The same synthetic matrix runs through each catalog so a fix applied to one cannot miss another.
-vi.unmock('@/services/repositories/CatalogRepository');
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';

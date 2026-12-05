@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { useEffect, type MutableRefObject } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, renderHook } from '@testing-library/react';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Backup Components Tests
  *

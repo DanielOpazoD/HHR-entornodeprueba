@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { createBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import {
@@ -21,11 +22,7 @@ describe('browserWindowRuntime', () => {
     expect(confirmSpy).toHaveBeenCalledWith('seguro?');
     expect(confirmed).toBe(true);
     expect(openSpy).toHaveBeenCalledWith('https://example.com', '_blank');
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://example.com/seguro',
-      '_blank',
-      'noopener'
-    );
+    expect(openSpy).toHaveBeenCalledWith('https://example.com/seguro', '_blank', 'noopener');
   });
 
   it('reads location properties and exposes reload operation', () => {

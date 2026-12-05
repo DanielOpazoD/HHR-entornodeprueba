@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildHandoffPdfContent } from '@/services/backup/pdfContentBuilder';
 import { DataFactory } from '@/tests/factories/DataFactory';

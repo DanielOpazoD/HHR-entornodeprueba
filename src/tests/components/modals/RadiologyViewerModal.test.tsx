@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, render, waitFor, screen, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MMRADExam, MMRADSearchResult } from '@/features/radiology/services/mmradService';

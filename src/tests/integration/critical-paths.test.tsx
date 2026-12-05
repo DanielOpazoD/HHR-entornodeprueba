@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Critical Paths Integration Tests
  *

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importRecordsFromBackup } from '@/features/admin/services/dataMaintenanceService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';

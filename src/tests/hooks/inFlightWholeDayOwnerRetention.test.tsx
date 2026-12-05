@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { authoredOptions } from '@/services/session/authoringSession';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';

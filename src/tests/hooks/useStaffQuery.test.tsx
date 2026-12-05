@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { CatalogRemoteSyncError } from '@/services/repositories/contracts/catalogContracts';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 import { describe, it, expect, vi, beforeEach } from 'vitest';

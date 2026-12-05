@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { authoredOptions } from '@/services/session/authoringSession';
 import { applyPatches } from '@/utils/patchUtils';
 import { captureAuthoringSession } from '@/services/session/authoringSession';

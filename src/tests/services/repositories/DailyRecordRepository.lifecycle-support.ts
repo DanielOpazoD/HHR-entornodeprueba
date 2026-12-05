@@ -3,7 +3,6 @@ vi.unmock('@/services/repositories/dailyRecordRepositoryReadService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryInitializationService');
 vi.unmock('@/services/repositories/dailyRecordRepositorySyncService');
-vi.unmock('@/services/repositories/CatalogRepository');
 
 import { vi } from 'vitest';
 import {

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Integration Tests for Census Email Flow
  * Tests useCensusEmail hook and censusEmailService interaction with Netlify Function API.

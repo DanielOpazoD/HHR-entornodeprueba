@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

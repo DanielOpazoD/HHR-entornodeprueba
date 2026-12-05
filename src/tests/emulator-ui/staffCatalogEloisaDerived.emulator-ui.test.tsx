@@ -6,8 +6,6 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbCatalogContracts';
-
-vi.unmock('@/services/repositories/CatalogRepository');
 vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   const db = new Dexie('catalog-eloisa-derived-synthetic');
   db.version(1).stores({ catalogs: 'id' });

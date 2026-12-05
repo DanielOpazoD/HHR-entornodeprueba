@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { mocks, makeReport, expectConnection } from './support/extensionHealthHarness';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

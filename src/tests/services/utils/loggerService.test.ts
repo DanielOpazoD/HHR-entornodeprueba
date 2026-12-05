@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createScopedLogger, createScopedLoggerMap } from '@/services/utils/loggerScope';
 import { logger } from '@/services/utils/loggerService';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCensusPerfModel } from '@/shared/runtime/censusPerfModel';
 import {

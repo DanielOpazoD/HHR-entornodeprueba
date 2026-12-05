@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';

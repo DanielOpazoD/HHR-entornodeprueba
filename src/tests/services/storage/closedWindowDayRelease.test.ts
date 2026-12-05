@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /* Synthetic only: stopped day writes released past the nurse window, against the real local stores. */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

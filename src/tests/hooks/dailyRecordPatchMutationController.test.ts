@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useMutation } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';

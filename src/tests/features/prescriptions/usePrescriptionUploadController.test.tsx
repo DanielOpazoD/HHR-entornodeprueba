@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests for the upload controller hook. Mocks the Cloud Function service
  * + the image compression helper, then drives the form through PIN gate

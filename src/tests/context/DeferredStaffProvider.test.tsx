@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,6 @@ import {
 } from '@/context/DeferredStaffProvider';
 
 vi.unmock('@/context/StaffContext');
-vi.unmock('@/context/DeferredStaffProvider');
 
 const createDeferredLoader = () => {
   let resolveLoader!: (component: StaffProviderComponent) => void;

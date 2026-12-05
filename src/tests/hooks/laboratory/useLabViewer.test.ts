@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * @fileoverview Unit tests for the useLabViewer hook.
  * Tests patient deduplication, search flow, PDF viewer, selection, and analysis.

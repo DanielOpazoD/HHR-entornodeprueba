@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 vi.mock('@/hooks/useStabilityRules', () => ({
   useStabilityRules: () => ({ canPerformActions: true }),
 }));

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { authoredOptions } from '@/services/session/authoringSession';
 import { captureAuthoringSession } from '@/services/session/authoringSession';

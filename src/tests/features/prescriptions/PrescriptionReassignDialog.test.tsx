@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests the reassign dialog's day-resolution fallback: if today's daily
  * record has no eligible beds, the dialog walks back day-by-day up to 7

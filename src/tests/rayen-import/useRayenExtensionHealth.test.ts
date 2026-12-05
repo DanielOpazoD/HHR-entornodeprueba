@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { RayenExtensionHealthReport } from '@/features/rayen-import/bridge/extensionHealthBridge';
 import { mocks, makeReport, expectConnection } from './support/extensionHealthHarness';
 import { act, renderHook } from '@testing-library/react';

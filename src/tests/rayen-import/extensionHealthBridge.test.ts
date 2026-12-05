@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   RAYEN_EXTENSION_HEALTH_PUSH_TYPE,

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextType } from '@/context';
@@ -34,7 +35,6 @@ const {
 });
 
 vi.unmock('@/context/AuthContext');
-vi.unmock('@/context/AuthProvider');
 vi.mock('@/hooks/useAuthClaimRefreshScheduler', () => ({ useAuthClaimRefreshScheduler: vi.fn() }));
 vi.mock('@/hooks/useAuthState', () => ({
   useAuthState: () => {
@@ -77,9 +77,7 @@ import {
 
 const createAuthState = (overrides: Partial<AuthContextType> = {}): AuthContextType => {
   const remoteSyncStatus = (overrides.remoteSyncStatus || 'local_only') as
-    | 'ready'
-    | 'bootstrapping'
-    | 'local_only';
+    'ready' | 'bootstrapping' | 'local_only';
   const remoteSyncState =
     overrides.remoteSyncState ||
     (remoteSyncStatus === 'ready'

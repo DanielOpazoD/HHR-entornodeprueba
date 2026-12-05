@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
@@ -11,10 +12,7 @@ import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-
-vi.unmock('@/services/repositories/CatalogRepository');
 vi.unmock('@/context/StaffContext');
-vi.unmock('@/context/StaffProvider');
 const boundary = vi.hoisted(() => ({ enabled: true, read: vi.fn() }));
 vi.mock('@/services/repositories/repositoryConfig', async original => ({
   ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useClinicalFormDraft } from '@/features/clinical-library/components/tools/forms/useClinicalFormDraft';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Tests for the visor list controller hook. Stubs the repository's
  * `subscribeToList` so we can drive the hook with synthetic snapshots

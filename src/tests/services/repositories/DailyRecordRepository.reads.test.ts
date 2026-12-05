@@ -1,9 +1,9 @@
+// @vitest-environment jsdom
 import type { LocalRecordAdmissionCandidate } from '@/services/storage/indexeddb/indexedDbRecordService';
 vi.unmock('@/services/repositories/dailyRecordRepositoryReadService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryInitializationService');
 vi.unmock('@/services/repositories/dailyRecordRepositorySyncService');
-vi.unmock('@/services/repositories/CatalogRepository');
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';

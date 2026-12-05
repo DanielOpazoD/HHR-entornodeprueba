@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { memo, useLayoutEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,6 @@ import type { EloisaStaffIdentity } from '@/services/staff/eloisaStaffIdentity';
 import type { StaffUsage } from '@/services/staff/staffUsage';
 
 vi.unmock('@/context/StaffContext');
-vi.unmock('@/context/StaffProvider');
 
 const hooks = vi.hoisted(() => ({
   nurses: vi.fn(),

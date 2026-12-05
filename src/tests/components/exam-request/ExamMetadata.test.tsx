@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * ExamMetadata Component Tests
  * Tests for the procedencia and prevision selector component.

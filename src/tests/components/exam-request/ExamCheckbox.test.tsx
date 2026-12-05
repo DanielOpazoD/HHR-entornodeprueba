@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * ExamCheckbox Component Tests
  * Tests for the individual exam checkbox component.

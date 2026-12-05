@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Integration test for the rich-text editor's mandatory list-shape guard.
  *

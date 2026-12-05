@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import '../../../features/laboratory/labAnalyticsController.testSupport';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

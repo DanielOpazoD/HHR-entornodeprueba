@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 const audit = vi.hoisted(() => ({ available: vi.fn(), mark: vi.fn(), flush: vi.fn() }));

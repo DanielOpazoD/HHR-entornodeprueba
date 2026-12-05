@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RayenConnectionMonitor } from '@/features/rayen-import/components/RayenConnectionMonitor';
@@ -30,14 +31,12 @@ const refreshMock = () =>
   );
 
 const adoptReportMock = () =>
-  vi.fn(
-    (report: RayenExtensionHealthReport): RayenExtensionHealthState => ({
-      connection: 'ready',
-      message: 'Extensión Eloísa operativa.',
-      canSync: true,
-      report,
-    })
-  );
+  vi.fn((report: RayenExtensionHealthReport): RayenExtensionHealthState => ({
+    connection: 'ready',
+    message: 'Extensión Eloísa operativa.',
+    canSync: true,
+    report,
+  }));
 
 const baseExtension = (
   overrides: Partial<RayenExtensionHealthState> = {}

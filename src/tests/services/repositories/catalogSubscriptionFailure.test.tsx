@@ -1,10 +1,9 @@
+// @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-
-vi.unmock('@/services/repositories/CatalogRepository');
 vi.mock(
   '@/services/storage/firestore',
   async () => import('@/services/storage/firestore/firestoreCatalogService')

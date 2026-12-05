@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /**
  * End-to-end integration test for the admit-patient command pipeline.

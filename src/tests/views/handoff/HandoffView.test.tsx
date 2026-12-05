@@ -14,7 +14,8 @@ import {
   mockUseAuthState,
 } from '../../integration/setup';
 
-vi.mock('@/context/StaffContext', () => ({
+vi.mock('@/context/StaffContext', async () => ({
+  StaffContext: (await import('react')).createContext(undefined),
   useStaffContext: () => ({
     nursesList: ['Nurse 1', 'Nurse 2', 'Test Nurse'],
     tensList: ['TENS 1', 'TENS 2'],

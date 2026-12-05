@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { executeBedManagementAction } from '@/hooks/controllers/bedManagementDispatchController';
 import { buildUpcCriteriaEvaluation } from '@/features/census/domain/upcCriteriaEvaluation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

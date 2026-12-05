@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /* Synthetic only: a census day whose unsent edit outlives the session that wrote it. */
 import 'fake-indexeddb/auto';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 /**
  * Synthetic-only: a census edit queued offline while another session replaces the bed's patient,

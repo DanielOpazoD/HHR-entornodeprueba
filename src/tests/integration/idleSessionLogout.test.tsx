@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as authSession from '@/services/auth/authSession';
@@ -6,11 +7,8 @@ import type { AuthSessionState } from '@/types/authSessionTypes';
 import type { AuthUser } from '@/types/authRoleTypes';
 
 // The real session state, inactivity monitor and app gate; only Firebase and storage stay mocked.
-vi.unmock('@/hooks/useAuthState');
 vi.unmock('@/context/AuthContext');
 vi.unmock('../../context/AuthContext');
-vi.unmock('@/context/AuthProvider');
-vi.unmock('../../context/AuthProvider');
 
 vi.mock('@/services/session/sessionScopedStorageService', () => ({
   clearSessionScopedClientState: vi.fn(async (_reason: string, close?: () => Promise<void>) => {

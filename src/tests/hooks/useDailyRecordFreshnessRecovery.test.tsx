@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { renderHook } from '@testing-library/react';

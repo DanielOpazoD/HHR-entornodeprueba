@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';

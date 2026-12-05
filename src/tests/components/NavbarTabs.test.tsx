@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * NavbarTabs Component Tests
  * Tests for the extracted navigation tabs component.

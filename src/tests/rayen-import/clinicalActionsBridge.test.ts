@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestClinicalAction } from '@/features/rayen-import/bridge/clinicalActionsBridge';
 describe('clinical action message lifetime', () => {

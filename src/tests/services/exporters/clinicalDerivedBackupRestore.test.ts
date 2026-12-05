@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Restoring a split day from a JSON backup (D10 and D14 of DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md):
  * each episode's vitals history and Rayen checkpoint come back from the backup's `clinicalDerived`

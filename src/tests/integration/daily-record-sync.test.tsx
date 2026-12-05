@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createUnconfirmedDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 /**

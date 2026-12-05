@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useCensusEmailRecipientBootstrapEffect } from '@/features/census/email/hooks/useCensusEmailRecipientBootstrapEffect';
@@ -102,8 +103,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
 
   it('ignores a late bootstrap response after unmount', async () => {
     let resolveLoad:
-      | ((value: { status: string; data: { recipients: string[] } }) => void)
-      | undefined;
+      ((value: { status: string; data: { recipients: string[] } }) => void) | undefined;
 
     vi.mocked(withRecipientListUseCases).mockImplementation(
       () =>

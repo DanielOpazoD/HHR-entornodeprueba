@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from 'firebase/auth';
 import { MANAGED_ROLE_OPTIONS } from '@/shared/access/roleAccessMatrix';

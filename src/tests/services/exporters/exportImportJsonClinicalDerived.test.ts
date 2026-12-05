@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * JSON import on split days (D10 of DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md): an import
  * never replaces a newer (or the same) local split day with a copy that lost or changed its marker,

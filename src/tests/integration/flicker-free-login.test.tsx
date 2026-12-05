@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -14,8 +15,6 @@ vi.mock('@/hooks/useAuthState', () => ({
 // Unmock the global AuthContext mock for this integration test
 vi.unmock('@/context/AuthContext');
 vi.unmock('../../context/AuthContext');
-vi.unmock('@/context/AuthProvider');
-vi.unmock('../../context/AuthProvider');
 
 vi.mock('@/features/auth/components/LoginPage', () => ({
   LoginPage: ({ onLoginSuccess }: { onLoginSuccess: () => void }) => (

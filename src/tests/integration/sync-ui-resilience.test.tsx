@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

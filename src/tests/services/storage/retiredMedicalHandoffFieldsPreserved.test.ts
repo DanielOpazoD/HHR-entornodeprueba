@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Synthetic-only: a day written while the old medical handoff existed keeps its fields after the
  * handoff's queue and save path were retired. Reading it, merging a census edit over another
