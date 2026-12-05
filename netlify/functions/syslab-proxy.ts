@@ -22,7 +22,6 @@ import { safeErrorMessage } from './lib/safe-error-message';
  *   - pdf:     GET  /api/exams/pdf?link=<url>  (returns raw PDF bytes)
  */
 
-import { getFirebaseServer } from './lib/firebase-server';
 import { authorizeRoleRequest, extractBearerToken } from './lib/firebase-auth';
 import { invokeWithTelemetry } from './lib/observability';
 import { SERVERLESS_ALL_LOGIN_ROLES } from '../../src/shared/access/serverlessRoleAccess';
@@ -56,7 +55,6 @@ const TELEMETRY_MAX_ATTEMPTS = 1;
 const SYSLAB_ALLOWED_ROLES = SERVERLESS_ALL_LOGIN_ROLES;
 
 interface SyslabProxyDependencies {
-  getFirebaseServer: typeof getFirebaseServer;
   authorizeRoleRequest: typeof authorizeRoleRequest;
   extractBearerToken: typeof extractBearerToken;
 }
@@ -65,7 +63,6 @@ interface SyslabProxyDependencies {
 
 export const createSyslabProxyHandler = (
   dependencies: SyslabProxyDependencies = {
-    getFirebaseServer,
     authorizeRoleRequest,
     extractBearerToken,
   }
@@ -107,14 +104,9 @@ export const createSyslabProxyHandler = (
       );
     }
 
-    const { db } = dependencies.getFirebaseServer();
     let actor: Awaited<ReturnType<typeof authorizeRoleRequest>>;
     try {
-      actor = await dependencies.authorizeRoleRequest(
-        db,
-        authorizationHeader,
-        SYSLAB_ALLOWED_ROLES
-      );
+      actor = await dependencies.authorizeRoleRequest(authorizationHeader, SYSLAB_ALLOWED_ROLES);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'No autorizado para consultar laboratorio.';

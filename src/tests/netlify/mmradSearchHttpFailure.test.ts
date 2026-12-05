@@ -21,7 +21,6 @@ describe('MMRAD search portal failures versus empty results', () => {
   let client = 0;
 
   const dependencies = {
-    getFirebaseServer: vi.fn(),
     authorizeRoleRequest: vi.fn(),
     extractBearerToken: vi.fn(),
   };
@@ -36,7 +35,6 @@ describe('MMRAD search portal failures versus empty results', () => {
     });
 
   beforeEach(() => {
-    dependencies.getFirebaseServer.mockReturnValue({ db: null });
     dependencies.authorizeRoleRequest.mockResolvedValue({ role: 'viewer' });
     dependencies.extractBearerToken.mockReturnValue('synthetic');
     forgetMMRADSession();

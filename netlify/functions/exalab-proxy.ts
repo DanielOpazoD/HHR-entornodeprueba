@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { readResponseWithinLimit } from './lib/bounded-response';
-import { getFirebaseServer } from './lib/firebase-server';
 import { authorizeRoleRequest } from './lib/firebase-auth';
 import { safeErrorLog } from './lib/safe-error-message';
 import {
@@ -29,11 +28,10 @@ const ACTIONS: Record<string, { method: string; path: string }> = {
   pdf: { method: 'GET', path: '/pdf' },
 };
 interface Dependencies {
-  getFirebaseServer: typeof getFirebaseServer;
   authorizeRoleRequest: typeof authorizeRoleRequest;
 }
 export const createExalabProxyHandler =
-  (dependencies: Dependencies = { getFirebaseServer, authorizeRoleRequest }) =>
+  (dependencies: Dependencies = { authorizeRoleRequest }) =>
   async (event: NetlifyEventLike) => {
     const params = new URLSearchParams(event.rawQuery || '');
     const action = params.get('action') || '';
@@ -83,9 +81,7 @@ export const createExalabProxyHandler =
     let owner: string | undefined;
     if (action !== 'connect') {
       try {
-        const { db } = dependencies.getFirebaseServer();
         const actor = await dependencies.authorizeRoleRequest(
-          db,
           getHeader(event.headers, 'authorization'),
           ROLES
         );

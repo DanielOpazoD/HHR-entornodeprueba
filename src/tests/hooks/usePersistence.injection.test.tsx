@@ -54,7 +54,6 @@ const setup = () =>
   renderHook(() =>
     usePersistence({
       currentDateString: '2026-07-17',
-      markLocalChange: vi.fn(),
       setRecord: vi.fn(),
     })
   );

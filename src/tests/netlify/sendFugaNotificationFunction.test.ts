@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const sendCensusEmailMock = vi.fn();
 const authorizeRoleRequestMock = vi.fn();
 const extractBearerTokenMock = vi.fn();
-const getFirebaseServerMock = vi.fn();
 
 vi.mock('../../../netlify/functions/lib/gmailClient', () => ({
   sendCensusEmail: (...args: unknown[]) => sendCensusEmailMock(...args),
@@ -12,10 +11,6 @@ vi.mock('../../../netlify/functions/lib/gmailClient', () => ({
 vi.mock('../../../netlify/functions/lib/firebase-auth', () => ({
   authorizeRoleRequest: (...args: unknown[]) => authorizeRoleRequestMock(...args),
   extractBearerToken: (...args: unknown[]) => extractBearerTokenMock(...args),
-}));
-
-vi.mock('../../../netlify/functions/lib/firebase-server', () => ({
-  getFirebaseServer: () => getFirebaseServerMock(),
 }));
 
 import { handler } from '../../../netlify/functions/send-fuga-notification';
@@ -47,7 +42,6 @@ describe('send-fuga-notification netlify function', () => {
       role: 'admin',
       token: { sub: 'uid-1' },
     });
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
   });
 
   it('resuelve destinatarios psiquiatría en modo normal', () => {

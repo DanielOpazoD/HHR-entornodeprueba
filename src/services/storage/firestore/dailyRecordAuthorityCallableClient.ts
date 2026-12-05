@@ -120,7 +120,11 @@ const invokeAuthority = async (
   };
   const transport = await import('./dailyRecordAuthorityTransport');
   check();
-  return transport.invokeAuthority(operation, payload, check);
+  return transport.invokeAuthority(operation, payload, check, {
+    timeoutMs: DAILY_RECORD_AUTHORITY_CALLABLE_TIMEOUT_MS,
+    readbackTimeoutMs: AUTHORITY_READBACK_TIMEOUT_MS,
+    normalizeError: normalizeDailyRecordAuthorityError,
+  });
 };
 
 export const saveDailyRecordWithClinicalAuthorityCallable = (

@@ -40,7 +40,6 @@ export const useDailyRecord = (
     lastSyncTime,
     bootstrapPhase,
     saveAndUpdate,
-    markLocalChange,
     refresh,
     patchRecord,
   } = useDailyRecordSyncQuery(currentDateString, remoteSyncStatus);
@@ -50,7 +49,6 @@ export const useDailyRecord = (
   // ========================================================================
   const { createDay, resetDay } = usePersistence({
     currentDateString,
-    markLocalChange,
     setRecord,
   });
 

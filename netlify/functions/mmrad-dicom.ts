@@ -1,4 +1,3 @@
-import { getFirebaseServer } from './lib/firebase-server';
 import {
   authorizeRoleRequest,
   extractBearerToken,
@@ -40,7 +39,6 @@ import { isSameRutWithOtherVerifier, isValidRut } from '../../src/utils/rutUtils
 interface Dependencies {
   authorizeRoleRequest: typeof authorizeRoleRequest;
   verifyIdToken?: (token: string) => Promise<{ sub?: string }>;
-  getFirebaseServer: typeof getFirebaseServer;
   loadVendorStudyMetadata: typeof loadVendorStudyMetadata;
   loadUniversitasManifest?: typeof loadUniversitasManifest;
 }
@@ -55,7 +53,6 @@ export const createMMRADDicomHandler =
   (
     dependencies: Dependencies = {
       authorizeRoleRequest,
-      getFirebaseServer,
       loadVendorStudyMetadata,
       loadUniversitasManifest,
     }
@@ -102,13 +99,7 @@ export const createMMRADDicomHandler =
       const token = extractBearerToken(authorization);
       const sub = sliceRequest
         ? (await (dependencies.verifyIdToken ?? verifyFirebaseIdToken)(token)).sub
-        : (
-            await dependencies.authorizeRoleRequest(
-              dependencies.getFirebaseServer().db,
-              authorization,
-              MMRAD_ALLOWED_ROLES
-            )
-          ).token.sub;
+        : (await dependencies.authorizeRoleRequest(authorization, MMRAD_ALLOWED_ROLES)).token.sub;
       if (!sub) throw new Error('Authentication required');
       subject = sub;
     } catch (error) {

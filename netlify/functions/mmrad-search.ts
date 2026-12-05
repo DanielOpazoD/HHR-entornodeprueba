@@ -15,7 +15,6 @@
 
 import { readAuthorizationHeader } from './lib/authorization-header';
 import { safeErrorMessage } from './lib/safe-error-message';
-import { getFirebaseServer } from './lib/firebase-server';
 import { authorizeRoleRequest, extractBearerToken } from './lib/firebase-auth';
 import { invokeWithTelemetry } from './lib/observability';
 import { searchMistypedCheckDigitExams } from './lib/mmrad-check-digit-search';
@@ -39,14 +38,12 @@ import {
 import { examKey, hydrateStructuredCtReports, searchExamRows } from './lib/mmrad-search-html';
 
 interface MMRADSearchDependencies {
-  getFirebaseServer: typeof getFirebaseServer;
   authorizeRoleRequest: typeof authorizeRoleRequest;
   extractBearerToken: typeof extractBearerToken;
 }
 
 export const createMMRADSearchHandler = (
   dependencies: MMRADSearchDependencies = {
-    getFirebaseServer,
     authorizeRoleRequest,
     extractBearerToken,
   }
@@ -85,9 +82,8 @@ export const createMMRADSearchHandler = (
       );
     }
 
-    const { db } = dependencies.getFirebaseServer();
     try {
-      await dependencies.authorizeRoleRequest(db, authorizationHeader, MMRAD_ALLOWED_ROLES);
+      await dependencies.authorizeRoleRequest(authorizationHeader, MMRAD_ALLOWED_ROLES);
     } catch (error) {
       const rawMessage =
         error instanceof Error ? error.message : 'No autorizado para consultar radiología.';

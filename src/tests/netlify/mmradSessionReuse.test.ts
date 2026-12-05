@@ -83,7 +83,6 @@ describe('reusing the RIS session across MMRAD document proxies', () => {
 
   const createHandler = () =>
     createMMRADSearchHandler({
-      getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
       authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
       extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
     });

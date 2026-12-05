@@ -31,7 +31,6 @@ const handler = () =>
   createMMRADDicomHandler({
     authorizeRoleRequest: authorize,
     verifyIdToken,
-    getFirebaseServer: vi.fn().mockReturnValue({ db: {} }),
     loadVendorStudyMetadata: loadMetadata,
   });
 const event = (body: unknown, overrides = {}) => ({

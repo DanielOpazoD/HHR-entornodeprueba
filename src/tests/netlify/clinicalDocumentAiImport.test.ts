@@ -3,14 +3,12 @@ import { createClinicalDocumentAiImportHandler } from '../../../netlify/function
 
 describe('clinical-document-ai-import netlify function', () => {
   const originalEnv = { ...process.env };
-  const getFirebaseServerMock = vi.fn();
   const authorizeRoleRequestMock = vi.fn();
   const extractBearerTokenMock = vi.fn();
   const resolveClinicalAIProviderConfigMock = vi.fn();
   const generateClinicalAITextMock = vi.fn();
 
   const handler = createClinicalDocumentAiImportHandler({
-    getFirebaseServer: getFirebaseServerMock as typeof getFirebaseServerMock,
     authorizeRoleRequest: authorizeRoleRequestMock as typeof authorizeRoleRequestMock,
     extractBearerToken: extractBearerTokenMock as typeof extractBearerTokenMock,
     resolveClinicalAIProviderConfig:
@@ -24,7 +22,6 @@ describe('clinical-document-ai-import netlify function', () => {
       ...originalEnv,
       URL: 'https://app.example.com',
     };
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
     extractBearerTokenMock.mockReturnValue('token-123');
     authorizeRoleRequestMock.mockResolvedValue({
       email: 'doctor@hospital.cl',
@@ -111,11 +108,7 @@ describe('clinical-document-ai-import netlify function', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(authorizeRoleRequestMock).toHaveBeenCalledWith(
-      { kind: 'firestore' },
-      'Bearer token-123',
-      expect.any(Set)
-    );
+    expect(authorizeRoleRequestMock).toHaveBeenCalledWith('Bearer token-123', expect.any(Set));
     expect(generateClinicalAITextMock).toHaveBeenCalledWith(
       expect.objectContaining({
         config: expect.objectContaining({ provider: 'openai' }),

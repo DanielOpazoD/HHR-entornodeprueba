@@ -43,7 +43,6 @@ export interface UseDailyRecordSyncResult {
   bootstrapPhase: DailyRecordBootstrapPhase;
   saveAndUpdate: PersistDailyRecord;
   patchRecord: ApplyDailyRecordPatch;
-  markLocalChange: () => void;
   refresh: () => void;
 }
 

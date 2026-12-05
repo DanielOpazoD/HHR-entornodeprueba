@@ -36,9 +36,6 @@ vi.mock('xlsx-populate', () => {
   mocks.encryptionInitialized();
   return { default: { fromDataAsync: mocks.fromData } };
 });
-vi.mock('../../../netlify/functions/lib/firebase-server', () => ({
-  getFirebaseServer: () => ({ db: {} }),
-}));
 vi.mock('../../../netlify/functions/lib/firebase-auth', () => ({
   authorizeRoleRequest: mocks.authorize,
   extractBearerToken: (authorization?: string) => {

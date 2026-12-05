@@ -12,10 +12,7 @@ import {
   isClinicalDerivedDocId,
   readClinicalDerivedLayout,
 } from '@/services/storage/clinicalDerivedContract';
-import {
-  restoreWithoutSectionEntry,
-  type ClinicalDerivedDayRestore,
-} from '@/services/exporters/clinicalDerivedBackupSection';
+import type { ClinicalDerivedDayRestore } from '@/services/exporters/clinicalDerivedBackupSection';
 
 /**
  * Restore of a split day from a JSON backup (D10 and D14 of
@@ -205,7 +202,11 @@ export const restoreClinicalDerivedBackupDay = (
   section: unknown
 ): ClinicalDerivedDayRestore => {
   const entry = isPlainObject(section) ? section[record.date] : undefined;
-  if (entry === undefined) return restoreWithoutSectionEntry(record);
+  if (entry === undefined) {
+    return record.clinicalDerivedLayout != null
+      ? { kind: 'incomplete', record }
+      : { kind: 'absent' };
+  }
   const layout = readClinicalDerivedLayout(record);
   if (
     !isPlainObject(entry) ||

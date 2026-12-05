@@ -1,7 +1,5 @@
 import { safeErrorLog, safeErrorMessage } from './safe-error-message';
 import { createHash, createVerify } from 'node:crypto';
-import { doc, getDoc } from 'firebase/firestore';
-import type { Firestore } from 'firebase/firestore';
 
 const FIREBASE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -439,61 +437,42 @@ export const verifyFirebaseIdToken = async (
 };
 
 export const resolveRoleForEmail = async (
-  db: Firestore,
   email: string | undefined,
   options?: RoleResolutionOptions
 ): Promise<string> => {
   const cleanEmail = normalizeEmail(email || '');
-  if (!cleanEmail) {
+  if (!cleanEmail || !options?.bearerToken) {
     return 'unauthorized';
   }
 
-  if (options?.bearerToken) {
-    try {
-      return await resolveRoleViaCanonicalCallableWithCoalescing(
-        options.bearerToken,
-        options.fetchImpl ?? fetch,
-        {
-          bypassRoleCache: options.bypassRoleCache === true,
-          roleCacheTtlMs: options.roleCacheTtlMs ?? DEFAULT_ROLE_CACHE_TTL_MS,
-          nowMs: options.nowMs ?? Date.now(),
-          decodedToken: options.decodedToken,
-        }
-      );
-    } catch (error) {
-      console.warn(
-        `[NetlifyAuth] canonical role lookup failed for ${cleanEmail}:`,
-        safeErrorLog(error)
-      );
-      if (options.throwOnLookupError) {
-        throw new Error(
-          error instanceof Error && error.message
-            ? safeErrorMessage(error)
-            : 'Canonical role lookup unavailable.'
-        );
-      }
-      return 'unauthorized';
-    }
-  }
-
   try {
-    const roleDoc = await getDoc(doc(db, 'config', 'roles'));
-    if (roleDoc.exists()) {
-      const rolesMap = (roleDoc.data() || {}) as Record<string, unknown>;
-      return normalizeConfiguredRole(rolesMap[cleanEmail]);
-    }
+    return await resolveRoleViaCanonicalCallableWithCoalescing(
+      options.bearerToken,
+      options.fetchImpl ?? fetch,
+      {
+        bypassRoleCache: options.bypassRoleCache === true,
+        roleCacheTtlMs: options.roleCacheTtlMs ?? DEFAULT_ROLE_CACHE_TTL_MS,
+        nowMs: options.nowMs ?? Date.now(),
+        decodedToken: options.decodedToken,
+      }
+    );
   } catch (error) {
     console.warn(
-      `[NetlifyAuth] resolveRoleForEmail failed for ${cleanEmail}:`,
+      `[NetlifyAuth] canonical role lookup failed for ${cleanEmail}:`,
       safeErrorLog(error)
     );
+    if (options.throwOnLookupError) {
+      throw new Error(
+        error instanceof Error && error.message
+          ? safeErrorMessage(error)
+          : 'Canonical role lookup unavailable.'
+      );
+    }
+    return 'unauthorized';
   }
-
-  return 'unauthorized';
 };
 
 export const authorizeRoleRequest = async (
-  db: Firestore,
   authorizationHeader: string | undefined,
   allowedRoles: ReadonlySet<string>,
   options?: Pick<
@@ -511,7 +490,7 @@ export const authorizeRoleRequest = async (
     throw new Error('Authenticated user has no email claim.');
   }
 
-  const role = await resolveRoleForEmail(db, email, {
+  const role = await resolveRoleForEmail(email, {
     bearerToken: token,
     decodedToken,
     fetchImpl: options?.fetchImpl,

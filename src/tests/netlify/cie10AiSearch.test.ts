@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const generateContentMock = vi.fn();
-const getFirebaseServerMock = vi.fn();
 const authorizeRoleRequestMock = vi.fn();
 const extractBearerTokenMock = vi.fn();
 
@@ -11,10 +10,6 @@ vi.mock('@google/genai', () => ({
       generateContent: (...args: unknown[]) => generateContentMock(...args),
     };
   },
-}));
-
-vi.mock('../../../netlify/functions/lib/firebase-server', () => ({
-  getFirebaseServer: () => getFirebaseServerMock(),
 }));
 
 vi.mock('../../../netlify/functions/lib/firebase-auth', () => ({
@@ -39,7 +34,6 @@ describe('cie10-ai-search netlify function', () => {
       GEMINI_API_KEY: 'gemini-key',
     };
 
-    getFirebaseServerMock.mockReturnValue({ db: { kind: 'firestore' } });
     extractBearerTokenMock.mockReturnValue('token-123');
     authorizeRoleRequestMock.mockResolvedValue({
       email: 'doctor@hospital.cl',
