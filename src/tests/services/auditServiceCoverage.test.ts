@@ -103,6 +103,8 @@ describe('AuditService Coverage', () => {
     const entry = vi.mocked(setDoc).mock.calls[0][1] as AuditLogEntry;
     expect(entry).toMatchObject({ schemaVersion: 2, patientIdentifier: '11.111.***-*' });
     expect(entry).not.toHaveProperty('summary');
+    expect(Object.prototype.hasOwnProperty.call(entry, 'ipAddress')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(entry, 'recordDate')).toBe(false);
     expect(entry.details.rut).toBe('11.111.111-1');
     expect(String(entry.details.note)).toHaveLength(1_000);
     expect(entry.details.error).toEqual({});

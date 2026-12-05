@@ -393,18 +393,27 @@ test('compares compact original laboratory reports on desktop and opens the exac
   });
   page.on('pageerror', error => pageErrors.push(error.message));
   await seedVisualCensus(page);
-  // The synthetic census has no exported files in Storage.
+  // The synthetic census has no exported files in Storage (both listAll and getMetadata probes).
   await page.route(
-    'https://firebasestorage.googleapis.com/v0/b/demo-hhr-e2e.firebasestorage.app/o?*',
+    'https://firebasestorage.googleapis.com/v0/b/demo-hhr-e2e.firebasestorage.app/**',
     route =>
-      route.fulfill({
-        json: { prefixes: [], items: [] },
-        headers: {
-          'access-control-allow-origin': '*',
-          'access-control-allow-headers': 'authorization, *',
-          'access-control-allow-methods': 'GET, OPTIONS',
-        },
-      })
+      route.request().method() === 'OPTIONS'
+        ? route.fulfill({
+            status: 204,
+            headers: {
+              'access-control-allow-origin': '*',
+              'access-control-allow-headers': 'authorization, *',
+              'access-control-allow-methods': 'GET, OPTIONS',
+            },
+          })
+        : route.fulfill({
+            json: { prefixes: [], items: [] },
+            headers: {
+              'access-control-allow-origin': '*',
+              'access-control-allow-headers': 'authorization, *',
+              'access-control-allow-methods': 'GET, OPTIONS',
+            },
+          })
   );
   await page.route('**/.netlify/functions/mmrad-search?*', route =>
     route.fulfill({ json: { rut: '12345678-5', examenes: [] } })
