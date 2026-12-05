@@ -22,14 +22,12 @@ describe('evidence dependency graph', () => {
     expect(support).not.toContain("execSync('git rev-parse HEAD^{tree}'");
   });
 
-  it('links test runtime governance to the unit shard runtime evidence node', () => {
-    expect(getEvidenceReportDependencies('test-runtime-governance')).toEqual([
-      'unit-shard-runtime-profile',
-    ]);
-    expect(getEvidenceReportFileDependencies('unit-shard-runtime-profile')).toEqual(
+  it('tracks unit shard balance config and support files under test runtime governance', () => {
+    expect(getEvidenceReportDependencies('test-runtime-governance')).toEqual([]);
+    expect(getEvidenceReportFileDependencies('test-runtime-governance')).toEqual(
       expect.arrayContaining([
         'scripts/config/unit-shard-balance.json',
-        'scripts/report-unit-shard-runtime-profile.mjs',
+        'scripts/run-unit-shard.mjs',
         'scripts/unitShardBalanceSupport.mjs',
         'src/tests/build/unitShardBalanceSupport.test.ts',
       ])

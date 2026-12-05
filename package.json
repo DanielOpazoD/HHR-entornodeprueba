@@ -117,8 +117,6 @@
     "test:emulator:sync:ci": "bash scripts/run-firestore-sync-emulator-ci.sh",
     "test:accounts:emulator:ci": "npm run build:rules-assets && bash scripts/run-nursing-accounts-emulator-ci.sh",
     "emulator": "firebase emulators:start --only firestore",
-    "profile:unit-shard-runtime": "node scripts/profile-unit-shard-runtime.mjs",
-    "report:unit-shard-runtime-profile": "node scripts/report-unit-shard-runtime-profile.mjs",
     "test:e2e:shared-offscreen": "node scripts/smoke-shared-offscreen-runtime.mjs",
     "test:e2e:census-performance": "playwright test --config=playwright.census-performance.config.ts",
     "test:scripts": "node --test \"scripts/tests/*.test.mjs\"",

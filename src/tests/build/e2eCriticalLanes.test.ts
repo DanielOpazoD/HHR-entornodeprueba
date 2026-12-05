@@ -185,12 +185,13 @@ it('preserves execution and performance artifact names and extraction paths for 
   });
   expect(aggregate.steps.indexOf(evidence!)).toBeGreaterThan(merge);
   expect(aggregate.steps.indexOf(evidence!)).toBeLessThan(manifest);
-  for (const lane of CRITICAL_LANES) {
-    const name = `e2e-critical-lane-\${{ github.run_attempt }}-${lane}`;
-    const upload = jobs['e2e-critical-lanes'].steps.find(step => step.with?.name === name);
-    expect(String(upload?.with?.path)).toContain('reports/e2e/**');
-    expect(String(upload?.with?.path)).toContain('reports/execution/**');
-  }
+  expect(jobs['e2e-critical-lanes'].strategy?.matrix.lane).toEqual([...CRITICAL_LANES]);
+  const laneUpload = jobs['e2e-critical-lanes'].steps.find(
+    step => step.with?.name === 'e2e-critical-lane-${{ github.run_attempt }}-${{ matrix.lane }}'
+  );
+  expect(laneUpload?.if).toBe('always()');
+  expect(String(laneUpload?.with?.path)).toContain('reports/e2e/**');
+  expect(String(laneUpload?.with?.path)).toContain('reports/execution/**');
   // One folder per artifact of every attempt, so the merge can pick each lane's newest.
   const laneDownload = aggregate.steps.find(step => step.with?.pattern === 'e2e-critical-lane-*');
   expect(laneDownload?.uses).toContain('actions/download-artifact@');

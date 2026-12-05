@@ -48,6 +48,10 @@ export const parseWorkflowJobs = workflowText => {
     jobs.set(name, {
       name,
       needs,
+      matrix:
+        job.strategy?.matrix && typeof job.strategy.matrix === 'object'
+          ? job.strategy.matrix
+          : null,
       steps,
       startLine: lineAt(start),
       endLine: lineAt(end),
@@ -60,24 +64,40 @@ export const parseWorkflowJobs = workflowText => {
 
 const actionName = step => step.uses.split('@')[0];
 
+const expandMatrixText = (template, matrix) => {
+  if (!template || !matrix) return [template];
+  const match = /\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}/.exec(template);
+  if (!match) return [template];
+  const values = matrix[match[1]];
+  if (!Array.isArray(values) || values.length === 0) return [template];
+  return values.flatMap(value =>
+    expandMatrixText(template.replace(match[0], String(value)), matrix)
+  );
+};
+
 const collectActionSteps = (jobs, action) =>
   Array.from(jobs.values()).flatMap(job =>
     job.steps
       .filter(step => actionName(step) === action)
-      .map(step => ({
-        jobName: job.name,
-        line: step.line,
-        stepIndex: step.index,
-        name: textOf(step.with.name).trim(),
-        pattern: textOf(step.with.pattern).trim(),
-        path: textOf(step.with.path).trim(),
-        with: step.with,
-        block: step.block,
-        beforeActionBody: job.steps
-          .slice(0, step.index)
-          .map(previous => previous.run)
-          .join('\n'),
-      }))
+      .flatMap(step => {
+        const rawName = textOf(step.with.name).trim();
+        const expandedNames =
+          action === 'actions/upload-artifact' ? expandMatrixText(rawName, job.matrix) : [rawName];
+        return expandedNames.map(name => ({
+          jobName: job.name,
+          line: step.line,
+          stepIndex: step.index,
+          name,
+          pattern: textOf(step.with.pattern).trim(),
+          path: textOf(step.with.path).trim(),
+          with: step.with,
+          block: step.block,
+          beforeActionBody: job.steps
+            .slice(0, step.index)
+            .map(previous => previous.run)
+            .join('\n'),
+        }));
+      })
   );
 
 export const collectArtifactUploads = jobs => collectActionSteps(jobs, 'actions/upload-artifact');

@@ -245,14 +245,14 @@ describe('unit shard balance support', () => {
     });
   });
 
-  it('applies lower per-file overhead to files declaring @vitest-environment node', () => {
+  it('applies higher per-file overhead to files declaring @vitest-environment jsdom and lower overhead to default node files', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-node-overhead-'));
     roots.push(root);
     fs.mkdirSync(path.join(root, 'src/tests'), { recursive: true });
     const nodeFile = 'src/tests/pureNode.test.ts';
     const jsdomFile = 'src/tests/uiJsdom.test.tsx';
-    fs.writeFileSync(path.join(root, nodeFile), '// @vitest-environment node\nexport {};\n');
-    fs.writeFileSync(path.join(root, jsdomFile), 'export {};\n');
+    fs.writeFileSync(path.join(root, nodeFile), 'export {};\n');
+    fs.writeFileSync(path.join(root, jsdomFile), '// @vitest-environment jsdom\nexport {};\n');
 
     const profile = buildUnitShardRuntimeProfile({
       root,

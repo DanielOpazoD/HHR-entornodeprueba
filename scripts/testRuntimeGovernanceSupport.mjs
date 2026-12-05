@@ -334,9 +334,6 @@ export const collectTestRuntimeGovernanceIssues = root => {
   ) {
     issues.push('CI must enforce check:test-governance through check:quality.');
   }
-  if (!packageJson.scripts?.['report:unit-shard-runtime-profile']) {
-    issues.push('package.json is missing script report:unit-shard-runtime-profile.');
-  }
 
   // Every nightly workflow, the runtime one and any a suite names, runs on schedule or by hand.
   const nightlyWorkflowPaths = new Set([

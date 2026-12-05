@@ -3,9 +3,9 @@
   "blockingTiers": [],
   "budgets": {
     "maxQualityChecks": 23,
-    "maxReportOnlyGuards": 4,
+    "maxReportOnlyGuards": 3,
     "maxCheckScriptFiles": 47,
-    "maxPackageScripts": 118
+    "maxPackageScripts": 116
   },
   "releaseConfidence": {
     "script": "test:release-confidence",
@@ -34,11 +34,6 @@
       "id": "test_runtime_governance",
       "script": "report:test-runtime-governance",
       "artifact": "reports/test-runtime-governance.md"
-    },
-    {
-      "id": "unit_shard_runtime_profile",
-      "script": "report:unit-shard-runtime-profile",
-      "artifact": "reports/unit-shard-runtime-profile.md"
     }
   ],
   "qualityAggregate": {
