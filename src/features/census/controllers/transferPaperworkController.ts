@@ -175,6 +175,33 @@ export const getRecordedTransferAssessments = (
   });
 };
 
+export const resolvePreTransferPaperworkPreview = (
+  patient: PatientData,
+  movement: Pick<
+    TransferPaperworkSource,
+    | 'time'
+    | 'receivingCenter'
+    | 'receivingCenterOther'
+    | 'evacuationMethod'
+    | 'evacuationMethodOther'
+    | 'transferEscort'
+  >,
+  recordDate: string
+) => {
+  const prepared: TransferPaperworkSource = {
+    ...movement,
+    patientName: patient.patientName,
+    rut: patient.rut,
+    originalData: patient,
+    clinicalEpisodeId: patient.clinicalEpisodeId,
+    diagnosis: patient.pathology,
+  };
+  return {
+    sourceValues: getTransferPaperworkSourceValues(prepared, recordDate),
+    assessments: getRecordedTransferAssessments(prepared),
+  };
+};
+
 export interface TransferPaperworkAction {
   type: 'review' | 'reopen' | 'send';
   documentId: string;

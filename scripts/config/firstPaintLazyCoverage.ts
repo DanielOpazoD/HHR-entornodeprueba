@@ -97,6 +97,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
   'src/features/census/components/PatientHospitalizationReportsDialog':
     'Reports open on request with a local error boundary.',
   'src/features/census/components/StaffShiftDetailsModal': 'Staff detail dialog opens on request.',
+  'src/features/census/components/TransferPaperworkSettingsPanel':
+    'Transfer paperwork settings open from the administrator configuration page in the pilot.',
   'src/features/census/components/clinical-explorer/ClinicalExplorerLabTrends':
     'Laboratory trends load only when expanded inside the online clinical explorer.',
   'src/features/census/components/clinical-explorer/ClinicalExplorerView':
@@ -168,12 +170,23 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Online specialty dialog retains its manual assignment fallback.',
   'src/features/census/services/recoverCensusStaff':
     'Staff recovery loads only when the button is pressed and shows its own retry message.',
+  'src/features/census/services/transfer-paperwork/download':
+    'The transfer paperwork renderer loads on download and reports failures in the form dialog.',
   'src/services/storage/firestore/firestoreRecordQueries':
     'Online specialty rule reads have their own error state.',
   'src/services/storage/indexeddb/indexedDbLocalHygieneService':
     'Best-effort post-startup IndexedDB and legacy cache hygiene runs in idle time with its own error handler.',
   'src/services/storage/tableConfigTransfer':
     'Table config JSON import/export loads only on explicit admin action.',
+};
+
+const OPTIONAL_IMPORTS_BY_FILE: Record<string, Record<string, string>> = {
+  'src/features/census/services/transfer-paperwork/policyStore.ts': {
+    'firebase/firestore':
+      'The transfer policy connects to Firestore only after an authorized user opens the pilot.',
+    'src/services/storage/firestore/firestoreServiceRuntime':
+      'The pilot initializes the policy store on demand and reports unavailable configuration.',
+  },
 };
 
 export interface FirstPaintSource {
@@ -219,7 +232,9 @@ export const assertFirstPaintLazyCoverage = (sources: readonly FirstPaintSource[
           : target;
       const root = GUARDED_TARGETS[resolved];
       if (root && OFFLINE_BOOT_CHUNKS.includes(root)) return;
-      if (OPTIONAL_TARGETS[resolved]?.trim()) return;
+      const optionalReason =
+        OPTIONAL_IMPORTS_BY_FILE[file]?.[resolved] ?? OPTIONAL_TARGETS[resolved];
+      if (optionalReason?.trim()) return;
       const line = ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1;
       violations.push(
         `${file}:${line}: ${target}. Configure an offline guard root or an optional mount with a reason.`

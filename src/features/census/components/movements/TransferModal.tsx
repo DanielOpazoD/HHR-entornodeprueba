@@ -24,10 +24,9 @@ import { getTransferCenterLabel } from '@/features/census/controllers/censusTran
 import {
   applyTransferPaperworkAction,
   buildTransferPaperworkDraft,
-  getRecordedTransferAssessments,
-  getTransferPaperworkSourceValues,
   getTransferPaperworkSubject,
   isTransferPaperworkEnabled,
+  resolvePreTransferPaperworkPreview,
 } from '@/features/census/controllers/transferPaperworkController';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
@@ -158,13 +157,9 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   });
 
   if (activePaperwork && patient && pack && bedId && patchRecord) {
-    const sourceValues = getTransferPaperworkSourceValues(
+    const { sourceValues, assessments } = resolvePreTransferPaperworkPreview(
+      patient,
       {
-        patientName: patient.patientName,
-        rut: patient.rut,
-        originalData: patient,
-        clinicalEpisodeId: patient.clinicalEpisodeId,
-        diagnosis: patient.pathology,
         time: transferTime,
         receivingCenter,
         receivingCenterOther,
@@ -212,7 +207,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         policy={paperworkPolicy.policy}
         policyStatus={paperworkPolicy.status}
         sourceValues={sourceValues}
-        assessments={getRecordedTransferAssessments({ originalData: patient })}
+        assessments={assessments}
         initialValues={previous?.values ?? {}}
         initialDraft={previous}
         egressConfirmed={false}
