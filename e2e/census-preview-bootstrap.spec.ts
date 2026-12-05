@@ -1298,10 +1298,9 @@ test('shows transfer beds without their type suffixes', async ({ page }, testInf
   });
 });
 
-test('prepares, persists and downloads the transfer paperwork pilot', async ({
+test('preserves transfer confirmation and checks paperwork in pilot builds', async ({
   page,
 }, testInfo) => {
-  test.skip(process.env.VITE_TRANSFER_PAPERWORK_PILOT !== 'true', 'Requires the paperwork pilot');
   await installPreviewFirebaseRuntime(page);
   const date = PREVIEW_BOOTSTRAP_DATE;
   const seeded = buildCanonicalE2ERecord(date);
@@ -1339,16 +1338,25 @@ test('prepares, persists and downloads the transfer paperwork pilot', async ({
   await page.goto(`/censo?date=${date}`);
   const bed = page.locator('[data-testid="patient-row"][data-bed-id="R1"]').first();
   const confirm = page.getByRole('dialog', { name: 'Confirmar Traslado' });
-  const openPreparation = async () => {
+  const openTransfer = async () => {
     await expect(bed.locator('input[name="patientName"]')).toHaveValue(patientName);
     await bed.getByTitle('Acciones', { exact: true }).evaluate(element => {
       (element as HTMLButtonElement).click();
     });
     await page.getByText('Trasladar', { exact: true }).click();
     await confirm.getByLabel('Centro que Recibe').selectOption('Hospital Salvador');
-    await confirm.getByRole('button', { name: /Preparar|Continuar|Retomar/ }).click();
   };
-  await openPreparation();
+  const prepare = confirm.getByRole('button', { name: /Preparar|Continuar|Retomar/ });
+  await openTransfer();
+  if (process.env.VITE_TRANSFER_PAPERWORK_PILOT !== 'true') {
+    await expect(prepare).toHaveCount(0);
+    await expect(
+      confirm.getByRole('button', { name: 'Confirmar Traslado', exact: true })
+    ).toBeEnabled();
+    return;
+  }
+
+  await prepare.click();
   const paperwork = page.getByRole('dialog', { name: 'Formularios de traslado' });
   const workflowState = (label: string) =>
     paperwork.getByText(label, { exact: true }).locator('..').locator('dd');
@@ -1366,7 +1374,8 @@ test('prepares, persists and downloads the transfer paperwork pilot', async ({
   await expect(paperwork.getByText(/Preparación guardada/)).toBeVisible();
 
   await page.reload();
-  await openPreparation();
+  await openTransfer();
+  await prepare.click();
   await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
     'Referente de prueba'
   );
