@@ -4,6 +4,7 @@
  * drafts a diagnosis & patch proposal via AI, and emails the maintainer (zero live code execution).
  */
 import {
+  buildCorsPreflightResponse,
   getClientIp,
   getHeader,
   getRequestOrigin,
@@ -77,11 +78,17 @@ export const createEloisaDriftAlertHandler =
       return json(403, { ok: false, error: 'origin_not_allowed' });
     }
     if (event.httpMethod === 'OPTIONS') {
-      return {
-        statusCode: 200,
-        headers: buildHeaders(requestOrigin, { 'Content-Length': '0' }),
-        body: '',
-      };
+      return buildCorsPreflightResponse(requestOrigin, {
+        allowedHeaders: 'Content-Type, Authorization',
+        allowedMethods: 'POST,OPTIONS',
+        extraHeaders: {
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+          ...(requestOrigin && isAllowedDriftOrigin(requestOrigin)
+            ? { 'Access-Control-Allow-Origin': requestOrigin }
+            : {}),
+        },
+      });
     }
     if (event.httpMethod !== 'POST') {
       return json(405, { ok: false, error: 'method_not_allowed' });
