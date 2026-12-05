@@ -14,10 +14,12 @@ export interface FieldWrite {
   /** Digest of the value that write stored (none for `*`, the whole day). */
   digest?: string;
   /**
-   * Whether this entry can credit a field to its edit: the day's last write was a server write
-   * (it stamps `meta.updatedAt` with the day's `lastUpdated`), and no change the map may miss came
-   * after it (the map is at the day's revision and the entry is newer than `incompleteThrough`,
-   * and, outside the bed tree, than `outsideBedsIncompleteThrough`).
+   * Whether this entry can credit a field to its edit: the map is at the day's revision, the entry
+   * is newer than `incompleteThrough`, and either the day's last write was a server write (it
+   * stamps `meta.updatedAt` with the day's `lastUpdated`, and outside the bed tree the entry is
+   * newer than `outsideBedsIncompleteThrough`) or the field is inside the bed tree while the map
+   * was written under the Rayen clinical fence (`fenced`: rules keep direct client writes out of
+   * `beds` and `bedTypeOverrides`).
    */
   credible: boolean;
 }
@@ -93,6 +95,7 @@ export const storedFieldWrites = (remoteData: Record<string, unknown>): FieldWri
   const stamp = stampOf(remoteData.lastUpdated);
   const serverStamped = stamp !== undefined && stamp === stampOf(meta.updatedAt);
   const current = revision !== undefined && resolveOptionalBaseRevision(map.revision) === revision;
+  const fenced = map.fenced === true;
   const incompleteThrough = resolveOptionalBaseRevision(map.incompleteThrough) ?? -1;
   const outsideBedsIncompleteThrough =
     resolveOptionalBaseRevision(map.outsideBedsIncompleteThrough) ?? -1;
@@ -109,10 +112,10 @@ export const storedFieldWrites = (remoteData: Record<string, unknown>): FieldWri
           clientId: isRecord(writer) ? textOf(writer.clientId) : undefined,
           digest: textOf(entry.digest),
           credible:
-            serverStamped &&
             current &&
             written > incompleteThrough &&
-            (isBedTreePath(path) || written > outsideBedsIncompleteThrough),
+            ((isBedTreePath(path) && (serverStamped || fenced)) ||
+              (serverStamped && written > outsideBedsIncompleteThrough)),
         },
       ];
     }

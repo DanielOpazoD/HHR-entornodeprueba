@@ -1262,6 +1262,21 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
+  it('drains an offline diagnosis correction after a lost answer and a direct remote write', async () => {
+    const m = await resetWorld();
+    await loseAnswer.run(m, {});
+    await editOnB(BED_PATH).run(m, {});
+    await writeOnA('handoffNovedadesNightShift').run(m, {});
+    await checkSettledAfterDrain(m);
+    expect(await readServer()).toMatchObject({
+      handoffNovedadesNightShift: 'A3',
+      beds: expect.objectContaining({
+        [BED]: expect.objectContaining({ pathology: 'B2' }),
+      }),
+    });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
   describe('an unrelated offline edit after a conflict', () => {
     let statusAfterEdit: SyncTask['status'];
     beforeAll(async () => {
