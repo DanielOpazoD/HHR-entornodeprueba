@@ -51,6 +51,7 @@ export const buildTransferEntries = ({
     receivingCenter: center,
     receivingCenterOther: centerOther,
     transferEscort: escort,
+    ...(!isNested && payload.paperwork ? { paperwork: payload.paperwork } : {}),
   });
 
   // A manual transfer undoes the mother together with her crib, so her copy keeps it.

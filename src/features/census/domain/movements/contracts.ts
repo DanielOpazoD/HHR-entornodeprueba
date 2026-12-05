@@ -9,6 +9,7 @@ import type {
   DischargeTarget,
   DischargeUpdateCommandPayload,
   MovementStatus,
+  PreparedTransferPaperwork,
   TransferCommandPayload,
   TransferMovementActions,
 } from '@/types/movements';
@@ -27,6 +28,7 @@ export interface TransferExecutionInput {
   time?: string;
   movementDate?: string;
   diagnosis?: string;
+  preparedPaperwork?: PreparedTransferPaperwork;
 }
 
 export type DischargeCommand =
@@ -82,8 +84,7 @@ export interface MoveOrCopyRuntimeError {
 }
 
 export type CensusActionCommandResult<TValue, TError> =
-  | { ok: true; value: TValue }
-  | { ok: false; error: TError };
+  { ok: true; value: TValue } | { ok: false; error: TError };
 
 export interface MoveOrCopyRuntimeSuccess {
   nextActionState: ActionState;

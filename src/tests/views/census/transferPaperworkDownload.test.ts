@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs';
+import PizZip from 'pizzip';
+import { describe, expect, it } from 'vitest';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { buildTransferPaperworkDocument } from '@/features/census/services/transfer-paperwork/download';
+import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
+
+const ambulanceTemplate = 'public/docs/transfer-paperwork/salvador-ambulance.v1.docx';
+
+const ambulanceForm = () => {
+  const form = resolveTransferPaperworkPack('Hospital Salvador')?.documents.find(
+    document => document.id === 'salvador-ambulance'
+  );
+  if (!form) throw new Error('Falta la solicitud de ambulancia.');
+  return form;
+};
+
+describe('Descarga de solicitud de ambulancia', () => {
+  it('requires a reviewed summary when the recorded diagnosis exceeds the form capacity', () => {
+    const form = ambulanceForm();
+    const template = readFileSync(ambulanceTemplate);
+    const clinicalDiagnosis = 'Diagnóstico sintético extenso. '.repeat(12);
+    const values = { patientName: 'Persona de prueba', diagnosis: clinicalDiagnosis };
+
+    expect(() => buildTransferPaperworkDocument(form, template, values)).toThrow(
+      TransferPaperworkDownloadError
+    );
+    expect(() => buildTransferPaperworkDocument(form, template, values)).toThrow(
+      'Diagnóstico para la solicitud (si requiere resumir)'
+    );
+
+    const generated = new PizZip(
+      buildTransferPaperworkDocument(form, template, {
+        ...values,
+        ambulanceDiagnosisSummary: 'Primera línea & validada\nSegunda <línea>',
+      })
+    );
+    const xml = generated.file('word/document.xml')?.asText() ?? '';
+    const parsed = new DOMParser().parseFromString(xml, 'text/xml');
+
+    expect(parsed.getElementsByTagName('parsererror')).toHaveLength(0);
+    expect(xml).toContain('Primera línea &amp; validada</w:t><w:br/>');
+    expect(parsed.documentElement.textContent).toContain('Segunda <línea>');
+    expect(parsed.documentElement.textContent).not.toContain('Diagnóstico sintético extenso.');
+    expect(values.diagnosis).toBe(clinicalDiagnosis);
+  });
+
+  it('leaves passport-only identity and unreviewed answers blank', () => {
+    const generated = new PizZip(
+      buildTransferPaperworkDocument(ambulanceForm(), readFileSync(ambulanceTemplate), {
+        patientName: 'Persona de prueba',
+      })
+    );
+    const xml = generated.file('word/document.xml')?.asText() ?? '';
+
+    expect(xml).toContain('Persona de prueba   Rut: </w:t>');
+    expect(xml).not.toContain('>X</w:t>');
+    expect(generated.file(/^(?:docProps|customXml)\//)).toHaveLength(0);
+  });
+});

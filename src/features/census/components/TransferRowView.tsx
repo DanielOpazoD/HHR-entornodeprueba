@@ -1,6 +1,7 @@
 import { TransferInlineField } from './TransferInlineField';
 import { EVACUATION_METHODS, RECEIVING_CENTERS } from '@/constants/clinicalMovementConstants';
 import React from 'react';
+import { ClipboardList } from 'lucide-react';
 import {
   CensusMovementPrimaryCells,
   UNREPORTED_MOVEMENT_VALUE,
@@ -8,12 +9,14 @@ import {
 import { CensusMovementDateActionsCells } from '@/features/census/components/CensusMovementDateActionsCells';
 import type { TransferRowViewModel } from '@/features/census/types/censusMovementRowViewModelTypes';
 import { CensusMovementEpicrisisButton } from './CensusMovementEpicrisisButton';
+import { MOVEMENT_ACTION_BUTTON_CLASS } from './censusMovementActionPresentation';
 interface TransferRowViewProps {
   viewModel: TransferRowViewModel;
   recordDate: string;
   clinicalEpisodeId?: string;
   onSaveField?: (field: 'method' | 'center', value: string) => Promise<boolean>;
   onOpenEpicrisis?: () => void;
+  onOpenPaperwork?: () => void;
 }
 
 export const TransferRowView: React.FC<TransferRowViewProps> = ({
@@ -22,6 +25,7 @@ export const TransferRowView: React.FC<TransferRowViewProps> = ({
   clinicalEpisodeId,
   onSaveField,
   onOpenEpicrisis,
+  onOpenPaperwork,
 }) => (
   <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50 print:border-slate-300">
     <CensusMovementPrimaryCells viewModel={viewModel} showBedType={false} />
@@ -72,6 +76,17 @@ export const TransferRowView: React.FC<TransferRowViewProps> = ({
       }
       actions={viewModel.actions}
     >
+      {onOpenPaperwork && (
+        <button
+          type="button"
+          onClick={onOpenPaperwork}
+          aria-label={`Formularios de traslado de ${viewModel.patientName}`}
+          className={`${MOVEMENT_ACTION_BUTTON_CLASS} gap-1.5 px-2.5 text-xs font-semibold`}
+        >
+          <ClipboardList size={14} aria-hidden="true" />
+          Formularios
+        </button>
+      )}
       {onOpenEpicrisis && (
         <CensusMovementEpicrisisButton
           patientName={viewModel.patientName}

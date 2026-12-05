@@ -16,6 +16,7 @@ import type { TransferExecutionInput } from '@/features/census/domain/movements/
 import type { TransferState } from '@/domain/censusActionContracts';
 import { useAuth } from '@/context/AuthContext';
 import { recordCriticalClinicalAction } from '@/services/observability/criticalClinicalActionRecorder';
+import { getTransferPaperworkSubject } from '@/features/census/controllers/transferPaperworkController';
 
 const resolveTransferDestinationHospital = (
   receivingCenter: string,
@@ -58,6 +59,18 @@ export const useCensusTransferCommand = ({
     const record = recordRef.current;
     const bedId = transferState.bedId;
     const patient = bedId ? record?.beds?.[bedId] : undefined;
+    if (
+      data?.preparedPaperwork &&
+      (!patient || getTransferPaperworkSubject(patient) !== data.preparedPaperwork.subject)
+    ) {
+      notifyError(
+        buildTransferErrorNotification(
+          'TRANSFER_TARGET_MISSING',
+          'La identidad o el episodio de la cama cambió. Revisa el paciente antes de continuar.'
+        )
+      );
+      return;
+    }
     const destinationHospital = resolveTransferDestinationHospital(
       transferState.receivingCenter,
       transferState.receivingCenterOther

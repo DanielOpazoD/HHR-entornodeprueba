@@ -42,6 +42,7 @@ import type {
   UpdateTransferAction,
 } from '@/types/movements';
 import { buildManualMovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
+import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`Transfer ${action} persistence failed`, error);
@@ -113,7 +114,7 @@ export const usePatientTransfers = (
       const currentRecord = recordRef.current;
       if (!currentRecord) return undefined;
       const previous = currentRecord.transfers.find(transfer => transfer.id === id);
-      if (!previous) return Promise.resolve(false);
+      if (!previous || isMovementDeleted(previous)) return Promise.resolve(false);
       return executeMovementMutation(recordToMutate =>
         resolveUpdateTransferMovement({
           record: recordToMutate,

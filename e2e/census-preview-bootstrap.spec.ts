@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { checkCensusToolbarRefresh } from './fixtures/censusToolbarRefresh';
 import { test, expect, type Page } from '@playwright/test';
-import { buildCanonicalE2ERecord, MOCK_USERS } from './fixtures/auth';
+import { bootstrapSeededRecord, buildCanonicalE2ERecord, MOCK_USERS } from './fixtures/auth';
 import {
   installPreviewFirebaseRuntime,
   type FirebasePreviewConfig,
@@ -1292,6 +1292,102 @@ test('shows transfer beds without their type suffixes', async ({ page }, testInf
   }
   await testInfo.attach('transfer-rows', {
     body: await page.getByRole('row').filter({ hasText: 'TRASLADO SINTETICO 1' }).screenshot(),
+    contentType: 'image/png',
+  });
+});
+
+test('prepares, persists and downloads the transfer paperwork pilot', async ({
+  page,
+}, testInfo) => {
+  test.skip(process.env.VITE_TRANSFER_PAPERWORK_PILOT !== 'true', 'Requires the paperwork pilot');
+  await installPreviewFirebaseRuntime(page);
+  const date = PREVIEW_BOOTSTRAP_DATE;
+  const seeded = buildCanonicalE2ERecord(date);
+  const beds = seeded.beds as Record<string, Record<string, unknown>>;
+  const patientName = 'PACIENTE SINTÉTICO TRASLADO';
+  await bootstrapSeededRecord(page, {
+    date,
+    record: {
+      ...seeded,
+      beds: {
+        ...beds,
+        R1: {
+          ...beds.R1,
+          patientName,
+          rut: '11.111.111-1',
+          documentType: 'RUT',
+          admissionDate: date,
+          pathology: 'DIAGNÓSTICO SINTÉTICO',
+          clinicalEpisodeId: 'testing-transfer-episode',
+          evaluationScores: {
+            braden: {
+              code: 'BRADEN',
+              name: 'Braden',
+              encounterEventId: 1,
+              total: 12,
+              severity: 'Riesgo alto',
+              recordedDate: date,
+              recordedAt: `${date} 11:00`,
+            },
+          },
+        },
+      },
+    },
+  });
+  await page.goto(`/censo?date=${date}`);
+  const bed = page.locator('[data-testid="patient-row"][data-bed-id="R1"]').first();
+  await expect(bed.locator('input[name="patientName"]')).toHaveValue(patientName);
+  await bed.getByTitle('Acciones', { exact: true }).evaluate(element => {
+    (element as HTMLButtonElement).click();
+  });
+  await page.getByText('Trasladar', { exact: true }).click();
+
+  const confirm = page.getByRole('dialog', { name: 'Confirmar Traslado' });
+  await confirm.getByLabel('Centro que Recibe').selectOption('Hospital Salvador');
+  await confirm.getByRole('button', { name: 'Preparar formularios' }).click();
+  const paperwork = page.getByRole('dialog', { name: 'Formularios de traslado' });
+  await expect(paperwork.getByText(/12 · Riesgo alto/)).toBeVisible();
+  await paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
+  await paperwork.getByLabel('Tos', { exact: true }).selectOption('No');
+  await paperwork.getByLabel('Observación de enfermería al traslado').fill('Observación sintética');
+  await paperwork.getByRole('button', { name: 'Aplicar al traslado' }).click();
+  await expect(paperwork.getByRole('status')).toContainText('Datos preparados');
+  await paperwork.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
+  await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
+
+  const paperworkButton = page.getByRole('button', {
+    name: `Formularios de traslado de ${patientName}`,
+  });
+  await paperworkButton.click();
+  await expect(paperwork.getByLabel('Observación de enfermería al traslado')).toHaveValue(
+    'Observación sintética'
+  );
+  await paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
+  await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('No');
+  await paperwork.getByLabel('Responsable de la encuesta').fill('Referente de prueba');
+  await paperwork.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(paperwork.getByRole('status')).toContainText('Borrador guardado');
+  await page.reload();
+  await paperworkButton.click();
+  await paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
+  await expect(paperwork.getByLabel('Responsable de la encuesta')).toHaveValue(
+    'Referente de prueba'
+  );
+
+  for (const [option, extension, name] of [
+    [/Encuesta de COVID/, 'DOCX', 'salvador-covid.docx'],
+    [/Solicitud de ambulancia/, 'DOCX', 'salvador-ambulance.docx'],
+    [/Formulario de traslado IAAS/, 'XLSX', 'salvador-iaas.xlsx'],
+  ] as const) {
+    await paperwork.getByRole('radio', { name: option }).check();
+    const pendingDownload = page.waitForEvent('download');
+    await paperwork.getByRole('button', { name: `Descargar ${extension}` }).click();
+    const download = await pendingDownload;
+    expect(download.suggestedFilename()).toBe(name);
+    await download.saveAs(testInfo.outputPath(name));
+  }
+  await testInfo.attach('formulario-traslado', {
+    body: await paperwork.screenshot(),
     contentType: 'image/png',
   });
 });

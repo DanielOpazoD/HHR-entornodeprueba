@@ -1,5 +1,5 @@
-import React from 'react';
-import { Baby, Share2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Baby, ClipboardList, Share2 } from 'lucide-react';
 import { getTimeRoundedToStep } from '@/utils/dateUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { TransferEvacuationSection } from '@/features/census/components/movements/transfer/TransferEvacuationSection';
@@ -8,10 +8,23 @@ import { MovementDateTimeField } from '@/features/census/components/movements/sh
 import { MovementFinalStateNotice } from '@/features/census/components/movements/shared/MovementFinalStateNotice';
 import { useTransferModalForm } from '@/features/census/components/movements/useTransferModalForm';
 import type { TransferModalProps } from '@/features/census/types/censusActionModalContracts';
+import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
+import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
+import {
+  buildTransferPaperworkDraft,
+  getRecordedTransferAssessments,
+  getTransferPaperworkSourceValues,
+  getTransferPaperworkSubject,
+  isTransferPaperworkEnabled,
+} from '@/features/census/controllers/transferPaperworkController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import type { PreparedTransferPaperwork } from '@/types/movements';
+import { TransferPaperworkDialog } from './transfer/TransferPaperworkDialog';
 
 export type { TransferUpdateField } from '@/features/census/types/censusActionModalContracts';
 
 export const TransferModal: React.FC<TransferModalProps> = ({
+  bedId,
   isOpen,
   isEditing,
   evacuationMethod,
@@ -29,6 +42,28 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   diagnosis,
   recordDate = '',
 }) => {
+  const beds = useOptionalDailyRecordBeds();
+  const patient = isOpen && !isEditing && bedId ? beds?.[bedId] : undefined;
+  const center = getTransferCenterLabel({ receivingCenter, receivingCenterOther });
+  const pack =
+    isTransferPaperworkEnabled() && patient?.patientName
+      ? resolveTransferPaperworkPack(center)
+      : undefined;
+  const subject = patient ? getTransferPaperworkSubject(patient) : '';
+  const scope = JSON.stringify([recordDate, bedId, pack?.id]);
+  const [openedPaperwork, setOpenedPaperwork] = useState<{ scope: string; subject: string }>();
+  const [prepared, setPrepared] = useState<{
+    scope: string;
+    paperwork: PreparedTransferPaperwork;
+  }>();
+  const activePreparation = prepared?.scope === scope && pack ? prepared.paperwork : undefined;
+  const showPaperwork = openedPaperwork?.scope === scope && openedPaperwork.subject === subject;
+  const closeTransfer = () => {
+    setOpenedPaperwork(undefined);
+    setPrepared(undefined);
+    onClose();
+  };
+
   const {
     transferDate,
     transferTime,
@@ -56,14 +91,65 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     transferEscort,
     diagnosis,
     onUpdate,
-    onConfirm,
+    onConfirm: data =>
+      onConfirm(activePreparation ? { ...data, preparedPaperwork: activePreparation } : data),
     resolveDefaultTime: getTimeRoundedToStep,
   });
+
+  if (showPaperwork && patient && pack) {
+    const sourceValues = getTransferPaperworkSourceValues(
+      {
+        patientName: patient.patientName,
+        rut: patient.rut,
+        originalData: patient,
+        clinicalEpisodeId: patient.clinicalEpisodeId,
+        diagnosis: patient.pathology,
+        time: transferTime,
+        receivingCenter,
+        receivingCenterOther,
+        evacuationMethod,
+        evacuationMethodOther,
+        transferEscort,
+      },
+      recordDate
+    );
+    const previous = activePreparation?.subject === subject ? activePreparation.draft : undefined;
+    return (
+      <TransferPaperworkDialog
+        patientName={patient.patientName}
+        hospitalLabel={pack.label}
+        documents={pack.documents}
+        sourceValues={sourceValues}
+        assessments={getRecordedTransferAssessments({ originalData: patient })}
+        initialValues={previous?.values || {}}
+        saveLabel="Aplicar al traslado"
+        saveSuccessMessage="Datos preparados. Se guardarán en el episodio cuando confirmes el traslado."
+        onSave={async values => {
+          setPrepared({
+            scope,
+            paperwork: {
+              hospitalId: pack.id,
+              subject,
+              draft: buildTransferPaperworkDraft(
+                pack,
+                values,
+                sourceValues,
+                previous,
+                new Date().toISOString()
+              ),
+            },
+          });
+          return true;
+        }}
+        onClose={() => setOpenedPaperwork(undefined)}
+      />
+    );
+  }
 
   return (
     <BaseModal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={closeTransfer}
       title={isEditing ? 'Editar Traslado' : 'Confirmar Traslado'}
       icon={<Share2 size={16} />}
       size="md"
@@ -139,11 +225,28 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               />
             </label>
           )}
+          {pack && (
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => setOpenedPaperwork({ scope, subject })}
+                className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <ClipboardList size={16} aria-hidden="true" />
+                Preparar formularios
+              </button>
+              {activePreparation?.subject === subject && (
+                <p className="text-xs text-slate-600">
+                  Datos preparados para guardar con el traslado.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="pt-6 flex justify-end items-center gap-4">
           <button
-            onClick={onClose}
+            onClick={closeTransfer}
             className="text-slate-500 hover:text-slate-700 text-sm font-semibold transition-colors"
           >
             Cancelar

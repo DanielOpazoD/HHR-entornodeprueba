@@ -11,6 +11,14 @@ import type { TransferRowViewModel } from '@/features/census/types/censusMovemen
 import { TransferRowView } from '@/features/census/components/TransferRowView';
 import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
+import { TransferPaperworkDialog } from './movements/transfer/TransferPaperworkDialog';
+import {
+  buildTransferPaperworkDraft,
+  getRecordedTransferAssessments,
+  getTransferPaperworkSourceValues,
+  isTransferPaperworkEnabled,
+} from '@/features/census/controllers/transferPaperworkController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 import {
   resolveMovementDocumentType,
   resolveMovementHistoricalAdmissionDate,
@@ -69,6 +77,10 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
     onConvertToCma,
   }) => {
     const [showHospitalizationReports, setShowHospitalizationReports] = useState(false);
+    const [paperworkSession, setPaperworkSession] = useState<{
+      center: string;
+      revision?: string;
+    }>();
     const viewModel = resolveTransferRowViewModel(item, {
       undoTransfer: onUndo,
       editTransfer: onEdit,
@@ -76,6 +88,37 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
       convertTransferToHomeDischarge: onConvertToHomeDischarge,
       convertTransferToCma: onConvertToCma,
     });
+    const center = viewModel.receivingCenterLabel;
+    const pack = isTransferPaperworkEnabled() ? resolveTransferPaperworkPack(center) : undefined;
+    const savedDraft = pack ? item.paperwork?.[pack.id] : undefined;
+    const showPaperwork = paperworkSession?.center === center;
+    const paperworkSources = showPaperwork
+      ? getTransferPaperworkSourceValues(item, recordDate)
+      : {};
+
+    const savePaperwork = async (values: Record<string, string>): Promise<boolean> => {
+      if (
+        !onUpdate ||
+        !pack ||
+        !showPaperwork ||
+        savedDraft?.updatedAt !== paperworkSession.revision
+      ) {
+        return false;
+      }
+      const draft = buildTransferPaperworkDraft(
+        pack,
+        values,
+        paperworkSources,
+        savedDraft,
+        new Date().toISOString()
+      );
+      const saved = await onUpdate(item.id, {
+        paperwork: { ...item.paperwork, [pack.id]: draft },
+      });
+      if (saved !== true) return false;
+      setPaperworkSession({ center, revision: draft.updatedAt });
+      return true;
+    };
 
     return (
       <>
@@ -96,7 +139,24 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
           }
           recordDate={recordDate}
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
+          onOpenPaperwork={
+            isTransferPaperworkEnabled()
+              ? () => setPaperworkSession({ center, revision: savedDraft?.updatedAt })
+              : undefined
+          }
         />
+        {showPaperwork && (
+          <TransferPaperworkDialog
+            patientName={item.patientName}
+            hospitalLabel={pack?.label || center || 'Destino sin informar'}
+            documents={pack?.documents || []}
+            sourceValues={paperworkSources}
+            initialValues={savedDraft?.values || {}}
+            assessments={getRecordedTransferAssessments(item)}
+            onSave={onUpdate && pack ? savePaperwork : undefined}
+            onClose={() => setPaperworkSession(undefined)}
+          />
+        )}
         {showHospitalizationReports && (
           <DeferredHospitalizationReportsDialog
             isOpen={showHospitalizationReports}

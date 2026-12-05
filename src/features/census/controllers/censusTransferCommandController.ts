@@ -84,6 +84,11 @@ export const resolveTransferCommand = ({
   return ok({
     kind: 'addTransfer',
     bedId: transferState.bedId,
-    payload,
+    payload: data?.preparedPaperwork
+      ? {
+          ...payload,
+          paperwork: { [data.preparedPaperwork.hospitalId]: data.preparedPaperwork.draft },
+        }
+      : payload,
   });
 };
