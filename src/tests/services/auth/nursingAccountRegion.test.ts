@@ -43,7 +43,7 @@ describe('Wave 4 nursing account direct Santiago Gen 2 routing', () => {
     'requestNursingPasswordRecovery',
     'resetNursingPassword',
     'changeNursingPassword',
-  ])('routes %s directly to %sSantiago in southamerica-west1', async name => {
+  ])('routes %s directly to its *Santiago endpoint in southamerica-west1', async name => {
     const data = { rut: '111111111' };
     await expect(callAccount(name, data)).resolves.toEqual({ ok: true });
     expect(mocks.getRegionalFunctions).toHaveBeenCalledExactlyOnceWith('southamerica-west1');
