@@ -1,6 +1,12 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { tombstoneMovementById } from '@/domain/movements/movementTombstonePolicy';
 import { DischargeType, TransferData, type IeehData } from '@/types/domain/movements';
+import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
+import {
+  getSavedMovementPaperwork,
+  invalidateTransferPaperworkReview,
+} from '@/features/census/controllers/transferPaperworkController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 
 interface UpdateDischargeMovementInput {
   record: DailyRecord;
@@ -23,7 +29,33 @@ interface UpdateTransferMovementInput {
   record: DailyRecord;
   id: string;
   updates: Partial<TransferData>;
+  updatedAt?: string;
 }
+
+const updateTransferDestination = (
+  transfer: TransferData,
+  updates: Partial<TransferData>,
+  updatedAt?: string
+): TransferData => {
+  const next = { ...transfer, ...updates };
+  if (updates.receivingCenter === undefined && updates.receivingCenterOther === undefined) {
+    return next;
+  }
+  const previousCenter = getTransferCenterLabel(transfer);
+  if (!previousCenter.trim()) return next;
+  const oldPackId = resolveTransferPaperworkPack(previousCenter)?.id;
+  const nextPackId = resolveTransferPaperworkPack(getTransferCenterLabel(next))?.id;
+  if (oldPackId === nextPackId) return next;
+
+  const paperwork = { ...next.paperwork };
+  const changedAt = updatedAt || new Date().toISOString();
+  for (const packId of [oldPackId, nextPackId]) {
+    if (!packId) continue;
+    const draft = paperwork[packId] ?? getSavedMovementPaperwork(transfer, packId);
+    if (draft) paperwork[packId] = invalidateTransferPaperworkReview(draft, changedAt);
+  }
+  return Object.keys(paperwork).length ? { ...next, paperwork } : next;
+};
 
 export const resolveUpdateDischargeMovement = ({
   record,
@@ -79,10 +111,11 @@ export const resolveUpdateTransferMovement = ({
   record,
   id,
   updates,
+  updatedAt,
 }: UpdateTransferMovementInput): DailyRecord => ({
   ...record,
   transfers: record.transfers.map(transfer =>
-    transfer.id === id ? { ...transfer, ...updates } : transfer
+    transfer.id === id ? updateTransferDestination(transfer, updates, updatedAt) : transfer
   ),
 });
 

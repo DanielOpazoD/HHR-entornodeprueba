@@ -43,6 +43,8 @@ import type {
 } from '@/types/movements';
 import { buildManualMovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
+import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`Transfer ${action} persistence failed`, error);
@@ -110,16 +112,33 @@ export const usePatientTransfers = (
   );
 
   const updateTransfer: UpdateTransferAction = useCallback(
-    (id, updates) => {
+    (id, updates, paperworkPrecondition) => {
       const currentRecord = recordRef.current;
       if (!currentRecord) return undefined;
       const previous = currentRecord.transfers.find(transfer => transfer.id === id);
       if (!previous || isMovementDeleted(previous)) return Promise.resolve(false);
+      let confirmedUpdates = updates;
+      if (paperworkPrecondition) {
+        const { packId, revision } = paperworkPrecondition;
+        const activePackId = resolveTransferPaperworkPack(getTransferCenterLabel(previous))?.id;
+        const nextDraft = updates.paperwork?.[packId];
+        if (
+          activePackId !== packId ||
+          previous.paperwork?.[packId]?.updatedAt !== revision ||
+          !nextDraft
+        ) {
+          return Promise.resolve(false);
+        }
+        confirmedUpdates = {
+          ...updates,
+          paperwork: { ...previous.paperwork, [packId]: nextDraft },
+        };
+      }
       return executeMovementMutation(recordToMutate =>
         resolveUpdateTransferMovement({
           record: recordToMutate,
           id,
-          updates,
+          updates: confirmedUpdates,
         })
       )
         .then(() => {

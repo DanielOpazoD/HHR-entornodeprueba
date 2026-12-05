@@ -1,3 +1,4 @@
+import { TransferPaperworkMapSchema } from './transferPaperwork';
 import * as z from 'zod/mini';
 import { Specialty } from '@/types/domain/patientClassification';
 import { DischargeData, TransferData, CMAData, MovementProvenance } from '@/types/domain/movements';
@@ -109,6 +110,7 @@ export const TransferDataSchema: z.ZodMiniType<TransferData, unknown> = z.looseO
   receivingCenter: DefaultEmptyStringSchema,
   receivingCenterOther: NullableOptionalStringSchema,
   transferEscort: NullableOptionalStringSchema,
+  paperwork: z.optional(z.catch(TransferPaperworkMapSchema, {})),
   age: NullableOptionalStringSchema,
   insurance: NullableOptionalStringSchema,
   origin: NullableOptionalStringSchema,

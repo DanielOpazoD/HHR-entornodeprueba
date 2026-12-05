@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Baby, ClipboardList, Share2 } from 'lucide-react';
 import { getTimeRoundedToStep } from '@/utils/dateUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -8,9 +8,20 @@ import { MovementDateTimeField } from '@/features/census/components/movements/sh
 import { MovementFinalStateNotice } from '@/features/census/components/movements/shared/MovementFinalStateNotice';
 import { useTransferModalForm } from '@/features/census/components/movements/useTransferModalForm';
 import type { TransferModalProps } from '@/features/census/types/censusActionModalContracts';
-import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
+import { useOptionalDailyRecordRecord } from '@/context/DailyRecordContext';
+import { useOptionalDailyRecordPatch } from '@/context/useDailyRecordScopedActions';
+import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { useLatestRef } from '@/hooks/useLatestRef';
+import type { TransferPaperworkDraft } from '@/types/domain/movements';
+import {
+  readPreviousTransferPaperwork,
+  getPreparedPaperworkForHospital,
+  preferRecentTransferPaperwork,
+  savePreTransferPaperwork,
+} from '@/features/census/controllers/preTransferPaperworkController';
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
 import {
+  applyTransferPaperworkAction,
   buildTransferPaperworkDraft,
   getRecordedTransferAssessments,
   getTransferPaperworkSourceValues,
@@ -18,10 +29,17 @@ import {
   isTransferPaperworkEnabled,
 } from '@/features/census/controllers/transferPaperworkController';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
-import type { PreparedTransferPaperwork } from '@/types/movements';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { TransferPaperworkDialog } from './transfer/TransferPaperworkDialog';
 
 export type { TransferUpdateField } from '@/features/census/types/censusActionModalContracts';
+
+interface OpenPaperwork {
+  visible: boolean;
+  key: string;
+  current: TransferPaperworkDraft | undefined;
+  earlier: TransferPaperworkDraft | undefined;
+}
 
 export const TransferModal: React.FC<TransferModalProps> = ({
   bedId,
@@ -42,25 +60,51 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   diagnosis,
   recordDate = '',
 }) => {
-  const beds = useOptionalDailyRecordBeds();
-  const patient = isOpen && !isEditing && bedId ? beds?.[bedId] : undefined;
+  const record = useOptionalDailyRecordRecord();
+  const patchRecord = useOptionalDailyRecordPatch();
+  const repository = useOptionalRepositories()?.dailyRecord;
+  const recordRef = useLatestRef(record);
+  const patient = isOpen && !isEditing && bedId ? record?.beds[bedId] : undefined;
   const center = getTransferCenterLabel({ receivingCenter, receivingCenterOther });
   const pack =
     isTransferPaperworkEnabled() && patient?.patientName
       ? resolveTransferPaperworkPack(center)
       : undefined;
   const subject = patient ? getTransferPaperworkSubject(patient) : '';
-  const scope = JSON.stringify([recordDate, bedId, pack?.id]);
-  const [openedPaperwork, setOpenedPaperwork] = useState<{ scope: string; subject: string }>();
-  const [prepared, setPrepared] = useState<{
-    scope: string;
-    paperwork: PreparedTransferPaperwork;
-  }>();
-  const activePreparation = prepared?.scope === scope && pack ? prepared.paperwork : undefined;
-  const showPaperwork = openedPaperwork?.scope === scope && openedPaperwork.subject === subject;
+  const paperworkKey = JSON.stringify([recordDate, bedId, subject, pack?.id]);
+  const paperworkKeyRef = useLatestRef(paperworkKey);
+  const openingId = useRef(0);
+  const [loadingPaperwork, setLoadingPaperwork] = useState<string>();
+  const [openedPaperwork, setOpenedPaperwork] = useState<OpenPaperwork>();
+  const activePaperwork =
+    openedPaperwork?.visible && openedPaperwork.key === paperworkKey ? openedPaperwork : undefined;
+  const storedDraft = pack ? getPreparedPaperworkForHospital(patient, pack.id) : undefined;
+
+  const openPaperwork = async () => {
+    if (!patient || !pack || !recordDate) return;
+    const request = ++openingId.current;
+    const session = guardAuthoringSession();
+    if (!session.isCurrent()) return;
+    setLoadingPaperwork(paperworkKey);
+    const earlier = await readPreviousTransferPaperwork(
+      repository,
+      recordDate,
+      patient,
+      pack.id,
+      session.isCurrent
+    );
+    if (request !== openingId.current) return;
+    setLoadingPaperwork(undefined);
+    if (paperworkKeyRef.current !== paperworkKey || !session.isCurrent()) return;
+    const currentPatient = bedId ? recordRef.current?.beds[bedId] : undefined;
+    const current = getPreparedPaperworkForHospital(currentPatient, pack.id);
+    setOpenedPaperwork({ visible: true, key: paperworkKey, current, earlier });
+  };
+
   const closeTransfer = () => {
+    openingId.current++;
+    setLoadingPaperwork(undefined);
     setOpenedPaperwork(undefined);
-    setPrepared(undefined);
     onClose();
   };
 
@@ -91,12 +135,27 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     transferEscort,
     diagnosis,
     onUpdate,
-    onConfirm: data =>
-      onConfirm(activePreparation ? { ...data, preparedPaperwork: activePreparation } : data),
+    onConfirm: data => {
+      const recoveredDraft =
+        pack && openedPaperwork?.key === paperworkKey
+          ? preferRecentTransferPaperwork(
+              storedDraft,
+              preferRecentTransferPaperwork(openedPaperwork.current, openedPaperwork.earlier)
+            )
+          : undefined;
+      onConfirm(
+        pack && recoveredDraft
+          ? {
+              ...data,
+              preparedPaperwork: { hospitalId: pack.id, subject, draft: recoveredDraft },
+            }
+          : data
+      );
+    },
     resolveDefaultTime: getTimeRoundedToStep,
   });
 
-  if (showPaperwork && patient && pack) {
+  if (activePaperwork && patient && pack && bedId && patchRecord) {
     const sourceValues = getTransferPaperworkSourceValues(
       {
         patientName: patient.patientName,
@@ -113,7 +172,35 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       },
       recordDate
     );
-    const previous = activePreparation?.subject === subject ? activePreparation.draft : undefined;
+    const previous = preferRecentTransferPaperwork(
+      activePaperwork.current,
+      activePaperwork.earlier
+    );
+    const persist = async (draft: TransferPaperworkDraft): Promise<boolean> => {
+      const liveRecord = recordRef.current;
+      if (!liveRecord || liveRecord.date !== recordDate) return false;
+      const session = guardAuthoringSession();
+      try {
+        session.check();
+        const saved = await savePreTransferPaperwork({
+          record: liveRecord,
+          bedId,
+          hospitalId: pack.id,
+          subject,
+          expectedCurrent: activePaperwork.current,
+          draft,
+          patchRecord,
+        });
+        if (!saved || !session.isCurrent()) return false;
+        setOpenedPaperwork(current =>
+          current?.key === paperworkKey ? { ...current, current: draft } : current
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     return (
       <TransferPaperworkDialog
         patientName={patient.patientName}
@@ -121,27 +208,36 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         documents={pack.documents}
         sourceValues={sourceValues}
         assessments={getRecordedTransferAssessments({ originalData: patient })}
-        initialValues={previous?.values || {}}
-        saveLabel="Aplicar al traslado"
-        saveSuccessMessage="Datos preparados. Se guardarán en el episodio cuando confirmes el traslado."
-        onSave={async values => {
-          setPrepared({
-            scope,
-            paperwork: {
-              hospitalId: pack.id,
-              subject,
-              draft: buildTransferPaperworkDraft(
-                pack,
-                values,
-                sourceValues,
-                previous,
-                new Date().toISOString()
-              ),
-            },
-          });
-          return true;
+        initialValues={previous?.values ?? {}}
+        initialDraft={previous}
+        egressConfirmed={false}
+        saveLabel="Guardar preparación"
+        saveSuccessMessage="Preparación guardada. Puedes retomarla en el próximo turno."
+        onSave={values =>
+          persist(
+            buildTransferPaperworkDraft(
+              pack,
+              values,
+              sourceValues,
+              previous,
+              new Date().toISOString()
+            )
+          )
+        }
+        onAction={async (values, action) => {
+          const draft = applyTransferPaperworkAction(
+            pack,
+            action,
+            values,
+            sourceValues,
+            previous,
+            new Date().toISOString()
+          );
+          return draft && (await persist(draft)) ? draft : undefined;
         }}
-        onClose={() => setOpenedPaperwork(undefined)}
+        onClose={() =>
+          setOpenedPaperwork(current => (current ? { ...current, visible: false } : current))
+        }
       />
     );
   }
@@ -225,20 +321,21 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               />
             </label>
           )}
-          {pack && (
+          {pack && patchRecord && (
             <div className="space-y-1">
               <button
                 type="button"
-                onClick={() => setOpenedPaperwork({ scope, subject })}
-                className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                disabled={loadingPaperwork === paperworkKey}
+                onClick={() => void openPaperwork()}
+                className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
                 <ClipboardList size={16} aria-hidden="true" />
-                Preparar formularios
+                {loadingPaperwork === paperworkKey
+                  ? 'Buscando preparación…'
+                  : 'Preparar formularios'}
               </button>
-              {activePreparation?.subject === subject && (
-                <p className="text-xs text-slate-600">
-                  Datos preparados para guardar con el traslado.
-                </p>
+              {storedDraft && (
+                <p className="text-xs text-slate-600">Hay una preparación guardada en el censo.</p>
               )}
             </div>
           )}

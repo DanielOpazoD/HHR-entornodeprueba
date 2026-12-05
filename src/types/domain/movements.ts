@@ -94,11 +94,27 @@ export interface DischargeData extends MovementTombstoneFields, MovementEpisodeF
   ieehData?: IeehData; // Persisted IEEH PDF generation data
 }
 
+export interface TransferPaperworkReview {
+  revision: string;
+  reviewedAt: string;
+}
+
+export interface TransferPaperworkSendReceipt extends TransferPaperworkReview {
+  sentAt: string;
+}
+
+export interface TransferPaperworkDocumentRecord {
+  review?: TransferPaperworkReview;
+  sent?: TransferPaperworkSendReceipt;
+  sentHistory?: TransferPaperworkSendReceipt[];
+}
+
 export interface TransferPaperworkDraft {
   version: 1;
   updatedAt: string;
   templateVersions: Record<string, string>;
   values: Record<string, string>;
+  documents?: Record<string, TransferPaperworkDocumentRecord>;
 }
 
 export interface TransferData extends MovementTombstoneFields, MovementEpisodeFields {

@@ -16,7 +16,18 @@ import type { TransferExecutionInput } from '@/features/census/domain/movements/
 import type { TransferState } from '@/domain/censusActionContracts';
 import { useAuth } from '@/context/AuthContext';
 import { recordCriticalClinicalAction } from '@/services/observability/criticalClinicalActionRecorder';
-import { getTransferPaperworkSubject } from '@/features/census/controllers/transferPaperworkController';
+import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import {
+  getTransferPaperworkSubject,
+  isTransferPaperworkEnabled,
+} from '@/features/census/controllers/transferPaperworkController';
+import {
+  getPreparedPaperworkForHospital,
+  preferRecentTransferPaperwork,
+  readPreviousTransferPaperwork,
+} from '@/features/census/controllers/preTransferPaperworkController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 
 const resolveTransferDestinationHospital = (
   receivingCenter: string,
@@ -52,6 +63,7 @@ export const useCensusTransferCommand = ({
   notifyError,
 }: UseCensusTransferCommandParams) => {
   const { currentUser } = useAuth();
+  const dailyRecord = useOptionalRepositories()?.dailyRecord;
   const createdByEmail = currentUser?.email ?? 'census-auto@local';
 
   return useCensusModalCommand<TransferExecutionInput>(async data => {
@@ -75,6 +87,42 @@ export const useCensusTransferCommand = ({
       transferState.receivingCenter,
       transferState.receivingCenterOther
     );
+    const pack =
+      !transferState.recordId && isTransferPaperworkEnabled()
+        ? resolveTransferPaperworkPack(destinationHospital)
+        : undefined;
+    let transferData = data;
+    if (record && patient && bedId && pack && !data?.preparedPaperwork) {
+      const subject = getTransferPaperworkSubject(patient);
+      const session = guardAuthoringSession();
+      const stillOpen = () => session.isCurrent() && transferStateRef.current === transferState;
+      const earlier = await readPreviousTransferPaperwork(
+        dailyRecord,
+        record.date,
+        patient,
+        pack.id,
+        stillOpen
+      );
+      if (!stillOpen()) return;
+      const live = recordRef.current;
+      const livePatient = live?.date === record.date ? live.beds[bedId] : undefined;
+      if (!livePatient || getTransferPaperworkSubject(livePatient) !== subject) {
+        notifyError(
+          buildTransferErrorNotification(
+            'TRANSFER_TARGET_MISSING',
+            'La identidad o el episodio de la cama cambió. Revisa el paciente antes de continuar.'
+          )
+        );
+        return;
+      }
+      const draft = preferRecentTransferPaperwork(
+        getPreparedPaperworkForHospital(livePatient, pack.id),
+        earlier
+      );
+      if (draft) {
+        transferData = { ...data, preparedPaperwork: { hospitalId: pack.id, subject, draft } };
+      }
+    }
     const recordTransferCriticalAction = (
       outcome: 'success' | 'failed',
       issues?: string[],
@@ -95,7 +143,7 @@ export const useCensusTransferCommand = ({
 
     const result = executeTransferController({
       transferState,
-      data,
+      data: transferData,
       stabilityRules: stabilityRulesRef.current,
       nowTime: getCurrentTime(),
       actions: {

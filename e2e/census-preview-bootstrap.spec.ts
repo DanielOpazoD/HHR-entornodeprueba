@@ -1,6 +1,8 @@
 import moaCatalogFixture from '../src/tests/fixtures/moa/catalog.json' with { type: 'json' };
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import PizZip from 'pizzip';
 import { checkCensusToolbarRefresh } from './fixtures/censusToolbarRefresh';
 import { test, expect, type Page } from '@playwright/test';
 import { bootstrapSeededRecord, buildCanonicalE2ERecord, MOCK_USERS } from './fixtures/auth';
@@ -1336,22 +1338,52 @@ test('prepares, persists and downloads the transfer paperwork pilot', async ({
   });
   await page.goto(`/censo?date=${date}`);
   const bed = page.locator('[data-testid="patient-row"][data-bed-id="R1"]').first();
-  await expect(bed.locator('input[name="patientName"]')).toHaveValue(patientName);
-  await bed.getByTitle('Acciones', { exact: true }).evaluate(element => {
-    (element as HTMLButtonElement).click();
-  });
-  await page.getByText('Trasladar', { exact: true }).click();
-
   const confirm = page.getByRole('dialog', { name: 'Confirmar Traslado' });
-  await confirm.getByLabel('Centro que Recibe').selectOption('Hospital Salvador');
-  await confirm.getByRole('button', { name: 'Preparar formularios' }).click();
+  const openPreparation = async () => {
+    await expect(bed.locator('input[name="patientName"]')).toHaveValue(patientName);
+    await bed.getByTitle('Acciones', { exact: true }).evaluate(element => {
+      (element as HTMLButtonElement).click();
+    });
+    await page.getByText('Trasladar', { exact: true }).click();
+    await confirm.getByLabel('Centro que Recibe').selectOption('Hospital Salvador');
+    await confirm.getByRole('button', { name: /Preparar|Continuar|Retomar/ }).click();
+  };
+  await openPreparation();
   const paperwork = page.getByRole('dialog', { name: 'Formularios de traslado' });
+  const workflowState = (label: string) =>
+    paperwork.getByText(label, { exact: true }).locator('..').locator('dd');
+  const selectCovid = () => paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
+  const selectIaas = () =>
+    paperwork.getByRole('radio', { name: /Formulario de traslado IAAS/ }).check();
+
   await expect(paperwork.getByText(/12 · Riesgo alto/)).toBeVisible();
-  await paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
+  await expect(workflowState('Egreso confirmado')).toHaveText('Por confirmar');
+  await paperwork.getByLabel('Responsable de los formularios').fill('Referente de prueba');
+  await selectCovid();
   await paperwork.getByLabel('Tos', { exact: true }).selectOption('No');
   await paperwork.getByLabel('Observación de enfermería al traslado').fill('Observación sintética');
-  await paperwork.getByRole('button', { name: 'Aplicar al traslado' }).click();
-  await expect(paperwork.getByRole('status')).toContainText('Datos preparados');
+  await paperwork.getByRole('button', { name: 'Guardar preparación' }).click();
+  await expect(paperwork.getByText(/Preparación guardada/)).toBeVisible();
+
+  await page.reload();
+  await openPreparation();
+  await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
+    'Referente de prueba'
+  );
+  await selectCovid();
+  await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('No');
+  await expect(
+    paperwork.getByLabel('Fiebre', { exact: true }).locator('option:checked')
+  ).toHaveText('Por aclarar');
+
+  const review = () => paperwork.getByRole('button', { name: 'Marcar como revisado' }).click();
+  await review();
+  await expect(workflowState('Documentación revisada')).toHaveText('1 de 3');
+  await paperwork.getByRole('button', { name: 'Registrar envío' }).click();
+  await expect(workflowState('Envío registrado')).toHaveText('1 de 3');
+  await selectIaas();
+  await review();
+  await expect(workflowState('Documentación revisada')).toHaveText('2 de 3');
   await paperwork.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
   await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
 
@@ -1359,18 +1391,25 @@ test('prepares, persists and downloads the transfer paperwork pilot', async ({
     name: `Formularios de traslado de ${patientName}`,
   });
   await paperworkButton.click();
+  await expect(workflowState('Egreso confirmado')).toHaveText('Sí');
+  await expect(workflowState('Envío registrado')).toHaveText('1 de 3');
   await expect(paperwork.getByLabel('Observación de enfermería al traslado')).toHaveValue(
     'Observación sintética'
   );
-  await paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
+  await selectCovid();
   await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('No');
-  await paperwork.getByLabel('Responsable de la encuesta').fill('Referente de prueba');
+  await paperwork.getByRole('button', { name: 'Reabrir documento' }).click();
+  await expect(workflowState('Documentación revisada')).toHaveText('1 de 3');
+  await expect(workflowState('Envío registrado')).toHaveText('0 de 3');
+  await paperwork.getByLabel('Tos', { exact: true }).selectOption('Sí');
   await paperwork.getByRole('button', { name: 'Guardar borrador' }).click();
-  await expect(paperwork.getByRole('status')).toContainText('Borrador guardado');
+  await expect(paperwork.getByText(/Borrador guardado/)).toBeVisible();
   await page.reload();
   await paperworkButton.click();
-  await paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
-  await expect(paperwork.getByLabel('Responsable de la encuesta')).toHaveValue(
+  await selectCovid();
+  await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('Sí');
+  await expect(workflowState('Documentación revisada')).toHaveText('1 de 3');
+  await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
     'Referente de prueba'
   );
 
@@ -1384,7 +1423,11 @@ test('prepares, persists and downloads the transfer paperwork pilot', async ({
     await paperwork.getByRole('button', { name: `Descargar ${extension}` }).click();
     const download = await pendingDownload;
     expect(download.suggestedFilename()).toBe(name);
-    await download.saveAs(testInfo.outputPath(name));
+    const outputPath = testInfo.outputPath(name);
+    await download.saveAs(outputPath);
+    const archive = new PizZip(await readFile(outputPath));
+    const part = extension === 'XLSX' ? 'xl/worksheets/sheet1.xml' : 'word/document.xml';
+    expect(archive.file(part)?.asText()).toContain('Referente de prueba');
   }
   await testInfo.attach('formulario-traslado', {
     body: await paperwork.screenshot(),

@@ -5,6 +5,7 @@ export interface TransferPaperworkField {
   options?: readonly string[];
   multiline?: boolean;
   maxLength?: number;
+  sharedKey?: 'preparedBy';
 }
 
 export interface TransferPaperworkDocument {
@@ -22,6 +23,23 @@ export interface TransferPaperworkPack {
 }
 
 export const transferPaperworkYesNo = ['Sí', 'No'] as const;
+
+export const transferPaperworkSharedFields = [
+  { key: 'preparedBy', label: 'Responsable de los formularios', maxLength: 56 },
+] as const satisfies readonly TransferPaperworkField[];
+
+export const getTransferPaperworkFieldValue = (
+  field: TransferPaperworkField,
+  values: Readonly<Record<string, string>>
+): string => {
+  const value = values[field.key] ?? '';
+  return !value.trim() && field.sharedKey ? (values[field.sharedKey] ?? '') : value;
+};
+
+export const isTransferPaperworkYesNo = (field: TransferPaperworkField): boolean =>
+  field.options?.length === transferPaperworkYesNo.length &&
+  field.options[0] === transferPaperworkYesNo[0] &&
+  field.options[1] === transferPaperworkYesNo[1];
 
 const personFields: readonly TransferPaperworkField[] = [
   { key: 'patientName', label: 'Nombre del paciente', required: true, maxLength: 100 },
@@ -83,7 +101,12 @@ const salvador: TransferPaperworkPack = {
         ...contactFields('iaasInfectionControl', 'IAAS'),
         ...contactFields('iaasMicrobiology', 'Microbiología'),
         ...contactFields('iaasTreatingTeam', 'Equipo tratante'),
-        { key: 'iaasPreparedBy', label: 'Nombre de la persona responsable', maxLength: 60 },
+        {
+          key: 'iaasPreparedBy',
+          label: 'Nombre de la persona responsable',
+          maxLength: 60,
+          sharedKey: 'preparedBy',
+        },
         { key: 'iaasPreparedDate', label: 'Fecha de emisión del formulario', maxLength: 20 },
       ],
     },
@@ -99,7 +122,12 @@ const salvador: TransferPaperworkPack = {
         yesNo('covidFever', 'Fiebre'),
         yesNo('covidTasteSmellLoss', 'Ausencia de gusto u olfato'),
         yesNo('covidHeadache', 'Cefalea'),
-        { key: 'covidPreparedBy', label: 'Responsable de la encuesta', maxLength: 56 },
+        {
+          key: 'covidPreparedBy',
+          label: 'Responsable de la encuesta',
+          maxLength: 56,
+          sharedKey: 'preparedBy',
+        },
         { key: 'covidPreparedRole', label: 'Cargo de la persona responsable', maxLength: 30 },
       ],
     },
@@ -138,7 +166,12 @@ const salvador: TransferPaperworkPack = {
         { key: 'escort', label: 'Acompañante en vuelo', maxLength: 70 },
         { key: 'ambulanceContactPhone', label: 'Celular de contacto', maxLength: 24 },
         { key: 'ambulanceNotes', label: 'Observaciones', multiline: true, maxLength: 240 },
-        { key: 'ambulancePreparedBy', label: 'Responsable de la solicitud', maxLength: 60 },
+        {
+          key: 'ambulancePreparedBy',
+          label: 'Responsable de la solicitud',
+          maxLength: 60,
+          sharedKey: 'preparedBy',
+        },
       ],
     },
   ],

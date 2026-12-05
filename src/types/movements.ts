@@ -62,7 +62,8 @@ export type AddTransferAction = (bedId: string, payload: TransferCommandPayload)
 
 export type UpdateTransferAction = (
   id: string,
-  updates: Partial<TransferData>
+  updates: Partial<TransferData>,
+  paperworkPrecondition?: { packId: string; revision?: string }
 ) => void | Promise<boolean>;
 export type DeleteTransferAction = (id: string) => void;
 export type UndoTransferAction = (id: string) => void;

@@ -13,6 +13,7 @@ import type { ClinicalSyncCheckpoint } from './clinicalSync';
 import type { FhirResource } from './fhir';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import type { EloisaManualImportAudit } from '@/shared/contracts/eloisaManualImport';
+import type { TransferPaperworkDraft } from './movements';
 import type { SpecialtyDecisionMeta } from './specialtyDecision';
 
 export type AdmissionOrigin = 'CAE' | 'APS' | 'Urgencias' | 'Pabellón' | 'Otro';
@@ -77,6 +78,9 @@ export interface PatientData {
   /** Proven parental identity for source PDF validation, never the RN personal document. */
   neonatalMaternalRut?: string;
   neonatalPlacementDecision?: NeonatalPlacementDecision;
+
+  /** Drafts awaiting transfer, bound to this hospitalization and the receiving hospital. */
+  transferPaperwork?: Record<string, { subject: string; draft: TransferPaperworkDraft }>;
 
   patientName: string;
   firstName?: string;

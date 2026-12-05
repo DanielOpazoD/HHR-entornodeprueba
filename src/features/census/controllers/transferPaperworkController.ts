@@ -1,25 +1,47 @@
-import type { TransferData, TransferPaperworkDraft } from '@/types/domain/movements';
+import type {
+  TransferData,
+  TransferPaperworkDocumentRecord,
+  TransferPaperworkDraft,
+} from '@/types/domain/movements';
 import { resolveMovementHistoricalAdmissionDate } from '@/types/domain/movements';
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { formatRut, isValidRut } from '@/utils/rutUtils';
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
 import { resolveMovementDisplayDate } from '@/features/census/controllers/censusMovementDatePresentationController';
-import type { TransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import {
+  resolveTransferPaperworkPack,
+  transferPaperworkSharedFields,
+  type TransferPaperworkDocument,
+  type TransferPaperworkPack,
+} from '@/features/census/services/transfer-paperwork/catalog';
+import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
+import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';
+import { fieldValueDigest } from '@/services/storage/sync/fieldWriteAttribution';
 import type { PatientData } from '@/types/domain/patient';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
 export const isTransferPaperworkEnabled = () =>
   import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true';
 
 export const getTransferPaperworkSubject = (
-  patient: Pick<PatientData, 'clinicalEpisodeId' | 'patientName' | 'rut' | 'admissionDate'>
-) =>
-  JSON.stringify([
-    patient.clinicalEpisodeId,
-    patient.patientName,
-    patient.rut,
-    patient.admissionDate,
-  ]);
+  patient: Pick<
+    PatientData,
+    'clinicalEpisodeId' | 'patientName' | 'rut' | 'documentType' | 'admissionDate' | 'admissionTime'
+  >
+) => {
+  const episodeId = resolveAccreditedClinicalEpisodeId(patient);
+  return episodeId
+    ? JSON.stringify(['episode', episodeId])
+    : JSON.stringify([
+        'legacy',
+        patient.patientName,
+        patient.documentType,
+        patient.rut,
+        patient.admissionDate,
+        patient.admissionTime,
+      ]);
+};
 
 type TransferPaperworkSource = Pick<
   TransferData,
@@ -53,6 +75,29 @@ const getEpisodeSnapshot = (transfer: Pick<TransferData, 'clinicalEpisodeId' | '
     return undefined;
   }
   return patient;
+};
+
+/** Imported movements can carry a preparation in their episode snapshot before a center is known. */
+export const getSavedMovementPaperwork = (
+  transfer: TransferData,
+  hospitalId: string
+): TransferPaperworkDraft | undefined => {
+  const saved = transfer.paperwork?.[hospitalId];
+  if (saved) return saved;
+  const patient = getEpisodeSnapshot(transfer);
+  if (!patient) return undefined;
+  const sameEpisode =
+    transfer.clinicalEpisodeId && transfer.clinicalEpisodeId === patient.clinicalEpisodeId;
+  if (
+    !sameEpisode &&
+    (!transfer.rut || patient.patientName !== transfer.patientName || patient.rut !== transfer.rut)
+  ) {
+    return undefined;
+  }
+  const preparation = patient.transferPaperwork?.[hospitalId];
+  return preparation?.subject === getTransferPaperworkSubject(patient)
+    ? preparation.draft
+    : undefined;
 };
 
 export const getTransferPaperworkSourceValues = (
@@ -126,6 +171,86 @@ export const getRecordedTransferAssessments = (
   });
 };
 
+export interface TransferPaperworkAction {
+  type: 'review' | 'reopen' | 'send';
+  documentId: string;
+}
+
+interface TransferPaperworkDocumentStatus {
+  state: 'pending-review' | 'reviewed' | 'sent';
+  reviewedAt?: string;
+  sentAt?: string;
+  lastSentAt?: string;
+}
+
+const documentRevision = (
+  document: TransferPaperworkDocument,
+  values: Readonly<Record<string, string>>,
+  sources: Readonly<Record<string, string>>
+): string | undefined => {
+  const destination = sources.receivingCenter ?? '';
+  try {
+    const resolved = resolveTransferPaperworkTemplateValues(document, { ...values, ...sources });
+    return fieldValueDigest([
+      document.id,
+      document.version,
+      resolveTransferPaperworkPack(destination)?.id ??
+        destination.normalize('NFC').trim().toLocaleLowerCase('es-CL').replace(/\s+/g, ' '),
+      Object.fromEntries(resolved),
+    ]);
+  } catch (error) {
+    if (error instanceof TransferPaperworkDownloadError) return undefined;
+    throw error;
+  }
+};
+
+export const getTransferPaperworkDocumentStatus = (
+  document: TransferPaperworkDocument,
+  values: Readonly<Record<string, string>>,
+  sources: Readonly<Record<string, string>>,
+  draft?: TransferPaperworkDraft
+): TransferPaperworkDocumentStatus => {
+  const record = draft?.documents?.[document.id];
+  const review = record?.review;
+  const sent = record?.sent;
+  const previousSend = sent ? { lastSentAt: sent.sentAt } : {};
+  if (!review || review.revision !== documentRevision(document, values, sources)) {
+    return { state: 'pending-review', ...previousSend };
+  }
+  if (sent?.revision === review.revision && sent.reviewedAt === review.reviewedAt) {
+    return { state: 'sent', reviewedAt: review.reviewedAt, sentAt: sent.sentAt, ...previousSend };
+  }
+  return { state: 'reviewed', reviewedAt: review.reviewedAt, ...previousSend };
+};
+
+const clearDocumentReview = (
+  documents: Record<string, TransferPaperworkDocumentRecord>,
+  documentId: string
+) => {
+  const record = documents[documentId];
+  if (record?.sent) {
+    documents[documentId] = {
+      sent: record.sent,
+      ...(record.sentHistory ? { sentHistory: record.sentHistory } : {}),
+    };
+  } else {
+    delete documents[documentId];
+  }
+};
+
+export const invalidateTransferPaperworkReview = (
+  draft: TransferPaperworkDraft,
+  updatedAt: string
+): TransferPaperworkDraft => {
+  const documents = { ...draft.documents };
+  const reviewedIds = Object.keys(documents).filter(id => documents[id]?.review);
+  if (!reviewedIds.length) return draft;
+  for (const id of reviewedIds) clearDocumentReview(documents, id);
+  const next: TransferPaperworkDraft = { ...draft, updatedAt, documents };
+  if (!Object.keys(documents).length) delete next.documents;
+  return next;
+};
+
 export const buildTransferPaperworkDraft = (
   pack: TransferPaperworkPack,
   values: Readonly<Record<string, string>>,
@@ -133,7 +258,10 @@ export const buildTransferPaperworkDraft = (
   previous: TransferPaperworkDraft | undefined,
   updatedAt: string
 ): TransferPaperworkDraft => {
-  const editable = new Map<string, number>([['assessmentNote', 1500]]);
+  const editable = new Map<string, number>([
+    ['assessmentNote', 1500],
+    ...transferPaperworkSharedFields.map(field => [field.key, field.maxLength] as [string, number]),
+  ]);
   for (const document of pack.documents) {
     for (const field of document.fields) {
       if (!Object.hasOwn(sources, field.key)) editable.set(field.key, field.maxLength ?? 250);
@@ -142,9 +270,21 @@ export const buildTransferPaperworkDraft = (
   const nextValues = { ...previous?.values };
   for (const [key, maxLength] of editable) {
     if (!Object.hasOwn(values, key)) continue;
-    const value = values[key]?.trim().slice(0, maxLength);
+    const value = Array.from(values[key]?.trim() ?? '')
+      .slice(0, maxLength)
+      .join('');
     if (value) nextValues[key] = value;
     else delete nextValues[key];
+  }
+  const documents = { ...previous?.documents };
+  for (const document of pack.documents) {
+    if (
+      documents[document.id]?.review &&
+      getTransferPaperworkDocumentStatus(document, nextValues, sources, previous).state ===
+        'pending-review'
+    ) {
+      clearDocumentReview(documents, document.id);
+    }
   }
   return {
     version: 1,
@@ -153,5 +293,58 @@ export const buildTransferPaperworkDraft = (
       pack.documents.map(document => [document.id, document.version])
     ),
     values: nextValues,
+    ...(Object.keys(documents).length ? { documents } : {}),
   };
+};
+
+export const applyTransferPaperworkAction = (
+  pack: TransferPaperworkPack,
+  action: TransferPaperworkAction,
+  values: Readonly<Record<string, string>>,
+  sources: Readonly<Record<string, string>>,
+  previous: TransferPaperworkDraft | undefined,
+  updatedAt: string
+): TransferPaperworkDraft | undefined => {
+  const document = pack.documents.find(item => item.id === action.documentId);
+  if (!document) return undefined;
+  const draft = buildTransferPaperworkDraft(pack, values, sources, previous, updatedAt);
+  const documents = { ...draft.documents };
+  const current = documents[document.id];
+
+  if (action.type === 'reopen') {
+    if (!previous?.documents?.[document.id]?.review) return undefined;
+    clearDocumentReview(documents, document.id);
+    draft.documents = documents;
+    if (!Object.keys(documents).length) delete draft.documents;
+    return draft;
+  }
+
+  const revision = documentRevision(document, draft.values, sources);
+  const submittedRevision = documentRevision(document, { ...previous?.values, ...values }, sources);
+  if (!revision || revision !== submittedRevision) return undefined;
+
+  if (action.type === 'review') {
+    // A reopened form must have a distinct review instance, even when its contents match.
+    if (
+      !current?.review &&
+      current?.sent?.revision === revision &&
+      current.sent.reviewedAt === updatedAt
+    ) {
+      return undefined;
+    }
+    documents[document.id] = current?.review
+      ? current
+      : { ...current, review: { revision, reviewedAt: updatedAt } };
+  } else {
+    const { review, sent, sentHistory } = current ?? {};
+    if (!review || (sent?.revision === review.revision && sent.reviewedAt === review.reviewedAt)) {
+      return undefined;
+    }
+    documents[document.id] = {
+      review,
+      sent: { ...review, sentAt: updatedAt },
+      ...(sent ? { sentHistory: [...(sentHistory ?? []), sent].slice(-5) } : {}),
+    };
+  }
+  return { ...draft, documents };
 };

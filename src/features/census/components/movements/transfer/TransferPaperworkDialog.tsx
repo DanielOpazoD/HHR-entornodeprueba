@@ -1,13 +1,28 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Download, Files } from 'lucide-react';
+import { Files } from 'lucide-react';
 
 import { BaseModal } from '@/components/shared/BaseModal';
-import type {
-  TransferPaperworkDocument,
-  TransferPaperworkField,
+import {
+  getTransferPaperworkDocumentStatus,
+  type TransferPaperworkAction,
+} from '@/features/census/controllers/transferPaperworkController';
+import {
+  getTransferPaperworkFieldValue,
+  transferPaperworkSharedFields,
+  type TransferPaperworkDocument,
+  type TransferPaperworkField,
 } from '@/features/census/services/transfer-paperwork/catalog';
 import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
+import type { TransferPaperworkDraft } from '@/types/domain/movements';
+import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';
+import {
+  missingPaperworkFields,
+  paperworkSecondaryButtonClass,
+  TransferPaperworkChecklist,
+  TransferPaperworkDocumentActions,
+  TransferPaperworkMilestones,
+} from './TransferPaperworkWorkflow';
 
 interface TransferPaperworkDialogProps {
   patientName: string;
@@ -16,7 +31,13 @@ interface TransferPaperworkDialogProps {
   sourceValues: Readonly<Record<string, string>>;
   assessments: readonly { label: string; value: string }[];
   initialValues: Readonly<Record<string, string>>;
+  initialDraft?: TransferPaperworkDraft;
+  egressConfirmed?: boolean;
   onSave?: (values: Record<string, string>) => Promise<boolean>;
+  onAction?: (
+    values: Record<string, string>,
+    action: TransferPaperworkAction
+  ) => Promise<TransferPaperworkDraft | undefined>;
   saveLabel?: string;
   saveSuccessMessage?: string;
   onClose: () => void;
@@ -25,13 +46,11 @@ interface TransferPaperworkDialogProps {
 const fieldClass =
   'min-h-10 w-full rounded-md border border-slate-400 bg-white px-2.5 py-2 text-base text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 read-only:bg-slate-50 aria-invalid:border-red-700';
 
-const secondaryButtonClass =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60';
-
 interface PaperworkInputProps {
   field: TransferPaperworkField;
   id: string;
   value: string;
+  fallbackValue?: string;
   imported: boolean;
   readOnly: boolean;
   invalid: boolean;
@@ -42,16 +61,15 @@ function PaperworkInput({
   field,
   id,
   value,
+  fallbackValue,
   imported,
   readOnly,
   invalid,
   onChange,
 }: PaperworkInputProps) {
-  const help = imported
-    ? value.trim()
-      ? 'Dato del traslado'
-      : 'Dato pendiente en el traslado'
-    : undefined;
+  let help: string | undefined;
+  if (imported) help = value.trim() ? 'Dato del traslado' : 'Dato pendiente en el traslado';
+  else if (fallbackValue) help = `Dato común: ${fallbackValue}.`;
   const controlProps = {
     id,
     name: field.key,
@@ -70,7 +88,7 @@ function PaperworkInput({
       </label>
       {field.options && !readOnly ? (
         <select {...controlProps} onChange={event => onChange(event.target.value)}>
-          <option value="">Pendiente</option>
+          <option value="">Por aclarar</option>
           {field.options.map(option => (
             <option key={option} value={option}>
               {option}
@@ -104,13 +122,29 @@ function PaperworkInput({
   );
 }
 
-const missingDocumentFields = (
-  document: TransferPaperworkDocument,
-  values: Readonly<Record<string, string>>
-) => document.fields.filter(field => field.required && !values[field.key]?.trim());
+const getCommonFields = (documents: readonly TransferPaperworkDocument[]) => {
+  const firstOccurrences = new Map<string, TransferPaperworkField>();
+  const common = new Map<string, TransferPaperworkField>();
+  const sharedKeys = new Set<string>();
+  for (const document of documents) {
+    for (const field of document.fields) {
+      if (field.sharedKey) sharedKeys.add(field.sharedKey);
+      const first = common.get(field.key) ?? firstOccurrences.get(field.key);
+      if (first) common.set(field.key, { ...first, required: first.required || field.required });
+      else firstOccurrences.set(field.key, field);
+    }
+  }
+  for (const field of transferPaperworkSharedFields) {
+    if (sharedKeys.has(field.key)) common.set(field.key, field);
+  }
+  return common;
+};
 
-const missingFieldsLabel = (count: number) =>
-  count === 1 ? '1 campo requerido pendiente' : `${count} campos requeridos pendientes`;
+const paperworkActionSuccess: Record<TransferPaperworkAction['type'], string> = {
+  review: 'Revisión registrada.',
+  reopen: 'Documento reabierto para revisión.',
+  send: 'Envío registrado.',
+};
 
 export function TransferPaperworkDialog({
   patientName,
@@ -119,7 +153,10 @@ export function TransferPaperworkDialog({
   sourceValues,
   assessments,
   initialValues,
+  initialDraft,
+  egressConfirmed = false,
   onSave,
+  onAction,
   saveLabel = 'Guardar borrador',
   saveSuccessMessage = 'Borrador guardado en el traslado.',
   onClose,
@@ -128,8 +165,11 @@ export function TransferPaperworkDialog({
   const [activeDocumentId, setActiveDocumentId] = useState(documents[0]?.id);
   const [values, setValues] = useState(initialValues);
   const [savedValues, setSavedValues] = useState(initialValues);
+  const [actionDraft, setActionDraft] = useState<TransferPaperworkDraft>();
   const [invalidDocumentId, setInvalidDocumentId] = useState<string>();
-  const [busy, setBusy] = useState<'save' | 'download' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'download' | TransferPaperworkAction['type'] | null>(
+    null
+  );
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
@@ -141,8 +181,20 @@ export function TransferPaperworkDialog({
     key => (values[key] || '') !== (savedValues[key] || '')
   );
   const reviewedValues = { ...values, ...sourceValues };
+  const commonFields = getCommonFields(documents);
   const activeDocument =
     documents.find(document => document.id === activeDocumentId) ?? documents[0];
+  const workflowDraft =
+    actionDraft && (!initialDraft || actionDraft.updatedAt >= initialDraft.updatedAt)
+      ? actionDraft
+      : initialDraft;
+  const documentStatuses = new Map(
+    documents.map(document => [
+      document.id,
+      getTransferPaperworkDocumentStatus(document, values, sourceValues, workflowDraft),
+    ])
+  );
+  const activeStatus = activeDocument && documentStatuses.get(activeDocument.id);
   const isImported = (key: string) => Object.hasOwn(sourceValues, key);
   const inputId = (key: string) => `${prefix}-${key}`;
 
@@ -182,20 +234,59 @@ export function TransferPaperworkDialog({
     }
   };
 
+  const identifyMissingFields = (document: TransferPaperworkDocument): boolean => {
+    const missing = missingPaperworkFields(document, reviewedValues);
+    if (!missing.length) return false;
+
+    setInvalidDocumentId(document.id);
+    setError(`Completa los campos requeridos: ${missing.map(field => field.label).join(', ')}.`);
+    const firstEditable = onSave && missing.find(field => !isImported(field.key));
+    const target = firstEditable && form.current?.elements.namedItem(firstEditable.key);
+    if (target instanceof HTMLElement) target.focus();
+    else alert.current?.focus();
+    return true;
+  };
+
+  const updateDocumentStatus = async (
+    document: TransferPaperworkDocument,
+    type: TransferPaperworkAction['type']
+  ) => {
+    if (!onAction || pending.current) return;
+    setError('');
+    setStatus('');
+    if (type === 'review' && identifyMissingFields(document)) return;
+
+    pending.current = true;
+    setBusy(type);
+    try {
+      if (type === 'review') resolveTransferPaperworkTemplateValues(document, reviewedValues);
+      const nextDraft = await onAction({ ...values }, { type, documentId: document.id });
+      if (!nextDraft) {
+        setError('No se pudo registrar el cambio. Los datos siguen abiertos para reintentar.');
+        return;
+      }
+      setActionDraft(nextDraft);
+      setValues(nextDraft.values);
+      setSavedValues(nextDraft.values);
+      setConfirmClose(false);
+      setStatus(paperworkActionSuccess[type]);
+    } catch (error) {
+      setError(
+        error instanceof TransferPaperworkDownloadError
+          ? error.message
+          : 'No se pudo registrar el cambio. Los datos siguen abiertos para reintentar.'
+      );
+    } finally {
+      pending.current = false;
+      setBusy(null);
+    }
+  };
+
   const download = async (document: TransferPaperworkDocument) => {
     if (pending.current) return;
     setError('');
     setStatus('');
-    const missing = missingDocumentFields(document, reviewedValues);
-    if (missing.length > 0) {
-      setInvalidDocumentId(document.id);
-      setError(`Completa los campos requeridos: ${missing.map(field => field.label).join(', ')}.`);
-      const firstEditable = onSave && missing.find(field => !isImported(field.key));
-      const target = firstEditable && form.current?.elements.namedItem(firstEditable.key);
-      if (target instanceof HTMLElement) target.focus();
-      else alert.current?.focus();
-      return;
-    }
+    if (identifyMissingFields(document)) return;
 
     pending.current = true;
     setBusy('download');
@@ -203,12 +294,13 @@ export function TransferPaperworkDialog({
     try {
       const { downloadTransferPaperworkDocument } =
         await import('@/features/census/services/transfer-paperwork/download');
-      await downloadTransferPaperworkDocument(
-        document,
-        Object.fromEntries(
-          document.fields.map(field => [field.key, reviewedValues[field.key] ?? ''])
-        )
+      const result = Object.fromEntries(
+        document.fields.map(field => [
+          field.key,
+          getTransferPaperworkFieldValue(field, reviewedValues) ?? '',
+        ])
       );
+      await downloadTransferPaperworkDocument(document, result);
       setStatus(
         hasChanges
           ? 'Descarga iniciada. Guarda el borrador para conservar los cambios.'
@@ -224,6 +316,29 @@ export function TransferPaperworkDialog({
       pending.current = false;
       setBusy(null);
     }
+  };
+
+  const renderField = (field: TransferPaperworkField, locked = false) => {
+    const rawValue = reviewedValues[field.key] ?? '';
+    const effectiveValue = getTransferPaperworkFieldValue(field, reviewedValues) ?? '';
+    const isReadOnly = !onSave || locked || isImported(field.key);
+    return (
+      <PaperworkInput
+        key={field.key}
+        field={field}
+        id={inputId(field.key)}
+        imported={isImported(field.key)}
+        value={isReadOnly ? effectiveValue : rawValue}
+        fallbackValue={!isReadOnly && effectiveValue !== rawValue ? effectiveValue : undefined}
+        readOnly={isReadOnly}
+        invalid={
+          invalidDocumentId === activeDocument?.id &&
+          !effectiveValue.trim() &&
+          Boolean(activeDocument?.fields.some(item => item.key === field.key && item.required))
+        }
+        onChange={value => updateValue(field.key, value)}
+      />
+    );
   };
 
   return (
@@ -242,6 +357,11 @@ export function TransferPaperworkDialog({
         <p className="text-sm text-slate-700">{hospitalLabel || 'Centro de destino pendiente'}</p>
       </div>
 
+      <TransferPaperworkMilestones
+        statuses={[...documentStatuses.values()]}
+        egressConfirmed={egressConfirmed}
+      />
+
       <form
         ref={form}
         method="post"
@@ -252,48 +372,34 @@ export function TransferPaperworkDialog({
       >
         {activeDocument ? (
           <>
-            <fieldset className="space-y-2" disabled={busy !== null}>
-              <legend className="mb-1 text-sm font-semibold text-slate-900">
-                Selecciona un documento
-              </legend>
-              {documents.map(document => {
-                const missingCount = missingDocumentFields(document, reviewedValues).length;
-                const optionId = `${prefix}-document-${document.id}`;
-                return (
-                  <div
-                    key={document.id}
-                    className="flex items-center gap-2 rounded-md border border-slate-200 px-3"
-                  >
-                    <input
-                      id={optionId}
-                      name={`${prefix}-document`}
-                      type="radio"
-                      value={document.id}
-                      checked={activeDocument.id === document.id}
-                      onChange={() => {
-                        setActiveDocumentId(document.id);
-                        setError('');
-                        setStatus('');
-                      }}
-                      aria-describedby={`${optionId}-readiness`}
-                      className="size-4 accent-blue-700"
-                    />
-                    <label
-                      htmlFor={optionId}
-                      className="flex min-h-10 flex-1 cursor-pointer flex-wrap items-center gap-x-1 py-2 text-sm font-medium text-slate-800"
-                    >
-                      {document.label}{' '}
-                      <span className="text-xs text-slate-600">
-                        ({document.format.toUpperCase()})
-                      </span>
-                    </label>
-                    <span id={`${optionId}-readiness`} className="text-xs text-slate-600">
-                      {missingCount ? missingFieldsLabel(missingCount) : 'Borrador descargable'}
-                    </span>
-                  </div>
-                );
-              })}
-            </fieldset>
+            {commonFields.size > 0 && (
+              <fieldset
+                disabled={busy !== null}
+                className="space-y-3 rounded-lg border border-slate-200 p-3"
+              >
+                <legend className="px-1 text-sm font-semibold text-slate-900">Datos comunes</legend>
+                <p className="text-sm text-slate-600">
+                  Los formularios reutilizan estos datos. Si cambia un dato utilizado, el documento
+                  correspondiente queda pendiente de revisión.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[...commonFields.values()].map(field => renderField(field))}
+                </div>
+              </fieldset>
+            )}
+            <TransferPaperworkChecklist
+              prefix={prefix}
+              documents={documents}
+              values={reviewedValues}
+              statuses={documentStatuses}
+              activeDocumentId={activeDocument.id}
+              disabled={busy !== null}
+              onSelect={documentId => {
+                setActiveDocumentId(documentId);
+                setError('');
+                setStatus('');
+              }}
+            />
 
             <fieldset
               disabled={busy !== null}
@@ -303,35 +409,30 @@ export function TransferPaperworkDialog({
                 Datos de {activeDocument.label}
               </legend>
               <p className="text-sm text-slate-600">
-                Revisa el formulario y completa las respuestas pendientes antes de enviarlo.
+                Las respuestas por aclarar quedan en blanco en el archivo.
               </p>
-              {activeDocument.fields.map(field => (
-                <PaperworkInput
-                  key={field.key}
-                  field={field}
-                  id={inputId(field.key)}
-                  imported={isImported(field.key)}
-                  value={reviewedValues[field.key] ?? ''}
-                  readOnly={!onSave || isImported(field.key)}
-                  invalid={
-                    invalidDocumentId === activeDocument.id &&
-                    Boolean(field.required) &&
-                    !reviewedValues[field.key]?.trim()
+              <div className="grid gap-3 sm:grid-cols-2">
+                {activeDocument.fields
+                  .filter(field => !commonFields.has(field.key))
+                  .map(field =>
+                    renderField(
+                      field,
+                      (activeStatus?.state ?? 'pending-review') !== 'pending-review'
+                    )
+                  )}
+              </div>
+              {activeStatus && (
+                <TransferPaperworkDocumentActions
+                  status={activeStatus}
+                  sendDescriptionId={`${prefix}-manual-send`}
+                  format={activeDocument.format}
+                  downloading={busy === 'download'}
+                  onStatusChange={
+                    onAction ? type => void updateDocumentStatus(activeDocument, type) : undefined
                   }
-                  onChange={value => updateValue(field.key, value)}
+                  onDownload={() => void download(activeDocument)}
                 />
-              ))}
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                disabled={busy !== null}
-                onClick={() => void download(activeDocument)}
-              >
-                <Download size={16} aria-hidden="true" />
-                {busy === 'download'
-                  ? 'Preparando archivo…'
-                  : `Descargar ${activeDocument.format.toUpperCase()}`}
-              </button>
+              )}
             </fieldset>
           </>
         ) : (
@@ -379,7 +480,7 @@ export function TransferPaperworkDialog({
           {error}
         </p>
         <p role="status" className="text-sm text-slate-700">
-          {status}
+          {status || (hasChanges ? 'Cambios pendientes de guardar.' : '')}
         </p>
         {confirmClose && (
           <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
@@ -389,7 +490,7 @@ export function TransferPaperworkDialog({
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
-                className={secondaryButtonClass}
+                className={paperworkSecondaryButtonClass}
                 onClick={() => setConfirmClose(false)}
                 disabled={busy !== null}
               >
@@ -397,7 +498,7 @@ export function TransferPaperworkDialog({
               </button>
               <button
                 type="button"
-                className={secondaryButtonClass}
+                className={paperworkSecondaryButtonClass}
                 onClick={onClose}
                 disabled={busy !== null}
               >
@@ -411,7 +512,7 @@ export function TransferPaperworkDialog({
             type="button"
             onClick={requestClose}
             disabled={busy !== null}
-            className={secondaryButtonClass}
+            className={paperworkSecondaryButtonClass}
           >
             Cerrar
           </button>

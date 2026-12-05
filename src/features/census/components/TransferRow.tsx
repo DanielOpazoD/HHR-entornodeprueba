@@ -1,7 +1,7 @@
 import type { UpdateTransferAction } from '@/types/movements';
 import React, { useState } from 'react';
 
-import type { TransferData } from '@/types/domain/movements';
+import type { TransferData, TransferPaperworkDraft } from '@/types/domain/movements';
 import {
   buildTransferRowActions,
   getTransferCenterLabel,
@@ -13,10 +13,13 @@ import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
 import { TransferPaperworkDialog } from './movements/transfer/TransferPaperworkDialog';
 import {
+  applyTransferPaperworkAction,
   buildTransferPaperworkDraft,
   getRecordedTransferAssessments,
+  getSavedMovementPaperwork,
   getTransferPaperworkSourceValues,
   isTransferPaperworkEnabled,
+  type TransferPaperworkAction,
 } from '@/features/census/controllers/transferPaperworkController';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 import {
@@ -90,34 +93,40 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
     });
     const center = viewModel.receivingCenterLabel;
     const pack = isTransferPaperworkEnabled() ? resolveTransferPaperworkPack(center) : undefined;
-    const savedDraft = pack ? item.paperwork?.[pack.id] : undefined;
+    const savedDraft = pack ? getSavedMovementPaperwork(item, pack.id) : undefined;
+    const savedRevision = pack ? item.paperwork?.[pack.id]?.updatedAt : undefined;
     const showPaperwork = paperworkSession?.center === center;
     const paperworkSources = showPaperwork
       ? getTransferPaperworkSourceValues(item, recordDate)
       : {};
 
-    const savePaperwork = async (values: Record<string, string>): Promise<boolean> => {
-      if (
-        !onUpdate ||
-        !pack ||
-        !showPaperwork ||
-        savedDraft?.updatedAt !== paperworkSession.revision
-      ) {
-        return false;
+    const persistPaperwork = async (
+      values: Record<string, string>,
+      action?: TransferPaperworkAction
+    ): Promise<TransferPaperworkDraft | undefined> => {
+      if (!onUpdate || !pack || !showPaperwork || savedRevision !== paperworkSession.revision) {
+        return undefined;
       }
-      const draft = buildTransferPaperworkDraft(
-        pack,
-        values,
-        paperworkSources,
-        savedDraft,
-        new Date().toISOString()
+      const updatedAt = new Date().toISOString();
+      const draft = action
+        ? applyTransferPaperworkAction(
+            pack,
+            action,
+            values,
+            paperworkSources,
+            savedDraft,
+            updatedAt
+          )
+        : buildTransferPaperworkDraft(pack, values, paperworkSources, savedDraft, updatedAt);
+      if (!draft) return undefined;
+      const saved = await onUpdate(
+        item.id,
+        { paperwork: { ...item.paperwork, [pack.id]: draft } },
+        { packId: pack.id, revision: paperworkSession.revision }
       );
-      const saved = await onUpdate(item.id, {
-        paperwork: { ...item.paperwork, [pack.id]: draft },
-      });
-      if (saved !== true) return false;
+      if (saved !== true) return undefined;
       setPaperworkSession({ center, revision: draft.updatedAt });
-      return true;
+      return draft;
     };
 
     return (
@@ -141,7 +150,7 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
           onOpenPaperwork={
             isTransferPaperworkEnabled()
-              ? () => setPaperworkSession({ center, revision: savedDraft?.updatedAt })
+              ? () => setPaperworkSession({ center, revision: savedRevision })
               : undefined
           }
         />
@@ -151,9 +160,14 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
             hospitalLabel={pack?.label || center || 'Destino sin informar'}
             documents={pack?.documents || []}
             sourceValues={paperworkSources}
+            initialDraft={savedDraft}
             initialValues={savedDraft?.values || {}}
             assessments={getRecordedTransferAssessments(item)}
-            onSave={onUpdate && pack ? savePaperwork : undefined}
+            egressConfirmed
+            onSave={
+              onUpdate && pack ? async values => Boolean(await persistPaperwork(values)) : undefined
+            }
+            onAction={onUpdate && pack ? persistPaperwork : undefined}
             onClose={() => setPaperworkSession(undefined)}
           />
         )}

@@ -49,12 +49,28 @@ describe('Descarga de solicitud de ambulancia', () => {
     const generated = new PizZip(
       buildTransferPaperworkDocument(ambulanceForm(), readFileSync(ambulanceTemplate), {
         patientName: 'Persona de prueba',
+        ambulanceLying: 'Por aclarar',
+        preparedBy: 'Responsable compartida',
       })
     );
     const xml = generated.file('word/document.xml')?.asText() ?? '';
 
     expect(xml).toContain('Persona de prueba   Rut: </w:t>');
     expect(xml).not.toContain('>X</w:t>');
+    expect(xml).toContain('Responsable compartida');
     expect(generated.file(/^(?:docProps|customXml)\//)).toHaveLength(0);
+  });
+
+  it('conserva el responsable legado del formulario como reemplazo del nombre compartido', () => {
+    const generated = new PizZip(
+      buildTransferPaperworkDocument(ambulanceForm(), readFileSync(ambulanceTemplate), {
+        patientName: 'Persona de prueba',
+        preparedBy: 'Responsable compartida',
+        ambulancePreparedBy: 'Responsable de ambulancia',
+      })
+    );
+    const xml = generated.file('word/document.xml')?.asText() ?? '';
+    expect(xml).toContain('Responsable de ambulancia');
+    expect(xml).not.toContain('Responsable compartida');
   });
 });

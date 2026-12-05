@@ -27,4 +27,35 @@ describe('transfer inline persistence', () => {
     });
     expect(saved).toBe(false);
   });
+
+  it('rejects a paperwork save after another editor advanced the draft', async () => {
+    const packId = 'hospital-salvador';
+    const draft = {
+      version: 1 as const,
+      updatedAt: '2026-11-04T13:00:00.000Z',
+      values: { preparedBy: 'Enfermería de prueba' },
+      templateVersions: {},
+    };
+    const record = DataFactory.createMockDailyRecord('2026-11-04', {
+      transfers: [
+        DataFactory.createMockTransfer({
+          id: 'transfer-1',
+          receivingCenter: 'Hospital Salvador',
+          paperwork: { [packId]: draft },
+        }),
+      ],
+    });
+    const save = vi.fn<PersistDailyRecord>();
+    const { result } = renderHook(() => usePatientTransfers(record, save));
+    let saved;
+    await act(async () => {
+      saved = await result.current.updateTransfer(
+        'transfer-1',
+        { paperwork: { [packId]: draft } },
+        { packId, revision: '2026-11-04T12:00:00.000Z' }
+      );
+    });
+    expect(saved).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
 });
