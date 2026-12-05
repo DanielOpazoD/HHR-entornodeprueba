@@ -404,6 +404,60 @@ service cloud.firestore {
                isSpecialtyDecisionFenceActive(hospitalId)) ||
              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['beds', 'bedTypeOverrides']);
     }
+    function transferPaperworkDocumentShape(document, permittedHidden, permittedFixed) {
+      return document is map && document.keys().hasOnly(['hidden', 'fixed']) &&
+             document.keys().hasAll(['hidden', 'fixed']) &&
+             document.hidden is list && document.hidden.size() <= permittedHidden.size() &&
+             document.hidden.hasOnly(permittedHidden) &&
+             document.fixed is map && document.fixed.keys().hasOnly(permittedFixed) &&
+             !document.hidden.hasAny(document.fixed.keys());
+    }
+    function transferPaperworkFixedText(fields, name, limit) {
+      let value = fields.get(name, null);
+      return !fields.keys().hasAny([name]) ||
+             (value is string && value.size() > 0 && value.size() <= limit &&
+              value.matches('^[^[:cntrl:]]+$') && value.matches('.*[^[:space:]].*'));
+    }
+    function transferPaperworkIaasPolicy(document) {
+      return transferPaperworkDocumentShape(document, ['iaasBasicBed', 'iaasIntermediateIcu', 'iaasMicrobiology', 'iaasMicrobiologySample1', 'iaasMicrobiologySample2', 'iaasMicrobiologySample3', 'iaasCarriageStudy', 'iaasVre', 'iaasCarbapenemase', 'iaasOtherOrganisms', 'iaasPrecautions', 'iaasContactPrecautions', 'iaasAirbornePrecautions', 'iaasDropletPrecautions', 'iaasProtectedEnvironment', 'iaasUgcName', 'iaasUgcPhone', 'iaasUgcEmail', 'iaasInfectionControlName', 'iaasInfectionControlPhone', 'iaasInfectionControlEmail', 'iaasMicrobiologyName', 'iaasMicrobiologyPhone', 'iaasMicrobiologyEmail', 'iaasTreatingTeamName', 'iaasTreatingTeamPhone', 'iaasTreatingTeamEmail', 'iaasPreparedBy', 'iaasPreparedDate'], [
+        'iaasUgcPhone',
+        'iaasUgcEmail',
+        'iaasInfectionControlPhone',
+        'iaasInfectionControlEmail',
+        'iaasMicrobiologyPhone',
+        'iaasMicrobiologyEmail'
+      ]) &&
+      transferPaperworkFixedText(document.fixed, 'iaasUgcPhone', 24) &&
+      transferPaperworkFixedText(document.fixed, 'iaasUgcEmail', 70) &&
+      transferPaperworkFixedText(document.fixed, 'iaasInfectionControlPhone', 24) &&
+      transferPaperworkFixedText(document.fixed, 'iaasInfectionControlEmail', 70) &&
+      transferPaperworkFixedText(document.fixed, 'iaasMicrobiologyPhone', 24) &&
+      transferPaperworkFixedText(document.fixed, 'iaasMicrobiologyEmail', 70);
+    }
+    function transferPaperworkCovidPolicy(document) {
+      return transferPaperworkDocumentShape(document, ['covidContact', 'covidCough', 'covidFever', 'covidTasteSmellLoss', 'covidHeadache', 'covidPreparedBy', 'covidPreparedRole'], ['covidPreparedRole']) &&
+      transferPaperworkFixedText(document.fixed, 'covidPreparedRole', 30);
+    }
+    function transferPaperworkAmbulancePolicy(document) {
+      return transferPaperworkDocumentShape(document, ['ambulancePhysician', 'ambulanceReceivingService', 'ambulanceLying', 'ambulanceSeated', 'ambulanceAccompanied', 'ambulanceOxygen', 'ambulanceOtherConditions', 'ambulanceAirline', 'ambulanceFlightOrigin', 'ambulanceFlightDestination', 'ambulanceDepartureTime', 'ambulanceArrivalTime', 'ambulanceContactPhone', 'ambulanceNotes', 'ambulancePreparedBy'], []);
+    }
+    function transferPaperworkSalvadorPolicy(documents) {
+      let empty = {'hidden': [], 'fixed': {}};
+      return documents is map &&
+             documents.keys().hasOnly(['salvador-iaas', 'salvador-covid', 'salvador-ambulance']) &&
+             transferPaperworkIaasPolicy(documents.get('salvador-iaas', empty)) &&
+             transferPaperworkCovidPolicy(documents.get('salvador-covid', empty)) &&
+             transferPaperworkAmbulancePolicy(documents.get('salvador-ambulance', empty));
+    }
+    function validTransferPaperworkPolicy(expectedRevision) {
+      let policy = request.resource.data;
+      return policy.keys().hasOnly(['schemaVersion', 'revision', 'destinations', 'updatedAt', 'updatedByUid']) &&
+             policy.schemaVersion == 1 &&
+             policy.revision is int && policy.revision == expectedRevision &&
+             policy.updatedAt == request.time && policy.updatedByUid == request.auth.uid &&
+             policy.destinations is map && policy.destinations.keys().hasOnly(['hospital-salvador']) &&
+             transferPaperworkSalvadorPolicy(policy.destinations.get('hospital-salvador', {}));
+    }
     function isWithinEditingWindow(recordTS) {
       let now = request.time.toMillis();
       return recordTS is int && (
@@ -511,13 +565,17 @@ service cloud.firestore {
         allow create: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canCreateRayenImportPolicy()
+          : settingId == 'transferPaperworkPolicy'
+          ? isAdmin() && validTransferPaperworkPolicy(1)
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
         allow update: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canUpdateRayenImportPolicy()
+          : settingId == 'transferPaperworkPolicy'
+          ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1)
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
         allow delete: if settingId == 'specialtyAssignment' ? false
-          : settingId == 'rayenImportPolicy'
+          : settingId in ['rayenImportPolicy', 'transferPaperworkPolicy']
           ? false
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
       }

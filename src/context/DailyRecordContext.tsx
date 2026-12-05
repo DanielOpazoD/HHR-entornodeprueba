@@ -89,6 +89,8 @@ export const useDailyRecordRecord = () => {
   return useRequiredContextValue(DailyRecordRecordContext, 'useDailyRecordRecord');
 };
 
+export const useOptionalDailyRecordRecord = () => useContext(DailyRecordRecordContext);
+
 /**
  * Access only the full reactive data.
  * Re-renders when ANY part of the record or sync status changes.

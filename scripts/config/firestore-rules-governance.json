@@ -45,6 +45,12 @@
       "reason": "protege la política global que habilita la importación automática de Rayen"
     },
     {
+      "path": "rules/firestore/28-transfer-paperwork-policy-helpers.rules",
+      "ownerAreaId": "census",
+      "risk": "high",
+      "reason": "valida ajustes institucionales de formularios de traslado sin datos de pacientes"
+    },
+    {
       "path": "rules/firestore/30-daily-record-write-helpers.rules",
       "ownerAreaId": "repositories",
       "risk": "critical",

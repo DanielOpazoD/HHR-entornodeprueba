@@ -1,4 +1,9 @@
-import type { DischargeData, IeehData, TransferData } from '@/types/domain/movements';
+import type {
+  DischargeData,
+  IeehData,
+  TransferData,
+  TransferPaperworkDraft,
+} from '@/types/domain/movements';
 
 export type DischargeTarget = 'mother' | 'baby' | 'both';
 
@@ -26,6 +31,13 @@ export interface TransferCommandPayload {
   time: string;
   movementDate?: string;
   diagnosis?: string;
+  paperwork?: TransferData['paperwork'];
+}
+
+export interface PreparedTransferPaperwork {
+  subject: string;
+  hospitalId: string;
+  draft: TransferPaperworkDraft;
 }
 
 export type AddDischargeAction = (bedId: string, payload: DischargeAddCommandPayload) => void;
@@ -50,7 +62,8 @@ export type AddTransferAction = (bedId: string, payload: TransferCommandPayload)
 
 export type UpdateTransferAction = (
   id: string,
-  updates: Partial<TransferData>
+  updates: Partial<TransferData>,
+  paperworkPrecondition?: { packId: string; revision?: string }
 ) => void | Promise<boolean>;
 export type DeleteTransferAction = (id: string) => void;
 export type UndoTransferAction = (id: string) => void;
@@ -92,4 +105,5 @@ export interface DischargeModalConfirmPayload extends MovementDateTimeCommandPay
 
 export interface TransferModalConfirmPayload extends MovementDateTimeCommandPayload {
   diagnosis?: string;
+  preparedPaperwork?: PreparedTransferPaperwork;
 }

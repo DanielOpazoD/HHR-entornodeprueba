@@ -64,13 +64,17 @@
         allow create: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canCreateRayenImportPolicy()
+          : settingId == 'transferPaperworkPolicy'
+          ? isAdmin() && validTransferPaperworkPolicy(1)
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
         allow update: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canUpdateRayenImportPolicy()
+          : settingId == 'transferPaperworkPolicy'
+          ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1)
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
         allow delete: if settingId == 'specialtyAssignment' ? false
-          : settingId == 'rayenImportPolicy'
+          : settingId in ['rayenImportPolicy', 'transferPaperworkPolicy']
           ? false
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
       }

@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+import React, { Suspense, useRef } from 'react';
 import {
   Bot,
+  Files,
   Settings2,
   Shield,
   ShieldCheck,
@@ -22,7 +23,8 @@ import {
 import { TreatingPhysiciansSettings } from './TreatingPhysiciansSettings';
 import { VitalSignsVisualRangesSettings } from './VitalSignsVisualRangesSettings';
 import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
-import { canAccessAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
+import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
+import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
 
 // Configuration view — admin-only page grouping BOTH user preferences (formerly
 // "Preferencias" modal: visual, table, security) AND system administration
@@ -143,6 +145,21 @@ export const ConfigurationView: React.FC = () => {
           color: 'text-sky-400',
           content: <TreatingPhysiciansSettings />,
         },
+        ...(isAdminAppRole(role) && isTransferPaperworkEnabled()
+          ? [
+              {
+                id: 'TRANSFER_PAPERWORK',
+                label: 'Formularios de traslado',
+                icon: Files,
+                color: 'text-teal-400',
+                content: (
+                  <Suspense fallback={<p className="p-6 text-sm">Cargando formularios…</p>}>
+                    <TransferPaperworkSettingsPanel />
+                  </Suspense>
+                ),
+              },
+            ]
+          : []),
         {
           id: 'AI_PROVIDERS',
           label: 'IA',

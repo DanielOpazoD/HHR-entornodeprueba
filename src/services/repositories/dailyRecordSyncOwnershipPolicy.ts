@@ -59,6 +59,7 @@ const PATIENT_FIELD_OWNERSHIP = {
   upcChecklist: 'remoteCanonical',
   surgicalComplication: 'remoteCanonical',
   firstSeenDate: 'remoteCanonical',
+  transferPaperwork: 'remoteCanonical',
   clinicalEpisodeId: 'remoteCanonical',
 
   bedId: 'adminRemote',

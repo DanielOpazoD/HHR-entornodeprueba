@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import type { CensusActionNotification } from '@/features/census/controllers/censusActionNotificationController';
@@ -12,13 +12,17 @@ import {
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
 
-const { mockUseAuth, mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
+const { mockUseAuth, mockRepositories, mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
+  mockRepositories: vi.fn(),
   mockRecordCriticalClinicalAction: vi.fn(),
 }));
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: mockUseAuth,
+}));
+vi.mock('@/context/RepositoryContext', () => ({
+  useOptionalRepositories: mockRepositories,
 }));
 
 vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
@@ -58,6 +62,7 @@ const createRecord = (): DailyRecord => ({
 describe('useCensusTransferCommand', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRepositories.mockReturnValue(undefined);
     mockUseAuth.mockReturnValue({
       currentUser: {
         email: 'doctor@example.com',
@@ -65,7 +70,12 @@ describe('useCensusTransferCommand', () => {
     });
   });
 
-  const createHook = (transferStateOverride?: Record<string, unknown>) => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const createHook = (
+    transferStateOverride?: Record<string, unknown>,
+    recordRef = { current: createRecord() }
+  ) => {
     const addTransfer = vi.fn();
     const updateTransfer = vi.fn();
     const setTransferState = vi.fn();
@@ -97,7 +107,7 @@ describe('useCensusTransferCommand', () => {
         },
         addTransferRef: { current: addTransfer },
         updateTransferRef: { current: updateTransfer },
-        recordRef: { current: createRecord() },
+        recordRef,
         setTransferState,
         getCurrentTime: () => '10:15',
         notifyError,
@@ -170,6 +180,51 @@ describe('useCensusTransferCommand', () => {
         action: 'census_transfer_created',
         outcome: 'failed',
       })
+    );
+  });
+
+  it('attaches a previously committed draft from another bed on a day already created', async () => {
+    vi.stubEnv('VITE_TRANSFER_PAPERWORK_PILOT', 'true');
+    const live = createRecord();
+    live.beds.R1.clinicalEpisodeId = 'ep-synthetic-transfer';
+    const draft = {
+      version: 1,
+      updatedAt: '2026-03-02T23:07:00.000Z',
+      templateVersions: { 'salvador-iaas': '1' },
+      values: { assessmentNote: 'Preparación de prueba' },
+    };
+    const earlierRecord = {
+      ...live,
+      date: '2026-03-02',
+      beds: {
+        R2: {
+          ...live.beds.R1,
+          bedId: 'R2',
+          transferPaperwork: {
+            'hospital-salvador': {
+              subject: JSON.stringify(['episode', 'ep-synthetic-transfer']),
+              draft,
+            },
+          },
+        },
+      },
+    };
+    const getPreviousDayWithMeta = vi.fn().mockResolvedValue({
+      record: earlierRecord,
+      sourceOfTruth: 'remote',
+    });
+    mockRepositories.mockReturnValue({ dailyRecord: { getPreviousDayWithMeta } });
+    const { result, addTransfer } = createHook(
+      { receivingCenter: 'Hospital Salvador' },
+      { current: live }
+    );
+
+    await act(async () => result.current({ time: '11:00' }));
+
+    expect(getPreviousDayWithMeta).toHaveBeenCalledWith(live.date);
+    expect(addTransfer).toHaveBeenCalledWith(
+      'R1',
+      expect.objectContaining({ paperwork: { 'hospital-salvador': draft } })
     );
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type MutableRefObject } from 'react';
 import type {
   ApplyDailyRecordPatch,
+  ApplyDailyRecordPatchOptions,
   PersistDailyRecord,
 } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -152,7 +153,10 @@ export const usePatientMovementMutationExecutor = ({
   movementKey,
 }: UsePatientMovementMutationExecutorParams) => {
   return useCallback(
-    async (mutation: (record: DailyRecord) => DailyRecord): Promise<void> => {
+    async (
+      mutation: (record: DailyRecord) => DailyRecord,
+      patchOptions?: ApplyDailyRecordPatchOptions
+    ): Promise<void> => {
       const record = recordRef.current;
       if (!record) {
         return;
@@ -160,13 +164,13 @@ export const usePatientMovementMutationExecutor = ({
 
       const updatedRecord = mutation(record);
       if (patchRecord && movementKey) {
-        await patchRecord(
-          buildAtomicPatientMovementPatch({
-            updatedRecord,
-            movementKey,
-            sourceBedIds: [],
-          })
-        );
+        const patch = buildAtomicPatientMovementPatch({
+          updatedRecord,
+          movementKey,
+          sourceBedIds: [],
+        });
+        if (patchOptions) await patchRecord(patch, patchOptions);
+        else await patchRecord(patch);
         return;
       }
 

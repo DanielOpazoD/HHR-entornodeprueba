@@ -18,6 +18,7 @@ export const RULE_ASSETS = {
       'rules/firestore/22-invitation-and-receipt-helpers.rules',
       'rules/firestore/24-system-health-payload-helpers.rules',
       'rules/firestore/26-rayen-import-policy-helpers.rules',
+      'rules/firestore/28-transfer-paperwork-policy-helpers.rules',
       'rules/firestore/30-daily-record-write-helpers.rules',
       'rules/firestore/40-hospitals.rules',
       'rules/firestore/45-nurse-templates.rules',

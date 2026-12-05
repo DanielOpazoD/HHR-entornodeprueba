@@ -40,6 +40,7 @@ it.each([
   "const NewMount = lazyWithRetry(() => import('./NewUnclassifiedMount'));",
   "const loader = () => import('./NewUnclassifiedMount'); const NewMount = React.lazy(loader);",
   "void import('./NewUnclassifiedMount');",
+  "void import('firebase/firestore');",
   'const NewMount = lazy(() => Promise.resolve({default: ExistingComponent}));',
   'const NewMount = lazy(() => import(componentPath));',
 ])('fails closed when a new fixture adds an unclassified mount: %s', source => {

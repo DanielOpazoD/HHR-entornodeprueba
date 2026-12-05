@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { PreparedTransferPaperworkMapSchema } from './transferPaperwork';
 import { UpcChecklistSchema } from './upc';
 import { BedType } from '@/types/domain/beds';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -217,6 +218,7 @@ export const PatientDataSchema: z.ZodMiniType<PatientData, unknown> = z.lazy(() 
         z.optional(z.nullable(z.lazy(() => PatientDataSchema))),
         z.transform(v => v ?? undefined)
       ),
+      transferPaperwork: z.optional(z.catch(PreparedTransferPaperworkMapSchema, {})),
       patientName: DefaultEmptyStringSchema,
       firstName: DefaultEmptyStringSchema,
       lastName: DefaultEmptyStringSchema,

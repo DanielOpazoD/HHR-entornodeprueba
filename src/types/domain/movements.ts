@@ -66,9 +66,7 @@ export interface ReclassifiedMovementProvenance extends MovementProvenanceBase {
 }
 
 export type MovementProvenance =
-  | ManualMovementProvenance
-  | BedManagementMovementProvenance
-  | ReclassifiedMovementProvenance;
+  ManualMovementProvenance | BedManagementMovementProvenance | ReclassifiedMovementProvenance;
 
 export interface DischargeData extends MovementTombstoneFields, MovementEpisodeFields {
   id: string;
@@ -96,6 +94,29 @@ export interface DischargeData extends MovementTombstoneFields, MovementEpisodeF
   ieehData?: IeehData; // Persisted IEEH PDF generation data
 }
 
+export interface TransferPaperworkReview {
+  revision: string;
+  reviewedAt: string;
+}
+
+export interface TransferPaperworkSendReceipt extends TransferPaperworkReview {
+  sentAt: string;
+}
+
+export interface TransferPaperworkDocumentRecord {
+  review?: TransferPaperworkReview;
+  sent?: TransferPaperworkSendReceipt;
+  sentHistory?: TransferPaperworkSendReceipt[];
+}
+
+export interface TransferPaperworkDraft {
+  version: 1;
+  updatedAt: string;
+  templateVersions: Record<string, string>;
+  values: Record<string, string>;
+  documents?: Record<string, TransferPaperworkDocumentRecord>;
+}
+
 export interface TransferData extends MovementTombstoneFields, MovementEpisodeFields {
   id: string;
   movementDate?: string; // Actual calendar date (YYYY-MM-DD), distinct from the owning census day
@@ -115,6 +136,8 @@ export interface TransferData extends MovementTombstoneFields, MovementEpisodeFi
   receivingCenter: string;
   receivingCenterOther?: string;
   transferEscort?: string;
+  /** Reviewed form inputs, kept with this movement and keyed by destination catalog ID. */
+  paperwork?: Record<string, TransferPaperworkDraft>;
   age?: string;
   insurance?: string;
   origin?: string;

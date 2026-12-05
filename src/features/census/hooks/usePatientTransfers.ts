@@ -42,6 +42,10 @@ import type {
   UpdateTransferAction,
 } from '@/types/movements';
 import { buildManualMovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
+import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
+import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
   patientMovementRuntimeLogger.warn(`Transfer ${action} persistence failed`, error);
@@ -109,17 +113,45 @@ export const usePatientTransfers = (
   );
 
   const updateTransfer: UpdateTransferAction = useCallback(
-    (id, updates) => {
+    (id, updates, paperworkPrecondition) => {
       const currentRecord = recordRef.current;
       if (!currentRecord) return undefined;
       const previous = currentRecord.transfers.find(transfer => transfer.id === id);
-      if (!previous) return Promise.resolve(false);
-      return executeMovementMutation(recordToMutate =>
-        resolveUpdateTransferMovement({
-          record: recordToMutate,
-          id,
-          updates,
-        })
+      if (!previous || isMovementDeleted(previous)) return Promise.resolve(false);
+      let confirmedUpdates = updates;
+      if (paperworkPrecondition) {
+        const { packId, revision } = paperworkPrecondition;
+        const activePackId = resolveTransferPaperworkPack(getTransferCenterLabel(previous))?.id;
+        const nextDraft = updates.paperwork?.[packId];
+        if (
+          !patchRecord ||
+          activePackId !== packId ||
+          previous.paperwork?.[packId]?.updatedAt !== revision ||
+          !nextDraft
+        ) {
+          return Promise.resolve(false);
+        }
+        confirmedUpdates = {
+          ...updates,
+          paperwork: { ...previous.paperwork, [packId]: nextDraft },
+        };
+      }
+      const paperworkPersistence =
+        paperworkPrecondition && !isE2ELocalOnlySyncForced()
+          ? {
+              consistency: 'remote_confirmed' as const,
+              requireAtomicCas: true,
+              baseRecord: currentRecord,
+            }
+          : undefined;
+      return executeMovementMutation(
+        recordToMutate =>
+          resolveUpdateTransferMovement({
+            record: recordToMutate,
+            id,
+            updates: confirmedUpdates,
+          }),
+        paperworkPersistence
       )
         .then(() => {
           if (
@@ -152,7 +184,7 @@ export const usePatientTransfers = (
           return false;
         });
     },
-    [executeMovementMutation, logDischargeDiagnosisChange, recordRef]
+    [executeMovementMutation, logDischargeDiagnosisChange, patchRecord, recordRef]
   );
 
   const deleteTransfer: DeleteTransferAction = useCallback(

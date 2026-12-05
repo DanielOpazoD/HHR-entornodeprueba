@@ -130,6 +130,60 @@ describe('patientMovementMutationController', () => {
     });
   });
 
+  it('requires review again after changing destinations while preserving registered sends', () => {
+    const packId = 'hospital-salvador';
+    const sent = {
+      revision: 'document-revision',
+      reviewedAt: '2026-04-03T12:00:00.000Z',
+      sentAt: '2026-04-03T13:00:00.000Z',
+    };
+    const paperwork = {
+      [packId]: {
+        version: 1 as const,
+        updatedAt: sent.sentAt,
+        templateVersions: { 'salvador-covid': '1' },
+        values: { covidCough: 'No' },
+        documents: {
+          'salvador-covid': {
+            review: { revision: sent.revision, reviewedAt: sent.reviewedAt },
+            sent,
+          },
+        },
+      },
+    };
+    const record = DataFactory.createMockDailyRecord('2026-04-03', {
+      transfers: [
+        DataFactory.createMockTransfer({
+          id: 't-1',
+          receivingCenter: 'Hospital Salvador',
+          paperwork,
+        }),
+      ],
+    });
+    const alias = resolveUpdateTransferMovement({
+      record,
+      id: 't-1',
+      updates: { receivingCenter: 'Hospital del Salvador' },
+    });
+    expect(alias.transfers[0]?.paperwork).toEqual(paperwork);
+
+    const changed = resolveUpdateTransferMovement({
+      record: alias,
+      id: 't-1',
+      updates: { receivingCenter: 'Hospital Tisné' },
+      updatedAt: '2026-04-03T14:00:00.000Z',
+    });
+    const returned = resolveUpdateTransferMovement({
+      record: changed,
+      id: 't-1',
+      updates: { receivingCenter: 'Hospital Salvador' },
+    });
+    const draft = returned.transfers[0]?.paperwork?.[packId];
+    expect(draft?.values).toEqual({ covidCough: 'No' });
+    expect(draft?.documents?.['salvador-covid']?.review).toBeUndefined();
+    expect(draft?.documents?.['salvador-covid']?.sent).toEqual(sent);
+  });
+
   it('tombstones transfer by id without removing the persisted movement', () => {
     const record = DataFactory.createMockDailyRecord('2025-01-01', {
       transfers: [

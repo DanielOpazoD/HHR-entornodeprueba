@@ -1,11 +1,14 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import type {
   DailyRecordActionsContextType,
   DailyRecordBedActions,
   DailyRecordDayActions,
   DailyRecordPersistenceActions,
 } from '@/context/dailyRecordContextContracts';
-import { useRequiredDailyRecordActionsContext } from '@/context/dailyRecordActionsContext';
+import {
+  DailyRecordActionsContext,
+  useRequiredDailyRecordActionsContext,
+} from '@/context/dailyRecordActionsContext';
 
 const useResolvedActionsContext = (hookName: string): DailyRecordActionsContextType => {
   return useRequiredDailyRecordActionsContext(hookName);
@@ -33,6 +36,8 @@ export const useDailyRecordPersistenceActions = (): DailyRecordPersistenceAction
     [actions.patchRecord, actions.saveAndUpdate]
   );
 };
+
+export const useOptionalDailyRecordPatch = () => useContext(DailyRecordActionsContext)?.patchRecord;
 
 export const useDailyRecordBedActions = (): DailyRecordBedActions => {
   const actions = useResolvedActionsContext('useDailyRecordBedActions');

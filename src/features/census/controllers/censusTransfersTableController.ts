@@ -4,10 +4,12 @@ import { buildMovementRowActions } from '@/features/census/controllers/censusMov
 
 export const TRANSFERS_TABLE_HEADERS = buildCensusMovementTableHeaders(['Medio', 'Centro Destino']);
 
-export const getTransferCenterLabel = (transfer: TransferData): string =>
+export const getTransferCenterLabel = (
+  transfer: Pick<TransferData, 'receivingCenter' | 'receivingCenterOther'>
+): string =>
   transfer.receivingCenter === 'Otro' || transfer.receivingCenter === 'Extrasistema'
     ? transfer.receivingCenterOther || ''
-    : transfer.receivingCenter;
+    : transfer.receivingCenter || '';
 
 export const getTransferEscortLabel = (transfer: TransferData): string | null => {
   if (!transfer.transferEscort || transfer.evacuationMethod === 'Aerocardal') {

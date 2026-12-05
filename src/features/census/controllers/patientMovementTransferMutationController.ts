@@ -8,6 +8,12 @@ import { buildClearedBedPatient } from '@/features/census/controllers/patientMov
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { MovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
 import { buildMovementRow } from '@/application/census/movementRowBuilder';
+import {
+  getPreparedPaperworkForHospital,
+  preferRecentTransferPaperwork,
+} from './preTransferPaperworkController';
+import { getTransferCenterLabel } from './censusTransfersTableController';
+import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 
 interface BuildTransferEntriesParams {
   patient: PatientData;
@@ -37,21 +43,33 @@ export const buildTransferEntries = ({
   } = payload;
   const stamp = { movementDate: resolvedMovementDate, time: time || '' };
   const crib = patient.clinicalCrib?.patientName ? patient.clinicalCrib : undefined;
-  const transferRow = (person: PatientData, isNested: boolean): TransferData => ({
-    ...buildMovementRow({
-      id: createId(),
-      patient: person,
-      bedId,
-      bedDef,
-      stamp,
-      isNested,
-      provenance,
-    }),
-    evacuationMethod: method,
-    receivingCenter: center,
-    receivingCenterOther: centerOther,
-    transferEscort: escort,
-  });
+  const pack = resolveTransferPaperworkPack(
+    getTransferCenterLabel({ receivingCenter: center, receivingCenterOther: centerOther })
+  );
+  const transferRow = (person: PatientData, isNested: boolean): TransferData => {
+    const draft = pack
+      ? preferRecentTransferPaperwork(
+          getPreparedPaperworkForHospital(person, pack.id),
+          isNested ? undefined : payload.paperwork?.[pack.id]
+        )
+      : undefined;
+    return {
+      ...buildMovementRow({
+        id: createId(),
+        patient: person,
+        bedId,
+        bedDef,
+        stamp,
+        isNested,
+        provenance,
+      }),
+      evacuationMethod: method,
+      receivingCenter: center,
+      receivingCenterOther: centerOther,
+      transferEscort: escort,
+      ...(pack && draft ? { paperwork: { [pack.id]: draft } } : {}),
+    };
+  };
 
   // A manual transfer undoes the mother together with her crib, so her copy keeps it.
   const transfers = [transferRow(ensurePatientClinicalEpisodeId(patient), false)];
