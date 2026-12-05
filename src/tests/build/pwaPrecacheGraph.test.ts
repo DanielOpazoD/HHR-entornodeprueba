@@ -28,6 +28,7 @@ it('keeps the real generated login and callable graph available from precache', 
       ...entries,
       'src/services/auth/nursingAccountService.ts',
       'src/services/auth/nursingPasswordPolicy.ts',
+      'src/services/firebase-runtime/santiagoCallableRouter.ts',
       'src/components/ui/PasswordInput.tsx',
     ].map(file => absolute(file).replace(/\.tsx?$/, ''))
   );

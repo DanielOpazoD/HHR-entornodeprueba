@@ -72,7 +72,7 @@ test('initial RUT access, password visibility, mandatory setup and email recover
           }
           adminContext = { uid: decoded.uid, token: decoded };
         }
-        const isCheckUserRole = name === 'checkUserRoleSantiago' || name === 'checkUserRole';
+        const isCheckUserRole = name === 'checkUserRoleSantiago';
         if (isCheckUserRole && holdRoleCheck) {
           pendingRoleChecks += 1;
           await roleGate;
@@ -87,13 +87,13 @@ test('initial RUT access, password visibility, mandatory setup and email recover
             ? await api[name].run({ data: callData, ...callContext })
             : await api[name].run(callData, callContext);
         if (isCheckUserRole && result.role === 'nurse_hospital') successfulRoleChecks += 1;
-        if (name === 'createNursingAccount') createdNurseUid = result.uid;
+        if (name === 'createNursingAccountSantiago') createdNurseUid = result.uid;
         await route.fulfill({
           headers,
           contentType: 'application/json',
           body: JSON.stringify({ result }),
         });
-        if (name === 'requestNursingPasswordRecovery') {
+        if (name === 'requestNursingPasswordRecoverySantiago') {
           // Explicit simulation of the Firestore onCreate delivery, after the public response.
           await api.deliverNursingPasswordRecovery.run(undefined, {
             params: { challengeId: result.challengeId },
@@ -230,10 +230,10 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       });
     }, nurse.uid);
     expect(adminContext).toBeDefined();
-    await api.manageNursingAccount.run(
-      { uid: nurse.uid, action: 'revoke' },
-      { auth: adminContext }
-    );
+    await api.manageNursingAccountSantiago.run({
+      data: { uid: nurse.uid, action: 'revoke' },
+      auth: adminContext,
+    });
     await page.clock.fastForward(61000);
     await expect(
       page.getByRole('button', { name: 'Ingresar con Google', exact: true })

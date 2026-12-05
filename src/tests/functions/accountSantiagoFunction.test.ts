@@ -126,4 +126,17 @@ describe('Santiago Gen2 adapter with the real Gen1 callable protocol', () => {
       expect(handler).toHaveBeenCalledOnce();
     });
   });
+
+  it('exposes a non-enumerable Gen 2 style .run(request) adapter for in-process harnesses', async () => {
+    const handler = vi.fn((data, context) => ({
+      received: data,
+      ip: context.rawRequest?.ip,
+    }));
+    const fn = createSantiagoAccountFunction(functions.https.onCall(handler));
+    expect(Object.keys(fn)).not.toContain('run');
+    await expect(
+      fn.run({ data: { synthetic: 'ok' }, rawRequest: { ip: '127.0.0.1' } })
+    ).resolves.toEqual({ received: { synthetic: 'ok' }, ip: '127.0.0.1' });
+    expect(handler).toHaveBeenCalledOnce();
+  });
 });

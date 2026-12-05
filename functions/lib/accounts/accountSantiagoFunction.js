@@ -2,8 +2,8 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 
 // The existing callable owns its protocol, CORS, authentication and error policy.
-const createSantiagoAccountFunction = callableHandler =>
-  onRequest(
+const createSantiagoAccountFunction = callableHandler => {
+  const fn = onRequest(
     {
       region: 'southamerica-west1',
       serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
@@ -18,5 +18,13 @@ const createSantiagoAccountFunction = callableHandler =>
     },
     callableHandler
   );
+  if (typeof callableHandler?.run === 'function') {
+    Object.defineProperty(fn, 'run', {
+      value: request => callableHandler.run(request?.data, request),
+      enumerable: false,
+    });
+  }
+  return fn;
+};
 
 module.exports = { createSantiagoAccountFunction };

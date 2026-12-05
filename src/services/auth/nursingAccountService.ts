@@ -5,15 +5,10 @@ import {
   setPersistence,
   signInWithEmailAndPassword,
 } from 'firebase/auth';
-import type { Functions } from 'firebase/functions';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { isSessionPersistenceConfigured } from '@/services/firebase-runtime/firebaseServiceBootstrap';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
-import {
-  invokeSantiagoPreferredCallable,
-  shouldPreferSantiagoForRegionEnv,
-} from '@/services/firebase-runtime/santiagoCallableRouter';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import {
   clearConfirmedAuthRole,
   clearRecentAuthRoleLookups,
@@ -47,98 +42,23 @@ export interface NursingAccountList {
   recentAudit: { id: string; actorUid: string; targetUid: string; action: string; at: number }[];
 }
 
-const WAVE4_SANTIAGO_ACCOUNT_CALLABLES = new Set([
-  'createNursingAccount',
-  'listNursingAccounts',
-  'manageNursingAccount',
-  'enableIndividualAccounts',
-  'activateNursingAccount',
-  'requestNursingPasswordRecovery',
-  'resetNursingPassword',
-  'changeNursingPassword',
-]);
-
-// The SDK reports these when a regional endpoint gave no usable answer (network or CORS-less
-// platform failure, timeout) or failed unexpectedly. Credential and rate-limit rejections are final.
-const REGIONAL_SIGN_IN_FALLBACK_CODES = new Set([
+// The SDK reports these when the regional endpoint gave no usable answer (network or platform
+// failure, timeout). Credential and rate-limit rejections remain distinct.
+const SIGN_IN_UNAVAILABLE_CODES = new Set([
   'functions/internal',
   'functions/unavailable',
   'functions/deadline-exceeded',
 ]);
 
-const invokeAccountCallable = async <T>(
-  functions: Functions,
-  callableName: string,
-  data: Record<string, unknown>
-): Promise<T> => {
-  const { httpsCallable } = await import('firebase/functions');
-  const response = await httpsCallable<Record<string, unknown>, T>(functions, callableName, {
-    timeout: 60000,
-  })(data);
-  return response.data;
-};
-
 export const callAccount = async <T>(
   name: string,
   data: Record<string, unknown> = {}
-): Promise<T> => {
-  const requestedRegion = import.meta.env.VITE_ACCOUNT_FUNCTIONS_REGION;
-  if (WAVE4_SANTIAGO_ACCOUNT_CALLABLES.has(name)) {
-    return invokeSantiagoPreferredCallable<Record<string, unknown>, T>(data, {
-      santiagoName: `${name}Santiago`,
-      fallbackName: name,
-      timeoutMs: 60000,
-      runtime: defaultFunctionsRuntime,
-      preferSantiago: shouldPreferSantiagoForRegionEnv(
-        requestedRegion,
-        defaultFunctionsRuntime.getProjectId?.()
-      ),
-    });
-  }
-  const defaultRegion =
-    import.meta.env.VITE_FIREBASE_PROJECT_ID === 'hhr-pruebas'
-      ? 'southamerica-west1'
-      : 'us-central1';
-  const signInRegion =
-    requestedRegion === undefined || requestedRegion === ''
-      ? defaultRegion
-      : requestedRegion === 'southamerica-east1' || requestedRegion === 'southamerica-west1'
-        ? requestedRegion
-        : 'us-central1';
-  if (name !== 'signInWithRut' || signInRegion === 'us-central1') {
-    return invokeAccountCallable<T>(await defaultFunctionsRuntime.getFunctions(), name, data);
-  }
-  const callableName = signInRegion === 'southamerica-west1' ? 'signInWithRutSantiago' : name;
-  try {
-    return await invokeAccountCallable<T>(
-      await defaultFunctionsRuntime.getRegionalFunctions(signInRegion),
-      callableName,
-      data
-    );
-  } catch (error) {
-    const code = (error as { code?: unknown })?.code;
-    if (typeof code !== 'string' || !REGIONAL_SIGN_IN_FALLBACK_CODES.has(code)) throw error;
-    // Sign-in changes no credential, so the US callable can run the same request again; it costs
-    // one more rate-limit attempt. The event keeps a regional outage visible behind the fallback.
-    try {
-      recordOperationalTelemetry({
-        category: 'auth',
-        operation: 'rut_sign_in_region_fallback',
-        status: 'degraded',
-        runtimeState: 'recoverable',
-        context: {
-          region: signInRegion,
-          errorCode: code,
-          isOnline: typeof window !== 'undefined' ? window.navigator.onLine : null,
-        },
-        issues: [`Ingreso por RUT: ${signInRegion} no disponible (${code}); se reintentó en US.`],
-      });
-    } catch {
-      // Telemetry must never cost the user the fallback sign-in.
-    }
-    return invokeAccountCallable<T>(await defaultFunctionsRuntime.getFunctions(), name, data);
-  }
-};
+): Promise<T> =>
+  invokeSantiagoCallable<Record<string, unknown>, T>(data, {
+    name: name.endsWith('Santiago') ? name : `${name}Santiago`,
+    timeoutMs: 60000,
+    runtime: defaultFunctionsRuntime,
+  });
 
 export interface InitialAccountSetup {
   requiresSetup: true;
@@ -222,7 +142,7 @@ export const accountErrorMessage = (
   const code = (error as { code?: string })?.code;
   if (code === 'functions/resource-exhausted') return 'Demasiados intentos. Espera unos minutos.';
   if (action === 'sign-in') {
-    return code && REGIONAL_SIGN_IN_FALLBACK_CODES.has(code)
+    return code && SIGN_IN_UNAVAILABLE_CODES.has(code)
       ? 'El acceso no está disponible en este momento. Inténtalo nuevamente.'
       : 'No se pudo validar el acceso. Revisa tu RUT y tu contraseña e inténtalo de nuevo.';
   }

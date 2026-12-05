@@ -360,7 +360,7 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
         });
       }
 
-      // Phase C Block 1 invariant: retired Wave 1–3 Gen 1 twins are no longer exported.
+      // Phase C Block 1 & Wave 4 invariants: retired Gen 1 twins are no longer exported.
       expect(adminCudyr.setAdminCudyrResult).toBeUndefined();
       expect(minsal.calculateMinsalStats).toBeUndefined();
       expect(minsal.setMinsalSpecialtyReclassification).toBeUndefined();
@@ -377,6 +377,16 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(scanner.submitScannedDocument).toBeUndefined();
       expect(scanner.listScannedDocuments).toBeUndefined();
       expect(scanner.confirmScannedDocumentUploaded).toBeUndefined();
+      expect(accounts.signInWithRut).toBeUndefined();
+      expect(accounts.createNursingAccount).toBeUndefined();
+      expect(accounts.listNursingAccounts).toBeUndefined();
+      expect(accounts.manageNursingAccount).toBeUndefined();
+      expect(accounts.enableIndividualAccounts).toBeUndefined();
+      expect(accounts.activateNursingAccount).toBeUndefined();
+      expect(accounts.requestNursingPasswordRecovery).toBeUndefined();
+      expect(accounts.resetNursingPassword).toBeUndefined();
+      expect(accounts.changeNursingPassword).toBeUndefined();
+      expect(accounts.deliverNursingPasswordRecovery).toBeDefined();
     }
   );
 });
