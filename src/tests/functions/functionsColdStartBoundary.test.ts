@@ -26,24 +26,24 @@ describe('Firebase Functions cold-start boundary', () => {
   });
 });
 
-it('discovers the gen1 history schedule with the real Firebase SDK', () => {
+it('discovers the Gen 2 Santiago history schedule with the real Firebase SDK', () => {
   const probe = `
-    const f = require('./functions/index.js').pruneDailyRecordHistory;
-    process.stdout.write(JSON.stringify({ endpoint: f.__endpoint, trigger: f.__trigger }));
+    const f = require('./functions/index.js').pruneDailyRecordHistorySantiago;
+    process.stdout.write(JSON.stringify({ endpoint: f.__endpoint }));
   `;
   const output = execFileSync(process.execPath, ['-e', probe], {
     cwd: process.cwd(),
     encoding: 'utf8',
     env: { ...process.env, GCLOUD_PROJECT: 'demo-history-prune' },
   });
-  const { endpoint, trigger } = JSON.parse(output);
-  expect(endpoint.platform).toBe('gcfv1');
-  expect(endpoint.region).toEqual(['southamerica-east1']);
+  const { endpoint } = JSON.parse(output);
+  expect(endpoint.platform).toBe('gcfv2');
+  expect(endpoint.region).toEqual(['southamerica-west1']);
+  expect(endpoint.serviceAccountEmail).toBe('demo-history-prune@appspot.gserviceaccount.com');
   expect(endpoint.availableMemoryMb).toBe(512);
   expect(endpoint.timeoutSeconds).toBe(540);
   expect(endpoint.scheduleTrigger).toMatchObject({
     schedule: '30 4 * * *',
     timeZone: 'Pacific/Easter',
   });
-  expect(trigger.schedule).toMatchObject({ schedule: '30 4 * * *', timeZone: 'Pacific/Easter' });
 });

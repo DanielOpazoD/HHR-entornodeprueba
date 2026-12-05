@@ -1,5 +1,6 @@
-const functions = require('firebase-functions/v1');
-const { getHospitalRef } = require('./runtime/runtimeConfig');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const logger = require('firebase-functions/logger');
+const { getHospitalRef, resolveFirebaseProjectId } = require('./runtime/runtimeConfig');
 const { HOSPITAL_TIME_ZONE, addCalendarDays } = require('./hospitalCalendarDay');
 const {
   isValidCalendarDay,
@@ -84,30 +85,37 @@ const runDailyRecordHistoryPrune = async ({
 };
 
 const createDailyRecordHistoryFunctions = ({ firestore }) => ({
-  pruneDailyRecordHistory: functions
-    .region('southamerica-east1')
-    .runWith({ timeoutSeconds: 540, memory: '512MB' })
-    .pubsub.schedule('30 4 * * *')
-    .timeZone(HOSPITAL_TIME_ZONE)
-    .onRun(async () => {
+  pruneDailyRecordHistorySantiago: onSchedule(
+    {
+      region: 'southamerica-west1',
+      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+      schedule: '30 4 * * *',
+      timeZone: HOSPITAL_TIME_ZONE,
+      timeoutSeconds: 540,
+      memory: '512MiB',
+      cpu: 'gcf_gen1',
+      maxInstances: 1,
+    },
+    async () => {
       try {
         const counts = await runDailyRecordHistoryPrune({
           firestore,
           apply: true,
           lookbackDays: NIGHTLY_PRUNE_LOOKBACK_DAYS,
         });
-        functions.logger.info('daily_record_history_prune', counts);
+        logger.info('daily_record_history_prune', counts);
       } catch (error) {
         const errorCode =
           typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
         // Only the numeric status: no raw SDK errors, paths or snapshot contents in telemetry.
-        functions.logger.error('daily_record_history_prune_failed', {
+        logger.error('daily_record_history_prune_failed', {
           failed: true,
           code: Number.isInteger(errorCode) ? errorCode : null,
         });
         throw new Error('Daily record history pruning failed');
       }
-    }),
+    }
+  ),
 });
 
 module.exports = {
