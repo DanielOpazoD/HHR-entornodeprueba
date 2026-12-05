@@ -30,7 +30,7 @@ La fuente es [`scripts/folder-dependency-matrix.json`](../scripts/folder-depende
 | 3   | Estado React compartido                                                      | `hooks`, `context`                                           | capas 0 a 2                                                                     |
 | 4   | UI compartida                                                                | `components`                                                 | capas 0 a 3, sin servicios que abran datos                                      |
 | 5   | Áreas del producto                                                           | `features`                                                   | capas 0 a 4; otra área solo por su superficie pública y si la matriz lo permite |
-| 6   | Composición: arranque, rutas, vistas perezosas                               | `app-shell`, `views`, `(raíz)`                               | todo                                                                            |
+| 6   | Composición: arranque, rutas, vistas perezosas                               | `app-shell`, `(raíz)`                                        | todo                                                                            |
 
 `(raíz)` son los archivos que están directo en `src/`, como `App.tsx` e `index.tsx`.
 

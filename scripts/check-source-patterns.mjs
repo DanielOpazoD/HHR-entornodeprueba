@@ -82,7 +82,7 @@ const RULES = [
   },
   {
     id: 'lazy-view-entrypoints',
-    files: file => file === 'src/views/LazyViews.ts',
+    files: file => file === 'src/app-shell/routing/LazyViews.ts',
     patterns: [/@\/features\/[^/'"]+\/[^'"]+/g],
     // A feature's `public.ts` is the surface the dependency matrix already treats as public.
     // Other light subpaths are split out of it on purpose (e.g. to keep the authenticated-shell

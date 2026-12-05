@@ -1,5 +1,5 @@
 import type { ModuleType } from '@/constants/navigationConfig';
-import { loadCensusRouteView } from '@/views/censusRouteLoader';
+import { loadCensusRouteView } from '@/app-shell/routing/censusRouteLoader';
 
 const preloadedModules = new Set<ModuleType>();
 

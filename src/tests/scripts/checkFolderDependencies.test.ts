@@ -254,7 +254,6 @@ describe('one direction rule between the folders of src/', () => {
     ['features', 'application'],
     ['features', 'components'],
     ['app-shell', 'features'],
-    ['views', 'features'],
   ])('accepts %s → %s', (from, to) => {
     const result = check({
       [`src/${from}/probe.ts`]: `import { x } from '@/${to}/target';`,

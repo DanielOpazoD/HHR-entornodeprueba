@@ -53,8 +53,7 @@ export type FreshUpcContext = Awaited<ReturnType<typeof loadFreshUpcContext>>;
 export const mockDeferredUpcWindow = (options?: { failFirstWith?: string }) => {
   let attempts = 0;
   let resolveChunk:
-    | ((value: { UpcClassificationWindow: React.FC<MockUpcWindowProps> }) => void)
-    | null = null;
+    ((value: { UpcClassificationWindow: React.FC<MockUpcWindowProps> }) => void) | null = null;
   const chunkPromise = new Promise<{
     UpcClassificationWindow: React.FC<MockUpcWindowProps>;
   }>(resolve => {

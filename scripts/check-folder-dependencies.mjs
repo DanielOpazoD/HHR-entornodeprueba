@@ -28,7 +28,7 @@
  * `hhr/public-import-boundaries` own them with `scripts/feature-dependency-matrix.json`.
  *
  * `--ownership` prints a report, not a rule: shared modules that a single feature reaches.
- * Consumers are features, composition (`app-shell`, `views`, `src/*`), Netlify Functions and the
+ * Consumers are features, composition (`app-shell`, `src/*`), Netlify Functions and the
  * entry points declared in `scripts/config/unreachable-modules.json` (the worker of the PWA, the
  * CUDYR parser that Functions compiles from `src/`). A module there is a candidate to move into
  * that feature after its owner reviews it; the report never fails.
@@ -200,7 +200,7 @@ const findDataServices = (
   const runtimeEdges = edges.filter(
     edge => edge.kind !== 'type' && isService(edge.from) && isService(edge.to)
   );
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const edge of runtimeEdges) {
       if (reasons.has(edge.from) || !reasons.has(edge.to)) continue;

@@ -27,11 +27,14 @@ const FEATURE_PUBLIC_BOUNDARIES = [
     allowedSubpathImports: [
       {
         importPath: '@/features/census/census-view',
-        callers: new Set(['src/views/LazyViews.ts', 'src/views/CensusRouteView.tsx']),
+        callers: new Set([
+          'src/app-shell/routing/LazyViews.ts',
+          'src/app-shell/routing/CensusRouteView.tsx',
+        ]),
       },
       {
         importPath: '@/features/census/public-components',
-        callers: new Set(['src/views/LazyViews.ts']),
+        callers: new Set(['src/app-shell/routing/LazyViews.ts']),
       },
       // The census email hook is loaded lazily behind CensusEmailRuntimeBridge so it stays out of
       // app-authenticated-shell and out of the light census barrel used during bootstrap.
@@ -53,7 +56,7 @@ const FEATURE_PUBLIC_BOUNDARIES = [
     allowedSubpathImports: [
       {
         importPath: '@/features/handoff/medical-handoff-spreadsheet',
-        callers: new Set(['src/views/CensusRouteView.tsx']),
+        callers: new Set(['src/app-shell/routing/CensusRouteView.tsx']),
       },
     ],
   },

@@ -31,7 +31,7 @@ import {
   PrescriptionAdminView,
   PrescriptionUploadView,
   PrescriptionVisorView,
-} from '@/views/LazyViews';
+} from '@/app-shell/routing/LazyViews';
 import { resolveRuntimeLoadingScreenMode } from '@/app-shell/bootstrap/appShellLoadingPolicy';
 import { AuditProvider } from '@/context/AuditContext';
 import { AuthSessionOverlays } from '@/components/layout/AuthSessionOverlays';
