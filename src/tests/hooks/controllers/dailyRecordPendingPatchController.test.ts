@@ -184,10 +184,12 @@ describe('dailyRecordPendingPatchController', () => {
 
   it('does not write synchronously to localStorage during steady-state reads', () => {
     const record = DataFactory.createMockDailyRecord('2025-01-09');
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem');
+    const setItemSpy = vi.spyOn(localStorage, 'setItem');
+    const removeItemSpy = vi.spyOn(localStorage, 'removeItem');
 
     try {
+      setItemSpy.mockClear();
+      removeItemSpy.mockClear();
       applyPendingExplicitCensusPatch('2025-01-09', record, record);
       expect(setItemSpy).not.toHaveBeenCalled();
       expect(removeItemSpy).not.toHaveBeenCalled();
