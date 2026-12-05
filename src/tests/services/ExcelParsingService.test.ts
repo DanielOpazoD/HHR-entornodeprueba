@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExcelParsingService } from '@/features/backup/services/ExcelParsingService';
 import * as excelUtils from '@/services/exporters/excelUtils';

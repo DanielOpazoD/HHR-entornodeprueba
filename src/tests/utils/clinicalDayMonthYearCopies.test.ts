@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 import { formatRayenSyncTargetDate } from '@/features/rayen-import/components/rayenSyncPresentation';

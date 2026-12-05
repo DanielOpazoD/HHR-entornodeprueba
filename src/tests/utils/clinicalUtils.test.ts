@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { describe, it, expect } from 'vitest';
 import { splitPatientName, calculateAge, formatDateToCL } from '@/utils/clinicalUtils';
 

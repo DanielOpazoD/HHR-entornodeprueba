@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { buildUpdatePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { DataFactory } from '@/tests/factories/DataFactory';

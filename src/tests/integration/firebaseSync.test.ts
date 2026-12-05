@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Integration Tests for Firebase Synchronization
  *

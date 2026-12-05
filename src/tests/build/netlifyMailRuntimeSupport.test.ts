@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

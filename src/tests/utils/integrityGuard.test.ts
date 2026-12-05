@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { describe, it, expect } from 'vitest';
 import { calculateDensity, checkRegression } from '@/utils/integrityGuard';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';

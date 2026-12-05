@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Fuzz of the official egreso calendar day (W20-EGR1): only a valid, coherent text YYYY-MM-DD may
 // change a result. Any other value is absent, so a row reads exactly as on main, where the field
 // does not exist. Synthetic data only.

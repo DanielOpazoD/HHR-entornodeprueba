@@ -1,4 +1,3 @@
-// @vitest-environment node
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { expect, it } from 'vitest';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { CLINICAL_DOCUMENT_DEFINITION_REGISTRY } from '@/domain/clinical-documents/definitions';

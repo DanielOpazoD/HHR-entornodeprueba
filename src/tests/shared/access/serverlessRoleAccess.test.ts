@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { GENERAL_LOGIN_ROLES, resolveRoleAccess } from '@/shared/access/roleAccessMatrix';
 import {

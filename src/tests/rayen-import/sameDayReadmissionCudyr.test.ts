@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import { assertDocumentaryCudyrTarget } from '@/features/rayen-import/domain/documentaryCudyr';

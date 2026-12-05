@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   executeAdmitPatientCommand,
@@ -24,16 +23,14 @@ const validInput = (overrides: Partial<AdmitPatientInput> = {}): AdmitPatientInp
 });
 
 const buildPort = (override?: Partial<AdmitPatientPort>): AdmitPatientPort => ({
-  persistAdmission: vi.fn(
-    async (input: AdmitPatientInput): Promise<AdmittedPatientSnapshot> => ({
-      bedId: input.bedId,
-      patientName: input.patientName,
-      rut: input.rut,
-      admissionDate: input.admissionDate,
-      recordDate: input.recordDate,
-      clinicalEpisodeId: input.clinicalEpisodeId ?? '',
-    })
-  ),
+  persistAdmission: vi.fn(async (input: AdmitPatientInput): Promise<AdmittedPatientSnapshot> => ({
+    bedId: input.bedId,
+    patientName: input.patientName,
+    rut: input.rut,
+    admissionDate: input.admissionDate,
+    recordDate: input.recordDate,
+    clinicalEpisodeId: input.clinicalEpisodeId ?? '',
+  })),
   ...override,
 });
 

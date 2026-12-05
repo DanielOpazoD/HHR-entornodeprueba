@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchDicomInstance } from '@/features/radiology/services/mmradDicomService';
 import { createDicomDownloadQueue } from '@/features/radiology/services/dicomDownloadQueue';

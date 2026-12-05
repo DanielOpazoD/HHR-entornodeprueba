@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { calculateDaysOfStay } from '@/features/clinical-documents/services/ieehPdfSupport';

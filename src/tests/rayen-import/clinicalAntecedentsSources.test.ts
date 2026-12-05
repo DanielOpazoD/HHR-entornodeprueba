@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createHarness, patientRun, runtime } from './clinicalAntecedentsRuntime.fixture';
 

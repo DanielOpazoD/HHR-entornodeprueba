@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { CHILEAN_HOLIDAYS } from '@/utils/chileanHolidays';
 import { clinicalCensusDayInRapaNui } from '@/features/rayen-import/domain/historicalCensusSync';

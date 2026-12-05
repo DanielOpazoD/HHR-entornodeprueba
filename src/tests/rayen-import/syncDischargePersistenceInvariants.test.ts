@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEDS } from '@/constants/beds';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';

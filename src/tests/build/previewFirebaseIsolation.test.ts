@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { loadPreviewFirebaseConfig } from '../../../e2e/fixtures/previewFirebase';
 

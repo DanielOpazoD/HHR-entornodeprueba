@@ -343,11 +343,11 @@ vi.mock('@/services/auth/authSession', () => mockAuthSession);
 const mockAuthContextValue = {
   currentUser: mockUser,
   authorizedUser: mockUser,
-  role: 'admin' as const,
+  role: 'viewer' as string,
   isLoading: false,
   isAuthenticated: true,
-  isEditor: true,
-  isViewer: false,
+  isEditor: false,
+  isViewer: true,
   isFirebaseConnected: true,
   signOut: vi.fn().mockResolvedValue(undefined),
 };
@@ -356,7 +356,7 @@ vi.mock('@/context/AuthContext', async () => ({
   AuthContext: (await import('react')).createContext(undefined),
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => mockAuthContextValue,
-  useCanEdit: () => true,
+  useCanEdit: () => mockAuthContextValue.isEditor,
 }));
 
 const mockAuditContextValue = {

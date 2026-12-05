@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Contrato de tiempos de la conexión Eloísa.
  *

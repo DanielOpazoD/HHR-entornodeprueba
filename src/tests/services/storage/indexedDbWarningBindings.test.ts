@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { attachIndexedDbWarningBindings } from '@/services/storage/indexeddb/indexedDbWarningBindings';
 import { recordIndexedDbRecoveryNotice } from '@/services/storage/indexeddb/indexedDbRecoveryController';

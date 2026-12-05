@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handler as firebaseConfigHandler } from '../../../netlify/functions/firebase-config.js';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resolveInheritedDailyRecordStaffing } from '@/services/repositories/dailyRecordInitializationSupport';

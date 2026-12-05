@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CensusManager } from '@/domain/CensusManager';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';

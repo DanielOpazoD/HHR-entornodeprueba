@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';

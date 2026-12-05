@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { inventoryDigest } from '../../../scripts/migration/inventoryCore.mjs';

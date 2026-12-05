@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import { DataFactory } from '@/tests/factories/DataFactory';

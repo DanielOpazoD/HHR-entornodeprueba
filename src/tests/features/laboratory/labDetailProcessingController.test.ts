@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { processLabExamDetails } from '@/features/laboratory/controllers/labDetailProcessingController';
 import type { SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';

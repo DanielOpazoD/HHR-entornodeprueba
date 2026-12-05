@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth } from 'googleapis/build/src/apis/gmail/index.js';
 import { sendCensusEmail } from '../../../netlify/functions/lib/gmailClient';

@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { describe, expect, it } from 'vitest';
 
 import { buildAuthRedirectRuntimeSupport } from '@/services/auth/authRedirectSupportController';

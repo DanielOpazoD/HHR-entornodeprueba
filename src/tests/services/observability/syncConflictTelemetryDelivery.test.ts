@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 /**
  * What the production log can count about sync conflicts and sync notices: each event goes the
  * whole way, from the producer through the browser sanitizer and the beacon to the Netlify ingest

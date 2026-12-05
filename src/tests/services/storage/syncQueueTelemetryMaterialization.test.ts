@@ -1,4 +1,3 @@
-// @vitest-environment node
 import 'fake-indexeddb/auto';
 import Dexie, { type DBCore, type Middleware } from 'dexie';
 import { createHash } from 'node:crypto';

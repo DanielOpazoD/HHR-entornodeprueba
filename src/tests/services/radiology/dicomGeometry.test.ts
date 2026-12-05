@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { planDicomVolume, type SliceGeometry } from '@/features/radiology/domain/dicomGeometry';
 

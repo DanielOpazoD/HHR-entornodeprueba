@@ -1,4 +1,3 @@
-// @vitest-environment node
 import '../../../features/laboratory/labAnalyticsController.testSupport';
 
 import { describe, expect, it } from 'vitest';

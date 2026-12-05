@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
 import { once } from 'node:events';

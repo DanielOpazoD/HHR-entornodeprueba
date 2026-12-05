@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getClinicalForm } from '@/features/clinical-library/domain/forms/clinicalFormCatalog';
 import {

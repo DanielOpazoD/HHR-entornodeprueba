@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { buildLabPdfFilename } from '@/features/laboratory/services/labPdfFilenameController';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import sharp from 'sharp';

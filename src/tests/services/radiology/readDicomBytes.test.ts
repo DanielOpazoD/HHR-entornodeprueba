@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { readDicomBytes } from '@/features/radiology/services/readDicomBytes';
 describe('bounded speculative DICOM read', () => {

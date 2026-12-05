@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMMRADDicomHandler } from '../../../netlify/functions/mmrad-dicom';
 import { forgetMMRADSession } from '../../../netlify/functions/lib/mmrad-session';

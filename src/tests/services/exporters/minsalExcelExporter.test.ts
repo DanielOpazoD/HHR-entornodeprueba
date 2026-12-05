@@ -1,4 +1,3 @@
-// @vitest-environment node
 import ExcelJS from 'exceljs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -115,8 +114,7 @@ describe('minsalExcelExporter', () => {
     ]);
 
     const lastRow = specialtySheet?.getRow((specialtySheet?.rowCount ?? 0) as number).values as
-      | unknown[]
-      | undefined;
+      unknown[] | undefined;
     expect(lastRow?.slice(1)).toEqual([
       'Total',
       14,

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { harness as authHarness, hhrSender, type Sender } from './urgencyInlineAuth.fixture';
 import '../../../extension/urgency-dau-page.js';

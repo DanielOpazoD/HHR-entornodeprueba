@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,9 +46,9 @@ function harness(payloads: unknown[] = [[], []]) {
     token: 'synthetic-token',
     generation: 1,
   };
-  const resolveSession = vi.fn(
-    async (): Promise<{ record?: typeof record; error?: string }> => ({ record })
-  );
+  const resolveSession = vi.fn(async (): Promise<{ record?: typeof record; error?: string }> => ({
+    record,
+  }));
   const fetchWithTimeout = vi.fn(async (_url: string, _options: unknown) => ok(payloads.shift()));
   const classifyRejection = vi.fn(
     async (response: { status: number }, _record: unknown): Promise<string> =>

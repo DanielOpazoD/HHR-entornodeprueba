@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAlertQueue } from '../../../netlify/functions/lib/telemetry-alerts/queue';
 import {

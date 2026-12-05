@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_TIMEOUT_MS } from '@/constants/security';
 import type { AuthChannelMessage } from '@/services/auth/authBroadcastChannel';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOSPITAL_CAPACITY as FRONTEND_HOSPITAL_CAPACITY } from '@/constants/beds';

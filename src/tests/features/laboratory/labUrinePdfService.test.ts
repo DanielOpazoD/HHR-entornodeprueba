@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';

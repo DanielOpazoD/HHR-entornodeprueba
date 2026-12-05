@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { setImmediate } from 'node:timers/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';

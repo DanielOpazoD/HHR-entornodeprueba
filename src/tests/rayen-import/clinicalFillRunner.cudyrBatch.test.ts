@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { runClinicalFill, type ClinicalFillDeps } from './support/batchClinicalFill';
 import { describe, expect, it, vi } from 'vitest';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
@@ -323,8 +322,7 @@ describe('runClinicalFill historical CUDYR batch', () => {
 
   it('overlaps patient reads with the shared capture but awaits it before clinical writes', async () => {
     let releaseCudyr:
-      | ((value: { items: []; source: 'gestion_camas'; historyAvailable: true }) => void)
-      | undefined;
+      ((value: { items: []; source: 'gestion_camas'; historyAvailable: true }) => void) | undefined;
     const fetchCudyrCategories = vi.fn(
       () =>
         new Promise<{

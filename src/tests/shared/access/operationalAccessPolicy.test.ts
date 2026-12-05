@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { ModuleType } from '@/constants/navigationConfig';
 import type { UserRole } from '@/types/authRoleTypes';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import {
   REVIEWED_AT as at,
   unassociatedNeonatalSources as sources,

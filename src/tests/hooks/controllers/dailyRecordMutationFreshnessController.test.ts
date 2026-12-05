@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { expect, it, vi } from 'vitest';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';

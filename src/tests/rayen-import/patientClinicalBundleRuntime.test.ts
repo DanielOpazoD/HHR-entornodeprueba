@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/patient-clinical-bundle-runtime.js';
 

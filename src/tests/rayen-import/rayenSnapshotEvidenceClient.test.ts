@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,

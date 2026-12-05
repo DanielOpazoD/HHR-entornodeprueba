@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Final review probes of W20-EGR1 (PR #1819): instants main accepted stay accepted, a non-text
 // calendar day is absent, and row selection keeps every firm choice of main. Synthetic data only.
 import 'fake-indexeddb/auto';

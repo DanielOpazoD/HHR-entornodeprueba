@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { formatClinicalNumber } from '@/features/clinical-library/controllers/libraryPresentation';

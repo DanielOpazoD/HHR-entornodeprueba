@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Client write hygiene on split days (D3 and D9 of DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md):
  * a client never writes moved fields from its local copy, never changes or drops the marker of a

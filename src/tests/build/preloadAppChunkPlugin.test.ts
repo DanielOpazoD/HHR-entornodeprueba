@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { IndexHtmlTransformContext } from 'vite';
 import { preloadAppChunkPlugin } from '../../../scripts/config/preloadAppChunkPlugin';
