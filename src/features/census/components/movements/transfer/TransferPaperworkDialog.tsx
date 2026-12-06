@@ -1,8 +1,7 @@
 import { useContext, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Files, Save } from 'lucide-react';
+import { Files } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { AuthContext } from '@/context/AuthContext';
 import {
   getTransferPaperworkDocumentStatus,
@@ -14,7 +13,6 @@ import {
 } from '../../../services/transfer-paperwork/catalog';
 import {
   getTransferPaperworkConfiguredFieldValue,
-  isTransferPaperworkFieldApplicable,
   getTransferPaperworkDocumentConfiguration,
   type TransferPaperworkConfiguration,
 } from '../../../services/transfer-paperwork/configuration';
@@ -28,22 +26,22 @@ import {
   describePaperworkDocument,
   TransferPaperworkChecklist,
   TransferPaperworkConfiguredValues,
-  TransferPaperworkDocumentActions,
   TransferPaperworkHistory,
-  TransferPaperworkMilestones,
 } from './TransferPaperworkWorkflow';
-import { PaperworkInput } from './TransferPaperworkInput';
 import { PaperworkPageNavigation, type PaperworkPageStatus } from './PaperworkPageNavigation';
 import {
   buildInitialDialogValues,
   episodeNote,
   getDocumentPages,
-  groupSubsections,
-  isContactSection,
   updatePaperworkFieldValue,
   type PaperworkPage,
-  type PaperworkSection,
 } from './transferPaperworkPages';
+import {
+  TransferPaperworkContextHeader,
+  TransferPaperworkFieldInput,
+  TransferPaperworkFooter,
+  TransferPaperworkSectionBlock,
+} from './TransferPaperworkDialogParts';
 import './transferPaperwork.css';
 
 interface TransferPaperworkDialogProps {
@@ -287,95 +285,27 @@ export function TransferPaperworkDialog({
     return hasFilled ? 'filled' : 'empty';
   }
 
-  function renderField(field: TransferPaperworkField, isEpisodeField = false) {
-    const shared =
-      !isEpisodeField &&
-      items.some(({ document, configuration }) =>
-        document.fields.some(
-          other =>
-            (other.sharedKey === field.key ||
-              (document.id !== active?.document.id && other.key === field.key)) &&
-            !configuration?.[other.key] &&
-            isTransferPaperworkFieldApplicable(other, data, configuration)
-        )
-      );
-    const locked = !isEpisodeField && active && active.status.state !== 'pending-review' && !shared;
-    const readOnly = !onSave || !!locked;
-    const effective = getTransferPaperworkConfiguredFieldValue(field, data, active?.configuration);
-    const ownOverride = Object.hasOwn(values, field.key);
-    const editableValue =
-      field.sharedKey && !ownOverride ? (values[field.sharedKey] ?? '') : (values[field.key] ?? '');
-
-    return (
-      <PaperworkInput
-        key={field.key}
-        field={field}
-        id={prefix + '-' + field.key}
-        value={readOnly ? effective : editableValue}
-        readOnly={readOnly}
-        invalid={
-          !isEpisodeField &&
-          !!active &&
-          invalidDoc === active.document.id &&
-          active.missing.some(item => item.key === field.key)
-        }
-        onChange={nextValue => {
-          setValues(previous => updatePaperworkFieldValue(previous, field, nextValue));
-          setConfirmClose(false);
-          clearFeedback();
-        }}
-      />
-    );
+  function handleFieldChange(field: TransferPaperworkField, nextValue: string) {
+    setValues(previous => updatePaperworkFieldValue(previous, field, nextValue));
+    setConfirmClose(false);
+    clearFeedback();
   }
 
-  function renderSection(section: PaperworkSection, showHeading: boolean) {
-    const hasSubsections = section.fields.some(field => Boolean(field.subsection));
-    if (hasSubsections) {
-      const subgroups = groupSubsections(section.fields);
-      return (
-        <section key={section.id} className="space-y-1.5">
-          {showHeading && (
-            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              {section.label}
-            </h4>
-          )}
-          <div className="space-y-1.5">
-            {subgroups.map(subgroup => (
-              <div
-                key={subgroup.label || section.id}
-                className="rounded-md border border-slate-200/80 bg-slate-50/40 p-2"
-              >
-                {subgroup.label && (
-                  <p className="mb-1.5 text-xs font-semibold text-slate-800">{subgroup.label}</p>
-                )}
-                <div className="grid gap-x-2.5 gap-y-1.5 sm:grid-cols-2">
-                  {subgroup.fields.map(field => renderField(field))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      );
-    }
-
-    const contactsGrid = isContactSection(section);
+  function renderField(field: TransferPaperworkField, isEpisodeField = false) {
     return (
-      <section key={section.id} className="space-y-1.5">
-        {showHeading && (
-          <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            {section.label}
-          </h4>
-        )}
-        <div
-          className={
-            contactsGrid
-              ? 'grid gap-x-2.5 gap-y-1.5 sm:grid-cols-3'
-              : 'grid gap-x-3 gap-y-1.5 sm:grid-cols-2'
-          }
-        >
-          {section.fields.map(field => renderField(field))}
-        </div>
-      </section>
+      <TransferPaperworkFieldInput
+        key={field.key}
+        field={field}
+        isEpisodeField={isEpisodeField}
+        prefix={prefix}
+        items={items}
+        active={active}
+        data={data}
+        values={values}
+        canEdit={Boolean(onSave)}
+        invalidDoc={invalidDoc}
+        onFieldChange={handleFieldChange}
+      />
     );
   }
 
@@ -403,36 +333,15 @@ export function TransferPaperworkDialog({
           save();
         }}
       >
-        <div className="transfer-paperwork-context">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <p className="break-words text-sm font-bold text-slate-900">{patientName}</p>
-              {identityMeta && <span className="text-xs text-slate-500">{identityMeta}</span>}
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              <p className="text-xs font-medium text-slate-600">
-                {hospitalLabel || 'Centro de destino pendiente'}
-              </p>
-              {assessments.length > 0 && (
-                <dl
-                  aria-label="Evaluaciones del episodio"
-                  className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]"
-                >
-                  {assessments.map(item => (
-                    <div
-                      key={item.label}
-                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5"
-                    >
-                      <dt className="text-slate-500">{item.label}:</dt>
-                      <dd className="font-semibold text-slate-800">{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          </div>
-          {ready && <TransferPaperworkMilestones items={items} egressConfirmed={egressConfirmed} />}
-        </div>
+        <TransferPaperworkContextHeader
+          patientName={patientName}
+          identityMeta={identityMeta}
+          hospitalLabel={hospitalLabel}
+          assessments={assessments}
+          ready={ready}
+          items={items}
+          egressConfirmed={egressConfirmed}
+        />
         {ready ? (
           <div
             className={`transfer-paperwork-workspace ${active ? 'transfer-paperwork-workspace--split' : ''}`}
@@ -478,9 +387,14 @@ export function TransferPaperworkDialog({
               )}
               {page && (
                 <div className="space-y-3">
-                  {page.sections.map(section =>
-                    renderSection(section, page.sections.length > 1 || pages.length === 1)
-                  )}
+                  {page.sections.map(section => (
+                    <TransferPaperworkSectionBlock
+                      key={section.id}
+                      section={section}
+                      showHeading={page.sections.length > 1 || pages.length === 1}
+                      renderField={field => renderField(field)}
+                    />
+                  ))}
                 </div>
               )}
               {isLastPage && (
@@ -509,66 +423,22 @@ export function TransferPaperworkDialog({
               : 'Cargando configuración de los formularios…'}
           </p>
         )}
-        <div className="transfer-paperwork-footer">
-          <p
-            ref={alert}
-            role="alert"
-            tabIndex={-1}
-            className="text-xs font-medium text-red-700 empty:hidden"
-          >
-            {error}
-          </p>
-          <p role="status" className="text-xs text-slate-700 empty:hidden">
-            {message || (dirty ? 'Cambios pendientes de guardar.' : '')}
-          </p>
-          {confirmClose ? (
-            <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
-              <p role="alert">Hay cambios sin guardar. ¿Quieres conservar el borrador abierto?</p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={buttonClassName('outline', 'sm')}
-                  onClick={() => setConfirmClose(false)}
-                >
-                  Volver al borrador
-                </button>
-                <button
-                  type="button"
-                  className={buttonClassName('outline', 'sm')}
-                  onClick={onClose}
-                >
-                  Descartar cambios
-                </button>
-              </div>
-            </div>
-          ) : (
-            <fieldset disabled={!!busy} className="flex flex-wrap items-center gap-2">
-              {ready && active && (
-                <TransferPaperworkDocumentActions
-                  view={active}
-                  downloading={busy === 'download'}
-                  onDownload={download}
-                  onStatusChange={onAction ? record : undefined}
-                />
-              )}
-              {onSave && (
-                <button
-                  type="submit"
-                  disabled={!ready}
-                  className={buttonClassName('primary', 'sm', 'sm:ml-auto')}
-                >
-                  <Save size={14} aria-hidden="true" />
-                  {busy === 'save' ? 'Guardando…' : saveLabel}
-                </button>
-              )}
-            </fieldset>
-          )}
-          {ready && active?.status.state === 'reviewed' && onAction && !confirmClose && (
-            <p className="text-[11px] text-slate-500">
-              Registra el envío después de entregar el documento por el canal del hospital.
-            </p>
-          )}
-        </div>
+        <TransferPaperworkFooter
+          alertRef={alert}
+          error={error}
+          message={message}
+          dirty={dirty}
+          confirmClose={confirmClose}
+          onKeepEditing={() => setConfirmClose(false)}
+          onDiscardClose={onClose}
+          busy={busy}
+          ready={ready}
+          active={active}
+          onDownload={download}
+          onStatusChange={onAction ? record : undefined}
+          hasSave={Boolean(onSave)}
+          saveLabel={saveLabel}
+        />
       </form>
     </BaseModal>
   );
