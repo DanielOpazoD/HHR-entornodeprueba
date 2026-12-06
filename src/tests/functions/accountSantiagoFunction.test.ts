@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const functions = require('firebase-functions/v1');
-const requireFromFunctions = createRequire(require.resolve('firebase-functions/v1'));
+const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const requireFromFunctions = createRequire(require.resolve('firebase-functions/v2/https'));
 const express = requireFromFunctions('express');
 const {
   createSantiagoAccountFunction,
@@ -16,7 +16,13 @@ const withCallableServer = async (
 ) => {
   const app = express();
   app.use(express.json());
-  app.use(createSantiagoAccountFunction(functions.https.onCall(handler)));
+  app.use(
+    createSantiagoAccountFunction(
+      onCall((request: { data: unknown; rawRequest: { get: (header: string) => string } }) =>
+        handler(request.data, request)
+      )
+    )
+  );
   const server = createServer(app);
   try {
     await new Promise<void>((resolve, reject) => {
@@ -113,7 +119,7 @@ describe('Santiago Gen2 adapter with the real Gen1 callable protocol', () => {
 
   it('preserves structured callable errors instead of changing the public protocol', async () => {
     const handler = vi.fn(() => {
-      throw new functions.https.HttpsError('permission-denied', 'Synthetic account unavailable');
+      throw new HttpsError('permission-denied', 'Synthetic account unavailable');
     });
     await withCallableServer(handler, async endpoint => {
       const response = await post(endpoint, { data: {} });
@@ -131,7 +137,11 @@ describe('Santiago Gen2 adapter with the real Gen1 callable protocol', () => {
       received: data,
       ip: context.rawRequest?.ip,
     }));
-    const fn = createSantiagoAccountFunction(functions.https.onCall(handler));
+    const fn = createSantiagoAccountFunction(
+      onCall((request: { data: unknown; rawRequest?: { ip?: string } }) =>
+        handler(request.data, request)
+      )
+    );
     expect(Object.keys(fn)).not.toContain('run');
     await expect(
       fn.run({ data: { synthetic: 'ok' }, rawRequest: { ip: '127.0.0.1' } })

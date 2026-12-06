@@ -85,7 +85,7 @@
     {
       "id": "nursing_handoff_device",
       "functionFile": "functions/lib/nursingHandoffDevice.js",
-      "endpoint": "nursingHandoffDevice",
+      "endpoint": "nursingHandoffDeviceSantiago",
       "testFiles": [
         "src/tests/functions/nursingHandoffDevice.test.ts",
         "src/tests/emulator/nursing-handoff-device.emulator.test.ts"
@@ -94,7 +94,7 @@
     {
       "id": "nursing_handoff_device_registration",
       "functionFile": "functions/lib/nursingHandoffDevice.js",
-      "endpoint": "registerNursingHandoffDevice",
+      "endpoint": "registerNursingHandoffDeviceSantiago",
       "testFiles": [
         "src/tests/functions/nursingHandoffDevice.test.ts",
         "src/tests/emulator/nursing-handoff-device.emulator.test.ts"

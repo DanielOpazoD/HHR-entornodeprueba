@@ -113,12 +113,7 @@ export const FUNCTIONS_ROLE_RESTRICTIONS = [
 // Existing Gen 1 Cloud Functions trigger modules stay frozen until explicitly migrated/replaced
 // (Firebase CLI cannot overwrite a Gen 1 function in-place with Gen 2 under the same name).
 // This list only shrinks; new modules must use firebase-functions/v2.
-export const LEGACY_FUNCTIONS_V1_FILES = [
-  'functions/lib/accounts/accountFunctions.js',
-  'functions/lib/auth/authFunctionsFactory.js',
-  'functions/lib/nursingHandoffDevice.js',
-  'functions/lib/nursingHandoffHosted.js',
-];
+export const LEGACY_FUNCTIONS_V1_FILES = ['functions/lib/auth/authFunctionsFactory.js'];
 
 export const FUNCTIONS_V1_RESTRICTION = {
   selector:

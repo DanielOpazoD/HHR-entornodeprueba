@@ -215,6 +215,9 @@ jobs:
             validateWoundCareMobileUploadSession
             uploadWoundCareMobilePhoto
             pruneDailyRecordHistory
+            deliverNursingPasswordRecovery
+            readSpecialtyPolicy
+            checkSharedCensusAccess
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)
@@ -304,14 +307,20 @@ jobs:
             sendFugaNotificationSantiago \
             syslabProxySantiago \
             exalabProxySantiago \
+            deliverNursingPasswordRecoverySantiago \
+            nursingHandoffHostedSantiago \
+            nursingHandoffDeviceSantiago \
+            registerNursingHandoffDeviceSantiago \
             pruneDailyRecordHistoryV2
-          # Todas las callables clínicas, de roles y de cuentas de enfermería viven SOLO en
-          # southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
+          # Todas las callables clínicas, de roles, cuentas de enfermería y entrega de turno viven
+          # en southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
           node scripts/functionDeploymentSupport.mjs --check-regions \
             "$RUNNER_TEMP/firebase/functions-list.json" \
             pruneDailyRecordHistoryV2@southamerica-east1 \
-            registerNursingHandoffDevice@southamerica-east1 \
-            nursingHandoffDevice@southamerica-east1 \
+            deliverNursingPasswordRecoverySantiago@southamerica-west1 \
+            nursingHandoffHostedSantiago@southamerica-west1 \
+            registerNursingHandoffDeviceSantiago@southamerica-west1 \
+            nursingHandoffDeviceSantiago@southamerica-west1 \
             applyRayenClinicalEnrichmentBatchSantiago@southamerica-west1 \
             saveDailyRecordWithClinicalAuthoritySantiago@southamerica-west1 \
             patchDailyRecordWithClinicalAuthoritySantiago@southamerica-west1 \
@@ -384,7 +393,10 @@ jobs:
             '!restoreDailyRecord@southamerica-east1' \
             '!validateWoundCareMobileUploadSession@us-central1' \
             '!uploadWoundCareMobilePhoto@us-central1' \
-            '!pruneDailyRecordHistory@southamerica-east1'
+            '!pruneDailyRecordHistory@southamerica-east1' \
+            '!deliverNursingPasswordRecovery@us-central1' \
+            '!readSpecialtyPolicy@southamerica-east1' \
+            '!checkSharedCensusAccess@us-central1'
 
       - name: Cleanup credentials
         if: always()

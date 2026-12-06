@@ -73,16 +73,30 @@ describe('Wave 4 account callable regional deployment binding', () => {
     }
 
     expect(Object.keys(endpoints).sort()).toEqual(
-      [...santiagoCallableNames, 'signInWithRutSantiago', 'deliverNursingPasswordRecovery'].sort()
+      [
+        ...santiagoCallableNames,
+        'signInWithRutSantiago',
+        'deliverNursingPasswordRecoverySantiago',
+      ].sort()
     );
 
-    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.region).toBeUndefined();
-    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.timeoutSeconds).toBe(60);
-    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.maxInstances).toBe(10);
-    expect(endpoints.deliverNursingPasswordRecovery.__endpoint.secretEnvironmentVariables).toEqual([
-      { key: 'GMAIL_CLIENT_ID' },
-      { key: 'GMAIL_CLIENT_SECRET' },
-      { key: 'GMAIL_REFRESH_TOKEN' },
-    ]);
+    expect(endpoints.deliverNursingPasswordRecoverySantiago.__endpoint).toMatchObject({
+      platform: 'gcfv2',
+      region: ['southamerica-west1'],
+      serviceAccountEmail: 'demo-hhr-account-regions@appspot.gserviceaccount.com',
+      timeoutSeconds: 60,
+      maxInstances: 10,
+      secretEnvironmentVariables: [
+        { key: 'GMAIL_CLIENT_ID' },
+        { key: 'GMAIL_CLIENT_SECRET' },
+        { key: 'GMAIL_REFRESH_TOKEN' },
+      ],
+      eventTrigger: {
+        eventType: 'google.cloud.firestore.document.v1.created',
+        eventFilterPathPatterns: {
+          document: 'hhr_account_recovery/{challengeId}',
+        },
+      },
+    });
   });
 });

@@ -63,7 +63,7 @@ module.exports = {
   }),
   ...createNursingHandoffDemoFunctions({ firestore, Timestamp, FieldValue }),
   ...createNursingHandoffDeviceFunctions({ firestore, auth, Timestamp, FieldValue }),
-  nursingHandoffHosted: createHostedNursingHandoff({
+  nursingHandoffHostedSantiago: createHostedNursingHandoff({
     firestore,
     auth,
     Timestamp,
