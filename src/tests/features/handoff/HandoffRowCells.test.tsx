@@ -11,6 +11,10 @@ vi.mock('@/domain/clinical-episode/clinicalEpisode', () => ({
 }));
 
 vi.mock('@/features/wound-care/public', () => ({
+  useWoundCarePhotoCount: vi.fn(() => ({ status: 'ready', count: 2 })),
+}));
+
+vi.mock('@/features/wound-care/modal', () => ({
   WoundCareModal: ({
     episodeContext,
     patientName,
@@ -28,7 +32,6 @@ vi.mock('@/features/wound-care/public', () => ({
     </div>
   ),
   WoundCareErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useWoundCarePhotoCount: vi.fn(() => ({ status: 'ready', count: 2 })),
 }));
 
 vi.mock('@/utils/clinicalStayDayUtils', async importOriginal => ({
@@ -66,7 +69,7 @@ describe('HandoffRow cell components', () => {
   ];
   it.each(countStates)(
     'presents $label and keeps the gallery available',
-    ({ state, label, busy }) => {
+    async ({ state, label, busy }) => {
       vi.mocked(useWoundCarePhotoCount).mockReturnValue(state);
       const patient = DataFactory.createMockPatient('R1', {
         patientName: 'Paciente Demo',
@@ -88,11 +91,11 @@ describe('HandoffRow cell components', () => {
       expect(button).toHaveAttribute('aria-busy', String(busy));
       if (state.status !== 'ready') expect(button).not.toHaveAccessibleName(/\(0 fotos\)/);
       fireEvent.click(button);
-      expect(screen.getByTestId('wound-care-modal')).toBeInTheDocument();
+      expect(await screen.findByTestId('wound-care-modal')).toBeInTheDocument();
     }
   );
 
-  it('opens wound care modal with the resolved episode context for non-subrows', () => {
+  it('opens wound care modal with the resolved episode context for non-subrows', async () => {
     const patient = DataFactory.createMockPatient('R1', {
       patientName: 'Paciente Demo',
       rut: '11.111.111-1',
@@ -111,7 +114,9 @@ describe('HandoffRow cell components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /registro clínico audiovisual/i }));
 
-    expect(screen.getByTestId('wound-care-modal')).toHaveTextContent('Paciente Demo:episode-key-1');
+    expect(await screen.findByTestId('wound-care-modal')).toHaveTextContent(
+      'Paciente Demo:episode-key-1'
+    );
   });
 
   it('shows device badges with computed installation days', () => {
@@ -158,7 +163,7 @@ describe('HandoffRow cell components', () => {
     expect(vi.mocked(useWoundCarePhotoCount)).toHaveBeenLastCalledWith('episode-key-1', 0);
 
     fireEvent.click(screen.getByTitle(/Registro clínico audiovisual/));
-    fireEvent.click(screen.getByRole('button', { name: 'cerrar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'cerrar' }));
 
     expect(screen.queryByTestId('wound-care-modal')).not.toBeInTheDocument();
     expect(vi.mocked(useWoundCarePhotoCount)).toHaveBeenLastCalledWith('episode-key-1', 1);

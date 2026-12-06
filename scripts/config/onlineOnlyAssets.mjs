@@ -128,8 +128,7 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
   },
   {
     glob: '**/assets/reminder-admin-view-*.js',
-    reason:
-      'Reminder administration view is online-only; the census ReminderBadge stays precached.',
+    reason: 'Reminder administration view and ReminderBadge require online Firestore/Storage.',
   },
   { glob: '**/assets/vendor-heic2any-*.js', reason: 'Same policy as the entry above.' },
   {

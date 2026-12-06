@@ -1,14 +1,24 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import React, { useState } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { Baby, Camera, Loader2 } from 'lucide-react';
 
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
-import {
-  WoundCareModal,
-  WoundCareErrorBoundary,
-  useWoundCarePhotoCount,
-} from '@/features/wound-care/public';
+import { useWoundCarePhotoCount } from '@/features/wound-care/public';
+
+const LazyWoundCareModalWithBoundary = React.lazy(() =>
+  import('@/features/wound-care/modal').then(module => ({
+    default: ({
+      patientName,
+      ...modalProps
+    }: React.ComponentProps<typeof module.WoundCareModal>) => (
+      <module.WoundCareErrorBoundary patientName={patientName}>
+        <module.WoundCareModal patientName={patientName} {...modalProps} />
+      </module.WoundCareErrorBoundary>
+    ),
+  }))
+);
 
 interface HandoffPatientCellProps {
   patient: PatientData;
@@ -105,23 +115,25 @@ export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient,
       </div>
 
       {showWoundCare && hasValidEpisode && (
-        <WoundCareErrorBoundary patientName={patient.patientName}>
-          <WoundCareModal
-            isOpen
-            onClose={() => {
-              setShowWoundCare(false);
-              // Photos added or removed in the modal show on the badge right away.
-              setPhotoRefreshToken(token => token + 1);
-            }}
-            patientName={patient.patientName}
-            patientRut={patient.rut}
-            episodeContext={{
-              episodeKey,
-              patientRut: patient.rut,
-              patientName: patient.patientName,
-            }}
-          />
-        </WoundCareErrorBoundary>
+        <ErrorBoundary fallback={null}>
+          <React.Suspense fallback={null}>
+            <LazyWoundCareModalWithBoundary
+              isOpen
+              onClose={() => {
+                setShowWoundCare(false);
+                // Photos added or removed in the modal show on the badge right away.
+                setPhotoRefreshToken(token => token + 1);
+              }}
+              patientName={patient.patientName}
+              patientRut={patient.rut}
+              episodeContext={{
+                episodeKey,
+                patientRut: patient.rut,
+                patientName: patient.patientName,
+              }}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
     </td>
   );

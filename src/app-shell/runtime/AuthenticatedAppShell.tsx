@@ -6,6 +6,7 @@ import {
   subscribeDailyRecordFreshness,
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import React from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { FlaskConical } from 'lucide-react';
 import { AppContent } from '@/components/layout/AppContent';
 import { AppProviders } from '@/components/AppProviders';
@@ -144,11 +145,11 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
 
   const renderFeatureQuickActions = React.useCallback(
     (patients: CensusQuickActionPatient[]) => (
-      <>
+      <ErrorBoundary fallback={<LaboratoryQuickActionFallback />}>
         <React.Suspense fallback={<LaboratoryQuickActionFallback />}>
           <LaboratoryQuickAction patients={patients} />
         </React.Suspense>
-      </>
+      </ErrorBoundary>
     ),
     []
   );

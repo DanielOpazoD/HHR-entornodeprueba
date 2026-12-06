@@ -5,18 +5,12 @@ import { OFFLINE_BOOT_CHUNKS } from './pwaPrecacheGraph';
 const GUARDED_TARGETS: Record<string, string> = {
   'src/app-shell/routing/CensusRouteView': 'CensusRouteView',
   'src/app-shell/runtime/AuthenticatedAppShell': 'app-authenticated-shell',
-  'src/components/bookmarks/BookmarkBar': 'BookmarkBar',
-  'src/components/clinical-conflicts/CensusConflictQuickAction': 'CensusConflictQuickAction',
   'src/components/layout/app-content/AppContentOverlays': 'AppContentOverlays',
   'src/components/layout/NursingHandoffLogoutDialog': 'NursingHandoffLogoutDialog',
   'src/components/layout/NursingHandoffSessionNotice': 'NursingHandoffSessionNotice',
   'src/components/layout/date-strip/DateStripMonthNavigator': 'DateStripMonthNavigator',
   'src/components/layout/date-strip/DateStripQuickActions': 'DateStripQuickActions',
   'src/components/layout/date-strip/DateStripYearNavigator': 'DateStripYearNavigator',
-  'src/components/layout/date-strip/actions/EmailDropdown': 'EmailDropdown',
-  'src/components/layout/date-strip/actions/PdfButtons': 'PdfButtons',
-  'src/components/layout/navbar/MoaHelpButton': 'MoaHelpButton',
-  'src/components/reminders/ReminderBadge': 'ReminderBadge',
   'src/components/ui/FunctionsRecoveryNotice': 'FunctionsRecoveryNotice',
   'src/context/StaffProvider': 'StaffProvider',
   'src/features/census/census-view': 'census-view',
@@ -25,8 +19,7 @@ const GUARDED_TARGETS: Record<string, string> = {
   'src/features/census/components/CensusRegisterSections': 'CensusRegisterSections',
   'src/features/census/components/EmptyDayPrompt': 'EmptyDayPrompt',
   'src/features/census/components/patient-row/UpcClassificationWindow': 'UpcClassificationWindow',
-  'src/features/clinical-library/quick-action': 'quick-action',
-  'src/features/laboratory/quick-action': 'quick-action',
+  'src/features/clinical-library/quick-action': 'clinical-library-quick-action',
 };
 
 // Exact targets only. A new mount must declare its offline root or explain why it is optional.
@@ -44,12 +37,28 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Document history reads start on patient selection.',
   'src/features/census/components/moa/MoaCompanion':
     'Moa has an isolated error boundary and explicit recovery action.',
+  'src/components/bookmarks/BookmarkBar':
+    'External links bookmark bar is online-only and isolated in an error boundary.',
+  'src/components/clinical-conflicts/CensusConflictQuickAction':
+    'Firestore conflict viewer is online-only and isolated in an error boundary.',
   'src/components/layout/NursingPasswordDialog': 'Password dialog opens from the user menu.',
   'src/components/layout/UserAvatarModal': 'Avatar editor opens on request.',
   'src/components/layout/UserMenuPanel': 'User menu opens on request.',
   'src/components/layout/UserSignatureDialog': 'Signature editor opens on request.',
+  'src/components/layout/date-strip/actions/EmailDropdown':
+    'Census email delivery is online-only and falls back to a disabled button inside an error boundary.',
   'src/components/layout/date-strip/actions/HandoffSaveDropdown':
     'Handoff toolbar belongs to another route.',
+  'src/components/layout/date-strip/actions/PdfButtons':
+    'PDF export relies on online-only vendor-pdf chunks and falls back to a disabled button inside an error boundary.',
+  'src/components/layout/navbar/MoaHelpButton':
+    'Optional Moa help launcher is online-only and isolated in an error boundary.',
+  'src/components/reminders/ReminderBadge':
+    'Online Firestore/Storage reminder badge is isolated in an error boundary.',
+  'src/features/laboratory/quick-action':
+    'Online Syslab laboratory quick action is isolated in an error boundary.',
+  'src/features/wound-care/modal':
+    'Audiovisual wound-care modal requires online Firebase Storage and loads on click inside an error boundary.',
   'src/features/census/components/CensusEmptyBedAdmissionModals':
     'Empty-bed admission dialogs open on demand when clicking an unoccupied bed.',
   'src/features/census/components/CensusLaboratoryMenuEntry':

@@ -1,8 +1,8 @@
 {
   "entryMaxBytes": 700000,
   "chunkMaxBytes": 1250000,
-  "precacheMaxBytes": 3891200,
-  "_precacheMaxBytesComment": "Install-time precache cap lowered from 5056512 after converting Workbox manifest generation to a graph-driven offline allowlist (measured 3145.3 KB / 156 files, ~82.8% of ceiling). Every raise, with its owner, measure and rollback, is in docs/BUNDLE_RISK_LEDGER.md («Historia del tope de precarga»).",
+  "precacheMaxBytes": 3532800,
+  "_precacheMaxBytesComment": "Install-time precache cap lowered from 3891200 (3800 KB) to 3532800 (3450 KB) after scoping the offline precache allowlist to Census + Handoff critical path and removing online-only chrome/storage/laboratory leaks (measured 3037.2 KB / 150 files, ~88.0% of ceiling). Every raise, with its owner, measure and rollback, is in docs/BUNDLE_RISK_LEDGER.md («Historia del tope de precarga»).",
   "_precacheIgnoredAssetPatternsComment": "Derived at run time from scripts/config/onlineOnlyAssets.mjs (ONLINE_ONLY_PRECACHE_PATTERNS), the single list of online-only assets shared with vite.config.ts.",
   "forbiddenAssetPatterns": ["^assets/exceljs\\.min-.*\\.js$"],
   "assetPatternBudgets": [

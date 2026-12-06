@@ -60,16 +60,10 @@ export const OFFLINE_BOOT_CHUNKS = [
   'CensusModals',
   'EmptyDayPrompt',
   'AppContentOverlays',
-  'ReminderBadge',
-  'BookmarkBar',
-  'CensusConflictQuickAction',
   'DateStripQuickActions',
-  'quick-action',
+  'clinical-library-quick-action',
   'DateStripYearNavigator',
   'DateStripMonthNavigator',
-  'EmailDropdown',
-  'PdfButtons',
-  'MoaHelpButton',
   'FunctionsRecoveryNotice',
   // Closing a session with a pending nursing handoff must work offline.
   'NursingHandoffLogoutDialog',
@@ -105,7 +99,6 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'nursingAccountService',
   // Offline Census modals, row actions and deferred providers
   'TableConfigProvider',
-  'ReminderCenterContext',
   'PatientRowModals',
   'PatientActionMenuPanel',
   'CensusEmptyBedAdmissionModals',
@@ -121,13 +114,12 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'StaffShiftDetailsModal',
   'PatientHistoryModal',
   'UserMenuPanel',
-  // Offline Clinical Library tools & local Handoff PDF path
+  // Offline Clinical Library tools & Handoff save path
   'ClinicalLibraryDrawer',
   'LibraryExitConfirmation',
   'TransferCoverTool',
   'CriticalMedicationsTool',
   'ScoresTool',
-  'handoffPdfGenerator',
   'HandoffSaveDropdown',
 ];
 
