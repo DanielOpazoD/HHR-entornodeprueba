@@ -143,6 +143,17 @@ const fetchWithHeaders = async (url, options = {}, redirects = 0) => {
 const decodeResponseHtml = async (response, encoding = 'utf-8') => {
   if (typeof response.arrayBuffer === 'function') {
     const buffer = await response.arrayBuffer();
+    if (encoding === 'auto') {
+      const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
+      if (/charset\s*=\s*(?:iso-8859-1|latin1|windows-1252)/i.test(contentType)) {
+        return new TextDecoder('latin1').decode(buffer);
+      }
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      } catch {
+        return new TextDecoder('latin1').decode(buffer);
+      }
+    }
     return new TextDecoder(encoding).decode(buffer);
   }
   return response.text();
