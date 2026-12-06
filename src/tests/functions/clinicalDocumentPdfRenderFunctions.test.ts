@@ -7,7 +7,7 @@ const {
   createClinicalDocumentPdfRenderFunctions,
   renderPdfFromHtml,
   resolveChromiumDependency,
-} = require('../../../functions/lib/clinicalDocumentPdfRenderFunctions.js');
+} = require('../../../functions/lib/clinical-documents/clinicalDocumentPdfRenderFunctions.js');
 
 describe('functions clinicalDocumentPdfRenderFunctions', () => {
   beforeEach(() => {

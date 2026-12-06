@@ -12,7 +12,7 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { readOfficialReport } = require('../../../functions/lib/cudyrOfficialReportStore.js');
+const { readOfficialReport } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 

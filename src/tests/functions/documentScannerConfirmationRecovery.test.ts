@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const {
   createConfirmScannedDocumentUploadedHandler,
   createSubmitScannedDocumentHandler,
-} = require('../../../functions/lib/documentScannerFunctions.js');
+} = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');
 
 describe('document scanner confirmation recovery', () => {
   it('keeps an idempotent purge pointer when confirmed Storage deletion fails', async () => {

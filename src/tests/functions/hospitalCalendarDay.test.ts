@@ -15,7 +15,7 @@ const {
   hospitalDayStart,
   isCalendarDay,
 } = require('../../../functions/lib/hospitalCalendarDay.js');
-const { isCurrentRapaNuiDay } = require('../../../functions/lib/specialtyRules.js');
+const { isCurrentRapaNuiDay } = require('../../../functions/lib/specialty/specialtyRules.js');
 const instants = [
   ['2026-10-25T03:30:00.000Z', '2026-10-24'],
   ['2026-07-02T05:30:00.000Z', '2026-07-01'],

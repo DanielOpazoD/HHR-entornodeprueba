@@ -5,7 +5,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const require = createRequire(import.meta.url);
-const { hashPin } = require('../functions/lib/prescriptionAccessFunctions');
+const { hashPin } = require('../functions/lib/prescriptions/prescriptionAccessFunctions');
 
 const projectId = process.env.FIREBASE_PROJECT_ID || 'hhr-local-scanner';
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
@@ -71,12 +71,15 @@ await firestore
     },
   });
 
-await firestore.collection('config').doc('roles').set(
-  {
-    [localQueueEmail]: 'admin',
-  },
-  { merge: true }
-);
+await firestore
+  .collection('config')
+  .doc('roles')
+  .set(
+    {
+      [localQueueEmail]: 'admin',
+    },
+    { merge: true }
+  );
 
 try {
   const user = await auth.getUserByEmail(localQueueEmail);
@@ -99,6 +102,4 @@ try {
   );
 }
 
-console.log(
-  `Emulador preparado para ${sourceDate}: camas H1C1/H1C2 y bandeja local autenticada.`
-);
+console.log(`Emulador preparado para ${sourceDate}: camas H1C1/H1C2 y bandeja local autenticada.`);

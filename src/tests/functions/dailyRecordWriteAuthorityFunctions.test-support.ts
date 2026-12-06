@@ -20,7 +20,7 @@ vi.mock('firebase-functions/v1', () => ({
 const require = createRequire(import.meta.url);
 export const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 
 export const makeRecord = (): {
   date: string;

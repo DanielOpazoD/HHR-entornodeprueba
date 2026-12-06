@@ -18,19 +18,20 @@ import { assertDailyRecordClinicalAuthority } from '@/services/storage/firestore
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 const require = createRequire(import.meta.url);
-const serverPolicy = require('../../../../functions/lib/dailyRecordClinicalAuthorityPolicy.js') as {
-  evaluateDailyRecordClinicalAuthority: (record: DailyRecord) => {
-    status: 'ok' | 'blocked';
-    violations: Array<{
-      type: string;
-      path: string;
-      bedId?: string;
-      episodeKey: string;
-      message: string;
-    }>;
+const serverPolicy =
+  require('../../../../functions/lib/daily-record/dailyRecordClinicalAuthorityPolicy.js') as {
+    evaluateDailyRecordClinicalAuthority: (record: DailyRecord) => {
+      status: 'ok' | 'blocked';
+      violations: Array<{
+        type: string;
+        path: string;
+        bedId?: string;
+        episodeKey: string;
+        message: string;
+      }>;
+    };
+    collectClinicalEpisodeCoverage: typeof collectClinicalEpisodeCoverage;
   };
-  collectClinicalEpisodeCoverage: typeof collectClinicalEpisodeCoverage;
-};
 
 const makePatient = (overrides: Partial<PatientData> = {}): PatientData =>
   ({

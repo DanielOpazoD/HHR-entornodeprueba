@@ -217,7 +217,7 @@ describe('clinical callable regional rollout', () => {
       [
         '-e',
         `
-      const { createRayenClinicalEnrichmentFunctions } = require('./functions/lib/rayenClinicalEnrichmentFunctions');
+      const { createRayenClinicalEnrichmentFunctions } = require('./functions/lib/rayen/rayenClinicalEnrichmentFunctions');
       const made = createRayenClinicalEnrichmentFunctions({});
       console.log(JSON.stringify({
         santiago: made.${BATCH_NAME}.__endpoint,

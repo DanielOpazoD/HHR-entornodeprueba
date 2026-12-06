@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const {
   RAYEN_CLINICAL_FIELDS,
   preserveRayenClinicalFields,
-} = require('../../../functions/lib/dailyRecordClinicalFieldPreservation.js');
+} = require('../../../functions/lib/daily-record/dailyRecordClinicalFieldPreservation.js');
 
 describe('daily-record clinical field preservation', () => {
   it('keeps the client ownership contract aligned with the server fence', () => {

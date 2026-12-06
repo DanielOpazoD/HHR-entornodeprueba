@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const {
   createSpecialtyPolicyFunctions,
-} = require('../../../functions/lib/specialtyPolicyFunctions.js');
-const { applyPendingSpecialtyRules } = require('../../../functions/lib/specialtyRules.js');
+} = require('../../../functions/lib/specialty/specialtyPolicyFunctions.js');
+const {
+  applyPendingSpecialtyRules,
+} = require('../../../functions/lib/specialty/specialtyRules.js');
 const date = '2026-10-16';
 const policyKey = 'specialtyPolicies/active';
 const recordKey = `dailyRecords/${date}`;

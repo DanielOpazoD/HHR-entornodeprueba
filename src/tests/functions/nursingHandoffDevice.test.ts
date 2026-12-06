@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const {
   createDeviceHandoffHandlers,
   createNursingHandoffDeviceFunctions,
-} = require('../../../functions/lib/nursingHandoffDevice.js');
+} = require('../../../functions/lib/handoff/nursingHandoffDevice.js');
 const { ACCESS, PRIVATE, digest } = require('../../../functions/lib/accounts/accountPolicy.js');
 
 const uid = 'hhrn_synthetic_nurse';

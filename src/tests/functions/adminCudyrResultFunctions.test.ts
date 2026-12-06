@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const {
   createAdminCudyrResultFunctions,
-} = require('../../../functions/lib/adminCudyrResultFunctions.js');
+} = require('../../../functions/lib/cudyr/adminCudyrResultFunctions.js');
 
 const now = {
   seconds: 20,

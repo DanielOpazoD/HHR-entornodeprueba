@@ -13,7 +13,7 @@ const {
   RAYEN_CLINICAL_FIELDS,
   isAdminBackupRestoreOfMissingDay,
   shouldPreserveRayenClinicalFields,
-} = require('../../../functions/lib/dailyRecordClinicalFieldPreservation.js');
+} = require('../../../functions/lib/daily-record/dailyRecordClinicalFieldPreservation.js');
 
 const fencedPolicy = { schemaVersion: 2, clinicalBatchMode: 'enforced', mode: 'auto', revision: 7 };
 

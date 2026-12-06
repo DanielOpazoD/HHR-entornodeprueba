@@ -9,9 +9,9 @@ process.env.GCLOUD_PROJECT = projectId;
 const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
-const { clinicalSlot, createHandler } = require('../lib/nursingHandoffExtension');
+const { clinicalSlot, createHandler } = require('../lib/handoff/nursingHandoffExtension');
 const { ACCESS, INDEX, digest } = require('../lib/accounts/accountPolicy');
-const { createHostedHandler } = require('../lib/nursingHandoffHosted');
+const { createHostedHandler } = require('../lib/handoff/nursingHandoffHosted');
 const { createAuthHelpers } = require('../lib/auth/authHelpersFactory');
 
 const port = Number(process.env.HHR_HANDOFF_FUNCTIONS_PORT ?? 5001);

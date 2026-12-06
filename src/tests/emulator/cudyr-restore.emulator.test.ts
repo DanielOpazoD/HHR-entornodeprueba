@@ -11,8 +11,8 @@ const {
   sourceVersion,
   readOfficialReport,
   digest,
-} = require('../../../functions/lib/cudyrOfficialReportStore');
-const { attestOfficialRestore } = require('../../../functions/lib/cudyrOfficialRestore');
+} = require('../../../functions/lib/cudyr/cudyrOfficialReportStore');
+const { attestOfficialRestore } = require('../../../functions/lib/cudyr/cudyrOfficialRestore');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 

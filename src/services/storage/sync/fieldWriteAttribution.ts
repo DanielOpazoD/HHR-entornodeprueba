@@ -3,7 +3,7 @@ import { resolveOptionalBaseRevision } from './syncTaskContractPolicy';
 
 /**
  * Which edit wrote each field of a stored day, as the server records it in `meta.fieldWrites`
- * (functions/lib/dailyRecordFieldWrites.js, the same digest): the replay of a queued edit tells by
+ * (functions/lib/daily-record/dailyRecordFieldWrites.js, the same digest): the replay of a queued edit tells by
  * it its own earlier writes from another computer's.
  */
 export interface FieldWrite {

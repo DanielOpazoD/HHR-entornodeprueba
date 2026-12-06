@@ -19,7 +19,7 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
 const local = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 const night = '2026-05-13',
   sourceDate = '2026-05-14',

@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const { createAuthHelpers } = require('../../../functions/lib/auth/authHelpersFactory.js');
 const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 const projectId = 'demo-hhr-e2d-owner';
 let rules: RulesTestEnvironment;
 const app = initializeApp({ projectId }, 'e2d');

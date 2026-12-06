@@ -6,7 +6,7 @@ const {
   protectSpecialtyDecisions,
   SpecialtyDecisionError,
   parseSpecialtyIntent,
-} = require('../../../functions/lib/specialtyDecisionContract.js');
+} = require('../../../functions/lib/specialty/specialtyDecisionContract.js');
 
 const patient = (episodeId = 'episode-one', specialty = '', specialtyAssignment?: object) => ({
   clinicalEpisodeId: episodeId,

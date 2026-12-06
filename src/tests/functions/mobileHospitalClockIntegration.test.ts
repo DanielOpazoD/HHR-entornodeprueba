@@ -23,10 +23,10 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 const require = createRequire(import.meta.url);
 const {
   createSubmitScannedDocumentHandler,
-} = require('../../../functions/lib/documentScannerFunctions.js');
+} = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');
 const {
   validatePinAgainstConfig,
-} = require('../../../functions/lib/prescriptionAccessFunctions.js');
+} = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
 
 beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-25T03:30:00.000Z'));

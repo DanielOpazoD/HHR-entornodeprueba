@@ -48,7 +48,7 @@ its write). Tests that use the emulator without Functions stand in for the calla
 Other server writers (CUDYR admin adjustments, specialty policy application) also stamp `meta.lastChangedPaths`. Client direct writes never do.
 
 The save callables and the Rayen batch also record `meta.fieldWrites`
-(`functions/lib/dailyRecordFieldWrites.js`): for each field the write changed (a whole-day save and
+(`functions/lib/daily-record/dailyRecordFieldWrites.js`): for each field the write changed (a whole-day save and
 a batch by comparing with the stored day), the revision that wrote it and a digest of the stored
 value, and for each such revision the edit and computer behind it (newest 300 fields); so do the
 CUDYR adjustment and the specialty policy application. A write that leaves the map behind is found
@@ -61,7 +61,7 @@ which ends the attribution of day fields only. The queue replay reads it per fie
 
 ### Full save — `saveRecordToFirestore` → the save callable
 
-The server transaction (`functions/lib/dailyRecordFullSaveCallable.js`) checks the base version
+The server transaction (`functions/lib/daily-record/dailyRecordFullSaveCallable.js`) checks the base version
 and revision, runs the erasure guard (`assertNoPatientErasures`) against the stored day and writes
 the history copy.
 
@@ -254,7 +254,7 @@ after a transient error it resends them.
 ## Erasure guard and patient identity
 
 `findPatientErasures` (client `src/services/repositories/dailyRecordErasureGuard.ts`, server
-`functions/lib/dailyRecordErasureGuard.js`) reports a bed or crib whose remote occupant the
+`functions/lib/daily-record/dailyRecordErasureGuard.js`) reports a bed or crib whose remote occupant the
 incoming record dropped when both hold:
 
 1. no discharge/transfer/CMA with the same patient name accounts for that bed (`bedId`, or
@@ -452,7 +452,7 @@ verifica la clasificación de errores del servidor.
 `specialtyDecisions`: las reglas niegan toda escritura de clientes y ninguna actualización del día
 puede agregar, cambiar ni quitar el marcador o bajar `meta.revision` de un día marcado (ni dejarla
 fuera de un entero). Escriben y marcan solo los callables de autoridad y el lote clínico
-(`functions/lib/clinicalDerivedStore.js`), desde la fecha de `HHR_CLINICAL_DERIVED_SPLIT_FROM`.
+(`functions/lib/daily-record/clinicalDerivedStore.js`), desde la fecha de `HHR_CLINICAL_DERIVED_SPLIT_FROM`.
 El cliente lee la vista combinada con el contrato gemelo (`clinicalDerivedContract`), el lector
 `clinicalDerivedEpisodeReader.ts` y `dailyRecordClinicalDerivedReadService.ts` en el relleno de
 Rayen, la ventana de signos vitales, la creación del día, la herramienta de personal y los respaldos

@@ -12,7 +12,9 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 describeEmulator('passive monthly supplement archive', () => {

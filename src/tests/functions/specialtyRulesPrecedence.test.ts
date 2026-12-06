@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { resolvePendingSpecialty } = require('../../../functions/lib/specialtyRules.js');
+const { resolvePendingSpecialty } = require('../../../functions/lib/specialty/specialtyRules.js');
 
 describe('specialty policy precedence', () => {
   it('honours explicit manual review before an active remembered assignment', () => {

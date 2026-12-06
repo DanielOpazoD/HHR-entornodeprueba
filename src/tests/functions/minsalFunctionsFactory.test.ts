@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { createMinsalFunctions } = require('../../../functions/lib/minsalFunctions.js');
+const { createMinsalFunctions } = require('../../../functions/lib/minsal/minsalFunctions.js');
 
 type FakeFirestoreDoc = Record<string, unknown>;
 

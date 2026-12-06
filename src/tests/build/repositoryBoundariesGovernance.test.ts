@@ -84,7 +84,7 @@ describe('hotspot public API governance', () => {
 
 describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
   const { CLINICAL_DERIVED_SPLIT_FROM_ENV, readClinicalDerivedSplitFrom } =
-    require('../../../functions/lib/clinicalDerivedStore.js') as {
+    require('../../../functions/lib/daily-record/clinicalDerivedStore.js') as {
       CLINICAL_DERIVED_SPLIT_FROM_ENV: string;
       readClinicalDerivedSplitFrom: () => string | null;
     };

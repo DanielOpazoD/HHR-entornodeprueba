@@ -6,38 +6,42 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { createSantiagoCallable } = require('../../../functions/lib/runtime/santiagoCallable.js');
 const {
   createAdminCudyrResultFunctions,
-} = require('../../../functions/lib/adminCudyrResultFunctions.js');
-const { createMinsalFunctions } = require('../../../functions/lib/minsalFunctions.js');
+} = require('../../../functions/lib/cudyr/adminCudyrResultFunctions.js');
+const { createMinsalFunctions } = require('../../../functions/lib/minsal/minsalFunctions.js');
 const {
   createSpecialtyPolicyFunctions,
-} = require('../../../functions/lib/specialtyPolicyFunctions.js');
-const { createSpecialtyJevFunctions } = require('../../../functions/lib/specialtyJevFunctions.js');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
+} = require('../../../functions/lib/specialty/specialtyPolicyFunctions.js');
+const {
+  createSpecialtyJevFunctions,
+} = require('../../../functions/lib/specialty/specialtyJevFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
 const { createAuthFunctions } = require('../../../functions/lib/auth/authFunctionsFactory.js');
 const {
   createClinicalDocumentPdfRenderFunctions,
-} = require('../../../functions/lib/clinicalDocumentPdfRenderFunctions.js');
+} = require('../../../functions/lib/clinical-documents/clinicalDocumentPdfRenderFunctions.js');
 const {
   createMedicalHandoffSpreadsheetFunctions,
-} = require('../../../functions/lib/medicalHandoffSpreadsheetFunctions.js');
+} = require('../../../functions/lib/handoff/medicalHandoffSpreadsheetFunctions.js');
 const {
   createClinicalChecklistFunctions,
 } = require('../../../functions/lib/checklists/checklistFunctions.js');
 const {
   createDailyRecordRestoreFunctions,
-} = require('../../../functions/lib/dailyRecordRestoreFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordRestoreFunctions.js');
 const {
   createPrescriptionAccessFunctions,
-} = require('../../../functions/lib/prescriptionAccessFunctions.js');
+} = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
 const {
   createDocumentScannerFunctions,
-} = require('../../../functions/lib/documentScannerFunctions.js');
+} = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');
 const { createAccountFunctions } = require('../../../functions/lib/accounts/accountFunctions.js');
 
 const createStubFirestore = () => {

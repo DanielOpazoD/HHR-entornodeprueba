@@ -38,8 +38,8 @@ if (
 const require = createRequire(new URL('../../functions/package.json', import.meta.url));
 const { Firestore } = require('@google-cloud/firestore');
 const { GoogleAuth } = require('google-auth-library');
-const { attestOfficialRestore } = require('./lib/cudyrOfficialRestore');
-const { readOfficialReport } = require('./lib/cudyrOfficialReportStore');
+const { attestOfficialRestore } = require('./lib/cudyr/cudyrOfficialRestore');
+const { readOfficialReport } = require('./lib/cudyr/cudyrOfficialReportStore');
 // Use operator-configured Application Default Credentials; no token files or shell token plumbing.
 const auth = new GoogleAuth({
   projectId: project,

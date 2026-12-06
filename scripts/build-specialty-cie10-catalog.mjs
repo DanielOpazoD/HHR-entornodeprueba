@@ -6,5 +6,7 @@ const labels = Object.fromEntries(source.map(({ code, description }) => [code, d
 if (Object.keys(labels).length !== source.length) {
   throw new Error('The CIE-10 catalog contains duplicate codes.');
 }
-writeFileSync(resolve('functions/lib/clinicalCie10Catalog.json'),
-  `${JSON.stringify(labels)}\n`);
+writeFileSync(
+  resolve('functions/lib/specialty/clinicalCie10Catalog.json'),
+  `${JSON.stringify(labels)}\n`
+);

@@ -4,7 +4,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const {
   createSpecialtyPolicyFunctions,
-} = require('../../../functions/lib/specialtyPolicyFunctions.js');
+} = require('../../../functions/lib/specialty/specialtyPolicyFunctions.js');
 const currentRapaNuiDate = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Easter',

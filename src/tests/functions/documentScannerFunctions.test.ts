@@ -22,7 +22,7 @@ vi.mock('firebase-functions/v1', () => ({
 }));
 
 const require = createRequire(import.meta.url);
-const scannerFunctions = require('../../../functions/lib/documentScannerFunctions.js');
+const scannerFunctions = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');
 const {
   createSubmitScannedDocumentHandler,
   createListScannedDocumentsHandler,

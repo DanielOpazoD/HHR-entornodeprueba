@@ -8,7 +8,9 @@ import {
 
 const require = createRequire(import.meta.url);
 const { createAuthHelpers } = require('../../../functions/lib/auth/authHelpersFactory.js');
-const { isClinicalBatchWarmup } = require('../../../functions/lib/rayenClinicalBatchWarmup.js');
+const {
+  isClinicalBatchWarmup,
+} = require('../../../functions/lib/rayen/rayenClinicalBatchWarmup.js');
 
 /**
  * One database for the role lookup and the callable, as in `functions/index.js`. It answers only
