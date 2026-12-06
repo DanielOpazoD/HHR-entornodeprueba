@@ -49,8 +49,6 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Census email delivery is online-only and falls back to a disabled button inside an error boundary.',
   'src/components/layout/date-strip/actions/HandoffSaveDropdown':
     'Handoff toolbar belongs to another route.',
-  'src/components/layout/date-strip/actions/PdfButtons':
-    'PDF export relies on online-only vendor-pdf chunks and falls back to a disabled button inside an error boundary.',
   'src/components/layout/navbar/MoaHelpButton':
     'Optional Moa help launcher is online-only and isolated in an error boundary.',
   'src/components/reminders/ReminderBadge':

@@ -9,7 +9,8 @@
  * consulta «El registro diario» en docs/architecture.md
  */
 import React, { useContext, useMemo } from 'react';
-import { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
+import type { DailyRecordContextType, SyncStatus } from '@/context/dailyRecordContextContracts';
+import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import {
   DailyRecordBedsContext,
   DailyRecordBootstrapPhaseContext,
@@ -22,8 +23,37 @@ import {
   DailyRecordStaffContext,
   DailyRecordSyncContext,
 } from '@/context/dailyRecordProviderTree';
-import { buildDailyRecordStatusModel } from '@/context/dailyRecordStatusController';
 import { useDailyRecordFragmentedValues } from '@/context/useDailyRecordFragmentedValues';
+
+export interface DailyRecordStatusModel {
+  syncStatus: SyncStatus;
+  lastSyncTime: Date | null;
+  bootstrapPhase: DailyRecordBootstrapPhase;
+  isInitialRemoteHydrationPending: boolean;
+  isSaving: boolean;
+  hasError: boolean;
+  isIdle: boolean;
+  isSaved: boolean;
+}
+
+export const buildDailyRecordStatusModel = ({
+  syncStatus,
+  lastSyncTime,
+  bootstrapPhase,
+}: {
+  syncStatus: SyncStatus;
+  lastSyncTime: Date | null;
+  bootstrapPhase: DailyRecordBootstrapPhase;
+}): DailyRecordStatusModel => ({
+  syncStatus,
+  lastSyncTime,
+  bootstrapPhase,
+  isInitialRemoteHydrationPending: bootstrapPhase === 'remote_record_bootstrapping',
+  isSaving: syncStatus === 'saving',
+  hasError: syncStatus === 'error',
+  isIdle: syncStatus === 'idle',
+  isSaved: syncStatus === 'saved',
+});
 
 const EMPTY_OVERRIDES: Record<string, string> = {};
 

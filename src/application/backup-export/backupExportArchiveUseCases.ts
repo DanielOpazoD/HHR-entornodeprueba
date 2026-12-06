@@ -11,7 +11,8 @@ import type {
 
 import { defaultDailyRecordReadPort } from '@/application/ports/dailyRecordPort';
 import { defaultCensusEmailDeliveryPort } from '@/application/ports/censusEmailPort';
-import { mergeMonthlyRecordsForBackup, resolveHandoffBackupStaff } from './backupExportSupport';
+import { resolveHandoffShiftStaff } from '@/services/staff/dailyRecordStaffing';
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { getShiftSchedule } from '@/utils/clinicalDayUtils';
 import { validateCriticalFields } from '@/services/validation/criticalFieldsValidator';
 import {
@@ -26,6 +27,24 @@ import {
   validateBackupCensusExcelInput,
   validateExportHandoffPdfInput,
 } from './backupExportArchiveContracts';
+
+const mergeMonthlyRecordsForBackup = (
+  monthRecords: CensusExportRecord[],
+  currentRecord: CensusExportRecord | null,
+  currentDateString: string,
+  limitDate: string
+): CensusExportRecord[] => {
+  const filteredRecords = monthRecords
+    .filter(record => record.date <= limitDate)
+    .sort((left, right) => left.date.localeCompare(right.date));
+
+  if (currentRecord && !filteredRecords.some(record => record.date === currentDateString)) {
+    filteredRecords.push(currentRecord);
+    filteredRecords.sort((left, right) => left.date.localeCompare(right.date));
+  }
+
+  return filteredRecords;
+};
 
 export interface BackupCensusExcelOutput {
   archivedDate: string;
@@ -240,7 +259,7 @@ export const executeBackupHandoffPdf = async (
     );
   }
 
-  const { delivers, receives } = resolveHandoffBackupStaff(
+  const { delivers, receives } = resolveHandoffShiftStaff(
     normalizedInput.record,
     normalizedInput.selectedShift
   );

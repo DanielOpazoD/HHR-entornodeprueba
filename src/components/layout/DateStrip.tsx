@@ -39,11 +39,6 @@ const EmailDropdown = lazyWithRetry(() =>
     default: module.EmailDropdown,
   }))
 );
-const PdfButtons = lazyWithRetry(() =>
-  import('./date-strip/actions/PdfButtons').then(module => ({
-    default: module.PdfButtons,
-  }))
-);
 const DateStripQuickActions = lazyWithRetry(() =>
   import('@/components/layout/date-strip/DateStripQuickActions').then(module => ({
     default: module.DateStripQuickActions,
@@ -323,13 +318,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
                   </ErrorBoundary>
                 )}
 
-                {showCensusPdfAction && (
-                  <ErrorBoundary fallback={<PdfButton disabled />}>
-                    <React.Suspense fallback={<PdfButton disabled />}>
-                      <PdfButtons onExportPDF={onExportPDF} />
-                    </React.Suspense>
-                  </ErrorBoundary>
-                )}
+                {showCensusPdfAction && onExportPDF && <PdfButton onExportPDF={onExportPDF} />}
               </div>
 
               <div

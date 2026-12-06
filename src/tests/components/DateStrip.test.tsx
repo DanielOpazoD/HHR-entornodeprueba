@@ -16,7 +16,6 @@ describe('DateStrip', () => {
     await Promise.all([
       import('@/components/layout/date-strip/actions/HandoffSaveDropdown'),
       import('@/components/layout/date-strip/actions/EmailDropdown'),
-      import('@/components/layout/date-strip/actions/PdfButtons'),
       import('@/components/layout/date-strip/DateStripQuickActions'),
       import('@/components/layout/date-strip/DateStripYearNavigator'),
       import('@/components/layout/date-strip/DateStripMonthNavigator'),

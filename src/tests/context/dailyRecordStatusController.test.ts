@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDailyRecordStatusModel } from '@/context/dailyRecordStatusController';
+import { buildDailyRecordStatusModel } from '@/context/DailyRecordContext';
 
 describe('dailyRecordStatusController', () => {
   const lastSyncTime = new Date('2026-04-26T10:00:00.000Z');
