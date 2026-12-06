@@ -7,12 +7,8 @@ import type {
   DailyRecordPersistenceActions,
 } from '@/context/dailyRecordContextContracts';
 
-const useResolvedActionsContext = (hookName: string): DailyRecordActionsContextType => {
-  return useRequiredDailyRecordActionsContext(hookName);
-};
-
 export const useDailyRecordDayActions = (): DailyRecordDayActions => {
-  const actions = useResolvedActionsContext('useDailyRecordDayActions');
+  const actions = useRequiredDailyRecordActionsContext('useDailyRecordDayActions');
   return useMemo(
     () => ({
       createDay: actions.createDay,
@@ -24,7 +20,7 @@ export const useDailyRecordDayActions = (): DailyRecordDayActions => {
 };
 
 export const useDailyRecordPersistenceActions = (): DailyRecordPersistenceActions => {
-  const actions = useResolvedActionsContext('useDailyRecordPersistenceActions');
+  const actions = useRequiredDailyRecordActionsContext('useDailyRecordPersistenceActions');
   return useMemo(
     () => ({
       saveAndUpdate: actions.saveAndUpdate,
@@ -40,7 +36,7 @@ export const useDailyRecordSyncStateReader = () =>
   useContext(DailyRecordActionsContext)?.readSyncState;
 
 export const useDailyRecordBedActions = (): DailyRecordBedActions => {
-  const actions = useResolvedActionsContext('useDailyRecordBedActions');
+  const actions = useRequiredDailyRecordActionsContext('useDailyRecordBedActions');
   return useMemo(
     () => ({
       updatePatient: actions.updatePatient,

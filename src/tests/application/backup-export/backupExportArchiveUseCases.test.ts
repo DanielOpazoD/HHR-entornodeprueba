@@ -4,7 +4,7 @@ import {
   executeBackupCensusExcel,
   executeExportHandoffPdf,
 } from '@/application/backup-export/backupExportArchiveUseCases';
-import * as backupExportSupport from '@/application/backup-export/backupExportSupport';
+import * as dailyRecordStaffing from '@/services/staff/dailyRecordStaffing';
 import { defaultDailyRecordReadPort } from '@/application/ports/dailyRecordPort';
 import * as criticalFieldsValidator from '@/services/validation/criticalFieldsValidator';
 
@@ -70,7 +70,7 @@ describe('backupExportArchiveUseCases', () => {
     buildHandoffPdfContent.mockReset();
     generateCudyrMonthlyExcelBlob.mockReset();
 
-    vi.spyOn(backupExportSupport, 'resolveHandoffBackupStaff').mockReturnValue({
+    vi.spyOn(dailyRecordStaffing, 'resolveHandoffShiftStaff').mockReturnValue({
       delivers: ['Enfermera A'],
       receives: ['Enfermera B'],
     });
@@ -135,7 +135,7 @@ describe('backupExportArchiveUseCases', () => {
   });
 
   it('fails fast for invalid handoff backup input before resolving staff or validating fields', async () => {
-    const resolveStaffSpy = vi.spyOn(backupExportSupport, 'resolveHandoffBackupStaff');
+    const resolveStaffSpy = vi.spyOn(dailyRecordStaffing, 'resolveHandoffShiftStaff');
     const validateCriticalFieldsSpy = vi.spyOn(criticalFieldsValidator, 'validateCriticalFields');
 
     const outcome = await executeBackupHandoffPdf({
