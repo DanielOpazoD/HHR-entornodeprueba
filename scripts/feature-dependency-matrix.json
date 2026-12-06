@@ -5,6 +5,7 @@
     "audit-documents": [],
     "auth": [],
     "backup": [],
+    "bookmarks": [],
     "census": [
       "audit-documents",
       "cudyr",
@@ -13,6 +14,7 @@
       "rayen-import",
       "radiology"
     ],
+    "clinical-conflicts": [],
     "clinical-documents": ["clinical-library", "laboratory", "radiology"],
     "clinical-library": ["radiology"],
     "cudyr": ["rayen-import"],
@@ -56,6 +58,11 @@
       "@/features/rayen-import/census-status",
       "@/features/rayen-import/clinical-panel",
       "@/features/rayen-import/manual-import"
+    ],
+    "reminders": [
+      "@/features/reminders/badge",
+      "@/features/reminders/modal",
+      "@/features/reminders/provider"
     ],
     "wound-care": ["@/features/wound-care/modal"]
   }

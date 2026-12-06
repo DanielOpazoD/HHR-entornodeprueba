@@ -10,14 +10,14 @@ const mockExportBookmarksToJson = vi.fn();
 const mockOpenFilePicker = vi.fn();
 const mockHandleFileChange = vi.fn();
 
-vi.mock('@/services/bookmarks/bookmarkService', () => ({
+vi.mock('@/features/bookmarks/services/bookmarkService', () => ({
   subscribeToBookmarks: (...args: unknown[]) => mockSubscribeToBookmarks(...args),
   addBookmark: (...args: unknown[]) => mockAddBookmark(...args),
   updateBookmark: (...args: unknown[]) => mockUpdateBookmark(...args),
   exportBookmarksToJson: (...args: unknown[]) => mockExportBookmarksToJson(...args),
 }));
 
-vi.mock('@/hooks/bookmarks/useBookmarkBarPreferences', () => ({
+vi.mock('@/features/bookmarks/hooks/useBookmarkBarPreferences', () => ({
   useBookmarkBarPreferences: () => ({
     alignment: 'left',
     customOffset: 50,
@@ -28,7 +28,7 @@ vi.mock('@/hooks/bookmarks/useBookmarkBarPreferences', () => ({
   }),
 }));
 
-vi.mock('@/hooks/bookmarks/useBookmarkImport', () => ({
+vi.mock('@/features/bookmarks/hooks/useBookmarkImport', () => ({
   useBookmarkImport: () => ({
     fileInputRef: { current: null },
     handleFileChange: mockHandleFileChange,
@@ -37,17 +37,17 @@ vi.mock('@/hooks/bookmarks/useBookmarkImport', () => ({
   }),
 }));
 
-vi.mock('@/components/bookmarks/BookmarkEditorModal', () => ({
+vi.mock('@/features/bookmarks/components/BookmarkEditorModal', () => ({
   BookmarkEditorModal: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div data-testid="bookmark-editor-modal">editor</div> : null,
 }));
 
-vi.mock('@/components/bookmarks/BookmarkManagerModal', () => ({
+vi.mock('@/features/bookmarks/components/BookmarkManagerModal', () => ({
   BookmarkManagerModal: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div data-testid="bookmark-manager-modal">manager</div> : null,
 }));
 
-import { BookmarkBar } from '@/components/bookmarks/BookmarkBar';
+import { BookmarkBar } from '@/features/bookmarks/components/BookmarkBar';
 
 describe('BookmarkBar', () => {
   beforeEach(() => {

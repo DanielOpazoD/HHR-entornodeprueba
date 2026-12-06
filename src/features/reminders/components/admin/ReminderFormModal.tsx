@@ -9,7 +9,7 @@ import {
   REMINDER_SHIFT_OPTIONS,
   REMINDER_TYPE_LABELS,
   DEFAULT_REMINDER_TARGET_ROLES,
-} from '@/shared/reminders/reminderUiOptions';
+} from '@/features/reminders/domain/reminderUiOptions';
 import type { ReminderAdminSubmission } from '@/features/reminders/hooks/useReminderAdmin';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';

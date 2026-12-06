@@ -23,14 +23,12 @@ import {
   type ReminderDraftInput,
 } from '@/features/reminders/domain/reminderValidation';
 import type { Reminder } from '@/types/reminders';
-import type { createReminderUseCases } from '@/application/reminders/reminderUseCases';
+import type { createReminderUseCases } from '@/features/reminders/application/reminderUseCases';
 
 type ReminderUseCases = ReturnType<typeof createReminderUseCases>;
 
 export type ReminderImageOutcome =
-  | 'saved_without_image'
-  | 'saved_with_image'
-  | 'permission_denied_image_upload';
+  'saved_without_image' | 'saved_with_image' | 'permission_denied_image_upload';
 
 export interface ReminderAdminSaveSubmission {
   draft: ReminderDraftInput;

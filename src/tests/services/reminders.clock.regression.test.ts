@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setDoc } from 'firebase/firestore';
-import { createReminderReadService } from '@/services/reminders/ReminderReadService';
+import { createReminderReadService } from '@/features/reminders/services/ReminderReadService';
 
 vi.mock('firebase/firestore', () => ({
   getDoc: vi.fn(),
@@ -10,7 +10,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('@/services/firebase-runtime/reminderRuntime', () => ({
   defaultReminderFirestoreRuntime: {},
 }));
-vi.mock('@/services/reminders/reminderShared', () => ({
+vi.mock('@/features/reminders/services/reminderShared', () => ({
   buildReminderReadReceiptId: (user: string, shift: string, day: string) =>
     `${user}_${shift}_${day}`,
   getReminderReadReceiptDocRef: (_reminder: string, id: string) => id,

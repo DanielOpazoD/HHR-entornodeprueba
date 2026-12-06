@@ -226,7 +226,9 @@ describe('module homes in ESLint', () => {
       expect.stringContaining('buildClinicalEpisodeKey()'),
     ]);
     expect(await restrictions('src/tests/Probe.test.ts', key)).toHaveLength(1);
-    expect(await restrictions('src/services/reminders/reminderShared.ts', key)).toEqual([]);
+    expect(await restrictions('src/features/reminders/services/reminderShared.ts', key)).toEqual(
+      []
+    );
     for (const code of [
       parse,
       "export const p = (x: { episodeKey: string }) => x.episodeKey.includes('__');",
@@ -255,7 +257,7 @@ describe('module homes in ESLint', () => {
   it('passes on the real homes and entrypoints', async () => {
     for (const file of [
       'src/domain/clinical-episode/clinicalEpisode.ts',
-      'src/services/reminders/reminderShared.ts',
+      'src/features/reminders/services/reminderShared.ts',
       'src/utils/clinicalDayUtils.ts',
       'src/components/shared/BaseModal.tsx',
       'src/features/census/components/patient-row/patientRowContracts.ts',

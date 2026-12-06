@@ -1,7 +1,7 @@
 import React from 'react';
 import { BellRing, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { ReminderCard } from '@/components/reminders/ReminderCard';
+import { ReminderCard } from '@/features/reminders/components/ReminderCard';
 import { ReminderFormModal } from '@/features/reminders/components/admin/ReminderFormModal';
 import { ReminderReadStatusTable } from '@/features/reminders/components/admin/ReminderReadStatusTable';
 import { useReminderAdmin } from '@/features/reminders/hooks/useReminderAdmin';

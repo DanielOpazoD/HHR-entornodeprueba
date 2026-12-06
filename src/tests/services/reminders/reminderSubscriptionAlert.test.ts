@@ -12,11 +12,11 @@ vi.mock('firebase/firestore', async importOriginal => ({
   orderBy: vi.fn(),
   query: vi.fn(),
 }));
-vi.mock('@/services/reminders/reminderShared', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/reminders/reminderShared')>()),
+vi.mock('@/features/reminders/services/reminderShared', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getRemindersCollectionRef: vi.fn(),
 }));
-vi.mock('@/services/reminders/reminderObservability', () => ({
+vi.mock('@/features/reminders/services/reminderObservability', () => ({
   reminderObservability: {
     logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
     recordEvent: mocks.recordEvent,
@@ -24,7 +24,7 @@ vi.mock('@/services/reminders/reminderObservability', () => ({
 }));
 
 const failSubscription = async (error: unknown) => {
-  const { ReminderRepository } = await import('@/services/reminders/ReminderRepository');
+  const { ReminderRepository } = await import('@/features/reminders/services/ReminderRepository');
   mocks.onSnapshot.mockImplementation((_query, optionsOrNext, nextOrFail, maybeFail) => {
     const onError = typeof optionsOrNext === 'function' ? nextOrFail : maybeFail;
     onError(error);

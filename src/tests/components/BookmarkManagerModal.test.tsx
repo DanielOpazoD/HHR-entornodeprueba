@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { BookmarkManagerModal } from '@/components/bookmarks/BookmarkManagerModal';
-import { reorderBookmarks } from '@/services/bookmarks/bookmarkService';
+import { BookmarkManagerModal } from '@/features/bookmarks/components/BookmarkManagerModal';
+import { reorderBookmarks } from '@/features/bookmarks/services/bookmarkService';
 import type { Bookmark } from '@/types/bookmarks';
 
-vi.mock('@/services/bookmarks/bookmarkService', () => ({
+vi.mock('@/features/bookmarks/services/bookmarkService', () => ({
   reorderBookmarks: vi.fn().mockResolvedValue(undefined),
   deleteBookmark: vi.fn(),
 }));

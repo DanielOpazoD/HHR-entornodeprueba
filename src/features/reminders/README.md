@@ -6,18 +6,17 @@ Modulo de avisos internos publicado por jefatura/admin para usuarios clinicos.
 
 ## Estructura
 
-- `src/domain/reminders`
-  - validacion y construccion del recordatorio
-- `src/application/reminders`
-  - reservado para futuros casos de uso si el modulo gana segmentacion, recurrencia o confirmaciones compuestas
-- `src/features/reminders`
-  - UI admin y lectura agregada
-- `src/components/reminders`
-  - centro de avisos transversal para usuarios
-- `src/services/reminders`
+- `src/features/reminders/domain`
+  - validacion, visibilidad, labels y formatters (`reminderPresentation.ts`, `reminderUiOptions.ts`, `reminderVisibility.ts`, `reminderValidation.ts`)
+- `src/features/reminders/application`
+  - casos de uso del centro y administracion de avisos
+- `src/features/reminders/services`
   - Firestore, receipts, imagenes y politicas de error
-- `src/shared/reminders`
-  - reglas de visibilidad, labels y formatters
+- `src/features/reminders/context`
+  - `ReminderCenterContext` (cargado de forma diferida desde `AuthenticatedAppShell` via `provider.ts`)
+- `src/features/reminders/components`
+  - centro de avisos transversal (`ReminderBadge`, `ReminderCard`, `ReminderModal`) y UI admin (`admin/`)
+- Entrypoints publicos: `public.ts` (`ReminderAdminView`), `badge.ts`, `modal.ts`, `provider.ts`
 
 ## Firestore
 
@@ -74,8 +73,8 @@ Modulo de avisos internos publicado por jefatura/admin para usuarios clinicos.
 
 ## Politica de crecimiento
 
-- Si se agregan destinatarios por unidad, recurrencias o confirmaciones clinicas, crear casos de uso en `application/reminders` antes de seguir cargando hooks/UI.
-- No duplicar queries de Firestore fuera de `services/reminders`.
+- Si se agregan destinatarios por unidad, recurrencias o confirmaciones clinicas, crear casos de uso en `src/features/reminders/application` antes de seguir cargando hooks/UI.
+- No duplicar queries de Firestore fuera de `src/features/reminders/services`.
 - Cualquier cambio de permisos debe reflejarse en `firestore.rules`, `storage.rules` y en este README.
 
 ## Legacy
@@ -88,4 +87,4 @@ Modulo de avisos internos publicado por jefatura/admin para usuarios clinicos.
 
 - No volver a modelar lectura solo por `userId`.
 - No mezclar conexion con sincronizacion.
-- No duplicar formateo de fechas/prioridad fuera de `shared/reminders/reminderPresentation.ts`.
+- No duplicar formateo de fechas/prioridad fuera de `src/features/reminders/domain/reminderPresentation.ts`.

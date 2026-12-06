@@ -5,8 +5,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CensusOptionsMenu } from '@/components/layout/date-strip/CensusOptionsMenu';
 import { canManageClinicalConflictCenter } from '@/shared/access/operationalAccessPolicy';
-import { ClinicalConflictCenterControl } from '@/components/clinical-conflicts/ClinicalConflictCenterControl';
-import type { ConflictVersionRecoveryModel } from '@/hooks/clinical-conflicts/useConflictVersionRecovery';
+import { ClinicalConflictCenterControl } from '@/features/clinical-conflicts/components/ClinicalConflictCenterControl';
+import type { ConflictVersionRecoveryModel } from '@/features/clinical-conflicts/hooks/useConflictVersionRecovery';
 import type { ConflictVersionSnapshot } from '@/application/ports/dailyRecordConflictRecoveryPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
@@ -14,7 +14,7 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 
 const mockRecovery = vi.hoisted(() => vi.fn<() => ConflictVersionRecoveryModel>());
 
-vi.mock('@/hooks/clinical-conflicts/useConflictVersionRecovery', () => ({
+vi.mock('@/features/clinical-conflicts/hooks/useConflictVersionRecovery', () => ({
   useConflictVersionRecovery: () => mockRecovery(),
 }));
 

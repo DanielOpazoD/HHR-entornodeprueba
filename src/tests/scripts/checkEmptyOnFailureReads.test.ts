@@ -185,29 +185,31 @@ describe('check-empty-on-failure-reads', () => {
   return onSnapshot(ref, snapshot => callback([]), error => { ${failure} });
 };`;
     const bad = createRepository({
-      'src/services/reminders/ReminderRepository.ts': subscribe('onError(error); callback([]);'),
+      'src/features/reminders/services/ReminderRepository.ts': subscribe(
+        'onError(error); callback([]);'
+      ),
     });
     expect(runGuard(bad)).toEqual({
       status: 1,
       output: expect.stringContaining(
-        'new: src/services/reminders/ReminderRepository.ts::subscribe'
+        'new: src/features/reminders/services/ReminderRepository.ts::subscribe'
       ),
     });
     const good = createRepository({
-      'src/services/reminders/ReminderRepository.ts': subscribe('onError(error);'),
+      'src/features/reminders/services/ReminderRepository.ts': subscribe('onError(error);'),
     });
     expect(runGuard(good).status).toBe(0);
   });
 
   it('handles onSnapshot options without confusing a missing document with a read failure', () => {
     const root = createRepository({
-      'src/services/reminders/ReminderRepository.ts': `export const subscribe = () => {
+      'src/features/reminders/services/ReminderRepository.ts': `export const subscribe = () => {
   return onSnapshot(ref, { includeMetadataChanges: true }, snap => callback(null, snap.metadata), error => onError(error));
 };`,
     });
     expect(runGuard(root).status).toBe(0);
     const bad = createRepository({
-      'src/services/reminders/ReminderRepository.ts': `export const subscribe = () => {
+      'src/features/reminders/services/ReminderRepository.ts': `export const subscribe = () => {
   return onSnapshot(ref, {}, snap => callback(snap), error => callback([]));
 };`,
     });
@@ -218,7 +220,7 @@ describe('check-empty-on-failure-reads', () => {
     'onSnapshot(ref, snap => callback([]), error => onError(error), () => callback([]))',
     'onSnapshot(ref, { next: snap => callback([]) })',
   ])('accepts successful empty feeds and completion callbacks: %s', call => {
-    const root = createRepository({ 'src/services/reminders/feed.ts': call });
+    const root = createRepository({ 'src/features/reminders/services/feed.ts': call });
     expect(runGuard(root).status).toBe(0);
   });
 
@@ -228,7 +230,7 @@ describe('check-empty-on-failure-reads', () => {
     'onSnapshot(ref, { next: snap => callback(snap), error: error => callback([]) })',
     'onSnapshot(ref, {}, { next: snap => callback(snap), error(error) { callback([]); } })',
   ])('rejects empty failure callbacks in supported overloads: %s', call => {
-    const root = createRepository({ 'src/services/reminders/feed.ts': call });
+    const root = createRepository({ 'src/features/reminders/services/feed.ts': call });
     expect(runGuard(root).status).toBe(1);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { buildDischargeEntries } from '@/features/census/controllers/patientMovementDischargeMutationController';
-import { resolveConflictSnapshotRecoveryState } from '@/application/clinical-conflicts/conflictSnapshotRecoveryPresentation';
+import { resolveConflictSnapshotRecoveryState } from '@/features/clinical-conflicts/application/conflictSnapshotRecoveryPresentation';
 import { buildConflictAuditSummary } from '@/services/repositories/conflictResolutionAuditSummary';
 import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

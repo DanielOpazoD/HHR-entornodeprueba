@@ -189,7 +189,9 @@ esta tabla.
 | `audit-documents/`                                                    | Descarga en ZIP los informes oficiales de Eloísa de una lista de RUT, para auditorías                       |
 | `auth/`                                                               | Pantalla de ingreso: cuenta Google y acceso de enfermería                                                   |
 | `backup/`                                                             | Explorar, guardar, revisar y mantener los respaldos históricos                                              |
+| `bookmarks/`                                                          | Barra de accesos rápidos externos del hospital, gestión e importación de marcadores                         |
 | [`census/`](../src/features/census/README.md)                         | Censo diario: camas, pacientes, ingresos, altas, traslados y turnos. Núcleo de la aplicación                |
+| `clinical-conflicts/`                                                 | Revisión y recuperación de conflictos de versión entre snapshots locales y Firestore                        |
 | [`clinical-documents/`](../src/features/clinical-documents/README.md) | Epicrisis, evoluciones e informes médicos del episodio: borrador, guardado automático, impresión y PDF      |
 | [`clinical-library/`](../src/features/clinical-library/README.md)     | Botón «Documentos» del censo: formularios para completar, protocolos, infografías y herramientas clínicas   |
 | [`cudyr/`](../src/features/cudyr/README.md)                           | Categorización CUDYR de enfermería: registro, exportación e impresión para la entrega nocturna              |

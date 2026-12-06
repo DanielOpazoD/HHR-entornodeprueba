@@ -5,7 +5,7 @@ import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
 import {
   formatReminderReceiptDate,
   formatReminderShiftLabel,
-} from '@/shared/reminders/reminderPresentation';
+} from '@/features/reminders/domain/reminderPresentation';
 
 interface ReminderReadStatusTableProps {
   reminder: Reminder | null;

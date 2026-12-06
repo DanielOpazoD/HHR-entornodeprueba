@@ -16,7 +16,7 @@ vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
   };
 });
 
-import { BookmarkEditorModal } from '@/components/bookmarks/BookmarkEditorModal';
+import { BookmarkEditorModal } from '@/features/bookmarks/components/BookmarkEditorModal';
 
 describe('BookmarkEditorModal', () => {
   beforeEach(() => {

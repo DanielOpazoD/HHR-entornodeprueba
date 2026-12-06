@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 describe('reminderUseCases module boundaries', () => {
   afterEach(() => {
-    vi.doUnmock('@/services/reminders/ReminderImageService');
+    vi.doUnmock('@/features/reminders/services/ReminderImageService');
     vi.resetModules();
   });
 
   it('does not load Firebase Storage image support when importing non-image reminder use cases', async () => {
     let imageServiceLoaded = false;
 
-    vi.doMock('@/services/reminders/ReminderImageService', () => {
+    vi.doMock('@/features/reminders/services/ReminderImageService', () => {
       imageServiceLoaded = true;
       return {
         ReminderImageService: {
@@ -19,7 +19,8 @@ describe('reminderUseCases module boundaries', () => {
       };
     });
 
-    const { createReminderUseCases } = await import('@/application/reminders/reminderUseCases');
+    const { createReminderUseCases } =
+      await import('@/features/reminders/application/reminderUseCases');
 
     type ReminderUseCasesOptions = NonNullable<Parameters<typeof createReminderUseCases>[0]>;
 
@@ -43,7 +44,8 @@ describe('reminderUseCases module boundaries', () => {
   });
 
   it('propagates invalid_record from listReminders without collapsing it to unknown', async () => {
-    const { createReminderUseCases } = await import('@/application/reminders/reminderUseCases');
+    const { createReminderUseCases } =
+      await import('@/features/reminders/application/reminderUseCases');
     type ReminderUseCasesOptions = NonNullable<Parameters<typeof createReminderUseCases>[0]>;
 
     const useCases = createReminderUseCases({

@@ -1,4 +1,3 @@
-import { CensusConflictMenuFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 import React from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Navbar } from '@/components/layout/Navbar';
@@ -15,19 +14,10 @@ import {
   canManageClinicalConflictCenter,
 } from '@/shared/access/operationalAccessPolicy';
 
-const CensusConflictQuickAction = lazyWithRetry(() =>
-  import('@/components/clinical-conflicts/CensusConflictQuickAction').then(module => ({
-    default: module.CensusConflictQuickAction,
-  }))
-);
 const CensusQuickActions = lazyWithRetry(() =>
   import('@/components/layout/date-strip/DateStripQuickActions').then(module => ({
     default: module.DateStripQuickActions,
   }))
-);
-
-const BookmarkBar = lazyWithRetry(() =>
-  import('@/components/bookmarks/BookmarkBar').then(m => ({ default: m.BookmarkBar }))
 );
 import {
   shouldRenderBookmarkBar,
@@ -68,6 +58,9 @@ export interface AppContentChromeProps {
   renderFeatureQuickActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
   radiologyViewer?: DateStripRadiologyViewer;
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  renderBookmarkBar?: () => React.ReactNode;
+  renderConflictQuickAction?: () => React.ReactNode;
+  renderReminderBadge?: () => React.ReactNode;
   onPrefetchModule?: (module: ModuleType) => void;
   onPrefetchDay?: (date: string) => void;
 }
@@ -80,6 +73,9 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   renderFeatureQuickActions,
   radiologyViewer,
   renderCensusTrailingActions,
+  renderBookmarkBar,
+  renderConflictQuickAction,
+  renderReminderBadge,
   onPrefetchModule,
   onPrefetchDay,
 }) => {
@@ -107,7 +103,11 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
 
   return (
     <>
-      <Navbar {...navbarProps} onPrefetchModule={onPrefetchModule} />
+      <Navbar
+        {...navbarProps}
+        onPrefetchModule={onPrefetchModule}
+        renderReminderBadge={renderReminderBadge}
+      />
 
       <div className="census-operational-chrome contents">
         {showDateStrip && (
@@ -163,12 +163,8 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                         CUDYR · control diario
                       </button>
                     )}
-                    {canManageClinicalConflictCenter(auth.role) && (
-                      <ErrorBoundary fallback={null}>
-                        <React.Suspense fallback={<CensusConflictMenuFallback />}>
-                          <CensusConflictQuickAction />
-                        </React.Suspense>
-                      </ErrorBoundary>
+                    {canManageClinicalConflictCenter(auth.role) && renderConflictQuickAction && (
+                      <ErrorBoundary fallback={null}>{renderConflictQuickAction()}</ErrorBoundary>
                     )}
                     <div ref={setHandoffTarget} />
                   </CensusOptionsMenu>
@@ -185,18 +181,17 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
           />
         )}
 
-        {shouldRenderBookmarkBar({
-          currentModule: ui.currentModule,
-          censusViewMode: ui.censusViewMode,
-          showBookmarksBar: ui.showBookmarksBar,
-          role: auth.role,
-        }) && (
-          <ErrorBoundary fallback={null}>
-            <React.Suspense fallback={null}>
-              <BookmarkBar />
-            </React.Suspense>
-          </ErrorBoundary>
-        )}
+        {renderBookmarkBar &&
+          shouldRenderBookmarkBar({
+            currentModule: ui.currentModule,
+            censusViewMode: ui.censusViewMode,
+            showBookmarksBar: ui.showBookmarksBar,
+            role: auth.role,
+          }) && (
+            <ErrorBoundary fallback={null}>
+              <React.Suspense fallback={null}>{renderBookmarkBar()}</React.Suspense>
+            </ErrorBoundary>
+          )}
       </div>
       <main className="max-w-screen-2xl mx-auto px-4 pt-4 pb-20 flex-1 w-full print:p-0 print:pb-0 print:max-w-none">
         <CensusToolbarMenuTargetContext.Provider value={handoffTarget}>

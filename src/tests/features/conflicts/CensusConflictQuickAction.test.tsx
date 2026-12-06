@@ -16,7 +16,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordRecord: () => mocks.record,
 }));
 
-vi.mock('@/components/clinical-conflicts/ClinicalConflictCenterControl', () => ({
+vi.mock('@/features/clinical-conflicts/components/ClinicalConflictCenterControl', () => ({
   ClinicalConflictCenterControl: (props: Record<string, unknown>) => {
     mocks.control(props);
     return <button data-testid="conflict-versions-button">Conflictos HHR</button>;
@@ -24,7 +24,7 @@ vi.mock('@/components/clinical-conflicts/ClinicalConflictCenterControl', () => (
 }));
 
 import { CensusToolbarLoadingActions } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
-import { CensusConflictQuickAction } from '@/components/clinical-conflicts/CensusConflictQuickAction';
+import { CensusConflictQuickAction } from '@/features/clinical-conflicts/components/CensusConflictQuickAction';
 
 describe('CensusConflictQuickAction', () => {
   beforeEach(() => {

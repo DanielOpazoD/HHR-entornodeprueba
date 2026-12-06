@@ -31,7 +31,7 @@ vi.mock('@/context/UIContext', () => ({
   useConfirmDialog: () => ({ confirm: mocks.confirm }),
 }));
 
-vi.mock('@/application/reminders/reminderUseCases', () => ({
+vi.mock('@/features/reminders/application/reminderUseCases', () => ({
   createReminderUseCases: () => ({
     subscribeToReminderFeed: ({
       onOutcome,
