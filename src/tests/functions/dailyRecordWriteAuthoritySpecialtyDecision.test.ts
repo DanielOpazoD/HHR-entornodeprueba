@@ -10,9 +10,9 @@ import {
 const require = createRequire(import.meta.url);
 const {
   protectSpecialtyDecisions,
-} = require('../../../functions/lib/specialtyDecisionContract.js');
-const { buildJevEvidence } = require('../../../functions/lib/specialtyJevEvidence.js');
-const { OPTIONS } = require('../../../functions/lib/specialtyJevAdapter.js');
+} = require('../../../functions/lib/specialty/specialtyDecisionContract.js');
+const { buildJevEvidence } = require('../../../functions/lib/specialty/specialtyJevEvidence.js');
+const { OPTIONS } = require('../../../functions/lib/specialty/specialtyJevAdapter.js');
 const currentRapaNuiDate = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Easter',

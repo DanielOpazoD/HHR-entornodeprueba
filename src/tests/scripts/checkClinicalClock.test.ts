@@ -111,7 +111,7 @@ describe('check-clinical-clock', () => {
   });
 
   it('rejects the pre-fix Functions prescription clock from origin/main', () => {
-    // Exact todayIso excerpt from git show origin/main:functions/lib/prescriptionAccessFunctions.js
+    // Exact todayIso excerpt from git show origin/main:functions/lib/prescriptions/prescriptionAccessFunctions.js
     // at 4a65a7518. Keep the fixture independent of later merges and shallow CI checkouts.
     const source = [
       'const todayIso = () => {',
@@ -119,9 +119,13 @@ describe('check-clinical-clock', () => {
       "  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;",
       '};',
     ].join('\n');
-    const { status, output } = runGuard({ 'functions/lib/prescriptionAccessFunctions.js': source });
+    const { status, output } = runGuard({
+      'functions/lib/prescriptions/prescriptionAccessFunctions.js': source,
+    });
     expect(status).toBe(1);
-    expect(output).toContain('[server-clock-today] functions/lib/prescriptionAccessFunctions.js:2');
+    expect(output).toContain(
+      '[server-clock-today] functions/lib/prescriptions/prescriptionAccessFunctions.js:2'
+    );
   });
 
   it.each([

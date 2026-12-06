@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const {
   parseSourcePlacements,
   readEpisodeCaptures,
-} = require('../../../functions/lib/cudyrPlacementContract.js');
+} = require('../../../functions/lib/cudyr/cudyrPlacementContract.js');
 const source = {
   clinicalEpisodeId: 'synthetic-episode',
   sourceMappingId: 'mapping-1',

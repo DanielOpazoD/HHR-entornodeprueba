@@ -17,7 +17,7 @@ import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 const require = createRequire(import.meta.url);
 const {
   parseClinicalEnrichmentPayload,
-} = require('../../../functions/lib/rayenClinicalEnrichmentPolicy.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentPolicy.js');
 
 const record = asStoredDailyRecordShape({
   date: '2026-07-28',

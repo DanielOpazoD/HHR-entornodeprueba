@@ -16,7 +16,7 @@ import { CRITICAL_FIRESTORE_ACCESS_MATRIX } from '../../../scripts/firestoreRule
 
 const read = (file: string) => fs.readFileSync(path.resolve(process.cwd(), file), 'utf8');
 const { CLINICAL_DERIVED_PREVIOUS_FIELD } = createRequire(import.meta.url)(
-  '../../../functions/lib/clinicalDerivedStore.js'
+  '../../../functions/lib/daily-record/clinicalDerivedStore.js'
 ) as { CLINICAL_DERIVED_PREVIOUS_FIELD: string };
 
 type FieldOverride = { collectionGroup: string; fieldPath: string; indexes: unknown[] };

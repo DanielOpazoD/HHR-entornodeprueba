@@ -5,7 +5,9 @@ const assert = require('node:assert/strict');
 const chromiumModule = require('@sparticuz/chromium');
 const chromium = chromiumModule.default || chromiumModule;
 const puppeteer = require('puppeteer-core');
-const { renderPdfFromHtml } = require('../lib/clinicalDocumentPdfRenderFunctions');
+const {
+  renderPdfFromHtml,
+} = require('../lib/clinical-documents/clinicalDocumentPdfRenderFunctions');
 
 const main = async () => {
   assert.equal(typeof chromium.executablePath, 'function');

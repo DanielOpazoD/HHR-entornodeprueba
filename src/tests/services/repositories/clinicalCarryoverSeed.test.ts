@@ -6,7 +6,7 @@ import { parsePatientDataWithDefaults } from '@/schemas/zodSchemas';
 import type { PatientData } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 const { seedPatient, applyTrustedClinicalCarryover } = createRequire(import.meta.url)(
-  '../../../../functions/lib/clinicalCarryoverSeed.js'
+  '../../../../functions/lib/daily-record/clinicalCarryoverSeed.js'
 );
 const vital: PatientVitalSigns = {
   sourceEventId: 'synthetic-event',

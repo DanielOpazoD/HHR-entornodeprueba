@@ -16,7 +16,9 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { createCudyrHistoryFunctions } = require('../../functions/lib/cudyrHistoryFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 export const DATE = '2026-02-20';
 export const hospital = 'hospitals/hanga_roa';
 export const episode = 'synthetic-cudyr-report';

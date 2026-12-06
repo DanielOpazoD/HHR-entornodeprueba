@@ -15,9 +15,9 @@ import type { findPatientErasures } from '@/services/repositories/dailyRecordEra
 
 const require = createRequire(import.meta.url);
 const serverGuard: typeof findPatientErasures =
-  require('../../../functions/lib/dailyRecordErasureGuard.js').findPatientErasures;
+  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js').findPatientErasures;
 const downgradeGuard: (remote: DailyRecord, local: DailyRecord) => unknown[] =
-  require('../../../functions/lib/dailyRecordErasureGuard.js').findPersistedEpisodeDowngrades;
+  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js').findPersistedEpisodeDowngrades;
 const reference = new Date('2026-07-08T20:00:00Z');
 const context = {
   idFactory: () => 'synthetic-movement',

@@ -19,7 +19,7 @@
     },
     {
       "id": "cudyr_permanent_history_santiago",
-      "functionFile": "functions/lib/cudyrHistoryFunctions.js",
+      "functionFile": "functions/lib/cudyr/cudyrHistoryFunctions.js",
       "endpoint": "archiveCudyrHistorySantiago",
       "testFiles": [
         "src/tests/functions/cudyrHistoryFunctions.test.ts",
@@ -28,7 +28,7 @@
     },
     {
       "id": "cudyr_permanent_history_read_santiago",
-      "functionFile": "functions/lib/cudyrHistoryFunctions.js",
+      "functionFile": "functions/lib/cudyr/cudyrHistoryFunctions.js",
       "endpoint": "readCudyrHistorySantiago",
       "testFiles": [
         "src/tests/functions/cudyrHistoryFunctions.test.ts",
@@ -55,7 +55,7 @@
     },
     {
       "id": "rayen_clinical_enrichment_batch_santiago",
-      "functionFile": "functions/lib/rayenClinicalEnrichmentFunctions.js",
+      "functionFile": "functions/lib/rayen/rayenClinicalEnrichmentFunctions.js",
       "endpoint": "applyRayenClinicalEnrichmentBatchSantiago",
       "testFiles": [
         "src/tests/functions/rayenClinicalEnrichmentFunctions.test.ts",
@@ -64,7 +64,7 @@
     },
     {
       "id": "admin_cudyr_result_santiago",
-      "functionFile": "functions/lib/adminCudyrResultFunctions.js",
+      "functionFile": "functions/lib/cudyr/adminCudyrResultFunctions.js",
       "endpoint": "setAdminCudyrResultSantiago",
       "testFiles": [
         "src/tests/functions/adminCudyrResultFunctions.test.ts",
@@ -73,7 +73,7 @@
     },
     {
       "id": "medical_handoff_spreadsheet_santiago",
-      "functionFile": "functions/lib/medicalHandoffSpreadsheetFunctions.js",
+      "functionFile": "functions/lib/handoff/medicalHandoffSpreadsheetFunctions.js",
       "endpoint": "openMedicalHandoffSpreadsheetSantiago",
       "testFiles": [
         "src/tests/functions/medicalHandoffSpreadsheetFunctions.test.ts",
@@ -83,7 +83,7 @@
     },
     {
       "id": "nursing_handoff_device",
-      "functionFile": "functions/lib/nursingHandoffDevice.js",
+      "functionFile": "functions/lib/handoff/nursingHandoffDevice.js",
       "endpoint": "nursingHandoffDeviceSantiago",
       "testFiles": [
         "src/tests/functions/nursingHandoffDevice.test.ts",
@@ -92,7 +92,7 @@
     },
     {
       "id": "nursing_handoff_device_registration",
-      "functionFile": "functions/lib/nursingHandoffDevice.js",
+      "functionFile": "functions/lib/handoff/nursingHandoffDevice.js",
       "endpoint": "registerNursingHandoffDeviceSantiago",
       "testFiles": [
         "src/tests/functions/nursingHandoffDevice.test.ts",
@@ -178,7 +178,7 @@
     },
     {
       "id": "preview_daily_record_restore_santiago",
-      "functionFile": "functions/lib/dailyRecordRestoreFunctions.js",
+      "functionFile": "functions/lib/daily-record/dailyRecordRestoreFunctions.js",
       "endpoint": "previewDailyRecordRestoreSantiago",
       "testFiles": [
         "src/tests/functions/dailyRecordRestoreFunctions.test.ts",
@@ -188,7 +188,7 @@
     },
     {
       "id": "restore_daily_record_santiago",
-      "functionFile": "functions/lib/dailyRecordRestoreFunctions.js",
+      "functionFile": "functions/lib/daily-record/dailyRecordRestoreFunctions.js",
       "endpoint": "restoreDailyRecordSantiago",
       "testFiles": [
         "src/tests/functions/dailyRecordRestoreFunctions.test.ts",

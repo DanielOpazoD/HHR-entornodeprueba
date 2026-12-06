@@ -16,7 +16,7 @@ vi.mock('firebase-functions/v1', () => ({
 }));
 
 const require = createRequire(import.meta.url);
-const prescriptionAccess = require('../../../functions/lib/prescriptionAccessFunctions.js');
+const prescriptionAccess = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
 
 export const {
   createValidatePinHandler,

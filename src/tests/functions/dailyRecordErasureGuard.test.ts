@@ -2,12 +2,13 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { findPatientErasures } = require('../../../functions/lib/dailyRecordErasureGuard.js') as {
-  findPatientErasures: (
-    remote: Record<string, unknown>,
-    local: Record<string, unknown>
-  ) => { bedId: string; remotePatientName: string }[];
-};
+const { findPatientErasures } =
+  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
+    findPatientErasures: (
+      remote: Record<string, unknown>,
+      local: Record<string, unknown>
+    ) => { bedId: string; remotePatientName: string }[];
+  };
 
 const bed = (patientName: string, cribName?: string) => ({
   patientName,

@@ -6,8 +6,10 @@ const require = createRequire(import.meta.url);
 const {
   readCudyrSupplements,
   readCudyrSupplementFile,
-} = require('../../../functions/lib/cudyrSupplementStore.js');
-const { parseSupplementImport } = require('../../../functions/lib/cudyrSupplementContract.js');
+} = require('../../../functions/lib/cudyr/cudyrSupplementStore.js');
+const {
+  parseSupplementImport,
+} = require('../../../functions/lib/cudyr/cudyrSupplementContract.js');
 describe('documentary supplement boundary', () => {
   it('keeps the committed server parser equal to its shared source before deployment', () => {
     expect(() =>

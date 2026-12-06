@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const {
   parseSpecialtyIntent,
   protectSpecialtyDecisions,
-} = require('../../../../functions/lib/specialtyDecisionContract.js');
+} = require('../../../../functions/lib/specialty/specialtyDecisionContract.js');
 
 describe('published manual specialty deployment contract', () => {
   beforeEach(() => {

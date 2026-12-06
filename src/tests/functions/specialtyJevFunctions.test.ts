@@ -2,9 +2,11 @@ import { createRequire } from 'node:module';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { createSpecialtyJevFunctions } = require('../../../functions/lib/specialtyJevFunctions.js');
-const { getCie10Label } = require('../../../functions/lib/specialtyCie10Catalog.js');
-const { OPTIONS } = require('../../../functions/lib/specialtyJevAdapter.js');
+const {
+  createSpecialtyJevFunctions,
+} = require('../../../functions/lib/specialty/specialtyJevFunctions.js');
+const { getCie10Label } = require('../../../functions/lib/specialty/specialtyCie10Catalog.js');
+const { OPTIONS } = require('../../../functions/lib/specialty/specialtyJevAdapter.js');
 const firestoreIndexes = require('../../../firestore.indexes.json');
 const currentRapaNuiDate = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {

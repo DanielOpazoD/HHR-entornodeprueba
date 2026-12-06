@@ -11,9 +11,11 @@ import {
 import { expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { clinicalSlot } = require('../../../functions/lib/nursingHandoffExtension.js');
+const { clinicalSlot } = require('../../../functions/lib/handoff/nursingHandoffExtension.js');
 const { ACCESS, PRIVATE, digest } = require('../../../functions/lib/accounts/accountPolicy.js');
-const { createDeviceHandoffHandlers } = require('../../../functions/lib/nursingHandoffDevice.js');
+const {
+  createDeviceHandoffHandlers,
+} = require('../../../functions/lib/handoff/nursingHandoffDevice.js');
 const enabled = Boolean(
   process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST
 );

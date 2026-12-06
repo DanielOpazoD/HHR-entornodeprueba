@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { findPatientErasures as clientFindPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 
-// The server guard (functions/lib/dailyRecordErasureGuard.js) is a hand-written mirror of the
+// The server guard (functions/lib/daily-record/dailyRecordErasureGuard.js) is a hand-written mirror of the
 // client one. This test runs a shared battery through BOTH and fails on any behavioural drift.
 const require = createRequire(import.meta.url);
 const { findPatientErasures: serverFindPatientErasures } =
-  require('../../../functions/lib/dailyRecordErasureGuard.js') as {
+  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
     findPatientErasures: (
       remote: Record<string, unknown>,
       local: Record<string, unknown>

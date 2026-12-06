@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const {
   parseCensusApproval,
   saveCudyrCensusApproval,
-} = require('../../../functions/lib/cudyrCensusApprovalStore.js');
+} = require('../../../functions/lib/cudyr/cudyrCensusApprovalStore.js');
 const request = () => ({
   month: '2026-08',
   schemaVersion: 1,

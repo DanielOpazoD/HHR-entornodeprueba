@@ -51,7 +51,7 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
 const date = getTodayISO();
 const dayPath = `hospitals/hanga_roa/dailyRecords/${date}`;
 const projectId = 'demo-hhr-dos-usuarios';

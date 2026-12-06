@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const {
   createMedicalHandoffSpreadsheetFunctions,
-} = require('../../../functions/lib/medicalHandoffSpreadsheetFunctions.js');
+} = require('../../../functions/lib/handoff/medicalHandoffSpreadsheetFunctions.js');
 
 const validRequest = {
   date: '2026-08-07',
@@ -353,12 +353,12 @@ describe('functions medicalHandoffSpreadsheetFunctions', () => {
   it('keeps the callable exported from the deployable entrypoint', () => {
     const functionsIndex = readFileSync(path.join(process.cwd(), 'functions/index.js'), 'utf8');
     const functionModule = readFileSync(
-      path.join(process.cwd(), 'functions/lib/medicalHandoffSpreadsheetFunctions.js'),
+      path.join(process.cwd(), 'functions/lib/handoff/medicalHandoffSpreadsheetFunctions.js'),
       'utf8'
     );
 
-    expect(functionsIndex).toContain("require('./lib/medicalHandoffSpreadsheetFunctions')");
-    expect(functionsIndex).toContain('...createMedicalHandoffSpreadsheetFunctions({');
+    expect(functionsIndex).toContain("require('./lib/handoff/medicalHandoffSpreadsheetFunctions')");
+    expect(functionsIndex).toContain('createMedicalHandoffSpreadsheetFunctions({');
     expect(functionModule).toContain(
       'openMedicalHandoffSpreadsheetSantiago: createSantiagoCallable('
     );

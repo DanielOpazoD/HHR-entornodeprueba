@@ -11,10 +11,12 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-const { fingerprint } = require('../../../functions/lib/cudyrOfficialReportStore.js');
+const { fingerprint } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
 describeEmulator('official CUDYR monthly artifact', () => {
   let app: App;
   let db: Firestore;

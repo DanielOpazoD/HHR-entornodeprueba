@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { reviewRequest } from '@/tests/fixtures/cudyrReviewFixture';
 const require = createRequire(import.meta.url);
-const { parseReview } = require('../../../functions/lib/cudyrReviewStore.js');
+const { parseReview } = require('../../../functions/lib/cudyr/cudyrReviewStore.js');
 describe('documentary review request boundaries', () => {
   it('normalizes only evidence and decision, excluding client-supplied audit metadata', () => {
     const parsed = parseReview({ ...reviewRequest(), reviewedBy: { uid: 'forged' }, revision: 99 });

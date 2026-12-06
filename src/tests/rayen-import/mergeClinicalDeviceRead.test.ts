@@ -15,7 +15,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { DeviceRead } from '@/features/rayen-import/domain/clinicalPatientReaders';
 
 const { seedPatient } = createRequire(import.meta.url)(
-  '../../../functions/lib/clinicalCarryoverSeed.js'
+  '../../../functions/lib/daily-record/clinicalCarryoverSeed.js'
 );
 const DAY = '2026-10-18';
 const NOW = new Date('2026-10-19T04:30:00Z'); // Still the 18th in Rapa Nui.

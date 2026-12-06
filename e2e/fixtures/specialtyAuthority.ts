@@ -13,7 +13,7 @@ const { getFirestore, Timestamp } = requireFunctions(
 ) as typeof import('firebase-admin/firestore');
 const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 
 /** Real server reads and transactions; only releasing the callable response is controlled. */
 export const createSpecialtyAuthority = async () => {

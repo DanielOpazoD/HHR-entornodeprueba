@@ -1,7 +1,7 @@
 /**
  * Static drift guard between the prescription constants declared in TS
  * (`src/features/prescriptions/types/prescriptionTypes.ts`) and the parallel constants used by
- * the Cloud Functions (`functions/lib/prescriptionAccessFunctions.js`).
+ * the Cloud Functions (`functions/lib/prescriptions/prescriptionAccessFunctions.js`).
  *
  * The two layers can't share a module (Node CommonJS in functions/ vs
  * TS aliases in src/), so we accept the duplication and pin the values
@@ -29,7 +29,7 @@ vi.mock('firebase-functions/v1', () => ({
 
 const requireFromHere = createRequire(import.meta.url);
 const { computeExpiresAt } = requireFromHere(
-  '../../../functions/lib/prescriptionAccessFunctions.js'
+  '../../../functions/lib/prescriptions/prescriptionAccessFunctions.js'
 ) as {
   computeExpiresAt: (prescriptionType: string, createdAtIso: string) => string;
 };
@@ -39,8 +39,10 @@ const readProjectFile = (relativePath: string): string => {
   return fs.readFileSync(absolutePath, 'utf8');
 };
 
-const accessFunctionsSource = readProjectFile('functions/lib/prescriptionAccessFunctions.js');
-const pinAuthSource = readProjectFile('functions/lib/prescriptionPinAuth.js');
+const accessFunctionsSource = readProjectFile(
+  'functions/lib/prescriptions/prescriptionAccessFunctions.js'
+);
+const pinAuthSource = readProjectFile('functions/lib/prescriptions/prescriptionPinAuth.js');
 
 describe('Prescription constants TS↔JS drift guard', () => {
   it('lists the same prescription types on both sides', () => {

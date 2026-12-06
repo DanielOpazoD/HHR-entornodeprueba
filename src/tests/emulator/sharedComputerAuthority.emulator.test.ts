@@ -16,11 +16,13 @@ const require = createRequire(import.meta.url);
 const { createAuthHelpers } = require('../../../functions/lib/auth/authHelpersFactory.js');
 const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const {
   beginInitialPassword,
 } = require('../../../functions/lib/accounts/accountInitialPassword.js');

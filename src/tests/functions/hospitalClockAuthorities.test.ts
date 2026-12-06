@@ -10,7 +10,7 @@ import {
 const require = createRequire(import.meta.url);
 const {
   assertRayenClinicalBatchAuthority,
-} = require('../../../functions/lib/rayenClinicalBatchAuthority.js');
+} = require('../../../functions/lib/rayen/rayenClinicalBatchAuthority.js');
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

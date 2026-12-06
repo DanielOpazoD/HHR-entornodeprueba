@@ -10,7 +10,7 @@ import { getTodayISO } from '@/utils/dateCoreUtils';
 const require = createRequire(import.meta.url);
 const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 
 const emulator = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 const projectId = 'demo-hhr-authority-replay-other-writer';
@@ -350,7 +350,7 @@ emulator('a replay of a committed edit after another computer saved', () => {
       });
     const {
       createDailyRecordRestoreFunctions,
-    } = require('../../../functions/lib/dailyRecordRestoreFunctions');
+    } = require('../../../functions/lib/daily-record/dailyRecordRestoreFunctions');
     await createDailyRecordRestoreFunctions({
       firestore: db,
       Timestamp,
@@ -463,7 +463,7 @@ emulator('a replay of a committed edit after another computer saved', () => {
     if (writer === 'CUDYR') {
       const {
         createAdminCudyrResultFunctions,
-      } = require('../../../functions/lib/adminCudyrResultFunctions');
+      } = require('../../../functions/lib/cudyr/adminCudyrResultFunctions');
       await createAdminCudyrResultFunctions(deps).setAdminCudyrResultSantiago.run({
         data: {
           date,
@@ -480,7 +480,7 @@ emulator('a replay of a committed edit after another computer saved', () => {
     } else if (writer === 'Rayen') {
       const {
         createRayenClinicalEnrichmentFunctions,
-      } = require('../../../functions/lib/rayenClinicalEnrichmentFunctions');
+      } = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions');
       await createRayenClinicalEnrichmentFunctions(
         deps
       ).applyRayenClinicalEnrichmentBatchSantiago.run({
@@ -511,7 +511,7 @@ emulator('a replay of a committed edit after another computer saved', () => {
       vi.stubEnv('HHR_SPECIALTY_EPISODE_ASSIGNMENT', 'enabled');
       const {
         createSpecialtyPolicyFunctions,
-      } = require('../../../functions/lib/specialtyPolicyFunctions');
+      } = require('../../../functions/lib/specialty/specialtyPolicyFunctions');
       const policy = {
         schemaVersion: 1,
         revision: 1,

@@ -6,7 +6,7 @@ const {
   resolvePendingSpecialty,
   applyPendingSpecialtyRules,
   validatePolicy,
-} = require('../../../functions/lib/specialtyRules.js');
+} = require('../../../functions/lib/specialty/specialtyRules.js');
 
 const policy = (rules: object[] = [], memory: object[] = []) => ({
   schemaVersion: 1,

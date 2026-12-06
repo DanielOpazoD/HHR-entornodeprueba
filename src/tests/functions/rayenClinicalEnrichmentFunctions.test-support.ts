@@ -28,13 +28,13 @@ vi.mock('firebase-functions/v1', () => ({
 const require = createRequire(import.meta.url);
 export const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
 const {
   buildLegacyClinicalEnrichmentDigest,
   clinicalEnrichmentMatches,
   digestValue,
   parseClinicalEnrichmentPayload,
-} = require('../../../functions/lib/rayenClinicalEnrichmentPolicy.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentPolicy.js');
 
 export {
   buildLegacyClinicalEnrichmentDigest,

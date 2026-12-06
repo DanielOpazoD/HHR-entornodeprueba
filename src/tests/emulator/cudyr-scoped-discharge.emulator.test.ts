@@ -11,12 +11,14 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const {
   fingerprint,
   sourceVersion,
-} = require('../../../functions/lib/cudyrOfficialReportStore.js');
-const { dischargeKey } = require('../../../functions/lib/cudyrDischargeContract.js');
+} = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
+const { dischargeKey } = require('../../../functions/lib/cudyr/cudyrDischargeContract.js');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 

@@ -11,7 +11,9 @@ import {
 
 const require = createRequire(import.meta.url);
 const { hospitalDayStart } = require('../../../functions/lib/hospitalCalendarDay.js');
-const { assertNursePatchWindow } = require('../../../functions/lib/dailyRecordWritePolicy.js');
+const {
+  assertNursePatchWindow,
+} = require('../../../functions/lib/daily-record/dailyRecordWritePolicy.js');
 
 const DAY_MS = 86_400_000;
 const originalTimezone = process.env.TZ;

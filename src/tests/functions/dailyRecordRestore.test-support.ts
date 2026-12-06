@@ -2,13 +2,13 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 export const {
   createDailyRecordRestoreFunctions,
-} = require('../../../functions/lib/dailyRecordRestoreFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordRestoreFunctions.js');
 export const {
   createDailyRecordPitrReader,
-} = require('../../../functions/lib/dailyRecordRestoreSource.js');
+} = require('../../../functions/lib/daily-record/dailyRecordRestoreSource.js');
 export const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 export const { Timestamp } = require('../../../functions/lib/appContext.js');
 export type Data = Record<string, unknown>;
 export const DATE = '2026-11-01';

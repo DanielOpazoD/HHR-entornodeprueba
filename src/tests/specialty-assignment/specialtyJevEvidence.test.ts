@@ -2,9 +2,9 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { buildJevEvidence } = require('../../../functions/lib/specialtyJevEvidence.js');
-const { getCie10Label } = require('../../../functions/lib/specialtyCie10Catalog.js');
-const { OPTIONS } = require('../../../functions/lib/specialtyJevAdapter.js');
+const { buildJevEvidence } = require('../../../functions/lib/specialty/specialtyJevEvidence.js');
+const { getCie10Label } = require('../../../functions/lib/specialty/specialtyCie10Catalog.js');
+const { OPTIONS } = require('../../../functions/lib/specialty/specialtyJevAdapter.js');
 const policy = {
   revision: 4,
   aiRubrics: Object.fromEntries(

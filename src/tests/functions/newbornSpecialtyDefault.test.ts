@@ -7,10 +7,12 @@ import {
   makeRecord,
 } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 const require = createRequire(import.meta.url);
-const { applyPendingSpecialtyRules } = require('../../../functions/lib/specialtyRules.js');
+const {
+  applyPendingSpecialtyRules,
+} = require('../../../functions/lib/specialty/specialtyRules.js');
 const {
   protectSpecialtyDecisions,
-} = require('../../../functions/lib/specialtyDecisionContract.js');
+} = require('../../../functions/lib/specialty/specialtyDecisionContract.js');
 const pending = () => ({
   clinicalEpisodeId: 'synthetic-child',
   patientName: 'Synthetic RN',

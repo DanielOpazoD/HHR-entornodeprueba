@@ -1,6 +1,6 @@
 /**
  * Alignment of the clinicalDerived contract twins (phase 1a). The server writes and reads episode
- * documents with functions/lib/clinicalDerivedContract.js and the client overlays them with
+ * documents with functions/lib/daily-record/clinicalDerivedContract.js and the client overlays them with
  * src/services/storage/clinicalDerivedContract.ts: if the two disagree on which document counts or
  * which field wins, a client shows (or rebuilds from) a different day than the server verified.
  * Every case below runs through BOTH copies. Synthetic data only.
@@ -17,7 +17,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const require = createRequire(import.meta.url);
-const server = require('../../../functions/lib/clinicalDerivedContract.js');
+const server = require('../../../functions/lib/daily-record/clinicalDerivedContract.js');
 
 const DATE = '2026-11-02';
 const GENERATION = 'gen_synthetic_a';

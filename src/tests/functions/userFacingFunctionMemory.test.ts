@@ -14,7 +14,7 @@ const declaredMemory = (script: string) =>
 describe('functions someone waits for, declared with the real Firebase SDK', () => {
   it('gives the CUDYR archive and its reader the memory of the other save functions', () => {
     const memory = declaredMemory(`
-      const { createCudyrHistoryFunctions } = require('./functions/lib/cudyrHistoryFunctions');
+      const { createCudyrHistoryFunctions } = require('./functions/lib/cudyr/cudyrHistoryFunctions');
       const doc = { collection: () => ({ doc: () => doc }) };
       const made = createCudyrHistoryFunctions({
         firestore: { collection: () => ({ doc: () => doc }) },

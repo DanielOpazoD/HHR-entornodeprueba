@@ -13,7 +13,7 @@ import { getRayenImportErrorMessage } from '@/features/rayen-import/hooks/rayenI
 const require = createRequire(import.meta.url);
 const {
   protectSpecialtyDecisions,
-} = require('../../../functions/lib/specialtyDecisionContract.js');
+} = require('../../../functions/lib/specialty/specialtyDecisionContract.js');
 const reference = new Date('2026-09-28T16:00:00Z');
 const encounter = (overrides: Partial<RayenEncounter> = {}): RayenEncounter => ({
   encounterId: 'synthetic-episode',

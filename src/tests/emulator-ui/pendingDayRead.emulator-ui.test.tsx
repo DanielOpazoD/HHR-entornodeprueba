@@ -512,7 +512,7 @@ it.each(Object.keys(lists) as (keyof typeof lists)[])(
 import { createRequire } from 'node:module';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 const { createRayenClinicalEnrichmentFunctions } = createRequire(import.meta.url)(
-  '../../../functions/lib/rayenClinicalEnrichmentFunctions.js'
+  '../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js'
 );
 const readLive = async () => {
   const delivered: DailyRecordReadResult[] = [];

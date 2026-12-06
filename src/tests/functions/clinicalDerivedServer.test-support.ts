@@ -34,11 +34,11 @@ vi.mock('firebase-functions/v1', () => ({
 const require = createRequire(import.meta.url);
 export const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 export const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
-export const store = require('../../../functions/lib/clinicalDerivedStore.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
+export const store = require('../../../functions/lib/daily-record/clinicalDerivedStore.js');
 
 type Data = Record<string, unknown>;
 

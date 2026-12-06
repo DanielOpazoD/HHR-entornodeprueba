@@ -12,8 +12,10 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
-const { dischargeKey } = require('../../../functions/lib/cudyrDischargeContract.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
+const { dischargeKey } = require('../../../functions/lib/cudyr/cudyrDischargeContract.js');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 describeEmulator('actual discharge authority and immutable audit', () => {

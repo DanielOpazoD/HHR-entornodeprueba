@@ -4,8 +4,8 @@ import pilot from '../../../config/specialty-jev-pilot.hhr-pruebas.json';
 import catalog from '../../../public/data/cie10_spanish.json';
 
 const require = createRequire(import.meta.url);
-const { validatePolicy } = require('../../../functions/lib/specialtyRules.js');
-const { getCie10Label } = require('../../../functions/lib/specialtyCie10Catalog.js');
+const { validatePolicy } = require('../../../functions/lib/specialty/specialtyRules.js');
+const { getCie10Label } = require('../../../functions/lib/specialty/specialtyCie10Catalog.js');
 
 describe('hhr-pruebas Jev pilot catalog', () => {
   it('packages the complete browser CIE-10 catalog for server-side Jev validation', () => {
