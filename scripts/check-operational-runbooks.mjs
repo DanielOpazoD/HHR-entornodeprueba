@@ -74,7 +74,7 @@ const requiredDocs = [
   },
   {
     file: 'docs/SERVERLESS_SENSITIVE_CONTRACTS.md',
-    patterns: ['send-census-email', 'cie10-ai-search'],
+    patterns: ['send-census-email', 'clinicalAiSantiago', 'sendFugaNotificationSantiago'],
   },
   {
     file: 'src/services/repositories/README.md',

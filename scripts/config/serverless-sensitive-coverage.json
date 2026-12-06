@@ -43,10 +43,16 @@
       "testFiles": ["src/tests/netlify/sendCensusEmailFunction.test.ts"]
     },
     {
-      "id": "cie10_ai_search",
-      "functionFile": "netlify/functions/cie10-ai-search.ts",
-      "endpoint": "cie10-ai-search",
-      "testFiles": ["src/tests/netlify/cie10AiSearch.test.ts"]
+      "id": "clinical_ai_santiago",
+      "functionFile": "functions/lib/ai/clinicalAiSantiagoFunction.js",
+      "endpoint": "clinicalAiSantiago",
+      "testFiles": ["src/tests/functions/clinicalAiSantiagoFunction.test.ts"]
+    },
+    {
+      "id": "send_fuga_notification_santiago",
+      "functionFile": "functions/lib/fuga/sendFugaNotificationSantiagoFunction.js",
+      "endpoint": "sendFugaNotificationSantiago",
+      "testFiles": ["src/tests/functions/sendFugaNotificationSantiagoFunction.test.ts"]
     },
     {
       "id": "rayen_clinical_enrichment_batch_santiago",
@@ -216,40 +222,10 @@
       "testFiles": ["src/tests/netlify/prescriptionImageProxy.test.ts"]
     },
     {
-      "id": "send_fuga_notification",
-      "functionFile": "netlify/functions/send-fuga-notification.ts",
-      "endpoint": "send-fuga-notification",
-      "testFiles": ["src/tests/netlify/sendFugaNotificationFunction.test.ts"]
-    },
-    {
-      "id": "clinical_document_ai_import",
-      "functionFile": "netlify/functions/clinical-document-ai-import.ts",
-      "endpoint": "clinical-document-ai-import",
-      "testFiles": ["src/tests/netlify/clinicalDocumentAiImport.test.ts"]
-    },
-    {
-      "id": "clinical_attachment_name_suggestion",
-      "functionFile": "netlify/functions/clinical-attachment-name-suggestion.ts",
-      "endpoint": "clinical-attachment-name-suggestion",
-      "testFiles": ["src/tests/netlify/clinicalAttachmentNameSuggestion.test.ts"]
-    },
-    {
       "id": "operational_telemetry",
       "functionFile": "netlify/functions/operational-telemetry.ts",
       "endpoint": "operational-telemetry",
       "testFiles": ["src/tests/netlify/operationalTelemetry.test.ts"]
-    },
-    {
-      "id": "admin_ai_provider_test",
-      "functionFile": "netlify/functions/admin-ai-provider-test.ts",
-      "endpoint": "admin-ai-provider-test",
-      "testFiles": ["src/tests/netlify/adminAiProviderTest.test.ts"]
-    },
-    {
-      "id": "admin_ai_provider_status",
-      "functionFile": "netlify/functions/admin-ai-provider-status.ts",
-      "endpoint": "admin-ai-provider-status",
-      "testFiles": ["src/tests/netlify/sharedAuthCharacterization.test.ts"]
     },
     {
       "id": "operational_telemetry_retry",

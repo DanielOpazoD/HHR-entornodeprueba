@@ -113,7 +113,7 @@ const routeSuccessfulAiImport = async (
   page: Page,
   options: { assertSourceText?: boolean } = {}
 ) => {
-  await page.route('**/.netlify/functions/clinical-document-ai-import', async route => {
+  await page.route('**/clinicalAiSantiago/clinical-document-import', async route => {
     if (options.assertSourceText) {
       const payload = route.request().postDataJSON() as { sourceText?: string };
       expect(payload.sourceText?.toLowerCase()).toContain('traslado por neumonia');
@@ -223,7 +223,7 @@ test.describe('Clinical document AI import E2E smoke', () => {
   });
 
   test('shows a controlled AI failure and does not create a draft', async ({ page }) => {
-    await page.route('**/.netlify/functions/clinical-document-ai-import', async route => {
+    await page.route('**/clinicalAiSantiago/clinical-document-import', async route => {
       const payload = route.request().postDataJSON() as { sourceText?: string };
       expect(payload.sourceText?.toLowerCase()).toContain('traslado por neumonia');
 

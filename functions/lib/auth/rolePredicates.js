@@ -1,3 +1,4 @@
+const ADMIN_ONLY_ROLES = new Set(['admin']);
 const ADMIN_OR_HOSPITAL_NURSE_ROLES = new Set(['admin', 'nurse_hospital']);
 
 const CLINICAL_STAFF_ROLES = new Set([
@@ -42,7 +43,9 @@ const canRenderClinicalDocumentPdfRole = role => CLINICAL_DOCUMENT_PDF_RENDER_RO
 const canAccessMmradRole = role => MMRAD_ALLOWED_ROLES.has(role);
 
 module.exports = {
+  ADMIN_ONLY_ROLES,
   ADMIN_OR_HOSPITAL_NURSE_ROLES,
+  CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
   MMRAD_ALLOWED_ROLES,
   canAccessMmradRole,
   canRenderClinicalDocumentPdfRole,

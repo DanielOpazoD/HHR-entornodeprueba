@@ -140,7 +140,6 @@ describe('Netlify mail artifact runtime probes', () => {
   it('smokes classic and modern exports and validates schedule without draining it', () => {
     const bundles = [
       fixture('send-census-email', classic),
-      fixture('send-fuga-notification', classic),
       fixture(
         'operational-telemetry',
         `exports.default = async (request, context) => {
@@ -159,14 +158,14 @@ describe('Netlify mail artifact runtime probes', () => {
       ),
     ];
     const rows = smokeMailBundles(bundles);
-    expect(rows.map(row => row.checks.length)).toEqual([3, 3, 3, 2]);
+    expect(rows.map(row => row.checks.length)).toEqual([3, 3, 2]);
     expect(rows.every(row => row.networkAttempts === 0)).toBe(true);
     expect(rows[0].checks.map(check => check.status)).toEqual([200, 405, 403]);
   });
 
   it.each([
     ['send-census-email', 'exports.handler = async () => ({statusCode: 201});', 'smoke_status'],
-    ['send-fuga-notification', 'exports.default = async () => {};', 'handler_export'],
+    ['send-census-email', 'exports.default = async () => {};', 'handler_export'],
     [
       'operational-telemetry',
       'exports.default = async () => new Response(null,{status:201});',

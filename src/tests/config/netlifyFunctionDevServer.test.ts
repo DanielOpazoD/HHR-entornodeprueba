@@ -90,15 +90,15 @@ describe('netlifyFunctionDevServer', () => {
     expect(target.OPENAI_API_KEY).toBe('server-openai-key');
   });
 
-  it('serves the clinical document import function from Vite dev server', async () => {
-    const requestBody = JSON.stringify({ sourceText: 'Informe de traslado con indicaciones.' });
+  it('serves registered Netlify functions from Vite dev server', async () => {
+    const requestBody = JSON.stringify({ probe: 'local-dev' });
     const request = createReadableRequest({
       body: requestBody,
       headers: {
         authorization: 'Bearer test-token',
         'content-type': 'application/json',
       },
-      url: '/.netlify/functions/clinical-document-ai-import?trace=1',
+      url: '/.netlify/functions/prescription-image-proxy?trace=1',
     });
     const response = createResponse();
     const next = vi.fn();
@@ -127,7 +127,7 @@ describe('netlifyFunctionDevServer', () => {
     });
 
     expect(next).not.toHaveBeenCalled();
-    expect(loadModule).toHaveBeenCalledWith('/netlify/functions/clinical-document-ai-import.ts');
+    expect(loadModule).toHaveBeenCalledWith('/netlify/functions/prescription-image-proxy.ts');
     expect(handler).toHaveBeenCalledWith(
       expect.objectContaining({
         body: requestBody,
@@ -136,7 +136,7 @@ describe('netlifyFunctionDevServer', () => {
           'content-type': 'application/json',
         }),
         httpMethod: 'POST',
-        path: '/.netlify/functions/clinical-document-ai-import',
+        path: '/.netlify/functions/prescription-image-proxy',
         rawQuery: 'trace=1',
       })
     );
@@ -145,7 +145,7 @@ describe('netlifyFunctionDevServer', () => {
     expect(JSON.parse(response.body)).toEqual({
       body: requestBody,
       method: 'POST',
-      path: '/.netlify/functions/clinical-document-ai-import',
+      path: '/.netlify/functions/prescription-image-proxy',
       query: 'trace=1',
     });
   });

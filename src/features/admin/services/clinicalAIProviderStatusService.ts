@@ -1,4 +1,5 @@
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import {
   CLINICAL_AI_PROVIDERS,
   type ClinicalAIProvider,
@@ -24,8 +25,10 @@ export interface ClinicalAIProviderTestResult {
   message: string;
 }
 
-const DEFAULT_STATUS_ENDPOINT = '/.netlify/functions/admin-ai-provider-status';
-const DEFAULT_TEST_ENDPOINT = '/.netlify/functions/admin-ai-provider-test';
+const resolveDefaultStatusEndpoint = (): string =>
+  resolveSantiagoHttpEndpoint('clinicalAiSantiago', '/admin-status');
+const resolveDefaultTestEndpoint = (): string =>
+  resolveSantiagoHttpEndpoint('clinicalAiSantiago', '/admin-test');
 const PROVIDER_STATUS_TIMEOUT_MS = 10_000;
 const PROVIDER_TEST_TIMEOUT_MS = 20_000;
 
@@ -46,7 +49,7 @@ const readJsonObjectOrNull = async (
 };
 
 export const getClinicalAIProviderStatuses = async (
-  endpoint: string = DEFAULT_STATUS_ENDPOINT
+  endpoint: string = resolveDefaultStatusEndpoint()
 ): Promise<ClinicalAIProviderStatus[]> => {
   const authHeaders = await resolveCurrentUserAuthHeaders();
   const response = await fetchWithTimeout(endpoint, {
@@ -88,7 +91,7 @@ export const getClinicalAIProviderStatuses = async (
 
 export const testClinicalAIProvider = async (
   request: ClinicalAIProviderTestRequest,
-  endpoint: string = DEFAULT_TEST_ENDPOINT
+  endpoint: string = resolveDefaultTestEndpoint()
 ): Promise<ClinicalAIProviderTestResult> => {
   const authHeaders = await resolveCurrentUserAuthHeaders();
   const response = await fetchWithTimeout(endpoint, {
