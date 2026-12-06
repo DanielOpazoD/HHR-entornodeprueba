@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
+import { parseDocument, stringify, type YAMLMap, type YAMLSeq } from 'yaml';
 
 import {
   collectArtifactUploads,
   collectCiArtifactContractIssues,
   parseWorkflowJobs,
 } from '../../../scripts/ciArtifactContractSupport.mjs';
+import { selectQualitySteps } from '../../../scripts/qualityAggregateSupport.mjs';
+import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
 
 const readText = (relativePath: string) =>
   fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8');
@@ -304,5 +306,163 @@ describe('CI artifact contracts', () => {
     expect(collectCiArtifactContractIssues(reformat(String(document)))).toContain(
       'postmerge-evidence: must verify "preview-bootstrap-artifacts" from producer "final-confidence-and-readiness".'
     );
+  });
+});
+
+describe('CI zero-install jobs', () => {
+  const { jobs } = parseWorkflow(readText('.github/workflows/ci-cd.yml'));
+  const scripts = JSON.parse(readText('package.json')).scripts as Record<string, string>;
+
+  const installsDependencies = (job: (typeof jobs)[string]) =>
+    job.steps.some(
+      step =>
+        step.uses === './.github/actions/setup-ci-dependencies' ||
+        /\bnpm (?:ci|install)\b/.test(step.run ?? '')
+    );
+
+  const entryFiles = (script: string, seen = new Set<string>()): string[] => {
+    if (seen.has(script)) return [];
+    seen.add(script);
+    const command = scripts[script] ?? '';
+    return [
+      ...[...command.matchAll(/\bnode\s+(scripts\/[\w./-]+\.mjs)/g)].map(match => match[1]),
+      ...[...command.matchAll(/\bnpm run ([\w:.-]+)/g)].flatMap(match =>
+        entryFiles(match[1], seen)
+      ),
+    ];
+  };
+
+  const packageImports = (file: string, seen = new Set<string>()): string[] => {
+    if (seen.has(file)) return [];
+    seen.add(file);
+    const source = fs.readFileSync(file, 'utf8');
+    return [
+      ...source.matchAll(/^\s*(?:import|export)\s[^'"]*?\bfrom\s*['"]([^'"]+)['"]/gm),
+      ...source.matchAll(/^\s*import\s*['"]([^'"]+)['"]/gm),
+      ...source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g),
+    ].flatMap(([, specifier]) => {
+      if (specifier.startsWith('.'))
+        return packageImports(path.normalize(path.join(path.dirname(file), specifier)), seen);
+      return specifier.startsWith('node:') ? [] : [`${file} -> ${specifier}`];
+    });
+  };
+
+  it('keeps jobs that skip dependency installation on Node built-ins only', () => {
+    const zeroInstallJobs = Object.entries(jobs).filter(
+      ([, job]) =>
+        job.steps.some(step => /\bnpm run\b/.test(step.run ?? '')) && !installsDependencies(job)
+    );
+    expect(zeroInstallJobs.map(([name]) => name)).toEqual(expect.arrayContaining(['unit-risk']));
+
+    for (const [name, job] of zeroInstallJobs) {
+      const files = job.steps.flatMap(step =>
+        [...(step.run ?? '').matchAll(/\bnpm run ([\w:.-]+)/g)].flatMap(match =>
+          entryFiles(match[1])
+        )
+      );
+      expect(files.length, `${name} runs npm scripts backed by Node files`).toBeGreaterThan(0);
+      expect(
+        files.flatMap(file => packageImports(file)),
+        name
+      ).toEqual([]);
+    }
+  });
+});
+
+describe('CI static group scheduling', () => {
+  const source = readText('.github/workflows/ci-cd.yml');
+  const assertScheduling = (workflow: string) => {
+    const { jobs } = parseWorkflow(workflow);
+    const groups = jobs['quality-static-groups'];
+    expect(jobs['quality-static']).toBeUndefined();
+    expect(jobs['quality-static-governance-snapshots']).toBeUndefined();
+    expect(jobs['quality-static-dependent-groups']).toBeUndefined();
+    expect(jobNeeds(groups)).toEqual(['ci-scope']);
+    expect(groups.if).toBe("needs.ci-scope.outputs.scope == 'full'");
+    expect(groups.strategy).toBeUndefined();
+    const summaryNeeds = jobNeeds(jobs['ci-strict-summary']);
+    expect(summaryNeeds).toEqual(
+      expect.arrayContaining([
+        'critical-coverage-report',
+        'quality-static-base',
+        'quality-static-groups',
+      ])
+    );
+    expect(groups.name).toBe('quality-static-groups');
+    expect(groups.steps.some(step => step.run === 'npm run check:quality')).toBe(true);
+  };
+
+  it('runs lint, typecheck and build independently while keeping them blocking ci-summary directly', () => {
+    const { jobs } = parseWorkflow(source);
+    const base = jobs['quality-static-base'];
+    expect(base.strategy?.matrix.check).toEqual(['lint', 'typecheck']);
+    expect(base.strategy?.['fail-fast']).toBe(false);
+    expect(
+      base.steps.some(
+        step =>
+          typeof step.run === 'string' &&
+          step.run.includes('npm run ${{ matrix.check }}') &&
+          step.run.includes('--max-warnings 0')
+      )
+    ).toBe(true);
+    expect(jobNeeds(jobs['ci-strict-summary'])).toContain('quality-static-base');
+    expect(jobNeeds(jobs['ci-strict-summary'])).toContain('critical-coverage-report');
+    expect(jobNeeds(jobs.build)).toEqual(['ci-scope']);
+  });
+
+  it('enforces noUncheckedIndexedAccess natively on production src, Netlify functions, and Cloud Functions in typecheck', () => {
+    const readJson = (file: string) => JSON.parse(readText(file));
+    expect(readJson('tsconfig.prod.json').compilerOptions?.noUncheckedIndexedAccess).toBe(true);
+    expect(readJson('tsconfig.netlify.json').compilerOptions?.noUncheckedIndexedAccess).toBe(true);
+    expect(readJson('functions/tsconfig.json').compilerOptions?.noUncheckedIndexedAccess).toBe(
+      true
+    );
+    expect(readJson('functions/tsconfig.json').compilerOptions?.useUnknownInCatchVariables).toBe(
+      true
+    );
+    const scripts = readJson('package.json').scripts as Record<string, string>;
+    for (const key of ['typecheck', 'typecheck:local']) {
+      expect(scripts[key]).toContain('-p tsconfig.prod.json');
+      expect(scripts[key]).toContain('-p tsconfig.netlify.json');
+      expect(scripts[key]).toContain('-p functions/tsconfig.json');
+    }
+  });
+
+  it('checks the installed extension source as a blocking step after dependency setup', () => {
+    const readJson = (file: string) => JSON.parse(readText(file));
+    const checks = readJson('scripts/config/guardrail-governance.json').qualityAggregate.checks;
+    const selected = selectQualitySteps(checks);
+    expect(selected.filter(step => step.id === 'check:extension-source')).toEqual([
+      { id: 'check:extension-source', group: 'hygiene' },
+    ]);
+    expect(readJson('package.json').scripts['check:extension-source']).toBe(
+      'node scripts/check-extension-source.mjs'
+    );
+    const job = parseWorkflow(source).jobs['quality-static-groups'];
+    const setup = job.steps.findIndex(
+      step => step.uses === './.github/actions/setup-ci-dependencies'
+    );
+    const run = job.steps.findIndex(step => step.run === 'npm run check:quality');
+    expect(setup).toBeGreaterThanOrEqual(0);
+    expect(run).toBeGreaterThan(setup);
+  });
+
+  it('preserves governed groups and their aggregate check', () => {
+    assertScheduling(source);
+  });
+
+  it('accepts equivalent YAML block sequences and quoting', () => {
+    assertScheduling(
+      stringify(parseWorkflow(source), {
+        collectionStyle: 'block',
+        defaultStringType: 'QUOTE_DOUBLE',
+      })
+    );
+  });
+
+  it('rejects a removed scheduling dependency', () => {
+    const workflow = parseWorkflow(source);
+    workflow.jobs['ci-strict-summary'].needs = ['quality-static-groups'];
+    expect(() => assertScheduling(stringify(workflow))).toThrow();
   });
 });

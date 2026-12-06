@@ -557,7 +557,7 @@ Pasos:
    (hora de Rapa Nui) después de la fusión. El CI despliega Functions con
    `HHR_CLINICAL_DERIVED_SPLIT_FROM=<fecha>`. En `hhr-pruebas` la escribe `deploy-functions.yml`;
    otro proyecto necesita su propio `functions/.env.<proyecto>`, o la división queda apagada. Una
-   prueba (`clinicalDerivedSplitSwitchWorkflow.test.ts`) comprueba que el servidor lee esa fecha:
+   prueba (`repositoryBoundariesGovernance.test.ts`) comprueba que el servidor lee esa fecha:
    cualquier otro valor la deja apagada sin error. El margen de dos días protege a un sistema
    principal; mientras HHR sea el alternativo, el responsable puede adelantarla, como hizo el
    2026-10-24 (el primer parche clínico de ese día lo marca, aunque el día ya exista).

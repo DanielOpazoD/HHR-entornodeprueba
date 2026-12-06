@@ -59,9 +59,7 @@ Para reproducir localmente el gate `functions-only`, usar Node.js 22 y ejecutar:
 npm ci
 npm ci --prefix functions
 npx vitest run src/tests/functions \
-  src/tests/build/firebaseFunctionDeployVerification.test.ts \
-  src/tests/build/firebaseFunctionDeleteResult.test.ts \
-  src/tests/build/firebaseFunctionRegionVerification.test.ts
+  src/tests/build/functionDeploymentSupport.test.ts
 npm run check:serverless-runtime-governance
 npm --prefix functions run check:clinical-pdf-runtime
 ```
