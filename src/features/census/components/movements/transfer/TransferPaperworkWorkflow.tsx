@@ -4,10 +4,7 @@ import type {
   getTransferPaperworkDocumentStatus,
   TransferPaperworkAction,
 } from '../../../controllers/transferPaperworkController';
-import {
-  isTransferPaperworkYesNo,
-  type TransferPaperworkDocument,
-} from '../../../services/transfer-paperwork/catalog';
+import type { TransferPaperworkDocument } from '../../../services/transfer-paperwork/catalog';
 import {
   getTransferPaperworkConfiguredFieldValue,
   isTransferPaperworkFieldApplicable,
@@ -23,8 +20,9 @@ export function describePaperworkDocument(
   configuration: TransferPaperworkDocumentConfiguration | undefined,
   status: DocumentStatus
 ) {
-  const unanswered = document.fields.filter(
+  const missing = document.fields.filter(
     field =>
+      field.required &&
       isTransferPaperworkFieldApplicable(field, values, configuration) &&
       !configuration?.[field.key] &&
       !getTransferPaperworkConfiguredFieldValue(field, values, configuration).trim()
@@ -33,29 +31,32 @@ export function describePaperworkDocument(
     document,
     status,
     configuration,
-    missing: unanswered.filter(field => field.required),
-    unclear: unanswered.filter(isTransferPaperworkYesNo).length,
+    missing,
   };
 }
+
 type DocumentView = ReturnType<typeof describePaperworkDocument>;
 
 const stateLabels: Record<DocumentStatus['state'], string> = {
-  'pending-review': 'Pendiente de revisión',
+  'pending-review': 'Pendiente',
   reviewed: 'Revisado',
   sent: 'Enviado',
 };
 
-function documentSummary({ status, missing, unclear }: DocumentView) {
+function documentSummary({ status, missing }: DocumentView) {
   const state = stateLabels[status.state];
-  if (missing.length)
-    return (
-      state +
-      (missing.length === 1
-        ? ' · Falta 1 dato obligatorio'
-        : ` · Faltan ${missing.length} datos obligatorios`)
-    );
-  return unclear ? `${state} · ${unclear} por aclarar` : state;
+  if (!missing.length) return state;
+  return missing.length === 1
+    ? `${state} · Falta 1 obligatorio`
+    : `${state} · Faltan ${missing.length} obligatorios`;
 }
+
+const statusDotClass = ({ status, missing }: DocumentView): string => {
+  if (missing.length) return 'border-red-600 bg-red-500';
+  if (status.state === 'sent') return 'border-emerald-600 bg-emerald-600';
+  if (status.state === 'reviewed') return 'border-blue-600 bg-blue-600';
+  return 'border-slate-300 bg-white';
+};
 
 export function TransferPaperworkMilestones({
   items,
@@ -76,11 +77,11 @@ export function TransferPaperworkMilestones({
   return (
     <dl
       aria-label="Estado del traslado"
-      className="grid grid-cols-3 divide-x divide-slate-200 text-xs"
+      className="grid grid-cols-3 divide-x divide-slate-200 text-[11px]"
     >
       {milestones.map(([label, value]) => (
-        <div key={label} className="px-2.5 first:pl-0 last:pr-0 sm:px-4">
-          <dt className="leading-tight text-slate-600">{label}</dt>
+        <div key={label} className="px-2 first:pl-0 last:pr-0 sm:px-3">
+          <dt className="leading-tight text-slate-500">{label}</dt>
           <dd className="mt-0.5 font-semibold text-slate-900">{value}</dd>
         </div>
       ))}
@@ -105,36 +106,49 @@ export function TransferPaperworkChecklist({
   return (
     <fieldset
       disabled={disabled}
-      className="min-w-0 border-b border-slate-200 bg-slate-50/80 px-3 py-2 sm:border-b-0 sm:border-r sm:px-3 sm:py-4"
+      className="min-w-0 border-b border-slate-200 bg-slate-50/80 px-3 py-2 sm:border-b-0 sm:border-r sm:px-2.5 sm:py-3"
     >
       <legend className="sr-only">Selecciona un documento</legend>
-      <label className="grid gap-1 text-xs font-semibold text-slate-600 sm:hidden">
-        Documento de traslado
-        <select
-          aria-label="Documento de traslado"
-          aria-describedby={prefix + '-mobile-status'}
-          name="paperwork-document"
-          className="h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
-          value={selected}
-          onChange={e => onSelect(e.target.value)}
+      <div className="sm:hidden">
+        <div
+          role="group"
+          aria-label="Documentos del traslado"
+          className="flex flex-wrap items-center gap-1.5"
         >
-          {items.map(({ document }) => (
-            <option value={document.id} key={document.id}>
-              {document.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {selectedItem && (
-        <p id={prefix + '-mobile-status'} className="mt-1 text-xs text-slate-600 sm:hidden">
-          {documentSummary(selectedItem)}
-        </p>
-      )}
+          {items.map(item => {
+            const isSelected = item.document.id === selected;
+            return (
+              <button
+                key={item.document.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(item.document.id)}
+                className={
+                  isSelected
+                    ? 'inline-flex items-center gap-1.5 rounded-full border border-blue-600 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-900'
+                    : 'inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700'
+                }
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full border ${statusDotClass(item)}`}
+                />
+                <span>{item.document.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {selectedItem && (
+          <p id={prefix + '-mobile-status'} className="mt-1 text-[11px] text-slate-600">
+            {documentSummary(selectedItem)}
+          </p>
+        )}
+      </div>
       <div className="hidden sm:block">
-        <h4 className="mb-2.5 px-2 text-xs font-semibold text-slate-600">
-          Documentos del traslado
+        <h4 className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Documentos
         </h4>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           {items.map(item => {
             const { document, status } = item;
             const id = prefix + '-doc-' + document.id;
@@ -155,18 +169,22 @@ export function TransferPaperworkChecklist({
                 />
                 <label
                   htmlFor={id}
-                  className="flex min-h-14 cursor-pointer items-start gap-2 rounded-lg border border-transparent px-2.5 py-2 text-slate-700 hover:bg-white peer-checked:border-blue-200 peer-checked:bg-blue-50 peer-checked:text-blue-900 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600"
+                  className="flex cursor-pointer items-start gap-2 rounded-lg border border-transparent px-2 py-1.5 text-slate-700 hover:bg-white peer-checked:border-blue-200 peer-checked:bg-blue-50 peer-checked:text-blue-900 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600"
                 >
-                  <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <Icon size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold leading-tight">
+                    <span className="block text-xs font-semibold leading-tight">
                       {document.label}
                     </span>
                     <span
                       id={id + '-status'}
-                      className="mt-1 block text-xs font-normal leading-snug text-slate-600"
+                      className="mt-0.5 flex items-center gap-1 text-[11px] font-normal leading-tight text-slate-500"
                     >
-                      {documentSummary(item)}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full border ${statusDotClass(item)}`}
+                      />
+                      <span>{documentSummary(item)}</span>
                     </span>
                   </span>
                 </label>
@@ -195,13 +213,13 @@ export function TransferPaperworkConfiguredValues({
   if (!fixed.length) return null;
   return (
     <details className="text-xs text-slate-600">
-      <summary className="cursor-pointer py-1.5 font-medium">
+      <summary className="cursor-pointer py-1 font-medium">
         Valores fijos del formulario ({fixed.length})
       </summary>
-      <dl className="grid gap-2 py-2 sm:grid-cols-2">
+      <dl className="grid gap-1.5 py-1.5 sm:grid-cols-3">
         {fixed.map(field => (
           <div key={field.key} className="min-w-0 break-words">
-            <dt>{field.label}</dt>
+            <dt className="text-[11px] text-slate-500">{field.label}</dt>
             <dd className="font-semibold text-slate-800">{field.value}</dd>
           </div>
         ))}
@@ -221,7 +239,7 @@ export function TransferPaperworkHistory({ status }: { status: DocumentStatus })
   if (!status.lastSentAt && !status.reviewedAt) return null;
   return (
     <details className="text-xs text-slate-600">
-      <summary className="cursor-pointer py-1.5 font-medium">Historial del documento</summary>
+      <summary className="cursor-pointer py-1 font-medium">Historial del documento</summary>
       {status.reviewedAt && (
         <p>
           Revisado el <time dateTime={status.reviewedAt}>{formatTime(status.reviewedAt)}</time>
@@ -253,7 +271,7 @@ export function TransferPaperworkDocumentActions({
   return (
     <>
       <button type="button" className={buttonClassName('outline', 'sm')} onClick={onDownload}>
-        <Download size={15} aria-hidden="true" />
+        <Download size={14} aria-hidden="true" />
         {downloading ? 'Preparando…' : `Descargar ${document.format.toUpperCase()}`}
       </button>
       {onStatusChange && (
@@ -264,9 +282,9 @@ export function TransferPaperworkDocumentActions({
             onClick={() => onStatusChange(reviewing ? 'review' : 'reopen')}
           >
             {reviewing ? (
-              <Check size={15} aria-hidden="true" />
+              <Check size={14} aria-hidden="true" />
             ) : (
-              <RotateCcw size={15} aria-hidden="true" />
+              <RotateCcw size={14} aria-hidden="true" />
             )}
             {reviewing ? 'Marcar como revisado' : 'Reabrir documento'}
           </button>
@@ -277,7 +295,7 @@ export function TransferPaperworkDocumentActions({
               title="Registrar la entrega realizada por el canal del hospital"
               onClick={() => onStatusChange('send')}
             >
-              <Send size={14} aria-hidden="true" />
+              <Send size={13} aria-hidden="true" />
               Registrar envío
             </button>
           )}

@@ -169,7 +169,9 @@ export const torax: TransferPaperworkPack = {
               }
             : field
         ),
-        text('ambulancePhysician', 'Médico jefe responsable del traslado', 70),
+        ...section('Responsable', [
+          text('ambulancePhysician', 'Médico jefe responsable del traslado', 70),
+        ]),
       ],
     },
     {

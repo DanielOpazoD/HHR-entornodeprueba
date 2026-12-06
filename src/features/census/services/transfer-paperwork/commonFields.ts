@@ -89,13 +89,13 @@ export const organismFields = (
   items: readonly (readonly [string, string])[] = organisms
 ): Field[] =>
   items.flatMap(([key, label]) =>
-    section(label, [
+    section('Microorganismos', [
       ...(key === 'Other' ? [text('organismOtherName', 'Nombre del otro agente', 50)] : []),
       text('organism' + key + 'Colonization', 'Colonización · fecha', 32),
       text('organism' + key + 'Infection', 'Infección activa · fecha', 32),
       text('organism' + key + 'Site', 'Localización', 50),
       text('organism' + key + 'Treatment', 'Antibiótico y días', 70),
-    ])
+    ]).map(field => ({ ...field, subsection: label }))
   );
 
 export const bedLetter = (id: string): TransferPaperworkDocument => ({

@@ -1,8 +1,9 @@
-import { useId, useRef, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Files, Save } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
+import { AuthContext } from '@/context/AuthContext';
 import {
   getTransferPaperworkDocumentStatus,
   type TransferPaperworkAction,
@@ -13,8 +14,8 @@ import {
 } from '../../../services/transfer-paperwork/catalog';
 import {
   getTransferPaperworkConfiguredFieldValue,
-  getTransferPaperworkDocumentConfiguration,
   isTransferPaperworkFieldApplicable,
+  getTransferPaperworkDocumentConfiguration,
   type TransferPaperworkConfiguration,
 } from '../../../services/transfer-paperwork/configuration';
 import {
@@ -32,8 +33,17 @@ import {
   TransferPaperworkMilestones,
 } from './TransferPaperworkWorkflow';
 import { PaperworkInput } from './TransferPaperworkInput';
-import { PaperworkPageNavigation } from './PaperworkPageNavigation';
-import { episodePage, getDocumentPages } from './transferPaperworkPages';
+import { PaperworkPageNavigation, type PaperworkPageStatus } from './PaperworkPageNavigation';
+import {
+  buildInitialDialogValues,
+  episodeNote,
+  getDocumentPages,
+  groupSubsections,
+  isContactSection,
+  updatePaperworkFieldValue,
+  type PaperworkPage,
+  type PaperworkSection,
+} from './transferPaperworkPages';
 import './transferPaperwork.css';
 
 interface TransferPaperworkDialogProps {
@@ -84,10 +94,21 @@ export function TransferPaperworkDialog({
   onClose,
 }: TransferPaperworkDialogProps) {
   const prefix = useId();
+  const auth = useContext(AuthContext);
+  const signedInUser = auth?.authorizedUser ?? auth?.currentUser;
+  const signedInResponsible = (
+    signedInUser?.displayName?.trim() ||
+    signedInUser?.email?.trim() ||
+    ''
+  ).slice(0, 56);
+
+  const [initialResolved] = useState(() =>
+    buildInitialDialogValues(initialValues, initialDraft, documents, signedInResponsible)
+  );
   const [selectedDoc, setSelectedDoc] = useState(documents[0]?.id);
   const [pageId, setPageId] = useState('');
-  const [values, setValues] = useState(initialValues);
-  const [saved, setSaved] = useState(initialValues);
+  const [values, setValues] = useState<Readonly<Record<string, string>>>(initialResolved);
+  const [saved, setSaved] = useState<Readonly<Record<string, string>>>(initialResolved);
   const [actionDraft, setActionDraft] = useState<TransferPaperworkDraft>();
   const [invalidDoc, setInvalidDoc] = useState<string>();
   const [busy, setBusy] = useState<Operation | null>(null);
@@ -124,8 +145,16 @@ export function TransferPaperworkDialog({
   const active = items.find(item => item.document.id === selectedDoc) ?? items[0];
   const pages = active
     ? getDocumentPages(active.document, sourceValues, data, active.configuration)
-    : [episodePage];
-  const page = pages.find(item => item.id === pageId) ?? pages[0] ?? episodePage;
+    : [];
+  const page = pages.find(item => item.id === pageId) ?? pages[0];
+  const isLastPage = !pages.length || page === pages[pages.length - 1];
+
+  const identityMeta = [
+    sourceValues.rut || sourceValues.patientDocument,
+    sourceValues.admissionDate ? `Ingreso ${sourceValues.admissionDate}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   function clearFeedback() {
     setMessage('');
@@ -187,9 +216,18 @@ export function TransferPaperworkDialog({
       );
     });
     const input = form.current?.elements.namedItem(first.key);
-    if (onSave && input instanceof HTMLElement && !Object.hasOwn(sourceValues, first.key))
+    if (onSave && input instanceof HTMLElement && !Object.hasOwn(sourceValues, first.key)) {
       input.focus();
-    else alert.current?.focus();
+    } else {
+      const radioFallback = form.current?.querySelector<HTMLElement>(
+        `[data-field-key="${first.key}"] [role="radio"]`
+      );
+      if (onSave && radioFallback && !Object.hasOwn(sourceValues, first.key)) {
+        radioFallback.focus();
+      } else {
+        alert.current?.focus();
+      }
+    }
     return false;
   }
   function download() {
@@ -233,42 +271,111 @@ export function TransferPaperworkDialog({
       }
     );
   }
-  function renderField(field: TransferPaperworkField) {
-    const imported = Object.hasOwn(sourceValues, field.key);
-    const shared = items.some(({ document, configuration }) =>
-      document.fields.some(
-        other =>
-          (other.sharedKey === field.key ||
-            (document.id !== active?.document.id && other.key === field.key)) &&
-          !configuration?.[other.key] &&
-          isTransferPaperworkFieldApplicable(other, data, configuration)
+
+  function getPageStatus(target: PaperworkPage): PaperworkPageStatus {
+    if (!active) return 'empty';
+    if (
+      active.missing.some(missingField =>
+        target.fields.some(field => field.key === missingField.key)
       )
+    ) {
+      return 'missing';
+    }
+    const hasFilled = target.fields.some(field =>
+      Boolean(getTransferPaperworkConfiguredFieldValue(field, data, active.configuration).trim())
     );
-    const locked =
-      active && active.status.state !== 'pending-review' && page !== episodePage && !shared;
-    const readOnly = !onSave || imported || !!locked;
-    const raw = data[field.key] ?? '';
+    return hasFilled ? 'filled' : 'empty';
+  }
+
+  function renderField(field: TransferPaperworkField, isEpisodeField = false) {
+    const shared =
+      !isEpisodeField &&
+      items.some(({ document, configuration }) =>
+        document.fields.some(
+          other =>
+            (other.sharedKey === field.key ||
+              (document.id !== active?.document.id && other.key === field.key)) &&
+            !configuration?.[other.key] &&
+            isTransferPaperworkFieldApplicable(other, data, configuration)
+        )
+      );
+    const locked = !isEpisodeField && active && active.status.state !== 'pending-review' && !shared;
+    const readOnly = !onSave || !!locked;
     const effective = getTransferPaperworkConfiguredFieldValue(field, data, active?.configuration);
+    const ownOverride = Object.hasOwn(values, field.key);
+    const editableValue =
+      field.sharedKey && !ownOverride ? (values[field.sharedKey] ?? '') : (values[field.key] ?? '');
+
     return (
       <PaperworkInput
         key={field.key}
         field={field}
         id={prefix + '-' + field.key}
-        imported={imported}
-        value={readOnly ? effective : raw}
-        fallbackValue={!readOnly && effective !== raw ? effective : undefined}
+        value={readOnly ? effective : editableValue}
         readOnly={readOnly}
         invalid={
+          !isEpisodeField &&
           !!active &&
           invalidDoc === active.document.id &&
           active.missing.some(item => item.key === field.key)
         }
-        onChange={value => {
-          setValues(previous => ({ ...previous, [field.key]: value }));
+        onChange={nextValue => {
+          setValues(previous => updatePaperworkFieldValue(previous, field, nextValue));
           setConfirmClose(false);
           clearFeedback();
         }}
       />
+    );
+  }
+
+  function renderSection(section: PaperworkSection, showHeading: boolean) {
+    const hasSubsections = section.fields.some(field => Boolean(field.subsection));
+    if (hasSubsections) {
+      const subgroups = groupSubsections(section.fields);
+      return (
+        <section key={section.id} className="space-y-1.5">
+          {showHeading && (
+            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              {section.label}
+            </h4>
+          )}
+          <div className="space-y-1.5">
+            {subgroups.map(subgroup => (
+              <div
+                key={subgroup.label || section.id}
+                className="rounded-md border border-slate-200/80 bg-slate-50/40 p-2"
+              >
+                {subgroup.label && (
+                  <p className="mb-1.5 text-xs font-semibold text-slate-800">{subgroup.label}</p>
+                )}
+                <div className="grid gap-x-2.5 gap-y-1.5 sm:grid-cols-2">
+                  {subgroup.fields.map(field => renderField(field))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    const contactsGrid = isContactSection(section);
+    return (
+      <section key={section.id} className="space-y-1.5">
+        {showHeading && (
+          <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {section.label}
+          </h4>
+        )}
+        <div
+          className={
+            contactsGrid
+              ? 'grid gap-x-2.5 gap-y-1.5 sm:grid-cols-3'
+              : 'grid gap-x-3 gap-y-1.5 sm:grid-cols-2'
+          }
+        >
+          {section.fields.map(field => renderField(field))}
+        </div>
+      </section>
     );
   }
 
@@ -298,15 +405,38 @@ export function TransferPaperworkDialog({
       >
         <div className="transfer-paperwork-context">
           <div className="min-w-0">
-            <p className="break-words text-sm font-bold text-slate-900">{patientName}</p>
-            <p className="text-sm text-slate-600">
-              {hospitalLabel || 'Centro de destino pendiente'}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <p className="break-words text-sm font-bold text-slate-900">{patientName}</p>
+              {identityMeta && <span className="text-xs text-slate-500">{identityMeta}</span>}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <p className="text-xs font-medium text-slate-600">
+                {hospitalLabel || 'Centro de destino pendiente'}
+              </p>
+              {assessments.length > 0 && (
+                <dl
+                  aria-label="Evaluaciones del episodio"
+                  className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]"
+                >
+                  {assessments.map(item => (
+                    <div
+                      key={item.label}
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5"
+                    >
+                      <dt className="text-slate-500">{item.label}:</dt>
+                      <dd className="font-semibold text-slate-800">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
           </div>
           {ready && <TransferPaperworkMilestones items={items} egressConfirmed={egressConfirmed} />}
         </div>
         {ready ? (
-          <div className="transfer-paperwork-workspace">
+          <div
+            className={`transfer-paperwork-workspace ${active ? 'transfer-paperwork-workspace--split' : ''}`}
+          >
             {active && (
               <TransferPaperworkChecklist
                 prefix={prefix}
@@ -320,51 +450,46 @@ export function TransferPaperworkDialog({
                 }}
               />
             )}
-            <fieldset disabled={!!busy} className="min-w-0 space-y-3 px-4 py-3 sm:px-5 sm:py-4">
+            <fieldset
+              disabled={!!busy}
+              className="min-w-0 space-y-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3"
+            >
               {active ? (
-                <h3 className="hidden text-base font-bold text-slate-900 sm:block">
-                  {active.document.label}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">{active.document.label}</h3>
+                  {active.document.note && (
+                    <p className="text-[11px] leading-snug text-slate-500">
+                      {active.document.note}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <p className="text-sm text-slate-700">
                   Este centro aún no tiene plantillas de traslado configuradas.
                 </p>
               )}
-              {active && (
+              {active && page && (
                 <PaperworkPageNavigation
                   pages={pages}
                   current={page}
                   onSelect={item => setPageId(item.id)}
+                  getPageStatus={getPageStatus}
                 />
               )}
-              {page === episodePage &&
-                (assessments.length ? (
-                  <dl
-                    aria-label="Evaluaciones del episodio"
-                    className="grid grid-cols-2 gap-2 text-sm"
-                  >
-                    {assessments.map(item => (
-                      <div key={item.label}>
-                        <dt className="text-slate-600">{item.label}</dt>
-                        <dd className="font-semibold text-slate-900">{item.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="text-sm text-slate-600">
-                    Sin escalas registradas para este episodio.
-                  </p>
-                ))}
-              <div className={page === episodePage ? '' : 'grid gap-x-4 gap-y-3 sm:grid-cols-2'}>
-                {page.fields.map(renderField)}
-              </div>
-              {active && (
-                <div>
-                  {active.document.note && (
-                    <p className="mb-1 border-l-2 border-blue-200 pl-2 text-xs text-slate-600">
-                      {active.document.note}
-                    </p>
+              {page && (
+                <div className="space-y-3">
+                  {page.sections.map(section =>
+                    renderSection(section, page.sections.length > 1 || pages.length === 1)
                   )}
+                </div>
+              )}
+              {isLastPage && (
+                <div className="border-t border-slate-100 pt-2">
+                  {renderField(episodeNote, true)}
+                </div>
+              )}
+              {active && (
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
                   <TransferPaperworkConfiguredValues
                     document={active.document}
                     configuration={active.configuration}
@@ -389,7 +514,7 @@ export function TransferPaperworkDialog({
             ref={alert}
             role="alert"
             tabIndex={-1}
-            className="text-sm font-medium text-red-700 empty:hidden"
+            className="text-xs font-medium text-red-700 empty:hidden"
           >
             {error}
           </p>
@@ -397,9 +522,9 @@ export function TransferPaperworkDialog({
             {message || (dirty ? 'Cambios pendientes de guardar.' : '')}
           </p>
           {confirmClose ? (
-            <div className="rounded-lg bg-amber-50 p-2 text-sm text-amber-950">
+            <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
               <p role="alert">Hay cambios sin guardar. ¿Quieres conservar el borrador abierto?</p>
-              <div className="mt-1 flex flex-wrap gap-2">
+              <div className="mt-1.5 flex flex-wrap gap-2">
                 <button
                   type="button"
                   className={buttonClassName('outline', 'sm')}
@@ -432,17 +557,14 @@ export function TransferPaperworkDialog({
                   disabled={!ready}
                   className={buttonClassName('primary', 'sm', 'sm:ml-auto')}
                 >
-                  <Save size={15} aria-hidden="true" />
+                  <Save size={14} aria-hidden="true" />
                   {busy === 'save' ? 'Guardando…' : saveLabel}
                 </button>
               )}
             </fieldset>
           )}
-          {ready && active && !confirmClose && (
-            <p className="text-xs text-slate-600">Para imprimir, abre el archivo descargado.</p>
-          )}
           {ready && active?.status.state === 'reviewed' && onAction && !confirmClose && (
-            <p className="text-xs text-slate-600">
+            <p className="text-[11px] text-slate-500">
               Registra el envío después de entregar el documento por el canal del hospital.
             </p>
           )}

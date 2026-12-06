@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { TransferPaperworkDialog } from '@/features/census/components/movements/transfer/TransferPaperworkDialog';
 import {
   applyTransferPaperworkAction,
   type TransferPaperworkAction,
 } from '@/features/census/controllers/transferPaperworkController';
-import type { TransferPaperworkDocument } from '@/features/census/services/transfer-paperwork/catalog';
+import {
+  resolveTransferPaperworkPack,
+  type TransferPaperworkDocument,
+} from '@/features/census/services/transfer-paperwork/catalog';
 import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/templateValues';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
+import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 
 const { downloadDocument } = vi.hoisted(() => ({
   downloadDocument: vi.fn(),
@@ -44,7 +49,7 @@ const documents: readonly TransferPaperworkDocument[] = [
   },
 ];
 
-const sourceValues = { patientName: 'Persona sintética' };
+const sourceValues = { patientName: 'Persona sintética', rut: '11.111.111-1' };
 
 function showDialog(overrides: Partial<ComponentProps<typeof TransferPaperworkDialog>> = {}) {
   const onSave = vi.fn().mockResolvedValue(true);
@@ -65,8 +70,10 @@ function showDialog(overrides: Partial<ComponentProps<typeof TransferPaperworkDi
   return { onSave, onClose, ...view };
 }
 
-const selectSection = (value: string) =>
-  fireEvent.change(screen.getByRole('combobox', { name: 'Sección' }), { target: { value } });
+const dotOption = (groupLabel: string, option: string) =>
+  within(screen.getByRole('radiogroup', { name: groupLabel })).getByRole('radio', {
+    name: option,
+  });
 
 describe('TransferPaperworkDialog', () => {
   beforeEach(() => {
@@ -74,13 +81,15 @@ describe('TransferPaperworkDialog', () => {
     downloadDocument.mockResolvedValue(undefined);
   });
 
-  it('blocks only the incomplete document and preserves reviewed source values during download', async () => {
-    showDialog();
-    selectSection('Datos del Censo/0');
-    expect(screen.getByLabelText(/Nombre del paciente/)).toHaveAttribute('readonly');
-    expect(screen.getByLabelText(/Nombre del paciente/)).toHaveValue('Persona sintética');
-    selectSection('episode');
+  it('omits Datos del Censo and Por aclarar, uses dot radios, and preserves census values during download', async () => {
+    const { container } = showDialog();
+    expect(container.querySelectorAll('select')).toHaveLength(0);
+    expect(screen.queryByText('Datos del Censo')).not.toBeInTheDocument();
+    expect(screen.queryByText('Datos comunes')).not.toBeInTheDocument();
+    expect(screen.queryByText(/por aclarar/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Nombre del paciente/)).not.toBeInTheDocument();
     expect(screen.getByText('17 puntos')).toBeInTheDocument();
+    expect(screen.getByText(/11\.111\.111-1/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Descargar DOCX' }));
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -90,7 +99,16 @@ describe('TransferPaperworkDialog', () => {
     expect(downloadDocument).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('radio', { name: /Formulario IAAS/ }));
-    fireEvent.change(screen.getByLabelText('Aislamiento'), { target: { value: 'No' } });
+    expect(dotOption('Aislamiento', 'Sí')).toHaveAttribute('aria-checked', 'false');
+    expect(dotOption('Aislamiento', 'No')).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(dotOption('Aislamiento', 'No'));
+    expect(dotOption('Aislamiento', 'No')).toHaveAttribute('aria-checked', 'true');
+    // Clicking the active dot unmarks it cleanly without needing a third "Por aclarar" option.
+    fireEvent.click(dotOption('Aislamiento', 'No'));
+    expect(dotOption('Aislamiento', 'No')).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(dotOption('Aislamiento', 'No'));
     fireEvent.click(screen.getByRole('button', { name: 'Descargar XLSX' }));
     await waitFor(() =>
       expect(downloadDocument).toHaveBeenCalledWith(documents[1], {
@@ -101,6 +119,60 @@ describe('TransferPaperworkDialog', () => {
       })
     );
     expect(await screen.findByText(/Descarga iniciada/)).toBeInTheDocument();
+  });
+
+  it('auto-fills signed-in HHR responsible and today emission date without repeating responsible fields', () => {
+    const salvador = resolveTransferPaperworkPack('Hospital del Salvador')!;
+    const signedInUser = {
+      uid: 'u-1',
+      email: 'ana@hhr.cl',
+      displayName: 'Dra. Ana Rapa',
+      role: 'doctor_urgency' as const,
+    };
+    const authValue = {
+      currentUser: signedInUser,
+      authorizedUser: signedInUser,
+      user: signedInUser,
+      role: 'doctor_urgency',
+    } as unknown as AuthContextType;
+
+    const { container } = render(
+      <AuthContext.Provider value={authValue}>
+        <TransferPaperworkDialog
+          hospitalLabel={salvador.label}
+          patientName="Alma Linda Olszewski"
+          documents={salvador.documents}
+          sourceValues={{
+            patientName: 'Alma Linda Olszewski',
+            rut: '28.389.609-9',
+            admissionDate: '05-12-2026',
+          }}
+          initialValues={{}}
+          assessments={[]}
+          onSave={vi.fn().mockResolvedValue(true)}
+          onClose={vi.fn()}
+        />
+      </AuthContext.Provider>
+    );
+
+    expect(container.querySelectorAll('select')).toHaveLength(0);
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.queryByText('Datos comunes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Datos del Censo')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Contactos/ }));
+    expect(screen.getByLabelText('Nombre de la persona responsable')).toHaveValue('Dra. Ana Rapa');
+    expect(screen.getByLabelText('Fecha de emisión del formulario')).toHaveValue(
+      formatClinicalDayMonthYear(Date.now())
+    );
+    expect(screen.queryByLabelText('Responsable de los formularios')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Nombre de la persona responsable'), {
+      target: { value: 'Enf. Pedro' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Encuesta de COVID/ }));
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.getByLabelText('Responsable de la encuesta')).toHaveValue('Enf. Pedro');
   });
 
   it('shows fixed values as reference and omits configured fields from editing and export', async () => {
@@ -114,7 +186,7 @@ describe('TransferPaperworkDialog', () => {
       initialValues: { isolation: 'Sí', officePhone: '000 000' },
     });
     fireEvent.click(screen.getByRole('radio', { name: /Formulario IAAS/ }));
-    expect(screen.queryByLabelText('Aislamiento')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Aislamiento' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Teléfono institucional')).not.toBeInTheDocument();
     expect(screen.getByText('Valores fijos del formulario (1)')).toBeInTheDocument();
     expect(screen.getByText('111 222')).toBeInTheDocument();
@@ -139,7 +211,6 @@ describe('TransferPaperworkDialog', () => {
   it('retains a partial draft on failure and lets nursing retry without filling missing fields', async () => {
     const onSave = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     showDialog({ onSave, initialValues: {} });
-    selectSection('episode');
     const note = screen.getByLabelText('Observación de enfermería al traslado');
     fireEvent.change(note, { target: { value: 'Observación sintética' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
@@ -178,7 +249,7 @@ describe('TransferPaperworkDialog', () => {
     expect(screen.queryByText('internal workbook error')).not.toBeInTheDocument();
   });
 
-  it('reuses one prepared-by value, records review and send separately, and reopens signed-off data', async () => {
+  it('reuses one prepared-by value across documents, records review and send separately, and reopens signed-off data', async () => {
     let savedDraft: TransferPaperworkDraft | undefined;
     let second = 0;
     const onAction = vi.fn(
@@ -200,25 +271,17 @@ describe('TransferPaperworkDialog', () => {
     expect(screen.getByText('Egreso confirmado').nextElementSibling).toHaveTextContent(
       'Por confirmar'
     );
-    expect(screen.getByRole('radio', { name: 'Formulario IAAS' })).toHaveAccessibleDescription(
-      /1 por aclarar/
-    );
+    expect(screen.queryByText(/por aclarar/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Registrar envío' })).not.toBeInTheDocument();
-    selectSection('Datos comunes/0');
-    fireEvent.change(screen.getByLabelText('Responsable de los formularios'), {
+
+    fireEvent.change(screen.getByLabelText(/Contacto/), {
       target: { value: 'Referente sintético' },
     });
-    selectSection('Datos del formulario/0');
-    expect(screen.getByLabelText(/Contacto/)).toHaveAccessibleDescription(
-      'Dato común: Referente sintético.'
-    );
     fireEvent.click(screen.getByRole('radio', { name: /Formulario IAAS/ }));
-    expect(screen.getByLabelText('Aislamiento')).toHaveValue('');
-    expect(screen.getByLabelText('Responsable de IAAS')).toHaveAccessibleDescription(
-      'Dato común: Referente sintético.'
-    );
-    fireEvent.click(screen.getByRole('radio', { name: /Solicitud de ambulancia/ }));
+    expect(dotOption('Aislamiento', 'Sí')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByLabelText('Responsable de IAAS')).toHaveValue('Referente sintético');
 
+    fireEvent.click(screen.getByRole('radio', { name: /Solicitud de ambulancia/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }));
     expect(await screen.findByText('Revisión registrada.')).toBeInTheDocument();
     expect(screen.getByText('Documentación revisada').nextElementSibling).toHaveTextContent(
