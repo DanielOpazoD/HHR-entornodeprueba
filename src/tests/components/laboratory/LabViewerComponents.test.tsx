@@ -66,10 +66,6 @@ vi.mock('recharts', () => ({
   ReferenceArea: () => null,
 }));
 
-vi.mock('html2canvas', () => ({
-  default: vi.fn(() => Promise.resolve(document.createElement('canvas'))),
-}));
-
 /* ------------------------------------------------------------------ */
 /*  Imports (after mocks)                                              */
 /* ------------------------------------------------------------------ */

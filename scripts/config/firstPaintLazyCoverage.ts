@@ -211,6 +211,16 @@ const ALTERNATE_ROUTE_TARGETS: Record<string, string> = {
 };
 
 const OPTIONAL_IMPORTS_BY_FILE: Record<string, Record<string, string>> = {
+  'src/app-shell/bootstrap/BootstrapCensusChrome.tsx': {
+    'src/services/admin/auditSession/auditConnectionTracker':
+      'Loaded on demand only when the user initiates manual logout during pre-mount bootstrap; precached via app-authenticated-shell.',
+    'src/services/auth/authBroadcastChannel':
+      'Loaded on demand only when the user initiates manual logout during pre-mount bootstrap; precached via app-authenticated-shell.',
+    'src/services/session/sessionScopedStorageService':
+      'Loaded on demand only when the user initiates manual logout during pre-mount bootstrap; precached via app-authenticated-shell.',
+    'src/services/auth/authSession':
+      'Loaded on demand only when the user initiates manual logout during pre-mount bootstrap; precached via App.',
+  },
   'src/app-shell/routing/LazyViews.ts': ALTERNATE_ROUTE_TARGETS,
   'src/app-shell/routing/moduleRoutePreloader.ts': ALTERNATE_ROUTE_TARGETS,
   'src/features/census/services/transfer-paperwork/policyStore.ts': {

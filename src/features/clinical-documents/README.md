@@ -77,7 +77,7 @@
   siendo compatibles al leer documentos, sin nuevas exportaciones a Drive.
 - `clinicalDocumentPdfRenderService`: orquesta render backend y fallback snapshot, y decodifica el
   PDF base64 que devuelve el backend.
-- `clinicalDocumentPdfSnapshotSupport`: encapsula el frame aislado y el snapshot DOM->PDF.
+- `clinicalDocumentPdfRenderService`: renderizado remoto print-styled vía Santiago Gen 2 (con fallback estructurado en `clinicalDocumentPdfService`).
 - Los resultados esperados de exportación/impresión deben resolverse con outcomes tipados y
   notices compartidos.
 - `useClinicalDocumentWorkspaceDocumentActions` debe tratar outcomes fallidos como estado esperado:

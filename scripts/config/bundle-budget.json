@@ -22,8 +22,8 @@
     {
       "label": "app-bootstrap",
       "pattern": "^app-bootstrap-.*\\.js$",
-      "_comment": "Dedicated pre-login startup budget added after separating AuthProvider from AuthContext and removing census-internal exports from features/census/public.ts: measured 205102 B (down from 247904 B, -42802 B / -17.3%). Blocks regressions before the login screen paints.",
-      "maxBytes": 230000,
+      "_comment": "Dedicated pre-login startup budget lowered from 230000 to 210000 after lazy-loading bootstrap manual logout helpers out of BootstrapCensusChrome: measured ~177 KB (~15.8% headroom). Blocks regressions before the login screen paints.",
+      "maxBytes": 210000,
       "severity": "error"
     },
     {
