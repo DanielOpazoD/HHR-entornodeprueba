@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createExalabProxySantiagoFunction,
   createExalabProxySantiagoHandler,
@@ -23,7 +23,7 @@ const EXPECTED_OWNER = 'f'.repeat(16);
 const createHarness = () => createLabProxyHarness(createExalabProxySantiagoHandler);
 
 describe('exalabProxySantiago', () => {
-  it('deploys in Santiago with the bridge secrets and keeps the installed extension pairing route', () => {
+  it('deploys in Santiago with the bridge secrets and keeps the installed extension pairing route', async () => {
     const endpoint = createExalabProxySantiagoFunction(createHarness()).__endpoint;
     expect(endpoint).toMatchObject({
       platform: 'gcfv2',
@@ -32,8 +32,34 @@ describe('exalabProxySantiago', () => {
       secretEnvironmentVariables: [{ key: 'SYSLAB_PROXY_URL' }, { key: 'SYSLAB_API_TOKEN' }],
     });
     const netlify = readFileSync('netlify.toml', 'utf8');
+    expect(netlify).not.toMatch(/from = "\/\.netlify\//);
     expect(netlify).toMatch(
-      /from = "\/\.netlify\/functions\/exalab-proxy"\s+to = "https:\/\/southamerica-west1-hhr-pruebas\.cloudfunctions\.net\/exalabProxySantiago\?action=connect"\s+query = \{ action = "connect" \}\s+status = 200/
+      /from = "\/api\/exalab-connect"\s+to = "https:\/\/southamerica-west1-hhr-pruebas\.cloudfunctions\.net\/exalabProxySantiago\?action=connect"\s+status = 200/
+    );
+    const { createExalabConnectRelayHandler } =
+      await import('../../../netlify/functions/exalab-proxy');
+    const relayFetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ success: true, connected: true }), { status: 200 })
+      );
+    const relay = createExalabConnectRelayHandler(relayFetch as unknown as typeof fetch);
+    expect(
+      (await relay({ httpMethod: 'GET', rawQuery: 'action=status', headers: {} })).statusCode
+    ).toBe(410);
+    expect(
+      (
+        await relay({
+          httpMethod: 'POST',
+          rawQuery: 'action=connect',
+          headers: { origin: EXTENSION_ORIGIN, 'content-type': 'application/json' },
+          body: JSON.stringify({ pair: PAIR }),
+        })
+      ).statusCode
+    ).toBe(200);
+    expect(relayFetch).toHaveBeenCalledWith(
+      'https://southamerica-west1-hhr-pruebas.cloudfunctions.net/exalabProxySantiago?action=connect',
+      expect.objectContaining({ method: 'POST' })
     );
   });
 
