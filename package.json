@@ -166,7 +166,7 @@
     "playwright-core": "^1.65.1",
     "postcss": "^8.5.33",
     "prettier": "^3.10.1",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.8.2",
     "typescript-eslint": "^8.72.2",
