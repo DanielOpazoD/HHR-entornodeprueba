@@ -87,7 +87,6 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
       'Excel export of that analysis; loaded only from it, and its ExcelJS runtime is already online-only.',
   },
   { glob: '**/assets/vendor-excel-*.js', reason: 'Same policy as the entry above.' },
-  { glob: '**/assets/vendor-canvas-*.js', reason: 'Same policy as the entry above.' },
   { glob: '**/assets/terminologyService-*.js', reason: 'Same policy as the entry above.' },
   { glob: '**/assets/fonasaDatabase-*.js', reason: 'Same policy as the entry above.' },
   {

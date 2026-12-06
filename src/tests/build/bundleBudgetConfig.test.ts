@@ -137,7 +137,6 @@ describe('bundle budget config', () => {
         '^assets/vendor-pdf-.*\\.js$',
         '^assets/LineChart-.*\\.js$',
         '^assets/vendor-excel-.*\\.js$',
-        '^assets/vendor-canvas-.*\\.js$',
         '^assets/terminologyService-.*\\.js$',
         '^assets/fonasaDatabase-.*\\.js$',
         '^assets/vendor-heic2any-.*\\.js$',

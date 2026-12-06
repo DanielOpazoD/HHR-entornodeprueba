@@ -15,16 +15,12 @@ import {
   shouldShowPrintButtonForModule,
 } from '@/hooks/controllers/appStateNavigationController';
 import { shouldRenderDateStrip } from '@/components/layout/app-content/appContentVisibilityController';
-import { broadcastLogout } from '@/services/auth/authBroadcastChannel';
-import { recordAuditConnectionEndLocally } from '@/services/admin/auditSession/auditConnectionTracker';
 import { beginPendingLogout, markRecentManualLogout } from '@/services/auth/authLogoutState';
-import { signOut as firebaseSessionSignOut } from '@/services/auth/authSession';
 import { getConfirmedAuthRole } from '@/services/auth/authRoleLookup';
 import {
   clearPersistedFirebaseAuthState,
   clearRecentAuthenticatedSessionHint,
 } from '@/services/auth/authStorageHints';
-import { clearSessionScopedClientState } from '@/services/session/sessionScopedStorageService';
 import { canEditAnyAppModule } from '@/shared/access/operationalAccessPolicy';
 
 const FIREBASE_AUTH_STORAGE_PREFIX = 'firebase:authUser:';
@@ -50,6 +46,10 @@ const runBootstrapManualLogout = async (): Promise<void> => {
     markRecentManualLogout();
     clearRecentAuthenticatedSessionHint();
     clearPersistedFirebaseAuthState();
+    const [{ recordAuditConnectionEndLocally }, { broadcastLogout }] = await Promise.all([
+      import('@/services/admin/auditSession/auditConnectionTracker'),
+      import('@/services/auth/authBroadcastChannel'),
+    ]);
     // Firebase is not ready here: the end is kept on the device and sent at the next sign-in.
     recordAuditConnectionEndLocally(window.localStorage, 'manual', Date.now());
     broadcastLogout('manual');
@@ -60,6 +60,11 @@ const runBootstrapManualLogout = async (): Promise<void> => {
   try {
     // Match the normal logout contract: close Firebase and remove sensitive
     // owner-scoped clinical state before another person uses this browser.
+    const [{ clearSessionScopedClientState }, { signOut: firebaseSessionSignOut }] =
+      await Promise.all([
+        import('@/services/session/sessionScopedStorageService'),
+        import('@/services/auth/authSession'),
+      ]);
     await Promise.allSettled([
       clearSessionScopedClientState('manual', async () => {
         try {

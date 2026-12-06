@@ -17,6 +17,28 @@ import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
 import { startupPublicAssetsPlugin } from './scripts/config/startupPublicAssetsPlugin';
 import { preloadAppChunkPlugin } from './scripts/config/preloadAppChunkPlugin';
 
+function stubUnusedJsPdfRenderersPlugin(): Plugin {
+  // jsPDF dynamically imports canvg (SVG), dompurify (HTML) and html2canvas only for
+  // addSvgAsImage()/html(), which HHR never calls. Stubbing them eliminates ~393 KB of dead chunks.
+  const STUB_PREFIX = '\0unused-jspdf-optional:';
+  return {
+    name: 'stub-unused-jspdf-renderers',
+    enforce: 'pre',
+    resolveId(source) {
+      if (source === 'canvg' || source === 'dompurify' || source === 'html2canvas') {
+        return `${STUB_PREFIX}${source}`;
+      }
+      return null;
+    },
+    load(id) {
+      if (id.startsWith(STUB_PREFIX)) {
+        return 'export default {}; export const Canvg = {};';
+      }
+      return null;
+    },
+  };
+}
+
 function excelJsRuntimeAssetPlugin(): Plugin {
   const runtimeAssetPath = path.resolve(
     __dirname,
@@ -100,6 +122,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       startupPublicAssetsPlugin(),
       preloadAppChunkPlugin(),
+      stubUnusedJsPdfRenderersPlugin(),
       extensionDownloadPlugin(__dirname),
       versionRuntimePlugin(buildVersionInfo),
       excelJsRuntimeAssetPlugin(),
@@ -194,8 +217,9 @@ export default defineConfig(({ mode }) => {
       // (three/exceljs) already isolated behind lazy-loaded feature paths.
       chunkSizeWarningLimit: 950,
       minify: 'esbuild',
-      // Target modern browsers for smaller output
+      // Target modern browsers for smaller JS and CSS output
       target: 'es2022',
+      cssTarget: ['chrome114', 'edge114', 'firefox115', 'safari16.4'],
       // Enable source maps only in development
       sourcemap: !isProduction,
     },

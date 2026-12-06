@@ -99,6 +99,11 @@ describe('PWA precache policy', () => {
         chunk
       ).toBe(true);
     }
+    const viteSource = readViteConfigSource();
+    expect(viteSource).toContain('stubUnusedJsPdfRenderersPlugin');
+    expect(viteSource).toContain("'canvg'");
+    expect(viteSource).toContain("'dompurify'");
+    expect(viteSource).toContain("'html2canvas'");
   });
 
   it('keeps the MEDIF editor and its template out of the offline clinical library precache', () => {
@@ -237,7 +242,6 @@ describe('PWA precache policy', () => {
     expect(viteConfig).toContain('**/assets/vendor-pdf-*.js');
     expect(viteConfig).toContain('**/assets/LineChart-*.js');
     expect(viteConfig).toContain('**/assets/vendor-excel-*.js');
-    expect(viteConfig).toContain('**/assets/vendor-canvas-*.js');
     expect(viteConfig).toContain('**/assets/terminologyService-*.js');
     expect(viteConfig).toContain('**/assets/fonasaDatabase-*.js');
     expect(viteConfig).toContain('**/assets/vendor-heic2any-*.js');

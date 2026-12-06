@@ -42,7 +42,6 @@ const clinicalDocumentsWorkspaceModules = new Set([
   '/src/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService.ts',
   '/src/features/clinical-documents/services/clinicalDocumentLoggers.ts',
   '/src/features/clinical-documents/services/clinicalDocumentPdfRenderService.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentPdfSnapshotSupport.ts',
   '/src/features/clinical-documents/services/clinicalDocumentPrintHtmlBuilder.ts',
   '/src/features/clinical-documents/services/clinicalDocumentPrintSupport.ts',
   '/src/features/clinical-documents/styles/clinicalDocumentSheet.css',
@@ -287,10 +286,6 @@ export const chunkForModule = (
       // in production (`vendor-firebase-core` <-> `vendor-firebase-auth`) that
       // crashed Netlify before the app could paint.
       return 'vendor-firebase-core';
-    }
-
-    if (has('/node_modules/html2canvas/')) {
-      return 'vendor-canvas';
     }
 
     if (has('/node_modules/heic2any/')) {

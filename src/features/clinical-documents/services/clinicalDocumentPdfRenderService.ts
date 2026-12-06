@@ -3,7 +3,6 @@ import * as z from 'zod/mini';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { buildClinicalDocumentPrintHtml } from '@/features/clinical-documents/services/clinicalDocumentPrintHtmlBuilder';
 import type { ClinicalDocumentAnnexPrintMode } from '@/features/clinical-documents/services/clinicalDocumentPrintSupport';
-import { generateClinicalDocumentDomSnapshotPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfSnapshotSupport';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
@@ -74,15 +73,9 @@ export const createClinicalDocumentPdfRenderService = (
         return await generateBackendPrintStyledPdfBlob(html);
       } catch (error) {
         clinicalDocumentPdfRenderLogger.warn(
-          'Backend render failed, falling back to client snapshot',
+          'Backend render failed, caller will fall back to structured PDF',
           error
         );
-      }
-
-      try {
-        return await generateClinicalDocumentDomSnapshotPdfBlob(html);
-      } catch (error) {
-        clinicalDocumentPdfRenderLogger.warn('Client snapshot render failed', error);
         return null;
       }
     },
