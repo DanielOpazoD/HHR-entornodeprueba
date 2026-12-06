@@ -53,11 +53,13 @@
 [functions."eloisa-drift-alert"]
   region = "gru"
 
-# Installed Eloísa extensions use this same-origin path to hand off a pairing capability.
+[functions."exalab-proxy"]
+  region = "gru"
+
+# Same-origin pairing alias for Eloísa extensions (Netlify forbids redirects starting with /.netlify).
 [[redirects]]
-  from = "/.netlify/functions/exalab-proxy"
+  from = "/api/exalab-connect"
   to = "https://southamerica-west1-hhr-pruebas.cloudfunctions.net/exalabProxySantiago?action=connect"
-  query = { action = "connect" }
   status = 200
   force = true
 
