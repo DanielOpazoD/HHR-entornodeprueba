@@ -813,7 +813,7 @@
       },
       "gate": [
         "src/features/rayen-import/domain/eloisaPatientCode.ts",
-        "src/features/rayen-import/components/EloisaPatientCodeImportModal.tsx",
+        "src/features/rayen-import/manual/EloisaPatientCodeImportModal.tsx",
         "src/features/rayen-import/domain/manualPatientImportPolicy.ts"
       ],
       "tests": [

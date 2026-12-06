@@ -1,4 +1,4 @@
-export { EloisaPatientCodeImportModal } from './components/EloisaPatientCodeImportModal';
+export { EloisaPatientCodeImportModal } from './manual/EloisaPatientCodeImportModal';
 export {
   ELOISA_PATIENT_CODE_FORMAT_VERSION,
   ELOISA_PATIENT_CODE_PREFIX,

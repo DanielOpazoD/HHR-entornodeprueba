@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EloisaPatientCodeImportModal } from '@/features/rayen-import/components/EloisaPatientCodeImportModal';
+import { EloisaPatientCodeImportModal } from '@/features/rayen-import/manual/EloisaPatientCodeImportModal';
 import {
   createEloisaPatientCode,
   type EloisaManualPatientPayload,
