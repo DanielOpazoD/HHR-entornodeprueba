@@ -10,7 +10,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
     rayenCoverageCompletedAt: '',
     activeExtraBeds: [],
   }),
-  useDailyRecordData: () => ({ record: null }),
+  useDailyRecordRecord: () => null,
 }));
 
 const openDirtyMedif = async () => {

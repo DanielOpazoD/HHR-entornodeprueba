@@ -16,11 +16,7 @@ vi.mock('@/components/ui/lazyWithRetry', async () => {
 });
 
 import { AppContentOverlays } from '@/components/layout/app-content/AppContentOverlays';
-import { useReminderCenter } from '@/hooks/useReminders';
-
-vi.mock('@/components/reminders/ReminderModal', () => ({
-  ReminderModal: () => <div data-testid="reminder-modal">ReminderModal</div>,
-}));
+import { useReminderCenter } from '@/context/reminderCenterContextContract';
 
 vi.mock('@/components/security/PinLockScreen', () => ({
   PinLockScreen: () => <div data-testid="pin-lock">PinLockScreen</div>,
@@ -30,13 +26,18 @@ vi.mock('@/components/layout/StorageStatusBadge', () => ({
   default: () => <div data-testid="storage-badge">StorageStatusBadge</div>,
 }));
 
-vi.mock('@/hooks/useReminders', () => ({
-  useReminderCenter: vi.fn(),
-}));
+vi.mock('@/context/reminderCenterContextContract', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/context/reminderCenterContextContract')>();
+  return {
+    ...actual,
+    useReminderCenter: vi.fn(),
+  };
+});
 
 const overlayViews = {
   CensusEmailConfigModal: () => <div data-testid="email-modal">EmailModal</div>,
   GlobalPatientSearchModal: () => <div data-testid="patient-search-modal">PatientSearchModal</div>,
+  ReminderModal: () => <div data-testid="reminder-modal">ReminderModal</div>,
 };
 
 beforeAll(flushLazyBypassComponents);

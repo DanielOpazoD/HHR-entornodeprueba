@@ -10,7 +10,7 @@ import {
   updateBookmark,
   deleteBookmark,
   reorderBookmarks,
-} from '@/services/bookmarks/bookmarkService';
+} from '@/features/bookmarks/services/bookmarkService';
 import { addDoc, collection, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { Bookmark } from '@/types/bookmarks';
 

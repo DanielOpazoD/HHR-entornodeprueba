@@ -122,10 +122,10 @@ describe('ClinicalLibraryDrawer', () => {
     expect(worker).toBeVisible();
   });
 
-  it('opens a tool in place, hides the search while inside and returns to the list', () => {
+  it('opens a tool in place, hides the search while inside and returns to the list', async () => {
     renderDrawer();
     fireEvent.click(screen.getByTestId('library-tool-infusion'));
-    expect(screen.getByTestId('library-tool-infusion')).toBeInTheDocument();
+    expect(await screen.findByTestId('library-tool-infusion')).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toHaveFocus();
 
@@ -134,9 +134,9 @@ describe('ClinicalLibraryDrawer', () => {
     expect(screen.getByTestId('library-document-consentimiento-informado')).toBeInTheDocument();
   });
 
-  it('can start directly inside a tool', () => {
+  it('can start directly inside a tool', async () => {
     renderDrawer({ initialToolId: 'scores' });
-    expect(screen.getByTestId('library-tool-scores')).toBeInTheDocument();
+    expect(await screen.findByTestId('library-tool-scores')).toBeInTheDocument();
   });
 
   it('closes with Escape, the overlay and the close button', () => {
@@ -147,14 +147,16 @@ describe('ClinicalLibraryDrawer', () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it('steps back to the list instead of closing while a tool is open', () => {
+  it('steps back to the list instead of closing while a tool is open', async () => {
     const { onClose } = renderDrawer({ initialToolId: 'infusion' });
-    fireEvent.change(screen.getByLabelText('Dosis indicada'), { target: { value: '0,1' } });
-    fireEvent.keyDown(screen.getByLabelText('Dosis indicada'), { key: 'Escape' });
+    const doseInput = await screen.findByLabelText('Dosis indicada');
+    fireEvent.change(doseInput, { target: { value: '0,1' } });
+    fireEvent.keyDown(doseInput, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('library-tool-scores'));
+    expect(await screen.findByTestId('library-tool-scores')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('clinical-library-overlay'));
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();

@@ -5,7 +5,6 @@ import { useAppContentRuntime } from '@/components/layout/app-content/useAppCont
 import { useAppContentShellEffects } from '@/components/layout/app-content/useAppContentShellEffects';
 import { buildOpenCensusDateHandler } from '@/components/layout/app-content/appContentCensusDateController';
 import type { ModuleType } from '@/constants/navigationConfig';
-import { loadReminderCenterProvider } from '@/components/layout/app-content/reminderCenterProviderLoader';
 
 const resolveModuleTheme = (mod: ModuleType): 'census' | 'nursing-handoff' =>
   mod === 'NURSING_HANDOFF' || mod === 'CUDYR' ? 'nursing-handoff' : 'census';
@@ -38,6 +37,10 @@ interface AppContentProps {
   radiologyViewer?: DateStripRadiologyViewer;
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  renderBookmarkBar?: () => React.ReactNode;
+  renderConflictQuickAction?: () => React.ReactNode;
+  renderReminderBadge?: () => React.ReactNode;
+  loadReminderCenterProvider?: () => Promise<React.ComponentType<{ children: React.ReactNode }>>;
   /** Warms a lazy module chunk on hover/focus before the user clicks its tab. */
   onPrefetchModule?: (module: ModuleType) => void;
   /** Warms a hovered/focused calendar day from local IndexedDB before click. */
@@ -51,13 +54,18 @@ interface AppContentProps {
 const DeferredReminderCenterProvider: React.FC<{
   children: React.ReactNode;
   ready?: boolean;
-}> = ({ children, ready = true }) => {
+  loader?: () => Promise<React.ComponentType<{ children: React.ReactNode }>>;
+}> = ({ children, ready = true, loader }) => {
+  const unavailableLoader = React.useCallback(
+    () => Promise.reject(new Error('Reminder center provider unavailable')),
+    []
+  );
   const { loadedValue, loadFailed, requestEagerLoad, bridgeElement } =
     useDeferredProviderBridge<ReminderCenterContextValue>({
-      loader: loadReminderCenterProvider,
+      loader: loader ?? unavailableLoader,
       useValue: useReminderCenter,
       idleTimeoutMs: REMINDER_CENTER_IDLE_TIMEOUT_MS,
-      ready,
+      ready: Boolean(loader) && ready,
     });
   const pendingOpenRef = React.useRef(false);
 
@@ -97,6 +105,10 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
   renderFeatureQuickActions,
   radiologyViewer,
   renderCensusTrailingActions,
+  renderBookmarkBar,
+  renderConflictQuickAction,
+  renderReminderBadge,
+  loadReminderCenterProvider,
   onPrefetchModule,
   onPrefetchDay,
   secondaryStartupReady = true,
@@ -134,7 +146,10 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
   });
 
   return (
-    <DeferredReminderCenterProvider ready={postRemoteStartupReady}>
+    <DeferredReminderCenterProvider
+      ready={postRemoteStartupReady}
+      loader={loadReminderCenterProvider}
+    >
       <div
         data-module={resolveModuleTheme(ui.currentModule)}
         className="min-h-screen bg-slate-100 font-sans flex flex-col print:bg-white print:p-0"
@@ -147,6 +162,9 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
           renderFeatureQuickActions={renderFeatureQuickActions}
           radiologyViewer={radiologyViewer}
           renderCensusTrailingActions={renderCensusTrailingActions}
+          renderBookmarkBar={renderBookmarkBar}
+          renderConflictQuickAction={renderConflictQuickAction}
+          renderReminderBadge={renderReminderBadge}
           onPrefetchModule={onPrefetchModule}
           onPrefetchDay={onPrefetchDay}
         />

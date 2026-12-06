@@ -27,12 +27,6 @@ type ViewMode = 'REGISTER' | 'ANALYTICS';
 
 const MoaHelpButton = React.lazy(() => import('./navbar/MoaHelpButton'));
 
-const ReminderBadge = lazyWithRetry(() =>
-  import('@/components/reminders/ReminderBadge').then(module => ({
-    default: module.ReminderBadge,
-  }))
-);
-
 const UserAvatarModal = lazyWithRetry(() =>
   import('./UserAvatarModal').then(module => ({
     default: module.UserAvatarModal,
@@ -66,6 +60,7 @@ export interface NavbarProps {
   isFirebaseConnected?: boolean;
   hideRuntimeIndicators?: boolean;
   onPrefetchModule?: (mod: ModuleType) => void;
+  renderReminderBadge?: () => React.ReactNode;
 }
 
 export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
@@ -79,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   isFirebaseConnected,
   hideRuntimeIndicators = false,
   onPrefetchModule,
+  renderReminderBadge,
 }) {
   const { currentUser, role, remoteSyncStatus } = useAuth();
   const visibleModules = getVisibleAppModules(role);
@@ -99,11 +95,13 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
       <div className="hidden sm:block">
         <SyncStatusIndicator />
       </div>
-      <ErrorBoundary fallback={null}>
-        <React.Suspense fallback={<ReminderBadgeFallback />}>
-          <ReminderBadge />
-        </React.Suspense>
-      </ErrorBoundary>
+      {renderReminderBadge && (
+        <ErrorBoundary fallback={null}>
+          <React.Suspense fallback={<ReminderBadgeFallback />}>
+            {renderReminderBadge()}
+          </React.Suspense>
+        </ErrorBoundary>
+      )}
 
       {!isFirebaseConnected && <WifiOff size={14} className="text-red-200/80" aria-hidden="true" />}
     </div>

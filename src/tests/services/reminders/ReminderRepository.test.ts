@@ -17,19 +17,19 @@ vi.mock('firebase/firestore', async importOriginal => ({
   waitForPendingWrites: mocks.waitForPendingWrites,
 }));
 
-vi.mock('@/services/reminders/reminderShared', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/reminders/reminderShared')>()),
+vi.mock('@/features/reminders/services/reminderShared', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getRemindersCollectionRef: vi.fn(() => 'reminders-col'),
 }));
 
-vi.mock('@/services/reminders/reminderObservability', () => ({
+vi.mock('@/features/reminders/services/reminderObservability', () => ({
   reminderObservability: {
     logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
     recordEvent: mocks.recordEvent,
   },
 }));
 
-import { createReminderRepository } from '@/services/reminders/ReminderRepository';
+import { createReminderRepository } from '@/features/reminders/services/ReminderRepository';
 
 const sampleReminder: Reminder = {
   id: 'rem-1',

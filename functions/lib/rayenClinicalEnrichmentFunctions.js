@@ -435,6 +435,7 @@ const createRayenClinicalEnrichmentFunctions = ({
       {
         memory: '1GiB',
         cpu: 1,
+        concurrency: 10,
       }
     ),
   };

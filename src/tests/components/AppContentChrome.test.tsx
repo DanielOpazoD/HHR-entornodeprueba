@@ -32,14 +32,6 @@ vi.mock('@/components/layout/DateStrip', () => ({
   },
 }));
 
-vi.mock('@/components/bookmarks/BookmarkBar', () => ({
-  BookmarkBar: () => <div data-testid="bookmark-bar">BookmarkBar</div>,
-}));
-
-vi.mock('@/components/clinical-conflicts/CensusConflictQuickAction', () => ({
-  CensusConflictQuickAction: () => <button data-census-menu-action>Conflictos HHR</button>,
-}));
-
 vi.mock('@/features/census/components/global-search/GlobalPatientSearchModal', () => ({
   GlobalPatientSearchModal: () => <div data-testid="patient-search-modal">PatientSearchModal</div>,
 }));
@@ -51,7 +43,13 @@ describe('AppContentChrome', () => {
   const runtime = createShellRuntimeMock();
 
   it('keeps the admin conflict entry inside the options menu only', () => {
-    render(<AppContentChrome ui={ui} runtime={runtime} />);
+    render(
+      <AppContentChrome
+        ui={ui}
+        runtime={runtime}
+        renderConflictQuickAction={() => <button data-census-menu-action>Conflictos HHR</button>}
+      />
+    );
     const trailing = (mockDateStrip.mock.lastCall?.[0] as { trailingActions?: React.ReactNode })
       .trailingActions;
     render(<>{trailing}</>);
@@ -69,6 +67,7 @@ describe('AppContentChrome', () => {
         ui={ui}
         runtime={runtime}
         onOpenCensusDate={vi.fn()}
+        renderBookmarkBar={() => <div data-testid="bookmark-bar">BookmarkBar</div>}
         renderModuleRouter={(_ui, shell) => (
           <div
             data-testid="app-router"
@@ -130,9 +129,12 @@ describe('AppContentChrome', () => {
         renderCensusTrailingActions={renderCensusTrailingActions}
       />
     );
+    const trailing = readTrailing();
+    expect(trailing).toBeTruthy();
+    const trailingView = render(<>{trailing}</>);
     expect(renderCensusTrailingActions).toHaveBeenCalledTimes(1);
     expect(renderCensusTrailingActions).toHaveBeenCalledWith(expect.any(Array));
-    expect(readTrailing()).toBeTruthy();
+    trailingView.unmount();
 
     rerender(
       <AppContentChrome

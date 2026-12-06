@@ -2,10 +2,10 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ReminderBadge } from '@/components/reminders/ReminderBadge';
-import { useReminderCenter } from '@/hooks/useReminders';
+import { ReminderBadge } from '@/features/reminders/components/ReminderBadge';
+import { useReminderCenter } from '@/context/reminderCenterContextContract';
 
-vi.mock('@/hooks/useReminders', () => ({
+vi.mock('@/context/reminderCenterContextContract', () => ({
   useReminderCenter: vi.fn(),
 }));
 

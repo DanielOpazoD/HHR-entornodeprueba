@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REGULAR_BEDS } from '@/constants/beds';
 import {
   useDailyRecordBeds,
-  useDailyRecordData,
+  useDailyRecordRecord,
   useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordOverrides,
@@ -50,7 +50,7 @@ vi.mock('@/context/TableConfigContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: vi.fn(),
+  useDailyRecordRecord: vi.fn(),
   useDailyRecordMovements: vi.fn(),
   useDailyRecordBeds: vi.fn(),
   useDailyRecordMeta: vi.fn(),
@@ -233,11 +233,7 @@ describe('CensusTable layout and actions', () => {
       })
     );
 
-    vi.mocked(useDailyRecordData).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordData>>({
-        record: mockRecord,
-      })
-    );
+    vi.mocked(useDailyRecordRecord).mockReturnValue(mockRecord);
 
     vi.mocked(useDailyRecordDayActions).mockReturnValue(
       asContextReturn<ReturnType<typeof useDailyRecordDayActions>>({

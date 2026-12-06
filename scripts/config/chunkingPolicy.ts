@@ -99,6 +99,8 @@ const NAMED_ONLINE_BARREL_CHUNKS: ReadonlyArray<readonly [string, string]> = [
   ['/src/features/admin/public.ts', 'admin-views'],
   ['/src/features/analytics/public.ts', 'analytics-view'],
   ['/src/features/backup/public.ts', 'backup-files-view'],
+  ['/src/features/bookmarks/public.ts', 'bookmarks-bar'],
+  ['/src/features/clinical-conflicts/public.ts', 'clinical-conflicts-action'],
   ['/src/features/reminders/public.ts', 'reminder-admin-view'],
   ['/src/features/clinical-documents/index.ts', 'clinical-documents-entry'],
   ['/src/features/clinical-documents/public.ts', 'clinical-documents-entry'],
@@ -123,6 +125,39 @@ export const chunkFileNameForChunk = (
     return 'assets/admin-views-[hash].js';
   }
   return 'assets/[name]-[hash].js';
+};
+
+const ONLINE_ONLY_ICON_OWNER_FRAGMENTS = [
+  '/src/features/admin/',
+  '/src/features/analytics/',
+  '/src/features/audit-documents/',
+  '/src/features/backup/',
+  '/src/features/bookmarks/',
+  '/src/features/clinical-conflicts/',
+  '/src/features/clinical-documents/',
+  '/src/features/document-scanner/',
+  '/src/features/laboratory/',
+  '/src/features/prescriptions/',
+  '/src/features/radiology/',
+  '/src/features/rayen-import/',
+  '/src/features/reminders/',
+  '/src/features/wound-care/',
+  '/src/features/clinical-library/components/tools/MedifTool',
+  '/src/features/clinical-library/components/tools/ClinicalFormTool',
+  '/src/features/clinical-library/components/tools/pharmacy/',
+  '/src/features/census/components/movements/transfer/TransferPaperwork',
+  '/src/features/census/components/movements/transfer/TransferRowPaperworkModal',
+  '/src/features/census/components/movements/transfer/TransferModalPaperworkSession',
+  '/src/features/census/components/TransferPaperworkSettingsPanel',
+  '/src/features/census/components/clinical-explorer/',
+  '/src/features/census/components/patient-row/ClinicalPanel',
+  '/src/features/census/components/patient-row/PatientDocumentManagerDialog',
+  '/src/features/census/components/PatientHospitalizationReportsDialog',
+] as const;
+
+const isOnlineOnlyIconImporter = (importerId: string): boolean => {
+  const normalized = importerId.replace(/\\/g, '/');
+  return ONLINE_ONLY_ICON_OWNER_FRAGMENTS.some(fragment => normalized.includes(fragment));
 };
 
 export const chunkForModule = (
@@ -244,17 +279,48 @@ export const chunkForModule = (
       has('/node_modules/comlink/')
     )
       return 'vendor-dicom-vtk';
-    // React + libraries that call React.createContext at module scope must
-    // live in the same chunk to avoid load-order race conditions in production.
+    // React + error-boundary context + tiny lucide-react icon factory live together in
+    // vendor-react. Individual icons (`lucide-react/dist/esm/icons/*.js`, rewritten by
+    // lucideDirectImportPlugin) are placed by importer tier:
+    // - startup/login icons stay in vendor-react (tiny ~5 KiB, zero extra startup requests)
+    // - shared offline workspace icons group into vendor-icons-workspace (prevents both
+    //   dozens of tiny 300 B files and absorption into online-only manual chunks like
+    //   clinical-documents-workspace)
+    // - single-consumer and online-only icons stay undefined so Rollup colocates them with
+    //   their consumer chunks, keeping admin/DICOM/clinical-doc icons out of precache.
     if (
       has('/node_modules/react/') ||
       has('/node_modules/react-dom/') ||
       has('/node_modules/react-error-boundary/') ||
-      has('/node_modules/lucide-react/') ||
-      has('/node_modules/@tanstack/react-query/') ||
-      has('/node_modules/@tanstack/query-core/')
+      has('/node_modules/lucide-react/dist/esm/createLucideIcon') ||
+      has('/node_modules/lucide-react/dist/esm/defaultAttributes') ||
+      has('/node_modules/lucide-react/dist/esm/shared/')
     ) {
       return 'vendor-react';
+    }
+
+    if (has('/node_modules/lucide-react/dist/esm/icons/') && graph) {
+      const importers = graph.getModuleInfo(moduleId)?.importers ?? [];
+      if (importers.length > 0) {
+        const startupModules = collectStartupModules(graph);
+        if (
+          importers.some(
+            importer => startupModules.bootstrap.has(importer) || startupModules.login.has(importer)
+          )
+        ) {
+          return 'vendor-react';
+        }
+        if (
+          importers.length > 1 &&
+          importers.some(importer => !isOnlineOnlyIconImporter(importer))
+        ) {
+          return 'vendor-icons-workspace';
+        }
+      }
+    }
+
+    if (has('/node_modules/@tanstack/react-query/') || has('/node_modules/@tanstack/query-core/')) {
+      return 'vendor-query';
     }
 
     if (has('/node_modules/dexie/')) {
@@ -266,7 +332,11 @@ export const chunkForModule = (
     }
 
     if (has('/node_modules/firebase/') || has('/node_modules/@firebase/')) {
-      if (has('/node_modules/firebase/firestore') || has('/node_modules/@firebase/firestore')) {
+      if (
+        has('/node_modules/firebase/firestore') ||
+        has('/node_modules/@firebase/firestore') ||
+        has('/node_modules/@firebase/webchannel-wrapper')
+      ) {
         return 'vendor-firebase-firestore';
       }
 
@@ -296,15 +366,6 @@ export const chunkForModule = (
       return 'vendor-pdfjs';
     }
 
-    if (has('/node_modules/exceljs/lib/xlsx/')) {
-      return 'vendor-excel-xlsx';
-    }
-    if (has('/node_modules/exceljs/lib/stream/')) {
-      return 'vendor-excel-stream';
-    }
-    if (has('/node_modules/exceljs/lib/csv/')) {
-      return 'vendor-excel-csv';
-    }
     if (
       has('/node_modules/jszip/') ||
       has('/node_modules/pako/') ||
@@ -312,20 +373,6 @@ export const chunkForModule = (
       has('/node_modules/compress-commons/')
     ) {
       return 'vendor-excel-zip';
-    }
-    if (
-      has('/node_modules/readable-stream/') ||
-      has('/node_modules/sax/') ||
-      has('/node_modules/saxes/')
-    ) {
-      return 'vendor-excel-stream';
-    }
-    if (
-      has('/node_modules/archiver/') ||
-      has('/node_modules/fast-csv/') ||
-      has('/node_modules/dayjs/')
-    ) {
-      return 'vendor-excel-xml';
     }
     if (has('/node_modules/pdf-lib/')) {
       return 'vendor-pdf-lib';

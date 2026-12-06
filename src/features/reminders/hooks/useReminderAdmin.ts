@@ -1,9 +1,9 @@
 import React from 'react';
-import { createReminderUseCases } from '@/application/reminders/reminderUseCases';
+import { createReminderUseCases } from '@/features/reminders/application/reminderUseCases';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { type ReminderDraftInput } from '@/features/reminders/domain/reminderValidation';
-import { resolveReminderAdminErrorMessage } from '@/services/reminders/reminderErrorPolicy';
+import { resolveReminderAdminErrorMessage } from '@/features/reminders/services/reminderErrorPolicy';
 import {
   guardAuthoringSession,
   type AuthoringSessionGuard,

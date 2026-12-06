@@ -1,4 +1,4 @@
-import React, { Suspense, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
@@ -54,14 +54,19 @@ const CensusViewContent: React.FC<CensusViewProps> = ({
     sessionEpoch: number;
     id: number;
   } | null>(null);
-  const requestRayenBootstrap = (): void => {
+  const requestRayenBootstrap = useCallback((): void => {
     rayenBootstrapSequenceRef.current += 1;
     setRayenBootstrapRequest({
       date: currentDateString,
       sessionEpoch,
       id: rayenBootstrapSequenceRef.current,
     });
-  };
+  }, [currentDateString, sessionEpoch]);
+
+  // Clears only the request it handled: a day copied meanwhile keeps its own.
+  const handleRayenBootstrapHandled = useCallback((handledId: number) => {
+    setRayenBootstrapRequest(request => (request?.id === handledId ? null : request));
+  }, []);
 
   switch (dayView.kind) {
     case 'register':
@@ -77,10 +82,7 @@ const CensusViewContent: React.FC<CensusViewProps> = ({
                 ? rayenBootstrapRequest.id
                 : undefined
             }
-            // Clears only the request it handled: a day copied meanwhile keeps its own.
-            onRayenBootstrapHandled={handledId =>
-              setRayenBootstrapRequest(request => (request?.id === handledId ? null : request))
-            }
+            onRayenBootstrapHandled={handleRayenBootstrapHandled}
           />
         </div>
       );

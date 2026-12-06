@@ -24,7 +24,7 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordBeds: () => fixture.beds,
-  useDailyRecordData: () => ({ record: { date: fixture.date, beds: fixture.beds } }),
+  useDailyRecordRecord: () => ({ date: fixture.date, beds: fixture.beds }),
   useDailyRecordMeta: () => ({
     date: fixture.date,
     rayenCoverageCompletedAt: '',

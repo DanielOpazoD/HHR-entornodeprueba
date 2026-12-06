@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 import { formatRayenSyncTargetDate } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { formatReminderDateRange } from '@/shared/reminders/reminderPresentation';
+import { formatReminderDateRange } from '@/features/reminders/domain/reminderPresentation';
 
 /**
  * Seven screens and PDFs had their own copy of the DD-MM-YYYY formatter. They now call

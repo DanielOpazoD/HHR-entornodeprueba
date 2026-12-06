@@ -1,22 +1,18 @@
 import React from 'react';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
 import { PinLockScreen } from '@/components/security/PinLockScreen';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import { buildAppContentOverlayState } from '@/components/layout/app-content/appContentOverlaysController';
-import { useReminderCenter } from '@/hooks/useReminders';
+import { useReminderCenter } from '@/context/reminderCenterContextContract';
 
 type OverlayState = ReturnType<typeof buildAppContentOverlayState>;
 
 export interface AppContentOverlayViews {
   CensusEmailConfigModal: React.ComponentType<OverlayState['censusEmailModalProps']>;
   GlobalPatientSearchModal: React.ComponentType<OverlayState['patientSearchModalProps']>;
+  ReminderModal?: React.ComponentType;
 }
-
-const ReminderModal = lazyWithRetry(() =>
-  import('@/components/reminders/ReminderModal').then(m => ({ default: m.ReminderModal }))
-);
 
 const usePatientSearchShortcut = (togglePatientSearch: () => void): void => {
   React.useEffect(() => {
@@ -54,10 +50,11 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
   });
   const CensusEmailConfigModal = overlayViews?.CensusEmailConfigModal;
   const GlobalPatientSearchModal = overlayViews?.GlobalPatientSearchModal;
+  const ReminderModal = overlayViews?.ReminderModal;
 
   return (
     <>
-      {isReminderCenterOpen && (
+      {isReminderCenterOpen && ReminderModal && (
         <React.Suspense fallback={null}>
           <ReminderModal />
         </React.Suspense>

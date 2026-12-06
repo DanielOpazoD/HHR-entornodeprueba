@@ -4,6 +4,10 @@
  */
 
 import { QueryClient } from '@tanstack/react-query';
+import {
+  clearQueryCache as clearRegisteredQueryCache,
+  registerQueryCacheClearer,
+} from '@/config/queryCacheClearRegistry';
 
 /**
  * Default query client with optimized settings for a healthcare app.
@@ -109,10 +113,14 @@ export const queryKeys = {
   },
 } as const;
 
+registerQueryCacheClearer(() => {
+  queryClient.clear();
+});
+
 /**
  * Clears all queries and mutations from the query cache.
  * Must be called on logout to prevent clinical data leakage between sessions.
  */
 export const clearQueryCache = (): void => {
-  queryClient.clear();
+  clearRegisteredQueryCache();
 };

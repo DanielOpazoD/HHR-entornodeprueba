@@ -19,8 +19,8 @@ import type { SyncTask } from '../src/services/storage/syncQueueTypes';
 
 const MULTIUSER_DATE = process.env.E2E_FIXED_DATE ?? getTodayISO();
 
-const insertSyncTask = (page: Page, task: SyncTask) =>
-  page.evaluate(async pending => {
+const insertSyncTasks = (page: Page, tasks: SyncTask[]) =>
+  page.evaluate(async pendingTasks => {
     const request = indexedDB.open('HangaRoaDB');
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -28,19 +28,27 @@ const insertSyncTask = (page: Page, task: SyncTask) =>
     });
     try {
       const transaction = db.transaction('syncQueue', 'readwrite');
-      const insert = transaction.objectStore('syncQueue').add(pending);
+      const store = transaction.objectStore('syncQueue');
+      const inserts = pendingTasks.map(pending => store.add(pending));
       await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);
       });
-      const taskId = insert.result;
-      if (typeof taskId !== 'number') throw new Error('Expected a numeric sync task id');
-      return taskId;
+      return inserts.map(insert => {
+        const taskId = insert.result;
+        if (typeof taskId !== 'number') throw new Error('Expected a numeric sync task id');
+        return taskId;
+      });
     } finally {
       db.close();
     }
-  }, task);
+  }, tasks);
+
+const insertSyncTask = async (page: Page, task: SyncTask) => {
+  const [taskId] = await insertSyncTasks(page, [task]);
+  return taskId;
+};
 
 const readSyncTask = (page: Page, id?: number) =>
   page.evaluate(async taskId => {
@@ -182,33 +190,37 @@ test('reaches an older blocked send beyond two pages and deletes only that send 
   page,
 }) => {
   await openSeededCensus(page);
+  // Seed all 25 tasks atomically in one IndexedDB transaction and defer the 24 pending
+  // retries into the future so neither the 4 s queue monitor poll nor the online background
+  // sync worker can observe a partial batch or drain a synthetic pending item mid-test.
+  const now = Date.now();
+  const deferredNextAttemptAt = now + 60 * 60_000;
   const blocked: SyncTask = {
     opId: 'synthetic-old-blocked-send',
     type: 'UPDATE_DAILY_RECORD',
     key: 'daily:2026-10-22',
-    timestamp: Date.now() - 3_600_000,
+    timestamp: now - 3_600_000,
     status: 'FAILED',
     retryCount: 0,
     lastErrorCategory: 'authorization',
     lastErrorCode: 'permission-denied',
     payload: { date: '2026-10-22', beds: {}, nurses: ['SYNTHETIC OLD SEND'] },
   };
-  const blockedId = await insertSyncTask(page, blocked);
-  const pendingIds: number[] = [];
-  for (let index = 1; index <= 24; index++) {
+  const pendingTasks: SyncTask[] = Array.from({ length: 24 }, (_, offset) => {
+    const index = offset + 1;
     const date = `2026-02-${String(index).padStart(2, '0')}`;
-    pendingIds.push(
-      await insertSyncTask(page, {
-        opId: `synthetic-newer-${index}`,
-        type: 'UPDATE_DAILY_RECORD',
-        key: `daily:${date}`,
-        timestamp: Date.now() + index,
-        status: 'PENDING',
-        retryCount: index === 1 ? 1 : 0,
-        payload: { date, beds: {}, nurses: [] },
-      })
-    );
-  }
+    return {
+      opId: `synthetic-newer-${index}`,
+      type: 'UPDATE_DAILY_RECORD',
+      key: `daily:${date}`,
+      timestamp: now + index,
+      status: 'PENDING',
+      retryCount: index === 1 ? 1 : 0,
+      nextAttemptAt: deferredNextAttemptAt,
+      payload: { date, beds: {}, nurses: [] },
+    };
+  });
+  const [blockedId, ...pendingIds] = await insertSyncTasks(page, [blocked, ...pendingTasks]);
   await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
   const details = page.getByTestId('rayen-local-sync-details');
   await details.locator('summary').first().click();
@@ -692,11 +704,7 @@ for (const retry of ['online', 'save'] as const) {
     await page.goto('/e2e/fixtures/offlineSavePath.html');
     const blocked: string[] = [];
     await page.route('**/*', route => {
-      if (
-        /dailyRecordSavePersistenceController|dailyRecordRepositoryWriteService|dexieDailyRecordOutbox/.test(
-          route.request().url()
-        )
-      ) {
+      if (/dailyRecordRepositoryWriteService|dexieDailyRecordOutbox/.test(route.request().url())) {
         blocked.push(route.request().url());
         return route.abort();
       }
@@ -711,7 +719,7 @@ for (const retry of ['online', 'save'] as const) {
       Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
     );
     await mount();
-    await expect.poll(() => blocked.length).toBeGreaterThanOrEqual(3);
+    await expect.poll(() => blocked.length).toBeGreaterThanOrEqual(2);
     await page.getByTestId('probe-full').click();
     await expect(page.getByTestId('mutation-state')).toHaveText('error');
     await expect(page.getByRole('status')).toBeEmpty();

@@ -4,7 +4,7 @@ import {
   createBookmarkEditorInitialState,
   DEFAULT_BOOKMARK_ICON,
   normalizeBookmarkUrl,
-} from '@/components/bookmarks/controllers/bookmarkEditorController';
+} from '@/features/bookmarks/controllers/bookmarkEditorController';
 
 describe('bookmarkEditorController', () => {
   it('builds empty initial state when initialData is missing', () => {

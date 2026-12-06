@@ -27,7 +27,7 @@ vi.mock('@/components/shared/BaseModal', () => ({
     ) : null,
 }));
 
-vi.mock('@/components/reminders/ReminderCard', () => ({
+vi.mock('@/features/reminders/components/ReminderCard', () => ({
   ReminderCard: ({ reminder }: { reminder: { title: string } }) => <div>{reminder.title}</div>,
 }));
 

@@ -42,22 +42,8 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   }),
 }));
 
-// Mock fetch — simula el endpoint serverless de Netlify
+// Mock fetch — simula el endpoint serverless y el fallback REST local
 const mockFetch = vi.fn<typeof fetch>();
-
-// Mock @google/genai — simula respuesta de Gemini API
-vi.mock('@google/genai', () => {
-  return {
-    GoogleGenAI: class {
-      models = {
-        generateContent: vi.fn().mockResolvedValue({
-          text: JSON.stringify([{ code: 'A00', description: 'Cólera', category: 'Infecciosas' }]),
-        }),
-      };
-      constructor(_config: { apiKey: string }) {}
-    },
-  };
-});
 
 describe('Búsqueda IA CIE-10 (cie10AISearch)', () => {
   beforeEach(async () => {
@@ -239,16 +225,34 @@ describe('Búsqueda IA CIE-10 (cie10AISearch)', () => {
     });
 
     it('usa fallback local (Gemini directo) cuando serverless no disponible Y hay API key', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ available: false }),
-      } as Response);
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ available: false }),
+        } as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify([
+                        { code: 'A00', description: 'Cólera', category: 'Infecciosas' },
+                      ]),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        } as Response);
 
       vi.stubEnv('VITE_LOCAL_GEMINI_API_KEY', 'test-local-key');
       const results = await cie10Module.searchCIE10WithAI('colera');
       vi.unstubAllEnvs();
 
-      // Usa el mock de GoogleGenAI que retorna cólera
       expect(results).toEqual([{ code: 'A00', description: 'Cólera', category: 'Infecciosas' }]);
     });
   });

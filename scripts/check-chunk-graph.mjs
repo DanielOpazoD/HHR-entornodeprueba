@@ -134,6 +134,8 @@ const LOGIN_FORBIDDEN_CHUNKS = [
   'app-authenticated-shell-',
   'vendor-firebase-firestore-',
   'vendor-localdb-',
+  'vendor-query-',
+  'vendor-icons-workspace-',
 ];
 const collectStaticChunks = roots => {
   const chunks = new Set(roots);
@@ -158,9 +160,12 @@ const forbiddenStartup = new Set([
     LOGIN_FORBIDDEN_CHUNKS.some(prefix => file.startsWith(prefix))
   ),
   ...[...loginChunks].filter(file =>
-    ['app-authenticated-shell-', 'vendor-firebase-firestore-'].some(prefix =>
-      file.startsWith(prefix)
-    )
+    [
+      'app-authenticated-shell-',
+      'vendor-firebase-firestore-',
+      'vendor-query-',
+      'vendor-icons-workspace-',
+    ].some(prefix => file.startsWith(prefix))
   ),
 ]);
 if (forbiddenStartup.size > 0) {

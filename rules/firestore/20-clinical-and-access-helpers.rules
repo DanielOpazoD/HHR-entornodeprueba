@@ -35,10 +35,6 @@
       return canCreateAppendOnlyOperationalLogEntry() && isOwnAuditLogEntry();
     }
 
-    function canManageCensusAccess() {
-      return hasAnyEffectiveRole(['admin', 'editor']);
-    }
-
     function isCurrentUser(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }

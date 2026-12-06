@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { ClinicalConflictCenterButton } from '@/components/clinical-conflicts/ClinicalConflictCenterButton';
+import { ClinicalConflictCenterButton } from '@/features/clinical-conflicts/components/ClinicalConflictCenterButton';
 
 describe('ClinicalConflictCenterButton', () => {
   it('shows count and attention as neutral menu text without an icon', () => {

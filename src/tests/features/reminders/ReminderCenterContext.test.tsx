@@ -3,8 +3,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReminderCenterProvider } from '@/context/ReminderCenterContext';
-import { useReminderCenter } from '@/hooks/useReminders';
+import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
+import { useReminderCenter } from '@/context/reminderCenterContextContract';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 
 const subscribeMock = vi.fn();
@@ -28,20 +28,20 @@ vi.mock('@/context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('@/services/reminders/ReminderImageService', () => ({
+vi.mock('@/features/reminders/services/ReminderImageService', () => ({
   ReminderImageService: {
     uploadImage: vi.fn(),
     deleteImage: vi.fn(),
   },
 }));
 
-vi.mock('@/services/reminders/ReminderRepository', () => ({
+vi.mock('@/features/reminders/services/ReminderRepository', () => ({
   ReminderRepository: {
     subscribe: (...args: unknown[]) => subscribeMock(...args),
   },
 }));
 
-vi.mock('@/services/reminders/ReminderReadService', () => ({
+vi.mock('@/features/reminders/services/ReminderReadService', () => ({
   ReminderReadService: {
     getUserShiftReadState: (...args: unknown[]) => getUserShiftReadStateMock(...args),
     markAsReadWithResult: (...args: unknown[]) => markAsReadWithResultMock(...args),
@@ -55,7 +55,7 @@ vi.mock('@/services/reminders/ReminderReadService', () => ({
   },
 }));
 
-vi.mock('@/services/reminders/reminderErrorPolicy', () => ({
+vi.mock('@/features/reminders/services/reminderErrorPolicy', () => ({
   resolveReminderAdminErrorMessage: vi.fn(() => 'No fue posible cargar avisos.'),
 }));
 

@@ -5,13 +5,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 const mockSubscribeToBookmarkPreferences = vi.fn();
 const mockSaveBookmarkPreferences = vi.fn();
 
-vi.mock('@/services/bookmarks/bookmarkService', () => ({
+vi.mock('@/features/bookmarks/services/bookmarkService', () => ({
   subscribeToBookmarkPreferences: (...args: unknown[]) =>
     mockSubscribeToBookmarkPreferences(...args),
   saveBookmarkPreferences: (...args: unknown[]) => mockSaveBookmarkPreferences(...args),
 }));
 
-import { useBookmarkBarPreferences } from '@/hooks/bookmarks/useBookmarkBarPreferences';
+import { useBookmarkBarPreferences } from '@/features/bookmarks/hooks/useBookmarkBarPreferences';
 
 describe('useBookmarkBarPreferences', () => {
   beforeEach(() => {

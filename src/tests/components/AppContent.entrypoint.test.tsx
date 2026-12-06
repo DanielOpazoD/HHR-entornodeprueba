@@ -57,17 +57,11 @@ vi.mock('@/components/AppProviders', () => ({
   AppProviders: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/context/ReminderCenterContext', () => ({
-  ReminderCenterProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/components/layout/app-content/reminderCenterProviderLoader', () => ({
-  loadReminderCenterProvider: () =>
-    new Promise((resolve, reject) => {
-      rejectReminderProvider = reject;
-      resolveReminderProvider = resolve;
-    }),
-}));
+const mockLoadReminderCenterProvider = () =>
+  new Promise<React.ComponentType<{ children: React.ReactNode }>>((resolve, reject) => {
+    rejectReminderProvider = reject;
+    resolveReminderProvider = resolve;
+  });
 
 vi.mock('@/components/layout/app-content/useAppContentRuntime', () => ({
   useAppContentRuntime: (...args: unknown[]) => mockUseAppContentRuntime(...args),
@@ -155,7 +149,9 @@ describe('AppContent entrypoint wiring', () => {
   });
 
   it('preserves the mounted chrome and draft when deferred reminders become available', async () => {
-    render(<AppContent ui={ui as never} />);
+    render(
+      <AppContent ui={ui as never} loadReminderCenterProvider={mockLoadReminderCenterProvider} />
+    );
     const input = screen.getByRole('textbox', { name: 'Draft' });
     fireEvent.change(input, { target: { value: 'unsaved selection' } });
     await act(async () => resolveReminderProvider(LoadedReminderProvider));
@@ -169,7 +165,9 @@ describe('AppContent entrypoint wiring', () => {
   });
 
   it('keeps the chrome usable if the optional reminder module fails', async () => {
-    render(<AppContent ui={ui as never} />);
+    render(
+      <AppContent ui={ui as never} loadReminderCenterProvider={mockLoadReminderCenterProvider} />
+    );
     const input = screen.getByRole('textbox', { name: 'Draft' });
     fireEvent.change(input, { target: { value: 'keep' } });
     await act(async () => rejectReminderProvider(new Error('chunk unavailable')));

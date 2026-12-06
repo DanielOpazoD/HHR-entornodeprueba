@@ -1,4 +1,5 @@
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
+import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 import {
@@ -7,6 +8,7 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import React from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query';
 import { FlaskConical } from 'lucide-react';
 import { AppContent } from '@/components/layout/AppContent';
 import { AppProviders } from '@/components/AppProviders';
@@ -57,6 +59,49 @@ const LazyHandoffExtensionConnection = lazyWithRetry(() =>
   }))
 );
 
+const BookmarkBar = lazyWithRetry(() =>
+  import('@/features/bookmarks/public').then(module => ({
+    default: module.BookmarkBar,
+  }))
+);
+
+const CensusConflictQuickAction = lazyWithRetry(() =>
+  import('@/features/clinical-conflicts/public').then(module => ({
+    default: module.CensusConflictQuickAction,
+  }))
+);
+
+const ReminderBadge = lazyWithRetry(() =>
+  import('@/features/reminders/badge').then(module => ({
+    default: module.ReminderBadge,
+  }))
+);
+
+const ReminderModal = lazyWithRetry(() =>
+  import('@/features/reminders/modal').then(module => ({
+    default: module.ReminderModal,
+  }))
+);
+
+const loadReminderCenterProvider = async (): Promise<
+  React.ComponentType<{ children: React.ReactNode }>
+> => {
+  const module = await import('@/features/reminders/provider');
+  return module.ReminderCenterProvider;
+};
+
+const CensusConflictQuickActionFallback = () => (
+  <button
+    type="button"
+    disabled
+    data-census-menu-action
+    data-testid="conflict-versions-loading"
+    className="flex items-center gap-2 rounded-md text-slate-400 opacity-60"
+  >
+    Conflictos HHR
+  </button>
+);
+
 const LaboratoryQuickActionFallback = () => (
   <button
     type="button"
@@ -74,6 +119,7 @@ const LaboratoryQuickActionFallback = () => (
 const AUTHENTICATED_OVERLAY_VIEWS = {
   CensusEmailConfigModal,
   GlobalPatientSearchModal,
+  ReminderModal,
 };
 
 const renderAuthenticatedModuleRouter = (ui: UseUIStateReturn, shell: AppRouterShellState) => (
@@ -85,7 +131,8 @@ interface AuthenticatedAppShellProps {
   dateNav: UseDateNavigationReturn;
 }
 
-export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellProps) => {
+const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProps) => {
+  useStalenessGuard();
   useClinicalChecklistBridge(auth);
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
     { auth, dateNav }
@@ -163,6 +210,19 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
     []
   );
 
+  const renderBookmarkBar = React.useCallback(() => <BookmarkBar />, []);
+
+  const renderConflictQuickAction = React.useCallback(
+    () => (
+      <React.Suspense fallback={<CensusConflictQuickActionFallback />}>
+        <CensusConflictQuickAction />
+      </React.Suspense>
+    ),
+    []
+  );
+
+  const renderReminderBadge = React.useCallback(() => <ReminderBadge />, []);
+
   const repositories = useOptionalRepositories();
   const handlePrefetchDay = React.useCallback(
     (date: string) => {
@@ -198,6 +258,10 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
           renderFeatureQuickActions={renderFeatureQuickActions}
           radiologyViewer={RadiologyViewerModal}
           renderCensusTrailingActions={renderCensusTrailingActions}
+          renderBookmarkBar={renderBookmarkBar}
+          renderConflictQuickAction={renderConflictQuickAction}
+          renderReminderBadge={renderReminderBadge}
+          loadReminderCenterProvider={loadReminderCenterProvider}
           onPrefetchModule={preloadModuleRoute}
           onPrefetchDay={handlePrefetchDay}
           secondaryStartupReady={isSecondaryStartupReady}
@@ -205,5 +269,17 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
         />
       </CensusProvider>
     </AppProviders>
+  );
+};
+
+export const AuthenticatedAppShell = (props: AuthenticatedAppShellProps) => {
+  const existingQueryClient = React.useContext(QueryClientContext);
+  if (existingQueryClient) {
+    return <AuthenticatedAppShellInner {...props} />;
+  }
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthenticatedAppShellInner {...props} />
+    </QueryClientProvider>
   );
 };

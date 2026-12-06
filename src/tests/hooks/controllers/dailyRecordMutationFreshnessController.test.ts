@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
-import { persistDailyRecordSaveMutation } from '@/hooks/controllers/dailyRecordSavePersistenceController';
+import { persistDailyRecordSaveMutation } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 
 const record = DataFactory.createMockDailyRecord('2026-08-07', {
   lastUpdated: '2026-08-08T01:00:00.000Z',

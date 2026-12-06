@@ -1,11 +1,11 @@
 import type { PatientData } from '@/types/domain/patient';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import type {
   DailyRecordActionsContextType,
   DailyRecordContextType,
-  DailyRecordDataContextType,
-  InventoryStats,
+  DailyRecordSyncStateSnapshot,
   SyncStatus,
 } from '@/context/dailyRecordContextContracts';
 import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
@@ -45,33 +45,29 @@ interface UseDailyRecordFragmentedValuesResult {
     staffingDetailsV1: NonNullable<DailyRecordContextType['record']>['staffingDetailsV1'];
     activeExtraBeds: string[];
   } | null;
-  dataValue: DailyRecordDataContextType;
   actionsValue: DailyRecordActionsContextType;
 }
-
-const DEFAULT_INVENTORY: InventoryStats = {
-  occupiedCount: 0,
-  blockedCount: 0,
-  availableCount: 0,
-  occupancyRate: 0,
-  occupiedBeds: [],
-  freeBeds: [],
-  blockedBeds: [],
-  isFull: false,
-};
-
-const DEFAULT_LOCKED_STABILITY: StabilityRules = {
-  isDateLocked: true,
-  isDayShiftLocked: true,
-  isNightShiftLocked: true,
-  canEditField: () => false,
-  canPerformActions: false,
-};
 
 const EMPTY_OVERRIDES: Record<string, string> = {};
 const DEFAULT_NURSES_SHIFT: string[] = ['', ''];
 const DEFAULT_TENS_SHIFT: string[] = ['', '', ''];
 const EMPTY_EXTRA_BEDS: string[] = [];
+
+const createLatestDailyRecordReaders = (
+  initialSyncState: DailyRecordSyncStateSnapshot,
+  initialRecord: DailyRecord | null
+) => {
+  let latestSyncState = initialSyncState;
+  let latestRecord = initialRecord;
+  return {
+    update: (syncState: DailyRecordSyncStateSnapshot, record: DailyRecord | null) => {
+      latestSyncState = syncState;
+      latestRecord = record;
+    },
+    readSyncState: () => latestSyncState,
+    readRecord: () => latestRecord,
+  };
+};
 
 export const useDailyRecordFragmentedValues = (
   value: DailyRecordContextType
@@ -79,11 +75,14 @@ export const useDailyRecordFragmentedValues = (
   const bootstrapPhaseValue: DailyRecordBootstrapPhase = value?.bootstrapPhase || 'local_only';
   const syncStatus = value?.syncStatus || 'idle';
   const hasSaveException = value?.hasSaveException;
-  const syncStateRef = useRef({ syncStatus, hasSaveException });
+  const record = value?.record ?? null;
+  const [readers] = useState(() =>
+    createLatestDailyRecordReaders({ syncStatus, hasSaveException }, record)
+  );
   useLayoutEffect(() => {
-    syncStateRef.current = { syncStatus, hasSaveException };
-  }, [syncStatus, hasSaveException]);
-  const readSyncState = useCallback(() => syncStateRef.current, []);
+    readers.update({ syncStatus, hasSaveException }, record);
+  }, [readers, syncStatus, hasSaveException, record]);
+  const { readSyncState, readRecord } = readers;
 
   const syncValue = useMemo(
     () => ({
@@ -95,9 +94,8 @@ export const useDailyRecordFragmentedValues = (
     [bootstrapPhaseValue, hasSaveException, syncStatus, value?.lastSyncTime]
   );
 
-  const bedsValue = useMemo(() => value?.record?.beds || null, [value?.record?.beds]);
+  const bedsValue = useMemo(() => record?.beds || null, [record?.beds]);
 
-  const record = value?.record;
   const hasRecord = !!record;
   const {
     discharges,
@@ -158,25 +156,6 @@ export const useDailyRecordFragmentedValues = (
     activeExtraBeds,
   ]);
 
-  const dataValue: DailyRecordDataContextType = useMemo(
-    () => ({
-      record: value?.record || null,
-      syncStatus: value?.syncStatus || 'idle',
-      lastSyncTime: value?.lastSyncTime || null,
-      bootstrapPhase: value?.bootstrapPhase || 'local_only',
-      inventory: value?.inventory ?? DEFAULT_INVENTORY,
-      stabilityRules: value?.stabilityRules ?? DEFAULT_LOCKED_STABILITY,
-    }),
-    [
-      value?.record,
-      value?.syncStatus,
-      value?.lastSyncTime,
-      value?.bootstrapPhase,
-      value?.inventory,
-      value?.stabilityRules,
-    ]
-  );
-
   const actionsValue: DailyRecordActionsContextType = useMemo(
     () =>
       ({
@@ -198,6 +177,7 @@ export const useDailyRecordFragmentedValues = (
         toggleBedType: value?.toggleBedType,
         copyPatientToDate: value?.copyPatientToDate,
         readSyncState,
+        readRecord,
       }) as DailyRecordActionsContextType,
     [
       value?.createDay,
@@ -218,6 +198,7 @@ export const useDailyRecordFragmentedValues = (
       value?.toggleBedType,
       value?.copyPatientToDate,
       readSyncState,
+      readRecord,
     ]
   );
 
@@ -226,11 +207,10 @@ export const useDailyRecordFragmentedValues = (
     syncValue,
     bedsValue,
     metaValue,
-    recordValue: record || null,
+    recordValue: record,
     movementsValue,
     stabilityValue,
     staffValue,
-    dataValue,
     actionsValue,
   };
 };

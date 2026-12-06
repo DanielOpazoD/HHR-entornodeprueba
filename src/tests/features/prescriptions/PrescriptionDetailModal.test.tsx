@@ -93,7 +93,9 @@ describe('PrescriptionDetailModal type editor', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^eliminar$/i }));
 
-    expect(screen.getByText(/confirme que el respaldo mensual ya fue realizado/i)).toBeTruthy();
+    expect(
+      await screen.findByText(/confirme que el respaldo mensual ya fue realizado/i)
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: /eliminar respaldo/i })).toBeTruthy();
   });
 

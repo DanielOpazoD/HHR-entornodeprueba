@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { chunkForModule } from '../../../scripts/config/chunkingPolicy';
+import { rewriteLucideNamedImports } from '../../../scripts/config/lucideDirectImportPlugin';
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
 
 const readSource = (relativePath: string): string =>
@@ -125,30 +126,27 @@ describe('chunkingPolicy', () => {
   });
 
   it('does not force domain providers into the authenticated shell budget', () => {
-    expect(chunkForModule('/repo/src/context/ReminderCenterContext.tsx')).toBeUndefined();
+    expect(
+      chunkForModule('/repo/src/features/reminders/context/ReminderCenterContext.tsx')
+    ).toBeUndefined();
   });
 
-  it('keeps the reminder center provider out of the static authenticated shell import graph', () => {
+  it('keeps the reminder center provider and UI out of the static authenticated shell import graph', () => {
     const appContentSource = readSource('src/components/layout/AppContent.tsx');
-    const reminderProviderLoaderSource = readSource(
-      'src/components/layout/app-content/reminderCenterProviderLoader.ts'
-    );
-    const reminderHookSource = readSource('src/hooks/useReminders.ts');
+    const authShellSource = readSource('src/app-shell/runtime/AuthenticatedAppShell.tsx');
     const navbarSource = readSource('src/components/layout/Navbar.tsx');
+    const reminderContractSource = readSource('src/context/reminderCenterContextContract.ts');
 
-    expect(appContentSource).not.toMatch(
-      /import\s+\{[^}]*ReminderCenterProvider[^}]*\}\s+from ['"]@\/context\/ReminderCenterContext['"]/
+    expect(appContentSource).not.toContain('@/features/reminders/');
+    expect(appContentSource).not.toContain('<ReminderCenterProvider');
+    expect(navbarSource).not.toContain('@/features/reminders/');
+    expect(reminderContractSource).not.toContain('@/features/reminders/');
+    expect(authShellSource).not.toMatch(
+      /import\s+\{[^}]*ReminderCenterProvider[^}]*\}\s+from ['"]@\/features\/reminders\//
     );
-    expect(appContentSource).not.toContain("import('@/context/ReminderCenterContext')");
-    expect(appContentSource).toContain(
-      "from '@/components/layout/app-content/reminderCenterProviderLoader'"
-    );
-    expect(reminderProviderLoaderSource).toContain("import('@/context/ReminderCenterContext')");
-    expect(reminderHookSource).not.toContain('@/context/ReminderCenterContext');
-    expect(navbarSource).not.toMatch(
-      /import\s+\{[^}]*ReminderBadge[^}]*\}\s+from ['"]@\/components\/reminders\/ReminderBadge['"]/
-    );
-    expect(navbarSource).toContain("import('@/components/reminders/ReminderBadge')");
+    expect(authShellSource).toContain("import('@/features/reminders/provider')");
+    expect(authShellSource).toContain("import('@/features/reminders/badge')");
+    expect(authShellSource).toContain("import('@/features/reminders/modal')");
   });
 
   it('keeps the census email hook tree out of the static authenticated shell import graph', () => {
@@ -504,6 +502,17 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/node_modules/firebase/firestore/dist/index.mjs')).toBe(
       'vendor-firebase-firestore'
     );
+    expect(
+      chunkForModule(
+        '/repo/node_modules/@firebase/webchannel-wrapper/dist/webchannel-blob/esm/webchannel_blob_es2018.js'
+      )
+    ).toBe('vendor-firebase-firestore');
+    expect(chunkForModule('/repo/node_modules/@tanstack/react-query/build/modern/index.js')).toBe(
+      'vendor-query'
+    );
+    expect(chunkForModule('/repo/node_modules/@tanstack/query-core/build/modern/index.js')).toBe(
+      'vendor-query'
+    );
     expect(chunkForModule('/repo/node_modules/firebase/storage/dist/index.mjs')).toBe(
       'vendor-firebase-aux'
     );
@@ -628,5 +637,27 @@ describe('chunkingPolicy', () => {
     expect(
       patterns.some(pattern => pattern.test('assets/clinical-documents-workspace-test.css'))
     ).toBe(false);
+  });
+
+  it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {
+    const exportMap = new Map([
+      ['AlertCircle', 'lucide-react/dist/esm/icons/circle-alert.js'],
+      ['X', 'lucide-react/dist/esm/icons/x.js'],
+    ]);
+
+    expect(
+      rewriteLucideNamedImports(
+        "import { AlertCircle, X as CloseIcon, createLucideIcon } from 'lucide-react';",
+        exportMap
+      )
+    ).toBe(
+      [
+        "import AlertCircle from 'lucide-react/dist/esm/icons/circle-alert.js';",
+        "import CloseIcon from 'lucide-react/dist/esm/icons/x.js';",
+        "import { createLucideIcon } from 'lucide-react';",
+      ].join('\n')
+    );
+
+    expect(rewriteLucideNamedImports("import React from 'react';", exportMap)).toBeNull();
   });
 });

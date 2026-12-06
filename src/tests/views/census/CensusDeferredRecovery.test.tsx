@@ -49,8 +49,9 @@ vi.mock('@/context/StaffContext', () => ({
   useStaffContext: () => ({ nursesList: [], tensList: [] }),
 }));
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: { date: '2026-10-15' } }),
+  useDailyRecordRecord: () => ({ date: '2026-10-15' }),
   useDailyRecordBeds: () => ({}),
+  useOptionalDailyRecordBeds: () => ({}),
   useDailyRecordStaff: () => ({ date: '2026-10-15' }),
   useDailyRecordMovements: () => null,
 }));

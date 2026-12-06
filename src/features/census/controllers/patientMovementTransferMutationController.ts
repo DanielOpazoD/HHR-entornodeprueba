@@ -13,7 +13,7 @@ import {
   preferRecentTransferPaperwork,
 } from './preTransferPaperworkController';
 import { getTransferCenterLabel } from './censusTransfersTableController';
-import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 
 interface BuildTransferEntriesParams {
   patient: PatientData;
@@ -43,7 +43,7 @@ export const buildTransferEntries = ({
   } = payload;
   const stamp = { movementDate: resolvedMovementDate, time: time || '' };
   const crib = patient.clinicalCrib?.patientName ? patient.clinicalCrib : undefined;
-  const pack = resolveTransferPaperworkPack(
+  const pack = resolveTransferPaperworkPackSummary(
     getTransferCenterLabel({ receivingCenter: center, receivingCenterOther: centerOther })
   );
   const transferRow = (person: PatientData, isNested: boolean): TransferData => {

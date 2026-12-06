@@ -15,8 +15,7 @@ Commands:
 
 - regenerate outputs: `node scripts/build-rules-assets.mjs`
 - verify sync: `node scripts/build-rules-assets.mjs --check`
-- verify fragment governance: `node scripts/check-rules-source-governance.mjs`
-- verify generated budget and fragment ownership: `npm run check:firestore-rules-governance`
+- verify generated budget, source limits, critical access matrix and fragment ownership: `npm run check:security` / `node scripts/check-firestore-rules-governance.mjs`
 
 Firestore source fragments are kept below the governance line limit so security
 reviews stay local and new rules do not silently recreate a monolithic rules

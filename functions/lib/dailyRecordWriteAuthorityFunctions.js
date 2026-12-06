@@ -22,11 +22,13 @@ const createDailyRecordWriteAuthorityFunctions = ({
     saveDailyRecordWithClinicalAuthoritySantiago: createSantiagoCallable(fullSaveHandler, {
       memory: '1GiB',
       cpu: 1,
+      concurrency: 10,
     }),
 
     patchDailyRecordWithClinicalAuthoritySantiago: createSantiagoCallable(patchHandler, {
       memory: '1GiB',
       cpu: 1,
+      concurrency: 20,
     }),
   };
 };

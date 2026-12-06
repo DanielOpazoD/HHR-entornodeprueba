@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReminderCenterProvider } from '@/context/ReminderCenterContext';
-import { ReminderBadge } from '@/components/reminders/ReminderBadge';
-import { ReminderModal } from '@/components/reminders/ReminderModal';
+import { ReminderCenterProvider } from '@/features/reminders/context/ReminderCenterContext';
+import { ReminderBadge } from '@/features/reminders/components/ReminderBadge';
+import { ReminderModal } from '@/features/reminders/components/ReminderModal';
 import type { Reminder } from '@/types/reminders';
 
 const mocks = vi.hoisted(() => ({
@@ -26,11 +26,11 @@ vi.mock('firebase/firestore', async importOriginal => ({
     return vi.fn();
   }),
 }));
-vi.mock('@/services/reminders/reminderShared', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/reminders/reminderShared')>()),
+vi.mock('@/features/reminders/services/reminderShared', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getRemindersCollectionRef: vi.fn(),
 }));
-vi.mock('@/services/reminders/reminderObservability', () => ({
+vi.mock('@/features/reminders/services/reminderObservability', () => ({
   reminderObservability: {
     logger: { error: vi.fn(), info: vi.fn() },
     recordEvent: mocks.recordEvent,
@@ -48,7 +48,7 @@ vi.mock('@/utils/clinicalDayUtils', async importOriginal => ({
   ...(await importOriginal<typeof import('@/utils/clinicalDayUtils')>()),
   getCurrentShift: () => mocks.shift,
 }));
-vi.mock('@/services/reminders/ReminderReadService', () => ({
+vi.mock('@/features/reminders/services/ReminderReadService', () => ({
   ReminderReadService: {
     getUserShiftReadState: vi.fn(async () => ({ status: 'read' })),
   },
@@ -149,7 +149,8 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
       targetRoles: ['admin'],
     };
 
-    const { ReminderReadService } = await import('@/services/reminders/ReminderReadService');
+    const { ReminderReadService } =
+      await import('@/features/reminders/services/ReminderReadService');
     vi.mocked(ReminderReadService.getUserShiftReadState).mockResolvedValue({ status: 'unread' });
 
     mount();
@@ -183,7 +184,8 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
         targetShifts: ['day', 'night'],
       };
 
-      const { ReminderReadService } = await import('@/services/reminders/ReminderReadService');
+      const { ReminderReadService } =
+        await import('@/features/reminders/services/ReminderReadService');
       vi.mocked(ReminderReadService.getUserShiftReadState).mockImplementation(
         async (_reminderId, _userId, shift) => ({
           status: shift === 'day' ? 'read' : 'unread',

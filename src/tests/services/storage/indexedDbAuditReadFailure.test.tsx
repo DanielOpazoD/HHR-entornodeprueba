@@ -22,7 +22,7 @@ import { defaultAuditPort } from '@/application/ports/auditPort';
 import { saveAuditLog } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase';
 import { AuditView } from '@/features/admin/components/AuditView';
-import { useConflictVersionRecovery } from '@/hooks/clinical-conflicts/useConflictVersionRecovery';
+import { useConflictVersionRecovery } from '@/features/clinical-conflicts/hooks/useConflictVersionRecovery';
 import { defaultDailyRecordConflictRecoveryPort } from '@/application/ports/dailyRecordConflictRecoveryPort';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 

@@ -31,7 +31,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
     rayenCoverageCompletedAt: '',
     activeExtraBeds: [],
   }),
-  useDailyRecordData: () => ({ record: null }),
+  useDailyRecordRecord: () => null,
 }));
 vi.mock('@/services/user-profile/sessionProfessionalIdentity', () => ({
   readSessionProfessionalIdentity: readIdentity,

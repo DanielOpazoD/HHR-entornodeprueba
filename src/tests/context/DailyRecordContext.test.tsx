@@ -4,7 +4,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import {
   DailyRecordProvider,
-  useDailyRecordData,
+  useDailyRecordRecord,
+  useDailyRecordRecordReader,
   useDailyRecordBeds,
   useDailyRecordBootstrapPhase,
   useDailyRecordMeta,
@@ -84,13 +85,31 @@ describe('DailyRecordContext', () => {
     );
   };
 
-  it('should provide data via useDailyRecordData', () => {
-    render(
+  it('should provide record via useDailyRecordRecord and stable reader via useDailyRecordRecordReader', () => {
+    const readerRefs: Array<ReturnType<typeof useDailyRecordRecordReader>> = [];
+    const ReaderProbe = () => {
+      const record = useDailyRecordRecord();
+      const readRecord = useDailyRecordRecordReader();
+      readerRefs.push(readRecord);
+      return <div data-testid="hook-data">{JSON.stringify(record?.beds)}</div>;
+    };
+
+    const { rerender } = render(
       <DailyRecordProvider value={mockValue}>
-        <TestComponent hook={useDailyRecordData} />
+        <ReaderProbe />
       </DailyRecordProvider>
     );
-    expect(screen.getByTestId('hook-data').textContent).toContain('synced');
+    expect(screen.getByTestId('hook-data').textContent).toContain('Patient 1');
+    expect(readerRefs[0]?.()).toBe(mockValue.record);
+
+    const updatedRecord = { ...mockValue.record!, lastUpdated: '2026-02-20T01:00:00.000Z' };
+    rerender(
+      <DailyRecordProvider value={{ ...mockValue, record: updatedRecord }}>
+        <ReaderProbe />
+      </DailyRecordProvider>
+    );
+    expect(readerRefs[0]).toBe(readerRefs[1]);
+    expect(readerRefs[0]?.()).toBe(updatedRecord);
   });
 
   it('should provide beds via useDailyRecordBeds', () => {
@@ -473,7 +492,7 @@ describe('DailyRecordContext', () => {
 
   it('should throw error when hooks are used outside provider', () => {
     const hooks = [
-      { name: 'useDailyRecordData', hook: useDailyRecordData },
+      { name: 'useDailyRecordRecord', hook: useDailyRecordRecord },
       { name: 'useDailyRecordBeds', hook: useDailyRecordBeds },
       { name: 'useDailyRecordBootstrapPhase', hook: useDailyRecordBootstrapPhase },
       { name: 'useDailyRecordMeta', hook: useDailyRecordMeta },

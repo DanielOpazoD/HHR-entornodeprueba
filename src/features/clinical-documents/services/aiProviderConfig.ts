@@ -76,15 +76,30 @@ export const callLocalAI = async (
 
   try {
     if (config.provider === 'gemini') {
-      const { GoogleGenAI } = await import('@google/genai');
-      signal?.throwIfAborted();
-      const ai = new GoogleGenAI({ apiKey: config.apiKey });
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: prompt,
-        ...(signal ? { config: { abortSignal: signal } } : {}),
-      });
-      return response.text?.trim() ?? '';
+      const response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': config.apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          }),
+          signal,
+        }
+      );
+      if (!response.ok) return '';
+      const payload = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const parts = payload.candidates?.[0]?.content?.parts;
+      if (!Array.isArray(parts)) return '';
+      return parts
+        .map(part => (typeof part?.text === 'string' ? part.text : ''))
+        .join('')
+        .trim();
     }
 
     if (config.provider === 'openai') {

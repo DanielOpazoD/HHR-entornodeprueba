@@ -3,7 +3,10 @@ import type { AuthContextType } from '@/context/AuthContext';
 import type { CensusContextType } from '@/context/CensusContext';
 import { useCensusContext } from '@/context/CensusContext';
 import { useAuth } from '@/context/AuthContext';
-import { useDailyRecordRecord, useDailyRecordSyncStateReader } from '@/context/DailyRecordContext';
+import {
+  useDailyRecordRecordReader,
+  useDailyRecordSyncStateReader,
+} from '@/context/DailyRecordContext';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { useExportManager, type UseExportManagerReturn } from '@/hooks/useExportManager';
 import { useCensusMasterExcelExport } from '@/hooks/useCensusMasterExcelExport';
@@ -68,14 +71,13 @@ const canVerifyArchiveStatusWithRuntime = (
 const resolveExportManagerParams = (
   dateNav: CensusContextType['dateNav'],
   ui: UseUIStateReturn,
-  record: DailyRecordContextType['record'],
   canVerifyArchiveStatus: boolean
 ) => ({
   currentDateString: dateNav.currentDateString,
   selectedYear: dateNav.selectedYear,
   selectedMonth: dateNav.selectedMonth,
   selectedDay: dateNav.selectedDay,
-  record,
+  record: null,
   currentModule: ui.currentModule,
   selectedShift: ui.selectedShift,
   canVerifyArchiveStatus,
@@ -86,11 +88,11 @@ export const useAppContentRuntime = ({
   canVerifyArchiveStatusReady = true,
 }: UseAppContentRuntimeParams): AppContentRuntime => {
   const { dateNav, censusEmail, fileOps, nurseSignature } = useCensusContext();
-  const record = useDailyRecordRecord();
+  const readRecordFromContext = useDailyRecordRecordReader();
   const readSyncState = useDailyRecordSyncStateReader();
   const auth = useAuth();
   const readSyncStateRef = React.useRef(readSyncState);
-  const recordRef = React.useRef(record);
+  const readRecordRef = React.useRef(readRecordFromContext);
   const selectedDateRef = React.useRef(dateNav.currentDateString);
   React.useEffect(() => {
     selectedDateRef.current = dateNav.currentDateString;
@@ -101,8 +103,8 @@ export const useAppContentRuntime = ({
   }, [readSyncState]);
 
   React.useEffect(() => {
-    recordRef.current = record;
-  }, [record]);
+    readRecordRef.current = readRecordFromContext;
+  }, [readRecordFromContext]);
 
   const { specialistCapabilities, censusAccessProfile, canUseCensusExports } = React.useMemo(
     () => resolveAppContentAccess(auth.role, ui.currentModule),
@@ -134,7 +136,7 @@ export const useAppContentRuntime = ({
         };
         return {
           selectedDate: selectedDateRef.current,
-          recordDate: recordRef.current?.date,
+          recordDate: readRecordRef.current?.()?.date,
           ...liveSync,
         };
       },
@@ -143,16 +145,16 @@ export const useAppContentRuntime = ({
     });
   }, [dateNav.currentDateString]);
 
-  const readRecord = React.useCallback(() => recordRef.current, []);
+  const readRecord = React.useCallback(() => readRecordRef.current?.() ?? null, []);
 
   const exportManager = useExportManager(
     React.useMemo(
       () => ({
-        ...resolveExportManagerParams(dateNav, ui, record, canVerifyArchiveStatus),
+        ...resolveExportManagerParams(dateNav, ui, canVerifyArchiveStatus),
         flushBeforeExport,
         getStableRecordForExport: readRecord,
       }),
-      [canVerifyArchiveStatus, dateNav, flushBeforeExport, readRecord, record, ui]
+      [canVerifyArchiveStatus, dateNav, flushBeforeExport, readRecord, ui]
     )
   );
 
@@ -168,7 +170,7 @@ export const useAppContentRuntime = ({
   return React.useMemo(
     () => ({
       auth,
-      record,
+      record: null,
       dateNav,
       censusEmail,
       fileOps,
@@ -191,7 +193,6 @@ export const useAppContentRuntime = ({
       fileOps,
       handleExportExcel,
       nurseSignature,
-      record,
       specialistCapabilities,
     ]
   );

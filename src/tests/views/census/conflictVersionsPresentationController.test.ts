@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveConflictSnapshotRecoveryState } from '@/application/clinical-conflicts/conflictSnapshotRecoveryPresentation';
+import { resolveConflictSnapshotRecoveryState } from '@/features/clinical-conflicts/application/conflictSnapshotRecoveryPresentation';
 
 describe('resolveConflictSnapshotRecoveryState', () => {
   it('classifies empty conflict recovery states using snapshot recovery evidence', () => {

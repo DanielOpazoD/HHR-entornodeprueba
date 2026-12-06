@@ -11,7 +11,6 @@ export function registerFirestoreRulesIdentityGroups({
   adminWithoutClaim,
   editor,
   unauthorizedAuthed,
-  firestoreForUser,
   NOW_MS,
   setupDoc,
 }: FirestoreRulesHarness): void {
@@ -313,151 +312,17 @@ export function registerFirestoreRulesIdentityGroups({
     });
   });
 
-  describe('Census Access Invitations', () => {
-    const invitationPath = 'census-access-invitations/inv-1';
-
-    it('Unauthenticated users cannot read invitations', async () => {
-      await setupDoc(admin(), invitationPath, {
-        email: 'invited@example.com',
-        status: 'pending',
-      });
-      await assertFails(unauth().doc(invitationPath).get());
-    });
-
-    it('Authenticated user can claim own pending invitation', async () => {
-      const invitedUser = () => firestoreForUser('user_invited', { email: 'invited@example.com' });
-
-      await setupDoc(admin(), invitationPath, {
-        email: 'invited@example.com',
-        status: 'pending',
-        createdAt: NOW_MS,
-        createdBy: 'admin',
-        expiresAt: NOW_MS + 86_400_000,
-      });
-
-      await assertSucceeds(
-        invitedUser()
-          .doc(invitationPath)
-          .update({
-            status: 'used',
-            usedBy: 'user_invited',
-            usedAt: NOW_MS + 1000,
-          })
-      );
-    });
-
-    it('Authenticated users cannot read invitations for other emails', async () => {
-      await setupDoc(admin(), invitationPath, {
-        email: 'invited@example.com',
-        status: 'pending',
-        createdAt: NOW_MS,
-      });
-
-      await assertFails(authed().doc(invitationPath).get());
-    });
-
-    it('Invitation owners cannot claim expired invitations', async () => {
-      const invitedUser = () => firestoreForUser('user_invited', { email: 'invited@example.com' });
-
-      await setupDoc(admin(), invitationPath, {
-        email: 'invited@example.com',
-        status: 'pending',
-        createdAt: NOW_MS,
-        createdBy: 'admin',
-        expiresAt: NOW_MS - 1,
-      });
-
-      await assertFails(
-        invitedUser()
-          .doc(invitationPath)
-          .update({
-            status: 'used',
-            usedBy: 'user_invited',
-            usedAt: NOW_MS + 1000,
-          })
-      );
-    });
-
-    it('Regular authenticated users cannot create invitations', async () => {
-      await assertFails(
-        authed().doc('census-access-invitations/inv-2').set({
-          email: 'new.user@example.com',
-          status: 'pending',
-          createdAt: NOW_MS,
-          createdBy: 'user_basic',
-        })
-      );
-    });
-  });
-
-  describe('Census Access Users', () => {
-    const accessUserPath = 'census-access-users/user_basic';
-
-    it('Regular users cannot self-create census access user documents', async () => {
-      await assertFails(
-        authed().doc(accessUserPath).set({
-          id: 'user_basic',
-          email: 'user@example.com',
-          role: 'viewer',
-          isActive: true,
-        })
-      );
-    });
-
-    it('Editors/admins can create census access user documents', async () => {
-      await assertSucceeds(
-        admin().doc(accessUserPath).set({
-          id: 'user_basic',
-          email: 'user@example.com',
-          role: 'viewer',
-          isActive: true,
-        })
-      );
-    });
-
-    it('Editors can create census access user documents without escalating to admin', async () => {
-      await assertSucceeds(
-        editor().doc('census-access-users/user_editor_managed').set({
-          id: 'user_editor_managed',
-          email: 'viewer@example.com',
-          role: 'viewer',
-          isActive: true,
-        })
-      );
-      await assertFails(
-        editor().doc('census-access-users/user_escalated_admin').set({
-          id: 'user_escalated_admin',
-          email: 'escalated@example.com',
-          role: 'admin',
-          isActive: true,
-        })
-      );
-    });
-  });
-
-  describe('Census Access Logs', () => {
-    const logPath = 'census-access-logs/log-1';
-
-    it('Allows creating log only when userId/email match current caller', async () => {
-      await assertSucceeds(
-        authed().doc(logPath).set({
-          userId: 'user_basic',
-          email: 'user@example.com',
-          action: 'list_files',
-          timestamp: NOW_MS,
-        })
-      );
-    });
-
-    it('Rejects forged logs for other users', async () => {
-      await assertFails(
-        authed().doc(logPath).set({
-          userId: 'user_other',
-          email: 'user@example.com',
-          action: 'list_files',
-          timestamp: NOW_MS,
-        })
-      );
+  describe('Retired Census Access collections (deny-by-default)', () => {
+    it.each([
+      'census-access-invitations/inv-1',
+      'census-access-users/user_basic',
+      'census-access-logs/log-1',
+    ])('denies client reads and writes on retired path %s', async retiredPath => {
+      await assertFails(unauth().doc(retiredPath).get());
+      await assertFails(authed().doc(retiredPath).get());
+      await assertFails(editor().doc(retiredPath).get());
+      await assertFails(admin().doc(retiredPath).get());
+      await assertFails(admin().doc(retiredPath).set({ retired: true, timestamp: NOW_MS }));
     });
   });
 

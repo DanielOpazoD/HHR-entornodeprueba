@@ -6,10 +6,10 @@ import {
   DailyRecordProvider,
   useDailyRecordBeds,
   useDailyRecordBootstrapPhase,
-  useDailyRecordData,
   useDailyRecordMovements,
   useDailyRecordRecord,
   useDailyRecordStaff,
+  useDailyRecordSync,
 } from '@/context/DailyRecordContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
@@ -30,7 +30,7 @@ const mountProbe = () => {
     movements: vi.fn(),
     census: vi.fn(),
     beds: vi.fn(),
-    data: vi.fn(),
+    record: vi.fn(),
   };
   const Staff = memo(function Staff() {
     counts.staff(useDailyRecordStaff());
@@ -48,8 +48,8 @@ const mountProbe = () => {
     counts.beds(useDailyRecordBeds());
     return null;
   });
-  const Data = memo(function Data() {
-    counts.data(useDailyRecordData());
+  const FullRecord = memo(function FullRecord() {
+    counts.record(useDailyRecordRecord());
     return null;
   });
   const children = (
@@ -58,7 +58,7 @@ const mountProbe = () => {
       <Movements />
       <Census />
       <Beds />
-      <Data />
+      <FullRecord />
     </>
   );
   const renderProvider = (record: DailyRecord | null) => (
@@ -91,8 +91,8 @@ describe('daily record fragment rendering with the real provider', () => {
     expect(counts.movements).toHaveBeenCalledTimes(1);
     expect(counts.census).toHaveBeenCalledTimes(1);
     expect(counts.beds).toHaveBeenCalledTimes(21);
-    expect(counts.data).toHaveBeenCalledTimes(21);
-    expect(counts.data.mock.lastCall?.[0].record.lastUpdated).toBe('2026-10-01T12:00:20Z');
+    expect(counts.record).toHaveBeenCalledTimes(21);
+    expect(counts.record.mock.lastCall?.[0].lastUpdated).toBe('2026-10-01T12:00:20Z');
   });
 
   it.each([
@@ -167,7 +167,7 @@ describe('daily record fragment rendering with the real provider', () => {
   it('keeps useDailyRecordRecord and useDailyRecordBootstrapPhase isolated from syncStatus and lastSyncTime ticks', () => {
     const recordSpy = vi.fn();
     const bootstrapSpy = vi.fn();
-    const dataSpy = vi.fn();
+    const syncSpy = vi.fn();
     const RecordOnly = memo(function RecordOnly() {
       recordSpy(useDailyRecordRecord()?.date ?? null);
       return null;
@@ -176,8 +176,8 @@ describe('daily record fragment rendering with the real provider', () => {
       bootstrapSpy(useDailyRecordBootstrapPhase());
       return null;
     });
-    const FullData = memo(function FullData() {
-      dataSpy(useDailyRecordData().syncStatus);
+    const SyncOnly = memo(function SyncOnly() {
+      syncSpy(useDailyRecordSync().syncStatus);
       return null;
     });
 
@@ -186,7 +186,7 @@ describe('daily record fragment rendering with the real provider', () => {
       <>
         <RecordOnly />
         <BootstrapOnly />
-        <FullData />
+        <SyncOnly />
       </>
     );
 
@@ -217,6 +217,6 @@ describe('daily record fragment rendering with the real provider', () => {
 
     expect(recordSpy).toHaveBeenCalledTimes(1);
     expect(bootstrapSpy).toHaveBeenCalledTimes(1);
-    expect(dataSpy).toHaveBeenCalledTimes(4);
+    expect(syncSpy).toHaveBeenCalledTimes(4);
   });
 });

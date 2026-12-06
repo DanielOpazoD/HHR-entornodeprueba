@@ -51,9 +51,10 @@ vi.mock('@/context/UIContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => mocks.dailyRecordData(),
+  useDailyRecordRecord: () => mocks.dailyRecordData()?.record ?? null,
   useDailyRecordStatus: () => mocks.dailyRecordStatus(),
   useDailyRecordBeds: () => ({}),
+  useOptionalDailyRecordBeds: () => ({}),
   useDailyRecordStaff: () => ({
     nursesDayShift: [],
     nursesNightShift: [],
@@ -120,8 +121,26 @@ vi.mock('@/features/census/components/SummaryCard', () => ({
 vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
   useRayenExtensionHealth: () => mocks.extensionHealth(),
 }));
+const rayenImportListeners = new Set<() => void>();
+let rayenImportRevision = 0;
+const notifyRayenImportUpdate = () => {
+  rayenImportRevision += 1;
+  rayenImportListeners.forEach(listener => listener());
+};
+const subscribeRayenImport = (listener: () => void) => {
+  rayenImportListeners.add(listener);
+  return () => rayenImportListeners.delete(listener);
+};
+
 vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.rayenImport(),
+  useRayenImport: () => {
+    React.useSyncExternalStore(
+      subscribeRayenImport,
+      () => rayenImportRevision,
+      () => rayenImportRevision
+    );
+    return mocks.rayenImport();
+  },
 }));
 
 vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
@@ -380,6 +399,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     const retriedTrigger = vi.fn().mockResolvedValue('started');
     mocks.rayenImport.mockReturnValue(importState({ triggerImport: retriedTrigger }));
     await act(async () => {
+      notifyRayenImportUpdate();
       view.rerender(censusElement());
     });
 

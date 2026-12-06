@@ -8,7 +8,7 @@ const { mockImportBookmarksFromJson, mockAlert } = vi.hoisted(() => ({
   mockAlert: vi.fn(),
 }));
 
-vi.mock('@/services/bookmarks/bookmarkService', () => ({
+vi.mock('@/features/bookmarks/services/bookmarkService', () => ({
   importBookmarksFromJson: (...args: unknown[]) => mockImportBookmarksFromJson(...args),
 }));
 
@@ -22,7 +22,7 @@ vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
   };
 });
 
-import { useBookmarkImport } from '@/hooks/bookmarks/useBookmarkImport';
+import { useBookmarkImport } from '@/features/bookmarks/hooks/useBookmarkImport';
 
 describe('useBookmarkImport', () => {
   beforeEach(() => {

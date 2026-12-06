@@ -127,18 +127,18 @@ Orden correcto de revisión:
 
 1. confirmar que el correo esté presente en `config/roles`
 2. confirmar que el shell efectivamente entró con ese mismo correo
-3. confirmar que la Netlify Function esté usando la ruta canónica:
-   - `netlify/functions/lib/firebase-auth.ts`
-   - callable `checkUserRoleSantiago`
+3. confirmar que el proxy en Santiago (`southamerica-west1`) esté usando el borde canónico:
+   - `functions/lib/http/santiagoHttpBoundary.js`
+   - resolución unificada de rol (`resolveRoleForEmail`, compartida con `checkUserRoleSantiago`)
 4. no asumir que un `403 unauthorized` implica ausencia del correo en `config/roles`
-5. si Netlify auth volvió a leer Firestore por una vía paralela, tratarlo como regresión de arquitectura y no como incidente operativo menor
+5. si un proxy volvió a leer Firestore o claims por una vía paralela, tratarlo como regresión de arquitectura y no como incidente operativo menor
 
 Señal de regresión típica:
 
 - shell entra;
 - `config/roles` está correcto;
 - `LAB/MMRAD` responden `unauthorized`;
-- y `netlify/functions/lib/firebase-auth.ts` ya no usa el callable canónico.
+- y el endpoint HTTP dejó de usar `santiagoHttpBoundary.js` / `resolveRoleForEmail`.
 
 ## Caso 5: tras `F5` no vuelve a la misma vista funcional
 
@@ -162,22 +162,6 @@ Señal de regresión típica:
   - vuelve al login con error visible.
 - usuario removido:
   - no rehidrata shell al recargar.
-
-## Gate para retirar el alias legacy del viewer
-
-Antes de eliminar la compatibilidad del alias legacy en functions o rules:
-
-1. ejecutar `cd functions && npm run audit:legacy-viewer-alias`
-   - requiere credenciales de Firebase Admin y `GOOGLE_CLOUD_PROJECT` resoluble
-2. revisar `reports/auth-legacy-viewer-alias-audit.md`
-3. confirmar que:
-   - `configRolesLegacyCount = 0`
-   - `authClaimsLegacyCount = 0`
-4. solo entonces recortar:
-   - `functions/lib/auth/authHelpersFactory.js`
-   - `netlify/functions/lib/firebase-auth.ts`
-   - `firestore.rules`
-   - `storage.rules`
 
 ## Archivos clave
 

@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
-import React from 'react';
 import {
   createShellAuthMock,
   createShellCensusContextMock,
   createShellDateNavMock,
   createShellExportManagerMock,
-  createShellReminderCenterMock,
   createShellUiMock,
   flushLazyBypassComponents,
 } from './appContentTestUtils';
@@ -39,10 +37,6 @@ vi.mock('@/components/layout/DateStrip', () => ({
   },
 }));
 
-vi.mock('@/components/bookmarks/BookmarkBar', () => ({
-  BookmarkBar: () => <div data-testid="bookmark-bar">BookmarkBar</div>,
-}));
-
 vi.mock('@/components/layout/StorageStatusBadge', () => ({
   default: () => <div data-testid="storage-badge">StorageStatusBadge</div>,
 }));
@@ -52,8 +46,9 @@ vi.mock('@/components/security/PinLockScreen', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: null }),
   useDailyRecordRecord: () => null,
+  useDailyRecordRecordReader: () => () => null,
+  useOptionalDailyRecordBeds: () => undefined,
   useDailyRecordSync: () => ({
     syncStatus: 'idle',
     hasSaveException: false,
@@ -64,24 +59,6 @@ vi.mock('@/context/DailyRecordContext', () => ({
     hasSaveException: false,
     lastSyncTime: null,
   }),
-}));
-
-vi.mock('@/context/ReminderCenterContext', () => ({
-  ReminderCenterProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="reminder-provider">{children}</div>
-  ),
-}));
-
-vi.mock('@/components/layout/app-content/reminderCenterProviderLoader', () => ({
-  loadReminderCenterProvider: () => new Promise(() => {}),
-}));
-
-vi.mock('@/hooks/useReminders', () => ({
-  useReminderCenter: () => createShellReminderCenterMock(),
-}));
-
-vi.mock('@/components/reminders/ReminderModal', () => ({
-  ReminderModal: () => <div data-testid="reminder-modal">ReminderModal</div>,
 }));
 
 vi.mock('@/context/CensusContext', () => ({
@@ -141,6 +118,7 @@ describe('AppContent', () => {
     render(
       <AppContent
         ui={mockUI}
+        renderBookmarkBar={() => <div data-testid="bookmark-bar">BookmarkBar</div>}
         renderModuleRouter={() => <div data-testid="app-router">AppRouter</div>}
       />
     );
@@ -160,12 +138,22 @@ describe('AppContent', () => {
 
   it('hides BookmarkBar for non-privileged roles', () => {
     vi.mocked(useAuth).mockReturnValue(createShellAuthMock({ role: 'doctor_urgency' }));
-    render(<AppContent ui={mockUI} />);
+    render(
+      <AppContent
+        ui={mockUI}
+        renderBookmarkBar={() => <div data-testid="bookmark-bar">BookmarkBar</div>}
+      />
+    );
     expect(screen.queryByTestId('bookmark-bar')).not.toBeInTheDocument();
   });
 
   it('hides BookmarkBar when disabled in UI state', () => {
-    render(<AppContent ui={{ ...mockUI, showBookmarksBar: false }} />);
+    render(
+      <AppContent
+        ui={{ ...mockUI, showBookmarksBar: false }}
+        renderBookmarkBar={() => <div data-testid="bookmark-bar">BookmarkBar</div>}
+      />
+    );
     expect(screen.queryByTestId('bookmark-bar')).not.toBeInTheDocument();
   });
 

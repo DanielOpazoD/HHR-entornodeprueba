@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useMemo } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { useDailyRecordBeds, useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordBeds, useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useNotification } from '@/context/UIContext';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
@@ -47,7 +47,7 @@ export const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModa
   onCloseEloisaCodeImport,
 }) => {
   const { updatePatientMultiple } = useDailyRecordBedActions();
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const beds = useDailyRecordBeds();
   const admitPatient = useAdmitPatient();
   const { error: notifyError, success: notifySuccess } = useNotification();
