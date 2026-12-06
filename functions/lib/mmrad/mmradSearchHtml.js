@@ -173,7 +173,7 @@ const extractAnchorTargetUrl = rawAttrs => {
 
   for (const candidate of [hrefMatch?.[1], onclickMatch?.[1]].filter(Boolean)) {
     const decoded = decodeHtmlEntities(candidate).trim();
-    if (!decoded) continue;
+    if (!decoded || decoded.startsWith('#')) continue;
     const windowOpen = decoded.match(/window\.open\(\s*['"]([^'"]+)['"]/i);
     if (windowOpen?.[1]) {
       const url = normalizeMmradUrl(windowOpen[1]);
@@ -279,16 +279,20 @@ const parseExamRowsFromHTML = html => {
 
     /** @param {{ label: string, idprestacion: string, pdfUrl?: string | null, htmlUrl?: string | null }} item */
     const upsertCtReport = ({ label, idprestacion, pdfUrl = null, htmlUrl = null }) => {
-      const normLabel = stripAccents(label).toUpperCase();
-      let entry =
-        (idprestacion && ctReports.find(item => item.idprestacion === idprestacion)) ||
-        (normLabel &&
-          ctReports.find(
-            item =>
-              stripAccents(item.label).toUpperCase() === normLabel &&
-              ((pdfUrl && !item.pdf_url) || (htmlUrl && !item.informe_html_url))
-          )) ||
-        null;
+      let entry = idprestacion
+        ? ctReports.find(item => item.idprestacion === idprestacion)
+        : undefined;
+      if (!entry && label) {
+        // Legacy links may omit the ID. A matching label cannot override two known IDs.
+        const normalizedLabel = stripAccents(label).toUpperCase();
+        const matches = ctReports.filter(
+          item =>
+            (!idprestacion || !item.idprestacion) &&
+            stripAccents(item.label).toUpperCase() === normalizedLabel &&
+            ((pdfUrl && !item.pdf_url) || (htmlUrl && !item.informe_html_url))
+        );
+        if (matches.length === 1) entry = matches[0];
+      }
       if (!entry) {
         entry = {
           label: label || examName,
@@ -298,6 +302,7 @@ const parseExamRowsFromHTML = html => {
         };
         ctReports.push(entry);
       }
+      if (!entry.idprestacion && idprestacion) entry.idprestacion = idprestacion;
       if (pdfUrl && !entry.pdf_url) entry.pdf_url = pdfUrl;
       if (htmlUrl && !entry.informe_html_url) entry.informe_html_url = htmlUrl;
       if ((!entry.label || entry.label === examName) && label) entry.label = label;
@@ -421,7 +426,12 @@ const searchExamRows = async (rut, cookies, searchActionUrl, dateFrom, dateTo) =
 };
 
 const examKey = exam =>
-  JSON.stringify([exam.fecha_examen, exam.nombre_examen, exam.dicom_url, exam.pdf_url]);
+  JSON.stringify([
+    exam.fecha_examen,
+    exam.nombre_examen,
+    exam.dicom_url,
+    exam.pdf_url || exam.informe_html_url,
+  ]);
 
 const fetchReportSections = async (reportUrl, cookies) => {
   const response = await fetchWithHeaders(reportUrl, {

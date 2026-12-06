@@ -373,3 +373,81 @@ describe('mmradSearchSantiago: RIS search, PDF and portal receipt in Santiago Ge
     });
   });
 });
+
+describe('MMRAD report links and legacy receipts', () => {
+  const {
+    examKey,
+    parseExamRowsFromHTML,
+  } = require('../../../functions/lib/mmrad/mmradSearchHtml.js');
+  const {
+    searchMistypedCheckDigitExams,
+  } = require('../../../functions/lib/mmrad/mmradRutSupport.js');
+
+  const row = (actions: string) =>
+    '<tr><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td>' +
+    '<td>01/12/2026</td><td>02/12/2026</td><td>12345678-9</td><td>PACIENTE SINTETICO</td>' +
+    '<td>TC TORAX</td><td>CT</td><td>12</td><td>Validado</td><td>' +
+    actions +
+    '</td></tr>';
+  const pdf = (id: number) =>
+    '<a href="/group/hhangaroa/examenes?_spage=%2Fportlet_action%2Fpdf%2Fver&amp;idprestacion=' +
+    id +
+    '">Descargar Informe TC TORAX</a>';
+  const html = (id: number) =>
+    '<a href="/ingrad-ris-informehtml/UtilServlet?a=1&amp;idprestacion=' +
+    id +
+    '">Ver Informe TC TORAX</a>';
+
+  it('keeps PDFs and HTML reports paired by prestación when labels coincide and links are interleaved', () => {
+    const exams = parseExamRowsFromHTML(row(pdf(101) + html(202) + pdf(202) + html(101)));
+    expect(exams).toHaveLength(2);
+    expect(exams[0].exam).toMatchObject({
+      pdf_url: expect.stringContaining('idprestacion=101'),
+      informe_html_url: expect.stringContaining('idprestacion=101'),
+    });
+    expect(exams[1].exam).toMatchObject({
+      pdf_url: expect.stringContaining('idprestacion=202'),
+      informe_html_url: expect.stringContaining('idprestacion=202'),
+    });
+  });
+
+  it('associates a single matching legacy PDF without idprestacion and retains the identified report', () => {
+    const legacyPdf = '<a href="/informePDF?idexamen=5001">Descargar Informe TC TORAX</a>';
+    const exams = parseExamRowsFromHTML(row(legacyPdf + html(101) + html(101)));
+    expect(exams).toHaveLength(1);
+    expect(exams[0].exam).toMatchObject({
+      pdf_url: 'https://ris.mmrad.cl/informePDF?idexamen=5001',
+      informe_html_url: expect.stringContaining('idprestacion=101'),
+    });
+  });
+
+  it('retains both HTML-only prestaciones and deduplicates repeated rows in a check-digit search', async () => {
+    const parsed = parseExamRowsFromHTML(row(html(101) + html(202) + html(101)));
+    const result = await searchMistypedCheckDigitExams({
+      rut: '12345678-5',
+      patientName: 'PACIENTE SINTETICO',
+      search: async (rut: string) => (rut === '12345678-9' ? [...parsed, ...parsed] : []),
+      key: examKey,
+    });
+
+    expect(result.exams).toEqual([
+      expect.objectContaining({
+        pdf_url: null,
+        informe_html_url: expect.stringContaining('idprestacion=101'),
+      }),
+      expect.objectContaining({
+        pdf_url: null,
+        informe_html_url: expect.stringContaining('idprestacion=202'),
+      }),
+    ]);
+  });
+
+  it('uses the onclick destination of a legacy portal receipt when href is a placeholder', () => {
+    const receipt = `<a href="#" onclick="window.open('/group/hhangaroa/comprobante?id=123');return false">Comprobante Portal Web paciente</a>`;
+    const [entry] = parseExamRowsFromHTML(row(receipt));
+
+    expect(entry.exam.portal_web_receipt_url).toBe(
+      'https://ris.mmrad.cl/group/hhangaroa/comprobante?id=123'
+    );
+  });
+});
