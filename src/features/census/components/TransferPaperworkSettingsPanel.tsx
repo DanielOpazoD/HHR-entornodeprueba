@@ -1,5 +1,8 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Save } from 'lucide-react';
+import { PaperworkPageNavigation } from './movements/transfer/PaperworkPageNavigation';
+import { groupPaperworkFields } from './movements/transfer/transferPaperworkPages';
 
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
@@ -14,7 +17,8 @@ import {
   getTransferPaperworkFieldModes,
   resolveTransferPaperworkFieldRule,
   type TransferPaperworkConfiguration,
-  type TransferPaperworkDocumentConfiguration,
+  updateTransferPaperworkRules,
+  validateTransferPaperworkConfiguration,
   type TransferPaperworkFieldMode,
   type TransferPaperworkFieldRule,
 } from '../services/transfer-paperwork/configuration';
@@ -22,7 +26,7 @@ import { TransferPaperworkPolicyConflictError } from '../services/transfer-paper
 import { getInstitutionalSuggestions } from '../services/transfer-paperwork/institutionalSuggestions';
 
 const inputClass =
-  'min-h-10 w-full rounded-md border border-slate-400 bg-white px-2.5 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 aria-invalid:border-red-700';
+  'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 aria-invalid:border-red-700';
 
 const modeLabels: Record<TransferPaperworkFieldMode, string> = {
   visible: 'Mostrar',
@@ -46,7 +50,7 @@ function FieldSetting({ field, rule, validate, onChange }: FieldSettingProps) {
 
   if (modes.length === 1) {
     return (
-      <div className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(9rem,1.1fr)_minmax(9rem,1fr)_minmax(0,1.4fr)] sm:items-start">
+      <div className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(9rem,1.1fr)_minmax(9rem,1fr)_minmax(0,1.4fr)] sm:items-center">
         <p className="text-sm font-medium text-slate-800">{field.label}</p>
         <p className="text-sm text-slate-600">Visible · campo protegido</p>
       </div>
@@ -60,8 +64,8 @@ function FieldSetting({ field, rule, validate, onChange }: FieldSettingProps) {
   };
 
   return (
-    <div className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(9rem,1.1fr)_minmax(9rem,1fr)_minmax(0,1.4fr)] sm:items-start">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800 sm:pt-2.5">
+    <div className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(9rem,1.1fr)_minmax(9rem,1fr)_minmax(0,1.4fr)] sm:items-center">
+      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
         {field.label}
       </label>
       <select
@@ -111,53 +115,21 @@ interface DraftPolicy {
   configuration: TransferPaperworkConfiguration;
 }
 
-function updateFieldRule(
-  configuration: TransferPaperworkConfiguration,
-  packId: string,
-  documentId: string,
-  key: string,
-  rule: TransferPaperworkFieldRule | undefined
-): TransferPaperworkConfiguration {
-  const updated = { ...configuration };
-  const documents = { ...updated[packId] };
-  const fields = { ...documents[documentId] };
-  if (rule) fields[key] = rule;
-  else delete fields[key];
-
-  if (Object.keys(fields).length) documents[documentId] = fields;
-  else delete documents[documentId];
-
-  if (Object.keys(documents).length) updated[packId] = documents;
-  else delete updated[packId];
-  return updated;
-}
-
-function validatePolicy(configuration: TransferPaperworkConfiguration) {
-  const normalized: Record<string, Record<string, TransferPaperworkDocumentConfiguration>> = {};
-  for (const pack of transferPaperworkPacks) {
-    for (const document of pack.documents) {
-      const rules = configuration[pack.id]?.[document.id];
-      if (!rules) continue;
-      const fields: Record<string, TransferPaperworkFieldRule> = {};
-      for (const field of document.fields) {
-        const candidate = rules[field.key];
-        if (!candidate) continue;
-        const rule = resolveTransferPaperworkFieldRule(field, candidate);
-        if (!rule)
-          return { invalid: { packId: pack.id, documentId: document.id, label: field.label } };
-        fields[field.key] = rule;
-      }
-      if (Object.keys(fields).length) (normalized[pack.id] ??= {})[document.id] = fields;
-    }
-  }
-  return { configuration: normalized };
-}
+const normalizeSearch = (value: string) =>
+  value
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es');
 
 function TransferPaperworkSettingsEditor() {
   const { policy, revision, status, error: loadError, save } = useTransferPaperworkPolicy();
   const [draft, setDraft] = useState<DraftPolicy>();
   const [selectedPackId, setPackId] = useState('');
   const [selectedDocumentId, setDocumentId] = useState('');
+  const [pageId, setPageId] = useState('');
+  const [search, setSearch] = useState('');
+  const form = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [validate, setValidate] = useState(false);
@@ -175,33 +147,31 @@ function TransferPaperworkSettingsEditor() {
   if (!pack || !document) return <p>Sin formularios de traslado disponibles.</p>;
 
   const rules = (draft?.configuration ?? policy)[pack.id]?.[document.id];
+  const query = normalizeSearch(search);
+  const matching = query
+    ? document.fields.filter(field => normalizeSearch(field.label).includes(query))
+    : document.fields;
+  const pages = groupPaperworkFields(matching);
+  const page = pages.find(item => item.id === pageId) ?? pages[0];
+  const resetSearch = () => {
+    setSearch('');
+    setPageId('');
+  };
   const suggestions = getInstitutionalSuggestions(document, rules);
 
-  const suggestInstitutionalValues = () => {
-    setDraft(previous => {
-      let configuration = previous?.configuration ?? policy;
-      for (const [key, rule] of Object.entries(suggestions)) {
-        configuration = updateFieldRule(configuration, pack.id, document.id, key, rule);
-      }
-      return { revision: previous?.revision ?? revision, configuration };
-    });
-    setMessage(
-      'Sugerencias incorporadas al borrador. Revisa los contactos y guarda para compartirlos.'
-    );
-    setSaveError('');
-  };
-
-  const updateRule = (key: string, rule: TransferPaperworkFieldRule | undefined) => {
-    setMessage('');
+  const editRules = (
+    changes: Readonly<Record<string, TransferPaperworkFieldRule | undefined>>,
+    notice = ''
+  ) => {
+    setMessage(notice);
     setSaveError('');
     setDraft(previous => ({
       revision: previous?.revision ?? revision,
-      configuration: updateFieldRule(
+      configuration: updateTransferPaperworkRules(
         previous?.configuration ?? policy,
         pack.id,
         document.id,
-        key,
-        rule
+        changes
       ),
     }));
   };
@@ -217,12 +187,22 @@ function TransferPaperworkSettingsEditor() {
   const saveDraft = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft || status !== 'ready' || stale || busy.current) return;
-    const result = validatePolicy(draft.configuration);
+    const result = validateTransferPaperworkConfiguration(draft.configuration);
     if (result.invalid) {
-      setPackId(result.invalid.packId);
-      setDocumentId(result.invalid.documentId);
-      setSaveError(`Revisa el ajuste de «${result.invalid.label}» antes de guardar.`);
-      setValidate(true);
+      const invalid = result.invalid;
+      flushSync(() => {
+        setPackId(invalid.packId);
+        setDocumentId(invalid.document.id);
+        setSearch('');
+        setPageId(
+          groupPaperworkFields(invalid.document.fields).find(item =>
+            item.fields.some(field => field.key === invalid.field.key)
+          )?.id ?? ''
+        );
+        setSaveError(`Revisa el ajuste de «${invalid.field.label}» antes de guardar.`);
+        setValidate(true);
+      });
+      form.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
       return;
     }
 
@@ -245,14 +225,14 @@ function TransferPaperworkSettingsEditor() {
   };
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="space-y-4">
+    <section aria-labelledby={`${id}-heading`} className="space-y-2">
       <header>
         <h2 id={`${id}-heading`} className="text-base font-bold text-slate-900">
           Campos de los formularios de traslado
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Omitir deja el espacio en blanco. Fijar reemplaza el campo con el valor institucional
-          indicado.
+          Omitir deja el espacio en blanco. Un valor fijo se completa automáticamente para este
+          hospital y documento.
         </p>
       </header>
       {status === 'loading' && (
@@ -266,15 +246,53 @@ function TransferPaperworkSettingsEditor() {
         </p>
       )}
       <form
+        ref={form}
         aria-labelledby={`${id}-heading`}
         method="post"
         noValidate
         onSubmit={event => void saveDraft(event)}
-        className="space-y-4"
+        className="space-y-2.5"
       >
-        <fieldset disabled={saving || status !== 'ready'} className="space-y-4">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {status === 'ready' && Object.keys(suggestions).length > 0 && (
+            <button
+              type="button"
+              disabled={saving || stale}
+              className={buttonClassName('outline', 'sm', 'mr-auto')}
+              onClick={() =>
+                editRules(
+                  suggestions,
+                  'Sugerencias incorporadas al borrador. Revisa los contactos y guarda para compartirlos.'
+                )
+              }
+            >
+              Usar datos institucionales sugeridos
+            </button>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {draft && (
+              <button
+                type="button"
+                className={buttonClassName('outline', 'sm')}
+                disabled={saving}
+                onClick={discard}
+              >
+                Descartar cambios
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={!draft || stale || saving || status !== 'ready'}
+              className={buttonClassName('primary', 'sm')}
+            >
+              <Save size={16} aria-hidden="true" />
+              {saving ? 'Guardando configuración…' : 'Guardar configuración'}
+            </button>
+          </div>
+        </div>
+        <fieldset disabled={saving || status !== 'ready'} className="space-y-2.5">
           <legend className="sr-only">Hospital, documento y campos</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-medium text-slate-800">
               Hospital de destino
               <select
@@ -284,6 +302,7 @@ function TransferPaperworkSettingsEditor() {
                 onChange={event => {
                   setPackId(event.target.value);
                   setDocumentId('');
+                  resetSearch();
                 }}
               >
                 {transferPaperworkPacks.map(item => (
@@ -299,7 +318,10 @@ function TransferPaperworkSettingsEditor() {
                 name="document"
                 value={document.id}
                 className={inputClass}
-                onChange={event => setDocumentId(event.target.value)}
+                onChange={event => {
+                  setDocumentId(event.target.value);
+                  resetSearch();
+                }}
               >
                 {pack.documents.map(item => (
                   <option value={item.id} key={item.id}>
@@ -309,35 +331,50 @@ function TransferPaperworkSettingsEditor() {
               </select>
             </label>
           </div>
-          {status === 'ready' && Object.keys(suggestions).length > 0 && (
-            <div className="space-y-2 rounded-md bg-blue-50 p-3 text-sm text-slate-700">
-              <p>
-                Los correos revisados repiten estos canales institucionales. Confirma su vigencia
-                antes de guardar. Los nombres de profesionales y las respuestas clínicas se
-                completan por separado.
-              </p>
-              <button
-                type="button"
-                className={buttonClassName('outline')}
-                onClick={suggestInstitutionalValues}
-              >
-                Usar datos institucionales sugeridos
-              </button>
-            </div>
-          )}
           {status === 'ready' && (
-            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-              {document.fields.map(field => (
-                <FieldSetting
-                  key={field.key}
-                  field={field}
-                  rule={rules?.[field.key]}
-                  validate={validate}
-                  onChange={rule => updateRule(field.key, rule)}
+            <div className="grid gap-2 sm:grid-cols-2 sm:items-end">
+              <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                Buscar campo
+                <input
+                  type="search"
+                  name="search-field"
+                  value={search}
+                  autoComplete="off"
+                  placeholder="Nombre del campo"
+                  className={inputClass}
+                  onChange={event => {
+                    setSearch(event.target.value);
+                    setPageId('');
+                  }}
                 />
-              ))}
+              </label>
+              {page && (
+                <PaperworkPageNavigation
+                  pages={pages}
+                  current={page}
+                  onSelect={item => setPageId(item.id)}
+                />
+              )}
             </div>
           )}
+          {status === 'ready' &&
+            (page ? (
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                {page.fields.map(field => (
+                  <FieldSetting
+                    key={field.key}
+                    field={field}
+                    rule={rules?.[field.key]}
+                    validate={validate}
+                    onChange={rule => editRules({ [field.key]: rule })}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p role="status" className="p-2 text-sm text-slate-600">
+                Sin campos que coincidan con la búsqueda.
+              </p>
+            ))}
         </fieldset>
         {(stale || saveError) && (
           <p
@@ -349,31 +386,9 @@ function TransferPaperworkSettingsEditor() {
               : saveError}
           </p>
         )}
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white py-3">
-          <p role="status" className="text-sm text-slate-700">
-            {message || (draft ? 'Cambios sin guardar.' : '')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {draft && (
-              <button
-                type="button"
-                className={buttonClassName('outline')}
-                disabled={saving}
-                onClick={discard}
-              >
-                Descartar cambios
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={!draft || stale || saving || status !== 'ready'}
-              className={buttonClassName('primary')}
-            >
-              <Save size={16} aria-hidden="true" />
-              {saving ? 'Guardando configuración…' : 'Guardar configuración'}
-            </button>
-          </div>
-        </div>
+        <p role="status" className="text-xs text-slate-700 empty:hidden">
+          {message || (draft ? 'Cambios sin guardar.' : '')}
+        </p>
       </form>
     </section>
   );

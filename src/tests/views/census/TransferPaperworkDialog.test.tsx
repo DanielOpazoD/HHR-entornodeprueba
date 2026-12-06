@@ -65,6 +65,9 @@ function showDialog(overrides: Partial<ComponentProps<typeof TransferPaperworkDi
   return { onSave, onClose, ...view };
 }
 
+const selectSection = (value: string) =>
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sección' }), { target: { value } });
+
 describe('TransferPaperworkDialog', () => {
   beforeEach(() => {
     downloadDocument.mockReset();
@@ -73,8 +76,10 @@ describe('TransferPaperworkDialog', () => {
 
   it('blocks only the incomplete document and preserves reviewed source values during download', async () => {
     showDialog();
+    selectSection('Datos del Censo/0');
     expect(screen.getByLabelText(/Nombre del paciente/)).toHaveAttribute('readonly');
     expect(screen.getByLabelText(/Nombre del paciente/)).toHaveValue('Persona sintética');
+    selectSection('episode');
     expect(screen.getByText('17 puntos')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Descargar DOCX' }));
@@ -134,6 +139,7 @@ describe('TransferPaperworkDialog', () => {
   it('retains a partial draft on failure and lets nursing retry without filling missing fields', async () => {
     const onSave = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     showDialog({ onSave, initialValues: {} });
+    selectSection('episode');
     const note = screen.getByLabelText('Observación de enfermería al traslado');
     fireEvent.change(note, { target: { value: 'Observación sintética' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
@@ -150,7 +156,7 @@ describe('TransferPaperworkDialog', () => {
     fireEvent.change(screen.getByLabelText(/Contacto/), {
       target: { value: 'Contacto sintético' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Cerrar$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar modal' }));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }));
     expect(onClose).toHaveBeenCalledOnce();
@@ -194,11 +200,15 @@ describe('TransferPaperworkDialog', () => {
     expect(screen.getByText('Egreso confirmado').nextElementSibling).toHaveTextContent(
       'Por confirmar'
     );
-    expect(screen.getByText('1 por aclarar')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Formulario IAAS' })).toHaveAccessibleDescription(
+      /1 por aclarar/
+    );
     expect(screen.queryByRole('button', { name: 'Registrar envío' })).not.toBeInTheDocument();
+    selectSection('Datos comunes/0');
     fireEvent.change(screen.getByLabelText('Responsable de los formularios'), {
       target: { value: 'Referente sintético' },
     });
+    selectSection('Datos del formulario/0');
     expect(screen.getByLabelText(/Contacto/)).toHaveAccessibleDescription(
       'Dato común: Referente sintético.'
     );
