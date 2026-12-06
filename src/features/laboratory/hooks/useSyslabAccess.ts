@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   openSyslabLoginWindow,
   requestSyslabExtensionStatus,
-} from '@/services/laboratory/syslabExtensionBridge';
+} from '@/features/laboratory/services/syslabExtensionBridge';
 
-import { checkSyslabConnection, usesRemoteSyslab } from '@/services/laboratory/syslabService';
+import {
+  checkSyslabConnection,
+  usesRemoteSyslab,
+} from '@/features/laboratory/services/syslabService';
 
 type SyslabAccessState = 'checking' | 'connected' | 'login-required' | 'unavailable';
 

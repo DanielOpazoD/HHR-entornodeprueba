@@ -3,7 +3,7 @@ import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
 import {
   fetchSyslabExamDetails,
   fetchSyslabPdfArrayBuffer,
-} from '@/services/laboratory/syslabService';
+} from '@/features/laboratory/services/syslabService';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 import type { AnalysisViewTab, LabAnalysisData } from '@/types/domain/labAnalyticsTypes';
 import type { ProgressState } from '../types/labViewerTypes';

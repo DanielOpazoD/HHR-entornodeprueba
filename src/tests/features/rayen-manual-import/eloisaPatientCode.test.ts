@@ -6,7 +6,7 @@ import {
   parseEloisaPatientCode,
   serializeEloisaPatientPayload,
   type EloisaManualPatientPayload,
-} from '@/features/rayen-manual-import/domain/eloisaPatientCode';
+} from '@/features/rayen-import/domain/eloisaPatientCode';
 
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { getTodayISO } from '@/utils/dateUtils';
+import { getTodayISO } from '@/utils/dateCoreUtils';
 import { BedType } from '@/types/domain/beds';
 import { useCensusTableModel } from '@/features/census/hooks/useCensusTableModel';
 import { DataFactory } from '@/tests/factories/DataFactory';

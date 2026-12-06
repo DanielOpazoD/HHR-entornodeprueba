@@ -5,12 +5,12 @@ import { useLabViewerAnalysis } from '@/features/laboratory/hooks/useLabViewerAn
 import {
   fetchSyslabExamDetails,
   fetchSyslabPdfArrayBuffer,
-} from '@/services/laboratory/syslabService';
+} from '@/features/laboratory/services/syslabService';
 import { extractPdfText } from '@/features/laboratory/services/labPdfTextSupport';
 import { saveLabResults } from '@/features/laboratory/services/labFirestoreService';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   fetchSyslabExamDetails: vi.fn(),
   fetchSyslabPdfArrayBuffer: vi.fn(),
 }));

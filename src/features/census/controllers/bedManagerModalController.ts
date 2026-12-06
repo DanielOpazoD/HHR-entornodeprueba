@@ -1,4 +1,4 @@
-import { BedBlockSchema } from '@/schemas/inputSchemas';
+import { BedBlockSchema } from '@/features/census/validation/inputSchemas';
 import { failWithCode, ok, type ControllerResult } from '@/shared/contracts/controllerResult';
 
 export interface BedManagerModalState {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEloisaAdmissionInput } from '@/features/census/components/eloisaAdmissionInput';
-import type { EloisaManualPatientPayload } from '@/features/rayen-manual-import';
+import type { EloisaManualPatientPayload } from '@/features/rayen-import/manual-import';
 
 const payload: EloisaManualPatientPayload = {
   version: 2,

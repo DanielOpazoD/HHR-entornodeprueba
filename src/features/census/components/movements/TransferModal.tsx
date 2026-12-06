@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Baby, ChevronRight, ClipboardList, Share2 } from 'lucide-react';
-import { getTimeRoundedToStep } from '@/utils/dateUtils';
+import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { TransferEvacuationSection } from '@/features/census/components/movements/transfer/TransferEvacuationSection';
 import { TransferReceivingSection } from '@/features/census/components/movements/transfer/TransferReceivingSection';

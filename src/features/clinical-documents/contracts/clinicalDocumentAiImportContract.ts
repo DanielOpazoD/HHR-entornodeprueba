@@ -23,8 +23,7 @@ interface ClinicalDocumentAiImportParseFailure {
 }
 
 export type ClinicalDocumentAiImportParseResult =
-  | ClinicalDocumentAiImportParseSuccess
-  | ClinicalDocumentAiImportParseFailure;
+  ClinicalDocumentAiImportParseSuccess | ClinicalDocumentAiImportParseFailure;
 
 export interface ClinicalDocumentAiImportValidationResult {
   ok: boolean;

@@ -12,7 +12,7 @@ import type {
   WoundCareConsent,
   WoundCareAuditActor,
   WoundCarePhoto,
-} from '@/types/domain/woundCare';
+} from '@/features/wound-care/types/woundCare';
 import type { BackupStorageMutationResult } from '@/services/backup/backupStorageRuntimeSupport';
 
 // ============================================================================

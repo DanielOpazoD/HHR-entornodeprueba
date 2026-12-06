@@ -5,9 +5,9 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.unmock('@/services/laboratory/syslabService');
+vi.unmock('@/features/laboratory/services/syslabService');
 
-vi.mock('@/services/laboratory/syslabExtensionBridge', () => ({
+vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
   cleanRutForSyslab: (rut: string) =>
     rut.replace(/\./g, '').replace(/-.*$/, '').replace(/\D/g, '').trim(),
   requestSyslabExtensionStatus: vi.fn().mockResolvedValue({
@@ -41,7 +41,7 @@ import {
   searchSyslabExams,
   fetchSyslabExamDetails,
   fetchSyslabPdfBlobUrl,
-} from '@/services/laboratory/syslabService';
+} from '@/features/laboratory/services/syslabService';
 
 const setImportMetaEnv = (values: Record<string, unknown>) => {
   Object.assign(import.meta.env as Record<string, unknown>, values);

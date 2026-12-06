@@ -6,8 +6,12 @@
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { FlaskConical, Loader2, X } from 'lucide-react';
-import { getLabResults, buildLabSummaryText } from '@/features/laboratory';
-import { searchSyslabExams, fetchSyslabExamDetails } from '@/services/laboratory/syslabService';
+import {
+  getLabResults,
+  buildLabSummaryText,
+  searchSyslabExams,
+  fetchSyslabExamDetails,
+} from '@/features/laboratory';
 import type { LabResultRow } from '@/types/domain/labExamTypes';
 
 interface ClinicalDocumentLabInsertDialogProps {

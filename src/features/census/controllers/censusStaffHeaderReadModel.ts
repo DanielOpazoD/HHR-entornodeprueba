@@ -1,4 +1,4 @@
-import type { Statistics } from '@/types/domain/statistics';
+import type { Statistics } from '@/features/census/types/statistics';
 import type { CensusHeaderPatientContract } from '@/features/census/controllers/censusStaffHeaderController';
 import {
   type CensusAccessProfile,

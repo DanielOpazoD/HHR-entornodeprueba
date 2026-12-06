@@ -10,7 +10,7 @@ import type {
   CensusLabEntry,
   CensusLabPatient,
   CensusLabDateRange,
-} from '@/services/laboratory/syslabJobs';
+} from '@/features/laboratory/services/syslabJobs';
 import { CensusLaboratoryPeriod } from './CensusLaboratoryPeriod';
 import {
   censusLaboratoryDraftRange,

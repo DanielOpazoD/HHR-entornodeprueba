@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import type { Statistics } from '@/types/domain/statistics';
+import type { Statistics } from '@/features/census/types/statistics';
 import { StaffSelector } from './StaffSelector';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';

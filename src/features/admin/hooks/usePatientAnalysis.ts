@@ -13,7 +13,7 @@ import {
 import {
   defaultPatientMasterWritePort,
   type PatientMasterWritePort,
-} from '@/application/ports/patientMasterPort';
+} from '@/features/admin/patient-flow/patientMasterPort';
 import { defaultAuditPort, type AuditPort } from '@/application/ports/auditPort';
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import { patientAnalysisLogger } from '@/hooks/hookLoggers';

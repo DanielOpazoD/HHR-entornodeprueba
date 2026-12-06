@@ -1,6 +1,6 @@
 import React from 'react';
 import { LogOut } from 'lucide-react';
-import { getTimeRoundedToStep } from '@/utils/dateUtils';
+import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { ClinicalCribStatusSection } from '@/features/census/components/movements/discharge/ClinicalCribStatusSection';
 import { DischargeStatusRadioGroup } from '@/features/census/components/movements/discharge/DischargeStatusRadioGroup';

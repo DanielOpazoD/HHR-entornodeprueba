@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { EpisodeContext } from '@/features/wound-care/use-cases/woundCareUseCases';
-import type { WoundCareConsent } from '@/types/domain/woundCare';
+import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import { useWoundCareUpload } from '../hooks/useWoundCareUpload';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';

@@ -1,6 +1,6 @@
 import type { CensusCopySource } from '../hooks/censusPromptController';
 import type { BedDefinition } from '@/types/domain/beds';
-import type { Statistics } from '@/types/domain/statistics';
+import type { Statistics } from '@/features/census/types/statistics';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CSSProperties } from 'react';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';

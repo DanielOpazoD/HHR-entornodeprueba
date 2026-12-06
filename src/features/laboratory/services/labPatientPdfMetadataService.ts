@@ -1,4 +1,4 @@
-import { fetchSyslabPdfArrayBuffer } from '@/services/laboratory/syslabService';
+import { fetchSyslabPdfArrayBuffer } from '@/features/laboratory/services/syslabService';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 import { extractPdfText, normalizePdfText } from './labPdfTextSupport';
 

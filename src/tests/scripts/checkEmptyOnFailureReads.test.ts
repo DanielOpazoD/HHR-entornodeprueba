@@ -110,7 +110,7 @@ describe('check-empty-on-failure-reads', () => {
   it.each([
     'src/features/radiology/services/mmradService.ts',
     'src/features/census/services/patientUpcHistoryService.ts',
-    'src/services/laboratory/syslabService.ts',
+    'src/features/laboratory/services/syslabService.ts',
     'src/features/census/services/patientHistoryService.ts',
     'src/services/cudyr/cudyrStorageQuery.ts',
     'src/services/backup/censusStorageService.ts',

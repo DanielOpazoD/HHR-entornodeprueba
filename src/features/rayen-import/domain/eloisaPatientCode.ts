@@ -95,12 +95,7 @@ const EloisaManualPatientSchema = z.union([
 export type EloisaManualPatientPayload = z.infer<typeof EloisaManualPatientSchema>;
 
 export type EloisaPatientCodeErrorCode =
-  | 'empty'
-  | 'incomplete'
-  | 'unsupported_version'
-  | 'corrupt'
-  | 'expired'
-  | 'invalid_payload';
+  'empty' | 'incomplete' | 'unsupported_version' | 'corrupt' | 'expired' | 'invalid_payload';
 
 export class EloisaPatientCodeError extends Error {
   constructor(

@@ -147,7 +147,7 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Online Eloisa import has an isolated toolbar fallback.',
   'src/features/rayen-import/census-status':
     'Hospitalization report lookup/download requires a live Eloísa session and loads on click.',
-  'src/features/rayen-manual-import': 'Manual import dialog opens on request.',
+  'src/features/rayen-import/manual-import': 'Manual import dialog opens on request.',
   'src/hooks/admin/SystemHealthReporterBridge':
     'Optional deferred diagnostics are caught by their loader.',
   'src/services/auth/authAccessResolution':

@@ -16,7 +16,7 @@ import type {
   WoundCareAuditActor,
   WoundCareConsent,
   WoundCarePhoto,
-} from '@/types/domain/woundCare';
+} from '@/features/wound-care/types/woundCare';
 
 // ============================================================================
 // Mocks & Fixtures

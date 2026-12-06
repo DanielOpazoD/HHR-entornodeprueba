@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { getTodayISO, isFutureDate } from '@/utils/dateCoreUtils';
+import { formatDateDDMMYYYY, formatDateForDisplay } from '@/utils/dateDisplayUtils';
+import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import {
-  formatDateDDMMYYYY,
-  getTodayISO,
-  formatDateForDisplay,
-  getTimeRoundedToStep,
-  isFutureDate,
   isBusinessDay,
   getShiftSchedule,
   resolveClinicalDayBounds,
@@ -15,7 +13,7 @@ import {
   isAdmittedDuringShift,
   calculateHospitalizedDays,
   calculateDischargeStayDays,
-} from '@/utils/dateUtils';
+} from '@/utils/clinicalDayUtils';
 
 describe('dateUtils', () => {
   describe('formatDateDDMMYYYY', () => {

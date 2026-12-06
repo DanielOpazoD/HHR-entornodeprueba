@@ -13,7 +13,7 @@ import type {
   WoundCareAuditActor,
   WoundCareConsent,
   WoundCarePhoto,
-} from '@/types/domain/woundCare';
+} from '@/features/wound-care/types/woundCare';
 import type { EpisodeContext } from '@/features/wound-care/use-cases/woundCareUseCases';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 import {

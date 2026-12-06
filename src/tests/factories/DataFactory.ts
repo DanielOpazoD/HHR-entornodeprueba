@@ -5,7 +5,7 @@ import type { DischargeData, TransferData, CMAData } from '@/types/domain/moveme
 import type { PatientData } from '@/types/domain/patient';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
 import type { MasterPatient } from '@/types/domain/patientMaster';
-import type { Statistics } from '@/types/domain/statistics';
+import type { Statistics } from '@/features/census/types/statistics';
 import { BEDS } from '@/constants/beds';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 

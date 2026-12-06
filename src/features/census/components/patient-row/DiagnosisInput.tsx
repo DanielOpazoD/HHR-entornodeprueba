@@ -14,7 +14,7 @@ import {
   isGinecobstetriciaSpecialty,
   isObstetricGinecobstetricia,
 } from '@/shared/census/ginecobstetriciaClassification';
-import { PatientInputSchema } from '@/schemas/inputSchemas';
+import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
 
 import { BaseCellProps, DebouncedTextHandler } from './inputCellTypes';
 import { PatientEmptyCell } from './PatientEmptyCell';

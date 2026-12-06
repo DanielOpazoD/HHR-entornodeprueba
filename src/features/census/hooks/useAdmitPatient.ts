@@ -18,8 +18,8 @@ import {
   type AdmitPatientInput,
   type AdmitPatientOutcome,
   type AdmitPatientPort,
-} from '@/application/daily-record/commands/admitPatientCommand';
-import { defaultDailyRecordAdmitPatientPort } from '@/services/daily-record/dailyRecordAdmitPatientPort';
+} from '@/features/census/commands/admitPatientCommand';
+import { defaultDailyRecordAdmitPatientPort } from '@/features/census/services/dailyRecordAdmitPatientPort';
 
 export type AdmitPatientHookInput = Omit<AdmitPatientInput, 'actor'>;
 

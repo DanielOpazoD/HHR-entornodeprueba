@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PatientInputSchema } from '@/schemas/inputSchemas';
+import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
 
 const patient = (age: string) => ({
   patientName: 'Paciente prueba',

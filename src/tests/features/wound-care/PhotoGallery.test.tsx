@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { PhotoGallery } from '@/features/wound-care/components/PhotoGallery';
-import type { WoundCarePhoto, WoundCareAuditActor } from '@/types/domain/woundCare';
+import type { WoundCarePhoto, WoundCareAuditActor } from '@/features/wound-care/types/woundCare';
 
 type MockPhotoLightboxProps = {
   photos: WoundCarePhoto[];

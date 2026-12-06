@@ -4,7 +4,7 @@ import {
   readCensusLaboratoryState,
   readRemoteSyslabDetailsJob,
   requestSyslabJob,
-} from '@/services/laboratory/syslabJobs';
+} from '@/features/laboratory/services/syslabJobs';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 vi.mock('@/services/auth/authRequestHeaders', () => ({

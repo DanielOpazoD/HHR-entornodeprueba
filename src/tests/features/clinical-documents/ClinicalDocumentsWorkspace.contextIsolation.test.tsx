@@ -52,8 +52,9 @@ vi.mock('@/features/clinical-documents/hooks/useClinicalAttachments', () => ({
     isUploadingAttachment: false,
   }),
 }));
-vi.mock('@/features/laboratory', () => ({ getLabResults, buildLabSummaryText }));
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory', () => ({
+  getLabResults,
+  buildLabSummaryText,
   searchSyslabExams,
   fetchSyslabExamDetails,
 }));

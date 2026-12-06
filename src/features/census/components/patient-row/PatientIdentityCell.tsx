@@ -14,7 +14,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { DebouncedInput } from '@/components/ui/DebouncedInput';
-import { PatientInputSchema } from '@/schemas/inputSchemas';
+import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
 import { isValidRut } from '@/utils/rutUtils';
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { parseTimeMinutes } from '@/utils/clinicalDayUtils';

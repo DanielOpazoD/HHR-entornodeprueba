@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
 import type { PatientData } from '@/types/domain/patient';
 
-import { PatientInputSchema } from '@/schemas/inputSchemas';
+import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
 import { isE2EEditableRecordOverrideEnabled } from '@/shared/runtime/e2eRuntime';
 
 type TextChangeDispatcher<TField extends string> = (

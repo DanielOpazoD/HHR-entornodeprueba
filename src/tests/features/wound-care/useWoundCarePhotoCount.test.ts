@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { WoundCarePhotoCountProvider } from '@/features/wound-care/hooks/WoundCarePhotoCountContext';
 import { useWoundCarePhotoCount } from '@/features/wound-care/hooks/useWoundCarePhotoCount';
 import { WoundCarePhotoRepository } from '@/features/wound-care/services/WoundCarePhotoRepository';

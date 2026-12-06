@@ -9,7 +9,7 @@ vi.unmock('@/features/laboratory/hooks/useLabViewer');
 const mockSearchSyslabExams = vi.fn();
 const mockGetPatientByRut = vi.fn();
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   searchSyslabExams: (...args: unknown[]) => mockSearchSyslabExams(...args),
   fetchSyslabExamDetails: vi.fn(),
   fetchSyslabPdfArrayBuffer: vi.fn(),

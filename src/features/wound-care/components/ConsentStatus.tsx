@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShieldCheck, ShieldAlert, ShieldOff } from 'lucide-react';
-import type { WoundCareConsent } from '@/types/domain/woundCare';
+import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 
 export type ConsentDisplayState = 'none' | 'signed' | 'revoked';
 

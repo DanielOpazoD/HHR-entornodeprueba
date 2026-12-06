@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EloisaPatientCodeImportModal } from '@/features/rayen-manual-import/components/EloisaPatientCodeImportModal';
+import { EloisaPatientCodeImportModal } from '@/features/rayen-import/components/EloisaPatientCodeImportModal';
 import {
   createEloisaPatientCode,
   type EloisaManualPatientPayload,
-} from '@/features/rayen-manual-import/domain/eloisaPatientCode';
+} from '@/features/rayen-import/domain/eloisaPatientCode';
 
 const payload: EloisaManualPatientPayload = {
   version: 2,

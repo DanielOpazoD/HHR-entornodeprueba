@@ -10,8 +10,9 @@ const { getLabResults, buildLabSummaryText, searchSyslabExams, fetchSyslabExamDe
     fetchSyslabExamDetails: vi.fn(),
   }));
 
-vi.mock('@/features/laboratory', () => ({ getLabResults, buildLabSummaryText }));
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory', () => ({
+  getLabResults,
+  buildLabSummaryText,
   searchSyslabExams,
   fetchSyslabExamDetails,
 }));

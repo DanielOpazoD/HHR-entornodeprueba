@@ -10,8 +10,8 @@ import {
   cleanRutForSyslab,
   fetchSyslabExamDetails,
   searchSyslabExams,
-} from '@/services/laboratory/syslabService';
-import { isSyslabExtensionLink } from '@/services/laboratory/syslabExtensionBridge';
+} from '@/features/laboratory/services/syslabService';
+import { isSyslabExtensionLink } from '@/features/laboratory/services/syslabExtensionBridge';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { LabAnalysisData } from '@/types/domain/labAnalyticsTypes';
 import type { LabResultRow, SyslabExamItem } from '@/types/domain/labExamTypes';

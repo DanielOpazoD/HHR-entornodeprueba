@@ -7,7 +7,7 @@ import {
   filterSystemHealthStatsForTriage,
 } from '@/features/admin/components/systemHealthIncidentUtils';
 import { baseStatus } from '@/tests/features/admin/systemHealthIncidentTestFixtures';
-import { serializeEloisaPatientPayload } from '@/features/rayen-manual-import/domain/eloisaPatientCode';
+import { serializeEloisaPatientPayload } from '@/features/rayen-import/domain/eloisaPatientCode';
 import { buildOperationalTelemetryAlert } from '@/shared/observability/operationalTelemetryIngestPolicy';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 

@@ -15,7 +15,7 @@ vi.mock('firebase/firestore', async original => ({
   doc: vi.fn(() => ({ id: 'synthetic-ref' })),
   getDoc: vi.fn(),
 }));
-vi.mock('@/services/laboratory/syslabService', () => ({ searchSyslabExams: vi.fn() }));
+vi.mock('@/features/laboratory/services/syslabService', () => ({ searchSyslabExams: vi.fn() }));
 vi.mock('@/features/laboratory/services/labPatientPdfMetadataService', () => ({
   resolveLabPatientBirthDateFromPdf: vi.fn(),
 }));
