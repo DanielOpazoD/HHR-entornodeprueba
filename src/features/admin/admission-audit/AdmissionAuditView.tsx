@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import { downloadBlob } from '@/services/exporters/exportDownload';
+import { downloadBlob } from '@/utils/downloadBlob';
 import {
   auditClock,
   withinAdmissionHistory,

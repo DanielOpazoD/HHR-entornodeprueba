@@ -1,7 +1,7 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
-import type { RowMenuAlign } from './patientRowUiContracts';
+import type { RowMenuAlign } from './patientRowContracts';
 
 interface PatientRowMenuPortalProps {
   anchorRef: React.RefObject<HTMLDivElement | null>;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isValidHourMinute,
   resolveValidHourMinuteOrFallback,
-} from '@/application/census/controllers/timeInputController';
+} from '@/features/census/controllers/timeInputController';
 
 describe('timeInputController', () => {
   it('validates canonical HH:mm values', () => {

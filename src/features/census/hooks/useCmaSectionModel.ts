@@ -5,7 +5,7 @@ import type { CMAData } from '@/types/domain/movements';
 import { resolveMovementSectionState } from '@/features/census/controllers/censusMovementSectionController';
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActions';
-import type { CensusMovementSectionModel } from '@/features/census/types/censusMovementSectionModelTypes';
+import type { CensusMovementSectionModel } from '@/features/census/controllers/censusMovementTableHeaders';
 
 interface UseCmaSectionModelParams {
   cma: CMAData[] | null | undefined;

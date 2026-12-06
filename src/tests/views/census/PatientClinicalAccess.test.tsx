@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { PatientClinicalAccessProps } from '@/features/census/components/patient-row/patientRowInputViewContracts';
+import type { PatientClinicalAccessProps } from '@/features/census/components/patient-row/patientRowContracts';
 
 vi.mock('@/features/laboratory', () => ({
   LabResultsViewerModal: ({ onRequestExams }: { onRequestExams?: () => void }) => (

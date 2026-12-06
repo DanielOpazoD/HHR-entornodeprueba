@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { BedDefinition } from '@/types/domain/beds';
 import type { BedType } from '@/types/domain/beds';
 
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowUiContracts';
+import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 import type {
   PatientMainRowBindings,
   PatientRowModalsBindings,

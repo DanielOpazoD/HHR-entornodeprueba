@@ -6,7 +6,7 @@ import {
   resolveSafeRecipients,
   resolveUpdateRecipient,
   resolveVisibleRecipients,
-} from '@/application/census/controllers/censusEmailRecipientsController';
+} from '@/features/census/email/controllers/censusEmailRecipientsController';
 import {
   buildCensusEmailRecipientsBulkEditorState,
   buildCensusEmailRecipientsEditorResetState,

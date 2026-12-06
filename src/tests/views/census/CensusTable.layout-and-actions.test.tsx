@@ -135,7 +135,7 @@ vi.mock('@/features/census/components/demographics/DemographicsModal', () => ({
     ) : null,
 }));
 
-vi.mock('@/components/ui/ResizableHeader', () => ({
+vi.mock('@/features/census/components/ResizableHeader', () => ({
   ResizableHeader: ({
     children,
     className,

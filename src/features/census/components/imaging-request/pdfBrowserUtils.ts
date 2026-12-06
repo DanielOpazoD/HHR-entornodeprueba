@@ -4,9 +4,14 @@ import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRunti
 
 import { injectPrintScript } from '@/services/pdf/pdfBase';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
-import type { CustomMark } from './pdfMarkTypes';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+
+export interface CustomMark {
+  x: number;
+  y: number;
+  text?: string;
+}
 
 const MARK_TEXT_Y_OFFSET = 3;
 const MARK_X_OFFSET = 4;

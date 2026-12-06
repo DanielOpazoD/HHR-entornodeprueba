@@ -7,7 +7,10 @@ import {
   getTransferPaperworkConfiguredFieldValue,
   type TransferPaperworkDocumentConfiguration,
 } from './configuration';
-import { TransferPaperworkDownloadError } from './downloadError';
+
+export class TransferPaperworkDownloadError extends Error {
+  override name = 'TransferPaperworkDownloadError';
+}
 
 const escapeXml = (value: string): string =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

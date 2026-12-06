@@ -17,7 +17,7 @@ import {
   type TransferPaperworkConfiguration,
   type TransferPaperworkDocumentConfiguration,
 } from '@/features/census/services/transfer-paperwork/configuration';
-import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
+import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/templateValues';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
 import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';

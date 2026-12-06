@@ -213,7 +213,7 @@ describe('chunkingPolicy', () => {
     const domainModulesSource = readSource('src/hooks/useDailyRecordDomainModules.ts');
 
     expect(domainModulesSource).not.toMatch(
-      /from ['"]@\/(?:hooks\/(?:useHandoffManagement|usePatientDischarges|usePatientTransfers|useCMA|useShiftStaffManagement)|features\/handoff\/hooks\/useHandoffManagement|features\/census\/hooks\/(?:usePatientDischarges|usePatientTransfers|useCMA))['"]/
+      /from ['"]@\/(?:hooks\/(?:useHandoffManagement|usePatientDischarges|usePatientTransfers|useCMA|useShiftStaffManagement)|features\/handoff\/hooks\/useHandoffManagement|features\/census\/hooks\/(?:usePatientDischarges|usePatientTransfers|useCMA|useShiftStaffManagement))['"]/
     );
   });
 

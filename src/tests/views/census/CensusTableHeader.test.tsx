@@ -26,7 +26,7 @@ vi.mock('@/features/census/components/CensusActionHeaderCell', () => ({
   },
 }));
 
-vi.mock('@/components/ui/ResizableHeader', () => ({
+vi.mock('@/features/census/components/ResizableHeader', () => ({
   ResizableHeader: ({ children }: { children: React.ReactNode }) => {
     resizableSpy(children);
     return <th>{children}</th>;

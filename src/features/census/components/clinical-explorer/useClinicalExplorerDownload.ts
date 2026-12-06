@@ -6,7 +6,7 @@ import {
   type MMRADExam,
 } from '@/features/radiology/public';
 import type { ClinicalExplorerPatient } from '@/features/census/controllers/clinicalExplorerController';
-import { downloadBlob } from '@/services/exporters/exportDownload';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import {
   calendarStampInClinicalTimeZone,

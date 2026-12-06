@@ -1,5 +1,5 @@
 import React from 'react';
-import { DebouncedTextarea } from '@/components/ui/DebouncedTextarea';
+import { DebouncedTextarea } from '@/features/handoff/components/DebouncedTextarea';
 
 interface HandoffObservationsCellProps {
   noteValue: string;

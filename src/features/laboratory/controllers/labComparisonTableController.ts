@@ -3,7 +3,14 @@ import {
   COMPARISON_GROUP_ORDER,
   type ComparisonGroupLabel,
 } from '../constants/labComparisonGroupingConstants';
-import { COMPARISON_PINNABLE_VARIABLES } from '../constants/labComparisonPreferenceConstants';
+
+export const COMPARISON_PINNABLE_VARIABLES = [
+  'Creatinina',
+  'Proteina C Reactiva',
+  'RPC',
+  'RAC',
+  'Hemoglobina',
+];
 
 export interface ComparisonGroup {
   label: ComparisonGroupLabel;

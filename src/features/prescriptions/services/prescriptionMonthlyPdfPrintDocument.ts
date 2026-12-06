@@ -4,13 +4,18 @@ import {
   resolvePrescriptionAssignmentScope,
   type PrescriptionRecord,
 } from '@/features/prescriptions/types/prescriptionTypes';
-import type {
-  PrescriptionMonthlyPdfColorMode,
-  PrescriptionMonthlyPdfImageQuality,
-  PrescriptionsPerPageOption,
-} from '@/features/prescriptions/services/prescriptionMonthlyPdfTypes';
 import { formatDateDDMMYYYY, readClinicalTimestamp } from '@/utils/dateDisplayUtils';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
+
+export type PrescriptionsPerPageOption = 1 | 2 | 4 | 6;
+export type PrescriptionMonthlyPdfColorMode = 'color' | 'grayscale';
+export type PrescriptionMonthlyPdfImageQuality = 'medium' | 'reduced' | 'compact' | 'low';
+
+export interface PrescriptionMonthlyPdfOptions {
+  prescriptionsPerPage: PrescriptionsPerPageOption;
+  colorMode: PrescriptionMonthlyPdfColorMode;
+  imageQuality: PrescriptionMonthlyPdfImageQuality;
+}
 
 export const PRESCRIPTION_MONTHLY_PRINT_ROOT_ID = 'prescription-monthly-print-root';
 export const PRESCRIPTION_MONTHLY_PRINT_STYLE_ID = 'prescription-monthly-print-style';

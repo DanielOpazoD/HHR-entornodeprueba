@@ -1,6 +1,6 @@
 import React from 'react';
 import { Compass } from 'lucide-react';
-import { ResizableHeader } from '@/components/ui/ResizableHeader';
+import { ResizableHeader } from '@/features/census/components/ResizableHeader';
 import { useClinicalExplorerLaunch } from './clinical-explorer/clinicalExplorerLaunch';
 
 interface CensusActionHeaderCellProps {

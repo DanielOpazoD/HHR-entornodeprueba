@@ -1,6 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
-import type { CensusMovementTableHeader } from '@/features/census/types/censusMovementTableTypes';
+import type { CensusMovementTableHeader } from '@/features/census/controllers/censusMovementTableHeaders';
 
 interface CensusMovementSectionLayoutProps {
   title: string;

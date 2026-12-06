@@ -1,6 +1,6 @@
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
-import { buildMonthRecordPrefix } from '@/services/storage/storageDateSupport';
+import { buildMonthRecordPrefix } from '@/utils/dateCoreUtils';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';

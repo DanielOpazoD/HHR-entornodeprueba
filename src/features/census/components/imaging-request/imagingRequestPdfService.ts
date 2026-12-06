@@ -17,7 +17,7 @@ import {
   ENCUESTA_FIELD_COORDS,
   CONSENTIMIENTO_FIELD_COORDS,
 } from './imagingRequestPdfCoordinates';
-import type { CustomMark } from './pdfMarkTypes';
+import type { CustomMark } from './pdfBrowserUtils';
 import {
   createUppercaseTextDrawer,
   drawCustomMarks,
@@ -29,7 +29,7 @@ import {
 
 // Re-export constants for backwards compatibility and tests
 export { SOLICITUD_FIELD_COORDS, ENCUESTA_FIELD_COORDS, CONSENTIMIENTO_FIELD_COORDS };
-export type { CustomMark } from './pdfMarkTypes';
+export type { CustomMark } from './pdfBrowserUtils';
 
 // ── Template PDF paths ──
 export const SOLICITUD_TEMPLATE_PATH = '/docs/solicitud-imagen.pdf';

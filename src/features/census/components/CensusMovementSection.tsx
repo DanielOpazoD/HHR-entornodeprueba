@@ -1,6 +1,6 @@
 import React from 'react';
-import type { CensusMovementTableHeader } from '@/features/census/types/censusMovementTableTypes';
-import type { CensusMovementSectionModel } from '@/features/census/types/censusMovementSectionModelTypes';
+import type { CensusMovementTableHeader } from '@/features/census/controllers/censusMovementTableHeaders';
+import type { CensusMovementSectionModel } from '@/features/census/controllers/censusMovementTableHeaders';
 import { CensusMovementSectionLayout } from '@/features/census/components/CensusMovementSectionLayout';
 
 interface CensusMovementSectionProps<TItem> {

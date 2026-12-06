@@ -1,5 +1,5 @@
 import type { CMAData } from '@/types/domain/movements';
-import type { CensusMovementTableHeader } from '@/features/census/types/censusMovementTableTypes';
+import type { CensusMovementTableHeader } from '@/features/census/controllers/censusMovementTableHeaders';
 
 export const CMA_TABLE_HEADERS: readonly CensusMovementTableHeader[] = [
   { label: 'Cama', className: 'w-20' },

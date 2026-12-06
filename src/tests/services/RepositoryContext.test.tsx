@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DefaultRepositoryProvider,
   RepositoryProvider,
-  createTestRepositoryContainer,
+  createRepositoryContainer,
   useRepositories,
 } from '@/context/RepositoryContext';
 import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
@@ -22,7 +22,7 @@ describe('RepositoryContext', () => {
       getForDate: vi.fn(),
     } as never;
 
-    const repositories = createTestRepositoryContainer({
+    const repositories = createRepositoryContainer({
       dailyRecord: customDailyRecordRepository,
     });
 

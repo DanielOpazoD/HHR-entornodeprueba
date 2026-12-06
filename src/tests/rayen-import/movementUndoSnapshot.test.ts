@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMovementUndoSnapshot } from '@/utils/movementUndoSnapshot';
+import { buildMovementUndoSnapshot } from '@/application/census/movementRowBuilder';
 
 describe('buildMovementUndoSnapshot', () => {
   it('excluye el caché de sincronización y conserva los datos clínicos visibles', () => {

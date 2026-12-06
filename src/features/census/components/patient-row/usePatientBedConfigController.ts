@@ -1,7 +1,7 @@
 import { MouseEvent, useCallback } from 'react';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
-import type { PatientBedConfigCallbacks } from './patientRowBedConfigContracts';
-import type { MaybePromiseVoid } from './patientRowUiContracts';
+import type { PatientBedConfigCallbacks } from './patientRowContracts';
+import type { MaybePromiseVoid } from './patientRowContracts';
 import { buildPatientBedConfigCardState } from '@/features/census/controllers/patientBedConfigCardController';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 

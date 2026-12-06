@@ -86,7 +86,7 @@ vi.mock('@/features/census/components/EmptyBedRow', () => ({
   ),
 }));
 
-vi.mock('@/components/ui/ResizableHeader', () => ({
+vi.mock('@/features/census/components/ResizableHeader', () => ({
   ResizableHeader: ({
     children,
     className,

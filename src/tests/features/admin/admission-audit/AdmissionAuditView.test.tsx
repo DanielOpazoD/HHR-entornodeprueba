@@ -16,7 +16,7 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.u
 vi.mock('@/features/admin/services/admissionAuditCensus', () => ({
   readAdmissionAuditCensus: (...args: unknown[]) => mocks.read(...args),
 }));
-vi.mock('@/services/exporters/exportDownload', () => ({
+vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: (...args: unknown[]) => mocks.download(...args),
 }));
 vi.mock('@/features/rayen-import/admission-audit', async original => ({

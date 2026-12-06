@@ -1,7 +1,22 @@
 import type { DataSet } from 'dicom-parser';
 import type { Types } from '@cornerstonejs/core';
-import { supportsDicomResampling } from './dicomPixelMapping';
-import { isDicomCtLocalizer } from './dicomLocalizer';
+
+/** DICOM PS3.3 C.8.2.1.1.1: only classic CT defines LOCALIZER in Image Type value 3.
+ * Never infer exclusion from orientation, dimensions, names or minority membership.
+ * The caller must verify identity and single-frame limits before using this classification.
+ */
+export const isDicomCtLocalizer = (data: Pick<DataSet, 'string'>): boolean =>
+  data.string('x00080016') === '1.2.840.10008.5.1.4.1.1.2' &&
+  data.string('x00080060') === 'CT' &&
+  data.string('x00080008')?.split('\\')[2]?.trim() === 'LOCALIZER';
+
+/** Enhanced objects may hide calibration inside shared/per-frame functional groups,
+ * even with NumberOfFrames=1. Until those mappings are supported, keep them in Original.
+ */
+export const supportsDicomResampling = (data: DataSet): boolean =>
+  !['x00280120', 'x00280121', 'x00283000', 'x00409096', 'x52009229', 'x52009230'].some(
+    tag => data.elements[tag]
+  );
 
 /** PS3.3 C.8.2: never infer HU from modality alone or silently default missing scaling. */
 export const hasDicomHuCalibration = (data: DataSet, image: Types.IImage): boolean => {

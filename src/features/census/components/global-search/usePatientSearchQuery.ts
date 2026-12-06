@@ -6,7 +6,7 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { searchMasterPatients } from '@/application/census/searchMasterPatientsUseCase';
+import { searchMasterPatients } from '@/features/census/use-cases/searchMasterPatients';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
 const DEBOUNCE_MS = 300;

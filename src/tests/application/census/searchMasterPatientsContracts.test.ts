@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isSearchMasterPatientsQueryTooLong,
   normalizeSearchMasterPatientsInput,
-} from '@/application/census/searchMasterPatientsContracts';
+} from '@/features/census/use-cases/searchMasterPatients';
 
 describe('searchMasterPatientsContracts', () => {
   it('trims search terms and preserves valid limits', () => {

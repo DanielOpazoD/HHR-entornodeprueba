@@ -5,7 +5,7 @@ import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions'
 import { useNotification } from '@/context/UIContext';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { resolveEmptyBedSaveAction } from '@/features/census/controllers/admitPatientGate';
-import { useAdmitPatient } from '@/hooks/useAdmitPatient';
+import { useAdmitPatient } from '@/features/census/hooks/useAdmitPatient';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import type { PatientData } from '@/types/domain/patient';
 import type { EloisaManualPatientPayload } from '@/features/rayen-manual-import';

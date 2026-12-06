@@ -6,7 +6,7 @@ import { exportMinsalToExcel } from '@/features/analytics/services/minsalExcelEx
 
 const mockDownloadWorkbookFile = vi.fn();
 
-vi.mock('@/services/exporters/excelFileDownload', () => ({
+vi.mock('@/features/analytics/services/excelFileDownload', () => ({
   downloadWorkbookFile: (...args: unknown[]) => mockDownloadWorkbookFile(...args),
 }));
 

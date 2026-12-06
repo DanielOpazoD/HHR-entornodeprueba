@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { CensusActionHeaderCell } from '@/features/census/components/CensusActionHeaderCell';
 import { ClinicalExplorerLaunchContext } from '@/features/census/components/clinical-explorer/clinicalExplorerLaunch';
 
-vi.mock('@/components/ui/ResizableHeader', () => ({
+vi.mock('@/features/census/components/ResizableHeader', () => ({
   ResizableHeader: ({ children, className }: { children: ReactNode; className?: string }) => (
     <th className={className}>{children}</th>
   ),

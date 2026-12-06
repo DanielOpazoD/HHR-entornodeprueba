@@ -1,4 +1,4 @@
-import { DICOM_DEFAULT_DOWNLOADS } from '@/features/radiology/services/dicomDownloadLimits';
+import { DICOM_DEFAULT_DOWNLOADS } from '@/features/radiology/services/dicomDownloadQueue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startDicomSeries } from '@/features/radiology/services/dicomSeriesLoader';
 import { DicomTransferError } from '@/features/radiology/services/dicomLoadState';

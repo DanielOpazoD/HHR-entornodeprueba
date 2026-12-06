@@ -19,3 +19,6 @@ export const isFutureDate = (dateString: string, now: Date = new Date()): boolea
 
   return normalized > getTodayISO(now);
 };
+
+export const buildMonthRecordPrefix = (year: number, month: number): string =>
+  `${year}-${String(month).padStart(2, '0')}`;

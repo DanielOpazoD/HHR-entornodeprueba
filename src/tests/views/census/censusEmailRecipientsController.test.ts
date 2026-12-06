@@ -10,7 +10,7 @@ import {
   resolveStoredRecipients,
   resolveUpdateRecipient,
   resolveVisibleRecipients,
-} from '@/application/census/controllers/censusEmailRecipientsController';
+} from '@/features/census/email/controllers/censusEmailRecipientsController';
 
 describe('censusEmailRecipientsController', () => {
   it('normalizes and sanitizes recipients safely', () => {

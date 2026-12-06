@@ -13,7 +13,7 @@ import {
   type DischargeModalFieldErrors,
 } from '@/features/census/controllers/dischargeModalController';
 import { useLatestRef } from '@/hooks/useLatestRef';
-import { useModalFormFlow } from '@/hooks/useModalFormFlow';
+import { useModalFormFlow } from '@/features/census/hooks/useModalFormFlow';
 
 interface UseDischargeModalFormParams {
   isOpen: boolean;

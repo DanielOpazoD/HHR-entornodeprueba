@@ -34,7 +34,7 @@ vi.mock('@/services/daily-record/dailyRecordAdmitPatientPort', () => ({
   defaultDailyRecordAdmitPatientPort: defaultPortMock,
 }));
 
-import { useAdmitPatient } from '@/hooks/useAdmitPatient';
+import { useAdmitPatient } from '@/features/census/hooks/useAdmitPatient';
 
 const baseHookInput = () => ({
   bedId: 'H5C1',

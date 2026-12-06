@@ -1,5 +1,5 @@
 import { classifyPatientMovementForRecord } from '@/domain/clinical-episode/clinicalEpisode';
-import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowActionContracts';
+import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowContracts';
 import { normalizeDateOnly } from '@/utils/clinicalDayUtils';
 
 interface ResolveIsNewAdmissionForRecordParams {

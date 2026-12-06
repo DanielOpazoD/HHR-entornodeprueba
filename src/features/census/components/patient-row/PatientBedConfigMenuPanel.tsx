@@ -1,7 +1,7 @@
 import React from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { PatientRowMenuPortal } from './PatientRowMenuPortal';
-import type { RowMenuAlign } from './patientRowUiContracts';
+import type { RowMenuAlign } from './patientRowContracts';
 import type { MouseEventHandler } from 'react';
 
 interface PatientBedConfigMenuPanelProps {

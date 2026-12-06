@@ -1,4 +1,3 @@
-import type { ClinicalCarryover } from './clinicalCarryover';
 import type { PatientFluidBalance } from './fluidBalance';
 import type { PatientClinicalAlert } from './clinicalAlerts';
 import type { NeonatalPlacementDecision } from './neonatalPlacementDecision';
@@ -15,6 +14,14 @@ import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import type { EloisaManualImportAudit } from '@/shared/contracts/eloisaManualImport';
 import type { TransferPaperworkDraft } from './movements';
 import type { SpecialtyDecisionMeta } from './specialtyDecision';
+
+/** Original clinical evidence copied into a new day; never a new measurement or sync receipt. */
+export interface ClinicalCarryover {
+  sourceDate: string;
+  clinicalEpisodeId: string;
+  vitalsPending: boolean;
+  devicesPending: boolean;
+}
 
 export type AdmissionOrigin = 'CAE' | 'APS' | 'Urgencias' | 'Pabellón' | 'Otro';
 

@@ -1,4 +1,4 @@
-import type { CensusMovementSectionModel } from '../types/censusMovementSectionModelTypes';
+import type { CensusMovementSectionModel } from './censusMovementTableHeaders';
 
 export const resolveMovementSectionState = <TItem>(
   items: TItem[] | null | undefined

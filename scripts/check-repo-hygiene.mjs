@@ -249,7 +249,7 @@ for (const basename of getSourceBasenameSet(HOOK_CONTROLLERS_DIR)) {
     rule: {
       id: 'census-controller-single-owner',
       description:
-        'A census controller has one owner: import it from @/application/census/public or move it, instead of reexporting it from hooks/controllers.',
+        'A census controller has one owner: keep it under features/census instead of reexporting it from hooks/controllers.',
     },
   });
 }

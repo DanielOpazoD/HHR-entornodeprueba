@@ -4,12 +4,12 @@ import {
   EVACUATION_METHOD_OTHER,
 } from '@/constants/clinicalMovementConstants';
 import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
-import { validateTransferExecutionInput } from '@/shared/census/censusActionValidation';
+import { validateTransferExecutionInput } from '@/features/census/validation/censusActionValidation';
 import {
   resolveMovementDateTimeValidationError,
   resolveMovementEditorInitialDate,
 } from '@/features/census/controllers/clinicalShiftCalendarController';
-import { resolveValidHourMinuteOrFallback } from '@/application/census/controllers/timeInputController';
+import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/timeInputController';
 
 export interface TransferModalFieldErrors {
   time?: string;

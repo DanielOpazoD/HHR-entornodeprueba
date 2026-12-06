@@ -1,7 +1,14 @@
 import { buildLegacyClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { PatientData } from '@/types/domain/patient';
 
-import type { SpecialistHandoffTarget } from '@/types/domain/specialistHandoffTarget';
+export interface SpecialistHandoffTarget {
+  bedId: string;
+  target: 'bed' | 'clinicalCrib';
+  clinicalEpisodeId: string;
+  rut: string;
+  documentType: string;
+  patientName: string;
+}
 
 export type SpecialistHandoffIdentity = Omit<SpecialistHandoffTarget, 'bedId' | 'target'>;
 

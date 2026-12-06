@@ -1,8 +1,8 @@
 import type { PatientData } from '@/types/domain/patient';
 import type { BedDefinition, BedType } from '@/types/domain/beds';
 import type { UserRole } from '@/types/authRoleTypes';
-import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowActionContracts';
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowUiContracts';
+import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowContracts';
+import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 import type {
   PatientRowBindings,
   PatientRowRuntime,

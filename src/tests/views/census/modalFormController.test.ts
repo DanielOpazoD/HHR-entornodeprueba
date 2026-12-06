@@ -3,7 +3,7 @@ import {
   clearModalFieldErrors,
   hasModalFieldErrors,
   submitModalForm,
-} from '@/application/census/controllers/modalFormController';
+} from '@/features/census/controllers/modalFormController';
 
 describe('modalFormController', () => {
   it('detects field errors only when values contain messages', () => {
