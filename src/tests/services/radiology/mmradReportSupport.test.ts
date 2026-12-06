@@ -99,6 +99,31 @@ describe('mmradReportSupport', () => {
     expect(html).not.toContain('mmrad-print-toolbar');
   });
 
+  it('decodes Spanish HTML entities and accented section labels on 2026 RIS HTML5 reports', () => {
+    const parsed = parseMMRADReportSections(`
+      <html>
+        <body>
+          <div>Hospital Hanga Roa</div>
+          <div>TOMOGRAF&Iacute;A COMPUTADA DE COLUMNA LUMBAR</div>
+          <div>TÉCNICA:</div>
+          <div>Adquisici&oacute;n multicorte e im&aacute;genes &oacute;seas.</div>
+          <div>HALLAZGOS:</div>
+          <div>Canal raqu&iacute;deo dentro de l&iacute;mites normales.</div>
+          <div>CONCLUSIÓN:</div>
+          <div>Rectificaci&oacute;n leve.</div>
+        </body>
+      </html>
+    `);
+
+    expect(parsed).toEqual({
+      title: 'TOMOGRAFÍA COMPUTADA DE COLUMNA LUMBAR',
+      technique: 'Adquisición multicorte e imágenes óseas.',
+      antecedentesClinicos: null,
+      findings: 'Canal raquídeo dentro de límites normales.',
+      impression: 'Rectificación leve.',
+    });
+  });
+
   it('removes the native MMRAD print button from the portal receipt preview', () => {
     const html = buildMMRADPortalReceiptPrintHtml(`
       <div style="background:#333;text-align:center">

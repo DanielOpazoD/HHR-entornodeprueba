@@ -26,32 +26,81 @@ const REPORT_STOP_PATTERNS = [
   /^\}$/i,
 ];
 
-const normalizeWhitespace = (value: string): string =>
+const SPANISH_HTML_ENTITIES: Record<string, string> = {
+  aacute: 'á',
+  eacute: 'é',
+  iacute: 'í',
+  oacute: 'ó',
+  uacute: 'ú',
+  ntilde: 'ñ',
+  uuml: 'ü',
+  Aacute: 'Á',
+  Eacute: 'É',
+  Iacute: 'Í',
+  Oacute: 'Ó',
+  Uacute: 'Ú',
+  Ntilde: 'Ñ',
+  Uuml: 'Ü',
+  deg: '°',
+  ordm: 'º',
+  ordf: 'ª',
+  iquest: '¿',
+  iexcl: '¡',
+};
+
+const stripAccents = (value: string): string =>
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+const decodeHtmlEntities = (value: string): string =>
   value
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
-    .replace(/<\/div>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (full, dec: string) => {
+      const cp = Number(dec);
+      return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (full, hex: string) => {
+      const cp = parseInt(hex, 16);
+      return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+    })
+    .replace(/&([a-zA-Z]+);/g, (full, name: string) => SPANISH_HTML_ENTITIES[name] ?? full)
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#039;/gi, "'")
+    .replace(/&quot;/gi, '"');
+
+const normalizeWhitespace = (value: string): string =>
+  decodeHtmlEntities(
+    value
+      .replace(/<script[\s\S]*?<\/script>/gi, '\n')
+      .replace(/<style[\s\S]*?<\/style>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
     .replace(/\r/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 
-const findTitle = (normalized: string): string | null => {
-  const firstLine = normalized
-    .split('\n')
-    .map(line => line.trim())
-    .find(Boolean);
-  if (!firstLine) return null;
-  const upper = firstLine.toUpperCase();
-  return upper.includes('TOMOGRAF') || upper.includes('ESCANER') ? firstLine : null;
+const REPORT_SECTION_LABELS = new Set([
+  'TECNICA',
+  'ANTECEDENTES CLINICOS',
+  'HALLAZGOS',
+  'IMPRESION',
+  'CONCLUSION',
+  'CONCLUSIONES',
+]);
+
+const findTitle = (lines: string[]): string | null => {
+  for (const candidate of lines.slice(0, 6)) {
+    const upper = stripAccents(candidate).replace(/:$/, '').trim().toUpperCase();
+    if (REPORT_SECTION_LABELS.has(upper)) break;
+    if (upper.includes('TOMOGRAF') || upper.includes('ESCANER') || /^TC[\s_]|^TAC\s/.test(upper)) {
+      return candidate;
+    }
+  }
+  return null;
 };
 
 const shouldStopReportSection = (line: string): boolean =>
@@ -66,15 +115,15 @@ export const parseMMRADReportSections = (html: string): MMRADReportSections | nu
     .map(line => line.trim())
     .filter(Boolean);
   const sections = new Map<string, string[]>();
-  const sectionLabels = new Set(['TECNICA', 'ANTECEDENTES CLINICOS', 'HALLAZGOS', 'IMPRESION']);
   let currentSection: string | null = null;
 
   for (const line of lines) {
-    const sectionKey = line.replace(/:$/, '').toUpperCase();
-    if (sectionLabels.has(sectionKey)) {
-      currentSection = sectionKey;
-      if (!sections.has(sectionKey)) {
-        sections.set(sectionKey, []);
+    const rawKey = stripAccents(line).replace(/:$/, '').trim().toUpperCase();
+    if (REPORT_SECTION_LABELS.has(rawKey)) {
+      const canonical = rawKey === 'CONCLUSION' || rawKey === 'CONCLUSIONES' ? 'IMPRESION' : rawKey;
+      currentSection = canonical;
+      if (!sections.has(canonical)) {
+        sections.set(canonical, []);
       }
       continue;
     }
@@ -88,7 +137,7 @@ export const parseMMRADReportSections = (html: string): MMRADReportSections | nu
     }
   }
 
-  const title = findTitle(normalized);
+  const title = findTitle(lines);
   const technique = sections.get('TECNICA')?.join('\n') || null;
   const antecedentesClinicos = sections.get('ANTECEDENTES CLINICOS')?.join('\n') || null;
   const findings = sections.get('HALLAZGOS')?.join('\n') || null;
@@ -129,7 +178,7 @@ const formatMmradExamLabel = (
     return `TAC de ${toTitleCase(tomografiaBody.trim())}`;
   }
 
-  const tcBody = lower.replace(/^(?:tc|tac)(?:\s+de)?\s+/i, '');
+  const tcBody = lower.replace(/^(?:tc|tac)(?:[\s_]+de)?[\s_]+/i, '');
   if (tcBody !== lower && tcBody.trim()) {
     return `TAC de ${toTitleCase(tcBody.trim())}`;
   }
