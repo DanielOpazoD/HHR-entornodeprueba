@@ -57,7 +57,7 @@ async function main() {
       checks.push({ check: 'default-function', passed: true }, { check: 'schedule', passed: true });
     } else {
       const modern = name === 'operational-telemetry';
-      if (!modern && !['send-census-email', 'send-fuga-notification'].includes(name)) {
+      if (!modern && name !== 'send-census-email') {
         return fail('unknown_entrypoint');
       }
       const handler = modern ? exports.default : exports.handler;

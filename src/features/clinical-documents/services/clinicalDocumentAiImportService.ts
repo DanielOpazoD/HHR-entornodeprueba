@@ -5,6 +5,7 @@ import {
   type ClinicalDocumentAiImportPayload,
 } from '@/shared/contracts/serverless';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import {
   createApplicationFailed,
   createApplicationIssue,
@@ -17,7 +18,7 @@ const AI_IMPORT_TIMEOUT_MS = 30_000;
 
 const resolveEndpoint = (): string =>
   import.meta.env.VITE_CLINICAL_DOCUMENT_AI_IMPORT_ENDPOINT ||
-  '/.netlify/functions/clinical-document-ai-import';
+  resolveSantiagoHttpEndpoint('clinicalAiSantiago', '/clinical-document-import');
 
 const LOCAL_ENDPOINT_UNAVAILABLE_MESSAGE =
   'El endpoint local de IA no está disponible. Reinicia el servidor de desarrollo e intenta nuevamente.';

@@ -30,10 +30,6 @@ type LocalFunctionEnvSource = Record<string, string | boolean | undefined>;
 
 export const DEFAULT_NETLIFY_FUNCTION_DEV_ENTRIES: NetlifyFunctionDevEntry[] = [
   {
-    route: '/.netlify/functions/clinical-document-ai-import',
-    modulePath: '/netlify/functions/clinical-document-ai-import.ts',
-  },
-  {
     route: '/.netlify/functions/prescription-image-proxy',
     modulePath: '/netlify/functions/prescription-image-proxy.ts',
   },

@@ -10,37 +10,13 @@ vi.mock('../../../netlify/functions/lib/firebase-auth', async importOriginal => 
   ...(await importOriginal<typeof import('../../../netlify/functions/lib/firebase-auth')>()),
   authorizeRoleRequest: authorize,
 }));
-vi.mock('../../../netlify/functions/lib/ai-provider', () => ({
-  resolveClinicalAIProviderConfig: () => ({
-    provider: 'openai',
-    model: 'synthetic-model',
-    apiKey: 'synthetic',
-  }),
-  listClinicalAIProviderAvailability: () => [],
-  generateClinicalAIText: () => Promise.resolve('OK'),
-}));
-vi.mock('../../../netlify/functions/lib/ai-provider-routing', () => ({
-  loadClinicalAIRoutingConfigFromFirestore: () => Promise.resolve(null),
-}));
 
-import { handler as status } from '../../../netlify/functions/admin-ai-provider-status';
-import { handler as test } from '../../../netlify/functions/admin-ai-provider-test';
-import { handler as cie10 } from '../../../netlify/functions/cie10-ai-search';
-import { handler as document } from '../../../netlify/functions/clinical-document-ai-import';
-import { handler as attachment } from '../../../netlify/functions/clinical-attachment-name-suggestion';
 import { handler as census } from '../../../netlify/functions/send-census-email';
-import { handler as fuga } from '../../../netlify/functions/send-fuga-notification';
 import { handler as syslab } from '../../../netlify/functions/syslab-proxy';
 import { handler as mmrad } from '../../../netlify/functions/mmrad-search';
 
 const functions = [
-  ['admin-status', status, 'GET'],
-  ['admin-test', test, 'POST'],
-  ['cie10', cie10, 'POST'],
-  ['document', document, 'POST'],
-  ['attachment', attachment, 'POST'],
   ['census', census, 'POST'],
-  ['fuga', fuga, 'POST'],
   ['syslab', syslab, 'GET'],
   ['mmrad', mmrad, 'GET'],
 ] as const;

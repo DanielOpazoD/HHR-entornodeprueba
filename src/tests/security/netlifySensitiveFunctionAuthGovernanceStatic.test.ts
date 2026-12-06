@@ -5,11 +5,8 @@ import path from 'node:path';
 const ROOT = path.resolve(__dirname, '../../../');
 
 const SENSITIVE_NETLIFY_FUNCTIONS = [
-  'netlify/functions/cie10-ai-search.ts',
-  'netlify/functions/clinical-attachment-name-suggestion.ts',
   'netlify/functions/mmrad-search.ts',
   'netlify/functions/send-census-email.ts',
-  'netlify/functions/send-fuga-notification.ts',
   'netlify/functions/syslab-proxy.ts',
 ];
 
@@ -38,10 +35,8 @@ describe('Netlify sensitive function auth governance', () => {
   it('keeps the Firebase Web SDK (firebase/app, firebase/firestore) out of Netlify functions', () => {
     const filesToCheck = [
       ...SENSITIVE_NETLIFY_FUNCTIONS,
-      'netlify/functions/clinical-document-ai-import.ts',
       'netlify/functions/exalab-proxy.ts',
       'netlify/functions/mmrad-dicom.ts',
-      'netlify/functions/lib/admin-ai-auth.ts',
       'netlify/functions/lib/firebase-auth.ts',
     ];
     const violations = filesToCheck.filter(file => {
