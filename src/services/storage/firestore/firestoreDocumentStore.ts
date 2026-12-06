@@ -10,7 +10,7 @@ import {
   type DocumentSnapshot,
   type WithFieldValue,
 } from 'firebase/firestore';
-import { ensureFirestoreRuntimeReady } from '@/services/storage/firestore/firestoreRuntimeSupport';
+import { ensureFirestoreRuntimeReady } from './firestoreRuntimeSupport';
 
 export interface FirestoreDocumentRuntimePort {
   getDb: () => Firestore;

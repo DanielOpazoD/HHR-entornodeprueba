@@ -7,7 +7,7 @@ import type { DischargeType } from '@/types/domain/movements';
 import { validateDischargeExecutionInput } from '@/features/census/validation/censusActionValidation';
 import type { DischargeModalConfirmPayload, DischargeTarget } from '@/types/movements';
 import { resolveMovementEditorInitialDate } from '@/features/census/controllers/clinicalShiftCalendarController';
-import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/timeInputController';
+import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
 
 export interface DischargeModalFieldErrors {
   time?: string;

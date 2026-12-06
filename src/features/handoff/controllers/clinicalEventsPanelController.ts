@@ -1,5 +1,5 @@
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 
 export interface ClinicalEventFormData {
   name: string;

@@ -7,7 +7,7 @@ import { HandoffPrintHeader } from './HandoffPrintHeader';
 import { HandoffNursingContent } from './HandoffNursingContent';
 import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
 import { useDailyRecordBootstrapPhase } from '@/context/DailyRecordContext';
-import { useUIState, UseUIStateReturn } from '@/hooks/useUIState';
+import { useUIState, UseUIStateReturn } from '@/hooks/useAppState';
 import { shouldShowNightCudyrActions } from '@/features/handoff/controllers/handoffViewController';
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
 

@@ -6,7 +6,7 @@ import {
 } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import * as writeService from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/dailyRecordRepositoryWriteOutcome';
+import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import {
   resolvePatchOutcomeFeedback,

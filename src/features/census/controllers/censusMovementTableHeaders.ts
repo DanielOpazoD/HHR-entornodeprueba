@@ -1,3 +1,4 @@
+import type { CMAData } from '@/types/domain/movements';
 export interface CensusMovementTableHeader {
   label: string;
   className?: string;
@@ -19,3 +20,35 @@ export const buildCensusMovementTableHeaders = (
   { label: 'Fecha', className: 'w-32 text-center' },
   { label: 'Acciones', className: 'w-44 text-right print:hidden' },
 ];
+
+export const CMA_TABLE_HEADERS: readonly CensusMovementTableHeader[] = [
+  { label: 'Cama', className: 'w-20' },
+  { label: 'Tipo Intervención', className: 'w-52' },
+  { label: 'Paciente', className: 'min-w-52' },
+  { label: 'Diagnóstico', className: 'min-w-[180px]' },
+  { label: 'Fecha', className: 'w-28 text-center' },
+  { label: 'Acciones', className: 'w-16 text-right print:hidden' },
+] as const;
+
+export const resolveCmaUndoButtonTitle = (item: Pick<CMAData, 'originalBedId'>): string =>
+  item.originalBedId ? 'Deshacer: Restaurar paciente a la cama' : 'Deshacer (sin datos originales)';
+
+export const resolveMovementSectionState = <TItem>(
+  items: TItem[] | null | undefined
+): CensusMovementSectionModel<TItem> => {
+  if (items === null) {
+    return {
+      isRenderable: false,
+      isEmpty: true,
+      items: [],
+    };
+  }
+
+  const safeItems = items || [];
+
+  return {
+    isRenderable: true,
+    isEmpty: safeItems.length === 0,
+    items: safeItems,
+  };
+};

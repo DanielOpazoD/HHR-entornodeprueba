@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { hasCriticalLegacyRepairSignal } from '@/hooks/controllers/legacyRepairWarningController';
+import { hasCriticalLegacyRepairSignal } from '@/hooks/controllers/persistenceFeedbackController';
 import { buildCopyPatientNotifications } from '@/hooks/controllers/persistenceFeedbackController';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
@@ -12,10 +12,7 @@ type CopyPatientToDateResultLike = {
   targetBedId: string;
   outcome: 'clean' | 'repaired';
   sourceCompatibilityIntensity:
-    | 'none'
-    | 'normalized_only'
-    | 'legacy_staff_promoted'
-    | 'legacy_schema_bridge';
+    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
   sourceMigrationRulesApplied: string[];
 };
 

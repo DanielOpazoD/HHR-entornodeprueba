@@ -13,7 +13,7 @@ import { buildAuthContextValue, type AuthContextType } from '@/context/authConte
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { UseExportManagerReturn } from '@/hooks/useExportManager';
 import type { UseModalReturn } from '@/hooks/useModal';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { resolveNormalizedAuthOperationalState } from '@/services/auth/authOperationalState';
 import type { UserRole } from '@/types/authRoleTypes';
 import { DataFactory } from '@/tests/factories/DataFactory';

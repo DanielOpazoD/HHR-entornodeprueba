@@ -14,7 +14,7 @@ import { Bookmark, BookmarkInput } from '@/types/bookmarks';
 import { bookmarkLogger } from '@/services/bookmarks/bookmarkLoggers';
 import { COLLECTIONS, HOSPITAL_COLLECTIONS, getActiveHospitalId } from '@/constants/firestorePaths';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
 export interface BookmarkBarPreferences {

@@ -1,7 +1,7 @@
 import { FirestoreProvider } from '@/services/infrastructure/db/FirestoreProvider';
 import type { IDatabaseProvider } from '@/services/infrastructure/db/types';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 
 /**
  * Canonical Firestore-backed database provider for repository-style services.

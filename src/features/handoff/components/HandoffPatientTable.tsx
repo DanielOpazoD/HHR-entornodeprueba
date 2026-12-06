@@ -4,7 +4,7 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from '
 import { BedDefinition } from '@/types/domain/beds';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
 
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import {
   buildSpecialistHandoffIdentity,

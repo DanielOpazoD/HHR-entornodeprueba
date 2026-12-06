@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import type {
   HandoffPdfChecklistRecord,
   HandoffPdfNovedadesRecord,

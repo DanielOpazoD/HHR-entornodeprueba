@@ -1,4 +1,4 @@
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import type { MedicalHandoffAudit, MedicalHandoffEntry, PatientData } from '@/types/domain/patient';
 
 import type { DeviceDetails } from '@/types/domain/devices';

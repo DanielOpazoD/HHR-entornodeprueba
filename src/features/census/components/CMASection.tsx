@@ -4,7 +4,7 @@ import { Scissors } from 'lucide-react';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import { CMA_TABLE_HEADERS } from '@/features/census/controllers/censusCmaTableController';
+import { CMA_TABLE_HEADERS } from '@/features/census/controllers/censusMovementTableHeaders';
 import { CensusMovementSection } from '@/features/census/components/CensusMovementSection';
 import { CmaSectionRow } from '@/features/census/components/CmaSectionRow';
 import { useCmaSectionModel } from '@/features/census/hooks/useCmaSectionModel';

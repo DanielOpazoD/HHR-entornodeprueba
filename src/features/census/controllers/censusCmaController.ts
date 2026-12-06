@@ -1,10 +1,10 @@
+import { deepClone } from '@/utils/deepClone';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { CMAData } from '@/types/domain/movements';
 
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 import { type ControllerResult, failWithCode, ok } from '@/shared/contracts/controllerResult';
-export { buildCmaEpisodeMovementFields } from '@/features/census/controllers/cmaEpisodeMovementFields';
 
 export const CMA_INTERVENTION_TYPES = [
   'Cirugía Mayor Ambulatoria',
@@ -116,3 +116,22 @@ export const executeDeleteCmaController = async (
 
   return ok({ outcome: 'deleted' });
 };
+
+interface CmaEpisodeMovementData<PatientSnapshot> {
+  clinicalEpisodeId?: string;
+  originalData?: PatientSnapshot;
+}
+
+interface PatientEpisodeSnapshot {
+  clinicalEpisodeId?: string;
+}
+
+export const buildCmaEpisodeMovementFields = <PatientSnapshot extends PatientEpisodeSnapshot>(
+  data: CmaEpisodeMovementData<PatientSnapshot>,
+  sourcePatient?: PatientSnapshot | null
+): Partial<
+  Pick<CmaEpisodeMovementData<PatientSnapshot>, 'clinicalEpisodeId' | 'originalData'>
+> => ({
+  clinicalEpisodeId: data.clinicalEpisodeId || sourcePatient?.clinicalEpisodeId,
+  originalData: data.originalData || (sourcePatient ? deepClone(sourcePatient) : undefined),
+});

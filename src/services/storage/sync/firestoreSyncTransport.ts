@@ -9,7 +9,7 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { measureRepositoryOperation } from '@/services/repositories/repositoryPerformance';
 import { docToRecord, getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import {
   ConcurrencyError,
   createDailyRecordBaseReviewError,

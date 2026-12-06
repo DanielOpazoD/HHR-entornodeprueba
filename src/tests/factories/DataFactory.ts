@@ -1,4 +1,4 @@
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData, TransferData, CMAData } from '@/types/domain/movements';

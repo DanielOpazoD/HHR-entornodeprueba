@@ -3,7 +3,7 @@ import { Download, FlaskConical, FolderOpen, MoreHorizontal } from 'lucide-react
 import { XRayIcon } from '@/components/ui/XRayIcon';
 import { IsolationBadge } from '../patient-row/IsolationBadge';
 import type { ClinicalExplorerPatient } from '@/features/census/controllers/clinicalExplorerController';
-import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigViewController';
+import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigCardController';
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { ClinicalExplorerDownloadDialog } from './ClinicalExplorerDownloadDialog';

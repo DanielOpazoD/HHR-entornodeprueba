@@ -8,10 +8,10 @@ import {
   useDailyRecordBedActions,
   useDailyRecordPersistenceActions,
 } from '@/context/useDailyRecordScopedActions';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 
 const mockLogDebouncedEvent = vi.fn();
 const mockLogViewEvent = vi.fn();

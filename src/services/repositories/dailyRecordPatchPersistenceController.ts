@@ -20,7 +20,7 @@ import {
 import { assertAdmissionDatePersistencePolicy } from '@/services/repositories/dailyRecordAdmissionDateWritePolicy';
 import { buildInvariantRepairReviewContext } from '@/services/repositories/invariantRepairReviewContext';
 import { buildDailyRecordClinicalEpisodeIdPatches } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-import { mergeRayenSyncHistory } from '@/services/repositories/dailyRecordRayenSyncHistoryPolicy';
+import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
 
 export const preparePatchedRecordPersistence = (
   current: DailyRecord,

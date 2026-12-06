@@ -1,6 +1,11 @@
+import type { Firestore } from 'firebase/firestore';
 import { defaultFirestoreRuntime } from '@/services/firebase-runtime/firestoreRuntime';
 import type { FirestoreRuntime } from '@/services/firebase-runtime/firestoreRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+
+export interface FirestoreServiceRuntimePort {
+  getDb: () => Firestore;
+  ready: Promise<void>;
+}
 
 export const createFirestoreServiceRuntime = (
   runtime: FirestoreRuntime = defaultFirestoreRuntime

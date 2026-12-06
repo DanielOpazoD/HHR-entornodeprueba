@@ -1,5 +1,5 @@
 import React from 'react';
-import { UseUIStateReturn } from '@/hooks/useUIState';
+import { UseUIStateReturn } from '@/hooks/useAppState';
 import { AppContentChrome } from '@/components/layout/app-content/AppContentChrome';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import { useAppContentShellEffects } from '@/components/layout/app-content/useAppContentShellEffects';

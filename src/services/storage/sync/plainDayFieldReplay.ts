@@ -4,7 +4,7 @@ import type { SyncTransportResult } from '@/services/storage/sync/syncQueuePorts
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { docToRecord, getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 import { isPlainDayFieldPath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import {

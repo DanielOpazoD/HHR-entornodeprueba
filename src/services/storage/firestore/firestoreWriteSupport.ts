@@ -18,7 +18,7 @@ import {
   markHistorySnapshotTaken,
 } from '@/services/storage/firestore/historySnapshotCadence';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 export { ConcurrencyError } from '@/services/storage/syncErrorCatalog';

@@ -5,7 +5,7 @@ import type {
   ConflictEntry,
 } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenBedCollision';
+import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import type { MappedPatient } from '../mapping/rayenToPatientData';
 

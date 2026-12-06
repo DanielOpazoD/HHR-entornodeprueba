@@ -14,9 +14,9 @@ import {
   convertCmaToTransferRecord,
   selectMovementReclassificationSummary,
 } from '@/features/census/controllers/movementTypeConversionPolicy';
-import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/cmaEpisodeMovementFields';
+import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/censusCmaController';
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-import { patientMovementRuntimeLogger } from '@/hooks/controllers/hookControllerLoggers';
+import { patientMovementRuntimeLogger } from '@/hooks/hookLoggers';
 import { usePatientMovementAudit } from '@/features/census/hooks/usePatientMovementAudit';
 import { useMovementReclassificationExecution } from '@/features/census/hooks/useMovementReclassificationExecution';
 import {

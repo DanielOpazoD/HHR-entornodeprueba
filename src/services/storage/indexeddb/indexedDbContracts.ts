@@ -3,7 +3,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 import type { ErrorLog } from '@/services/logging/errorLogTypes';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbCatalogContracts';
 
 export type IndexedDbTransactionTableArg = string | { readonly name: string };
 
@@ -127,4 +126,10 @@ export interface IndexedDbDatabaseLike extends IndexedDbTableMap {
     table3: IndexedDbTransactionTableArg,
     scope: () => PromiseLike<TResult> | TResult
   ): Promise<TResult>;
+}
+
+export interface CatalogRecord<T = unknown> {
+  id: string;
+  list: T[];
+  lastUpdated: string;
 }

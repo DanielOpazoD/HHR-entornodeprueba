@@ -3,7 +3,7 @@ import '../../setup';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ClinicalEventsPanel } from '@/features/handoff/components/ClinicalEventsPanel';
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 
 describe('ClinicalEventsPanel', () => {
   afterEach(() => vi.useRealTimers());

@@ -7,7 +7,7 @@ import {
   BiologicalSex,
 } from './types';
 import type { AdmissionOrigin } from '@/types/domain/patient';
-import { PatientIdentityStatus } from '@/types/domain/patientIdentity';
+import { PatientIdentityStatus } from '@/types/domain/patient';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import {
   comparableName,

@@ -1,6 +1,6 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { DeviceDetails } from '@/types/domain/devices';
 
 import { calculateHospitalizedDays } from './handoffPdfUtils';

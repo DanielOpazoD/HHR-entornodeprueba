@@ -1,5 +1,5 @@
 import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import { isWithinDayShift } from '@/utils/clinicalDayUtils';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
 import {

@@ -15,7 +15,7 @@ import {
 } from '@/constants/firestorePaths';
 import { defaultAuthRuntime, type AuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 
 export type SessionPermissionProbeOutcome = 'readable' | 'denied' | 'timeout' | 'failed';
 

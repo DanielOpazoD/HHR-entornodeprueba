@@ -9,7 +9,7 @@ import {
   resolveMovementDateTimeValidationError,
   resolveMovementEditorInitialDate,
 } from '@/features/census/controllers/clinicalShiftCalendarController';
-import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/timeInputController';
+import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
 
 export interface TransferModalFieldErrors {
   time?: string;

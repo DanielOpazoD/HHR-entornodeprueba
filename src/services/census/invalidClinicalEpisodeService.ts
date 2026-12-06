@@ -10,7 +10,7 @@ import {
 import { getHospitalPath, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
 import { ensureFirestoreRuntimeReady } from '@/services/storage/firestore';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 import {
   defaultFirebaseConfigRuntimeAdapter,

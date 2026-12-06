@@ -7,7 +7,7 @@ import type {
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
-import { bedManagementDispatchLogger } from '@/hooks/controllers/hookControllerLoggers';
+import { bedManagementDispatchLogger } from '@/hooks/hookLoggers';
 
 const telemetryMocks = vi.hoisted(() => ({
   recordOperationalTelemetry: vi.fn(),

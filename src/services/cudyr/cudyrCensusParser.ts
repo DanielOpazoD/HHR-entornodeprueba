@@ -1,5 +1,5 @@
 import type { CudyrSupplementMatrix } from '@/types/domain/cudyrSupplement';
-import type { CudyrCensusSource } from '@/types/domain/cudyrCensusEvidence';
+import type { CudyrCensusSource } from '@/types/domain/cudyrHistory';
 export const parseCudyrCensusSource = (matrix: CudyrSupplementMatrix): CudyrCensusSource => {
   const { rows } = matrix;
   const dateLabel = rows

@@ -1,4 +1,4 @@
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 
 export const resolveNursingHandoffNovedadesText = ({
   selectedShift,

@@ -1,8 +1,8 @@
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
-import type { BedType } from './base';
+import type { BedType } from './beds';
 import type { Specialty, PatientStatus } from './patientClassification';
 import type { PatientData } from './patient';
-import type { ClinicalEvent } from './clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import type { CudyrScore } from './cudyr';
 import type { DeviceDetails, DeviceInstance } from './devices';
 import type { ImportedCudyr, PatientEvaluationScores } from './evaluationScores';
@@ -19,13 +19,12 @@ import type {
 } from './dailyRecordMedicalHandoff';
 import type { DailyRecordStaffingDetailsV1 } from './dailyRecordStaffingDetails';
 import type { RayenSyncEvent, RayenSyncMeta } from './rayenSync';
-import type { RayenBedCollisionResolutionReceipt } from './rayenBedCollision';
+import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 
 type PatientFieldPath = `beds.${string}.${keyof PatientData}`;
 type PatientCudyrPath = `beds.${string}.cudyr.${keyof CudyrScore}`;
 type PatientImportedCudyrPath =
-  | `beds.${string}.evaluationScores.cudyr`
-  | `beds.${string}.clinicalCrib.evaluationScores.cudyr`;
+  `beds.${string}.evaluationScores.cudyr` | `beds.${string}.clinicalCrib.evaluationScores.cudyr`;
 type PatientClinicalCribPath = `beds.${string}.clinicalCrib.${keyof PatientData}`;
 type PatientDeviceDetailsPath = `beds.${string}.deviceDetails.${string}`;
 
@@ -76,10 +75,7 @@ type HandoffSharedChecklistPath =
   `handoffSharedChecklist.${'crashCartReviewDate' | 'crashCartCode'}`;
 type HandoffNightChecklistPath = `handoffNightChecklist.${string}`;
 type HandoffStaffPath =
-  | `handoffDayDelivers`
-  | `handoffDayReceives`
-  | `handoffNightDelivers`
-  | `handoffNightReceives`;
+  `handoffDayDelivers` | `handoffDayReceives` | `handoffNightDelivers` | `handoffNightReceives`;
 type MedicalSignaturePath =
   | `medicalSignature`
   | `medicalSignature.${string}`
@@ -119,27 +115,26 @@ export type DailyRecordPatch = {
             ? boolean | string
             : K extends HandoffStaffPath
               ? string[]
-              :
-                  | string
-                  | number
-                  | boolean
-                  | string[]
-                  | PatientData
-                  | UpcChecklistRecord
-                  | CudyrScore
-                  | DeviceDetails
-                  | PatientEvaluationScores
-                  | PatientVitalSigns
-                  | PatientVitalSigns[]
-                  | PatientClinicalAlert[]
-                  | PatientStatus
-                  | Specialty
-                  | ClinicalEvent[]
-                  | DeviceInstance[]
-                  | FhirResource
-                  | Record<string, unknown>
-                  | null
-                  | undefined;
+              : | string
+                | number
+                | boolean
+                | string[]
+                | PatientData
+                | UpcChecklistRecord
+                | CudyrScore
+                | DeviceDetails
+                | PatientEvaluationScores
+                | PatientVitalSigns
+                | PatientVitalSigns[]
+                | PatientClinicalAlert[]
+                | PatientStatus
+                | Specialty
+                | ClinicalEvent[]
+                | DeviceInstance[]
+                | FhirResource
+                | Record<string, unknown>
+                | null
+                | undefined;
 } & {
   [key: string]: unknown;
 };

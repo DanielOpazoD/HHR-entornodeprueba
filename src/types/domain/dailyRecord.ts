@@ -1,4 +1,4 @@
-import type { BedType } from './base';
+import type { BedType } from './beds';
 import type { PatientData } from './patient';
 import type { DischargeData, TransferData, CMAData } from './movements';
 import type {
@@ -8,14 +8,9 @@ import type {
   MedicalSignatureScope,
   MedicalSignatureTimestampByScope,
 } from './dailyRecordMedicalHandoff';
-import type {
-  DailyRecordHandoffSharedChecklist,
-  DailyRecordHandoffDayChecklist,
-  DailyRecordHandoffNightChecklist,
-} from './dailyRecordNursingHandoff';
 import type { DailyRecordStaffingDetailsV1 } from './dailyRecordStaffingDetails';
 import type { RayenSyncEvent, RayenSyncMeta } from './rayenSync';
-import type { RayenBedCollisionResolutionReceipt } from './rayenBedCollision';
+import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 export type {
   MedicalHandoffActor,
   MedicalHandoffBySpecialty,
@@ -28,11 +23,6 @@ export type {
   MedicalSpecialtyHandoffNote,
 } from './dailyRecordMedicalHandoff';
 export type { DailyRecordPatch, DailyRecordPatchPath } from './dailyRecordPatch';
-export type {
-  DailyRecordHandoffSharedChecklist,
-  DailyRecordHandoffDayChecklist,
-  DailyRecordHandoffNightChecklist,
-} from './dailyRecordNursingHandoff';
 export type {
   RayenExtensionEndpointStatus,
   RayenSyncChanges,
@@ -123,4 +113,29 @@ export interface DailyRecord {
   cudyrCompletedAt?: string;
   /** Human-readable identity responsible for completing the CUDYR */
   cudyrCompletedBy?: string;
+}
+
+export type ShiftType = 'day' | 'night';
+
+export interface DailyRecordHandoffSharedChecklist {
+  crashCartReviewDate?: string;
+  crashCartCode?: string;
+}
+
+export interface DailyRecordHandoffDayChecklist {
+  [key: string]: boolean | undefined;
+  escalaBraden?: boolean;
+  escalaRiesgoCaidas?: boolean;
+  escalaRiesgoLPP?: boolean;
+}
+
+export interface DailyRecordHandoffNightChecklist {
+  [key: string]: boolean | string | undefined;
+  estadistica?: boolean;
+  categorizacionCudyr?: boolean;
+  encuestaUTI?: boolean;
+  encuestaMedias?: boolean;
+  conteoMedicamento?: boolean;
+  conteoNoControlados?: boolean;
+  conteoNoControladosProximaFecha?: string;
 }

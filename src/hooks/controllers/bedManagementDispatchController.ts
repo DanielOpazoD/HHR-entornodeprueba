@@ -11,7 +11,7 @@ import { getBedTypeForRecord } from '@/utils/bedTypeUtils';
 import { BedType } from '@/types/domain/beds';
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 import { bedManagementReducer } from '@/hooks/useBedManagementReducer';
-import { bedManagementDispatchLogger } from '@/hooks/controllers/hookControllerLoggers';
+import { bedManagementDispatchLogger } from '@/hooks/hookLoggers';
 import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEventCatalog';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';

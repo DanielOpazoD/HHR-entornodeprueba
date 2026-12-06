@@ -61,7 +61,7 @@ const writeFixtureWorkspace = (extraRunbookContent?: string) => {
     'src/services/repositories/README.md':
       'schemaEvolutionPolicy.ts migrationLedger.ts dailyRecordAggregate.ts docs/RUNBOOK_OPERATIONAL_BUDGETS.md reports/operational-health.md',
     'src/services/storage/README.md':
-      'sync/syncQueueEngine.ts firestore/firestoreQuerySupport.ts firestore/firestoreWriteSupport.ts storage/sync docs/RUNBOOK_OPERATIONAL_BUDGETS.md check:operational-runbooks reports/operational-health.md',
+      'sync/syncQueueEngine.ts firestore/firestoreRecordQueries.ts firestore/firestoreWriteSupport.ts storage/sync docs/RUNBOOK_OPERATIONAL_BUDGETS.md check:operational-runbooks reports/operational-health.md',
   };
   for (const [relativePath, content] of Object.entries(docs)) {
     fs.writeFileSync(path.join(root, relativePath), content);

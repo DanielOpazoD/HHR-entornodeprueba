@@ -15,7 +15,7 @@ import type { DischargeData } from '@/types/domain/movements';
 import type { RayenEncounter } from './rayenSnapshot';
 import type { DischargeKind } from '../mapping/dischargeMapping';
 import type { ReportEgreso } from './egresoReport';
-import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenBedCollision';
+import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 
 /** Exact selected-day movements reviewed before retiring a malformed imported RN copy. */
 export interface ClinicalCribDischargeRepair {

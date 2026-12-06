@@ -1,7 +1,7 @@
 import type { jsPDF } from 'jspdf';
 
 import { BEDS } from '@/constants/beds';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { HandoffPdfPatientTableRecord } from '@/services/pdf/contracts/handoffPdfContracts';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';

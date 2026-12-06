@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { useContext, useMemo } from 'react';
 import type {
   DailyRecordActionsContextType,
@@ -5,10 +6,6 @@ import type {
   DailyRecordDayActions,
   DailyRecordPersistenceActions,
 } from '@/context/dailyRecordContextContracts';
-import {
-  DailyRecordActionsContext,
-  useRequiredDailyRecordActionsContext,
-} from '@/context/dailyRecordActionsContext';
 
 const useResolvedActionsContext = (hookName: string): DailyRecordActionsContextType => {
   return useRequiredDailyRecordActionsContext(hookName);
@@ -71,4 +68,18 @@ export const useDailyRecordBedActions = (): DailyRecordBedActions => {
       actions.updatePatientMultiple,
     ]
   );
+};
+
+export const DailyRecordActionsContext = createContext<DailyRecordActionsContextType | undefined>(
+  undefined
+);
+
+export const useRequiredDailyRecordActionsContext = (
+  hookName: string
+): DailyRecordActionsContextType => {
+  const context = useContext(DailyRecordActionsContext);
+  if (context === undefined) {
+    throw new Error(`${hookName} must be used within a DailyRecordProvider`);
+  }
+  return context;
 };

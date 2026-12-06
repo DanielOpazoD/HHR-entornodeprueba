@@ -17,12 +17,12 @@ import {
 import { useStaffContext } from '@/context/StaffContext';
 import { useNotification } from '@/context/UIContext';
 import { useHandoffManagement } from '@/features/handoff/hooks/useHandoffManagement';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { getAttributedAuthors } from '@/features/handoff/services/attributionService';
 import { resolveHandoffShiftStaff } from '@/services/staff/dailyRecordStaffing';
 import { resolveHandoffDocumentTitleLabel } from '@/shared/handoff/handoffPresentation';
 import type { BedDefinition } from '@/types/domain/beds';
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import { DEFAULT_SHIFT_SCHEDULE, getShiftSchedule } from '@/utils/clinicalDayUtils';
 import {
   appendClinicalEvent,

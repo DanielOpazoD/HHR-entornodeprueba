@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import type { PatientFluidBalance } from '@/types/domain/fluidBalance';
+import type { PatientFluidBalance } from '@/types/domain/patient';
 import { FluidBalanceDetail } from './FluidBalanceDetail';
 import { Activity } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';

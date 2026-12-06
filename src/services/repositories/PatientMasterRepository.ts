@@ -27,7 +27,7 @@ import {
   tokenizePatientSearchTerm,
 } from '@/services/repositories/contracts/patientMasterContracts';
 import { defaultRepositoryFirestoreRuntime } from '@/services/repositories/repositoryFirestoreRuntime';
-import type { RepositoryFirestoreRuntimePort } from '@/services/repositories/ports/repositoryFirestoreRuntimePort';
+import type { RepositoryFirestoreRuntimePort } from '@/services/repositories/repositoryFirestoreRuntime';
 import { patientMasterRepositoryLogger } from '@/services/repositories/repositoryLoggers';
 
 const COLLECTION_NAME = HOSPITAL_COLLECTIONS.PATIENTS;

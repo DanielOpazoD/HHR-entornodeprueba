@@ -10,7 +10,7 @@ import {
 } from '@/context/reminderCenterContextContract';
 import type { UseExportManagerReturn } from '@/hooks/useExportManager';
 import type { UseModalReturn } from '@/hooks/useModal';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { resolveNormalizedAuthOperationalState } from '@/services/auth/authOperationalState';
 import { resolveSpecialistCapabilities } from '@/shared/access/specialistAccessPolicy';
 

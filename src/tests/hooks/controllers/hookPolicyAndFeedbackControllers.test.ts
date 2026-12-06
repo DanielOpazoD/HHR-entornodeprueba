@@ -19,7 +19,7 @@ import {
   buildExportJsonNotification,
   buildImportFileErrorNotification,
 } from '@/hooks/controllers/fileOperationsFeedbackController';
-import { hasCriticalLegacyRepairSignal } from '@/hooks/controllers/legacyRepairWarningController';
+import { hasCriticalLegacyRepairSignal } from '@/hooks/controllers/persistenceFeedbackController';
 import { resolveStaleDayEditDecision } from '@/hooks/useStaleDayEditGuard';
 
 describe('auditLogPolicyController', () => {

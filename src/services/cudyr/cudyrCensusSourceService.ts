@@ -1,7 +1,7 @@
 import { supplementMonths } from './cudyrSupplementService';
 import { callCudyrFunction } from './cudyrFunctionsCall';
 import { readInCudyrWorker } from './cudyrWorkerRead';
-import type { CudyrCensusSource, ArchivedCudyrCensus } from '@/types/domain/cudyrCensusEvidence';
+import type { CudyrCensusSource, ArchivedCudyrCensus } from '@/types/domain/cudyrHistory';
 import {
   guardAuthoringSession,
   type AuthoringSessionGuard,

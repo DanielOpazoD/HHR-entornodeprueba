@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { PatientFluidBalance } from '@/types/domain/fluidBalance';
+import type { PatientFluidBalance } from '@/types/domain/patient';
 
 const PERIODS = [
   { key: 'total', label: '24 horas', hours: '08:00–07:59 del día siguiente' },

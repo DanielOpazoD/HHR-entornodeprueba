@@ -1,4 +1,4 @@
-import type { ArchivedCudyrCensus } from '@/types/domain/cudyrCensusEvidence';
+import type { ArchivedCudyrCensus } from '@/types/domain/cudyrHistory';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { cudyrNameKey, isEloisaCudyr } from './cudyrMonthlyProjection';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';

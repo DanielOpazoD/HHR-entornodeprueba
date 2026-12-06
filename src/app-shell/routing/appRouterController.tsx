@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ModuleType } from '@/constants/navigationConfig';
-import type { UserRole } from '@/context';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UserRole } from '@/context/AuthContext';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import {
   AnalyticsView,
   AdmissionAuditView,

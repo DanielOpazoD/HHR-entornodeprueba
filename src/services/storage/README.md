@@ -9,12 +9,12 @@ Capa de persistencia concreta: IndexedDB, localStorage, Firestore y sincronizaci
 Desde fuera de esta carpeta se entra por `@/services/storage/firestore` (lectura y escritura
 remota de registros y catálogos) y `@/services/storage/sync` (cola, reintentos, métricas y
 telemetría de sincronización). La sesión vive aparte en `src/services/session/`; la copia local
-(`indexeddb/`, `localstorage/`, `localpersistence/`) y la configuración de tablas e interfaz tienen
+(`indexeddb/`, `localpersistence/`) y la configuración de tablas e interfaz tienen
 cada una su archivo; la raíz no tiene barril `index.ts`.
 
 `storage/firestore` es el entrypoint remoto soportado.
 La construcción de rangos mensuales y helpers de escritura sigue viviendo en
-`firestore/firestoreQuerySupport.ts` y `firestore/firestoreWriteSupport.ts`.
+`firestore/firestoreRecordQueries.ts` y `firestore/firestoreWriteSupport.ts`.
 Los flujos de documento único deben preferir `firestore/firestoreDocumentStore.ts`
 para centralizar `runtime.ready`, `getDoc/setDoc` y preparación de suscripciones.
 `storage/sync` es la fuente soportada para telemetría (`getSyncQueueTelemetry()`), stats (`getSyncQueueStats()`) y operaciones recientes (`listRecentSyncQueueOperations()`).

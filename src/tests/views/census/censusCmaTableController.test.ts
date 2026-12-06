@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CMA_TABLE_HEADERS,
   resolveCmaUndoButtonTitle,
-} from '@/features/census/controllers/censusCmaTableController';
+} from '@/features/census/controllers/censusMovementTableHeaders';
 
 describe('censusCmaTableController', () => {
   it('defines expected cma table headers', () => {

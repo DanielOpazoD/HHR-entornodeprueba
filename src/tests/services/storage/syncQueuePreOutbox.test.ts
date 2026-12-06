@@ -36,7 +36,7 @@ import {
   renewDailyRecordPreOutboxHold,
 } from '@/services/storage/sync';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
-import { STORAGE_KEY } from '@/services/storage/localstorage/localStorageCore';
+import { STORAGE_KEY } from '@/services/storage/localpersistence/localPersistenceService';
 import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncMutationIdentity';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
