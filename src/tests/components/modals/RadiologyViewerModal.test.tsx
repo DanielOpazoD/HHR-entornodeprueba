@@ -140,7 +140,7 @@ describe('RadiologyViewerModal', () => {
       })
     );
     expect(screen.queryByText('ESTUDIO DEL PACIENTE ANTERIOR')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ver DICOM' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver imágenes' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buscar' })).toBeEnabled();
   });
 });

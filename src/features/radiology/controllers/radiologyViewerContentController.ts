@@ -20,6 +20,4 @@ export const countMMRADExamsForModality = (result: MMRADSearchResult, modality: 
 
 // Since 2026-11 MMRAD opens its «Visualizador Universitas» from the RIS `abrirestudio` page.
 export const resolveMMRADExternalViewerLabel = (dicomUrl: string): string =>
-  /[?&][^=&]*_spage=[^&]*abrirestudio/i.test(dicomUrl)
-    ? 'Visualizador Universitas'
-    : 'Visualizador DICOM HTML5';
+  /[?&][^=&]*_spage=[^&]*abrirestudio/i.test(dicomUrl) ? 'Universitas' : 'Visualizador DICOM HTML5';

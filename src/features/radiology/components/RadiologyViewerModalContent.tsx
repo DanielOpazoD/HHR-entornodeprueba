@@ -1,14 +1,6 @@
 import clsx from 'clsx';
-import {
-  Calendar,
-  Check,
-  ClipboardCopy,
-  FileText,
-  Loader2,
-  Monitor,
-  Printer,
-  Search,
-} from 'lucide-react';
+import { RadiologyExamViewers } from './RadiologyExamViewers';
+import { Calendar, Check, ClipboardCopy, FileText, Loader2, Printer, Search } from 'lucide-react';
 import { XRayIcon } from '@/components/ui/XRayIcon';
 import {
   describeMMRADRegisteredPatient,
@@ -20,7 +12,6 @@ import {
   buildRadiologyResultsEmptyMessage,
   countMMRADExamsForModality,
   hasMMRADStructuredReport,
-  resolveMMRADExternalViewerLabel,
   shouldHideMMRADStatusBadge,
 } from '../controllers/radiologyViewerContentController';
 
@@ -61,14 +52,14 @@ export const RadiologyViewerControls = ({
 }: RadiologyViewerControlsProps) => (
   <div className="mb-4 space-y-2">
     <div className="flex items-center gap-2">
-      <div className="flex flex-1 items-center gap-2">
-        <label className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+      <label className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="sr-only shrink-0 text-xs font-medium text-slate-600 sm:not-sr-only">
           Paciente
-        </label>
+        </span>
         <select
           value={selectedRut}
           onChange={e => onPatientChange(e.target.value)}
-          className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 shadow-sm focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+          className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10"
         >
           {uniquePatients.map(patient => (
             <option key={patient.bedId} value={patient.rut}>
@@ -76,11 +67,12 @@ export const RadiologyViewerControls = ({
             </option>
           ))}
         </select>
-      </div>
+      </label>
       <button
+        type="button"
         onClick={onSearch}
         disabled={!selectedRut || isLoading}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-[13px] font-semibold text-white shadow-md shadow-teal-600/25 transition-all hover:bg-teal-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-[13px] font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
       >
         {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
         Buscar
@@ -88,12 +80,13 @@ export const RadiologyViewerControls = ({
     </div>
 
     <div className="flex flex-wrap items-center gap-2">
-      <Calendar size={13} className="shrink-0 text-slate-400" />
+      <Calendar size={13} className="shrink-0 text-slate-500" aria-hidden="true" />
       <input
         type="date"
         value={dateFrom}
         onChange={e => onDateFromChange(e.target.value)}
-        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[12px] text-slate-600 shadow-sm focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/10"
+        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[12px] text-slate-600 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/10"
+        aria-label="Fecha desde"
         title="Fecha desde"
       />
       <span className="text-[10px] text-slate-400">—</span>
@@ -101,10 +94,10 @@ export const RadiologyViewerControls = ({
         type="date"
         value={dateTo}
         onChange={e => onDateToChange(e.target.value)}
-        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[12px] text-slate-600 shadow-sm focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/10"
+        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[12px] text-slate-600 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/10"
+        aria-label="Fecha hasta"
         title="Fecha hasta"
       />
-      <div className="h-4 w-px bg-slate-200/60" />
       <button
         type="button"
         onClick={() => onSetDatePreset('last-month')}
@@ -175,10 +168,11 @@ const RadiologyViewerResultsHeader = ({
         <button
           type="button"
           onClick={() => onTabChange(null)}
+          aria-pressed={activeModTab === null}
           className={clsx(
             'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all',
             activeModTab === null
-              ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200/50 shadow-sm'
+              ? 'bg-violet-100 text-violet-800'
               : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
           )}
         >
@@ -191,10 +185,11 @@ const RadiologyViewerResultsHeader = ({
               key={modality}
               type="button"
               onClick={() => onTabChange(modality)}
+              aria-pressed={activeModTab === modality}
               className={clsx(
                 'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all',
                 activeModTab === modality
-                  ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200/50 shadow-sm'
+                  ? 'bg-violet-100 text-violet-800'
                   : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
               )}
             >
@@ -205,12 +200,17 @@ const RadiologyViewerResultsHeader = ({
       </div>
     )}
 
-    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
-      {filteredCount} exámenes
-      {activeModTab ? ` · ${activeModTab}` : ''}
-    </p>
+    {modalities.length <= 1 && (
+      <p className="text-xs text-slate-600">
+        {filteredCount} {filteredCount === 1 ? 'examen' : 'exámenes'}
+      </p>
+    )}
   </>
 );
+
+const examActionClass =
+  'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-violet-600';
+const neutralExamActionClass = 'text-slate-700 hover:bg-slate-100';
 
 const RadiologyExamCard = ({
   exam,
@@ -231,16 +231,16 @@ const RadiologyExamCard = ({
   const hasStructuredReport = hasMMRADStructuredReport(exam);
 
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm ring-1 ring-black/[0.02] transition-all hover:shadow-md">
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div>
-          <h4 className="text-[13px] font-semibold text-slate-700">
+    <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
+          <h4 className="break-words text-sm font-semibold text-slate-900">
             {exam.nombre_examen || 'Examen sin nombre'}
           </h4>
-          <div className="mt-0.5 flex items-center gap-3 text-[10px] text-slate-400">
-            {exam.fecha_examen && <span>Fecha: {exam.fecha_examen}</span>}
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            {exam.fecha_examen && <span>{exam.fecha_examen}</span>}
             {exam.mod && (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-500">
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">
                 {exam.mod}
               </span>
             )}
@@ -261,19 +261,25 @@ const RadiologyExamCard = ({
       {exam.registered_patient_id && (
         <p
           role="note"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
+          className="my-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
         >
           {describeMMRADRegisteredPatient(exam.registered_patient_id, exam.registered_patient_name)}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-2 flex flex-wrap items-start gap-1.5">
+        {exam.dicom_url && (
+          <RadiologyExamViewers
+            viewerUrl={exam.dicom_url}
+            onOpenLocal={onOpenDicom ? () => onOpenDicom(exam) : undefined}
+          />
+        )}
         {exam.pdf_url && (
           <button
             type="button"
             onClick={() => onOpenPdf(exam)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-800"
+            className={clsx(examActionClass, neutralExamActionClass)}
           >
-            <FileText size={12} />
+            <FileText size={14} aria-hidden="true" />
             Ver PDF
           </button>
         )}
@@ -281,53 +287,35 @@ const RadiologyExamCard = ({
           <button
             type="button"
             onClick={() => onOpenPortalReceipt(exam)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-800"
+            className={clsx(examActionClass, neutralExamActionClass)}
           >
-            <Printer size={12} />
+            <Printer size={14} aria-hidden="true" />
             Comprobante portal
           </button>
         )}
-        {exam.dicom_url && onOpenDicom && (
+        {hasStructuredReport && (
           <button
             type="button"
-            onClick={() => onOpenDicom(exam)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-medium text-violet-700 hover:bg-violet-100"
+            onClick={() => onCopyReport(exam)}
+            className={clsx(
+              examActionClass,
+              isCopyConfirmed ? 'bg-emerald-50 text-emerald-800' : neutralExamActionClass
+            )}
           >
-            <Monitor size={12} />
-            Ver DICOM
+            {isCopyConfirmed ? (
+              <Check size={14} aria-hidden="true" />
+            ) : (
+              <ClipboardCopy size={14} aria-hidden="true" />
+            )}
+            {isCopyConfirmed ? 'Copiado' : 'Copiar informe'}
           </button>
         )}
-        {exam.dicom_url && (
-          <a
-            href={exam.dicom_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-medium text-violet-700 transition-colors hover:bg-violet-100"
-          >
-            <Monitor size={12} />
-            {resolveMMRADExternalViewerLabel(exam.dicom_url)}
-          </a>
-        )}
-        {hasStructuredReport && (
-          <>
-            <button
-              type="button"
-              onClick={() => onCopyReport(exam)}
-              className={clsx(
-                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium transition-all',
-                isCopyConfirmed
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm'
-                  : 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100'
-              )}
-            >
-              {isCopyConfirmed ? <Check size={12} /> : <ClipboardCopy size={12} />}
-              {isCopyConfirmed ? 'Copiado' : 'Copiar informe'}
-            </button>
-          </>
-        )}
-        {!exam.pdf_url && !exam.portal_web_receipt_url && !exam.dicom_url && (
-          <span className="text-[11px] italic text-slate-400">Sin acciones disponibles</span>
-        )}
+        {!exam.pdf_url &&
+          !exam.portal_web_receipt_url &&
+          !exam.dicom_url &&
+          !hasStructuredReport && (
+            <span className="text-[11px] italic text-slate-400">Sin acciones disponibles</span>
+          )}
       </div>
     </div>
   );
@@ -387,7 +375,7 @@ export const RadiologyViewerResults = ({
       ) : (
         filteredExams.map((exam, index) => (
           <RadiologyExamCard
-            key={index}
+            key={`${buildMMRADExamKey(exam)}:${index}`}
             exam={exam}
             onOpenPdf={onOpenPdf}
             onOpenPortalReceipt={onOpenPortalReceipt}
