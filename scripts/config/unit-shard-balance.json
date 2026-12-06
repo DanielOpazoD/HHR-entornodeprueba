@@ -10,6 +10,8 @@
     "src/tests/security/firestore-rules.test.ts",
     "src/tests/security/storage-rules.test.ts",
     "src/tests/services/storage/syncQueueLoad.test.ts",
+    "src/tests/support/clinicalSyncSimulator/**",
+    "src/tests/build/migration*.test.ts",
     "src/tests/emulator/**",
     "src/tests/emulator-ui/**"
   ],
@@ -26,14 +28,9 @@
     "src/tests/security/legacyRoleAliasStatic.test.ts",
     "src/tests/netlify/*.test.ts",
     "src/tests/services/backup/*.test.ts",
-    "src/tests/services/storage/syncQueueDrain.test.ts",
-    "src/tests/support/clinicalSyncSimulator/*.test.ts"
+    "src/tests/services/storage/syncQueueDrain.test.ts"
   ],
   "affinityGroups": [
-    {
-      "id": "clinical-sync-simulator",
-      "globs": ["src/tests/support/clinicalSyncSimulator/*.test.ts"]
-    },
     {
       "id": "sync-integration-resilience",
       "globs": [
@@ -42,7 +39,56 @@
       ]
     }
   ],
-  "durationHints": [],
+  "durationHints": [
+    {
+      "globs": ["src/tests/build/ciChromiumInstallScript.test.ts"],
+      "estimatedDurationMs": 17000
+    },
+    {
+      "globs": ["src/tests/features/clinical-library/ClinicalFormEditor.test.tsx"],
+      "estimatedDurationMs": 16000
+    },
+    {
+      "globs": ["src/tests/features/clinical-library/MedifEditor.test.tsx"],
+      "estimatedDurationMs": 16000
+    },
+    {
+      "globs": ["src/tests/build/firstPaintLazyCoverage.test.ts"],
+      "estimatedDurationMs": 7500
+    },
+    {
+      "globs": ["src/tests/build/publicImportBoundaryLint.test.ts"],
+      "estimatedDurationMs": 6500
+    },
+    {
+      "globs": ["src/tests/features/census/censusRowOccupantChangeEdit*.test.ts*"],
+      "estimatedDurationMs": 7000
+    },
+    {
+      "globs": ["src/tests/rayen-import/rayenSyncBundleRuntime.test.ts"],
+      "estimatedDurationMs": 6500
+    },
+    {
+      "globs": ["src/tests/scripts/checkImportCycles.test.ts"],
+      "estimatedDurationMs": 6000
+    },
+    {
+      "globs": ["src/tests/features/clinical-explorer/ClinicalExplorer*.test.tsx"],
+      "estimatedDurationMs": 6000
+    },
+    {
+      "globs": ["src/tests/features/clinical-documents/ClinicalDocumentsWorkspace*.test.tsx"],
+      "estimatedDurationMs": 5500
+    },
+    {
+      "globs": ["src/tests/build/testGovernanceCli.test.ts"],
+      "estimatedDurationMs": 4500
+    },
+    {
+      "globs": ["src/tests/scripts/moveModules.test.ts"],
+      "estimatedDurationMs": 4000
+    }
+  ],
   "lockedAssignments": {},
   "durationSource": "hints"
 }

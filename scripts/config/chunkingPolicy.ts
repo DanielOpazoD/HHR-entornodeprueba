@@ -296,15 +296,6 @@ export const chunkForModule = (
       return 'vendor-pdfjs';
     }
 
-    if (has('/node_modules/exceljs/lib/xlsx/')) {
-      return 'vendor-excel-xlsx';
-    }
-    if (has('/node_modules/exceljs/lib/stream/')) {
-      return 'vendor-excel-stream';
-    }
-    if (has('/node_modules/exceljs/lib/csv/')) {
-      return 'vendor-excel-csv';
-    }
     if (
       has('/node_modules/jszip/') ||
       has('/node_modules/pako/') ||
@@ -312,20 +303,6 @@ export const chunkForModule = (
       has('/node_modules/compress-commons/')
     ) {
       return 'vendor-excel-zip';
-    }
-    if (
-      has('/node_modules/readable-stream/') ||
-      has('/node_modules/sax/') ||
-      has('/node_modules/saxes/')
-    ) {
-      return 'vendor-excel-stream';
-    }
-    if (
-      has('/node_modules/archiver/') ||
-      has('/node_modules/fast-csv/') ||
-      has('/node_modules/dayjs/')
-    ) {
-      return 'vendor-excel-xml';
     }
     if (has('/node_modules/pdf-lib/')) {
       return 'vendor-pdf-lib';

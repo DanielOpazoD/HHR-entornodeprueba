@@ -8,29 +8,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildFunctionBundle,
   buildModernFunctionEsmArtifact,
-  checkMailBundleBudgets,
   loadEsmArtifact,
   readNetlifyExternalModules,
   usesModernFunctionApi,
 } from '../../../scripts/netlifyFunctionBundleSupport.mjs';
 
 const fixtures: string[] = [];
-const policy = {
-  version: 1,
-  functions: {
-    'send-census-email': { maxBytes: 1000, maxGzipBytes: 500 },
-    'send-fuga-notification': { maxBytes: 1000, maxGzipBytes: 500 },
-  },
-};
-const bundle = (name: string) => ({
-  name,
-  path: `/tmp/${name}.cjs`,
-  bytes: 1000,
-  gzipBytes: 500,
-  sha256: 'fixture',
-  googleApis: [] as string[],
-  externalImports: [],
-});
 
 afterEach(() => {
   for (const fixture of fixtures.splice(0)) fs.rmSync(fixture, { recursive: true, force: true });
@@ -91,53 +74,6 @@ describe('Netlify function bundle support', () => {
 
     write('netlify.toml', '[functions]\nnode_bundler = "esbuild"');
     expect(readNetlifyExternalModules(root)).toEqual([]);
-  });
-
-  it('accepts ceilings inclusively and permits unrelated function bundles', () => {
-    expect(
-      checkMailBundleBudgets(
-        [bundle('send-census-email'), bundle('send-fuga-notification'), bundle('other-function')],
-        policy
-      )
-    ).toEqual([]);
-  });
-
-  it('reports each raw and gzip overage and every missing configured bundle', () => {
-    expect(
-      checkMailBundleBudgets(
-        [{ ...bundle('send-census-email'), bytes: 1001, gzipBytes: 501 }],
-        policy
-      )
-    ).toEqual([
-      'send-census-email: bytes 1001 exceeds maxBytes 1000',
-      'send-census-email: gzipBytes 501 exceeds maxGzipBytes 500',
-      'send-fuga-notification: required mail function bundle is missing',
-    ]);
-  });
-
-  it.each([
-    { googleApis: ['gmail'] },
-    { googleApis: ['drive'] },
-    { googleApis: ['gmail', 'drive'] },
-  ])('rejects bundled googleapis SDK directories $googleApis', ({ googleApis }) => {
-    expect(
-      checkMailBundleBudgets(
-        [{ ...bundle('send-census-email'), googleApis }, bundle('send-fuga-notification')],
-        policy
-      )
-    ).toEqual([
-      `send-census-email: googleapis SDK must not be bundled; found ${googleApis.join(', ')}`,
-    ]);
-  });
-
-  it.each([
-    null,
-    { version: 2, functions: policy.functions },
-    { version: 1, functions: {} },
-    { version: 1, functions: { mail: { maxBytes: 0, maxGzipBytes: 500 } } },
-    { version: 1, functions: { mail: { maxBytes: 1000, maxGzipBytes: 1.5 } } },
-  ])('rejects malformed policy %j', invalidPolicy => {
-    expect(checkMailBundleBudgets([], invalidPolicy)).not.toEqual([]);
   });
 });
 

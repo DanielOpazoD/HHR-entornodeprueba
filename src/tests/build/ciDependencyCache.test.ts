@@ -108,23 +108,18 @@ it('reuses exact dependencies across compatible jobs with one cache writer per r
   const writers = reusable.filter(([, job]) => mayWriteCache(job));
   const imageOf = (job: WorkflowJob) => String(job['runs-on']);
   const consumerImages = new Set(reusable.map(([, job]) => imageOf(job)));
-  expect([...consumerImages].sort()).toEqual(['ubuntu-24.04', 'ubuntu-latest']);
+  expect([...consumerImages].sort()).toEqual(['ubuntu-24.04']);
   for (const image of consumerImages) {
     expect(
       writers.filter(([, job]) => imageOf(job) === image).map(([name]) => name),
       `pristine writers for ${image}`
     ).toHaveLength(1);
   }
-  expect(writers.map(([name]) => name).sort()).toEqual(['quality-static', 'rules-emulator']);
+  expect(writers.map(([name]) => name).sort()).toEqual(['quality-static']);
   const qualitySetup = setupDependencySteps(jobs['quality-static'])[0];
   expect(qualitySetup?.if).toBeUndefined();
   expect(qualitySetup?.with).toEqual({
     'save-cache': "${{ matrix.check == 'lint' && 'true' || 'false' }}",
-  });
-  const rulesEmulatorSetup = setupDependencySteps(jobs['rules-emulator'])[0];
-  expect(rulesEmulatorSetup?.if).toBeUndefined();
-  expect(rulesEmulatorSetup?.with).toEqual({
-    'save-cache': 'true',
   });
   for (const [jobName, job] of reusable) {
     expect(isContinueOnErrorDisabled(Reflect.get(job, 'continue-on-error')), jobName).toBe(true);

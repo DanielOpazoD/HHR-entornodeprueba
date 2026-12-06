@@ -16,7 +16,7 @@ concurrency:
 jobs:
   quality-static:
     name: quality-static (${{ matrix.check }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -39,7 +39,7 @@ jobs:
 
   quality-checks:
     name: quality-checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -56,7 +56,7 @@ jobs:
 
   unit:
     name: unit-shard-${{ matrix.shard }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +75,7 @@ jobs:
 
   clinical-sync:
     name: clinical-sync-simulator
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -97,8 +97,6 @@ jobs:
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
-        with:
-          save-cache: 'true'
 
       - name: Setup Java (Firestore emulator)
         uses: actions/setup-java@v6
