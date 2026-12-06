@@ -46,12 +46,6 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
       'syslab-proxy',
       'prescription-image-proxy',
       'send-census-email',
-      'send-fuga-notification',
-      'cie10-ai-search',
-      'clinical-document-ai-import',
-      'clinical-attachment-name-suggestion',
-      'admin-ai-provider-status',
-      'admin-ai-provider-test',
       'operational-telemetry',
     ]) {
       expect(toml).toMatch(new RegExp(`\\[functions\\."${fn}"\\]\\s+region = "gru"`));

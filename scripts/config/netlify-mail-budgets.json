@@ -5,10 +5,6 @@
       "maxBytes": 900000,
       "maxGzipBytes": 220000
     },
-    "send-fuga-notification": {
-      "maxBytes": 450000,
-      "maxGzipBytes": 120000
-    },
     "operational-telemetry": {
       "maxBytes": 300000,
       "maxGzipBytes": 80000

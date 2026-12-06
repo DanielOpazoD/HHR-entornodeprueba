@@ -4,6 +4,7 @@ import {
   getServerlessErrorMessage,
 } from '@/shared/contracts/serverless';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import {
   createApplicationFailed,
   createApplicationIssue,
@@ -16,7 +17,7 @@ const ATTACHMENT_NAME_SUGGESTION_TIMEOUT_MS = 20_000;
 
 const resolveEndpoint = (): string =>
   import.meta.env.VITE_CLINICAL_ATTACHMENT_NAME_SUGGESTION_ENDPOINT ||
-  '/.netlify/functions/clinical-attachment-name-suggestion';
+  resolveSantiagoHttpEndpoint('clinicalAiSantiago', '/clinical-attachment-name');
 
 const isJsonResponse = (response: Response): boolean =>
   response.headers.get('content-type')?.toLowerCase().includes('application/json') ?? false;

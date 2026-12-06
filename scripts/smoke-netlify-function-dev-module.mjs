@@ -34,12 +34,12 @@ const resolveTsconfigAliasPath = importPath => {
 
 const outputDir = path.join(os.tmpdir(), 'hhr-netlify-functions-dev-smoke');
 fs.mkdirSync(outputDir, { recursive: true });
-const outputFile = path.join(outputDir, `clinical-document-ai-import-${Date.now()}.cjs`);
+const outputFile = path.join(outputDir, `mmrad-search-${Date.now()}.cjs`);
 
 await build({
   absWorkingDir: projectRoot,
   bundle: true,
-  entryPoints: [path.resolve(projectRoot, 'netlify/functions/clinical-document-ai-import.ts')],
+  entryPoints: [path.resolve(projectRoot, 'netlify/functions/mmrad-search.ts')],
   format: 'cjs',
   outfile: outputFile,
   platform: 'node',
@@ -57,30 +57,23 @@ await build({
 });
 
 process.env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS = 'true';
-process.env.AI_PROVIDER = process.env.AI_PROVIDER || 'openai';
-process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'local-smoke-key';
 
 const loadedModule = requireFromScript(outputFile);
 if (typeof loadedModule.handler !== 'function') {
-  fail('clinical-document-ai-import handler was not loaded');
+  fail('mmrad-search handler was not loaded');
 }
 
 const response = await loadedModule.handler({
-  body: JSON.stringify({
-    sourceText:
-      'Informe de traslado con datos clinicos suficientes para validar el smoke local de Netlify Functions.',
-  }),
-  headers: {
-    'content-type': 'application/json',
-  },
-  httpMethod: 'POST',
+  body: null,
+  headers: {},
+  httpMethod: 'GET',
   isBase64Encoded: false,
-  path: '/.netlify/functions/clinical-document-ai-import',
-  rawQuery: '',
+  path: '/.netlify/functions/mmrad-search',
+  rawQuery: 'action=search&rut=12345678-5',
 });
 
 if (response.statusCode !== 401) {
   fail(`expected unauthorized smoke response, received ${response.statusCode}: ${response.body}`);
 }
 
-console.log('[netlify-function-dev-smoke] OK clinical-document-ai-import loads locally');
+console.log('[netlify-function-dev-smoke] OK mmrad-search loads locally');

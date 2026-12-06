@@ -1,4 +1,5 @@
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import * as z from 'zod/mini';
@@ -11,7 +12,6 @@ const fugaNotificationResponseSchema = z.object({
 
 const logger = createScopedLogger('fugaNotificationService');
 
-const DEFAULT_FUGA_NOTIFICATION_ENDPOINT = '/.netlify/functions/send-fuga-notification';
 const FUGA_NOTIFICATION_TIMEOUT_MS = 20_000;
 
 export interface FugaNotificationPayload {
@@ -40,7 +40,8 @@ export const sendFugaNotification = async (
   payload: FugaNotificationPayload
 ): Promise<FugaNotificationResponse> => {
   const endpoint =
-    import.meta.env.VITE_FUGA_EMAIL_ENDPOINT?.trim() || DEFAULT_FUGA_NOTIFICATION_ENDPOINT;
+    import.meta.env.VITE_FUGA_EMAIL_ENDPOINT?.trim() ||
+    resolveSantiagoHttpEndpoint('sendFugaNotificationSantiago');
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
 
@@ -60,7 +61,16 @@ export const sendFugaNotification = async (
       logger.warn('Failed to read fuga notification error response', error);
       return 'No se pudo enviar la notificación.';
     });
-    throw new Error(errorText || 'No se pudo enviar la notificación.');
+    let message = errorText;
+    try {
+      const parsed = JSON.parse(errorText) as { error?: unknown };
+      if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+        message = parsed.error.trim();
+      }
+    } catch {
+      // Plain-text error response
+    }
+    throw new Error(message || 'No se pudo enviar la notificación.');
   }
 
   let parsedBody: unknown;

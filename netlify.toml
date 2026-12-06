@@ -52,24 +52,6 @@
 [functions."send-census-email"]
   region = "gru"
 
-[functions."send-fuga-notification"]
-  region = "gru"
-
-[functions."cie10-ai-search"]
-  region = "gru"
-
-[functions."clinical-document-ai-import"]
-  region = "gru"
-
-[functions."clinical-attachment-name-suggestion"]
-  region = "gru"
-
-[functions."admin-ai-provider-status"]
-  region = "gru"
-
-[functions."admin-ai-provider-test"]
-  region = "gru"
-
 [functions."operational-telemetry"]
   region = "gru"
 

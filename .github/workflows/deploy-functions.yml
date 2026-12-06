@@ -300,6 +300,8 @@ jobs:
             configureSpecialtyPolicySantiago \
             publishSpecialtyMemorySantiago \
             requestSpecialtyJevSuggestionSantiago \
+            clinicalAiSantiago \
+            sendFugaNotificationSantiago \
             pruneDailyRecordHistoryV2
           # Todas las callables clínicas, de roles y de cuentas de enfermería viven SOLO en
           # southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
@@ -334,6 +336,8 @@ jobs:
             clinicalChecklistsSantiago@southamerica-west1 \
             openMedicalHandoffSpreadsheetSantiago@southamerica-west1 \
             renderClinicalDocumentPdfFromHtmlSantiago@southamerica-west1 \
+            clinicalAiSantiago@southamerica-west1 \
+            sendFugaNotificationSantiago@southamerica-west1 \
             '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
             '!applyRayenClinicalEnrichmentBatch@us-central1' \
             '!saveDailyRecordWithClinicalAuthority@southamerica-east1' \

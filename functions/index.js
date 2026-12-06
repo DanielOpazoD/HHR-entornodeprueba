@@ -38,6 +38,10 @@ const { createAccountFunctions } = require('./lib/accounts/accountFunctions');
 const { createDailyRecordRestoreFunctions } = require('./lib/dailyRecordRestoreFunctions');
 
 const { createMmradDicomSantiagoFunction } = require('./lib/mmrad/mmradDicomSantiagoFunction');
+const { createClinicalAiSantiagoFunction } = require('./lib/ai/clinicalAiSantiagoFunction');
+const {
+  createSendFugaNotificationSantiagoFunction,
+} = require('./lib/fuga/sendFugaNotificationSantiagoFunction');
 
 const { createNursingHandoffDemoFunctions } = require('./lib/nursingHandoffExtension');
 const { createHostedNursingHandoff } = require('./lib/nursingHandoffHosted');
@@ -126,6 +130,15 @@ module.exports = {
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),
   mmradDicomSantiago: createMmradDicomSantiagoFunction({
+    verifyIdToken: token => auth.verifyIdToken(token),
+    resolveRoleForEmail: authHelpers.resolveRoleForEmail,
+  }),
+  clinicalAiSantiago: createClinicalAiSantiagoFunction({
+    firestore,
+    verifyIdToken: token => auth.verifyIdToken(token),
+    resolveRoleForEmail: authHelpers.resolveRoleForEmail,
+  }),
+  sendFugaNotificationSantiago: createSendFugaNotificationSantiagoFunction({
     verifyIdToken: token => auth.verifyIdToken(token),
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),

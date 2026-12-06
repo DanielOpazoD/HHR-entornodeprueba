@@ -11,6 +11,7 @@ import { aiRequestManager } from './aiRequestManager';
 import { callLocalAI, getLocalDevProviderConfig } from './aiProviderConfig';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import {
   Cie10SearchRequestSchema,
   Cie10SearchResponseSchema,
@@ -69,7 +70,8 @@ async function searchWithServerlessFunction(
     const authHeaders = await resolveCurrentUserAuthHeaders();
     signal?.throwIfAborted();
     const requestBody: Cie10SearchRequest = Cie10SearchRequestSchema.parse({ query });
-    const response = await fetch('/.netlify/functions/cie10-ai-search', {
+    const endpoint = resolveSantiagoHttpEndpoint('clinicalAiSantiago', '/cie10-search');
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify(requestBody),

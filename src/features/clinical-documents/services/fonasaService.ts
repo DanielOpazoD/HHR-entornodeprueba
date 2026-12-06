@@ -22,6 +22,7 @@ import {
   isLocalAIAvailable,
 } from '@/features/clinical-documents/services/aiProviderConfig';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { removeAccents } from '@/utils/stringUtils';
 
@@ -283,7 +284,8 @@ export const searchFonasaAI = async (
 
   try {
     const authHeaders = await resolveCurrentUserAuthHeaders();
-    const response = await fetchWithTimeout('/.netlify/functions/cie10-ai-search', {
+    const endpoint = resolveSantiagoHttpEndpoint('clinicalAiSantiago', '/cie10-search');
+    const response = await fetchWithTimeout(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({
