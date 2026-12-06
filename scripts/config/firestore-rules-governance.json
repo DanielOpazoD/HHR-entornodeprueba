@@ -51,6 +51,12 @@
       "reason": "valida ajustes institucionales de formularios de traslado sin datos de pacientes"
     },
     {
+      "path": "rules/firestore/29-transfer-paperwork-publication-helpers.rules",
+      "ownerAreaId": "census",
+      "risk": "high",
+      "reason": "publica la configuración completa de traslado con revisión atómica y paquetes previamente validados"
+    },
+    {
       "path": "rules/firestore/30-daily-record-write-helpers.rules",
       "ownerAreaId": "repositories",
       "risk": "critical",

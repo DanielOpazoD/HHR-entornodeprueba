@@ -4,6 +4,7 @@ import type { TransferPaperworkDocument } from './catalog';
 import type { TransferPaperworkDocumentConfiguration } from './configuration';
 import { TransferPaperworkDownloadError } from './templateValues';
 import { resolveTransferPaperworkTemplateValues } from './templateValues';
+import { buildTransferPaperworkPdf } from './pdf';
 
 const mainPart = {
   docx: 'word/document.xml',
@@ -66,9 +67,7 @@ export const downloadTransferPaperworkDocument = async (
   const template = new Uint8Array(await response.arrayBuffer());
   const generated =
     document.format === 'pdf'
-      ? await (
-          await import('./pdf')
-        ).buildTransferPaperworkPdf(document, template, values, configuration)
+      ? await buildTransferPaperworkPdf(document, template, values, configuration)
       : buildTransferPaperworkDocument(document, template, values, configuration);
   downloadBlob(
     new Blob([new Uint8Array(generated).buffer], { type: mediaType[document.format] }),

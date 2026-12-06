@@ -1,19 +1,4 @@
-import {
-  PDFDocument,
-  PDFDict,
-  PDFArray,
-  PDFNumber,
-  PDFName,
-  PDFHexString,
-  pushGraphicsState,
-  popGraphicsState,
-  beginText,
-  endText,
-  setFontAndSize,
-  setTextMatrix,
-  showText,
-  setFillingRgbColor,
-} from 'pdf-lib';
+import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
 import type { TransferPaperworkDocument } from './catalog';
 import type { TransferPaperworkDocumentConfiguration } from './configuration';
 import {
@@ -47,6 +32,22 @@ export async function buildTransferPaperworkPdf(
   const layout = transferPaperworkPdfLayouts[document.id];
   if (!layout || document.format !== 'pdf')
     throw new TransferPaperworkDownloadError('Falta el mapa del PDF original.');
+  const {
+    PDFDocument,
+    PDFDict,
+    PDFArray,
+    PDFNumber,
+    PDFName,
+    PDFHexString,
+    pushGraphicsState,
+    popGraphicsState,
+    beginText,
+    endText,
+    setFontAndSize,
+    setTextMatrix,
+    showText,
+    setFillingRgbColor,
+  } = await loadPdfLibGenerationRuntime();
   const resolved = resolveTransferPaperworkTemplateValues(document, values, configuration);
   const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
   const page = pdf.getPages()[0];
