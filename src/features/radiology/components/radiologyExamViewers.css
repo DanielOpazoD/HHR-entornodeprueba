@@ -1,0 +1,18 @@
+.radiology-viewer-options:not([popover]) {
+  margin-block-start: 0.25rem;
+}
+
+@supports (position-area: block-end span-inline-end) and (position-try-fallbacks: flip-block) {
+  .radiology-viewer-options[popover] {
+    inset: auto;
+    margin: 0.25rem;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+  }
+}

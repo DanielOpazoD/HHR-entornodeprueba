@@ -140,7 +140,7 @@ describe('RadiologyViewerModal', () => {
       })
     );
     expect(screen.queryByText('ESTUDIO DEL PACIENTE ANTERIOR')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ver DICOM' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver imágenes' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buscar' })).toBeEnabled();
   });
 });
@@ -250,7 +250,7 @@ describe('RadiologyViewerModal with the exam list remembered in this session', (
         replyFor(patient.rut, [ct('TC PDF SINTETICO', { pdf_url: 'https://mmrad.example/pdf/1' })])
       );
       openFor();
-      const button = await screen.findByRole('button', { name: 'Ver PDF' });
+      const button = await screen.findByRole('button', { name: 'Informe PDF' });
       vi.useFakeTimers();
       try {
         fireEvent.click(button);

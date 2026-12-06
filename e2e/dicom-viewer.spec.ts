@@ -34,6 +34,14 @@ const exam = {
   informe_html_url: null,
   report: null,
 };
+const viewerTrigger = (page: Page) =>
+  page.getByRole('button', { name: 'Ver imágenes', exact: true });
+const localViewer = (page: Page) =>
+  page.getByRole('button', { name: 'Visualizador local', exact: true });
+const openLocalViewer = async (page: Page, trigger = viewerTrigger(page)) => {
+  await trigger.click();
+  await localViewer(page).click();
+};
 const study = {
   uid: SYNTHETIC_STUDY_UID,
   patientId: SYNTHETIC_PATIENT_ID,
@@ -284,9 +292,19 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     for (const width of [1280, 390])
       nativePdfTest(
         `dismisses tool menus outside and previews the report inside the viewer at ${width}px`,
-        async ({ page }) => {
+        async ({ page, context }, testInfo) => {
           await page.setViewportSize({ width, height: 900 });
           await setup(page);
+          const errors: string[] = [];
+          page.on('pageerror', error => errors.push(error.message));
+          const externalViewer =
+            'https://ris.mmrad.cl/group/hhangaroa/examenes?_spage=%2Fportlet_action%2Fexamen%2Fabrirestudio&idexamen=123';
+          await context.route(externalViewer, route =>
+            route.fulfill({
+              contentType: 'text/html; charset=utf-8',
+              body: '<title>Universitas sintético</title><p>Visor institucional de prueba</p>',
+            })
+          );
           const pdf = await PDFDocument.create();
           pdf.addPage().drawText('INFORME SINTETICO');
           const bytes = Buffer.from(await pdf.save());
@@ -295,7 +313,19 @@ test.describe('DICOM viewer and Salvador annexes', () => {
               contentType: 'application/json',
               body: JSON.stringify({
                 rut: '11111111-1',
-                examenes: [{ ...exam, pdf_url: 'https://ris.mmrad.cl/report/synthetic.pdf' }],
+                examenes: [
+                  {
+                    ...exam,
+                    dicom_url: externalViewer,
+                    pdf_url: 'https://ris.mmrad.cl/report/synthetic.pdf',
+                    portal_web_receipt_url: 'https://ris.mmrad.cl/comprobante/synthetic',
+                    report: {
+                      title: 'TC de prueba',
+                      findings: 'Hallazgos de prueba.',
+                      impression: 'Impresión de prueba.',
+                    },
+                  },
+                ],
               }),
             })
           );
@@ -308,7 +338,41 @@ test.describe('DICOM viewer and Salvador annexes', () => {
           });
           const editor = await openSalvador(page);
           await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-          await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+          const radiology = page.getByRole('dialog', { name: 'Radiología / Imagenología' });
+          const trigger = viewerTrigger(page);
+          await expect(radiology.getByText('TAC SINTÉTICO')).toBeVisible();
+          await expect(page).toHaveTitle(/HHR Hospital Tracker/);
+          await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+          await expect(radiology.getByText('¡Completado!')).toBeHidden();
+          await trigger.focus();
+          await trigger.press('Enter');
+          const options = radiology.getByRole('group', { name: 'Visualizadores de imágenes' });
+          const universitas = options.getByRole('link', { name: 'Universitas', exact: true });
+          await expect(universitas).toBeInViewport({ ratio: 1 });
+          await expect(localViewer(page)).toBeInViewport({ ratio: 1 });
+          await expect(universitas).toHaveAttribute('target', '_blank');
+          await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+          await testInfo.attach('menu-visores-' + width, {
+            body: await page.screenshot({ animations: 'disabled' }),
+            contentType: 'image/png',
+          });
+          await page.keyboard.press('Tab');
+          await expect(universitas).toBeFocused();
+          await page.keyboard.press('Escape');
+          await expect(trigger).toBeFocused();
+          await expect(options).toBeHidden();
+          await trigger.click();
+          await radiology.getByText('TAC SINTÉTICO').click();
+          await expect(options).toBeHidden();
+          await trigger.click();
+          const popupPending = page.waitForEvent('popup');
+          await universitas.click();
+          const popup = await popupPending;
+          await expect(popup).toHaveTitle('Universitas sintético');
+          await popup.close();
+          await expect(options).toBeHidden();
+          expect(errors).toEqual([]);
+          await openLocalViewer(page);
           const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
           await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
             timeout: 60000,
@@ -389,7 +453,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
     expect(instances).toBe(0);
     const start = performance.now();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -455,7 +519,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     const compare = viewer.getByRole('button', { name: 'Comparar', exact: true });
     await expect(compare).toBeEnabled({ timeout: 60000 });
@@ -597,7 +661,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       });
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       await expect(viewer.getByRole('button', { name: 'Comparar', exact: true })).toBeEnabled({
         timeout: 60000,
@@ -681,7 +745,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'Comparar', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -740,7 +804,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -828,7 +892,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     for (const index of [0, 1, 0]) {
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).nth(index).click();
+      await openLocalViewer(page, viewerTrigger(page).nth(index));
       await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
         timeout: 60000,
       });
@@ -841,7 +905,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       .getByRole('button', { name: 'Cerrar modal', exact: true })
       .click();
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).first().click();
+    await openLocalViewer(page, viewerTrigger(page).first());
     await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
       timeout: 60000,
     });
@@ -873,7 +937,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -996,7 +1060,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     await viewer.getByRole('button', { name: 'Reproducir', exact: true }).click();
     await viewer.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
     await expect(viewer).toHaveCount(0);
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
       timeout: 60000,
     });
@@ -1032,7 +1096,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -1125,7 +1189,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     await setup(page);
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: '3D', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -1264,7 +1328,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       });
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
         timeout: 60000,
@@ -1334,7 +1398,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'Reintentar cortes fallidos' })).toBeVisible({
       timeout: 60000,
@@ -1408,7 +1472,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -1442,7 +1506,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     try {
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
         timeout: 60000,
@@ -1496,7 +1560,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       });
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       const ready = () =>
         expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -1619,7 +1683,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       await viewer.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
       await expectGraphics.poll(countContexts).toBe(0);
       // A fresh verified session exercises 3D loss independently of the two-attempt limit.
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       await expect(viewer.getByRole('button', { name: '3D', exact: true })).toBeEnabled({
         timeout: 60000,
       });
@@ -1712,7 +1776,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'MPR', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -1829,7 +1893,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       await setup(page);
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       const ready = () =>
         expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -1911,7 +1975,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       });
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       const ready = () =>
         expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -2035,7 +2099,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     await setup(page);
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     const ready = () =>
       expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -2231,7 +2295,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       });
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       const ready = () =>
         expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -2302,7 +2366,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
       timeout: 60000,
@@ -2344,7 +2408,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     const ready = () =>
       expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -2419,7 +2483,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       });
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
         timeout: 60000,
@@ -2453,11 +2517,11 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       );
     expect(imagingRequests()).toEqual([]);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await expect(page.getByRole('button', { name: 'Ver DICOM', exact: true })).toBeVisible({
+    await expect(viewerTrigger(page)).toBeVisible({
       timeout: 20000,
     });
     expect(imagingRequests()).toEqual([]);
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await Promise.race([
       expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
@@ -2559,7 +2623,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       .selectOption('informe-traslado-hospital-salvador');
     await expect(editor.getByLabel('Descripción anexo 1')).toBeVisible();
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const reopened = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(reopened.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
       timeout: 30000,
@@ -2579,7 +2643,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     await setup(page);
     const editor = await openSalvador(page, true);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
       timeout: 30000,
@@ -2617,7 +2681,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     const editor = await openSalvador(page);
     await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-    await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+    await openLocalViewer(page);
     const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
     await expect(viewer.getByRole('alert')).toContainText('no corresponde', { timeout: 30000 });
     await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeDisabled();
@@ -2681,7 +2745,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     const openViewer = async (page: Page) => {
       const editor = await openSalvador(page);
       await editor.getByRole('button', { name: 'Imágenes MMRAD' }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       const viewer = page.getByRole('dialog', { name: /Visor DICOM/ });
       await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
         timeout: 60000,
@@ -2994,7 +3058,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
 
       // Closing the viewer drops every measurement.
       await viewer.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
-      await page.getByRole('button', { name: 'Ver DICOM', exact: true }).click();
+      await openLocalViewer(page);
       await expect(viewer.getByRole('button', { name: 'PNG', exact: true })).toBeEnabled({
         timeout: 60000,
       });

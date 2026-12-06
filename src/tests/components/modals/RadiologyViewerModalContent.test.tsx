@@ -73,7 +73,7 @@ describe('RadiologyViewerModalContent', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /ver pdf/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Informe PDF' }));
     fireEvent.click(screen.getByRole('button', { name: /comprobante portal/i }));
     fireEvent.click(screen.getByRole('button', { name: /copiar informe/i }));
 
@@ -87,14 +87,15 @@ describe('RadiologyViewerModalContent', () => {
       'https://ris.mmrad.cl/group/hhangaroa/examenes?p_p_id=2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12' +
         '&_2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12__spage=%2Fportlet_action%2Fexamen%2Fabrirestudio' +
         '&_2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12_idexamen=123',
-      'Visualizador Universitas',
+      'Universitas',
     ],
     [
       'https://ris.mmrad.cl/ingrad-ris-informehtml/UtilServlet?a=3&u=1&idexamen=123&idprestacion=0',
       'Visualizador DICOM HTML5',
     ],
-  ])('names the external viewer that MMRAD opens for %s', (dicomUrl, label) => {
+  ])('opens the appropriate viewer options for %s', (dicomUrl, label) => {
     const result = buildResult();
+    const onOpenDicom = vi.fn();
     const exams = [{ ...result.examenes[0], dicom_url: dicomUrl }];
 
     render(
@@ -107,12 +108,28 @@ describe('RadiologyViewerModalContent', () => {
         onTabChange={vi.fn()}
         onOpenPdf={vi.fn()}
         onOpenPortalReceipt={vi.fn()}
+        onOpenDicom={onOpenDicom}
         onCopyReport={vi.fn()}
         copiedReportExamKey={null}
       />
     );
 
-    expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', dicomUrl);
+    const trigger = screen.getByRole('button', { name: 'Ver imágenes' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    const external = screen.getByRole('link', { name: label });
+    expect(external).toHaveAttribute('href', dicomUrl);
+    expect(external).toHaveAttribute('target', '_blank');
+
+    fireEvent.keyDown(external, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Visualizador local' }));
+    expect(onOpenDicom).toHaveBeenCalledWith(exams[0]);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('marks an exam MMRAD registered with another check digit and an incomplete check', () => {
