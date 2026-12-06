@@ -1,7 +1,11 @@
 import type { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { BedBlockSchema } from '@/features/census/validation/inputSchemas';
-import { failWithCode, ok, type ControllerResult } from '@/shared/contracts/controllerResult';
+import {
+  failWithCode,
+  ok,
+  type ControllerResult,
+} from '@/features/census/controllers/controllerResult';
 
 export interface BedManagerModalState {
   blockingBedId: string | null;

@@ -21,7 +21,7 @@ import type { PatientRowSaveResult } from './inputCellTypes';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { useFeatureFlag } from '@/features/census/hooks/useFeatureFlag';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
 import type { SpecialtyDecisionMeta } from '@/types/domain/specialtyDecision';
 import type { SpecialtyTarget } from '@/features/census/services/specialtyJevClient';

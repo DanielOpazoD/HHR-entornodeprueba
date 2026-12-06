@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { Bookmark } from '@/types/bookmarks';
+import type { Bookmark } from '@/features/bookmarks/types/bookmarks';
 import { deleteBookmark, reorderBookmarks } from '@/features/bookmarks/services/bookmarkService';
 
 export const useBookmarkManagerActions = () => {

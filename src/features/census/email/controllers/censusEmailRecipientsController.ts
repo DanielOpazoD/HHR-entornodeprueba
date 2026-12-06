@@ -3,7 +3,7 @@ import {
   ok,
   type ControllerError,
   type ControllerResult,
-} from '@/shared/contracts/controllerResult';
+} from '@/features/census/controllers/controllerResult';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

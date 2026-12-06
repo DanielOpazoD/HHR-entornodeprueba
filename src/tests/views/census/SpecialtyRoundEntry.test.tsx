@@ -8,7 +8,7 @@ const enabled = vi.hoisted(() => ({ value: true }));
 const candidates = vi.hoisted(() => ({ count: 1 }));
 vi.mock('@/context/DailyRecordContext', () => ({ useDailyRecordBeds: () => ({}) }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: role.value }) }));
-vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => enabled.value }));
+vi.mock('@/features/census/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => enabled.value }));
 vi.mock('@/utils/clinicalTimeZone', () => ({ getClinicalCalendarDateISO: () => '2026-09-24' }));
 vi.mock('@/features/census/components/specialty-round/specialtyRoundModel', () => ({
   buildSpecialtyRoundCandidates: () => Array.from({ length: candidates.count }),

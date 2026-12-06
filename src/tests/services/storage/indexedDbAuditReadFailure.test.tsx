@@ -23,7 +23,7 @@ import { saveAuditLog } from '@/services/storage/indexeddb/indexedDbAuditLogServ
 import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase';
 import { AuditView } from '@/features/admin/components/AuditView';
 import { useConflictVersionRecovery } from '@/features/clinical-conflicts/hooks/useConflictVersionRecovery';
-import { defaultDailyRecordConflictRecoveryPort } from '@/application/ports/dailyRecordConflictRecoveryPort';
+import { defaultDailyRecordConflictRecoveryPort } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
 vi.unmock('@/services/admin/auditService');

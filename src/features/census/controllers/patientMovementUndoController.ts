@@ -5,7 +5,7 @@ import {
   ControllerResult,
   failWithCode,
   ok,
-} from '@/shared/contracts/controllerResult';
+} from '@/features/census/controllers/controllerResult';
 
 export type UndoPatientMovementErrorCode =
   | 'BED_NOT_FOUND'

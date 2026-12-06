@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveUpcEmailBlockReason,
   resolveUpcReviewReason,
-} from '@/shared/census/upcEvaluationPolicy';
+} from '@/features/census/domain/upcEvaluationPolicy';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { parsePatientDataWithDefaults } from '@/schemas/zodSchemas';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';

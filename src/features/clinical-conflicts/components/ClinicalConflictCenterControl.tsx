@@ -10,7 +10,7 @@ import {
   type ClinicalConflictReviewPackage,
   type ClinicalConflictSnapshotOption,
 } from '@/features/clinical-conflicts/application/clinicalConflictCenterController';
-import type { DailyRecordConflictRecoveryPort } from '@/application/ports/dailyRecordConflictRecoveryPort';
+import type { DailyRecordConflictRecoveryPort } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import type { ConflictVersionRestoreAuditDetails } from '@/services/repositories/ports/repositoryAuditPort';
 import {
   analyzeDailyRecordRestoreImpact,

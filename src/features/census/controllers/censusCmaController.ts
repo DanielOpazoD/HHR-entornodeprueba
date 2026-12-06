@@ -4,7 +4,11 @@ import type { PatientData } from '@/types/domain/patient';
 import type { CMAData } from '@/types/domain/movements';
 
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
-import { type ControllerResult, failWithCode, ok } from '@/shared/contracts/controllerResult';
+import {
+  type ControllerResult,
+  failWithCode,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 
 export const CMA_INTERVENTION_TYPES = [
   'Cirugía Mayor Ambulatoria',

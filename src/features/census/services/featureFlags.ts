@@ -20,6 +20,7 @@ const readOverrides = (): FlagOverrides => {
     const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as FlagOverrides) : {};
   } catch {
+    // empty-on-failure-allow optional-capability: localStorage unavailable or malformed; fall back to default feature flags.
     return {};
   }
 };

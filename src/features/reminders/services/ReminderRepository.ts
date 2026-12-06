@@ -9,7 +9,7 @@ import {
   waitForPendingWrites,
   type Firestore,
 } from 'firebase/firestore';
-import { defaultReminderFirestoreRuntime } from '@/services/firebase-runtime/reminderRuntime';
+import { defaultReminderFirestoreRuntime } from '@/features/reminders/services/reminderRuntime';
 import type { Reminder } from '@/types/reminders';
 import {
   getReminderDocRef,

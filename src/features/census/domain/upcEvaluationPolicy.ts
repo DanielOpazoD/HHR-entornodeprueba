@@ -1,6 +1,6 @@
-import { hasSignedUpcEvaluation } from '@/domain/upc/upcEvaluationHistory';
+import { hasSignedUpcEvaluation } from '@/features/census/domain/upcEvaluationHistory';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
-import { isUpcEligibleBedId } from './upcBedPolicy';
+import { isUpcEligibleBedId } from '@/shared/census/upcBedPolicy';
 
 type UpcReviewSubject = {
   patientName?: string;

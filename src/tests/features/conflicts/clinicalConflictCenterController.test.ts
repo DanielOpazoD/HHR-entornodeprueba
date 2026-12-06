@@ -3,7 +3,7 @@ import {
   buildClinicalConflictCenterModel,
   classifyClinicalConflictPath,
 } from '@/features/clinical-conflicts/application/clinicalConflictCenterController';
-import type { ConflictVersionSnapshot } from '@/application/ports/dailyRecordConflictRecoveryPort';
+import type { ConflictVersionSnapshot } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { canManageClinicalConflictCenter } from '@/shared/access/operationalAccessPolicy';
 

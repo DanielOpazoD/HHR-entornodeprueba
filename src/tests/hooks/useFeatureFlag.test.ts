@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { featureFlags } from '@/services/utils/featureFlags';
+import { useFeatureFlag } from '@/features/census/hooks/useFeatureFlag';
+import { featureFlags } from '@/features/census/services/featureFlags';
 
-vi.mock('@/services/utils/featureFlags', () => ({
+vi.mock('@/features/census/services/featureFlags', () => ({
   featureFlags: {
     isEnabled: vi.fn(),
     subscribe: vi.fn(() => vi.fn()),

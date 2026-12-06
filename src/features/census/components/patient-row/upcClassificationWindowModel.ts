@@ -4,7 +4,7 @@ import {
   type UpcClassification,
 } from '@/domain/upc/upcClassification';
 import { isUciEligibleBedId, resolveEffectiveUpcState } from '@/shared/census/upcBedPolicy';
-import { resolveUpcReviewReason } from '@/shared/census/upcEvaluationPolicy';
+import { resolveUpcReviewReason } from '@/features/census/domain/upcEvaluationPolicy';
 import { buildUpcCriteriaEvaluation } from '@/features/census/domain/upcCriteriaEvaluation';
 import { resolveUpcEpisodeIdentity } from '@/domain/upc/upcRoundSubject';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';

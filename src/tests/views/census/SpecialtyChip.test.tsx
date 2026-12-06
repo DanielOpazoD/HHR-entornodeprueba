@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/hooks/useFeatureFlag', () => ({
+vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (name: string) => name !== 'SPECIALTY_RULES_MEMORY',
 }));
 

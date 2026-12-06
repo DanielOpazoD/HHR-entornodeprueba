@@ -3,7 +3,7 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { ChevronDown, ListChecks, Sparkles, Settings2 } from 'lucide-react';
 import { useDailyRecordBeds } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { useFeatureFlag } from '@/features/census/hooks/useFeatureFlag';
 import { useDailyRecordFreshnessUi } from '@/features/census/hooks/useDailyRecordFreshnessUi';
 import { buildSpecialtyRoundCandidates } from './specialtyRoundModel';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';

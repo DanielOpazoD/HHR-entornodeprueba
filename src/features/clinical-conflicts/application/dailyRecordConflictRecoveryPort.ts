@@ -1,10 +1,10 @@
 import type { ConflictVersionSnapshot } from '@/services/storage/firestore/dailyRecordConflictSnapshotService';
-import type { RestoreDailyRecordVersionResult } from '@/services/repositories/dailyRecordVersionRestoreController';
+import type { RestoreDailyRecordVersionResult } from '@/features/clinical-conflicts/services/dailyRecordVersionRestoreController';
 import type { ConflictVersionRestoreAuditDetails } from '@/services/repositories/ports/repositoryAuditPort';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
 export type { ConflictVersionSnapshot } from '@/services/storage/firestore/dailyRecordConflictSnapshotService';
-export type { RestoreDailyRecordVersionResult } from '@/services/repositories/dailyRecordVersionRestoreController';
+export type { RestoreDailyRecordVersionResult } from '@/features/clinical-conflicts/services/dailyRecordVersionRestoreController';
 
 export type ConflictSnapshotRecoveryEvidence = {
   status?: 'saved' | 'failed';
@@ -13,11 +13,7 @@ export type ConflictSnapshotRecoveryEvidence = {
   expiresAt?: string;
   ttlMs?: number;
   unavailableReason?:
-    | 'expired_ttl'
-    | 'permission_denied'
-    | 'query_index_missing'
-    | 'not_found'
-    | 'unknown';
+    'expired_ttl' | 'permission_denied' | 'query_index_missing' | 'not_found' | 'unknown';
 };
 
 const isSnapshotRecoveryEvidence = (value: unknown): value is ConflictSnapshotRecoveryEvidence => {
@@ -72,7 +68,7 @@ export const defaultDailyRecordConflictRecoveryPort: DailyRecordConflictRecovery
   },
   restoreDailyRecordVersion: async (date, snapshotId, reviewContext) => {
     const { restoreDailyRecordVersion } =
-      await import('@/services/repositories/dailyRecordVersionRestoreController');
+      await import('@/features/clinical-conflicts/services/dailyRecordVersionRestoreController');
     return restoreDailyRecordVersion(date, snapshotId, reviewContext);
   },
 };

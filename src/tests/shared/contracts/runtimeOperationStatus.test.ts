@@ -7,7 +7,7 @@ import {
   isTerminalRuntimeStatus,
   type RuntimeOperationSeverity,
   type RuntimeOperationStatus,
-} from '@/shared/contracts/runtimeOperationStatus';
+} from '@/features/census/commands/runtimeOperationStatus';
 
 // Every status exactly once: `satisfies` stops compiling if the union gains or loses one.
 const RUNTIME_OPERATION_STATUSES = Object.keys({

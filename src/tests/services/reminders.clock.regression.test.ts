@@ -7,7 +7,7 @@ vi.mock('firebase/firestore', () => ({
   getDocsFromServer: vi.fn(),
   setDoc: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@/services/firebase-runtime/reminderRuntime', () => ({
+vi.mock('@/features/reminders/services/reminderRuntime', () => ({
   defaultReminderFirestoreRuntime: {},
 }));
 vi.mock('@/features/reminders/services/reminderShared', () => ({

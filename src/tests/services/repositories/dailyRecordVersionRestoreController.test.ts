@@ -21,7 +21,7 @@ import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRe
 import { saveRecordToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { logRepositoryConflictVersionRestored } from '@/services/repositories/ports/repositoryAuditPort';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import { restoreDailyRecordVersion } from '@/services/repositories/dailyRecordVersionRestoreController';
+import { restoreDailyRecordVersion } from '@/features/clinical-conflicts/services/dailyRecordVersionRestoreController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

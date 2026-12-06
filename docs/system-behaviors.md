@@ -445,7 +445,7 @@ El contrato ya no es “solo censo”; aplica al módulo origen desde el que el 
 
 - `src/hooks/useAuthStateSupport.ts`
 - `src/hooks/controllers/authBootstrapController.ts`
-- `src/services/utils/featureFlags.ts`
+- `src/features/census/services/featureFlags.ts`
 - `src/tests/hooks/useAuthStateSupport.sessionResolution.test.tsx`
 - `src/tests/services/featureFlags.test.ts`
 

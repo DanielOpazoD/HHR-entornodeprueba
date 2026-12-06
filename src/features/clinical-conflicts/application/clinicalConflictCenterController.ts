@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type {
   ConflictSnapshotRecoveryEvidence,
   ConflictVersionSnapshot,
-} from '@/application/ports/dailyRecordConflictRecoveryPort';
+} from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import { resolveConflictSnapshotRecoveryState } from '@/features/clinical-conflicts/application/conflictSnapshotRecoveryPresentation';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { createFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { createStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
-import { createReminderFirestoreRuntime } from '@/services/firebase-runtime/reminderRuntime';
+import { createReminderFirestoreRuntime } from '@/features/reminders/services/reminderRuntime';
 import type { FirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 
 const createAdapterStub = (): FirebaseConfigRuntimeAdapter => {

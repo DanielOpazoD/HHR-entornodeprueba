@@ -7,7 +7,7 @@ import { CensusOptionsMenu } from '@/components/layout/date-strip/CensusOptionsM
 import { canManageClinicalConflictCenter } from '@/shared/access/operationalAccessPolicy';
 import { ClinicalConflictCenterControl } from '@/features/clinical-conflicts/components/ClinicalConflictCenterControl';
 import type { ConflictVersionRecoveryModel } from '@/features/clinical-conflicts/hooks/useConflictVersionRecovery';
-import type { ConflictVersionSnapshot } from '@/application/ports/dailyRecordConflictRecoveryPort';
+import type { ConflictVersionSnapshot } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';

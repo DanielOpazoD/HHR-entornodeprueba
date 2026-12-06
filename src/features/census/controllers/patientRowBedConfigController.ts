@@ -1,5 +1,10 @@
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
-import { ControllerError, ControllerResult, fail, ok } from '@/shared/contracts/controllerResult';
+import {
+  ControllerError,
+  ControllerResult,
+  fail,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 
 export type PatientRowConfirmDescriptor = ControllerConfirmDescriptor;
 

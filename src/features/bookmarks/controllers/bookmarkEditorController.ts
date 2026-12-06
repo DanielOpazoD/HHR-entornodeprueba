@@ -1,4 +1,4 @@
-import type { Bookmark, BookmarkInput } from '@/types/bookmarks';
+import type { Bookmark, BookmarkInput } from '@/features/bookmarks/types/bookmarks';
 
 export interface BookmarkEditorFormState {
   name: string;

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bookmark } from '@/types/bookmarks';
+import { Bookmark } from '@/features/bookmarks/types/bookmarks';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ChevronUp, ChevronDown, Trash2, Edit2, GripVertical, Save } from 'lucide-react';

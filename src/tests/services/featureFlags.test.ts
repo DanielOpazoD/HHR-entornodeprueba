@@ -18,7 +18,8 @@ describe('FeatureFlags', () => {
   });
 
   it('should return default values for flags', async () => {
-    const { featureFlags, isFeatureEnabled } = await import('@/services/utils/featureFlags');
+    const { featureFlags, isFeatureEnabled } =
+      await import('@/features/census/services/featureFlags');
 
     // Check that defaults are respected
     expect(featureFlags.isEnabled('SPECIALTY_JEV_CONSULTATION')).toBe(
@@ -30,7 +31,7 @@ describe('FeatureFlags', () => {
   });
 
   it('should enable and disable flags', async () => {
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
 
     featureFlags.enable('SPECIALTY_RULES_MEMORY');
     expect(featureFlags.isEnabled('SPECIALTY_RULES_MEMORY')).toBe(true);
@@ -40,7 +41,7 @@ describe('FeatureFlags', () => {
   });
 
   it('should toggle flags', async () => {
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
 
     const initial = featureFlags.isEnabled('SPECIALTY_RULES_MEMORY');
     const toggled = featureFlags.toggle('SPECIALTY_RULES_MEMORY');
@@ -50,7 +51,7 @@ describe('FeatureFlags', () => {
   });
 
   it('should get all flags', async () => {
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
 
     const allFlags = featureFlags.getAll();
     expect(allFlags.SPECIALTY_RULES_MEMORY).toBe(featureFlags.isEnabled('SPECIALTY_RULES_MEMORY'));
@@ -60,7 +61,7 @@ describe('FeatureFlags', () => {
   });
 
   it('should reset flags to defaults', async () => {
-    const { featureFlags, FEATURE_FLAGS } = await import('@/services/utils/featureFlags');
+    const { featureFlags, FEATURE_FLAGS } = await import('@/features/census/services/featureFlags');
 
     featureFlags.enable('SPECIALTY_RULES_MEMORY');
     featureFlags.reset('SPECIALTY_RULES_MEMORY');
@@ -72,7 +73,7 @@ describe('FeatureFlags', () => {
   });
 
   it('should notify subscribers when a flag changes', async () => {
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
     const values: boolean[] = [];
     const unsubscribe = featureFlags.subscribe('SPECIALTY_RULES_MEMORY', enabled =>
       values.push(enabled)
@@ -87,7 +88,7 @@ describe('FeatureFlags', () => {
   });
 
   it('should reset all flags back to defaults', async () => {
-    const { featureFlags, FEATURE_FLAGS } = await import('@/services/utils/featureFlags');
+    const { featureFlags, FEATURE_FLAGS } = await import('@/features/census/services/featureFlags');
 
     featureFlags.enable('SPECIALTY_RULES_MEMORY');
     featureFlags.enable('SPECIALTY_JEV_CONSULTATION');
@@ -105,7 +106,7 @@ describe('FeatureFlags', () => {
       })
     );
 
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
 
     expect(featureFlags.isEnabled('SPECIALTY_JEV_CONSULTATION')).toBe(false);
     expect(featureFlags.isEnabled('SPECIALTY_RULES_MEMORY')).toBe(true);
@@ -119,7 +120,7 @@ describe('FeatureFlags', () => {
     vi.stubEnv('MODE', 'production');
     vi.stubEnv('VITE_HHR_SPECIALTY_JEV_PILOT', 'enabled');
 
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
 
     expect(featureFlags.isEnabled('SPECIALTY_JEV_CONSULTATION')).toBe(true);
 

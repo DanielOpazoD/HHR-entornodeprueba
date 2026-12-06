@@ -3,7 +3,10 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRecordsRange } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getRecordsRangeFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { checklistUpcHistory, mergeUpcEvaluationHistory } from '@/domain/upc/upcEvaluationHistory';
+import {
+  checklistUpcHistory,
+  mergeUpcEvaluationHistory,
+} from '@/features/census/domain/upcEvaluationHistory';
 import {
   getActiveDischarges,
   getActiveTransfers,

@@ -1,4 +1,4 @@
-import type { ConflictSnapshotRecoveryEvidence } from '@/application/ports/dailyRecordConflictRecoveryPort';
+import type { ConflictSnapshotRecoveryEvidence } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 
 export type ConflictSnapshotRecoveryStateKind =
   | 'recoverable'

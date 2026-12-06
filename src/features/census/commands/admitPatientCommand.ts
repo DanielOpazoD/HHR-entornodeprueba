@@ -35,7 +35,7 @@ import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTy
 import {
   buildRuntimeOperationStatusSnapshot,
   type RuntimeOperationStatusSnapshot,
-} from '@/shared/contracts/runtimeOperationStatus';
+} from '@/features/census/commands/runtimeOperationStatus';
 import { resolveClinicalEpisodeIdForAdmission } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type {
   AdmitPatientInput,

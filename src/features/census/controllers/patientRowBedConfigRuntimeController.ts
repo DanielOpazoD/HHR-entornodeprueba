@@ -5,7 +5,12 @@ import {
   resolveToggleClinicalCribCommand,
   resolveToggleCompanionCribCommand,
 } from '@/features/census/controllers/patientRowBedConfigController';
-import { type ControllerResult, fail, failWithCode, ok } from '@/shared/contracts/controllerResult';
+import {
+  type ControllerResult,
+  fail,
+  failWithCode,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 
 type BedModeFieldValue = 'Cama' | 'Cuna' | boolean;

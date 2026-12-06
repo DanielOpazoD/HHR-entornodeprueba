@@ -10,7 +10,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { Bookmark, BookmarkInput } from '@/types/bookmarks';
+import { Bookmark, BookmarkInput } from '@/features/bookmarks/types/bookmarks';
 import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import { COLLECTIONS, HOSPITAL_COLLECTIONS, getActiveHospitalId } from '@/constants/firestorePaths';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';

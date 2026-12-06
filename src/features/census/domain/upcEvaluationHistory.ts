@@ -1,5 +1,9 @@
-import type { UpcChecklistRecord, UpcEvaluationSnapshot } from './upcContracts';
-import { UPC_UCI_CRITERIA, UPC_UTI_CRITERIA, normalizeUciCriterionId } from './upcCriteria';
+import type { UpcChecklistRecord, UpcEvaluationSnapshot } from '@/domain/upc/upcContracts';
+import {
+  UPC_UCI_CRITERIA,
+  UPC_UTI_CRITERIA,
+  normalizeUciCriterionId,
+} from '@/domain/upc/upcCriteria';
 
 const labels = new Map([...UPC_UCI_CRITERIA, ...UPC_UTI_CRITERIA].map(c => [c.id, c.label]));
 

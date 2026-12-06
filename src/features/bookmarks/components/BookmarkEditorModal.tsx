@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bookmark, BookmarkInput } from '@/types/bookmarks';
+import { Bookmark, BookmarkInput } from '@/features/bookmarks/types/bookmarks';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { Bookmark as BookmarkIcon } from 'lucide-react';

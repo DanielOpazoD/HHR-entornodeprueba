@@ -32,7 +32,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   }),
 }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
-vi.mock('@/hooks/useFeatureFlag', () => ({
+vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (name: string) => name !== 'SPECIALTY_RULES_MEMORY',
 }));
 vi.mock('@/features/census/hooks/useDailyRecordFreshnessUi', () => ({
