@@ -95,6 +95,8 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Recipient list create, rename and delete load on request; a load failure is reported.',
   'src/features/census/email/use-cases/censusRecipientListUseCases':
     'Recipient lists load after first paint; the default recipients stay until they arrive.',
+  'src/services/repositories/PatientMasterRepository':
+    'Master patient index loads on demand when searching patients from the census toolbar.',
   'src/features/census/components/PatientHospitalizationReportsDialog':
     'Reports open on request with a local error boundary.',
   'src/features/census/components/StaffShiftDetailsModal': 'Staff detail dialog opens on request.',
