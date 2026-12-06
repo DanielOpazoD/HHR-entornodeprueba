@@ -18,20 +18,20 @@ describe('Security hardening static guards', () => {
     const storageRules = readProjectFile('storage.rules');
     const authConfig = readProjectFile('functions/lib/auth/authConfig.js');
     const authShared = readProjectFile('src/services/auth/authShared.ts');
-    const netlifyAuth = readProjectFile('netlify/functions/lib/firebase-auth.ts');
+    const santiagoBoundary = readProjectFile('functions/lib/http/santiagoHttpBoundary.js');
 
     expect(rules).not.toContain('function isBootstrapAdmin(');
     expect(storageRules).not.toContain('function isBootstrapAdmin(');
     expect(authConfig).not.toContain('BOOTSTRAP_ADMIN_EMAILS');
     expect(authShared).not.toContain('BOOTSTRAP_ADMIN_EMAILS');
-    expect(netlifyAuth).not.toContain('BOOTSTRAP_ADMIN_EMAILS');
+    expect(santiagoBoundary).not.toContain('BOOTSTRAP_ADMIN_EMAILS');
 
     for (const email of EXPECTED_BOOTSTRAP_ADMINS) {
       expect(rules).not.toContain(email);
       expect(storageRules).not.toContain(email);
       expect(authConfig).not.toContain(email);
       expect(authShared).not.toContain(email);
-      expect(netlifyAuth).not.toContain(email);
+      expect(santiagoBoundary).not.toContain(email);
     }
   });
 });
