@@ -1,13 +1,15 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 const require = createRequire(import.meta.url);
-const { movementRestoreRecord } = require('../../../functions/lib/movementRestoreSources.js');
+const {
+  movementRestoreRecord,
+} = require('../../../functions/lib/daily-record/movementRestoreSources.js');
 const {
   protectSpecialtyDecisions,
-} = require('../../../functions/lib/specialtyDecisionContract.js');
+} = require('../../../functions/lib/specialty/specialtyDecisionContract.js');
 const {
   preserveRayenClinicalFields,
-} = require('../../../functions/lib/dailyRecordClinicalFieldPreservation.js');
+} = require('../../../functions/lib/daily-record/dailyRecordClinicalFieldPreservation.js');
 const source = {
   patientName: 'Paciente sintético',
   rut: 'A12345',

@@ -13,7 +13,7 @@ import {
 const require = createRequire(import.meta.url);
 const {
   createSpecialtyPolicyFunctions,
-} = require('../../../functions/lib/specialtyPolicyFunctions.js');
+} = require('../../../functions/lib/specialty/specialtyPolicyFunctions.js');
 const describeEmulator =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST
     ? describe

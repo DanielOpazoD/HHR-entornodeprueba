@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 const require = createRequire(import.meta.url);
-const { parseExclusion } = require('../../../functions/lib/cudyrExclusionStore.js');
+const { parseExclusion } = require('../../../functions/lib/cudyr/cudyrExclusionStore.js');
 const input = {
   kind: 'save-daily-exclusion',
   schemaVersion: 1,

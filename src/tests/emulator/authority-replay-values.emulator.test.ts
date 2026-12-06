@@ -13,7 +13,7 @@ import { getTodayISO } from '@/utils/dateCoreUtils';
 const require = createRequire(import.meta.url);
 const {
   createDailyRecordWriteAuthorityFunctions,
-} = require('../../../functions/lib/dailyRecordWriteAuthorityFunctions.js');
+} = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 
 const emulator = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 const projectId = 'demo-hhr-authority-replay-values';

@@ -9,7 +9,7 @@ import { confirmedReportInput, reportObservation } from './reportFixtures';
 // Sources pass through the real archive validator, with its real event and observation keys.
 const { parseArchiveRequest, evaluationKey, observationKey, owningCensusDate } = createRequire(
   import.meta.url
-)('../../../../functions/lib/cudyrHistoryContract.js');
+)('../../../../functions/lib/cudyr/cudyrHistoryContract.js');
 
 const items = [1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].map((value, index) => ({
   fieldId: String(index + 1),

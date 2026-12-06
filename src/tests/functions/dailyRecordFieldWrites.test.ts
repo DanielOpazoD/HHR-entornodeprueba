@@ -9,7 +9,7 @@ import {
   storedFieldWrites,
 } from '@/services/storage/sync/fieldWriteAttribution';
 
-// The server writes `meta.fieldWrites` (functions/lib/dailyRecordFieldWrites.js) and the replay
+// The server writes `meta.fieldWrites` (functions/lib/daily-record/dailyRecordFieldWrites.js) and the replay
 // reads it (fieldWriteAttribution.ts): both digest a stored value the same way, or no field is
 // ever credited to its own edit.
 const require = createRequire(import.meta.url);
@@ -28,7 +28,7 @@ const {
   isStillWrittenBy,
   nextFieldWrites,
   requestedValues,
-} = require('../../../functions/lib/dailyRecordFieldWrites.js') as {
+} = require('../../../functions/lib/daily-record/dailyRecordFieldWrites.js') as {
   requestedValues: (record: unknown, paths: string[]) => Record<string, unknown>;
   MAX_FIELD_WRITES: number;
   changedFieldPaths: (before: unknown, after: unknown) => string[];

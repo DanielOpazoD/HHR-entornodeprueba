@@ -5,8 +5,8 @@ const require = createRequire(import.meta.url);
 const {
   parseDischargeCorrection,
   dischargeKey,
-} = require('../../../functions/lib/cudyrDischargeContract.js');
-const { saveDischargeCorrection } = require('../../../functions/lib/cudyrDischargeStore.js');
+} = require('../../../functions/lib/cudyr/cudyrDischargeContract.js');
+const { saveDischargeCorrection } = require('../../../functions/lib/cudyr/cudyrDischargeStore.js');
 const actor = {
   uid: 'synthetic-user',
   email: 'test@example.com',

@@ -14,7 +14,7 @@ import {
 } from './dailyCudyrRecovery.fixtures';
 
 const { assertDocumentaryCudyrAuthority } = createRequire(import.meta.url)(
-  '../../../functions/lib/rayenDocumentaryCudyrPolicy.js'
+  '../../../functions/lib/rayen/rayenDocumentaryCudyrPolicy.js'
 );
 
 // Night 10-26 belongs to episode A, discharged 10-27 11:55; episode B is admitted 10-27 20:24.

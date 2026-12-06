@@ -11,7 +11,7 @@ import {
 const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,
-} = require('../../../functions/lib/rayenClinicalEnrichmentFunctions.js');
+} = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
 const enabled =
   process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
   process.env.FIRESTORE_EMULATOR_HOST !== undefined;

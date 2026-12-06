@@ -60,7 +60,7 @@ ni se confirma como guardada.
 No requiere cambios en Functions ni reglas (SAVE-01 a SAVE-03).
 
 El servidor anota en cada guardado (parche, guardado completo y lote de Rayen) qué edición escribió
-cada campo que ese guardado cambió: `meta.fieldWrites` (`functions/lib/dailyRecordFieldWrites.js`).
+cada campo que ese guardado cambió: `meta.fieldWrites` (`functions/lib/daily-record/dailyRecordFieldWrites.js`).
 El parche anota sus rutas y las de especialidad que cambió el servidor; el guardado completo y el lote
 de Rayen, las rutas cuyo valor difiere del día guardado. Por campo guarda la revisión que lo escribió
 y una huella del valor guardado; por revisión, la edición (`mutationId`) y el equipo (`clientId`).

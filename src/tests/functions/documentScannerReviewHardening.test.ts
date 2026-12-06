@@ -25,7 +25,7 @@ const {
   createListScannedDocumentsHandler,
   decodeJpegPages,
   resolvePdfDownloadUrl,
-} = require('../../../functions/lib/documentScannerFunctions.js');
+} = require('../../../functions/lib/document-scanner/documentScannerFunctions.js');
 
 afterEach(() => {
   vi.restoreAllMocks();

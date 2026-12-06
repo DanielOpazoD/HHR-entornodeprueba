@@ -7,8 +7,10 @@ const { Timestamp } = functionsRequire('firebase-admin/firestore');
 const {
   historyRetentionCutoff,
   selectDailyRecordHistory,
-} = require('../../../functions/lib/dailyRecordHistoryRetention');
-const { runDailyRecordHistoryPrune } = require('../../../functions/lib/pruneDailyRecordHistory');
+} = require('../../../functions/lib/daily-record/dailyRecordHistoryRetention');
+const {
+  runDailyRecordHistoryPrune,
+} = require('../../../functions/lib/daily-record/pruneDailyRecordHistory');
 import { store, copies } from './dailyRecordHistoryPrune.test-support';
 
 const now = new Date('2026-11-01T17:00:00Z');

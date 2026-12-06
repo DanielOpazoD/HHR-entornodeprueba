@@ -28,6 +28,64 @@ describe('Firebase Functions cold-start boundary', () => {
       cie10Catalog: false,
     });
   });
+
+  it('loads only the target domain group when FUNCTION_TARGET is set', () => {
+    const root = process.cwd();
+    const probe = [
+      "const mod = require('./functions/index.js');",
+      "const loaded = Object.keys(require.cache).map(file => file.replaceAll('\\\\', '/'));",
+      'process.stdout.write(JSON.stringify({',
+      '  exports: Object.keys(mod),',
+      "  libCount: loaded.filter(file => file.includes('/functions/lib/')).length,",
+      "  hasV1: loaded.some(file => file.includes('/firebase-functions/lib/v1/')),",
+      "  hasSharedContracts: loaded.some(file => file.endsWith('/sharedDailyRecordContracts.cjs')),",
+      "  hasCudyrParser: loaded.some(file => file.endsWith('/cudyrSourceParser.cjs')),",
+      "  hasDailyRecord: loaded.some(file => file.includes('/functions/lib/daily-record/')),",
+      "  hasCudyr: loaded.some(file => file.includes('/functions/lib/cudyr/')),",
+      '}));',
+    ].join('\n');
+
+    const output = execFileSync(process.execPath, ['-e', probe], {
+      cwd: path.resolve(root),
+      encoding: 'utf8',
+      env: { ...process.env, FUNCTION_TARGET: 'mmradSearchSantiago' },
+    });
+
+    const result = JSON.parse(output);
+    expect(result.exports).toEqual(['mmradSearchSantiago']);
+    expect(result.libCount).toBeLessThan(20);
+    expect(result.hasV1).toBe(false);
+    expect(result.hasSharedContracts).toBe(false);
+    expect(result.hasCudyrParser).toBe(false);
+    expect(result.hasDailyRecord).toBe(false);
+    expect(result.hasCudyr).toBe(false);
+  });
+
+  it('resolves every discovered Cloud Function export individually via FUNCTION_TARGET', () => {
+    const root = process.cwd();
+    const probe = [
+      "const indexPath = require.resolve('./functions/index.js');",
+      'delete process.env.FUNCTION_TARGET;',
+      'const allExports = Object.keys(require(indexPath)).sort();',
+      'const missing = [];',
+      'for (const name of allExports) {',
+      '  delete require.cache[indexPath];',
+      '  process.env.FUNCTION_TARGET = name;',
+      '  const scoped = require(indexPath);',
+      '  if (!Object.prototype.hasOwnProperty.call(scoped, name)) missing.push(name);',
+      '}',
+      'process.stdout.write(JSON.stringify({ count: allExports.length, missing }));',
+    ].join('\n');
+
+    const output = execFileSync(process.execPath, ['-e', probe], {
+      cwd: path.resolve(root),
+      encoding: 'utf8',
+    });
+
+    const result = JSON.parse(output);
+    expect(result.count).toBeGreaterThanOrEqual(48);
+    expect(result.missing).toEqual([]);
+  });
 });
 
 it('discovers the Gen 2 history schedule with the real Firebase SDK', () => {

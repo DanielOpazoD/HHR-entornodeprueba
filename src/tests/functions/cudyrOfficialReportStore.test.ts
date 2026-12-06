@@ -6,7 +6,7 @@ const {
   fingerprint,
   saveOfficialReport,
   readOfficialReport,
-} = require('../../../functions/lib/cudyrOfficialReportStore.js');
+} = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
 const fixture = () => {
   const rows = [
     {
@@ -211,7 +211,7 @@ it.each(['unchanged', 'documentary-change', 'legacy-correction', 'episode-correc
 it('keeps a closed month when only later columns and blank later admissions are added', () => {
   const {
     unchangedFollowingMorning,
-  } = require('../../../functions/lib/cudyrOfficialReportStore.js');
+  } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
   const row = (category: string | null, name = 'Synthetic') => ({
     document: name,
     patientName: name,

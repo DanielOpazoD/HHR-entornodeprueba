@@ -4,7 +4,9 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { runDailyRecordHistoryPrune } = require('../functions/lib/pruneDailyRecordHistory');
+const {
+  runDailyRecordHistoryPrune,
+} = require('../functions/lib/daily-record/pruneDailyRecordHistory');
 
 export const parsePruneHistoryArgs = (args, env = process.env) => {
   let project;

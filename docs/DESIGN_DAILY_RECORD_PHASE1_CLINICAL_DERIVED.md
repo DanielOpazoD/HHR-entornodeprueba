@@ -141,8 +141,8 @@ Cómo cambia cada escritor del servidor:
   - escribe el día como el remoto más su cambio, nunca la vista combinada, y cada documento
     completo con `set`.
 
-  La lógica nueva vive en módulos propios: `functions/lib/clinicalDerivedContract.js` (gemelo del
-  contrato del cliente) y `functions/lib/clinicalDerivedStore.js` (interruptor, lecturas y plan de
+  La lógica nueva vive en módulos propios: `functions/lib/daily-record/clinicalDerivedContract.js` (gemelo del
+  contrato del cliente) y `functions/lib/daily-record/clinicalDerivedStore.js` (interruptor, lecturas y plan de
   escrituras). Los callables solo reciben enganches cortos; `dailyRecordWriteAuthorityFunctions.js`
   ya tiene 2041 líneas. `FieldValue` hoy no llega a las fábricas (`functions/index.js`), así que P5
   lo pasa.
@@ -480,7 +480,7 @@ Piezas comunes del cliente:
 Qué lleva cada PR (pruebas siempre con datos sintéticos):
 
 - **P3.**
-  - Contrato gemelo `functions/lib/clinicalDerivedContract.js` y
+  - Contrato gemelo `functions/lib/daily-record/clinicalDerivedContract.js` y
     `src/services/storage/clinicalDerivedContract.ts`, con prueba de alineación.
   - Marcador en el tipo y el esquema del día, y tipo y esquema del documento.
   - Reglas: `clinicalDerived` con lectura `canReadClinicalData()` y escritura negada para todo rol,

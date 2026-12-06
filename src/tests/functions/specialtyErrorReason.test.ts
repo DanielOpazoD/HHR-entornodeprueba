@@ -18,7 +18,9 @@ import {
 } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 
 const require = createRequire(import.meta.url);
-const { SpecialtyDecisionError } = require('../../../functions/lib/specialtyDecisionContract.js');
+const {
+  SpecialtyDecisionError,
+} = require('../../../functions/lib/specialty/specialtyDecisionContract.js');
 const reason = 'specialty_explicit_intent_required';
 const legacyMessage = 'Specialty change requires explicit intent.';
 const friendlyMessage =
@@ -113,7 +115,7 @@ describe('specialty reason across server and client boundaries', () => {
 
   it('does not expose unrelated error details while adding clinical diagnostics', async () => {
     const functionsRequire = createRequire(
-      require.resolve('../../../functions/lib/rayenClinicalEnrichmentFunctions.js')
+      require.resolve('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js')
     );
     const { https } = functionsRequire('firebase-functions/v1');
     const admin = createClinicalAdminMock();

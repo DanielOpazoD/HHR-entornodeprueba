@@ -8,7 +8,7 @@
  * consume la compilación CJS generada por
  * `scripts/build-shared-functions-contracts.mjs` en
  * `functions/lib/generated/sharedDailyRecordContracts.cjs` (reexportada por
- * `functions/lib/dailyRecordAuthorityContract.js`).
+ * `functions/lib/daily-record/dailyRecordAuthorityContract.js`).
  */
 
 /**

@@ -9,8 +9,8 @@ const {
   evaluationKey,
   observationKey,
   owningCensusDate,
-} = require('../../../functions/lib/cudyrHistoryContract.js');
-const { episodeContext } = require('../../../functions/lib/cudyrHistoryContext.js');
+} = require('../../../functions/lib/cudyr/cudyrHistoryContract.js');
+const { episodeContext } = require('../../../functions/lib/cudyr/cudyrHistoryContext.js');
 const evaluation = {
   clinicalEpisodeId: 'synthetic-episode',
   sourceEvaluationId: 'synthetic-event',

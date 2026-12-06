@@ -2,7 +2,10 @@ import { createRequire } from 'node:module';
 import { gunzipSync } from 'node:zlib';
 import { expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
-const { saveReadView, readReadView } = require('../../../functions/lib/cudyrReadViewStore.js');
+const {
+  saveReadView,
+  readReadView,
+} = require('../../../functions/lib/cudyr/cudyrReadViewStore.js');
 const report = () => ({
   schemaVersion: 1,
   from: '2026-10-01',

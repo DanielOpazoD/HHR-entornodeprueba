@@ -10,7 +10,9 @@ const { initializeApp, deleteApp } = requireFunctions(
 const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
-const { createCudyrHistoryFunctions } = require('../../../functions/lib/cudyrHistoryFunctions.js');
+const {
+  createCudyrHistoryFunctions,
+} = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const { createHash } = require('node:crypto') as typeof import('node:crypto');
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const describeEmulator =

@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const {
   parseVerifiedContext,
   saveCudyrVerifiedContext,
-} = require('../../../functions/lib/cudyrVerifiedContextStore.js');
+} = require('../../../functions/lib/cudyr/cudyrVerifiedContextStore.js');
 
 interface FakeDocRef {
   path: string;

@@ -9,7 +9,7 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 
 const { evaluateDailyRecordClinicalAuthority } = createRequire(import.meta.url)(
-  '../../../functions/lib/dailyRecordClinicalAuthorityPolicy.js'
+  '../../../functions/lib/daily-record/dailyRecordClinicalAuthorityPolicy.js'
 );
 const updatePartial = vi.fn<DailyRecordRepositoryPort['updatePartial']>();
 const save = vi.fn<DailyRecordRepositoryPort['save']>();

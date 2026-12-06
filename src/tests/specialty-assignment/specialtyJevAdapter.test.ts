@@ -7,7 +7,7 @@ const {
   validateResponse,
   evaluateWithJev,
   OPTIONS,
-} = require('../../../functions/lib/specialtyJevAdapter.js');
+} = require('../../../functions/lib/specialty/specialtyJevAdapter.js');
 const rubrics = Object.fromEntries(
   OPTIONS.map((key: string) => [
     key,

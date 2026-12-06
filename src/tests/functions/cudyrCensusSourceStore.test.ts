@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const {
   parseCensusSource,
   readCudyrCensusSources,
-} = require('../../../functions/lib/cudyrCensusSourceStore.js');
+} = require('../../../functions/lib/cudyr/cudyrCensusSourceStore.js');
 const book = utils.book_new();
 utils.book_append_sheet(
   book,

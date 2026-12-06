@@ -777,7 +777,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
         await correctWhileAnswerLost(async () => {
           if (writer === 'an administrator’s CUDYR adjustment') {
             const { createAdminCudyrResultFunctions } = createRequire(import.meta.url)(
-              '../../../functions/lib/adminCudyrResultFunctions.js'
+              '../../../functions/lib/cudyr/adminCudyrResultFunctions.js'
             );
             await createAdminCudyrResultFunctions({
               firestore: admin,
@@ -917,7 +917,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
             beds: { ...committed.beds, R1: { ...committed.beds.R1, pathology: OTHER } },
           };
           const { createDailyRecordRestoreFunctions } = createRequire(import.meta.url)(
-            '../../../functions/lib/dailyRecordRestoreFunctions.js'
+            '../../../functions/lib/daily-record/dailyRecordRestoreFunctions.js'
           );
           const api = createDailyRecordRestoreFunctions({
             firestore: admin,
@@ -1009,7 +1009,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
       await otherComputerSaves({ 'beds.R1.status': 'Grave' });
       const inherited = (await admin.doc(dayPath).get()).data()!.meta.lastMutationId;
       const { createAdminCudyrResultFunctions } = createRequire(import.meta.url)(
-        '../../../functions/lib/adminCudyrResultFunctions.js'
+        '../../../functions/lib/cudyr/adminCudyrResultFunctions.js'
       );
       await createAdminCudyrResultFunctions({
         firestore: admin,
@@ -1162,7 +1162,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
           });
         } else if (writer === 'a Rayen batch') {
           const { createRayenClinicalEnrichmentFunctions } = createRequire(import.meta.url)(
-            '../../../functions/lib/rayenClinicalEnrichmentFunctions.js'
+            '../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js'
           );
           await createRayenClinicalEnrichmentFunctions({
             firestore: admin,

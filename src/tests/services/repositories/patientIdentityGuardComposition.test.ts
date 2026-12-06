@@ -13,7 +13,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 // They are intentionally not equivalent; this pins where they diverge.
 const require = createRequire(import.meta.url);
 const { findPatientErasures: serverFindPatientErasures } =
-  require('../../../../functions/lib/dailyRecordErasureGuard.js') as {
+  require('../../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
     findPatientErasures: typeof findPatientErasures;
   };
 
