@@ -1,7 +1,5 @@
 import fs from 'node:fs';
 import { expect, it } from 'vitest';
-import { collectE2eOwnershipIssues } from '../../../scripts/testExecutionManifestSupport.mjs';
-import { renderPreviewSummary } from '../../../scripts/report-preview-summary.mjs';
 import {
   buildPreviewSmokeLanes,
   collectPreviewSmokeCompletenessIssues,
@@ -13,32 +11,16 @@ import {
 } from '../../../scripts/previewSmokeLaneSupport.mjs';
 import { parseWorkflow } from './workflowYamlTestSupport';
 
-it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/carryover/laboratory preview smoke together against the existing build', () => {
+it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/carryover/laboratory preview smoke against the built dist artifact', () => {
   const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;
 
   expect(scripts['ci:preview-smoke:built']).toContain('PLAYWRIGHT_SKIP_PREVIEW_BUILD=1');
   expect(scripts['ci:preview-smoke:built']).toContain('-c playwright.preview.config.ts');
   expect(readPreviewSmokeSpecs().length).toBeGreaterThanOrEqual(9);
-  // CI runs the same pack in parallel lanes and merges one canonical report.
   expect(fs.existsSync('.github/workflows/preview.yml')).toBe(false);
-  const ownership = JSON.parse(fs.readFileSync('scripts/config/e2e-test-ownership.json', 'utf8'));
-  expect(
-    collectE2eOwnershipIssues(
-      [
-        ...new Set([
-          ...ownership.specs.map((entry: { file: string }) => entry.file),
-          ...readPreviewSmokeSpecs(),
-        ]),
-      ],
-      ownership,
-      process.cwd()
-    )
-  ).toEqual([]);
+
   const { jobs } = parseWorkflow(fs.readFileSync('.github/workflows/ci-cd.yml', 'utf8'));
-  // One job builds the production bundle; every preview lane serves that same dist artifact.
-  expect(jobs['preview-build']).toBeUndefined();
   const buildJob = jobs.build;
-  expect(buildJob.needs).toEqual(['ci-scope']);
   const buildRuns = buildJob.steps.map(step => step.run ?? '');
   const bundleUpload = buildJob.steps.findIndex(step => step.with?.name === 'dist');
   expect(buildRuns.indexOf('npm run build')).toBeGreaterThanOrEqual(0);
@@ -47,80 +29,21 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
     uses: 'actions/upload-artifact@v7',
     with: { path: 'dist/', 'if-no-files-found': 'error' },
   });
-  const appLanes = jobs['preview-smoke-lanes'];
-  const dicomLanes = jobs['preview-smoke-dicom-lanes'];
-  expect(appLanes.needs).toEqual(['ci-scope', 'build']);
-  expect(dicomLanes.needs).toEqual(['ci-scope', 'build']);
-  expect(appLanes.strategy?.['fail-fast']).toBe(false);
-  expect(dicomLanes.strategy?.['fail-fast']).toBe(false);
-  expect(appLanes.strategy?.matrix.lane).toEqual(['app']);
-  expect(dicomLanes.strategy?.matrix.lane).toEqual(
-    PREVIEW_SMOKE_LANE_NAMES.filter(lane => lane !== 'app')
-  );
-  for (const laneJob of [appLanes, dicomLanes]) {
-    const laneRuns = laneJob.steps.map(step => step.run ?? '');
-    expect(laneRuns).not.toContain('npm run build');
-    const bundleDownload = laneJob.steps.findIndex(step => step.with?.name === 'dist');
-    expect(laneJob.steps[bundleDownload]).toMatchObject({
-      uses: 'actions/download-artifact@v7',
-      with: { path: 'dist' },
-    });
-    expect(bundleDownload).toBeLessThan(
-      laneRuns.indexOf('node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}')
-    );
-    expect(laneJob.steps[0]).toMatchObject({ if: "needs.build.result != 'success'" });
-    expect(laneJob.steps[0].run).toContain('exit 1');
-  }
-  // A failed bundle fails every active lane instead of skipping them, which would look green.
-  expect(appLanes.if).toBe("${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' }}");
-  expect(dicomLanes.if).toBe(
-    "${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' && needs.ci-scope.outputs.run-dicom-preview != 'false' }}"
-  );
 
-  expect(fs.readFileSync('playwright.preview.config.ts', 'utf8')).toContain(
-    'preview-smoke-blob-${previewLane}.zip'
-  );
+  const previewJob = jobs['preview-smoke'];
+  expect(previewJob.needs).toEqual(['build']);
+  expect(previewJob.strategy?.['fail-fast']).toBe(false);
+  expect(previewJob.strategy?.matrix.lane).toEqual(PREVIEW_SMOKE_LANE_NAMES);
 
-  for (const lane of PREVIEW_SMOKE_LANE_NAMES) {
-    // Playwright blobs are zips already: upload them as-is and download without
-    // decompressing, so download-artifact never stream-unzips a zip within a zip.
-    const blob = `preview-smoke-blob-${lane}.zip`;
-    const producerJob = lane === 'app' ? appLanes : dicomLanes;
-    const expectedUploadName = lane === 'app' ? blob : 'preview-smoke-blob-${{ matrix.lane }}.zip';
-    const expectedUploadPath =
-      lane === 'app'
-        ? `reports/e2e/preview-blobs/${lane}/${blob}`
-        : 'reports/e2e/preview-blobs/${{ matrix.lane }}/preview-smoke-blob-${{ matrix.lane }}.zip';
-    const upload = producerJob.steps.find(step => step.with?.name === expectedUploadName);
-    expect(upload?.if).toBe(lane === 'app' ? `always() && matrix.lane == '${lane}'` : 'always()');
-    expect(upload?.uses).toBe('actions/upload-artifact@v7');
-    expect(upload?.with).toMatchObject({
-      path: expectedUploadPath,
-      archive: false,
-      'if-no-files-found': 'error',
-    });
-    const download = jobs['final-confidence-and-readiness'].steps.find(
-      step => step.with?.name === blob
-    );
-    expect(download?.uses).toBe('actions/download-artifact@v8');
-    expect(download?.with).toEqual({
-      name: blob,
-      path: 'reports/e2e/preview-blobs',
-      'skip-decompress': true,
-    });
-    if (lane !== 'app') {
-      expect(download?.if).toBe("needs.ci-scope.outputs.run-dicom-preview != 'false'");
-    }
-  }
-  expect(JSON.stringify(jobs.build)).not.toContain('preview');
-  const mergeRuns = jobs['final-confidence-and-readiness'].steps.map(step => step.run ?? '');
-  const merge = mergeRuns.findIndex(run => run.startsWith('npx playwright merge-reports'));
-  expect(merge).toBeGreaterThanOrEqual(0);
-  expect(
-    mergeRuns.findIndex(run => run.includes('test "$PREVIEW_LANES_RESULT" = success'))
-  ).toBeGreaterThan(merge);
-  expect(mergeRuns.indexOf('node scripts/check-preview-smoke-completeness.mjs')).toBeGreaterThan(
-    merge
+  const laneRuns = previewJob.steps.map(step => step.run ?? '');
+  expect(laneRuns).not.toContain('npm run build');
+  const bundleDownload = previewJob.steps.findIndex(step => step.with?.name === 'dist');
+  expect(previewJob.steps[bundleDownload]).toMatchObject({
+    uses: 'actions/download-artifact@v7',
+    with: { path: 'dist' },
+  });
+  expect(bundleDownload).toBeLessThan(
+    laneRuns.indexOf('node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}')
   );
 });
 
@@ -166,8 +89,6 @@ it('splits the canonical preview pack into lanes that cover every spec', () => {
   expect(lanes['dicom-3']).toHaveLength(4);
   expect(() => new RegExp(lanes['dicom-3'][3])).not.toThrow();
 
-  // Prove exact 1x partitioning across all four DICOM lanes, including any future test
-  // not listed in DICOM_BALANCED_LANE_TITLES (which must fall cleanly into dicom-3).
   const dicomLaneNames = ['dicom-graphics-stress', 'dicom-1', 'dicom-2', 'dicom-3'] as const;
   const matchesLane = (laneName: (typeof dicomLaneNames)[number], fullTitle: string) => {
     const args = lanes[laneName];
@@ -250,55 +171,4 @@ it('requires every listed preview test to run exactly once across lanes', () => 
   expect(
     collectPreviewSmokeCompletenessIssues({ listed: { suites: [] }, merged: report() })
   ).toEqual(['The canonical preview pack lists no tests.']);
-});
-
-it('summarizes nested results without hiding failures, skips or global errors', () => {
-  const spec = (file: string, title: string, status: string) => ({
-    file,
-    title,
-    line: 42,
-    tests: [{ status, results: [{ duration: 1000 }] }],
-  });
-  const summary = renderPreviewSummary({
-    stats: { duration: 4500 },
-    errors: [{ message: 'Sensitive error content must not be copied' }],
-    suites: [
-      {
-        suites: [
-          {
-            specs: [
-              spec('census-preview-bootstrap.spec.ts', 'keeps navigation at 375px', 'expected'),
-              spec('census-preview-bootstrap.spec.ts', 'loads persisted state', 'unexpected'),
-              spec('clinical-library-smoke.spec.ts', 'opens tools', 'skipped'),
-              spec('clinical-panel-reading-smoke.spec.ts', 'keeps clinical reading', 'expected'),
-              spec('dicom-viewer.spec.ts', 'blocks wrong patient', 'expected'),
-            ],
-          },
-        ],
-      },
-    ],
-  });
-  expect(summary).toContain('Censo: navegación adaptable | ✅ 1/1 | 1.0 s');
-  expect(summary).toContain('Censo: arranque y recargas | ⚠️ 0/1');
-  expect(summary).toContain('Biblioteca: documentos y herramientas | ⚠️ 0/1');
-  expect(summary).toContain('Ficha clínica: lectura y navegación | ✅ 1/1');
-  expect(summary).toContain('Radiología: DICOM y anexos | ✅ 1/1');
-  expect(summary).toContain('census-preview-bootstrap.spec.ts:42');
-  expect(summary).toContain('(skipped)');
-  expect(summary).toContain('4.5 s');
-  expect(summary).toContain('errores globales');
-  expect(summary).not.toContain('Sensitive error content');
-});
-
-it('does not present an empty or malformed report as a successful run', () => {
-  expect(renderPreviewSummary({ suites: [], stats: { duration: 0 } })).toContain(
-    'No se ejecutaron pruebas'
-  );
-  expect(() => renderPreviewSummary({})).toThrow('Informe incompleto');
-  const { jobs } = parseWorkflow(fs.readFileSync('.github/workflows/ci-cd.yml', 'utf8'));
-  const summarize = jobs['final-confidence-and-readiness'].steps.find(
-    step => step.name === 'Summarize census and library results'
-  );
-  expect(summarize?.if).toBe('always()');
-  expect(summarize?.run?.startsWith('node scripts/report-preview-summary.mjs')).toBe(true);
 });

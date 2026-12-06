@@ -35,16 +35,6 @@ const createGovernanceRoot = () => {
       'test:emulator:sync:ci': 'bash scripts/run-firestore-sync-emulator-ci.sh',
     },
   });
-  writeJson(root, 'scripts/config/release-confidence-pack.json', {
-    profiles: {
-      blocking: ['rules_ci', 'storage_rules_ci', 'emulator_sync_ci'],
-    },
-    steps: [
-      { id: 'storage_rules_ci', command: 'npm run test:storage-rules:ci', tier: 'blocking' },
-      { id: 'rules_ci', command: 'npm run test:rules:ci', tier: 'blocking' },
-      { id: 'emulator_sync_ci', command: 'npm run test:emulator:sync:ci', tier: 'blocking' },
-    ],
-  });
   writeText(
     root,
     'scripts/run-emulator-ci.sh',
@@ -91,7 +81,7 @@ const createGovernanceRoot = () => {
       '      env:',
       '        RUN_FIRESTORE_RULES_TESTS: 1',
       '    - name: Run Storage rules tests with emulators',
-      '      -- npm run test:storage-rules:ci',
+      '      run: npm run test:storage-rules:ci',
       '    - name: Run Firestore emulator test suites (sync + UI)',
       '      run: npm run test:emulator:sync:ci',
       '      env:',
@@ -122,7 +112,7 @@ describe('firestore emulator governance', () => {
       workflowPath,
       fs
         .readFileSync(workflowPath, 'utf8')
-        .replace('-- npm run test:storage-rules:ci', 'run: echo skipped')
+        .replace('run: npm run test:storage-rules:ci', 'run: echo skipped')
     );
     expect(collectFirestoreEmulatorGovernanceIssues(root)).toContain(
       '.github/workflows/ci-cd.yml must run npm run test:storage-rules:ci in the rules-emulator job.'

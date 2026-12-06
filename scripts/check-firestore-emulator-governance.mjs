@@ -50,9 +50,6 @@ const requireText = (source, relativePath, expectedFragment, message, issues) =>
   }
 };
 
-const getReleasePackStep = (releasePack, id) =>
-  Array.isArray(releasePack?.steps) ? releasePack.steps.find(step => step?.id === id) : null;
-
 export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) => {
   const issues = [];
   const packageJson = readJson(root, 'package.json', issues);
@@ -83,40 +80,6 @@ export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) =
     'scripts/run-firestore-sync-emulator-ci.sh',
     issues
   );
-
-  const releasePack = readJson(root, 'scripts/config/release-confidence-pack.json', issues);
-  const blockingProfile = Array.isArray(releasePack?.profiles?.blocking)
-    ? releasePack.profiles.blocking
-    : [];
-
-  if (!blockingProfile.includes('rules_ci')) {
-    issues.push('release-confidence blocking profile must include rules_ci.');
-  }
-  if (!blockingProfile.includes('emulator_sync_ci')) {
-    issues.push('release-confidence blocking profile must include emulator_sync_ci.');
-  }
-
-  if (!blockingProfile.includes('storage_rules_ci')) {
-    issues.push('release-confidence blocking profile must include storage_rules_ci.');
-  }
-  if (
-    getReleasePackStep(releasePack, 'storage_rules_ci')?.command !== 'npm run test:storage-rules:ci'
-  ) {
-    issues.push(
-      'release-confidence step storage_rules_ci must run "npm run test:storage-rules:ci".'
-    );
-  }
-
-  const rulesStep = getReleasePackStep(releasePack, 'rules_ci');
-  if (rulesStep?.command !== 'npm run test:rules:ci') {
-    issues.push('release-confidence step rules_ci must run "npm run test:rules:ci".');
-  }
-  const emulatorStep = getReleasePackStep(releasePack, 'emulator_sync_ci');
-  if (emulatorStep?.command !== 'npm run test:emulator:sync:ci') {
-    issues.push(
-      'release-confidence step emulator_sync_ci must run "npm run test:emulator:sync:ci".'
-    );
-  }
 
   const emulatorCi = readText(root, 'scripts/run-emulator-ci.sh');
   requireText(
@@ -220,7 +183,7 @@ export const collectFirestoreEmulatorGovernanceIssues = (root = process.cwd()) =
   requireText(
     workflow,
     '.github/workflows/ci-cd.yml',
-    '-- npm run test:storage-rules:ci',
+    'run: npm run test:storage-rules:ci',
     '.github/workflows/ci-cd.yml must run npm run test:storage-rules:ci in the rules-emulator job.',
     issues
   );

@@ -1,8 +1,27 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import { summarizeTestReporter } from './testExecutionManifestSupport.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const collectSkippedPlaywrightCases = (suites, inheritedFile = '', titles = []) => {
+  const skipped = [];
+  for (const suite of suites || []) {
+    const file = suite.file || inheritedFile;
+    const nextTitles = suite.title ? [...titles, suite.title] : titles;
+    for (const spec of suite.specs || []) {
+      const specFile = spec.file || file || 'unknown';
+      const fullTitle = [...nextTitles, spec.title].filter(Boolean).join(' > ');
+      for (const test of spec.tests || []) {
+        const lastResult = test.results?.[test.results.length - 1];
+        if (test.status === 'skipped' || lastResult?.status === 'skipped') {
+          skipped.push({ file: specFile, title: fullTitle });
+        }
+      }
+    }
+    skipped.push(...collectSkippedPlaywrightCases(suite.suites, file, nextTitles));
+  }
+  return skipped;
+};
 
 const readJson = reportPath => {
   try {
@@ -61,10 +80,9 @@ export const collectPlaywrightReportIssues = (
   if (!allowSkipped && stats.skipped > 0) {
     issues.push(`${label} has ${stats.skipped} skipped test(s); release evidence is incomplete.`);
     if (Array.isArray(report.suites)) {
-      const summary = summarizeTestReporter({ kind: 'playwright', mode: 'execution', report });
-      for (const test of summary.cases)
-        if (test.status === 'skipped')
-          issues.push(`${label} skipped: ${test.file} > ${test.title}`);
+      for (const test of collectSkippedPlaywrightCases(report.suites)) {
+        issues.push(`${label} skipped: ${test.file} > ${test.title}`);
+      }
     }
   }
 

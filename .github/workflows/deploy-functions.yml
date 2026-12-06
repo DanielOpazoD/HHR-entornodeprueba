@@ -41,7 +41,7 @@ on:
       FIREBASE_SERVICE_ACCOUNT_HHR:
         required: true
     outputs:
-      # Empty when the preflight never ran; ci-cd.yml's main-only-jobs reads it.
+      # Empty when the preflight never ran.
       eligible:
         description: The preflight's decision, 'true' or 'false'.
         value: ${{ jobs.preflight.outputs.eligible }}

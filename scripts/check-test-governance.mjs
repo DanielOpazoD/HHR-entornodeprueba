@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
-import { collectTestRuntimeGovernanceIssues } from './testRuntimeGovernanceSupport.mjs';
 import { collectCurrentUnitShardBalanceIssues } from './unitShardBalanceSupport.mjs';
 
 const testRoots = new Set(['it', 'test', 'describe']);
@@ -100,10 +99,10 @@ if (isDirectCliEntry(import.meta.url)) {
     }
   };
 
-  const runtimeConfigPath = path.join(projectRoot, 'scripts/config/test-runtime-governance.json');
-  const hasRuntimeConfig = fs.existsSync(runtimeConfigPath);
+  const shardConfigPath = path.join(projectRoot, 'scripts/config/unit-shard-balance.json');
+  const hasShardConfig = fs.existsSync(shardConfigPath);
 
-  if (!fs.existsSync(testsRoot) && !hasRuntimeConfig) {
+  if (!fs.existsSync(testsRoot) && !hasShardConfig) {
     console.log('[test-governance] src/tests not found, skipping check.');
     process.exit(0);
   }
@@ -112,12 +111,7 @@ if (isDirectCliEntry(import.meta.url)) {
     walk(testsRoot);
   }
 
-  const runtimeIssues = hasRuntimeConfig
-    ? [
-        ...collectTestRuntimeGovernanceIssues(projectRoot),
-        ...collectCurrentUnitShardBalanceIssues(projectRoot),
-      ]
-    : [];
+  const runtimeIssues = hasShardConfig ? collectCurrentUnitShardBalanceIssues(projectRoot) : [];
 
   if (violations.length > 0 || runtimeIssues.length > 0) {
     console.error('[test-governance] Found test governance violations:');
@@ -132,5 +126,5 @@ if (isDirectCliEntry(import.meta.url)) {
     process.exit(1);
   }
 
-  console.log('[test-governance] OK (skip/only markers, runtime contract, and unit shard balance)');
+  console.log('[test-governance] OK (skip/only markers and unit shard balance)');
 }
