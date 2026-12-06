@@ -4,10 +4,7 @@ import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../../../');
 
-const SENSITIVE_NETLIFY_FUNCTIONS = [
-  'netlify/functions/mmrad-search.ts',
-  'netlify/functions/send-census-email.ts',
-];
+const SENSITIVE_NETLIFY_FUNCTIONS = ['netlify/functions/send-census-email.ts'];
 
 describe('Netlify sensitive function auth governance', () => {
   it('keeps origin validation and bearer role authorization on every sensitive function', () => {
@@ -32,11 +29,7 @@ describe('Netlify sensitive function auth governance', () => {
   });
 
   it('keeps the Firebase Web SDK (firebase/app, firebase/firestore) out of Netlify functions', () => {
-    const filesToCheck = [
-      ...SENSITIVE_NETLIFY_FUNCTIONS,
-      'netlify/functions/mmrad-dicom.ts',
-      'netlify/functions/lib/firebase-auth.ts',
-    ];
+    const filesToCheck = [...SENSITIVE_NETLIFY_FUNCTIONS, 'netlify/functions/lib/firebase-auth.ts'];
     const violations = filesToCheck.filter(file => {
       const contents = readFileSync(path.join(ROOT, file), 'utf8');
       return (

@@ -6,30 +6,36 @@ import {
   type DicomLoadState,
 } from './dicomLoadState';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { normalizeDicomPatientId, type DicomStudy } from '@/domain/radiology/dicomTypes';
-import {
-  LARGE_DICOM_ORIGINAL_TIMEOUT_MS,
-  MAX_LARGE_DICOM_ORIGINAL_BYTES,
-  requestLargeDicomOriginal,
-} from './mmradDicomSantiago';
+
+/** Maximum original DICOM payload returned by `mmradDicomSantiago` (30 MB). */
+export const MAX_DICOM_ORIGINAL_BYTES = 30_000_000;
+/** Timeout for downloading a 25 MB original over a slow hospital link; server cap is 180 s. */
+export const DICOM_ORIGINAL_TIMEOUT_MS = 150_000;
+
+const resolveDicomEndpoint = (): string =>
+  resolveSantiagoHttpEndpoint('mmradDicomSantiago', '', { allowLocalEmulator: true });
 
 const request = async (body: object, signal: AbortSignal): Promise<Response> => {
   const auth = await resolveCurrentUserAuthHeaders();
   signal.throwIfAborted();
-  const response = await fetch('/.netlify/functions/mmrad-dicom', {
+  const response = await fetch(resolveDicomEndpoint(), {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
     cache: 'no-store',
+    credentials: 'omit',
   });
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null);
     const error = data && typeof data === 'object' && 'error' in data ? data.error : null;
     if ('action' in body && body.action === 'instance') {
       const coded = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
-      if (response.status === 403 && coded.code === 'ticket-expired')
+      if (response.status === 403 && coded.code === 'ticket-expired') {
         throw new DicomTicketExpiredError();
+      }
       if (response.status === 413 && coded.code === 'too-large') {
         const bytes = Number(coded.bytes);
         throw new DicomOriginalTooLargeError(
@@ -50,8 +56,9 @@ const request = async (body: object, signal: AbortSignal): Promise<Response> => 
     }
     throw new Error(typeof error === 'string' ? error : 'No se pudo conectar con MMRAD.');
   }
-  if (response.headers.get('content-type')?.includes('text/html'))
-    throw new Error('El servidor DICOM no está disponible. En local utiliza Netlify Dev.');
+  if (response.headers.get('content-type')?.includes('text/html')) {
+    throw new Error('El servidor DICOM no está disponible.');
+  }
   return response;
 };
 
@@ -77,14 +84,14 @@ export const fetchDicomStudy = async (
       normalizeDicomPatientId(registeredPatientId || '') ||
     !study.series?.length ||
     !study.uid
-  )
+  ) {
     throw new Error('El estudio no corresponde al paciente seleccionado.');
+  }
   return study;
 };
 
 type InstanceTiming = (value: Partial<DicomLoadState['timings']>, bytes?: number) => void;
 
-/** Reads one instance answer within its own time limit and reports its phases. */
 const readInstance = async (
   send: (signal: AbortSignal) => Promise<Response>,
   timeoutMs: number,
@@ -129,27 +136,17 @@ const isTransientTransfer = (error: unknown): boolean => {
   );
 };
 
-/**
- * An original the bridge cannot carry comes from the Santiago function instead, with the same
- * retry, renewal and cancellation. If that fails too, the bridge's too-large message stays.
- */
-const fetchLargeOriginal = async (
+export const fetchDicomInstance = async (
   ticket: string,
-  tooLarge: DicomOriginalTooLargeError,
   signal: AbortSignal,
   timing?: InstanceTiming,
   maxBytes?: number
 ): Promise<Uint8Array> => {
-  const limit = Math.min(
-    maxBytes ?? MAX_LARGE_DICOM_ORIGINAL_BYTES,
-    MAX_LARGE_DICOM_ORIGINAL_BYTES
-  );
-  // A size MMRAD already declared beyond the limit (or the prefetch room) is not downloaded.
-  if (tooLarge.bytes !== undefined && tooLarge.bytes > limit) throw tooLarge;
+  const limit = maxBytes !== undefined ? Math.min(maxBytes, MAX_DICOM_ORIGINAL_BYTES) : undefined;
   try {
     return await readInstance(
-      attempt => requestLargeDicomOriginal(ticket, tooLarge, attempt),
-      LARGE_DICOM_ORIGINAL_TIMEOUT_MS,
+      attempt => request({ action: 'instance', ticket }, attempt),
+      DICOM_ORIGINAL_TIMEOUT_MS,
       signal,
       timing,
       limit
@@ -157,29 +154,6 @@ const fetchLargeOriginal = async (
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof DicomTransferError) throw error;
-    if (isTransientTransfer(error)) throw new DicomTransferError(true);
-    throw tooLarge;
-  }
-};
-
-export const fetchDicomInstance = async (
-  ticket: string,
-  signal: AbortSignal,
-  timing?: InstanceTiming,
-  maxBytes?: number
-): Promise<Uint8Array> => {
-  try {
-    return await readInstance(
-      attempt => request({ action: 'instance', ticket }, attempt),
-      30_000,
-      signal,
-      timing,
-      maxBytes
-    );
-  } catch (error) {
-    signal.throwIfAborted();
-    if (error instanceof DicomOriginalTooLargeError)
-      return fetchLargeOriginal(ticket, error, signal, timing, maxBytes);
     if (isTransientTransfer(error)) throw new DicomTransferError(true);
     throw error;
   }

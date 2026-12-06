@@ -1,5 +1,8 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { viewerStudyFromHtml } from '../../../netlify/functions/lib/mmrad-dicom-policy';
+
+const require = createRequire(import.meta.url);
+const { viewerStudyFromHtml } = require('../../../functions/lib/mmrad/mmradInstanceAccess.js');
 
 const viewer = 'https://hhangaroavisor.mmrad.cl:4446/viewer/1.2.3';
 const iframe = (src: string) => `<iframe src="${src}"></iframe>`;

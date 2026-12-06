@@ -34,12 +34,13 @@ const resolveTsconfigAliasPath = importPath => {
 
 const outputDir = path.join(os.tmpdir(), 'hhr-netlify-functions-dev-smoke');
 fs.mkdirSync(outputDir, { recursive: true });
-const outputFile = path.join(outputDir, `mmrad-search-${Date.now()}.cjs`);
+const outputFile = path.join(outputDir, `send-census-email-${Date.now()}.cjs`);
 
 await build({
   absWorkingDir: projectRoot,
   bundle: true,
-  entryPoints: [path.resolve(projectRoot, 'netlify/functions/mmrad-search.ts')],
+  entryPoints: [path.resolve(projectRoot, 'netlify/functions/send-census-email.ts')],
+  external: ['exceljs', 'xlsx-populate'],
   format: 'cjs',
   outfile: outputFile,
   platform: 'node',
@@ -60,20 +61,20 @@ process.env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS = 'true';
 
 const loadedModule = requireFromScript(outputFile);
 if (typeof loadedModule.handler !== 'function') {
-  fail('mmrad-search handler was not loaded');
+  fail('send-census-email handler was not loaded');
 }
 
 const response = await loadedModule.handler({
-  body: null,
+  body: '{}',
   headers: {},
-  httpMethod: 'GET',
+  httpMethod: 'POST',
   isBase64Encoded: false,
-  path: '/.netlify/functions/mmrad-search',
-  rawQuery: 'action=search&rut=12345678-5',
+  path: '/.netlify/functions/send-census-email',
+  rawQuery: '',
 });
 
 if (response.statusCode !== 401) {
   fail(`expected unauthorized smoke response, received ${response.statusCode}: ${response.body}`);
 }
 
-console.log('[netlify-function-dev-smoke] OK mmrad-search loads locally');
+console.log('[netlify-function-dev-smoke] OK send-census-email loads locally');

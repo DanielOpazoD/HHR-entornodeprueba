@@ -13,6 +13,15 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   }),
 }));
 
+vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
+  defaultFirebaseConfigRuntimeAdapter: {
+    getOptionalApp: () => ({ options: { projectId: 'demo-hhr-radiology' } }),
+  },
+}));
+
+const MMRAD_SANTIAGO =
+  'https://southamerica-west1-demo-hhr-radiology.cloudfunctions.net/mmradSearchSantiago';
+
 import {
   buildMMRADPdfUrl,
   buildMMRADPortalReceiptUrl,
@@ -38,11 +47,10 @@ describe('mmradService', () => {
     vi.unstubAllEnvs();
   });
 
-  it('can read MMRAD through Netlify while the laboratory tunnel is unavailable', async () => {
+  it('can read MMRAD through Santiago while the laboratory tunnel is unavailable', async () => {
     vi.stubEnv('VITE_SYSLAB_TRANSPORT', 'remote');
     mockFetch.mockImplementation(async (url: string) => {
-      if (!url.startsWith('/.netlify/functions/mmrad-search?'))
-        throw new Error('Laboratory tunnel unavailable');
+      if (!url.startsWith(`${MMRAD_SANTIAGO}?`)) throw new Error('Laboratory tunnel unavailable');
       return {
         ok: true,
         headers: new Headers({ 'content-type': 'application/json' }),
@@ -62,7 +70,7 @@ describe('mmradService', () => {
   it('builds the proxied PDF URL with the encoded MMRAD link', () => {
     const pdfUrl = buildMMRADPdfUrl('https://ris.mmrad.cl/informePDF?id=1&prestacion=2');
 
-    expect(pdfUrl).toContain('/.netlify/functions/mmrad-search?action=pdf&link=');
+    expect(pdfUrl).toContain(`${MMRAD_SANTIAGO}?action=pdf&link=`);
     expect(pdfUrl).toContain(encodeURIComponent('&prestacion=2'));
   });
 
@@ -71,7 +79,7 @@ describe('mmradService', () => {
       'https://ris.mmrad.cl/web/portalpaciente/comprobante?id=1&prestacion=2'
     );
 
-    expect(receiptUrl).toContain('/.netlify/functions/mmrad-search?action=portalReceipt&link=');
+    expect(receiptUrl).toContain(`${MMRAD_SANTIAGO}?action=portalReceipt&link=`);
     expect(receiptUrl).toContain(encodeURIComponent('&prestacion=2'));
   });
 
@@ -173,7 +181,7 @@ describe('mmradService', () => {
 
     expect(result).toContain('Datos del paciente');
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/.netlify/functions/mmrad-search?action=portalReceipt&link='),
+      expect.stringContaining(`${MMRAD_SANTIAGO}?action=portalReceipt&link=`),
       expect.objectContaining({
         headers: expect.objectContaining({
           Authorization: 'Bearer token-123',

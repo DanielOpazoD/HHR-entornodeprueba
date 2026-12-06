@@ -120,7 +120,7 @@ describe('ClinicalExplorerReportActions', () => {
       '%PDF-1.7\nSynthetic original bytes\n%%EOF'
     );
     expect(fetchPdf).toHaveBeenCalledWith(
-      expect.stringContaining('/.netlify/functions/mmrad-search?action=pdf&link='),
+      expect.stringContaining('/mmradSearchSantiago?action=pdf&link='),
       expect.objectContaining({
         headers: { Authorization: 'Bearer synthetic-token' },
         signal: expect.any(AbortSignal),

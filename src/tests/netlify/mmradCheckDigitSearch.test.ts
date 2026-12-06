@@ -1,10 +1,17 @@
+import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  samePersonName,
-  searchMistypedCheckDigitExams,
-} from '../../../netlify/functions/lib/mmrad-check-digit-search';
 import { isSameRutWithOtherVerifier, otherRutVerifierVariants } from '@/utils/rutUtils';
 import { suppressProcessStdout, type RestorableSpy } from '@/tests/utils/consoleTestUtils';
+
+const require = createRequire(import.meta.url);
+const {
+  samePersonName,
+  searchMistypedCheckDigitExams,
+} = require('../../../functions/lib/mmrad/mmradRutSupport.js');
+const { forgetMMRADSession } = require('../../../functions/lib/mmrad/mmradSession.js');
+const {
+  createMmradSearchSantiagoHandler,
+} = require('../../../functions/lib/mmrad/mmradSearchSantiagoFunction.js');
 
 // Synthetic patient: 11.111.111-1 is a valid RUT; any other check digit is a mistyped one.
 const RUT = '11111111-1';
@@ -61,7 +68,7 @@ describe('exams MMRAD registered with a mistyped check digit', () => {
       rut: RUT,
       patientName: NAME,
       search,
-      key: exam => exam.id,
+      key: (exam: { id: string }) => exam.id,
     });
 
     expect(search).toHaveBeenCalledTimes(10);
@@ -122,7 +129,6 @@ describe('mmrad-search with mistyped check digits', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     searches.length = 0;
-    const { forgetMMRADSession } = await import('../../../netlify/functions/lib/mmrad-session');
     forgetMMRADSession();
     process.env = {
       ...originalEnv,
@@ -165,20 +171,60 @@ describe('mmrad-search with mistyped check digits', () => {
     vi.unstubAllGlobals();
   });
 
-  const search = async (query: string) => {
-    const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
-    const handler = createMMRADSearchHandler({
-      authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
-      extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
-    } as never);
-    const response = await handler({
-      httpMethod: 'GET',
-      headers: { authorization: 'Bearer synthetic-token' },
-      body: null,
-      rawQuery: query,
+  const runQuery = async (query: string) => {
+    const handler = createMmradSearchSantiagoHandler({
+      verifyIdToken: vi.fn().mockResolvedValue({
+        uid: 'uid-1',
+        sub: 'uid-1',
+        email: 'doctor@hospital.cl',
+      }),
+      resolveRoleForEmail: vi.fn().mockResolvedValue('doctor_urgency'),
+      isRateLimited: vi.fn(() => false),
     });
+    let statusCode = 200;
+    let bodyPayload: unknown = null;
+    const res = {
+      headers: {} as Record<string, string>,
+      set(keyOrMap: string | Record<string, string>, value?: string) {
+        if (typeof keyOrMap === 'string') this.headers[keyOrMap] = value ?? '';
+        else Object.assign(this.headers, keyOrMap);
+        return this;
+      },
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(payload: unknown) {
+        bodyPayload = payload;
+        return this;
+      },
+      send(payload: unknown) {
+        bodyPayload = payload;
+        return this;
+      },
+      end(payload?: unknown) {
+        bodyPayload = payload;
+        return this;
+      },
+    };
+    const req = {
+      method: 'GET',
+      url: `/?${query}`,
+      headers: { authorization: 'Bearer synthetic-token' },
+      get: (name: string) =>
+        name.toLowerCase() === 'authorization' ? 'Bearer synthetic-token' : undefined,
+    };
+    await handler(req, res);
+    return { statusCode, body: bodyPayload as Record<string, unknown> };
+  };
+
+  const search = async (query: string) => {
+    const response = await runQuery(query);
     expect(response.statusCode).toBe(200);
-    return JSON.parse(response.body);
+    return response.body as {
+      check_digit_search?: string;
+      examenes: Array<Record<string, unknown>>;
+    };
   };
 
   it('adds the exams of the same number and name, marked, after the exact ones', async () => {
@@ -203,19 +249,10 @@ describe('mmrad-search with mistyped check digits', () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
       url === searchActionUrl ? page('<form><input name="_58_login" /></form>') : answer(url, init)
     );
-    const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
-    const response = await createMMRADSearchHandler({
-      authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
-      extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
-    } as never)({
-      httpMethod: 'GET',
-      headers: { authorization: 'Bearer synthetic-token' },
-      body: null,
-      rawQuery: 'rut=11.111.111-1',
-    });
+    const response = await runQuery('rut=11.111.111-1');
 
     expect(response.statusCode).toBe(500);
-    expect(response.body).not.toContain('examenes');
+    expect(JSON.stringify(response.body)).not.toContain('examenes');
   });
 
   it('answers only the mistyped check digits when the viewer asks for them separately', async () => {
@@ -235,16 +272,7 @@ describe('mmrad-search with mistyped check digits', () => {
   });
 
   it('refuses the check-digit request without the census name', async () => {
-    const { createMMRADSearchHandler } = await import('../../../netlify/functions/mmrad-search');
-    const response = await createMMRADSearchHandler({
-      authorizeRoleRequest: vi.fn().mockResolvedValue({ role: 'doctor_urgency' }),
-      extractBearerToken: vi.fn().mockReturnValue('synthetic-token'),
-    } as never)({
-      httpMethod: 'GET',
-      headers: { authorization: 'Bearer synthetic-token' },
-      body: null,
-      rawQuery: 'action=check-digit&rut=11.111.111-1',
-    });
+    const response = await runQuery('action=check-digit&rut=11.111.111-1');
     expect(response.statusCode).toBe(400);
     expect(searches).toEqual([]);
   });

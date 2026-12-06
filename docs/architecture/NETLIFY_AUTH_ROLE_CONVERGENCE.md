@@ -5,7 +5,7 @@
 Documentar la arquitectura que mantiene alineados:
 
 - el login general del shell;
-- los proxies de `LAB` en Santiago y los de `MMRAD` en Netlify;
+- los proxies de `LAB` y `MMRAD` en Santiago (`southamerica-west1`);
 - la fuente canónica de roles en `config/roles`.
 
 El shell y los proxies consultan la misma política de acceso para mantener alineado el rol efectivo.
@@ -55,23 +55,13 @@ Google / Firebase Auth
 
 ### LAB y MMRAD
 
-Syslab y Exalab verifican la identidad con Firebase Admin y llaman al mismo
-`resolveRoleForEmail` que implementa `checkUserRoleSantiago`.
+Syslab, Exalab, `mmradSearchSantiago` y `mmradDicomSantiago` se ejecutan en Cloud Functions
+Gen 2 Santiago (`southamerica-west1`), verifican la identidad con Firebase Admin SDK y llaman
+al mismo `resolveRoleForEmail` que implementa `checkUserRoleSantiago`.
 
-`mmrad-search` y `mmrad-dicom` resuelven el rol desde Netlify:
-
-```text
-Browser obtiene Firebase ID token
-  -> Bearer token a Netlify Function
-  -> Netlify verifica firma / issuer / audience del token
-  -> Netlify resuelve el rol por `checkUserRoleSantiago` con single-flight + caché positivo acotado (20 s, por hash de token, acotado por `exp` y 12 h en sesiones por contraseña)
-  -> callable consulta `config/roles` y estado de cuenta vigente (`hhr_account_access`)
-  -> Netlify valida `allowedRoles` del endpoint
-  -> endpoint permite o rechaza
-```
-
-- Las funciones administrativas y de envío de correo (`admin-ai-provider-*`, `send-census-email`, `send-fuga-notification`) pasan `bypassRoleCache: true` para mantener latencia de revocación **0 s**.
-- Nunca se cachean resultados `'unauthorized'` ni errores de red/callable, y la rotación del ID token invalida automáticamente la clave del caché.
+Las funciones Netlify restantes que dependen de roles (`send-census-email`) resuelven el rol
+llamando al callable `checkUserRoleSantiago` con `bypassRoleCache: true` (latencia de
+revocación **0 s**). Nunca se cachean resultados `'unauthorized'` ni errores de red/callable.
 
 ## Invariantes
 
@@ -97,7 +87,8 @@ Piezas clave:
   - consulta `config/roles`
 - [functions/lib/laboratory/syslabProxySantiagoFunction.js](../../functions/lib/laboratory/syslabProxySantiagoFunction.js)
 - [functions/lib/laboratory/exalabProxySantiagoFunction.js](../../functions/lib/laboratory/exalabProxySantiagoFunction.js)
-- [netlify/functions/mmrad-search.ts](../../netlify/functions/mmrad-search.ts)
+- [functions/lib/mmrad/mmradSearchSantiagoFunction.js](../../functions/lib/mmrad/mmradSearchSantiagoFunction.js)
+- [functions/lib/mmrad/mmradDicomSantiagoFunction.js](../../functions/lib/mmrad/mmradDicomSantiagoFunction.js)
 
 ## Allowed roles actuales
 
@@ -136,7 +127,7 @@ Antes de dar por bueno cualquier refactor en esta zona:
 
 ```bash
 npx vitest run src/tests/netlify/firebaseAuth.test.ts
-npx vitest run src/tests/functions/syslabProxySantiagoFunction.test.ts src/tests/functions/exalabProxySantiagoFunction.test.ts src/tests/netlify/mmradSearch.test.ts
+npx vitest run src/tests/functions/syslabProxySantiagoFunction.test.ts src/tests/functions/exalabProxySantiagoFunction.test.ts src/tests/functions/mmradSearchSantiagoFunction.test.ts src/tests/functions/mmradDicomSantiagoFunction.test.ts
 npm run typecheck
 ```
 

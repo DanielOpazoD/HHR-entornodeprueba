@@ -32,7 +32,7 @@ test('keeps the clinical explorer legible at 13-inch 100% and 125% and returns t
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedVisualCensus(page, { includeClinicalDetails: true, extraVitalReadings: true });
-  await page.route('**/.netlify/functions/mmrad-search?*', route =>
+  await page.route('**/mmradSearchSantiago?*', route =>
     route.fulfill({
       json: {
         rut: '12345678-5',
@@ -415,7 +415,7 @@ test('compares compact original laboratory reports on desktop and opens the exac
             },
           })
   );
-  await page.route('**/.netlify/functions/mmrad-search?*', route =>
+  await page.route('**/mmradSearchSantiago?*', route =>
     route.fulfill({ json: { rut: '12345678-5', examenes: [] } })
   );
   await page.addInitScript(panel => {
