@@ -98,7 +98,7 @@ describe('netlifyFunctionDevServer', () => {
         authorization: 'Bearer test-token',
         'content-type': 'application/json',
       },
-      url: '/.netlify/functions/prescription-image-proxy?trace=1',
+      url: '/.netlify/functions/synthetic-dev-fn?trace=1',
     });
     const response = createResponse();
     const next = vi.fn();
@@ -118,7 +118,12 @@ describe('netlifyFunctionDevServer', () => {
     };
 
     await handleNetlifyFunctionDevRequest({
-      entries: DEFAULT_NETLIFY_FUNCTION_DEV_ENTRIES,
+      entries: [
+        {
+          route: '/.netlify/functions/synthetic-dev-fn',
+          modulePath: '/netlify/functions/synthetic-dev-fn.ts',
+        },
+      ],
       loadModule,
       next,
       req: request as unknown as IncomingMessage,
@@ -127,7 +132,7 @@ describe('netlifyFunctionDevServer', () => {
     });
 
     expect(next).not.toHaveBeenCalled();
-    expect(loadModule).toHaveBeenCalledWith('/netlify/functions/prescription-image-proxy.ts');
+    expect(loadModule).toHaveBeenCalledWith('/netlify/functions/synthetic-dev-fn.ts');
     expect(handler).toHaveBeenCalledWith(
       expect.objectContaining({
         body: requestBody,
@@ -136,7 +141,7 @@ describe('netlifyFunctionDevServer', () => {
           'content-type': 'application/json',
         }),
         httpMethod: 'POST',
-        path: '/.netlify/functions/prescription-image-proxy',
+        path: '/.netlify/functions/synthetic-dev-fn',
         rawQuery: 'trace=1',
       })
     );
@@ -145,17 +150,14 @@ describe('netlifyFunctionDevServer', () => {
     expect(JSON.parse(response.body)).toEqual({
       body: requestBody,
       method: 'POST',
-      path: '/.netlify/functions/prescription-image-proxy',
+      path: '/.netlify/functions/synthetic-dev-fn',
       query: 'trace=1',
     });
   });
 
-  it('registers the prescription image proxy and externalizes native sharp in local dev', () => {
-    expect(DEFAULT_NETLIFY_FUNCTION_DEV_ENTRIES).toContainEqual({
-      route: '/.netlify/functions/prescription-image-proxy',
-      modulePath: '/netlify/functions/prescription-image-proxy.ts',
-    });
-    expect(NETLIFY_FUNCTION_DEV_EXTERNAL_MODULES).toContain('sharp');
+  it('keeps default Netlify dev entries empty now that app proxies live in Santiago Gen 2', () => {
+    expect(DEFAULT_NETLIFY_FUNCTION_DEV_ENTRIES).toEqual([]);
+    expect(NETLIFY_FUNCTION_DEV_EXTERNAL_MODULES).toEqual([]);
   });
 
   it('resolves extensionless tsconfig aliases to source files for esbuild', () => {

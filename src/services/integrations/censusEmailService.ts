@@ -35,15 +35,14 @@ interface TriggerEmailParams {
   sheetDescriptors?: CensusWorkbookSheetDescriptor[];
 }
 
-const { endpoint: ENDPOINT, allowDevelopmentEmailSend } = resolveCensusEmailRuntimePolicy({
-  isDevelopment: import.meta.env.DEV,
-  allowDevEmailSendRaw: import.meta.env.VITE_ALLOW_DEV_EMAIL_SEND,
-  endpointRaw: import.meta.env.VITE_CENSUS_EMAIL_ENDPOINT,
-});
-
 export const triggerCensusEmail = async (
   params: TriggerEmailParams
 ): Promise<CensusEmailResponse> => {
+  const { endpoint, allowDevelopmentEmailSend } = resolveCensusEmailRuntimePolicy({
+    isDevelopment: import.meta.env.DEV,
+    allowDevEmailSendRaw: import.meta.env.VITE_ALLOW_DEV_EMAIL_SEND,
+    endpointRaw: import.meta.env.VITE_CENSUS_EMAIL_ENDPOINT,
+  });
   const {
     date,
     records,
@@ -62,13 +61,13 @@ export const triggerCensusEmail = async (
     recipients,
     recordCount: records.length,
     disabledMessage: getDevelopmentSendDisabledMessage(),
-    endpoint: ENDPOINT,
+    endpoint,
   });
 
   const finalRecipients = resolveCensusEmailRecipients(recipients);
 
   const response = await sendCensusEmailRequest({
-    endpoint: ENDPOINT,
+    endpoint,
     userEmail,
     userRole,
     body: buildCensusEmailRequestBody({

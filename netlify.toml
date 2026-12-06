@@ -21,19 +21,12 @@
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["xlsx-populate", "exceljs", "sharp"]
 
 # Public startup bootstrap metadata: pin near Chile/Rapa Nui so CDN misses never cross to US-East.
 [functions."firebase-config"]
   region = "gru"
 
-# Clinical and operational HTTP functions near Rapa Nui and Santiago.
-[functions."prescription-image-proxy"]
-  region = "gru"
-
-[functions."send-census-email"]
-  region = "gru"
-
+# Operational HTTP functions near Rapa Nui and Santiago.
 [functions."operational-telemetry"]
   region = "gru"
 

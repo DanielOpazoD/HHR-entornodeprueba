@@ -34,13 +34,12 @@ const resolveTsconfigAliasPath = importPath => {
 
 const outputDir = path.join(os.tmpdir(), 'hhr-netlify-functions-dev-smoke');
 fs.mkdirSync(outputDir, { recursive: true });
-const outputFile = path.join(outputDir, `send-census-email-${Date.now()}.cjs`);
+const outputFile = path.join(outputDir, `eloisa-drift-alert-${Date.now()}.cjs`);
 
 await build({
   absWorkingDir: projectRoot,
   bundle: true,
-  entryPoints: [path.resolve(projectRoot, 'netlify/functions/send-census-email.ts')],
-  external: ['exceljs', 'xlsx-populate'],
+  entryPoints: [path.resolve(projectRoot, 'netlify/functions/eloisa-drift-alert.ts')],
   format: 'cjs',
   outfile: outputFile,
   platform: 'node',
@@ -57,24 +56,24 @@ await build({
   ],
 });
 
-process.env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS = 'true';
-
 const loadedModule = requireFromScript(outputFile);
-if (typeof loadedModule.handler !== 'function') {
-  fail('send-census-email handler was not loaded');
+if (typeof loadedModule.default !== 'function') {
+  fail('eloisa-drift-alert default handler was not loaded');
 }
 
-const response = await loadedModule.handler({
-  body: '{}',
-  headers: {},
-  httpMethod: 'POST',
-  isBase64Encoded: false,
-  path: '/.netlify/functions/send-census-email',
-  rawQuery: '',
-});
+const response = await loadedModule.default(
+  new Request('https://hhr-hospitalizados.app/.netlify/functions/eloisa-drift-alert', {
+    method: 'GET',
+  }),
+  {
+    ip: '127.0.0.1',
+    site: { url: 'https://hhr-hospitalizados.app' },
+    deploy: { id: 'local', context: 'deploy-preview', published: false },
+  }
+);
 
-if (response.statusCode !== 401) {
-  fail(`expected unauthorized smoke response, received ${response.statusCode}: ${response.body}`);
+if (response.status !== 405) {
+  fail(`expected 405 smoke response, received ${response.status}`);
 }
 
-console.log('[netlify-function-dev-smoke] OK send-census-email loads locally');
+console.log('[netlify-function-dev-smoke] OK eloisa-drift-alert loads locally');

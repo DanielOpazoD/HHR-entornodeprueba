@@ -7,6 +7,8 @@ export const FUNCTION_DEPLOYMENT_FILES = new Set([
   'package-lock.json',
   'scripts/build-cudyr-source-parser.mjs',
   'src/services/cudyr/cudyrSourceServerEntry.ts',
+  'scripts/build-census-email-bundle.mjs',
+  'src/services/exporters/censusEmailServerEntry.ts',
   'src/services/cudyr/cudyrSupplementBinary.ts',
   'src/services/cudyr/cudyrSupplementParser.ts',
   'src/services/cudyr/cudyrCensusParser.ts',

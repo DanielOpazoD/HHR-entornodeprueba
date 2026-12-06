@@ -123,7 +123,7 @@ export const FUNCTIONS_V1_RESTRICTION = {
 };
 
 const NETLIFY_ROLE_DECISION_MESSAGE =
-  'No compares ni listes roles a mano en Netlify Functions: usa los conjuntos o predicados de src/shared/access/serverlessRoleAccess.ts (p. ej. SERVERLESS_ALL_LOGIN_ROLES, SERVERLESS_CLINICAL_DOCUMENT_ROLES, SERVERLESS_ADMIN_AND_NURSE_ROLES, SERVERLESS_ADMIN_ONLY_ROLES, isServerlessAdminRole).';
+  'No compares ni listes roles a mano en Netlify Functions: los endpoints autenticados con roles de Firebase deben vivir en Cloud Functions Gen 2 Santiago usando functions/lib/auth/rolePredicates.js.';
 
 export const NETLIFY_ROLE_RESTRICTIONS = [
   {

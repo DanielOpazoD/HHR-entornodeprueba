@@ -187,7 +187,7 @@ Antes de eliminar la compatibilidad del alias legacy en functions o rules:
 - [src/services/auth/authRoleLookup.ts](../src/services/auth/authRoleLookup.ts)
 - [functions/lib/auth/authFunctionsFactory.js](../functions/lib/auth/authFunctionsFactory.js)
 - [functions/lib/auth/authHelpersFactory.js](../functions/lib/auth/authHelpersFactory.js)
-- [netlify/functions/lib/firebase-auth.ts](../netlify/functions/lib/firebase-auth.ts)
+- [functions/lib/http/santiagoHttpBoundary.js](../functions/lib/http/santiagoHttpBoundary.js)
 - [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](./architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
 
 ### Auditoría bloqueada por el validador o parsers transitivos

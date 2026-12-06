@@ -53,15 +53,13 @@ Google / Firebase Auth
   -> shell entra o hace signOut
 ```
 
-### LAB y MMRAD
+### LAB, MMRAD y Correo Clínico
 
-Syslab, Exalab, `mmradSearchSantiago` y `mmradDicomSantiago` se ejecutan en Cloud Functions
-Gen 2 Santiago (`southamerica-west1`), verifican la identidad con Firebase Admin SDK y llaman
-al mismo `resolveRoleForEmail` que implementa `checkUserRoleSantiago`.
-
-Las funciones Netlify restantes que dependen de roles (`send-census-email`) resuelven el rol
-llamando al callable `checkUserRoleSantiago` con `bypassRoleCache: true` (latencia de
-revocación **0 s**). Nunca se cachean resultados `'unauthorized'` ni errores de red/callable.
+Syslab, Exalab, `mmradSearchSantiago`, `mmradDicomSantiago`, `sendCensusEmailSantiago`,
+`sendFugaNotificationSantiago` y `clinicalAiSantiago` se ejecutan en Cloud Functions Gen 2
+Santiago (`southamerica-west1`), verifican la identidad con Firebase Admin SDK y llaman al
+mismo `resolveRoleForEmail` que implementa `checkUserRoleSantiago`. Ya no existen funciones
+Netlify autenticadas con Firebase (`netlify/functions/lib/firebase-auth.ts` retirado).
 
 ## Invariantes
 
@@ -77,10 +75,8 @@ Estos puntos no deben romperse:
 
 Piezas clave:
 
-- [netlify/functions/lib/firebase-auth.ts](../../netlify/functions/lib/firebase-auth.ts)
-  - verifica el bearer token Firebase
-  - construye la URL HTTPS callable de `checkUserRoleSantiago`
-  - usa esa respuesta como rol canónico
+- [functions/lib/http/santiagoHttpBoundary.js](../../functions/lib/http/santiagoHttpBoundary.js)
+  - verifica el bearer token con Firebase Admin SDK y resuelve el rol con `resolveRoleForEmail`
 - [functions/lib/auth/authFunctionsFactory.js](../../functions/lib/auth/authFunctionsFactory.js)
   - expone `checkUserRoleSantiago`
 - [functions/lib/auth/authHelpersFactory.js](../../functions/lib/auth/authHelpersFactory.js)

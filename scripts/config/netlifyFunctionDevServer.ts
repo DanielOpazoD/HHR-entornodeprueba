@@ -28,14 +28,9 @@ interface NetlifyFunctionDevServerLike {
 type NetlifyFunctionDevModuleLoader = (modulePath: string) => Promise<NetlifyFunctionModule>;
 type LocalFunctionEnvSource = Record<string, string | boolean | undefined>;
 
-export const DEFAULT_NETLIFY_FUNCTION_DEV_ENTRIES: NetlifyFunctionDevEntry[] = [
-  {
-    route: '/.netlify/functions/prescription-image-proxy',
-    modulePath: '/netlify/functions/prescription-image-proxy.ts',
-  },
-];
+export const DEFAULT_NETLIFY_FUNCTION_DEV_ENTRIES: NetlifyFunctionDevEntry[] = [];
 
-export const NETLIFY_FUNCTION_DEV_EXTERNAL_MODULES = ['sharp'];
+export const NETLIFY_FUNCTION_DEV_EXTERNAL_MODULES: string[] = [];
 
 const FIREBASE_FUNCTION_ENV_KEYS = [
   'VITE_FIREBASE_API_KEY',

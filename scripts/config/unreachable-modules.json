@@ -11,6 +11,10 @@
     {
       "file": "src/services/sharedFunctionsContractsServerEntry.ts",
       "declaredIn": "scripts/build-shared-functions-contracts.mjs (esbuild entryPoints)"
+    },
+    {
+      "file": "src/services/exporters/censusEmailServerEntry.ts",
+      "declaredIn": "scripts/build-census-email-bundle.mjs (esbuild entryPoints)"
     }
   ],
   "retained": [

@@ -49,6 +49,12 @@ const {
 const {
   createSendFugaNotificationSantiagoFunction,
 } = require('./lib/fuga/sendFugaNotificationSantiagoFunction');
+const {
+  createSendCensusEmailSantiagoFunction,
+} = require('./lib/census/sendCensusEmailSantiagoFunction');
+const {
+  createPrescriptionImageProxySantiagoFunction,
+} = require('./lib/prescriptions/prescriptionImageProxySantiagoFunction');
 
 const { createNursingHandoffDemoFunctions } = require('./lib/nursingHandoffExtension');
 const { createHostedNursingHandoff } = require('./lib/nursingHandoffHosted');
@@ -153,6 +159,11 @@ module.exports = {
     verifyIdToken: token => auth.verifyIdToken(token),
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),
+  sendCensusEmailSantiago: createSendCensusEmailSantiagoFunction({
+    verifyIdToken: token => auth.verifyIdToken(token),
+    resolveRoleForEmail: authHelpers.resolveRoleForEmail,
+  }),
+  prescriptionImageProxySantiago: createPrescriptionImageProxySantiagoFunction(),
   syslabProxySantiago: createSyslabProxySantiagoFunction({
     verifyIdToken: token => auth.verifyIdToken(token),
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
