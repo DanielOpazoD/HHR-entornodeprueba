@@ -912,7 +912,7 @@ actualizó `us-central1`, pero Firebase rechazó las ocho actualizaciones de
 `southamerica-east1` con el error `Invalid source token`.
 La [corrección del fabricante](https://github.com/firebase/firebase-tools/pull/10432)
 crea un recolector de tokens por grupo; el test
-`src/tests/build/firebaseSourceTokenIsolation.test.ts` comprueba el aislamiento
+`src/tests/build/functionDeploymentSupport.test.ts` comprueba el aislamiento
 entre regiones, codebases y generaciones, sin desplegar ni usar credenciales.
 
 **Fallo:** revisar el resumen del preflight y el CI indicado antes de reintentar.
