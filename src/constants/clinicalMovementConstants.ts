@@ -13,6 +13,8 @@ export const RECEIVING_CENTERS = [
   'Hospital Tisné',
   'Hospital Dr. Luis Calvo Mackenna',
   'Hospital Horwitz',
+  'Instituto de Neurocirugía',
+  'Hospital de Urgencia Asistencia Pública',
   'Extrasistema',
   'Otro',
 ] as const;

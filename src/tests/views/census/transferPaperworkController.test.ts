@@ -120,7 +120,7 @@ describe('Datos del episodio para formularios de traslado', () => {
     );
 
     expect(update.values).toEqual({ assessmentNote: 'Nota de prueba' });
-    expect(Object.keys(update.templateVersions)).toHaveLength(3);
+    expect(Object.keys(update.templateVersions)).toHaveLength(4);
   });
 });
 

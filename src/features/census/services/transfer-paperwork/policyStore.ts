@@ -234,7 +234,14 @@ export const saveTransferPaperworkPolicy = async (
   session.check();
   const destinations = encodeTransferPaperworkPolicy(policy);
   const revision = expectedRevision + 1;
-  const entry = { schemaVersion: 1, revision, destinations, updatedByUid: actor.uid };
+  const entry = {
+    schemaVersion: 1,
+    validationVersion: 2,
+    validationId: crypto.randomUUID(),
+    revision,
+    destinations,
+    updatedByUid: actor.uid,
+  };
   const published = decodeTransferPaperworkPolicy(entry);
 
   if (isSyntheticStoreEnabled()) {
@@ -252,9 +259,24 @@ export const saveTransferPaperworkPolicy = async (
     return locks ? locks.request(pilotKey(hospitalId), saveLocal) : saveLocal();
   }
 
-  const { db, doc, runTransaction, serverTimestamp } = await loadStore();
+  const { db, doc, setDoc, runTransaction, serverTimestamp } = await loadStore();
   session.check();
   const ref = doc(db, getSettingsDocPath(SETTINGS_DOCS.TRANSFER_PAPERWORK_POLICY, hospitalId));
+  // Validate immutable packs in separate requests. The subscribed root changes only after
+  // every pack exists, so a failed/stale publication cannot leak a partial policy to census.
+  await Promise.all(
+    transferPaperworkPacks.map(pack => {
+      session.check();
+      return setDoc(doc(ref, 'versions', entry.validationId, 'destinations', pack.id), {
+        schemaVersion: 1,
+        revision,
+        documents: destinations[pack.id] ?? {},
+        updatedAt: serverTimestamp(),
+        updatedByUid: actor.uid,
+      });
+    })
+  );
+  session.check();
   await runTransaction(db, async transaction => {
     session.check();
     const current = await transaction.get(ref);

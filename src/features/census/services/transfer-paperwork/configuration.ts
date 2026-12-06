@@ -98,8 +98,20 @@ export const getTransferPaperworkConfiguredFieldValue = (
   values: Readonly<Record<string, string>>,
   configuration?: TransferPaperworkDocumentConfiguration
 ): string => {
+  if (!isTransferPaperworkFieldApplicable(field, values, configuration)) return '';
   const rule = effectiveRule(field, configuration?.[field.key]);
   if (rule?.mode === 'hidden') return '';
   if (rule?.mode === 'fixed') return rule.value;
   return getTransferPaperworkFieldValue(field, values);
+};
+
+export const isTransferPaperworkFieldApplicable = (
+  field: TransferPaperworkField,
+  values: Readonly<Record<string, string>>,
+  configuration?: TransferPaperworkDocumentConfiguration
+): boolean => {
+  const condition = field.showWhen;
+  if (!condition) return true;
+  if (configuration?.[condition.key]?.mode === 'hidden') return false;
+  return values[condition.key] === condition.value;
 };

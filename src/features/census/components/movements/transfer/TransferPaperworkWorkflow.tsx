@@ -10,6 +10,7 @@ import {
 } from '@/features/census/services/transfer-paperwork/catalog';
 import {
   getTransferPaperworkConfiguredFieldValue,
+  isTransferPaperworkFieldApplicable,
   type TransferPaperworkDocumentConfiguration,
 } from '@/features/census/services/transfer-paperwork/configuration';
 import { formatClinicalClock, formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
@@ -137,6 +138,7 @@ export function TransferPaperworkChecklist({
         const unclearCount = document.fields.filter(
           field =>
             !configuration?.[field.key] &&
+            isTransferPaperworkFieldApplicable(field, values, configuration) &&
             isTransferPaperworkYesNo(field) &&
             !getTransferPaperworkConfiguredFieldValue(field, values, configuration).trim()
         ).length;
