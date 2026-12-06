@@ -12,12 +12,10 @@ vi.mock('../../../netlify/functions/lib/firebase-auth', async importOriginal => 
 }));
 
 import { handler as census } from '../../../netlify/functions/send-census-email';
-import { handler as syslab } from '../../../netlify/functions/syslab-proxy';
 import { handler as mmrad } from '../../../netlify/functions/mmrad-search';
 
 const functions = [
   ['census', census, 'POST'],
-  ['syslab', syslab, 'GET'],
   ['mmrad', mmrad, 'GET'],
 ] as const;
 const cases = [
@@ -36,7 +34,6 @@ let requestNumber = 0;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('URL', 'https://app.example.com');
-  vi.stubEnv('SYSLAB_PROXY_URL', 'https://bridge.example.com');
   authorize.mockResolvedValue({
     email: 'synthetic@example.test',
     role: 'admin',

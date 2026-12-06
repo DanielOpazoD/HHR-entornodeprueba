@@ -10,8 +10,8 @@ Los filtros usan la fecha impresa por Exalab y la pantalla identifica sus horas 
 horas de origen: no se presume una zona horaria para todos los centros. No incorpora
 estos informes al análisis numérico de Syslab ni a su bandeja del censo.
 
-`exalab-proxy` reutiliza el puente y las variables privadas `SYSLAB_PROXY_URL` y
-`SYSLAB_API_TOKEN`. Cada lectura exige la autorización Firebase de laboratorio y
+`exalabProxySantiago` reutiliza el puente y sus dos secretos de GCP, `SYSLAB_PROXY_URL`
+y `SYSLAB_API_TOKEN`. Cada lectura exige la autorización Firebase de laboratorio y
 deriva su propietario de proyecto, UID verificado y hospital. Nunca acepta un
 propietario elegido por el navegador. No modifica Firestore ni sus reglas.
 
@@ -189,9 +189,9 @@ import {
 - El flujo principal requiere la extensión Eloísa 0.37.0 o posterior y una sesión Syslab activa.
 - `VITE_SYSLAB_API_URL` — URL opcional y explícita del proxy Express heredado; no tiene valor por defecto.
 - HHR en `localhost:3000` nunca debe tratarse como proxy de Syslab.
-- `Buscar por RUT externo` no tiene un episodio Eloísa verificable: usa el fallback Netlify/Express
-  solo cuando está configurado. En Vite local sin proxy muestra una instrucción guiada y no intenta
-  interpretar el HTML de HHR como JSON.
+- `Buscar por RUT externo` usa `syslabProxySantiago` en el sitio publicado. En Vite se puede
+  configurar el puente Express con `VITE_SYSLAB_API_URL` o el emulador de Functions con
+  `VITE_FUNCTIONS_EMULATOR_HOST` en loopback.
 
 ## Tests
 
@@ -261,7 +261,7 @@ microbiología y paridad del parser.
 sin caché ni RUT; tiene un timeout de dos segundos y rechaza redirecciones. Una pestaña
 antigua, una extensión anterior o una sesión vencida no acreditan acceso local listo.
 Solo una respuesta fresca y autenticada elige la extensión; en otro caso se usa el
-servidor detrás de `syslab-proxy`, sin pedir un login local. El sondeo no descarga informes.
+servidor detrás de `syslabProxySantiago`, sin pedir un login local. El sondeo no descarga informes.
 
 La elección se repite antes de una búsqueda nueva, nunca al abrir cada PDF. Los enlaces
 de informes conservan el transporte de su búsqueda incluso al cambiar de red. Una vez

@@ -40,6 +40,12 @@ const { createDailyRecordRestoreFunctions } = require('./lib/dailyRecordRestoreF
 const { createMmradDicomSantiagoFunction } = require('./lib/mmrad/mmradDicomSantiagoFunction');
 const { createClinicalAiSantiagoFunction } = require('./lib/ai/clinicalAiSantiagoFunction');
 const {
+  createSyslabProxySantiagoFunction,
+} = require('./lib/laboratory/syslabProxySantiagoFunction');
+const {
+  createExalabProxySantiagoFunction,
+} = require('./lib/laboratory/exalabProxySantiagoFunction');
+const {
   createSendFugaNotificationSantiagoFunction,
 } = require('./lib/fuga/sendFugaNotificationSantiagoFunction');
 
@@ -139,6 +145,14 @@ module.exports = {
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),
   sendFugaNotificationSantiago: createSendFugaNotificationSantiagoFunction({
+    verifyIdToken: token => auth.verifyIdToken(token),
+    resolveRoleForEmail: authHelpers.resolveRoleForEmail,
+  }),
+  syslabProxySantiago: createSyslabProxySantiagoFunction({
+    verifyIdToken: token => auth.verifyIdToken(token),
+    resolveRoleForEmail: authHelpers.resolveRoleForEmail,
+  }),
+  exalabProxySantiago: createExalabProxySantiagoFunction({
     verifyIdToken: token => auth.verifyIdToken(token),
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),

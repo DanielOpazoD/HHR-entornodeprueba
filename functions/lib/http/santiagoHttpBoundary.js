@@ -8,7 +8,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const PREVIEW_ORIGIN =
   /^https:\/\/deploy-preview-[1-9]\d*--(?:testinghhr|hhr-entorno-prueba)\.netlify\.app$/;
-const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/;
+const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/;
 
 const isOriginAllowed = origin => {
   if (!origin) return true;
@@ -32,7 +32,12 @@ const createRateLimiter = (maxPerWindow = 60, windowMs = 60_000) => {
 const applySantiagoCors = (
   req,
   res,
-  { methods = 'POST, OPTIONS', headers = 'Authorization, Content-Type, Accept' } = {}
+  {
+    methods = 'POST, OPTIONS',
+    headers = 'Authorization, Content-Type, Accept',
+    allowOrigin = isOriginAllowed,
+    originDeniedBody = { error: 'Origin not allowed' },
+  } = {}
 ) => {
   const origin = typeof req.get === 'function' ? req.get('origin') : req.headers?.origin;
   res.set({
@@ -40,8 +45,8 @@ const applySantiagoCors = (
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   });
-  if (origin && !isOriginAllowed(origin)) {
-    res.status(403).json({ error: 'Origin not allowed' });
+  if (origin && !allowOrigin(origin)) {
+    res.status(403).json(originDeniedBody);
     return { handled: true, origin };
   }
   if (origin) {
@@ -108,7 +113,7 @@ const authenticateSantiagoRequest = async (
     return { ok: false, status: 403, error: forbiddenMessage };
   }
 
-  return { ok: true, uid, email, role };
+  return { ok: true, uid, email, role, token: decoded };
 };
 
 const parseSantiagoJsonBody = (req, maxBytes = 256_000) => {

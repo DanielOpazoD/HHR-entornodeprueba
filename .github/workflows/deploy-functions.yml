@@ -19,9 +19,9 @@ env:
 #     existing endpoint updates do not require broadening this deployer's roles.
 #     An ACTIVE function listing alone does not prove that clients can invoke it.
 #   - Service Account User      (roles/iam.serviceAccountUser)
-#   - Secret Manager Viewer (roles/secretmanager.viewer) on the
-#     TYPESAFE_API_KEY secret only, for deployment metadata access.
-#     The deployer does not need permission to read the secret value.
+#   - Secret Manager Viewer (roles/secretmanager.viewer) on each referenced
+#     secret for deployment metadata, including SYSLAB_PROXY_URL and SYSLAB_API_TOKEN.
+#     Grant secret payload access to the runtime service account during bootstrap.
 #   - Firebase Admin SDK Administrator Service Agent
 #     (roles/firebase.sdkAdminServiceAgent)  — only if the function reads/writes
 #     Firestore via firebase-admin under a privileged path; otherwise omit.
@@ -302,6 +302,8 @@ jobs:
             requestSpecialtyJevSuggestionSantiago \
             clinicalAiSantiago \
             sendFugaNotificationSantiago \
+            syslabProxySantiago \
+            exalabProxySantiago \
             pruneDailyRecordHistoryV2
           # Todas las callables clínicas, de roles y de cuentas de enfermería viven SOLO en
           # southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
@@ -338,6 +340,8 @@ jobs:
             renderClinicalDocumentPdfFromHtmlSantiago@southamerica-west1 \
             clinicalAiSantiago@southamerica-west1 \
             sendFugaNotificationSantiago@southamerica-west1 \
+            syslabProxySantiago@southamerica-west1 \
+            exalabProxySantiago@southamerica-west1 \
             '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
             '!applyRayenClinicalEnrichmentBatch@us-central1' \
             '!saveDailyRecordWithClinicalAuthority@southamerica-east1' \

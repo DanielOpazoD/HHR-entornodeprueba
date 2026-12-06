@@ -168,10 +168,12 @@ La omisión añade 6 líneas al contrato de resultados y 16 al bridge; la valida
 
 ## Puente remoto del Mac mini
 
-Para utilizar el Mac desde otros equipos, configurar `VITE_SYSLAB_TRANSPORT=remote`
-(Builds) y `SYSLAB_PROXY_URL` + `SYSLAB_API_TOKEN` (Functions) en el sitio Netlify.
-Esto requiere un despliegue nuevo. Hasta validar la instalación, conservar
-`VITE_SYSLAB_TRANSPORT=extension` y no apuntar al dominio antiguo por suposición.
+Para utilizar el Mac desde otros equipos, configurar `SYSLAB_PROXY_URL` y `SYSLAB_API_TOKEN`
+en Secret Manager de `hhr-pruebas` y desplegar `syslabProxySantiago` y `exalabProxySantiago`
+en `southamerica-west1`. La cuenta de ejecución necesita leer ambos valores. La cuenta de CI
+solo necesita consultar sus metadatos mediante `roles/secretmanager.viewer` por secreto.
+Verificar ambas funciones con `OPTIONS` desde el origen HHR y una solicitud sin sesión.
+El modo `VITE_SYSLAB_TRANSPORT=remote` usa ese puente en el build del sitio.
 
 Para priorizar la red local, usar `VITE_SYSLAB_TRANSPORT=auto` (Builds, producción)
 y desplegar de nuevo. La extensión 0.48.75 o posterior comprueba el formulario vacío
@@ -183,7 +185,7 @@ Una extensión anterior sigue funcionando con `extension`, pero en `auto` se usa
 servidor hasta actualizarla y recargar las pestañas de HHR/Syslab. No se añaden permisos.
 
 La comprobación se hace antes de cada búsqueda nueva y no incluye RUT ni descarga PDF.
-En red local lista no se llama a Netlify ni al túnel. Al abrir o analizar un informe,
+Con la red local disponible, la extensión consulta Syslab directamente. Al abrir o analizar un informe,
 se conserva el transporte de su enlace. Un fallo tras enviar una consulta local no
 la repite por otra vía ni convierte el error en ausencia de exámenes.
 

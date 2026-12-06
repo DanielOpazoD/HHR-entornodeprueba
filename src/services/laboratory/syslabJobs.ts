@@ -1,4 +1,5 @@
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type {
   LabResultRow,
@@ -88,7 +89,7 @@ const parseSyslabJobJson = async <T>(
   return raw as T & { success?: boolean; error?: string };
 };
 
-/** Short authenticated requests only. The Mac mini owns long-running work, not a Netlify invocation. */
+/** Short authenticated requests only. Long-running work stays on the Mac mini. */
 export const requestSyslabJob = async <T>(
   action: string,
   body?: unknown,
@@ -110,15 +111,15 @@ export const requestSyslabJob = async <T>(
   const unsubscribeSession = onSessionChange(() => controller.abort());
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    const query = new URLSearchParams({
-      action,
-      ...(id ? { id } : {}),
-      ...(offset !== undefined ? { offset: String(offset) } : {}),
+    const query = new URLSearchParams({ action });
+    const endpoint = resolveSantiagoHttpEndpoint('syslabProxySantiago', `?${query}`, {
+      allowLocalEmulator: true,
     });
-    const response = await fetch(`/.netlify/functions/syslab-proxy?${query}`, {
-      method: action === 'job-status' || action === 'job-result' ? 'GET' : 'POST',
+    const payload = id ? { id, offset } : body;
+    const response = await fetch(endpoint, {
+      method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
       signal: controller.signal,
       cache: 'no-store',
       redirect: 'error',

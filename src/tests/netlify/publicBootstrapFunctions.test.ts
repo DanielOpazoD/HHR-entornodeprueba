@@ -42,8 +42,6 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
       'runtime-contract',
       'mmrad-dicom',
       'mmrad-search',
-      'exalab-proxy',
-      'syslab-proxy',
       'prescription-image-proxy',
       'send-census-email',
       'operational-telemetry',

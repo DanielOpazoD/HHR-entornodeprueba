@@ -131,8 +131,10 @@ describe('Syslab service extension transport', () => {
     await expect(searchSyslabExams('11.111.111-1')).resolves.toMatchObject({ success: true });
     expect(bridgeMocks.search).not.toHaveBeenCalled();
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/.netlify/functions/syslab-proxy?action=search&rut=11111111',
-      expect.any(Object)
+      expect.stringMatching(
+        /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=search$/
+      ),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ rut: '11111111' }) })
     );
   });
 
@@ -192,8 +194,10 @@ describe('Syslab service extension transport', () => {
     await expect(searchSyslabExams('11.111.111-1')).resolves.toMatchObject({ success: true });
     expect(bridgeMocks.search).not.toHaveBeenCalled();
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/.netlify/functions/syslab-proxy?action=search&rut=11111111',
-      expect.any(Object)
+      expect.stringMatching(
+        /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=search$/
+      ),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ rut: '11111111' }) })
     );
   });
 
@@ -254,7 +258,7 @@ describe('Syslab service extension transport', () => {
       data: [{ url: remoteLink, findings: [] }],
     });
     expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining('syslab-proxy?action=job-create'),
+      expect.stringContaining('syslabProxySantiago?action=job-create'),
       expect.any(Object)
     );
     expect(bridgeMocks.status).not.toHaveBeenCalled();
@@ -269,7 +273,7 @@ describe('Syslab service extension transport', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps external RUN lookup on the Netlify fallback when no episode is available', async () => {
+  it('keeps external RUN lookup on the Santiago proxy when no episode is available', async () => {
     setEnv({ PROD: true, VITE_SYSLAB_API_URL: undefined });
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: [] }), {
@@ -283,8 +287,10 @@ describe('Syslab service extension transport', () => {
       data: [],
     });
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/.netlify/functions/syslab-proxy?action=search&rut=10000131',
-      expect.any(Object)
+      expect.stringMatching(
+        /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=search$/
+      ),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ rut: '10000131' }) })
     );
   });
 

@@ -338,14 +338,14 @@ describe('CI change scope classification', () => {
     ).toBe('docs-only');
     expect(
       classify([
-        changed('netlify/functions/syslab-proxy.ts'),
-        changed('src/tests/netlify/syslabProxy.test.ts'),
+        changed('netlify/functions/mmrad-search.ts'),
+        changed('src/tests/netlify/mmradSearch.test.ts'),
         changed('src/tests/security/netlifySensitiveFunctionAuthGovernanceStatic.test.ts'),
       ]).scope
     ).toBe('netlify-only');
     expect(
       classify([
-        changed('netlify/functions/syslab-proxy.ts'),
+        changed('netlify/functions/mmrad-search.ts'),
         changed('src/services/laboratory/syslabService.ts'),
       ]).scope
     ).toBe('full');

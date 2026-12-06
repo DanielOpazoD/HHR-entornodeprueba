@@ -315,13 +315,14 @@ Regla vigente:
 
 - el shell resuelve rol por el callable `checkUserRoleSantiago`;
 - las Netlify Functions sensibles también deben resolver el rol efectivo por ese mismo callable;
+- los proxies de laboratorio en Santiago usan el `resolveRoleForEmail` de ese callable;
 - el backend resuelve cuentas individuales por UID/estado/versión y Google según la política de transición;
 - claims sincronizados son auxiliares, no la fuente primaria para `LAB/MMRAD`.
 
 Esto evita el incidente clásico:
 
 - usuario entra al shell;
-- pero `syslab-proxy` o `mmrad-search` lo rechazan como `unauthorized`.
+- y una resolución de rol divergente rechaza el acceso a laboratorio o imágenes como `unauthorized`.
 
 Documento específico:
 
