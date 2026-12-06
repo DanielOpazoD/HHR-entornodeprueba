@@ -161,8 +161,7 @@ Las tablas siguientes conservan las convenciones de nombres de código y UI.
 ## Reglas de mantenimiento
 
 - Si introduces un sinónimo nuevo en código, mover a la columna "Prohibido"
-  el viejo y abrir un activo en
-  [TECHNICAL_DEBT_REGISTER](TECHNICAL_DEBT_REGISTER.md) si el legacy
+  el viejo y documentar el criterio de retiro en el PR o ADR si el legacy
   queda en producción.
 - Acciones de auditoría: agregar a este glosario antes de mergearlas para
   forzar la conversación de naming.

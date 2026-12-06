@@ -1,57 +1,50 @@
 # Guía de Testing - Hospital Hanga Roa
 
-Este documento resume cómo se valida el repo hoy, con gates por capas y cobertura crítica instrumentada.
+Este documento resume cómo se valida el repo hoy, con gates por capas en CI y comandos focales en local.
 
 ## 1. Capas de prueba
 
 ### Unitarias y de integración (`src/tests/`)
 
-Cobren hooks, controllers, casos de uso, repositorios, contratos runtime y flujos integrados de negocio.
+Cubren hooks, controllers, casos de uso, repositorios, contratos runtime, Cloud Functions y flujos integrados de negocio.
+
+- **Suites puras en Node (`// @vitest-environment node`):** usar esta directiva solo en suites cuyo sujeto y aserciones no dependan de comportamiento del DOM ni navegador. Mantener tests de componentes, hooks y runtime browser en `jsdom` o Playwright sin agregar shims artificiales del DOM.
 
 ### Reglas y emulador
 
-Validan seguridad Firestore, sincronización y comportamiento de adapters con emulador local.
+Validan seguridad Firestore/Storage, sincronización multi-dispositivo y cuentas individuales contra emuladores locales.
 
 ### E2E (`e2e/`)
 
-Playwright cubre auth, startup, módulos críticos y regresiones de UX prioritaria.
+Playwright cubre auth, startup, módulos críticos, preview de producción y regresiones visuales/operativas.
 
 ## 2. Comandos vigentes
 
-Superficie pública mínima recomendada para trabajo diario: [docs/DEVELOPER_COMMANDS.md](../DEVELOPER_COMMANDS.md)
-
-| Comando                                     | Descripción                                                                                                               |
-| :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------ |
-| `npm run test:ci:unit`                      | Suite unitaria/integración de CI sin reglas ni emulador                                                                   |
-| `npm run test:coverage:critical`            | Cobertura crítica instrumentada por zona                                                                                  |
-| `npm run test:smoke:critical-runtime`       | Smoke pack curado para `cold boot`, `login`, `offline -> online`, `sync conflict`, `export` y `clinical-documents`        |
-| `npm run test:release-confidence`           | Pack compacto blocking de release confidence: smoke runtime, rules, emulador, coverage, performance y E2E críticos        |
-| `npm run test:release-confidence:full`      | Pack extendido de release confidence: agrega `unit_critical` para corridas de validación más profundas                    |
-| `npm run test:e2e:critical`                 | E2E críticos sobre emulador                                                                                               |
-| `npm run test:e2e:flow-performance`         | Budgets de performance por flujo (`login`, `auth`, `censo visible`, `censo record-ready`, `clinical-documents`, `backup`) |
-| `npm run test:storage-rules:ci`             | Permisos de adjuntos clínicos contra emuladores Firestore y Storage; bloquea PR y release confidence                      |
-| `npm run test:rules`                        | Reglas Firestore                                                                                                          |
-| `npm run test:emulator:sync`                | Suite de emulador sync                                                                                                    |
-| `npm run test:emulator:ui`                  | Suite de emulador UI                                                                                                      |
-| `npm run profile:unit-shard-runtime`        | Ejecuta la suite unitaria con reporter JSON y regenera el perfil real por archivo/shard                                   |
-| `npm run report:unit-shard-runtime-profile` | Regenera `reports/unit-shard-runtime-profile.*` desde el último perfil real o estimaciones deterministas                  |
-| `npm run check:test-governance`             | Verifica marcadores `skip`/`only`, contrato PR vs nightly, balance de los 4 shards, budgets y watchlist de fixtures       |
-| `npm run report:test-runtime-governance`    | Genera `reports/test-runtime-governance.*` con señales de runtime lento y duplicación de fixtures                         |
-| `npm run check:changed`                     | Controles formales sobre lo cambiado antes de subir (`pre-push`)                                                          |
-| `npm run test:changed`                      | Pruebas unitarias que alcanzan lo cambiado                                                                                |
-| `npm run test:release-confidence`           | Pack blocking compacto con reglas, emulador sync, cobertura crítica y E2E críticos                                        |
-
-`npm run test:clinical-replay` recorre el puente correlacionado, la reconciliación,
-el enriquecimiento y la auditoría persistida con datos sintéticos. Incluye CUDYR
-durante la madrugada en ambos offsets de Rapa Nui, recuperación de una fuente parcial
-y repetición sin duplicar hechos clínicos. No sustituye el E2E con emulador ni una
-comprobación real de la extensión en Chrome.
+| Comando                                 | Descripción                                                                                                               |
+| :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check:changed`                 | Controles formales sobre lo cambiado antes de subir (`pre-push`)                                                          |
+| `npm run test:changed`                  | Pruebas unitarias que alcanzan lo cambiado                                                                                |
+| `npm run check:quality`                 | Agregador de los 18 guardrails estáticos (arquitectura, patrones, boundaries, ciclos, tamaño, reloj, seguridad, runbooks) |
+| `npm run test:ci:unit`                  | Suite unitaria/integración de CI sin reglas ni emulador                                                                   |
+| `npm run test:unit:critical`            | Unión deduplicada de `test:risk:auth`, `test:risk:admin-health` y `test:risk:platform`                                    |
+| `npm run test:smoke:critical-runtime`   | Smoke pack curado (`cold boot`, `login`, `offline -> online`, `sync conflict`, `export`, `clinical-documents`)            |
+| `npm run test:clinical-sync-simulator`  | Simulador determinista de concurrencia clínica y replay offline                                                           |
+| `npm run test:sync-lifecycle`           | Regresión de ciclo de vida de sincronización y reconciliación CUDYR/Eloísa                                                |
+| `npm run test:rules:ci`                 | Reglas Firestore en emulador                                                                                              |
+| `npm run test:storage-rules:ci`         | Reglas Storage en emulador                                                                                                |
+| `npm run test:emulator:sync:ci`         | Suites de emulador sync y UI                                                                                              |
+| `npm run test:emulator:file -- <ruta>`  | Ejecuta un archivo de prueba contra un emulador Firestore aislado                                                         |
+| `npm run test:accounts:emulator:ci`     | Cuentas individuales y dispositivo de entrega contra emuladores Auth/Firestore/Storage                                    |
+| `npm run test:e2e:critical:ci`          | E2E críticos sobre emulador y presupuesto de performance de arranque                                                      |
+| `npm run test:e2e:flow-performance`     | Budgets de performance por flujo (`login`, `auth`, `censo visible`, `censo record-ready`, `clinical-documents`, `backup`) |
+| `npm run check:flow-performance-budget` | Verifica el reporte de budgets contra `scripts/config/flow-performance-budgets.json`                                      |
+| `npm run check:test-governance`         | Verifica marcadores `skip`/`only` y balance de los 4 shards unitarios (`scripts/config/unit-shard-balance.json`)          |
+| `npm run test:scripts`                  | Pruebas unitarias en Node para scripts de tooling (`scripts/tests/*.test.mjs`)                                            |
 
 ### Selección rápida antes del PR
 
-La matriz canónica de alcances automáticos (`docs-only`, `functions-only`, `tooling-only` y `full`), sus fallbacks conservadores y los gates exactos viven en
+La matriz canónica de alcances automáticos (`docs-only`, `functions-only`, `tooling-only` y `full`) y los gates exactos viven en
 [CI Gates and Failure Runbooks](../CI_GATES_AND_FAILURE_RUNBOOKS.md#alcance-automático-de-ci-en-pull-requests).
-Antes de subir código habitual basta con `npm run check:changed` y las pruebas focalizadas del área tocada.
 
 Para reproducir localmente el gate `functions-only`, usar Node.js 22 y ejecutar:
 
@@ -64,197 +57,16 @@ npm run check:serverless-runtime-governance
 npm --prefix functions run check:clinical-pdf-runtime
 ```
 
-## 3. Cobertura crítica
-
-La cobertura crítica ya no se gobierna por conteo de tests o ratios test/source.
-
-Cada zona exige fuente y al menos una prueba del owner. Los conteos y ratios son
-informativos: consolidar archivos no debe bloquear si se conservan los baselines
-instrumentados de líneas, funciones y ramas. Una fuente sin instrumentar sigue
-fallando.
-
-Se valida por zonas instrumentadas:
-
-- `census/controllers`
-- `clinical-documents`
-- `services/transfers`
-- `services/storage/firestore`
-- `services/auth/bootstrap`
-- `features/reminders/admin`
-- `services/storage/sync-critical`
-- `services/storage/indexeddb-recovery`
-
-Artefactos:
-
-- `reports/critical-coverage.md`
-- `reports/critical-coverage.json`
-
-## 4. Performance por flujo
-
-Artefacto actual:
-
-- `reports/e2e/flow-performance-budget.json`
-- `reports/e2e/flow-performance-budget-summary.json`
-- `reports/e2e/flow-performance-budget.md`
-
-Comandos:
-
-- `npm run test:e2e:flow-performance`
-- `npm run check:flow-performance-budget`
-
-El budget diferencia entre:
-
-- `enforcedMaxMs`: límite blocking actual
-- `targetMs`: objetivo deseado, útil para exponer gaps sin romper CI de inmediato
-- `status` por flujo en el reporte generado: `ok`, `near-limit`, `target-miss`, `blocking`
-
-## 5. Criterio práctico
+## 3. Criterio práctico
 
 1. Durante la edición, ejecutar pruebas focalizadas del módulo tocado o `npm run test:changed`.
 2. Antes de subir, ejecutar `npm run check:changed` (también corre en `pre-push`).
 3. Si el cambio toca reglas Firestore/Storage o emulador, correr el archivo puntual con `npm run test:emulator:file -- <ruta>` o `npm run test:rules:ci`.
-4. Dejar que CI del SHA final (`ci-summary`) acredite la matriz completa (`quality-static`, `unit-risk`, `build-budget`, `preview-smoke-lanes`, emuladores y `e2e-critical`) sin repetirla localmente.
+4. Dejar que CI del SHA final (`ci-summary`) acredite la matriz completa (`quality-static`, `unit-risk`, `build-budget`, `preview-smoke-lanes`, emuladores y `e2e-critical`).
 
-Los demás scripts de este documento deben tratarse como validaciones especializadas, no como superficie pública mínima.
-
-## 5.1 Gobernanza de runtime de tests
-
-El contrato PR vs nightly vive en `scripts/config/test-runtime-governance.json`.
-
-En PR con alcance `full` deben seguir bloqueando:
-
-- `unit-risk-shards`
-- `clinical-sync-release-gate`
-- `rules-emulator`
-- `emulator-ui`
-- `e2e-critical`
-
-Los alcances `docs-only`, `functions-only` y `tooling-only` usan gates enfocados y `ci-summary`
-comprueba que la matriz completa haya quedado en `skipped` de forma intencional.
-
-Las suites más caras quedan en `.github/workflows/nightly-test-runtime.yml` con `workflow_dispatch`
-y `schedule`, no en `pull_request`:
-
-- `test:sync-load`
-- `test:release-confidence:full`
-- `test:e2e:clinical-stability:ci`
-
-El reporte `reports/test-runtime-governance.md` lista los checks lentos disponibles desde perfiles
-locales/CI y expone señales de duplicación de fixtures. Su objetivo es bajar runtime con datos,
-sin sacar cobertura clínica crítica del PR.
-
-El balance estimado/local de los 4 unit-risk shards vive en `scripts/config/unit-shard-balance.json` y se
-valida con `npm run check:test-governance`. El script `test:ci:unit:shard` no usa el sharding
-nativo de Vitest; llama a `scripts/run-unit-shard.mjs`, que selecciona archivos mediante una
-asignación determinista por duración medida/estimada. Para refrescar la medición:
-
-1. Ejecutar `npm run profile:unit-shard-runtime`.
-2. Revisar `reports/unit-shard-runtime-profile.md`.
-3. Si el spread supera la tolerancia, ajustar `perFileOverheadMs`, `durationHints`, `affinityGroups` o
-   `lockedAssignments` sin mover cobertura crítica fuera del PR.
-4. Cerrar con `npm run check:test-governance`.
-
-El perfil debe responder qué shard es más lento, qué archivos explican el costo y si el balance
-sigue bajo la tolerancia. La suite clínica crítica sigue cubierta por `unit-risk-shards`,
-`clinical-sync-release-gate`, `rules-emulator`, `emulator-ui` y `e2e-critical`.
-
-## 5.2 Smoke Pack Crítico
-
-El smoke pack curado vive en `scripts/config/critical-smoke-pack.json`.
-
-Escenarios obligatorios:
-
-- `cold_boot`
-- `login`
-- `offline_to_online`
-- `sync_conflict`
-- `export`
-- `clinical_documents`
-
-Objetivo: asegurar una ruta rápida y estable de validación operativa sin depender de toda la suite.
-
-## 5.3 Perfil especialista
-
-El perfil `doctor_specialist` ya no tiene un flujo de login o shell paralelo.
-
-El modelo canónico de acceso general vive en [docs/AUTH_ACCESS_MODEL.md](../AUTH_ACCESS_MODEL.md).
-
-Regresiones mínimas esperadas cuando una change toca auth, censo, documentos clínicos o handoff:
-
-- login normal con Gmail
-- acceso permitido solo si el correo existe en `config/roles`
-- usuario sin rol no monta shell ni navbar
-- acceso visible solo a `CENSUS` y `MEDICAL_HANDOFF`
-- censo abreviado sin edición de datos censales
-- documentos clínicos con edición de `draft`
-- entrega médica editable solo en día actual
-
-## 5.3 Release Confidence Pack
-
-El pack versionado vive en `scripts/config/release-confidence-pack.json`.
-
-Perfil blocking por defecto (`npm run test:release-confidence`):
-
-- `runtime_smoke`
-- `rules_ci`
-- `storage_rules_ci`
-- `emulator_sync_ci`
-- `critical_coverage`
-- `flow_performance`
-- `e2e_critical_ci`
-
-Perfil full (`npm run test:release-confidence:full`):
-
-- `unit_critical`
-- todo el perfil blocking
-
-Regla de diseño:
-
-- `unit_critical` queda fuera del perfil blocking porque hoy se solapa con `runtime_smoke` y `e2e_critical_ci`
-- el perfil blocking debe contener solo pasos `blocking-tier`
-- el perfil full existe para auditorías más profundas o corridas de diagnóstico
-
-Objetivo: dejar una ruta blocking más compacta para release, sin perder una variante extendida cuando se necesite profundidad adicional.
-
-## 6. Buenas prácticas
+## 4. Buenas prácticas
 
 1. Usar mocks compartidos de `src/tests/setup.ts` cuando exista una variante oficial.
-2. Evitar `any` en tests; preferir fixtures tipadas y `ApplicationOutcome` explícito. Para `DailyRecord` y pacientes reutilizar `DataFactory` de `src/tests/factories/DataFactory.ts` antes de crear otro builder o forzar `as unknown as DailyRecord`. Sobrescribir `beds: {}` cuando el escenario requiere un censo vacío y preservar explícitamente ausencias relevantes (por ejemplo, UPC heredado sin checklist). Los valores por defecto no deben completar el dato cuya ausencia se está probando.
+2. Evitar `any` en tests; preferir fixtures tipadas y `ApplicationOutcome` explícito. Para `DailyRecord` y pacientes reutilizar `DataFactory` de `src/tests/factories/DataFactory.ts` antes de crear otro builder o forzar `as unknown as DailyRecord`. Sobrescribir `beds: {}` cuando el escenario requiere un censo vacío y preservar explícitamente ausencias relevantes (por ejemplo, UPC heredado sin checklist).
 3. Si aparece una falla E2E, migrar el spec a contratos estables (`data-testid`, ready states, errores visibles) antes de relajar assertions.
-4. Si cambia el estándar operativo, actualizar [docs/CI_GATES_AND_FAILURE_RUNBOOKS.md](../CI_GATES_AND_FAILURE_RUNBOOKS.md).
-5. Si cambia el smoke de preview o el grafo de chunks de arranque, actualizar también `scripts/config/guardrail-governance.json` para que CI, reportes y documentación sigan alineados.
-
-## 5.4 Inventario y ejecución por árbol probado
-
-`npm run report:test-execution-manifest` genera `reports/test-execution-manifest.json`
-y `.md`. El inventario muestra pertenencia a los shards y la decisión de cada spec
-en `scripts/config/e2e-test-ownership.json`. Declarar un owner no demuestra ejecución.
-Cada spec corre en un workflow (`ci` o `nightly`); un spec que ningún workflow corre se
-borra en vez de quedar como manual.
-
-Para capturar una ejecución local con Node.js 22:
-
-```bash
-node scripts/report-test-execution-manifest.mjs \
-  --capture vitest --report reports/execution/focused.raw.json \
-  --output reports/execution/focused.evidence.json -- \
-  npx vitest run src/tests/build/testExecutionManifestSupport.test.ts \
-  --reporter=default --reporter=json --outputFile=reports/execution/focused.raw.json
-npm run report:test-execution-manifest -- \
-  --input reports/execution/focused.evidence.json
-```
-
-Capturar `playwright test --list --reporter=json` exige `--collection`; recolectar
-no cuenta como ejecutar. Los reportes separan aprobados, fallidos, omitidos, `todo`,
-errores de suite y reintentos. No suman corridas que pueden solaparse.
-
-La captura registra SHA completo y huella del diff local antes y después del comando.
-Un cambio durante la ejecución, un SHA distinto o un JSON sin procedencia se rechazan.
-Los archivos de salida viven en `reports/`, que está ignorado por Git. En PR se valida
-el merge commit probado por Actions; puede diferir del head de la rama.
-
-El manifiesto, que arma `final-confidence-and-readiness`, requiere evidencia de los cuatro
-shards, Storage, E2E crítico y performance de flujo del mismo run. Esa lista es un alcance explícito: no afirma haber observado
-cada pack especializado.
-Los scopes parciales omiten este job de forma intencional. Un artefacto de un intento anterior sólo se reutiliza si pertenece al mismo run y
-árbol probado y acredita una ejecución completa aprobada.
+4. Si cambia el estándar operativo o los gates, actualizar [docs/CI_GATES_AND_FAILURE_RUNBOOKS.md](../CI_GATES_AND_FAILURE_RUNBOOKS.md).

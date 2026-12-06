@@ -62,16 +62,7 @@ El comando debe mantenerse bajo costo y apuntar solo a `src/tests/support/clinic
 Debe formar parte de la validacion local de PRs que toquen sincronizacion clinica, handoff,
 movimientos, DMI o conflicto/replay.
 
-## Gate de release
+## Gate de CI
 
-La suite tambien queda promovida como gate visible de CI en `clinical-sync-release-gate`.
-Ese job ejecuta el simulador, regenera `reports/sync-convergence.*`, valida el contrato de
-evidencia y aplica frescura estricta focal con:
-
-```bash
-npm run check:report-freshness:strict -- --only sync-convergence
-```
-
-El artifact `sync-convergence` debe quedar disponible en cada corrida de PR/main para auditar
-que la resiliencia clinica distribuida no quedo solamente cubierta de forma implicita por los
-shards unitarios.
+La suite también corre en el workflow de CI en el job `clinical-sync-simulator`, haciendo
+visible la resiliencia clínica distribuida independientemente de los shards unitarios generales.

@@ -5,7 +5,7 @@
       "id": "auth",
       "owner": "auth",
       "primaryMetric": "loginVisibleMs, authFeedbackMs",
-      "gates": ["check:critical-coverage", "test:release-confidence"],
+      "gates": ["test:risk:auth", "test:e2e:critical:ci"],
       "runbooks": ["docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md", "docs/RUNBOOK_OPERATIONAL_BUDGETS.md"]
     },
     {
@@ -26,7 +26,7 @@
     {
       "id": "repositories",
       "owner": "repositories",
-      "primaryMetric": "critical repository coverage and emulator sync",
+      "primaryMetric": "repository invariants and emulator sync",
       "gates": ["check:quality", "test:emulator:sync:ci"],
       "runbooks": ["docs/RUNBOOK_SYNC_RESILIENCE.md"]
     },
@@ -34,28 +34,28 @@
       "id": "clinical-documents",
       "owner": "clinical-documents",
       "primaryMetric": "clinicalDocumentsVisibleMs",
-      "gates": ["check:critical-coverage", "test:smoke:critical-runtime", "test:e2e:critical:ci"],
+      "gates": ["test:smoke:critical-runtime", "test:e2e:critical:ci"],
       "runbooks": ["docs/RUNBOOK_OPERATIONAL_BUDGETS.md"]
     },
     {
       "id": "census",
       "owner": "census",
       "primaryMetric": "censoVisibleMs, censoRecordReadyMs",
-      "gates": ["check:critical-coverage", "check:flow-performance-budget", "test:e2e:critical:ci"],
+      "gates": ["check:quality", "check:flow-performance-budget", "test:e2e:critical:ci"],
       "runbooks": ["docs/RUNBOOK_OPERATIONAL_BUDGETS.md", "docs/RUNBOOK_SUPPORT_OPERATIONS.md"]
     },
     {
       "id": "handoff",
       "owner": "handoff",
-      "primaryMetric": "critical handoff coverage",
-      "gates": ["check:critical-coverage", "test:ci:unit"],
+      "primaryMetric": "handoff unit and sync invariants",
+      "gates": ["check:quality", "test:ci:unit"],
       "runbooks": ["docs/CI_GATES_AND_FAILURE_RUNBOOKS.md"]
     },
     {
       "id": "backup",
       "owner": "backup",
       "primaryMetric": "backupFilesVisibleMs",
-      "gates": ["check:critical-coverage", "check:flow-performance-budget", "test:e2e:critical:ci"],
+      "gates": ["check:quality", "check:flow-performance-budget", "test:e2e:critical:ci"],
       "runbooks": [
         "docs/RUNBOOK_OPERATIONAL_BUDGETS.md",
         "docs/RUNBOOK_SUPPORT_OPERATIONS.md",
@@ -65,8 +65,8 @@
     {
       "id": "reminders-admin",
       "owner": "admin",
-      "primaryMetric": "administrative reminder critical coverage",
-      "gates": ["check:critical-coverage", "test:risk:admin-health"],
+      "primaryMetric": "administrative reminder health and unit checks",
+      "gates": ["check:quality", "test:risk:admin-health"],
       "runbooks": ["docs/RUNBOOK_SUPPORT_OPERATIONS.md", "docs/CI_GATES_AND_FAILURE_RUNBOOKS.md"]
     },
     {

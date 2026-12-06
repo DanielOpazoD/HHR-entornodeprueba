@@ -14,8 +14,7 @@
 3. [Cómo contribuir y validar](../CONTRIBUTING.md) y [reglas para agentes](../AGENTS.md), que Claude Code carga desde [CLAUDE.md](../CLAUDE.md)
 4. README del módulo que vas a tocar en `src/features/*/README.md` o `src/*/README.md`
 5. [docs/RUNBOOK_INDEX.md](RUNBOOK_INDEX.md)
-6. [Cadencia de mantenimiento](FOUNDATION_MAINTENANCE_CADENCE.md)
-7. [PROJECT_STATUS.md](../PROJECT_STATUS.md)
+6. [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 
 ## Módulos canónicos por área
 
@@ -39,7 +38,7 @@ Documentos que gobiernan decisiones activas y estructura actual del repo.
 - [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 - [docs/DOMAIN_RULES.md](DOMAIN_RULES.md) — intención, invariantes y políticas operativas; leer antes de modificar un flujo
 - [docs/GLOSSARY.md](GLOSSARY.md) — vocabulario canónico del dominio (paciente/cama/alta/traslado/CUDYR/CMA/MINSAL…)
-- [docs/TODO_TRIAGE_PROCESS.md](TODO_TRIAGE_PROCESS.md) — playbook para mantener cero markers `TODO`/`FIXME` en código
+- [docs/ENGINEERING_CHANGE_DECISION_POLICY.md](ENGINEERING_CHANGE_DECISION_POLICY.md) — política de decisiones, deuda, cero `TODO`/`FIXME` y adopción de dependencias
 - [docs/README_AUDIT.md](README_AUDIT.md) — auditoría v2: qué se registra, conexiones por equipo y pantalla Auditoría (agrupaciones, filtros, exportación)
 - [docs/CLINICAL_MUTATION_AUDIT_POLICY.md](CLINICAL_MUTATION_AUDIT_POLICY.md) — postura de auditoría declarada por `AuditAction` (gate `check:clinical-mutation-audit-policy`)
 - [docs/SYNC_CONCURRENCY_MODEL.md](SYNC_CONCURRENCY_MODEL.md) — rutas de escritura del censo diario, enrutamiento a la autoridad, guardas y límites conocidos
@@ -96,25 +95,15 @@ actualizar el `Estado` y apuntar al ADR reemplazante.
 
 ### Operativa
 
-- [Cadencia de mantenimiento](FOUNDATION_MAINTENANCE_CADENCE.md)
-
 Documentos que ayudan a ejecutar trabajo, validar cambios o entender un área concreta.
 
 - `docs/testing/*`
 - `docs/features/*`
 - `docs/architecture/*`
-- `docs/compliance/*`
 - README por módulo en `src/`
 - [rules/README.md](../rules/README.md)
 - [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
 - [docs/architecture/FUNCTIONS_V2_MIGRATION_PLAN.md](architecture/FUNCTIONS_V2_MIGRATION_PLAN.md) — plan gradual Gen 1 → Gen 2 (Olas 0–4) y activación controlada de App Check
-
-### Histórica o de trabajo
-
-Documentos útiles para memoria institucional y auditoría histórica (ignorados en búsquedas por defecto vía `.ignore`; no son fuente primaria de reglas activas):
-
-- [docs/archive/FOUNDATION_TRACKER.md](archive/FOUNDATION_TRACKER.md) — cierre histórico B01–B26
-- [docs/archive/FOUNDATION_CONTINUATION_TRACKER.md](archive/FOUNDATION_CONTINUATION_TRACKER.md) — ciclos cerrados
 
 ### Generada
 
