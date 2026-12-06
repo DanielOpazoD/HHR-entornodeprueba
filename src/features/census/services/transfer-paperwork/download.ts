@@ -4,6 +4,7 @@ import type { TransferPaperworkDocument } from './catalog';
 import type { TransferPaperworkDocumentConfiguration } from './configuration';
 import { TransferPaperworkDownloadError } from './templateValues';
 import { resolveTransferPaperworkTemplateValues } from './templateValues';
+import { buildTransferPaperworkPdf } from './pdf';
 
 const mainPart = {
   docx: 'word/document.xml',
@@ -11,6 +12,7 @@ const mainPart = {
 } as const;
 
 const mediaType = {
+  pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 } as const;
@@ -24,6 +26,8 @@ export const buildTransferPaperworkDocument = (
   values: Readonly<Record<string, string>>,
   configuration?: TransferPaperworkDocumentConfiguration
 ): Uint8Array => {
+  if (document.format === 'pdf')
+    throw new TransferPaperworkDownloadError('Usa la generación del PDF original.');
   const templateValues = resolveTransferPaperworkTemplateValues(document, values, configuration);
   const archive = new PizZip(bytes);
   const part = mainPart[document.format];
@@ -61,7 +65,10 @@ export const downloadTransferPaperworkDocument = async (
   }
 
   const template = new Uint8Array(await response.arrayBuffer());
-  const generated = buildTransferPaperworkDocument(document, template, values, configuration);
+  const generated =
+    document.format === 'pdf'
+      ? await buildTransferPaperworkPdf(document, template, values, configuration)
+      : buildTransferPaperworkDocument(document, template, values, configuration);
   downloadBlob(
     new Blob([new Uint8Array(generated).buffer], { type: mediaType[document.format] }),
     document.id + '.' + document.format

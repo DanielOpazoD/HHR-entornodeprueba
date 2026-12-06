@@ -68,13 +68,21 @@ describe('Configuración de campos de traslado', () => {
       .map(candidate => candidate.key)
       .sort();
     expect(fixedFields).toEqual([
+      'bedRequestUnit',
       'covidPreparedRole',
+      'formPreparedRole',
       'iaasInfectionControlEmail',
+      'iaasInfectionControlName',
       'iaasInfectionControlPhone',
       'iaasMicrobiologyEmail',
+      'iaasMicrobiologyName',
       'iaasMicrobiologyPhone',
       'iaasUgcEmail',
+      'iaasUgcName',
       'iaasUgcPhone',
+      'originEmail',
+      'originPhone',
+      'sourceService',
     ]);
     for (const manual of [
       field(iaas, 'iaasTreatingTeamPhone'),

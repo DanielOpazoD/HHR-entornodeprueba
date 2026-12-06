@@ -78,7 +78,7 @@ describe('Formulario de traslado IAAS', () => {
   });
 
   it('only offers a pack for a destination that has mapped forms', () => {
-    expect(resolveTransferPaperworkPack('  HOSPITAL   DEL SALVADOR  ')?.documents).toHaveLength(3);
+    expect(resolveTransferPaperworkPack('  HOSPITAL   DEL SALVADOR  ')?.documents).toHaveLength(4);
     expect(resolveTransferPaperworkPack('Otro hospital')).toBeUndefined();
   });
 });

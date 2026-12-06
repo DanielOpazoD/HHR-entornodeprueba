@@ -32,6 +32,7 @@ const formatTemplateValue = (
   format: TransferPaperworkDocument['format'],
   value: string
 ): string => {
+  if (format === 'pdf') return value;
   if (format === 'xlsx') {
     // Excel decodes literal _xNNNN_ sequences in inline text.
     return escapeXml(value.replace(/_x[0-9a-f]{4}_/gi, match => '_x005F_' + match.slice(1)));
@@ -46,7 +47,9 @@ export const resolveTransferPaperworkTemplateValues = (
   configuration?: TransferPaperworkDocumentConfiguration
 ): Map<string, string> => {
   const templateValues = new Map<string, string>();
-  const diagnosisSummary = document.fields.find(field => field.key === 'ambulanceDiagnosisSummary');
+  const diagnosisSummary = document.fields.find(
+    field => field.key === 'ambulanceDiagnosisSummary' || field.summaryFor === 'diagnosis'
+  );
   const summary = diagnosisSummary
     ? normalizeFieldText(
         getTransferPaperworkConfiguredFieldValue(diagnosisSummary, values, configuration)
@@ -92,6 +95,9 @@ export const resolveTransferPaperworkTemplateValues = (
       templateValues.set(field.key + 'No', value === transferPaperworkYesNo[1] ? 'X' : '');
     } else {
       templateValues.set(field.key, formatTemplateValue(document.format, value));
+      field.options?.forEach((option, index) => {
+        templateValues.set(field.key + 'Option' + index, value === option ? 'X' : '');
+      });
     }
   }
   return templateValues;

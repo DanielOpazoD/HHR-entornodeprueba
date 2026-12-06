@@ -1389,12 +1389,12 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
 
   const review = () => paperwork.getByRole('button', { name: 'Marcar como revisado' }).click();
   await review();
-  await expect(workflowState('Documentación revisada')).toHaveText('1 de 3');
+  await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
   await paperwork.getByRole('button', { name: 'Registrar envío' }).click();
-  await expect(workflowState('Envío registrado')).toHaveText('1 de 3');
+  await expect(workflowState('Envío registrado')).toHaveText('1 de 4');
   await selectIaas();
   await review();
-  await expect(workflowState('Documentación revisada')).toHaveText('2 de 3');
+  await expect(workflowState('Documentación revisada')).toHaveText('2 de 4');
   await paperwork.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
   await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
 
@@ -1403,15 +1403,15 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   });
   await paperworkButton.click();
   await expect(workflowState('Egreso confirmado')).toHaveText('Sí');
-  await expect(workflowState('Envío registrado')).toHaveText('1 de 3');
+  await expect(workflowState('Envío registrado')).toHaveText('1 de 4');
   await expect(paperwork.getByLabel('Observación de enfermería al traslado')).toHaveValue(
     'Observación sintética'
   );
   await selectCovid();
   await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('No');
   await paperwork.getByRole('button', { name: 'Reabrir documento' }).click();
-  await expect(workflowState('Documentación revisada')).toHaveText('1 de 3');
-  await expect(workflowState('Envío registrado')).toHaveText('0 de 3');
+  await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
+  await expect(workflowState('Envío registrado')).toHaveText('0 de 4');
   await paperwork.getByLabel('Tos', { exact: true }).selectOption('Sí');
   await paperwork.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(paperwork.getByText(/Borrador guardado/)).toBeVisible();
@@ -1419,7 +1419,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await paperworkButton.click();
   await selectCovid();
   await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('Sí');
-  await expect(workflowState('Documentación revisada')).toHaveText('1 de 3');
+  await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
   await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
     'Referente de prueba'
   );
@@ -1428,6 +1428,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
     [/Encuesta de COVID/, 'DOCX', 'salvador-covid.docx'],
     [/Solicitud de ambulancia/, 'DOCX', 'salvador-ambulance.docx'],
     [/Formulario de traslado IAAS/, 'XLSX', 'salvador-iaas.xlsx'],
+    [/Solicitud de cama/, 'DOCX', 'salvador-bed.docx'],
   ] as const) {
     await paperwork.getByRole('radio', { name: option }).check();
     const pendingDownload = page.waitForEvent('download');

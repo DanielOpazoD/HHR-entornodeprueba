@@ -118,6 +118,8 @@ export const getTransferPaperworkSourceValues = (
       ? formatRut(rut)
       : '';
   const fields = {
+    patientDocument: snapshot?.documentType === 'Pasaporte' ? rut : run,
+    requestDate: displayDate(recordDate),
     receivingCenter: getTransferCenterLabel(transfer),
     hospitalOrigin: 'Hospital Hanga Roa',
     diagnosis: transfer.diagnosis,
@@ -130,6 +132,7 @@ export const getTransferPaperworkSourceValues = (
     birthDate: displayDate(snapshot?.birthDate),
     sex: snapshot?.biologicalSex,
     insurance: transfer.insurance || snapshot?.insurance,
+    ambulancePhysician: snapshot?.treatingPhysicianName,
     admissionDate: displayDate(
       resolveMovementHistoricalAdmissionDate({ ...transfer, originalData: snapshot })
     ),

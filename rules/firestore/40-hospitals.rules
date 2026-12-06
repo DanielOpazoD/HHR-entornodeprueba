@@ -65,13 +65,13 @@
           : settingId == 'rayenImportPolicy'
           ? canCreateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
-          ? isAdmin() && validTransferPaperworkPolicy(1)
+          ? isAdmin() && validTransferPaperworkPolicy(1, hospitalId)
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
         allow update: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canUpdateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
-          ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1)
+          ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1, hospitalId)
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
         allow delete: if settingId == 'specialtyAssignment' ? false
           : settingId in ['rayenImportPolicy', 'transferPaperworkPolicy']
@@ -79,6 +79,12 @@
           : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
       }
 
+      match /settings/transferPaperworkPolicy/versions/{publicationId}/destinations/{packId} {
+        allow read: if canReadClinicalData();
+        allow create: if isAdmin() && validTransferPaperworkPack(hospitalId, publicationId, packId);
+        allow update: if false;
+        allow delete: if false;
+      }
       match /reminders/{reminderId} {
         allow read: if canReadClinicalData();
         allow create, update, delete: if isAdmin();

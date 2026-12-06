@@ -19,6 +19,7 @@ import {
   type TransferPaperworkFieldRule,
 } from '../services/transfer-paperwork/configuration';
 import { TransferPaperworkPolicyConflictError } from '../services/transfer-paperwork/policyStore';
+import { getInstitutionalSuggestions } from '../services/transfer-paperwork/institutionalSuggestions';
 
 const inputClass =
   'min-h-10 w-full rounded-md border border-slate-400 bg-white px-2.5 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 aria-invalid:border-red-700';
@@ -174,6 +175,21 @@ function TransferPaperworkSettingsEditor() {
   if (!pack || !document) return <p>Sin formularios de traslado disponibles.</p>;
 
   const rules = (draft?.configuration ?? policy)[pack.id]?.[document.id];
+  const suggestions = getInstitutionalSuggestions(document, rules);
+
+  const suggestInstitutionalValues = () => {
+    setDraft(previous => {
+      let configuration = previous?.configuration ?? policy;
+      for (const [key, rule] of Object.entries(suggestions)) {
+        configuration = updateFieldRule(configuration, pack.id, document.id, key, rule);
+      }
+      return { revision: previous?.revision ?? revision, configuration };
+    });
+    setMessage(
+      'Sugerencias incorporadas al borrador. Revisa los contactos y guarda para compartirlos.'
+    );
+    setSaveError('');
+  };
 
   const updateRule = (key: string, rule: TransferPaperworkFieldRule | undefined) => {
     setMessage('');
@@ -293,6 +309,22 @@ function TransferPaperworkSettingsEditor() {
               </select>
             </label>
           </div>
+          {status === 'ready' && Object.keys(suggestions).length > 0 && (
+            <div className="space-y-2 rounded-md bg-blue-50 p-3 text-sm text-slate-700">
+              <p>
+                Los correos revisados repiten estos canales institucionales. Confirma su vigencia
+                antes de guardar. Los nombres de profesionales y las respuestas clínicas se
+                completan por separado.
+              </p>
+              <button
+                type="button"
+                className={buttonClassName('outline')}
+                onClick={suggestInstitutionalValues}
+              >
+                Usar datos institucionales sugeridos
+              </button>
+            </div>
+          )}
           {status === 'ready' && (
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
               {document.fields.map(field => (

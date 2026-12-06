@@ -14,6 +14,7 @@ import {
 import {
   getTransferPaperworkConfiguredFieldValue,
   getTransferPaperworkDocumentConfiguration,
+  isTransferPaperworkFieldApplicable,
   type TransferPaperworkConfiguration,
   type TransferPaperworkDocumentConfiguration,
 } from '@/features/census/services/transfer-paperwork/configuration';
@@ -29,6 +30,7 @@ import {
   TransferPaperworkDocumentActions,
   TransferPaperworkMilestones,
 } from './TransferPaperworkWorkflow';
+import { PaperworkInput, TransferPaperworkFieldGroups } from './TransferPaperworkFieldGroups';
 
 interface TransferPaperworkDialogProps {
   patientName: string;
@@ -52,88 +54,10 @@ interface TransferPaperworkDialogProps {
   onClose: () => void;
 }
 
-const fieldClass =
-  'min-h-10 w-full rounded-md border border-slate-400 bg-white px-2.5 py-2 text-base text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 read-only:bg-slate-50 aria-invalid:border-red-700';
-
-interface PaperworkInputProps {
-  field: TransferPaperworkField;
-  id: string;
-  value: string;
-  fallbackValue?: string;
-  imported: boolean;
-  readOnly: boolean;
-  invalid: boolean;
-  onChange: (value: string) => void;
-}
-
-function PaperworkInput({
-  field,
-  id,
-  value,
-  fallbackValue,
-  imported,
-  readOnly,
-  invalid,
-  onChange,
-}: PaperworkInputProps) {
-  let help: string | undefined;
-  if (imported) help = value.trim() ? 'Dato del traslado' : 'Dato pendiente en el traslado';
-  else if (fallbackValue) help = `Dato común: ${fallbackValue}.`;
-  const controlProps = {
-    id,
-    name: field.key,
-    value,
-    'aria-describedby': help ? `${id}-help` : undefined,
-    'aria-invalid': invalid || undefined,
-    'aria-required': field.required || undefined,
-    className: fieldClass,
-  };
-
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
-        {field.label}
-        {field.required && <span className="text-xs text-slate-600"> (para descargar)</span>}
-      </label>
-      {field.options && !readOnly ? (
-        <select {...controlProps} onChange={event => onChange(event.target.value)}>
-          <option value="">Por aclarar</option>
-          {field.options.map(option => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      ) : field.multiline ? (
-        <textarea
-          {...controlProps}
-          rows={3}
-          readOnly={readOnly}
-          maxLength={field.maxLength}
-          onChange={event => onChange(event.target.value)}
-        />
-      ) : (
-        <input
-          {...controlProps}
-          type="text"
-          readOnly={readOnly}
-          autoComplete="off"
-          maxLength={field.maxLength}
-          onChange={event => onChange(event.target.value)}
-        />
-      )}
-      {help && (
-        <p id={`${id}-help`} className="text-xs text-slate-600">
-          {help}
-        </p>
-      )}
-    </div>
-  );
-}
-
 const getCommonFields = (
   documents: readonly TransferPaperworkDocument[],
-  configurations: ReadonlyMap<string, TransferPaperworkDocumentConfiguration>
+  configurations: ReadonlyMap<string, TransferPaperworkDocumentConfiguration>,
+  values: Readonly<Record<string, string>>
 ) => {
   const firstOccurrences = new Map<string, TransferPaperworkField>();
   const common = new Map<string, TransferPaperworkField>();
@@ -141,6 +65,8 @@ const getCommonFields = (
   for (const document of documents) {
     for (const field of document.fields) {
       if (configurations.get(document.id)?.[field.key]) continue;
+      if (!isTransferPaperworkFieldApplicable(field, values, configurations.get(document.id)))
+        continue;
       if (field.sharedKey) sharedKeys.add(field.sharedKey);
       const first = common.get(field.key) ?? firstOccurrences.get(field.key);
       if (first) common.set(field.key, { ...first, required: first.required || field.required });
@@ -206,7 +132,7 @@ export function TransferPaperworkDialog({
       : []
   );
   const policyReady = policyStatus === 'ready';
-  const commonFields = getCommonFields(documents, configurations);
+  const commonFields = getCommonFields(documents, configurations, reviewedValues);
   const activeDocument =
     documents.find(document => document.id === activeDocumentId) ?? documents[0];
   const activeConfiguration = activeDocument && configurations.get(activeDocument.id);
@@ -278,8 +204,11 @@ export function TransferPaperworkDialog({
     setError(`Completa los campos requeridos: ${missing.map(field => field.label).join(', ')}.`);
     const firstEditable = onSave && missing.find(field => !isImported(field.key));
     const target = firstEditable && form.current?.elements.namedItem(firstEditable.key);
-    if (target instanceof HTMLElement) target.focus();
-    else alert.current?.focus();
+    if (target instanceof HTMLElement) {
+      const details = target.closest('details');
+      if (details) details.open = true;
+      target.focus();
+    } else alert.current?.focus();
     return true;
   };
 
@@ -470,18 +399,20 @@ export function TransferPaperworkDialog({
               <p className="text-sm text-slate-600">
                 Las respuestas por aclarar quedan en blanco en el archivo.
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {activeDocument.fields
-                  .filter(
-                    field => !commonFields.has(field.key) && !activeConfiguration?.[field.key]
-                  )
-                  .map(field =>
-                    renderField(
-                      field,
-                      (activeStatus?.state ?? 'pending-review') !== 'pending-review'
-                    )
-                  )}
-              </div>
+              {activeDocument.note && (
+                <p className="text-sm text-slate-700">{activeDocument.note}</p>
+              )}
+              <TransferPaperworkFieldGroups
+                fields={activeDocument.fields.filter(
+                  field =>
+                    !commonFields.has(field.key) &&
+                    !activeConfiguration?.[field.key] &&
+                    isTransferPaperworkFieldApplicable(field, reviewedValues, activeConfiguration)
+                )}
+                renderField={field =>
+                  renderField(field, (activeStatus?.state ?? 'pending-review') !== 'pending-review')
+                }
+              />
               <TransferPaperworkConfiguredValues
                 document={activeDocument}
                 configuration={activeConfiguration}
