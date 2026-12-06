@@ -133,19 +133,21 @@ describe('check-chunk-graph.mjs', () => {
     expect(result.stdout).toContain('Startup loads 3 chunks');
   });
 
-  it.each(['vendor-firebase-firestore-1.js', 'vendor-localdb-1.js'])(
-    'rejects a static startup import of %s',
-    chunk => {
-      const result = runChunkGraph({
-        'entry.js': 'import"./boot.js";',
-        'boot.js': `import "./${chunk}";`,
-        [chunk]: 'export const db={};',
-      });
+  it.each([
+    'vendor-firebase-firestore-1.js',
+    'vendor-localdb-1.js',
+    'vendor-query-1.js',
+    'vendor-icons-workspace-1.js',
+  ])('rejects a static startup import of %s', chunk => {
+    const result = runChunkGraph({
+      'entry.js': 'import"./boot.js";',
+      'boot.js': `import "./${chunk}";`,
+      [chunk]: 'export const db={};',
+    });
 
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(chunk);
-    }
-  );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(chunk);
+  });
 
   it('rejects an authenticated shell imported statically by the public App chunk', () => {
     const result = runChunkGraph({

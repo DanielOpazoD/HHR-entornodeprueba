@@ -71,7 +71,7 @@ describe('UIContext', () => {
 
     fireEvent.click(screen.getByText('Confirm'));
 
-    expect(screen.getByText('Are you sure?')).toBeInTheDocument();
+    expect(await screen.findByText('Are you sure?')).toBeInTheDocument();
 
     const confirmBtn = screen.getByRole('button', { name: /Confirmar/i });
     await act(async () => {
@@ -105,7 +105,7 @@ describe('UIContext', () => {
 
     fireEvent.click(screen.getByText('Confirm'));
 
-    const cancelBtn = screen.getByRole('button', { name: /Cancelar/i });
+    const cancelBtn = await screen.findByRole('button', { name: /Cancelar/i });
     await act(async () => {
       fireEvent.click(cancelBtn);
     });
@@ -122,7 +122,7 @@ describe('UIContext', () => {
 
     fireEvent.click(screen.getByText('Trigger Alert'));
 
-    expect(screen.getByText('Alert Message')).toBeInTheDocument();
+    expect(await screen.findByText('Alert Message')).toBeInTheDocument();
 
     const okBtn = screen.getByRole('button', { name: /Aceptar/i });
     await act(async () => {
@@ -262,7 +262,7 @@ describe('UIContext', () => {
 
     fireEvent.click(screen.getByText('Custom Confirm'));
 
-    expect(screen.getByText('Custom Title')).toBeInTheDocument();
+    expect(await screen.findByText('Custom Title')).toBeInTheDocument();
     expect(screen.getByText('Custom Message')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Yes/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /No/i })).toBeInTheDocument();
@@ -302,7 +302,7 @@ describe('UIContext', () => {
     const opener = screen.getByRole('button', { name: 'Trigger Confirm' });
     opener.focus();
     fireEvent.click(opener);
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAccessibleDescription('Confirm Message');
     const confirm = screen.getByRole('button', { name: 'Confirmar' });
     expect(confirm).toHaveFocus();
@@ -344,7 +344,7 @@ describe('UIContext', () => {
       </UIProvider>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm with phrase' }));
-    const input = screen.getByLabelText(/Escriba ELIMINAR para confirmar/);
+    const input = await screen.findByLabelText(/Escriba ELIMINAR para confirmar/);
     const confirm = screen.getByRole('button', { name: 'Confirmar' });
     expect(input).toHaveFocus();
     expect(confirm).toBeDisabled();
@@ -359,7 +359,7 @@ describe('UIContext', () => {
     });
     expect(result).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Open alert' }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Aceptar' }), { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Aceptar' }), { key: 'Escape' });
     expect(screen.getByRole('dialog')).toHaveTextContent('Aviso de prueba');
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -37,7 +37,7 @@ vi.mock('@/services/session/sessionScopedStorageService', () => ({
   resolveSessionOwnerKey: (uid: string | null | undefined) => (uid ? `user:${uid}` : null),
 }));
 
-vi.mock('@/config/queryClient', () => ({
+vi.mock('@/config/queryCacheClearRegistry', () => ({
   clearQueryCache: mocks.clearQueryCache,
 }));
 

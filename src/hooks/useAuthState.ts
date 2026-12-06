@@ -53,7 +53,7 @@ import {
 } from '@/services/auth/authOperationalState';
 import type { AuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 import { onAuthChannelMessage } from '@/services/auth/authBroadcastChannel';
-import { clearQueryCache } from '@/config/queryClient';
+import { clearQueryCache } from '@/config/queryCacheClearRegistry';
 import { useNursingHandoffLogout, type NursingLogoutPrompt } from '@/hooks/useNursingHandoffLogout';
 
 const shouldInitializeAsUnauthenticated = (): boolean => {

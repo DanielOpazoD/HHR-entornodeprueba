@@ -38,19 +38,21 @@ import { AuthSessionOverlays } from '@/components/layout/AuthSessionOverlays';
 import { AuthProvider } from '@/context/AuthProvider';
 import { UIProvider } from '@/context/UIContext';
 import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { queryClient } from '@/config/queryClient';
 import { useAppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
-import { preloadDailyRecordReadPath } from '@/application/ports/dailyRecordPort';
 
 const preparePostLogin = () =>
-  preloadPostLoginRoute(preloadDailyRecordReadPath, () =>
-    import('@/services/firebase-runtime/firebaseConfig').then(module =>
-      module.ensureFirestoreReady()
-    )
+  preloadPostLoginRoute(
+    () =>
+      import('@/application/ports/dailyRecordPort').then(module =>
+        module.preloadDailyRecordReadPath()
+      ),
+    () =>
+      import('@/services/firebase-runtime/firebaseConfig').then(module =>
+        module.ensureFirestoreReady()
+      )
   );
 
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
@@ -268,17 +270,15 @@ const AppWithErrorBoundary = ({ openingDay }: { openingDay: string }) => {
 /** `openingDay` is the census day this page opened on, fixed once in src/index.tsx. */
 export default function ProvidedApp({ openingDay }: { openingDay: string }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <DefaultRepositoryProvider>
-          <UIProvider>
-            <AuditProvider>
-              <AppWithErrorBoundary openingDay={openingDay} />
-            </AuditProvider>
-          </UIProvider>
-        </DefaultRepositoryProvider>
-        <AuthSessionOverlays />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      <DefaultRepositoryProvider>
+        <UIProvider>
+          <AuditProvider>
+            <AppWithErrorBoundary openingDay={openingDay} />
+          </AuditProvider>
+        </UIProvider>
+      </DefaultRepositoryProvider>
+      <AuthSessionOverlays />
+    </AuthProvider>
   );
 }

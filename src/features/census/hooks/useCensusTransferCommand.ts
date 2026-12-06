@@ -18,16 +18,14 @@ import { useAuth } from '@/context/AuthContext';
 import { recordCriticalClinicalAction } from '@/services/observability/criticalClinicalActionRecorder';
 import { useOptionalRepositories } from '@/context/RepositoryContext';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import {
-  getTransferPaperworkSubject,
-  isTransferPaperworkEnabled,
-} from '@/features/census/controllers/transferPaperworkController';
+import { getTransferPaperworkSubject } from '@/features/census/controllers/transferPaperworkSubject';
+import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
 import {
   getPreparedPaperworkForHospital,
   preferRecentTransferPaperwork,
   readPreviousTransferPaperwork,
 } from '@/features/census/controllers/preTransferPaperworkController';
-import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 
 const resolveTransferDestinationHospital = (
   receivingCenter: string,
@@ -89,7 +87,7 @@ export const useCensusTransferCommand = ({
     );
     const pack =
       !transferState.recordId && isTransferPaperworkEnabled()
-        ? resolveTransferPaperworkPack(destinationHospital)
+        ? resolveTransferPaperworkPackSummary(destinationHospital)
         : undefined;
     let transferData = data;
     if (record && patient && bedId && pack && !data?.preparedPaperwork) {

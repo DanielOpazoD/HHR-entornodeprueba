@@ -6,6 +6,10 @@ import {
   resolveTransferPaperworkPack,
   transferPaperworkPacks,
 } from '@/features/census/services/transfer-paperwork/catalog';
+import {
+  resolveTransferPaperworkPackSummary,
+  transferPaperworkPackSummaries,
+} from '@/features/census/services/transfer-paperwork/catalogSummary';
 import { buildTransferPaperworkDocument } from '@/features/census/services/transfer-paperwork/download';
 import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';
 import { getInstitutionalSuggestions } from '@/features/census/services/transfer-paperwork/institutionalSuggestions';
@@ -23,6 +27,17 @@ describe('Formularios de hospitales identificados en correspondencia', () => {
     ['Posta Central', 'hospital-asistencia-publica'],
   ])('resuelve el destino %s sin reutilizar el formato de Salvador', (name, id) => {
     expect(resolveTransferPaperworkPack(name)?.id).toBe(id);
+    expect(resolveTransferPaperworkPackSummary(name)?.id).toBe(id);
+  });
+
+  it('mantiene catalogSummary sincronizado con el catálogo completo de formularios', () => {
+    expect(transferPaperworkPackSummaries).toEqual(
+      transferPaperworkPacks.map(pack => ({
+        id: pack.id,
+        label: pack.label,
+        documentCount: pack.documents.length,
+      }))
+    );
   });
 
   it('reutiliza una respuesta solo cuando los hospitales admiten el mismo tipo de dato', () => {

@@ -12,7 +12,7 @@ vi.mock('@/application/ports/auditPort', () => ({
   },
 }));
 
-vi.mock('@/config/queryClient', () => ({
+vi.mock('@/config/queryCacheClearRegistry', () => ({
   clearQueryCache: vi.fn(),
 }));
 

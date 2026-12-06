@@ -5,8 +5,8 @@ import { getTransferCenterLabel } from '@/features/census/controllers/censusTran
 import {
   getSavedMovementPaperwork,
   invalidateTransferPaperworkReview,
-} from '@/features/census/controllers/transferPaperworkController';
-import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+} from '@/features/census/controllers/transferPaperworkSubject';
+import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 
 interface UpdateDischargeMovementInput {
   record: DailyRecord;
@@ -43,8 +43,8 @@ const updateTransferDestination = (
   }
   const previousCenter = getTransferCenterLabel(transfer);
   if (!previousCenter.trim()) return next;
-  const oldPackId = resolveTransferPaperworkPack(previousCenter)?.id;
-  const nextPackId = resolveTransferPaperworkPack(getTransferCenterLabel(next))?.id;
+  const oldPackId = resolveTransferPaperworkPackSummary(previousCenter)?.id;
+  const nextPackId = resolveTransferPaperworkPackSummary(getTransferCenterLabel(next))?.id;
   if (oldPackId === nextPackId) return next;
 
   const paperwork = { ...next.paperwork };

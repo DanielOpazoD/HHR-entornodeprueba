@@ -15,6 +15,7 @@ import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropP
 import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
 import { startupPublicAssetsPlugin } from './scripts/config/startupPublicAssetsPlugin';
 import { preloadAppChunkPlugin } from './scripts/config/preloadAppChunkPlugin';
+import { lucideDirectImportPlugin } from './scripts/config/lucideDirectImportPlugin';
 
 function stubUnusedJsPdfRenderersPlugin(): Plugin {
   // jsPDF dynamically imports canvg (SVG), dompurify (HTML) and html2canvas only for
@@ -121,6 +122,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       startupPublicAssetsPlugin(),
       preloadAppChunkPlugin(),
+      lucideDirectImportPlugin(__dirname),
       stubUnusedJsPdfRenderersPlugin(),
       extensionDownloadPlugin(__dirname),
       versionRuntimePlugin(buildVersionInfo),
