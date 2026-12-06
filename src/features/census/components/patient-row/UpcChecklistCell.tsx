@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import clsx from 'clsx';
 import { ClipboardList } from 'lucide-react';
-import { resolveUpcReviewReason } from '@/shared/census/upcEvaluationPolicy';
+import { resolveUpcReviewReason } from '@/features/census/domain/upcEvaluationPolicy';
 import { resolveEffectiveUpcState, isUpcEligibleBedId } from '@/shared/census/upcBedPolicy';
 import { resolveUpcClassificationLabel } from '@/domain/upc/upcClassification';
 import { resolveUpcBadgeColor } from './upcClassificationTone';

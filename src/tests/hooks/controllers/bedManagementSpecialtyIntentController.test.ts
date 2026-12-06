@@ -8,7 +8,7 @@ import {
 } from '@/hooks/controllers/bedManagementSpecialtyIntentController';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
-vi.mock('@/services/utils/featureFlags', () => ({ isFeatureEnabled: () => true }));
+vi.mock('@/features/census/services/featureFlags', () => ({ isFeatureEnabled: () => true }));
 
 const record = asStoredDailyRecordShape({
   date: '2026-09-23',

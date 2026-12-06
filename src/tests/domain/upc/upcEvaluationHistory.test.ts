@@ -4,7 +4,7 @@ import {
   checklistUpcHistory,
   mergeUpcEvaluationHistory,
   upcCriterionLabels,
-} from '@/domain/upc/upcEvaluationHistory';
+} from '@/features/census/domain/upcEvaluationHistory';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import { UpcChecklistSchema } from '@/schemas/zod/upc';
 import { normalizePatientUpcForBed } from '@/shared/census/upcBedPolicy';

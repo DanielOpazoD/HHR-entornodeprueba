@@ -1,10 +1,13 @@
 import type { CollectionReference, DocumentReference } from 'firebase/firestore';
 import { COLLECTIONS, getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
-import { ReminderReadReceiptSchema, ReminderSchema } from '@/schemas/reminderSchemas';
+import {
+  ReminderReadReceiptSchema,
+  ReminderSchema,
+} from '@/features/reminders/schemas/reminderSchemas';
 import {
   defaultReminderFirestoreRuntime,
   type ReminderFirestoreRuntime,
-} from '@/services/firebase-runtime/reminderRuntime';
+} from '@/features/reminders/services/reminderRuntime';
 import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
 
 export const REMINDER_IMAGE_MAX_BYTES = 2 * 1024 * 1024;

@@ -11,7 +11,7 @@ import { useCensusEmailDeliveryActions } from '@/features/census/email/hooks/use
 import { useCensusEmailRecipientLists } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
 import { useCensusEmailMessageState } from '@/features/census/email/hooks/useCensusEmailMessageState';
 import { useCensusEmailSendState } from '@/features/census/email/hooks/useCensusEmailSendState';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
+import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
 
 export interface UseCensusEmailParams {
   record: DailyRecord | null;

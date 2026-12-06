@@ -8,7 +8,7 @@ import {
   type ConflictSnapshotRecoveryEvidence,
   type ConflictVersionSnapshot,
   type DailyRecordConflictRecoveryPort,
-} from '@/application/ports/dailyRecordConflictRecoveryPort';
+} from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
 interface UseConflictVersionRecoveryOptions {

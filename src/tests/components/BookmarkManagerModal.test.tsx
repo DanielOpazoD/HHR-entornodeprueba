@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BookmarkManagerModal } from '@/features/bookmarks/components/BookmarkManagerModal';
 import { reorderBookmarks } from '@/features/bookmarks/services/bookmarkService';
-import type { Bookmark } from '@/types/bookmarks';
+import type { Bookmark } from '@/features/bookmarks/types/bookmarks';
 
 vi.mock('@/features/bookmarks/services/bookmarkService', () => ({
   reorderBookmarks: vi.fn().mockResolvedValue(undefined),

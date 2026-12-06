@@ -4,7 +4,7 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import { featureFlags, type FeatureFlag } from '@/services/utils/featureFlags';
+import { featureFlags, type FeatureFlag } from '@/features/census/services/featureFlags';
 
 /**
  * Hook to check if a feature flag is enabled.

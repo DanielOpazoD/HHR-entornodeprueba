@@ -1,5 +1,5 @@
 import { getActiveHospitalId } from '@/constants/firestorePaths';
-import { defaultReminderStorageRuntime } from '@/services/firebase-runtime/reminderRuntime';
+import { defaultReminderStorageRuntime } from '@/features/reminders/services/reminderRuntime';
 import { REMINDER_IMAGE_MAX_BYTES } from './reminderShared';
 
 const sanitizeFileName = (name: string): string =>

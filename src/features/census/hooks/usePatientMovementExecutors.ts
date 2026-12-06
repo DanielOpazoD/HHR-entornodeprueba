@@ -6,7 +6,7 @@ import type {
 } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
-import type { ControllerResult } from '@/shared/contracts/controllerResult';
+import type { ControllerResult } from '@/features/census/controllers/controllerResult';
 import { patientMovementRuntimeLogger } from '@/hooks/hookLoggers';
 import {
   buildAtomicPatientMovementPatch,

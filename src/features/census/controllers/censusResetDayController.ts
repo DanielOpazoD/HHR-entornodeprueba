@@ -1,5 +1,9 @@
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
-import { type ControllerResult, failWithCode, ok } from '@/shared/contracts/controllerResult';
+import {
+  type ControllerResult,
+  failWithCode,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 import {
   canDeleteTodayDailyRecord,
   canResetOrDeleteDailyRecord,

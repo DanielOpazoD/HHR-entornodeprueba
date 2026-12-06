@@ -23,7 +23,7 @@ import {
   type CensusEmailDeliveryPort,
 } from '@/application/ports/censusEmailPort';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
+import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
 
 interface BaseCensusEmailInput {
   currentDateString: string;

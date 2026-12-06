@@ -4,7 +4,11 @@ import { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import type { DischargeAddCommandPayload, TransferCommandPayload } from '@/types/movements';
-import { ControllerError, ControllerResult, ok } from '@/shared/contracts/controllerResult';
+import {
+  ControllerError,
+  ControllerResult,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 import { resolveMovementDisplayDate } from '@/features/census/controllers/censusMovementDatePresentationController';
 import {
   resolveOccupiedMovementSource,

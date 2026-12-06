@@ -40,7 +40,7 @@ vi.mock('@/services/repositories/ports/repositoryAuditPort', async () => ({
 
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
-import { restoreDailyRecordVersion } from '@/services/repositories/dailyRecordVersionRestoreController';
+import { restoreDailyRecordVersion } from '@/features/clinical-conflicts/services/dailyRecordVersionRestoreController';
 import { markHistorySnapshotTaken } from '@/services/storage/firestore/historySnapshotCadence';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';

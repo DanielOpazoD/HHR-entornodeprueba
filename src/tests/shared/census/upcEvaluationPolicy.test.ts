@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   resolveUpcReviewReason,
   resolveUpcEmailBlockReason,
-} from '@/shared/census/upcEvaluationPolicy';
+} from '@/features/census/domain/upcEvaluationPolicy';
 import { normalizePatientUpcForBed, resolveEffectiveUpcState } from '@/shared/census/upcBedPolicy';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import { preparePatientForCarryover } from '@/services/repositories/dailyRecordClinicalDomainService';

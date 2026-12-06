@@ -1,4 +1,4 @@
-import { hasSignedUpcEvaluation } from '@/domain/upc/upcEvaluationHistory';
+import { hasSignedUpcEvaluation } from '@/features/census/domain/upcEvaluationHistory';
 import type { PatientData } from '@/types/domain/patient';
 
 import { useEffect, useState } from 'react';
@@ -9,7 +9,7 @@ import {
   checklistUpcHistory,
   upcCriterionLabels,
   upcEvaluationKey,
-} from '@/domain/upc/upcEvaluationHistory';
+} from '@/features/census/domain/upcEvaluationHistory';
 import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import type { UpcClassification } from '@/domain/upc/upcClassification';
 import { resolveUpcBadgeColor } from './upcClassificationTone';

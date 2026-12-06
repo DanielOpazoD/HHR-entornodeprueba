@@ -1,6 +1,6 @@
 import { readClinicalTimestamp } from '@/utils/dateDisplayUtils';
 import { getDoc, getDocsFromServer, setDoc } from 'firebase/firestore';
-import { defaultReminderFirestoreRuntime } from '@/services/firebase-runtime/reminderRuntime';
+import { defaultReminderFirestoreRuntime } from '@/features/reminders/services/reminderRuntime';
 import type { ReminderReadReceipt, ReminderShift } from '@/types/reminders';
 import {
   buildReminderReadReceiptId,

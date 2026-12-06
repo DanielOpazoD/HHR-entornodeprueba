@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveLatestConflictSnapshotRecoveryFromAuditLogs } from '@/application/ports/dailyRecordConflictRecoveryPort';
+import { resolveLatestConflictSnapshotRecoveryFromAuditLogs } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
 const baseLog = (overrides: Partial<AuditLogEntry>): AuditLogEntry =>

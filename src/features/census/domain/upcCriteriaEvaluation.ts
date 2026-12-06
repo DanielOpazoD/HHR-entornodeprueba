@@ -1,4 +1,7 @@
-import { appendUpcEvaluation, upcCriterionLabels } from '@/domain/upc/upcEvaluationHistory';
+import {
+  appendUpcEvaluation,
+  upcCriterionLabels,
+} from '@/features/census/domain/upcEvaluationHistory';
 import { resolveUpcClassification } from '@/domain/upc/upcClassification';
 import type { UpcChecklistAuditActor, UpcChecklistRecord } from '@/domain/upc/upcContracts';
 

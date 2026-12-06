@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import type { UseCensusEmailDeliveryActionsParams } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
 import { resolveCensusEmailSendOutcomePresentation } from '@/features/census/email/controllers/censusEmailOutcomeController';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
+import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
 
 import {
   buildSendCensusConfirmationMessage,

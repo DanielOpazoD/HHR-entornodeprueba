@@ -29,7 +29,7 @@ describe('published manual specialty deployment contract', () => {
         'hhr_feature_flags',
         JSON.stringify({ SPECIALTY_EPISODE_ASSIGNMENT: false })
       );
-      const { featureFlags } = await import('@/services/utils/featureFlags');
+      const { featureFlags } = await import('@/features/census/services/featureFlags');
       const { executeBedManagementAction } =
         await import('@/hooks/controllers/bedManagementDispatchController');
       const record = DataFactory.createMockDailyRecord('2026-10-07');
@@ -98,14 +98,14 @@ describe('published manual specialty deployment contract', () => {
   );
 
   it('keeps AI and memory switches disabled by default', async () => {
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
     expect(featureFlags.isEnabled('SPECIALTY_JEV_CONSULTATION')).toBe(false);
     expect(featureFlags.isEnabled('SPECIALTY_RULES_MEMORY')).toBe(false);
   });
 
   it('preserves the existing Jev pilot switch without enabling memory', async () => {
     vi.stubEnv('VITE_HHR_SPECIALTY_JEV_PILOT', 'enabled');
-    const { featureFlags } = await import('@/services/utils/featureFlags');
+    const { featureFlags } = await import('@/features/census/services/featureFlags');
     expect(featureFlags.isEnabled('SPECIALTY_JEV_CONSULTATION')).toBe(true);
     expect(featureFlags.isEnabled('SPECIALTY_RULES_MEMORY')).toBe(false);
   });

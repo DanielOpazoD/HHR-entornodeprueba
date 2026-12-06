@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fail, failWithCode, ok } from '@/shared/contracts/controllerResult';
+import { fail, failWithCode, ok } from '@/features/census/controllers/controllerResult';
 
 describe('controllerResult helpers', () => {
   it('builds success results with ok()', () => {

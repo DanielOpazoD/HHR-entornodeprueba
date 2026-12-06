@@ -17,14 +17,7 @@
  * mapping in each consumer (UI badges, sync banners, telemetry).
  */
 export type RuntimeOperationStatus =
-  | 'ready'
-  | 'saving'
-  | 'pending'
-  | 'conflict'
-  | 'blocked'
-  | 'offline'
-  | 'degraded'
-  | 'failed';
+  'ready' | 'saving' | 'pending' | 'conflict' | 'blocked' | 'offline' | 'degraded' | 'failed';
 
 export type RuntimeOperationSeverity = 'ok' | 'warning' | 'error';
 

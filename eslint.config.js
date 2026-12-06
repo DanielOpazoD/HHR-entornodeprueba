@@ -238,7 +238,7 @@ export default tseslint.config(
     // The role type and the reminder role values (a list of values, not a decision).
     files: [
       'src/types/authRoleTypes.ts',
-      'src/schemas/reminderSchemas.ts',
+      'src/features/reminders/schemas/reminderSchemas.ts',
       'src/features/reminders/domain/reminderUiOptions.ts',
     ],
     rules: { 'no-restricted-syntax': syntaxRestrictions({ omit: ROLE_RESTRICTIONS }) },

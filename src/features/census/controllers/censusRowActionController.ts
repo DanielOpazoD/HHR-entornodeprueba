@@ -13,7 +13,7 @@ import {
   ControllerResult,
   failWithCode,
   ok,
-} from '@/shared/contracts/controllerResult';
+} from '@/features/census/controllers/controllerResult';
 import type { RowActionCommand } from '@/features/census/types/censusRowActionCommandTypes';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 export type {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildUpcCriteriaEvaluation } from '@/features/census/domain/upcCriteriaEvaluation';
-import { hasSignedUpcEvaluation } from '@/domain/upc/upcEvaluationHistory';
+import { hasSignedUpcEvaluation } from '@/features/census/domain/upcEvaluationHistory';
 import { UpcChecklistSchema } from '@/schemas/zod/upc';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 
