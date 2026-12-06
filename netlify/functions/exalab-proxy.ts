@@ -1,5 +1,10 @@
 import { readResponseWithinLimit } from './lib/bounded-response';
-import { getHeader, getRequestOrigin, type NetlifyEventLike } from './lib/http';
+import {
+  buildCorsPreflightResponse,
+  getHeader,
+  getRequestOrigin,
+  type NetlifyEventLike,
+} from './lib/http';
 
 const TARGET_URL =
   'https://southamerica-west1-hhr-pruebas.cloudfunctions.net/exalabProxySantiago?action=connect';
@@ -46,15 +51,16 @@ export const createExalabConnectRelayHandler =
     }
 
     if (event.httpMethod === 'OPTIONS') {
-      return {
-        statusCode: 204,
-        headers: {
-          ...baseHeaders(validExtensionOrigin),
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
+      return buildCorsPreflightResponse(undefined, {
+        allowedMethods: 'POST, OPTIONS',
+        allowedHeaders: 'Content-Type',
+        extraHeaders: {
+          'Access-Control-Allow-Origin': validExtensionOrigin,
+          Vary: 'Origin',
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
         },
-        body: '',
-      };
+      });
     }
 
     if (
