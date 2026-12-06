@@ -8,8 +8,19 @@
  */
 
 import React, { createContext, useEffect, useMemo, useRef, useState } from 'react';
-import { WoundCarePhotoRepository } from '@/features/wound-care/services/WoundCarePhotoRepository';
 import { logger } from '@/services/utils/loggerService';
+
+let cachedWoundCarePhotoRepository:
+  | typeof import('@/features/wound-care/services/WoundCarePhotoRepository').WoundCarePhotoRepository
+  | null = null;
+
+const loadWoundCarePhotoRepository = () =>
+  cachedWoundCarePhotoRepository
+    ? Promise.resolve(cachedWoundCarePhotoRepository)
+    : import('@/features/wound-care/services/WoundCarePhotoRepository').then(module => {
+        cachedWoundCarePhotoRepository = module.WoundCarePhotoRepository;
+        return cachedWoundCarePhotoRepository;
+      });
 
 export const WOUND_CARE_PHOTO_POLL_INTERVAL_MS = 5 * 60_000;
 export const WOUND_CARE_PHOTO_RETURN_REFRESH_AFTER_MS = 60_000;
@@ -165,9 +176,16 @@ const createWoundCarePhotoCountStore = (): WoundCarePhotoCountStore => {
         status: 'loading',
         previousCount: extractPreviousPhotoCount(states.get(episodeKey)),
       });
-      WoundCarePhotoRepository.listByEpisode(episodeKey)
+      const listRequest = cachedWoundCarePhotoRepository
+        ? cachedWoundCarePhotoRepository.listByEpisode(episodeKey)
+        : loadWoundCarePhotoRepository().then(repository =>
+            disposed || versions.get(episodeKey) !== version
+              ? null
+              : repository.listByEpisode(episodeKey)
+          );
+      listRequest
         .then(photos => {
-          if (disposed || versions.get(episodeKey) !== version) return;
+          if (!photos || disposed || versions.get(episodeKey) !== version) return;
           setEpisodeState(episodeKey, { status: 'ready', count: photos.length });
         })
         .catch(error => {
@@ -223,9 +241,14 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
       lastReadAtRef.current = Date.now();
       const capturedVersions = store.beginBatchRead(activeKeys);
 
-      WoundCarePhotoRepository.countByEpisodeKeys(activeKeys)
+      const countRequest = cachedWoundCarePhotoRepository
+        ? cachedWoundCarePhotoRepository.countByEpisodeKeys(activeKeys)
+        : loadWoundCarePhotoRepository().then(repository =>
+            cancelled ? null : repository.countByEpisodeKeys(activeKeys)
+          );
+      countRequest
         .then(counts => {
-          if (!cancelled) {
+          if (counts && !cancelled) {
             store.resolveBatchRead(activeKeys, counts, capturedVersions);
           }
         })

@@ -13,7 +13,11 @@ import { CensusOperationalStateBanner } from './CensusOperationalStateBanner';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { useDeferredCensusEnhancement } from '@/features/census/hooks/useDeferredCensusEnhancement';
-import { useDailyRecordData, useDailyRecordStatus } from '@/context/DailyRecordContext';
+import {
+  useDailyRecordRecord,
+  useDailyRecordStatus,
+  useOptionalDailyRecordBeds,
+} from '@/context/DailyRecordContext';
 import {
   ClinicalDerivedDayProvider,
   useCensusClinicalDerivedDay,
@@ -87,12 +91,32 @@ const CensusOperationalStateBannerSlot: React.FC<{ hasRecord: boolean }> = ({ ha
   return <CensusOperationalStateBanner state={operationalState} />;
 };
 
-/** Mounted only while the Clinical Explorer is open so normal census editing skips useDailyRecordData. */
+const EMPTY_BEDS: DailyRecord['beds'] = {};
+
+/** Isolates beds reads for the header attention filter so `scoresAction` stays stable across bed edits. */
+const CensusAttentionBarSlot: React.FC<{
+  censusIsoDay: string;
+  activeFilter: CensusAttentionFilter;
+  onFilterChange: (filter: CensusAttentionFilter) => void;
+}> = React.memo(function CensusAttentionBarSlot({ censusIsoDay, activeFilter, onFilterChange }) {
+  const beds = useOptionalDailyRecordBeds() ?? EMPTY_BEDS;
+  return (
+    <CensusAttentionBar
+      compact
+      beds={beds}
+      censusIsoDay={censusIsoDay}
+      activeFilter={activeFilter}
+      onFilterChange={onFilterChange}
+    />
+  );
+});
+
+/** Mounted only while the Clinical Explorer is open so normal census editing skips full-record reads. */
 const ClinicalExplorerDerivedDayProvider: React.FC<{
   currentDateString: string;
   children: React.ReactNode;
 }> = ({ currentDateString, children }) => {
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const clinicalDerivedDay = useCensusClinicalDerivedDay(record, currentDateString);
   return (
     <ClinicalDerivedDayProvider value={clinicalDerivedDay}>{children}</ClinicalDerivedDayProvider>
@@ -138,9 +162,9 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   const explorer = useClinicalExplorerSelection(currentDateString);
   const loadedExplorerView = useLoadedClinicalExplorerView();
   const shouldComputeAuxiliaryData = isAuxiliaryReady || explorer !== null;
-  const { unifiedRows } = useMemo(
-    () => buildCensusBedRows({ visibleBeds, beds }),
-    [visibleBeds, beds]
+  const unifiedRows = useMemo(
+    () => (shouldComputeAuxiliaryData ? buildCensusBedRows({ visibleBeds, beds }).unifiedRows : []),
+    [shouldComputeAuxiliaryData, visibleBeds, beds]
   );
   const explorerPatients = useMemo(
     () => (shouldComputeAuxiliaryData ? listClinicalExplorerPatients(unifiedRows) : []),
@@ -169,15 +193,13 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   );
   const scoresAction = useMemo(
     () => (
-      <CensusAttentionBar
-        compact
-        beds={beds}
+      <CensusAttentionBarSlot
         censusIsoDay={currentDateString}
         activeFilter={attentionFilter}
         onFilterChange={setAttentionFilter}
       />
     ),
-    [attentionFilter, beds, currentDateString]
+    [attentionFilter, currentDateString]
   );
 
   return (

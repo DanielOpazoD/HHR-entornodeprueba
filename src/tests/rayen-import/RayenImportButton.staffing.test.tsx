@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => mocks.useDailyRecordData(),
+  useDailyRecordRecord: () => mocks.useDailyRecordData()?.record ?? null,
 }));
 
 vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({

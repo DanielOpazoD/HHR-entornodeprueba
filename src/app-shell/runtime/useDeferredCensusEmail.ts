@@ -1,7 +1,6 @@
 import React from 'react';
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { CensusEmailRuntimeBridgeProps } from '@/app-shell/runtime/CensusEmailRuntimeBridge';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
 import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
 import {
@@ -148,11 +147,6 @@ export const useDeferredCensusEmail = (
     });
   }, [ensureBridgeLoaded]);
 
-  const emailBlockedReason = React.useMemo(
-    () => resolveUpcEmailBlockReason(record, currentDateString),
-    [record, currentDateString]
-  );
-
   const isAdminUser = React.useMemo(() => canUseAdminMaintenanceActions(role), [role]);
 
   const fallbackCensusEmail = React.useMemo<UseCensusEmailReturn>(
@@ -175,7 +169,7 @@ export const useDeferredCensusEmail = (
       onResetMessage: noop,
       status: 'idle',
       error: null,
-      emailBlockedReason,
+      emailBlockedReason: null,
       resetStatus: noop,
       sendEmail: deferredSendEmail,
       testModeEnabled: false,
@@ -184,7 +178,7 @@ export const useDeferredCensusEmail = (
       setTestRecipient: noop,
       isAdminUser,
     }),
-    [deferredSendEmail, deferredSetShowEmailConfig, emailBlockedReason, isAdminUser]
+    [deferredSendEmail, deferredSetShowEmailConfig, isAdminUser]
   );
 
   const bridgeParams = React.useMemo<DeferredCensusEmailParams>(

@@ -363,7 +363,7 @@ las entradas livianas declaradas en `publicModulesByFeature` de
 
 - Fuera de la feature, consumir solo desde `@/features/rayen-import`.
 - Depende de tipos/constantes de dominio, `CensusManager`, y hooks sancionados
-  (`useDailyRecordData`, `useSaveDailyRecordMutation`). No importa servicios de infraestructura directo.
+  (`useDailyRecordRecord`, `useSaveDailyRecordMutation`). No importa servicios de infraestructura directo.
 
 ## Wiring
 

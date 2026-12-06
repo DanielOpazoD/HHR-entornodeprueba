@@ -79,7 +79,6 @@ export const OFFLINE_BOOT_CHUNKS = [
 // Any new feature chunk NOT reachable from boot or this allowlist stays network-only by default.
 export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   // Offline persistence, sync queue, audit and error log sinks (SAVE-01..SAVE-06)
-  'dailyRecordSavePersistenceController',
   'dailyRecordRepositoryWriteService',
   'dailyRecordRepositoryReadService',
   'dailyRecordRepositorySyncService',
@@ -119,6 +118,8 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'LibraryExitConfirmation',
   'TransferCoverTool',
   'CriticalMedicationsTool',
+  'InfusionCalculatorTool',
+  'DosingCalculatorTool',
   'ScoresTool',
   'HandoffSaveDropdown',
 ];
@@ -130,7 +131,6 @@ export const OFFLINE_MODULE_ROOTS: readonly string[] = [
   '/src/features/clinical-library/public.ts',
   '/src/features/clinical-library/components/ClinicalLibraryDrawer.tsx',
   '/src/features/clinical-library/components/LibraryExitConfirmation.tsx',
-  '/src/hooks/controllers/dailyRecordSavePersistenceController.ts',
   '/src/services/repositories/dailyRecordRepositoryWriteService.ts',
   '/src/services/repositories/dailyRecordRepositoryReadService.ts',
   '/src/services/repositories/dailyRecordRepositorySyncService.ts',

@@ -3,7 +3,10 @@ import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusContext } from '@/context/CensusContext';
 import { useAuth } from '@/context/AuthContext';
-import { useDailyRecordRecord, useDailyRecordSyncStateReader } from '@/context/DailyRecordContext';
+import {
+  useDailyRecordRecordReader,
+  useDailyRecordSyncStateReader,
+} from '@/context/DailyRecordContext';
 import { useExportManager } from '@/hooks/useExportManager';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 
@@ -21,7 +24,7 @@ vi.mock('@/context/CensusContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: vi.fn(),
+  useDailyRecordRecordReader: vi.fn(),
   useDailyRecordSyncStateReader: vi.fn(),
 }));
 
@@ -131,10 +134,10 @@ describe('useAppContentRuntime', () => {
       byteLength: 1024,
     });
 
-    vi.mocked(useDailyRecordRecord).mockImplementation(
-      () =>
+    vi.mocked(useDailyRecordRecordReader).mockImplementation(
+      () => () =>
         (recordAvailable ? { date: selectedDate } : null) as unknown as ReturnType<
-          typeof useDailyRecordRecord
+          NonNullable<ReturnType<typeof useDailyRecordRecordReader>>
         >
     );
     vi.mocked(useDailyRecordSyncStateReader).mockImplementation(() => () => ({
@@ -240,8 +243,11 @@ describe('useAppContentRuntime', () => {
     const firstRecord = { date: selectedDate, lastUpdated: 't1' };
     const secondRecord = { date: selectedDate, lastUpdated: 't2' };
     let currentRecord = firstRecord;
-    vi.mocked(useDailyRecordRecord).mockImplementation(
-      () => currentRecord as unknown as ReturnType<typeof useDailyRecordRecord>
+    vi.mocked(useDailyRecordRecordReader).mockImplementation(
+      () => () =>
+        currentRecord as unknown as ReturnType<
+          NonNullable<ReturnType<typeof useDailyRecordRecordReader>>
+        >
     );
 
     const { rerender } = renderHook(() => useAppContentRuntime({ ui }));

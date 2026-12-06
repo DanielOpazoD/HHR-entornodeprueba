@@ -14,7 +14,6 @@ import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordB
 import {
   DailyRecordBedsContext,
   DailyRecordBootstrapPhaseContext,
-  DailyRecordDataContext,
   DailyRecordMetaContext,
   DailyRecordMovementsContext,
   DailyRecordProviderTree,
@@ -76,7 +75,6 @@ export const DailyRecordProvider: React.FC<{
     movementsValue,
     stabilityValue,
     staffValue,
-    dataValue,
     actionsValue,
   } = useDailyRecordFragmentedValues(value);
 
@@ -91,7 +89,6 @@ export const DailyRecordProvider: React.FC<{
       bedsValue={bedsValue}
       metaValue={metaValue}
       recordValue={recordValue}
-      dataValue={dataValue}
     >
       {children}
     </DailyRecordProviderTree>
@@ -113,18 +110,6 @@ export const useDailyRecordRecord = () => {
 };
 
 export const useOptionalDailyRecordRecord = () => useContext(DailyRecordRecordContext);
-
-/**
- * Access only the full reactive data.
- * Re-renders when ANY part of the record or sync status changes.
- */
-export const useDailyRecordData = () => {
-  const context = useContext(DailyRecordDataContext);
-  if (context === undefined) {
-    throw new Error('useDailyRecordData must be used within a DailyRecordProvider');
-  }
-  return context;
-};
 
 /**
  * Access only the beds data.
@@ -244,5 +229,6 @@ export {
   useDailyRecordBedActions,
   useDailyRecordDayActions,
   useDailyRecordPersistenceActions,
+  useDailyRecordRecordReader,
   useDailyRecordSyncStateReader,
 } from '@/context/useDailyRecordScopedActions';

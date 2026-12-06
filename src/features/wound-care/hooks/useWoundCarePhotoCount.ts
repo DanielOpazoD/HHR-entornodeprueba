@@ -8,8 +8,19 @@
  */
 
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { WoundCarePhotoRepository } from '@/features/wound-care/services/WoundCarePhotoRepository';
 import { logger } from '@/services/utils/loggerService';
+
+let cachedWoundCarePhotoRepository:
+  | typeof import('@/features/wound-care/services/WoundCarePhotoRepository').WoundCarePhotoRepository
+  | null = null;
+
+const loadWoundCarePhotoRepository = () =>
+  cachedWoundCarePhotoRepository
+    ? Promise.resolve(cachedWoundCarePhotoRepository)
+    : import('@/features/wound-care/services/WoundCarePhotoRepository').then(module => {
+        cachedWoundCarePhotoRepository = module.WoundCarePhotoRepository;
+        return cachedWoundCarePhotoRepository;
+      });
 import {
   IDLE_PHOTO_COUNT_STATE,
   WOUND_CARE_PHOTO_POLL_INTERVAL_MS,
@@ -88,9 +99,14 @@ export const useWoundCarePhotoCount = (
         episodeKey,
         state: { status: 'loading', previousCount: previousCount(previous) },
       }));
-      WoundCarePhotoRepository.listByEpisode(episodeKey)
+      const listRequest = cachedWoundCarePhotoRepository
+        ? cachedWoundCarePhotoRepository.listByEpisode(episodeKey)
+        : loadWoundCarePhotoRepository().then(repository =>
+            cancelled ? null : repository.listByEpisode(episodeKey)
+          );
+      listRequest
         .then(photos => {
-          if (!cancelled)
+          if (photos && !cancelled)
             setResult({ episodeKey, state: { status: 'ready', count: photos.length } });
         })
         .catch(error => {
