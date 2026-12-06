@@ -21,8 +21,8 @@ const { createSpecialtyJevFunctions } = require('./lib/specialtyJevFunctions');
 const {
   createClinicalDocumentPdfRenderFunctions,
 } = require('./lib/clinicalDocumentPdfRenderFunctions');
-const { createPrescriptionAccessFunctions } = require('./lib/prescriptionAccessFunctions');
 const {
+  createPrescriptionAccessFunctions,
   validatePinAgainstConfig,
   resolveUploadPatientOptionForExactDate,
 } = require('./lib/prescriptionAccessFunctions');

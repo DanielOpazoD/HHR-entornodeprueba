@@ -29,8 +29,19 @@ __export(cudyrSourceServerEntry_exports, {
 });
 module.exports = __toCommonJS(cudyrSourceServerEntry_exports);
 
-// src/services/cudyr/cudyrSupplementBinary.ts
-var import_xlsx = require("xlsx");
+// lazy-xlsx:xlsx
+var cachedXlsx = null;
+var loadXlsx = () => cachedXlsx ||= require("xlsx");
+var read = (...args) => loadXlsx().read(...args);
+var utils = {
+  decode_range: (...args) => loadXlsx().utils.decode_range(...args),
+  encode_cell: (...args) => loadXlsx().utils.encode_cell(...args),
+  encode_range: (...args) => loadXlsx().utils.encode_range(...args),
+  sheet_to_json: (...args) => loadXlsx().utils.sheet_to_json(...args)
+};
+var SSF = {
+  is_date: (...args) => loadXlsx().SSF.is_date(...args)
+};
 
 // src/services/cudyr/cudyrSupplementParser.ts
 var fold = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -257,7 +268,7 @@ var readCudyrWorkbookMatrix = (buffer, normalizeDateEpoch = false) => {
   if (signature !== "d0cf11e0a1b11ae1" && !signature.startsWith("504b0304"))
     throw new Error("El archivo no es XLS/XLSX.");
   validateZip(new Uint8Array(buffer));
-  const book = (0, import_xlsx.read)(buffer, {
+  const book = read(buffer, {
     type: "array",
     cellFormula: true,
     cellDates: false,
@@ -270,7 +281,7 @@ var readCudyrWorkbookMatrix = (buffer, normalizeDateEpoch = false) => {
   const sheet = sheetName ? book.Sheets[sheetName] : void 0;
   if (names.length !== 1 || !sheetName || !sheet)
     throw new Error("El informe debe contener una sola hoja con datos.");
-  const range = import_xlsx.utils.decode_range(sheet["!fullref"] || sheet["!ref"] || "A1");
+  const range = utils.decode_range(sheet["!fullref"] || sheet["!ref"] || "A1");
   if (range.e.r >= 5e3 || range.e.c >= 100)
     throw new Error("El informe supera el l\xEDmite de filas o columnas.");
   for (const [key, cell] of Object.entries(sheet))
@@ -280,16 +291,16 @@ var readCudyrWorkbookMatrix = (buffer, normalizeDateEpoch = false) => {
     for (const [key, cell] of Object.entries(sheet)) {
       const format = (cell?.z || "").replace(/"[^"]*"|\\.|_.|\*./g, "");
       const calendar = /[yd]|m{3}/i.test(format.replace(/\[[^\]]*\]/g, "")) || /m/i.test(format) && !/[hs]|\[[hms]+\]/i.test(format);
-      if (!key.startsWith("!") && typeof cell?.v === "number" && import_xlsx.SSF.is_date(cell.z || "") && calendar)
+      if (!key.startsWith("!") && typeof cell?.v === "number" && SSF.is_date(cell.z || "") && calendar)
         cell.v += 1462;
     }
   const rows = normalizeDateEpoch ? Array.from(
     { length: range.e.r + 1 },
     (_, r) => Array.from({ length: range.e.c + 1 }, (_2, c) => {
-      const cell = sheet[import_xlsx.utils.encode_cell({ r, c })];
+      const cell = sheet[utils.encode_cell({ r, c })];
       return cell?.t === "e" ? cell.w || "" : cell?.v ?? "";
     })
-  ) : import_xlsx.utils.sheet_to_json(sheet, {
+  ) : utils.sheet_to_json(sheet, {
     header: 1,
     raw: true,
     defval: "",
@@ -304,7 +315,7 @@ var readCudyrWorkbookMatrix = (buffer, normalizeDateEpoch = false) => {
     merges: (sheet["!merges"] || []).map((merge) => {
       if (merge.s.r < 0 || merge.s.c < 0 || merge.e.r >= 5e3 || merge.e.c >= 100)
         throw new Error("El informe contiene una combinaci\xF3n fuera de l\xEDmites.");
-      return import_xlsx.utils.encode_range(merge);
+      return utils.encode_range(merge);
     }),
     widths: (sheet["!cols"] || []).map((column) => column?.wch),
     heights: (sheet["!rows"] || []).map((row) => row?.hpt)

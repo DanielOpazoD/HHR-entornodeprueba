@@ -189,7 +189,7 @@ function createClinicalChecklistFunctions(dependencies) {
   return {
     clinicalChecklistsSantiago: createSantiagoCallable(handler, {
       memory: '256MiB',
-      concurrency: 1,
+      concurrency: 10,
       maxInstances: 10,
       timeoutSeconds: 60,
     }),
