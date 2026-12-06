@@ -91,7 +91,6 @@ actualizar el `Estado` y apuntar al ADR reemplazante.
 - [RUNBOOK_PRESCRIPTIONS_BACKUP](RUNBOOK_PRESCRIPTIONS_BACKUP.md) — respaldo de recetas
 - [RUNBOOK_PROFESSIONAL_RELEASE_CHECK](RUNBOOK_PROFESSIONAL_RELEASE_CHECK.md) — verificación profesional previa a release
 - [RUNBOOK_RAYEN_CLINICAL_ENRICHMENT_BATCH](RUNBOOK_RAYEN_CLINICAL_ENRICHMENT_BATCH.md) — enriquecimiento clínico Rayen
-- [RUNBOOK_RELEASE_EVIDENCE_CONTRACT](RUNBOOK_RELEASE_EVIDENCE_CONTRACT.md) — evidencia vigente de release
 - [CI_GATES_AND_FAILURE_RUNBOOKS](CI_GATES_AND_FAILURE_RUNBOOKS.md) — gates de CI, guardrails de calidad, checklist de cierre, Definition of Done y recuperación
 - [RUNBOOK_LOCAL_E2E_EMULATOR](RUNBOOK_LOCAL_E2E_EMULATOR.md) — correr E2E con emulador Firestore en local
 

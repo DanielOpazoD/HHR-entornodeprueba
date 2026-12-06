@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getGitReportState } from './gitReportState.mjs';
-import { getCriticalCoverageTestTargets } from './criticalCoverageConfig.mjs';
 
 const CONFIG_PATH = 'scripts/config/unit-shard-balance.json';
 const RAW_VITEST_PROFILE_PATH = 'reports/unit-shard-vitest-profile.json';
@@ -503,32 +502,20 @@ export const buildUnitShardBalanceReport = (
   });
 };
 
-export const resolveCurrentUnitShardBalance = (
-  root,
-  { excludeCriticalCoverage = false, useLocalMeasurements = false } = {}
-) => {
+export const resolveCurrentUnitShardBalance = (root, { useLocalMeasurements = false } = {}) => {
   const config = loadUnitShardBalanceConfig(root);
-  const inventory = discoverUnitTestFiles(root, config);
-  const selectors = excludeCriticalCoverage
-    ? getCriticalCoverageTestTargets(root).map(target => target.toLowerCase())
-    : [];
-  // Vitest treats CLI filters as case-insensitive substrings, including directory selectors.
-  const coverageFiles = inventory.filter(file =>
-    selectors.some(selector => file.toLowerCase().includes(selector))
-  );
-  const covered = new Set(coverageFiles);
-  const files = inventory.filter(file => !covered.has(file));
+  const files = discoverUnitTestFiles(root, config);
   const report = buildUnitShardBalanceReport(root, { config, files, useLocalMeasurements });
   const issues = collectUnitShardBalanceIssues({
     allFiles: files,
     config,
     assignments: report.shards,
   });
-  return { config, files, coverageFiles, report, issues };
+  return { config, files, report, issues };
 };
 
 export const collectCurrentUnitShardBalanceIssues = root =>
-  resolveCurrentUnitShardBalance(root, { excludeCriticalCoverage: true }).issues;
+  resolveCurrentUnitShardBalance(root).issues;
 
 const formatMs = ms => `${(Number(ms || 0) / 1000).toFixed(1)}s`;
 

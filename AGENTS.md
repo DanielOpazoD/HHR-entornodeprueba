@@ -11,6 +11,5 @@ HHR es la aplicación clínica del Hospital Hanga Roa (Rapa Nui, `Pacific/Easter
 
 ## Consulta bajo demanda
 
-- Flujos y puertas de código: [feature-map.json](scripts/config/feature-map.json)
 - Reglas clínicas (`ID-01`..`SAVE-04`): [docs/DOMAIN_RULES.md](docs/DOMAIN_RULES.md)
 - Límites de capas y trampas locales de pruebas: [docs/architecture.md](docs/architecture.md), [CONTRIBUTING.md](CONTRIBUTING.md)

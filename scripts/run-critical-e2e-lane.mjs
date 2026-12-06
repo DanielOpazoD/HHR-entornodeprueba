@@ -36,24 +36,9 @@ run('node', [
   'critical-e2e',
 ]);
 if (lane === '3') {
-  run(
-    'node',
-    [
-      'scripts/report-test-execution-manifest.mjs',
-      '--capture',
-      'playwright',
-      '--suite',
-      'flow',
-      '--report',
-      process.env.E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT,
-      '--output',
-      'reports/execution/flow.evidence.json',
-      '--',
-      'npm',
-      'run',
-      'test:e2e:flow-performance:built',
-    ],
-    { ...process.env, PLAYWRIGHT_JSON_OUTPUT: process.env.E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT }
-  );
+  run('npm', ['run', 'test:e2e:flow-performance:built'], {
+    ...process.env,
+    PLAYWRIGHT_JSON_OUTPUT: process.env.E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT,
+  });
   run('npm', ['run', 'check:flow-performance-budget']);
 }

@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 import {
+  QUALITY_CHECKS,
   buildQualityProfile,
   buildQualityProfileMarkdown,
   getQualityGroupPlan,
@@ -23,16 +24,15 @@ const checks = [
 ];
 
 describe('quality aggregate support', () => {
-  it('keeps the domain home check while retiring the hotspot import restriction', () => {
-    const governance = JSON.parse(
-      fs.readFileSync('scripts/config/guardrail-governance.json', 'utf8')
-    );
-    const ids = governance.qualityAggregate.checks.map((entry: { id: string }) => entry.id);
+  it('keeps real quality checks inline and wired to package.json scripts', () => {
+    const ids = QUALITY_CHECKS.map((entry: { id: string }) => entry.id);
     expect(ids).toContain('check:repo-hygiene');
+    expect(ids).toContain('check:security');
     expect(ids).not.toContain('check:domain-hotspot-boundary');
     const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;
-    expect(scripts['check:repo-hygiene']).toBeDefined();
-    expect(scripts['check:domain-hotspot-boundary']).toBeUndefined();
+    for (const id of ids) {
+      expect(scripts[id], `missing package.json script ${id}`).toBeDefined();
+    }
   });
   it('keeps the governed CI group plan explicit and non-overlapping', () => {
     expect(getQualityGroupPlan()).toEqual({
@@ -69,24 +69,12 @@ describe('quality aggregate support', () => {
   it('runs only the selected valid CLI group and exits successfully', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-quality-cli-'));
     try {
-      fs.mkdirSync(path.join(root, 'scripts/config'), { recursive: true });
-      fs.writeFileSync(
-        path.join(root, 'scripts/config/guardrail-governance.json'),
-        JSON.stringify({
-          qualityAggregate: {
-            checks: [
-              { id: 'selected', group: 'size' },
-              { id: 'unselected', group: 'tests' },
-            ],
-          },
-        })
-      );
       fs.writeFileSync(
         path.join(root, 'package.json'),
         JSON.stringify({
           scripts: {
-            selected: 'node -e "console.log(123456)"',
-            unselected: 'node -e "process.exit(17)"',
+            'check:module-size': 'node -e "console.log(123456)"',
+            'check:test-governance': 'node -e "process.exit(17)"',
           },
         })
       );
@@ -101,7 +89,9 @@ describe('quality aggregate support', () => {
         fs.readFileSync(path.join(root, 'reports/ci-quality-static-profile-size.json'), 'utf8')
       );
       expect(profile.scope).toBe('size');
-      expect(profile.results.map((entry: { id: string }) => entry.id)).toEqual(['selected']);
+      expect(profile.results.map((entry: { id: string }) => entry.id)).toEqual([
+        'check:module-size',
+      ]);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

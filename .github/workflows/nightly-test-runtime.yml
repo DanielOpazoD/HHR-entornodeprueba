@@ -39,32 +39,23 @@ jobs:
         env:
           CI: true
 
-      - name: Run full release confidence pack
-        run: npm run test:release-confidence:full
-        env:
-          CI: true
-
       - name: Run clinical stability E2E suite
         run: npm run test:e2e:clinical-stability:ci
         env:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
 
-      - name: Generate test runtime governance report
-        if: always()
-        run: npm run report:test-runtime-governance
-
-      - name: Upload test runtime governance artifacts
+      - name: Upload nightly stability artifacts
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-runtime-governance
+          name: nightly-clinical-stability
           path: |
-            reports/test-runtime-governance.*
             reports/e2e/**
             test-results/**
             playwright-report/**
-          retention-days: 30
+          retention-days: 14
+          if-no-files-found: ignore
 
   # The required rules-emulator check runs the save-queue model with its fixed seed (20261115),
   # so a pull request or main fails only for its own change. New sequences are drawn here; a

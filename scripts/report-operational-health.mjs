@@ -10,13 +10,7 @@ import {
   summarizePreviewGate,
 } from './operationalHealthSupport.mjs';
 import { classifyBuildAssetBudget, classifyBudgetStatus } from './bundleBudgetSupport.mjs';
-import { buildEvidenceProvenance } from './evidenceProvenanceSupport.mjs';
 import { getGitReportState } from './gitReportState.mjs';
-import {
-  TEST_RUNS_OUTSIDE_MANIFEST,
-  formatFlakeRiskSummary,
-  readMeasuredFlakeRisk,
-} from './measuredFlakeRiskSupport.mjs';
 
 const workspaceRoot = process.cwd();
 const read = relativePath => fs.readFileSync(path.join(workspaceRoot, relativePath), 'utf8');
@@ -202,7 +196,6 @@ const runbooks = [
   'docs/SERVERLESS_SENSITIVE_CONTRACTS.md',
 ];
 const flowPerformanceSummary = readJsonReport('reports/e2e/flow-performance-budget-summary.json');
-const criticalCoverageSummary = readJsonReport('reports/critical-coverage.json');
 const bundleBudgetConfig = readJsonConfig('scripts/config/bundle-budget.json');
 const entryMaxBytes = bundleBudgetConfig?.entryMaxBytes ?? null;
 const previewBootstrapReport = readJsonReport('reports/e2e/preview-bootstrap/report.json');
@@ -231,23 +224,11 @@ const frontendStartup = summarizeFrontendStartupHealth({
   bootstrapTelemetrySignals,
 });
 const gitState = getGitReportState(workspaceRoot);
-const flakeRisk = {
-  ...readMeasuredFlakeRisk(workspaceRoot, {
-    gitSha: gitState.gitSha,
-    runAttempt: process.env.GITHUB_RUN_ATTEMPT,
-  }),
-  notMeasured: TEST_RUNS_OUTSIDE_MANIFEST,
-};
 
 const summary = {
   generatedAt: new Date().toISOString(),
   gitSha: gitState.gitSha,
   gitDirty: gitState.gitDirty,
-  generatedFor: buildEvidenceProvenance({
-    root: workspaceRoot,
-    reportId: 'operational-health',
-    gitState,
-  }),
   schema: {
     current: versionConstants.CURRENT_SCHEMA_VERSION,
     legacy: versionConstants.LEGACY_SCHEMA_VERSION,
@@ -281,21 +262,6 @@ const summary = {
           : [],
       }
     : null,
-  criticalCoverage: criticalCoverageSummary
-    ? {
-        status: criticalCoverageSummary.status ?? 'unknown',
-        mode: criticalCoverageSummary.mode ?? 'unknown',
-        zones: Array.isArray(criticalCoverageSummary.criticalZones)
-          ? criticalCoverageSummary.criticalZones.map(zone => ({
-              root: zone.root,
-              status: zone.passed ? 'PASS' : 'FAIL',
-              lines: zone.coverage?.lines?.pct ?? null,
-              functions: zone.coverage?.functions?.pct ?? null,
-              branches: zone.coverage?.branches?.pct ?? null,
-            }))
-          : [],
-      }
-    : null,
   buildAssets: {
     entryMaxBytes,
     chunkMaxBytes,
@@ -303,7 +269,6 @@ const summary = {
     largestAssets: buildAssets,
   },
   frontendStartup,
-  flakeRisk,
   repositoryPerformance: {
     monitoredOperations: thresholds.length,
     maxThresholdMs: thresholds.reduce((max, item) => Math.max(max, item.thresholdMs), 0),
@@ -493,24 +458,6 @@ ${
     : '| `unavailable` | - | - | - | missing |'
 }
 
-## Critical Coverage
-
-- Status: ${summary.criticalCoverage?.status ?? 'unknown'}
-- Mode: ${summary.criticalCoverage?.mode ?? 'unknown'}
-
-| Zone | Lines | Functions | Branches | Status |
-| --- | ---: | ---: | ---: | --- |
-${
-  summary.criticalCoverage?.zones?.length
-    ? summary.criticalCoverage.zones
-        .map(
-          zone =>
-            `| \`${zone.root}\` | ${zone.lines ?? '-'} | ${zone.functions ?? '-'} | ${zone.branches ?? '-'} | ${zone.status} |`
-        )
-        .join('\n')
-    : '| `unavailable` | - | - | - | missing |'
-}
-
 ## Largest Build Assets
 
 - Chunk budget max (bytes): ${summary.buildAssets.chunkMaxBytes ?? 'unknown'}
@@ -543,19 +490,6 @@ ${
 ${summary.repositoryPerformance.thresholds
   .map(item => `| \`${item.file}\` | ${item.thresholdMs} | ${item.context ?? '-'} |`)
   .join('\n')}
-
-## Flake Risk
-
-- Summary: ${formatFlakeRiskSummary(summary.flakeRisk)}
-${
-  summary.flakeRisk.measured
-    ? `- Test files that failed or needed a retry in this run: ${summary.flakeRisk.fileCount} (suites: ${summary.flakeRisk.suites.join(', ')})`
-    : `- Unmeasured: ${summary.flakeRisk.reason}`
-}
-${summary.flakeRisk.files
-  .map(entry => `  - ${entry.file}: failed=${entry.failed}, retried=${entry.retried}`)
-  .join('\n')}
-- Not measured by this count (outside the manifest): ${summary.flakeRisk.notMeasured.join(', ')}
 
 ## Runbooks
 

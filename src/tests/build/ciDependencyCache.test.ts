@@ -1,11 +1,7 @@
 import fs from 'node:fs';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
-import {
-  collectTransitiveNeeds,
-  parseWorkflowJobs,
-} from '../../../scripts/ciArtifactContractSupport.mjs';
-import { jobNeeds, parseWorkflow, type WorkflowJob } from './workflowYamlTestSupport';
+import { parseWorkflow, type WorkflowJob } from './workflowYamlTestSupport';
 
 const workflow = fs.readFileSync('.github/workflows/ci-cd.yml', 'utf8');
 const nightlyWorkflowFiles = [
@@ -105,36 +101,24 @@ it('publishes only the pristine installation, before the calling job runs checks
   expect(steps.indexOf(save)).toBeGreaterThan(steps.findIndex(step => step.run === 'npm ci'));
 });
 
-it('reuses exact dependencies across compatible jobs with one PR-phase writer per image and post-merge main publication', () => {
+it('reuses exact dependencies across compatible jobs with one cache writer per runner image', () => {
   const { jobs } = parseWorkflow(workflow);
   const reusable = Object.entries(jobs).filter(([, job]) => setupDependencySteps(job).length > 0);
   expect(reusable.length).toBeGreaterThan(0);
-  const isMainPushOnly = (job: WorkflowJob) =>
-    Boolean(
-      job.if?.includes("github.event_name == 'push'") &&
-      job.if?.includes("github.ref == 'refs/heads/main'")
-    );
   const writers = reusable.filter(([, job]) => mayWriteCache(job));
-  const prPhaseWriters = writers.filter(([, job]) => !isMainPushOnly(job));
-  const mainOnlyWriters = writers.filter(([, job]) => isMainPushOnly(job));
-  // The restore key includes the runner image: every image used by a consumer
-  // needs exactly one PR-phase writer so parallel jobs never race on cache saves.
   const imageOf = (job: WorkflowJob) => String(job['runs-on']);
   const consumerImages = new Set(reusable.map(([, job]) => imageOf(job)));
   expect([...consumerImages].sort()).toEqual(['ubuntu-24.04', 'ubuntu-latest']);
   for (const image of consumerImages) {
     expect(
-      prPhaseWriters.filter(([, job]) => imageOf(job) === image).map(([name]) => name),
-      `PR-phase pristine writers for ${image}`
+      writers.filter(([, job]) => imageOf(job) === image).map(([name]) => name),
+      `pristine writers for ${image}`
     ).toHaveLength(1);
   }
-  expect(prPhaseWriters.map(([name]) => name).sort()).toEqual([
-    'quality-static-base',
-    'rules-emulator',
-  ]);
-  const qualityBaseSetup = setupDependencySteps(jobs['quality-static-base'])[0];
-  expect(qualityBaseSetup?.if).toBeUndefined();
-  expect(qualityBaseSetup?.with).toEqual({
+  expect(writers.map(([name]) => name).sort()).toEqual(['quality-static', 'rules-emulator']);
+  const qualitySetup = setupDependencySteps(jobs['quality-static'])[0];
+  expect(qualitySetup?.if).toBeUndefined();
+  expect(qualitySetup?.with).toEqual({
     'save-cache': "${{ matrix.check == 'lint' && 'true' || 'false' }}",
   });
   const rulesEmulatorSetup = setupDependencySteps(jobs['rules-emulator'])[0];
@@ -142,22 +126,6 @@ it('reuses exact dependencies across compatible jobs with one PR-phase writer pe
   expect(rulesEmulatorSetup?.with).toEqual({
     'save-cache': 'true',
   });
-  // Reused-evidence main pushes skip quality-static-base (lint), so postmerge-evidence
-  // publishes main's ubuntu-latest cache unconditionally after ci-strict-summary (never racing lint).
-  expect(mainOnlyWriters.map(([name]) => name)).toEqual(['postmerge-evidence']);
-  const postmerge = jobs['postmerge-evidence'];
-  expect(imageOf(postmerge)).toBe('ubuntu-latest');
-  expect(postmerge.if).toBe(
-    "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-strict-summary.result == 'success' }}"
-  );
-  const postmergeSetup = setupDependencySteps(postmerge)[0];
-  expect(postmergeSetup?.if).toBeUndefined();
-  expect(postmergeSetup?.with).toEqual({
-    'save-cache': 'true',
-  });
-  expect(collectTransitiveNeeds(parseWorkflowJobs(workflow), 'postmerge-evidence')).toContain(
-    'quality-static-base'
-  );
   for (const [jobName, job] of reusable) {
     expect(isContinueOnErrorDisabled(Reflect.get(job, 'continue-on-error')), jobName).toBe(true);
     expect(setupDependencySteps(job), jobName).toHaveLength(1);
@@ -249,36 +217,23 @@ it('publishes and reuses the exact ubuntu-24.04 dependency cache across nightly 
   }
 });
 
-it('preserves docs-only conditions and parallel cold-miss fallbacks without a producer barrier', () => {
+it('runs independent validation jobs directly in parallel without a producer barrier', () => {
   const { jobs } = parseWorkflow(workflow);
-  expect(jobs['docs-scope-gate'].if).toBe("needs.ci-scope.outputs.scope == 'docs-only'");
   const independent = [
-    'docs-scope-gate',
-    'netlify-scope-gate',
-    'critical-coverage-shards',
-    'quality-static-groups',
-    'clinical-sync-release-gate',
-    'unit-risk-shards',
+    'quality-static',
+    'quality-checks',
+    'unit',
+    'clinical-sync',
     'rules-emulator',
     'emulator-ui',
     'accounts-emulator',
-    'e2e-critical-lanes',
+    'e2e-critical',
+    'build',
     'census-startup-performance',
   ];
   for (const name of independent) {
-    expect(jobNeeds(jobs[name])).toEqual(['ci-scope']);
+    expect(jobs[name].needs, name).toBeUndefined();
   }
-  // Dedicated roots/toolchains must retain their own clean install contracts.
-  const functions = jobs['functions-scope-gate'].steps;
-  expect(functions.some(step => step.uses === './.github/actions/setup-ci-dependencies')).toBe(
-    false
-  );
-  expect(functions.find(step => step.uses?.startsWith('actions/setup-node@'))?.with).toMatchObject({
-    'node-version': '22',
-    'cache-dependency-path': 'package-lock.json\nfunctions/package-lock.json\n',
-  });
-  expect(functions.some(step => step.run === 'npm ci')).toBe(true);
-  expect(functions.some(step => step.run === 'npm ci --prefix functions')).toBe(true);
   expect(steps.find(step => step.id === 'node')?.with?.['node-version']).toBe('22');
 });
 

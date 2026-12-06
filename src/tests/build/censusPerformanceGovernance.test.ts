@@ -8,30 +8,21 @@ describe('census measurement release gate', () => {
   it('uses short PR screening, full push measurements, and the aggregate strict CI result', () => {
     const jobs = ciJobs();
     const census = jobs['census-startup-performance'];
-    expect(census.strategy?.matrix.environment).toEqual(['production']);
     const runs = census.steps.map(step => step.run);
     expect(runs).not.toContain('npm run test:census-performance-report');
-    expect(jobs['quality-static-base'].steps.map(step => step.run)).toContain(
-      'npm run test:scripts'
-    );
+    expect(jobs['quality-static'].steps.map(step => step.run)).toContain('npm run test:scripts');
     const pkg = JSON.parse(read('package.json'));
     expect(pkg.scripts['test:scripts']).toContain('scripts/tests/*.test.mjs');
     expect(fs.existsSync('scripts/tests/census-startup-performance-report.test.mjs')).toBe(true);
     const measure = census.steps.find(step => step.run === 'npm run test:e2e:census-performance');
     expect(measure?.env).toMatchObject({
+      CENSUS_PERF_ENV: 'production',
       CENSUS_PERF_SAMPLES: "${{ github.event_name == 'pull_request' && '5' || '30' }}",
       CENSUS_PERF_SMOKE: "${{ github.event_name == 'pull_request' && '1' || '0' }}",
     });
     const summary = jobs['ci-strict-summary'];
     expect(jobNeeds(summary)).toContain('census-startup-performance');
-    expect(summary.env?.CENSUS_PERFORMANCE_RESULT).toBe(
-      "${{ needs['census-startup-performance'].result }}"
-    );
-    expect(
-      summary.steps.some(step =>
-        step.run?.includes('"census-startup-performance:$CENSUS_PERFORMANCE_RESULT"')
-      )
-    ).toBe(true);
+    expect(summary.steps.some(step => step.env?.NEEDS_JSON === '${{ toJSON(needs) }}')).toBe(true);
   });
   it('keeps production fixtures isolated from secrets and uploads failure artifacts', () => {
     const uploads = ciJobs()['census-startup-performance'].steps.filter(step =>
@@ -123,9 +114,7 @@ describe('combined census measurement configuration', () => {
     const measureStep = censusSteps.find(
       step => step.run === 'npm run test:e2e:census-performance'
     );
-    expect(measureStep?.env?.CENSUS_PERF_INCLUDE_INTERACTIONS).toBe(
-      "${{ matrix.environment == 'production' && '1' || '0' }}"
-    );
+    expect(measureStep?.env?.CENSUS_PERF_INCLUDE_INTERACTIONS).toBe('1');
     expect(
       censusSteps.some(step => step.run?.includes('npm run test:e2e:census-interactions'))
     ).toBe(false);

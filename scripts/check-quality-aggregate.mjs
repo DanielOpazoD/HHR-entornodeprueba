@@ -9,6 +9,27 @@ import {
   runCommandsWithConcurrency,
 } from './lib/parallelCommandRunner.mjs';
 
+export const QUALITY_CHECKS = Object.freeze([
+  Object.freeze({ id: 'check:architecture', group: 'boundaries' }),
+  Object.freeze({ id: 'check:source-patterns', group: 'boundaries' }),
+  Object.freeze({ id: 'check:runtime-contracts', group: 'governance' }),
+  Object.freeze({ id: 'check:sync-invariants', group: 'governance' }),
+  Object.freeze({ id: 'check:serverless-runtime-governance', group: 'governance' }),
+  Object.freeze({ id: 'check:operational-runbooks', group: 'governance' }),
+  Object.freeze({ id: 'check:folder-dependencies', group: 'boundaries' }),
+  Object.freeze({ id: 'check:module-size', group: 'size' }),
+  Object.freeze({ id: 'check:clinical-clock', group: 'boundaries' }),
+  Object.freeze({ id: 'check:declared-dependencies', group: 'hygiene' }),
+  Object.freeze({ id: 'check:extension-source', group: 'hygiene' }),
+  Object.freeze({ id: 'check:import-cycles', group: 'boundaries' }),
+  Object.freeze({ id: 'check:unreachable-modules', group: 'boundaries' }),
+  Object.freeze({ id: 'check:firestore-emulator-governance', group: 'governance' }),
+  Object.freeze({ id: 'check:test-governance', group: 'tests' }),
+  Object.freeze({ id: 'check:repo-hygiene', group: 'hygiene' }),
+  Object.freeze({ id: 'check:clinical-mutation-audit-policy', group: 'security' }),
+  Object.freeze({ id: 'check:security', group: 'security' }),
+]);
+
 export const QUALITY_GROUP_PLAN = Object.freeze({
   boundaries: Object.freeze(['boundaries']),
   governance: Object.freeze(['governance']),
@@ -164,7 +185,6 @@ const SEQUENTIAL_QUALITY_GROUPS = new Set(['governance']);
 
 const runQualityAggregateCli = async () => {
   const ROOT = process.cwd();
-  const GOVERNANCE_CONFIG_PATH = path.join(ROOT, 'scripts/config/guardrail-governance.json');
 
   const readArgValue = flag => {
     const flagIndex = process.argv.indexOf(flag);
@@ -187,20 +207,7 @@ const runQualityAggregateCli = async () => {
     return result.status === 0 ? result.stdout.trim() : 'unknown';
   };
 
-  if (!fs.existsSync(GOVERNANCE_CONFIG_PATH)) {
-    console.error('[quality] Missing scripts/config/guardrail-governance.json');
-    process.exit(1);
-  }
-
-  const governanceConfig = JSON.parse(fs.readFileSync(GOVERNANCE_CONFIG_PATH, 'utf8'));
-  const QUALITY_STEPS = Array.isArray(governanceConfig.qualityAggregate?.checks)
-    ? governanceConfig.qualityAggregate.checks.filter(entry => entry?.id)
-    : [];
-
-  if (QUALITY_STEPS.length === 0) {
-    console.error('[quality] qualityAggregate.checks is empty in guardrail-governance.json');
-    process.exit(1);
-  }
+  const QUALITY_STEPS = QUALITY_CHECKS;
 
   let selectedSteps;
   try {

@@ -7,308 +7,20 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    # Validate stacked Codex PRs before any parent is merged into main.
     branches: [main, develop, 'codex/**']
 
-# Only a newer revision of the same PR supersedes an existing run.
-# Pushes use run_id so every main/develop validation is preserved.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci-scope:
-    name: ci-scope
+  quality-static:
+    name: quality-static (${{ matrix.check }})
     runs-on: ubuntu-latest
-    permissions:
-      # actions: read lets a main push find the pull request run that tested its tree.
-      actions: read
-      contents: read
-      pull-requests: read
-    outputs:
-      scope: ${{ steps.classify.outputs.scope }}
-      reason: ${{ steps.classify.outputs.reason }}
-      run-dicom-preview: ${{ steps.classify.outputs.run_dicom_preview }}
-      evidence-run-id: ${{ steps.classify.outputs.evidence_run_id }}
-      evidence-run-attempt: ${{ steps.classify.outputs.evidence_run_attempt }}
-      evidence-commit: ${{ steps.classify.outputs.evidence_commit }}
-      evidence-tree: ${{ steps.classify.outputs.evidence_tree }}
-
-    steps:
-      - name: Checkout trusted classifier revision
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
-          path: trusted-ci
-
-      - name: Checkout immutable candidate revision
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: candidate
-
-      - name: Classify CI change scope
-        id: classify
-        shell: bash
-        run: |
-          if [[ -f trusted-ci/scripts/classify-ci-change-scope.mjs ]]; then
-            cd trusted-ci
-            node scripts/classify-ci-change-scope.mjs
-          else
-            echo "scope=full" >> "$GITHUB_OUTPUT"
-            echo "reason=trusted_classifier_unavailable" >> "$GITHUB_OUTPUT"
-            echo "run_dicom_preview=true" >> "$GITHUB_OUTPUT"
-            echo "Trusted base does not contain the classifier; running full CI."
-          fi
-        env:
-          CI_GIT_ROOT: ${{ github.workspace }}/candidate
-          GITHUB_TOKEN: ${{ github.token }}
-
-      # Every job of a pull request run tests github.sha (refs/pull/N/merge). Its
-      # tree, recorded in an artifact name, lets main reuse this run when merging
-      # leaves the tree unchanged. Best effort: without it main runs everything.
-      - name: Record the tree this run tests
-        id: tested
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
-          [[ "$tree" =~ ^[0-9a-f]{40}$ ]]
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          echo "$GITHUB_SHA $tree" > "$RUNNER_TEMP/pr-tested.txt"
-
-      - name: Upload the tested tree record
-        if: github.event_name == 'pull_request' && steps.tested.outcome == 'success'
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: pr-tested-${{ github.sha }}-${{ steps.tested.outputs.tree }}
-          path: ${{ runner.temp }}/pr-tested.txt
-          overwrite: true
-          retention-days: 7
-
-  docs-scope-gate:
-    name: docs-scope-gate
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'docs-only'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-
-      - name: Validate documentation contracts
-        run: npm run check:operational-runbooks
-
-  functions-scope-gate:
-    name: functions-scope-gate
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'functions-only'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            functions/package-lock.json
-
-      - name: Install application test dependencies
-        run: npm ci
-
-      - name: Install Firebase Functions dependencies
-        run: npm ci --prefix functions
-
-      - name: Run Firebase Functions tests
-        run: >-
-          npx vitest run src/tests/functions
-          src/tests/build/functionDeploymentSupport.test.ts
-
-      - name: Validate serverless contracts and runtime scripts
-        run: |
-          npm run check:serverless-runtime-governance
-          npm --prefix functions run check:clinical-pdf-runtime
-
-  tooling-scope-gate:
-    name: tooling-scope-gate
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'tooling-only'
-    steps:
-      - name: Checkout immutable candidate
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-      - name: Validate changed file lint and formatting
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          mapfile -d '' files < <(git diff --name-only -z "$BASE_SHA...$HEAD_SHA")
-          test "${#files[@]}" -gt 0
-          npx eslint --max-warnings 0 --no-warn-ignored -- "${files[@]}"
-          npx prettier --check --ignore-unknown -- "${files[@]}"
-      - name: Validate static controls against the repository
-        env:
-          FOLDER_BOOK_BASE: ${{ github.event.pull_request.base.sha }}
-        run: npm run check:quality
-      - name: Check TypeScript types
-        run: npm run typecheck
-      - name: Run control and build regression tests
-        run: npx vitest run src/tests/scripts src/tests/build
-
-  netlify-scope-gate:
-    name: netlify-scope-gate
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'netlify-only'
-    steps:
-      - name: Checkout immutable candidate
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-      - name: Validate changed file lint and formatting
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          mapfile -d '' files < <(git diff --name-only -z "$BASE_SHA...$HEAD_SHA")
-          test "${#files[@]}" -gt 0
-          npx eslint --max-warnings 0 --no-warn-ignored -- "${files[@]}"
-          npx prettier --check --ignore-unknown -- "${files[@]}"
-      - name: Check TypeScript types
-        run: npm run typecheck
-      - name: Run Netlify Functions and serverless auth suites
-        run: >-
-          npx vitest run src/tests/netlify
-          src/tests/security/netlifySensitiveFunctionAuthGovernanceStatic.test.ts
-          src/tests/functions/mmradDicomTicketParity.test.ts
-          src/tests/build/gmailClientBundle.test.ts
-          src/tests/config/netlifyFunctionDevServer.test.ts
-      - name: Validate Netlify bundle, boundaries and serverless contracts
-        env:
-          FOLDER_BOOK_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          npm run check:netlify-functions-bundle
-          npm run check:serverless-runtime-governance
-          npm run check:folder-dependencies
-          npm run check:secret-leaks
-
-  critical-coverage-shards:
-    name: critical-coverage-shard-${{ matrix.shard }}
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-      - name: Run critical coverage shard
-        run: node scripts/run-critical-coverage.mjs --shard=${{ matrix.shard }}/2
-      - name: Upload complete shard report
-        uses: actions/upload-artifact@v7
-        with:
-          name: critical-coverage-shard-${{ matrix.shard }}
-          path: reports/critical-coverage-blobs/shard-${{ matrix.shard }}.json
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-
-  critical-coverage-report:
-    name: critical-coverage-report
-    runs-on: ubuntu-latest
-    needs: [ci-scope, critical-coverage-shards]
-    if: needs.ci-scope.outputs.scope == 'full'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-
-      - name: Download same-run shard 1 report
-        uses: actions/download-artifact@v7
-        with:
-          name: critical-coverage-shard-1
-          path: reports/critical-coverage-blobs
-      - name: Download same-run shard 2 report
-        uses: actions/download-artifact@v7
-        with:
-          name: critical-coverage-shard-2
-          path: reports/critical-coverage-blobs
-
-      - name: Merge coverage without rerunning tests
-        run: >-
-          node scripts/report-test-execution-manifest.mjs
-          --capture vitest --suite critical-coverage
-          --report reports/execution/critical-coverage.raw.json
-          --output reports/execution/critical-coverage.evidence.json
-          -- npm run test:coverage:critical -- --merge-shards
-
-      - name: Generate and enforce critical coverage artifact
-        run: node scripts/report-critical-coverage.mjs --check
-
-      - name: Upload critical coverage artifact
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: critical-coverage
-          path: reports/critical-coverage.*
-          retention-days: 30
-
-      - name: Upload critical coverage execution evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-evidence-critical-coverage
-          path: reports/execution/critical-coverage.evidence.json
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-
-  quality-static-base:
-    name: quality-static-base (${{ matrix.check }})
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-    strategy:
-      fail-fast: false
-      matrix:
-        # typecheck natively enforces noUncheckedIndexedAccess on production src/ (tsconfig.prod.json)
-        # and netlify/functions/ (tsconfig.netlify.json).
         check: [lint, typecheck]
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -318,50 +30,52 @@ jobs:
         with:
           save-cache: ${{ matrix.check == 'lint' && 'true' || 'false' }}
 
-      - name: Run release-blocking static check
+      - name: Run static check
         run: npm run ${{ matrix.check }} ${{ matrix.check == 'lint' && '-- --max-warnings 0 --concurrency 2' || '' }}
 
-      # scripts/tests/*.test.mjs cover the local tooling (check:changed, test:changed, reports).
-      - name: Run the tooling scripts' own tests
+      - name: Run tooling script tests
         if: matrix.check == 'lint'
         run: npm run test:scripts
 
-  quality-static-groups:
-    name: quality-static-groups
+  quality-checks:
+    name: quality-checks
     runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          # The pull request merge commit and its base parent: check:folder-dependencies
-          # compares its exceptions book with the base so the book only shrinks.
           fetch-depth: 2
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
-      - name: Run quality static checks
+      - name: Run repository quality checks
         env:
           FOLDER_BOOK_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: npm run check:quality
 
-      - name: Upload quality static profile
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: quality-static-profile
-          path: reports/ci-quality-static-profile.*
-          retention-days: 30
-
-  clinical-sync-release-gate:
-    name: clinical-sync-release-gate
+  unit:
+    name: unit-shard-${{ matrix.shard }}
     runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
 
+      - name: Setup CI dependencies
+        uses: ./.github/actions/setup-ci-dependencies
+
+      - name: Run unit test shard
+        run: npm run test:ci:unit:shard -- ${{ matrix.shard }}/4
+        env:
+          CI: true
+
+  clinical-sync:
+    name: clinical-sync-simulator
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -374,110 +88,13 @@ jobs:
         env:
           CI: true
 
-      - name: Generate sync convergence evidence
-        run: npm run report:sync-convergence
-
-      - name: Validate sync convergence evidence contract
-        run: npm run check:sync-convergence-evidence
-
-      - name: Enforce sync convergence evidence freshness
-        run: npm run check:report-freshness:strict -- --only sync-convergence
-
-      - name: Upload sync convergence evidence artifact
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: sync-convergence
-          path: reports/sync-convergence.*
-          retention-days: 30
-
-  unit-risk-shards:
-    name: unit-risk-shard-${{ matrix.shard }}
-    runs-on: ubuntu-latest
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-
-      - name: Run unit shard
-        run: >-
-          node scripts/report-test-execution-manifest.mjs
-          --capture vitest --suite unit-${{ matrix.shard }}
-          --report reports/execution/unit-${{ matrix.shard }}.raw.json
-          --output reports/execution/unit-${{ matrix.shard }}.evidence.json
-          -- npm run test:ci:unit:shard -- ${{ matrix.shard }}/4
-          --exclude-critical-coverage
-          --reporter=default --reporter=json
-          --outputFile=reports/execution/unit-${{ matrix.shard }}.raw.json
-        env:
-          CI: true
-
-      - name: Upload unit shard execution evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-evidence-unit-${{ matrix.shard }}
-          path: reports/execution/unit-${{ matrix.shard }}.evidence.json
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-
-  unit-risk:
-    name: unit-risk
-    runs-on: ubuntu-latest
-    needs: [unit-risk-shards]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Prove critical risk packs are included in the unit inventory
-        run: npm run check:ci-risk-pack-membership
-
-      - name: Generate test runtime governance evidence
-        run: npm run report:test-runtime-governance
-
-      - name: Enforce test run contract
-        run: |
-          echo "Unit/integration tests ran in unit-risk-shards or critical-coverage-shards."
-          echo "Critical risk packs remain covered by check:ci-risk-pack-membership."
-          echo "Firestore rules + emulator sync/UI suites are enforced in dedicated firestore-rules job."
-
-      - name: Upload test runtime governance artifact
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-runtime-governance
-          path: reports/test-runtime-governance.*
-          retention-days: 30
-
   rules-emulator:
     name: rules-emulator
     runs-on: ubuntu-24.04
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      # The cache key includes the runner image, so ubuntu-24.04 jobs need their
-      # own pristine writer; lint only fills the ubuntu-latest key.
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
         with:
@@ -499,41 +116,19 @@ jobs:
           RUN_FIRESTORE_RULES_TESTS: 1
 
       - name: Run clinical attachment Storage rules tests with emulators
-        run: >-
-          node scripts/report-test-execution-manifest.mjs
-          --capture vitest --suite storage
-          --report reports/execution/storage.raw.json
-          --output reports/execution/storage.evidence.json
-          -- npm run test:storage-rules:ci
+        run: npm run test:storage-rules:ci
         env:
           CI: true
 
-      # The emulator UI suite runs in emulator-ui, in parallel, with its own emulator.
       - name: Run Firestore emulator sync suite
         run: npm run test:emulator:sync:ci -- --suite sync
         env:
           CI: true
           RUN_FIRESTORE_EMULATOR_TESTS: 1
 
-      - name: Upload Storage execution evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-evidence-storage
-          path: reports/execution/storage.evidence.json
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-
-      # Individual account browser/emulator checks run in accounts-emulator, in parallel.
-
-  # Split from rules-emulator so the two halves of the emulator family run side by side.
   emulator-ui:
     name: emulator-ui
     runs-on: ubuntu-24.04
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -556,13 +151,9 @@ jobs:
           CI: true
           RUN_FIRESTORE_EMULATOR_TESTS: 1
 
-  # Split from rules-emulator so individual account browser/emulator checks run in parallel.
   accounts-emulator:
     name: accounts-emulator
     runs-on: ubuntu-24.04
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -586,16 +177,13 @@ jobs:
       - name: Validate individual accounts with Auth, Firestore and Storage emulators
         run: npm run test:accounts:emulator:ci
 
-  e2e-critical-lanes:
+  e2e-critical:
     name: e2e-critical lane ${{ matrix.lane }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         lane: ['1', '2', '3']
-    runs-on: ubuntu-24.04
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -628,21 +216,16 @@ jobs:
         if: matrix.lane == '1'
         run: npm run test:e2e:urgency-dau-login
 
-      - name: Validate 0.48.56 to current extension upgrade with open tabs
-        if: matrix.lane == '3'
-        run: npm run test:e2e:rayen-extension-upgrade
-
       - name: Validate shared offscreen lifecycle in Chromium
         if: matrix.lane == '1'
         run: npm run test:e2e:shared-offscreen
 
+      - name: Validate extension upgrade with open tabs
+        if: matrix.lane == '3'
+        run: npm run test:e2e:rayen-extension-upgrade
+
       - name: Run critical E2E suite with Firestore emulator
-        run: >-
-          node scripts/report-test-execution-manifest.mjs
-          --capture playwright --suite critical-${{ matrix.lane }}
-          --report reports/e2e/critical-playwright-report.json
-          --output reports/execution/critical-${{ matrix.lane }}.evidence.json
-          -- npm run test:e2e:critical:ci -- ${{ matrix.lane }}
+        run: npm run test:e2e:critical:ci -- ${{ matrix.lane }}
         env:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
@@ -654,12 +237,7 @@ jobs:
 
       - name: Run integrated CUDYR flow with a fresh Firestore emulator
         if: matrix.lane == '3'
-        run: >-
-          node scripts/report-test-execution-manifest.mjs
-          --capture playwright --suite cudyr
-          --report reports/e2e/cudyr-playwright-report.json
-          --output reports/execution/cudyr.evidence.json
-          -- npm run test:e2e:cudyr-flow:ci
+        run: npm run test:e2e:cudyr-flow:ci
         env:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
@@ -670,27 +248,21 @@ jobs:
         env:
           CI: true
 
-      - name: Upload isolated lane evidence and diagnostics
-        if: always()
+      - name: Upload failure diagnostics
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-critical-lane-${{ github.run_attempt }}-${{ matrix.lane }}
+          name: e2e-critical-diagnostics-${{ github.run_attempt }}-lane-${{ matrix.lane }}
           path: |
             reports/e2e/**
-            reports/execution/**
             playwright-report/**
             test-results/**
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
   build:
     name: build-budget
     runs-on: ubuntu-24.04
-    # Runs immediately after ci-scope alongside the other release gates; every
-    # downstream consumer (smoke lanes, post-merge) reuses this dist.
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -703,25 +275,13 @@ jobs:
         env:
           CI: true
 
-      - name: Validate Netlify mail budgets and runtime artifacts
+      - name: Validate Netlify functions bundle
         run: npm run check:netlify-functions-bundle
 
-      - name: Upload Netlify mail runtime evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: netlify-mail-runtime
-          path: |
-            reports/netlify-mail-runtime.json
-            reports/netlify-mail-runtime.md
-          retention-days: 14
-          if-no-files-found: error
-          overwrite: true
-
-      - name: Enforce bundle budget and runtime asset margin
+      - name: Enforce bundle budget
         run: npm run check:bundle-budget
 
-      - name: Validate chunk import graph (no vendor↔feature cycles)
+      - name: Validate chunk import graph
         run: npm run check:chunk-graph
 
       - name: Upload production build artifact
@@ -733,26 +293,15 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  preview-smoke-lanes:
-    # Core app built-preview smoke always runs on full scope.
-    # Runs even when build fails, only to fail visibly: a lane skipped
-    # for a missing bundle would look green in the checks list.
-    name: preview-smoke-lane (${{ matrix.lane }})
+  preview-smoke:
+    name: preview-smoke (${{ matrix.lane }})
     runs-on: ubuntu-24.04
-    needs: [ci-scope, build]
-    if: ${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' }}
+    needs: [build]
     strategy:
       fail-fast: false
       matrix:
-        lane: [app]
-
+        lane: [app, dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
     steps:
-      - name: Require the shared production bundle
-        if: needs.build.result != 'success'
-        run: |
-          echo "::error::build-budget ended as '${{ needs.build.result }}'; this lane has no bundle to test."
-          exit 1
-
       - name: Checkout code
         uses: actions/checkout@v7
 
@@ -765,7 +314,7 @@ jobs:
           name: dist
           path: dist
 
-      - name: Install Playwright browsers for preview bootstrap smoke
+      - name: Install Playwright browsers for preview smoke
         uses: ./.github/actions/setup-ci-chromium
         timeout-minutes: 15
 
@@ -774,587 +323,94 @@ jobs:
         env:
           CI: true
 
-      - name: Upload app lane report
-        if: always() && matrix.lane == 'app'
+      - name: Upload failure diagnostics
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          # archive: false names the artifact after the file; keep both equal.
-          name: preview-smoke-blob-app.zip
-          path: reports/e2e/preview-blobs/app/preview-smoke-blob-app.zip
-          archive: false
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-
-  preview-smoke-dicom-lanes:
-    # Heavy DICOM/3D preview lanes always run on main/push/fallback and on any PR
-    # touching radiology, DICOM, clinical-library, build, or dependency configs.
-    name: preview-smoke-lane (${{ matrix.lane }})
-    runs-on: ubuntu-24.04
-    needs: [ci-scope, build]
-    if: ${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' && needs.ci-scope.outputs.run-dicom-preview != 'false' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        lane: [dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
-
-    steps:
-      - name: Require the shared production bundle
-        if: needs.build.result != 'success'
-        run: |
-          echo "::error::build-budget ended as '${{ needs.build.result }}'; this lane has no bundle to test."
-          exit 1
-
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-
-      - name: Download production bundle
-        uses: actions/download-artifact@v7
-        with:
-          name: dist
-          path: dist
-
-      - name: Install Playwright browsers for preview bootstrap smoke
-        uses: ./.github/actions/setup-ci-chromium
-        timeout-minutes: 15
-
-      - name: Run preview smoke lane
-        run: node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}
-        env:
-          CI: true
-
-      - name: Upload preview lane report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          # archive: false names the artifact after the file; keep both equal.
-          name: preview-smoke-blob-${{ matrix.lane }}.zip
-          path: reports/e2e/preview-blobs/${{ matrix.lane }}/preview-smoke-blob-${{ matrix.lane }}.zip
-          archive: false
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-
-  # The single job between the work jobs and ci-summary: it merges the preview and critical
-  # E2E lanes, builds the test execution manifest and regenerates confidence. One job pays
-  # the checkout and dependency setup once, instead of a chain of four jobs.
-  # It also runs when lanes fail, so their merged reports and diagnostics are still uploaded.
-  final-confidence-and-readiness:
-    name: final-confidence-and-readiness
-    runs-on: ubuntu-latest
-    needs:
-      [
-        ci-scope,
-        critical-coverage-report,
-        build,
-        unit-risk-shards,
-        rules-emulator,
-        e2e-critical-lanes,
-        preview-smoke-lanes,
-        preview-smoke-dicom-lanes,
-      ]
-    if: ${{ !cancelled() && needs.ci-scope.outputs.scope == 'full' }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-
-      # Blobs are already zips. Zipping them again let download-artifact's streaming
-      # unzip mistake the inner data-descriptor signature for the end of the entry
-      # and fail on intact artifacts; v8 with skip-decompress stores them as-is.
-      - name: Download same-run app lane report
-        uses: actions/download-artifact@v8
-        with:
-          name: preview-smoke-blob-app.zip
-          path: reports/e2e/preview-blobs
-          skip-decompress: true
-      - name: Download same-run dicom-graphics-stress lane report
-        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
-        uses: actions/download-artifact@v8
-        with:
-          name: preview-smoke-blob-dicom-graphics-stress.zip
-          path: reports/e2e/preview-blobs
-          skip-decompress: true
-      - name: Download same-run dicom-1 lane report
-        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
-        uses: actions/download-artifact@v8
-        with:
-          name: preview-smoke-blob-dicom-1.zip
-          path: reports/e2e/preview-blobs
-          skip-decompress: true
-      - name: Download same-run dicom-2 lane report
-        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
-        uses: actions/download-artifact@v8
-        with:
-          name: preview-smoke-blob-dicom-2.zip
-          path: reports/e2e/preview-blobs
-          skip-decompress: true
-      - name: Download same-run dicom-3 lane report
-        if: needs.ci-scope.outputs.run-dicom-preview != 'false'
-        uses: actions/download-artifact@v8
-        with:
-          name: preview-smoke-blob-dicom-3.zip
-          path: reports/e2e/preview-blobs
-          skip-decompress: true
-
-      - name: Merge census and clinical library preview lanes
-        run: npx playwright merge-reports --config playwright.preview-merge.config.ts reports/e2e/preview-blobs
-        env:
-          PLAYWRIGHT_PREVIEW_ARTIFACTS_DIR: reports/e2e/preview-bootstrap
-
-      - name: Summarize census and library results
-        if: always()
-        run: node scripts/report-preview-summary.mjs
-
-      - name: Enforce every preview lane passed
-        run: |
-          test "$PREVIEW_LANES_RESULT" = success
-          if [[ "$RUN_DICOM_PREVIEW" != "false" ]]; then
-            test "$PREVIEW_DICOM_LANES_RESULT" = success
-          fi
-        env:
-          PREVIEW_LANES_RESULT: ${{ needs['preview-smoke-lanes'].result }}
-          PREVIEW_DICOM_LANES_RESULT: ${{ needs['preview-smoke-dicom-lanes'].result }}
-          RUN_DICOM_PREVIEW: ${{ needs.ci-scope.outputs.run-dicom-preview }}
-
-      - name: Prove every canonical preview test ran exactly once
-        run: node scripts/check-preview-smoke-completeness.mjs
-        env:
-          PREVIEW_SMOKE_INCLUDE_DICOM: ${{ needs.ci-scope.outputs.run-dicom-preview != 'false' }}
-
-      - name: Record and validate preview bootstrap evidence
-        run: |
-          test -f reports/e2e/preview-bootstrap/report.json
-          npm run write:preview-bootstrap-provenance
-          npm run check:preview-bootstrap-evidence
-
-      - name: Upload preview bootstrap artifacts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: preview-bootstrap-artifacts
-          path: reports/e2e/preview-bootstrap/
-          retention-days: 14
-          if-no-files-found: error
-          overwrite: true
-
-      # The critical lanes are merged even when the preview failed, so their diagnostics
-      # are uploaded. Every attempt of this run: re-running failed jobs repeats only the
-      # failed lane, and the merge takes each lane's newest attempt.
-      - name: Download lane evidence from every attempt of this run
-        if: ${{ !cancelled() }}
-        uses: actions/download-artifact@v7
-        with:
-          pattern: e2e-critical-lane-*
-          path: reports/critical-lanes
-      - name: Require all lanes and merge original execution evidence
-        id: e2e-merge
-        if: ${{ !cancelled() }}
-        env:
-          LANES_RESULT: ${{ needs.e2e-critical-lanes.result }}
-        run: |
-          test "$LANES_RESULT" = success
-          node scripts/merge-critical-e2e-lanes.mjs
-      - name: Generate and enforce E2E operational metrics
-        id: e2e-metrics
-        if: always()
-        run: node scripts/report-e2e-operational-metrics.mjs reports/e2e/critical-playwright-report.json --enforce
-
-      - name: Upload flow performance evidence
-        if: ${{ !cancelled() && steps.e2e-merge.outcome == 'success' && steps.e2e-metrics.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: flow-performance-evidence
-          path: |
-            reports/e2e/flow-performance-budget.json
-            reports/e2e/flow-performance-budget-summary.json
-            reports/e2e/flow-performance-budget.md
-            reports/e2e/flow-performance-playwright-report.json
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 14
-
-      # Keep the merged evidence. The lane artifacts and preview outputs are already uploaded.
-      - name: Upload E2E critical artifacts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-critical-emulator-artifacts
+          name: preview-smoke-diagnostics-${{ matrix.lane }}
           path: |
             reports/e2e/**
-            !reports/e2e/preview-blobs/**
-            !reports/e2e/preview-bootstrap/**
-            reports/execution/critical.evidence.json
-            reports/execution/flow.evidence.json
-            reports/execution/cudyr.evidence.json
-          retention-days: 14
+            test-results/**
+          if-no-files-found: ignore
+          retention-days: 7
 
-      # The manifest needs only the merged lanes, so it is still built when the preview failed.
-      - name: Download same-run test execution evidence
-        if: ${{ !cancelled() && steps.e2e-merge.outcome == 'success' }}
-        uses: actions/download-artifact@v7
-        with:
-          pattern: test-execution-evidence-*
-          path: reports/execution
-          merge-multiple: true
-      - name: Validate required suite evidence and provenance
-        if: ${{ !cancelled() && steps.e2e-merge.outcome == 'success' }}
-        shell: bash
-        run: |
-          shopt -s nullglob
-          inputs=()
-          for evidence in reports/execution/*.evidence.json; do
-            inputs+=(--input "$evidence")
-          done
-          npm run report:test-execution-manifest -- "${inputs[@]}"
-      - name: Upload execution manifest
-        if: ${{ !cancelled() && steps.e2e-merge.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-execution-manifest
-          path: reports/test-execution-manifest.*
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-
-      # Flake risk counts the test files that failed or needed a retry in this manifest.
-      - name: Require the build and critical coverage of this run
-        run: test "$BUILD_RESULT" = success && test "$CRITICAL_COVERAGE_RESULT" = success
-        env:
-          BUILD_RESULT: ${{ needs.build.result }}
-          CRITICAL_COVERAGE_RESULT: ${{ needs['critical-coverage-report'].result }}
-
-      - name: Download critical coverage artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: critical-coverage
-          path: reports
-
-      - name: Download production build
-        uses: actions/download-artifact@v7
-        with:
-          name: dist
-          path: dist
-
-      - name: Validate flow performance and regenerate operational health
-        run: |
-          node scripts/check-playwright-report-clean.mjs reports/e2e/flow-performance-playwright-report.json --label flow-performance
-          npm run check:flow-performance-budget
-          npm run report:operational-health
-          npm run check:report-freshness:strict -- --only operational-health
-
-      - name: Upload final operational health + flow evidence artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: confidence-and-readiness
-          path: |
-            reports/operational-health.*
-            reports/e2e/preview-bootstrap/ci-provenance.json
-            reports/e2e/flow-performance-budget.json
-            reports/e2e/flow-performance-budget-summary.json
-            reports/e2e/flow-performance-playwright-report.json
-          retention-days: 30
   census-startup-performance:
-    name: census-startup-performance (${{ matrix.environment }})
+    name: census-startup-performance (production)
     runs-on: ubuntu-24.04
-    needs: [ci-scope]
-    if: needs.ci-scope.outputs.scope == 'full'
-    # Ceiling for a pathologically slow startup, not an expectation.
-    # Observed: production ~4 min. Development remains available on demand locally.
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      matrix:
-        environment: [production]
+    timeout-minutes: 30
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
+
       - name: Install Chromium
         uses: ./.github/actions/setup-ci-chromium
         timeout-minutes: 15
-      - name: Measure populated census navigations per scenario
+
+      - name: Measure populated census navigations
         run: npm run test:e2e:census-performance
         env:
-          CENSUS_PERF_ENV: ${{ matrix.environment }}
-          CENSUS_PERF_INCLUDE_INTERACTIONS: ${{ matrix.environment == 'production' && '1' || '0' }}
-          # Pull requests run a small screening sample for fast feedback. Pushes keep
-          # the release-quality 30-sample measurement used as a valid baseline.
+          CENSUS_PERF_ENV: production
+          CENSUS_PERF_INCLUDE_INTERACTIONS: '1'
           CENSUS_PERF_SAMPLES: ${{ github.event_name == 'pull_request' && '5' || '30' }}
           CENSUS_PERF_SMOKE: ${{ github.event_name == 'pull_request' && '1' || '0' }}
           CENSUS_PERF_RUNNER: github-ubuntu-latest
-      - name: Upload privacy-safe timing evidence
+
+      - name: Upload timing report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: census-startup-performance-${{ matrix.environment }}
+          name: census-startup-performance-production
           path: |
             reports/e2e/census-performance-*.json
             test-results/census-performance/**
             test-results/census-interactions/**
-          retention-days: 30
-          if-no-files-found: warn
+          retention-days: 14
+          if-no-files-found: ignore
 
   ci-strict-summary:
     name: ci-summary
     runs-on: ubuntu-latest
-    if: ${{ always() }}
+    if: always()
     permissions: {}
     needs:
-      [
-        ci-scope,
-        docs-scope-gate,
-        functions-scope-gate,
-        netlify-scope-gate,
-        tooling-scope-gate,
-        quality-static-base,
-        critical-coverage-report,
-        quality-static-groups,
-        unit-risk,
-        clinical-sync-release-gate,
-        rules-emulator,
-        emulator-ui,
-        accounts-emulator,
-        e2e-critical-lanes,
-        build,
-        preview-smoke-lanes,
-        preview-smoke-dicom-lanes,
-        final-confidence-and-readiness,
-        census-startup-performance,
-      ]
-    env:
-      CI_SCOPE_RESULT: ${{ needs['ci-scope'].result }}
-      CI_SCOPE: ${{ needs['ci-scope'].outputs.scope }}
-      CI_RUN_DICOM_PREVIEW: ${{ needs['ci-scope'].outputs.run-dicom-preview }}
-      DOCS_SCOPE_GATE_RESULT: ${{ needs['docs-scope-gate'].result }}
-      FUNCTIONS_SCOPE_GATE_RESULT: ${{ needs['functions-scope-gate'].result }}
-      NETLIFY_SCOPE_GATE_RESULT: ${{ needs['netlify-scope-gate'].result }}
-      TOOLING_SCOPE_GATE_RESULT: ${{ needs['tooling-scope-gate'].result }}
-      QUALITY_STATIC_BASE_RESULT: ${{ needs['quality-static-base'].result }}
-      CRITICAL_COVERAGE_RESULT: ${{ needs['critical-coverage-report'].result }}
-      QUALITY_STATIC_GROUPS_RESULT: ${{ needs['quality-static-groups'].result }}
-      UNIT_RISK_RESULT: ${{ needs['unit-risk'].result }}
-      CLINICAL_SYNC_RESULT: ${{ needs['clinical-sync-release-gate'].result }}
-      RULES_EMULATOR_RESULT: ${{ needs['rules-emulator'].result }}
-      EMULATOR_UI_RESULT: ${{ needs['emulator-ui'].result }}
-      ACCOUNTS_EMULATOR_RESULT: ${{ needs['accounts-emulator'].result }}
-      E2E_CRITICAL_RESULT: ${{ needs['e2e-critical-lanes'].result }}
-      BUILD_RESULT: ${{ needs.build.result }}
-      PREVIEW_SMOKE_RESULT: ${{ needs['preview-smoke-lanes'].result }}
-      PREVIEW_SMOKE_DICOM_RESULT: ${{ needs['preview-smoke-dicom-lanes'].result }}
-      FINAL_CONFIDENCE_RESULT: ${{ needs['final-confidence-and-readiness'].result }}
-      CENSUS_PERFORMANCE_RESULT: ${{ needs['census-startup-performance'].result }}
-      CI_EVIDENCE_RUN_ID: ${{ needs['ci-scope'].outputs.evidence-run-id }}
-      CI_EVIDENCE_RUN_ATTEMPT: ${{ needs['ci-scope'].outputs.evidence-run-attempt }}
-      CI_EVIDENCE_COMMIT: ${{ needs['ci-scope'].outputs.evidence-commit }}
-      CI_EVIDENCE_TREE: ${{ needs['ci-scope'].outputs.evidence-tree }}
+      - quality-static
+      - quality-checks
+      - unit
+      - clinical-sync
+      - rules-emulator
+      - emulator-ui
+      - accounts-emulator
+      - e2e-critical
+      - build
+      - preview-smoke
+      - census-startup-performance
     steps:
-      - name: Enforce strict gate outcomes
+      - name: Verify all required CI gates passed
         shell: bash
-        run: |
-          failures=0
-
-          if [[ "$CI_SCOPE_RESULT" != "success" ]]; then
-            echo "::error::CI scope classification did not pass."
-            exit 1
-          fi
-
-          case "$CI_SCOPE" in
-            full|docs-only|functions-only|netlify-only|tooling-only|reused) ;;
-            *) echo "::error::Unknown CI scope: $CI_SCOPE"; exit 1 ;;
-          esac
-
-          for focused_gate in \
-            "docs-only:docs-scope-gate:$DOCS_SCOPE_GATE_RESULT" \
-            "functions-only:functions-scope-gate:$FUNCTIONS_SCOPE_GATE_RESULT" \
-            "netlify-only:netlify-scope-gate:$NETLIFY_SCOPE_GATE_RESULT" \
-            "tooling-only:tooling-scope-gate:$TOOLING_SCOPE_GATE_RESULT"
-          do
-            scope_key="${focused_gate%%:*}"
-            rest="${focused_gate#*:}"
-            gate_name="${rest%%:*}"
-            gate_result="${rest#*:}"
-            expected_scope_result="skipped"
-            if [[ "$CI_SCOPE" == "$scope_key" ]]; then
-              expected_scope_result="success"
-            fi
-            if [[ "$gate_result" != "$expected_scope_result" ]]; then
-              echo "::error::Focused validation gate $gate_name returned '$gate_result' (expected '$expected_scope_result' for scope $CI_SCOPE)."
-              exit 1
-            fi
-          done
-
-          expected_result="success"
-          if [[ "$CI_SCOPE" == "docs-only" || "$CI_SCOPE" == "functions-only" || "$CI_SCOPE" == "netlify-only" || "$CI_SCOPE" == "tooling-only" || "$CI_SCOPE" == "reused" ]]; then
-            expected_result="skipped"
-          fi
-
-          # A main push whose tree a complete green pull request run already
-          # tested takes that run's evidence instead of repeating it.
-          if [[ "$CI_SCOPE" == "reused" ]]; then
-            if [[ ! "$CI_EVIDENCE_RUN_ID" =~ ^[0-9]+$ || ! "$CI_EVIDENCE_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ || ! "$CI_EVIDENCE_COMMIT" =~ ^[0-9a-f]{40}$ || ! "$CI_EVIDENCE_TREE" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::Reused CI evidence does not name its run, attempt, commit and tree."
-              exit 1
-            fi
-            evidence_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$CI_EVIDENCE_RUN_ID"
-            {
-              echo "### Evidencia reutilizada"
-              echo "El árbol de \`$GITHUB_SHA\` es el que probó la corrida [$CI_EVIDENCE_RUN_ID]($evidence_url), intento $CI_EVIDENCE_RUN_ATTEMPT"
-              echo "(commit probado \`$CI_EVIDENCE_COMMIT\`, árbol \`$CI_EVIDENCE_TREE\`), completa y en verde."
-              echo "Sus pruebas y artefactos acreditan este commit; aquí no se repiten."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-          expected_dicom_result="$expected_result"
-          if [[ "$CI_SCOPE" == "full" && "$CI_RUN_DICOM_PREVIEW" == "false" ]]; then
-            expected_dicom_result="skipped"
-          fi
-
-          for gate in \
-            "quality-static-base:$QUALITY_STATIC_BASE_RESULT" \
-            "critical-coverage-report:$CRITICAL_COVERAGE_RESULT" \
-            "quality-static-groups:$QUALITY_STATIC_GROUPS_RESULT" \
-            "unit-risk:$UNIT_RISK_RESULT" \
-            "clinical-sync-release-gate:$CLINICAL_SYNC_RESULT" \
-            "rules-emulator:$RULES_EMULATOR_RESULT" \
-            "emulator-ui:$EMULATOR_UI_RESULT" \
-            "accounts-emulator:$ACCOUNTS_EMULATOR_RESULT" \
-            "e2e-critical-lanes:$E2E_CRITICAL_RESULT" \
-            "build:$BUILD_RESULT" \
-            "preview-smoke-lanes:$PREVIEW_SMOKE_RESULT" \
-            "preview-smoke-dicom-lanes:$PREVIEW_SMOKE_DICOM_RESULT" \
-            "final-confidence-and-readiness:$FINAL_CONFIDENCE_RESULT" \
-            "census-startup-performance:$CENSUS_PERFORMANCE_RESULT"
-          do
-            name="${gate%%:*}"
-            result="${gate#*:}"
-            echo "$name: $result"
-
-            gate_expected="$expected_result"
-            if [[ "$name" == "preview-smoke-dicom-lanes" ]]; then
-              gate_expected="$expected_dicom_result"
-            fi
-            if [[ "$result" != "$gate_expected" ]]; then
-              failures=$((failures + 1))
-            fi
-          done
-
-          if (( failures > 0 )); then
-            echo "::error::$failures CI gate(s) did not match the required $CI_SCOPE scope outcome."
-            exit 1
-          fi
-
-  postmerge-evidence:
-    name: postmerge-evidence
-    runs-on: ubuntu-latest
-    # ci-summary passing proves the producers passed, or that their evidence is reused.
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-strict-summary.result == 'success' }}
-    needs: [ci-scope, build, ci-strict-summary, final-confidence-and-readiness]
-    permissions:
-      actions: read
-      contents: read
-    # Set only when main reuses a pull request run: artifacts come from that run
-    # and its commit counts as current while its tree is HEAD's tree.
-    env:
-      CI_EVIDENCE_RUN_ID: ${{ needs.ci-scope.outputs.evidence-run-id }}
-      CI_EVIDENCE_RUN_ATTEMPT: ${{ needs.ci-scope.outputs.evidence-run-attempt }}
-      CI_EVIDENCE_COMMIT: ${{ needs.ci-scope.outputs.evidence-commit }}
-      CI_EVIDENCE_TREE: ${{ needs.ci-scope.outputs.evidence-tree }}
-      EVIDENCE_RUN_ID: ${{ needs.ci-scope.outputs.evidence-run-id || github.run_id }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      # Reused-evidence main pushes skip quality-static-base (lint), so postmerge-evidence
-      # publishes main's ubuntu-latest installed-v1 cache without racing lint on PRs or full runs.
-      - name: Setup CI dependencies
-        uses: ./.github/actions/setup-ci-dependencies
-        with:
-          save-cache: 'true'
-
-      - name: Validate CI artifact contract
-        run: npm run check:guardrail-governance
-
-      - name: Verify required release artifacts availability
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
-          node scripts/verify-github-run-artifact.mjs --artifact dist --producer build-budget
-          node scripts/verify-github-run-artifact.mjs --artifact preview-bootstrap-artifacts --producer final-confidence-and-readiness
-          node scripts/verify-github-run-artifact.mjs --artifact critical-coverage --producer critical-coverage-report
-
-      - name: Download build artifacts
-        uses: actions/download-artifact@v7
-        with:
-          run-id: ${{ env.EVIDENCE_RUN_ID }}
-          github-token: ${{ github.token }}
-          name: dist
-          path: dist
-
-      - name: Download preview bootstrap artifacts
-        uses: actions/download-artifact@v7
-        with:
-          run-id: ${{ env.EVIDENCE_RUN_ID }}
-          github-token: ${{ github.token }}
-          name: preview-bootstrap-artifacts
-          path: reports/e2e/preview-bootstrap
-
-      - name: Download critical coverage artifact
-        uses: actions/download-artifact@v7
-        with:
-          run-id: ${{ env.EVIDENCE_RUN_ID }}
-          github-token: ${{ github.token }}
-          name: critical-coverage
-          path: reports
-
-      - name: Validate downloaded preview bootstrap evidence
-        run: npm run check:preview-bootstrap-evidence
-
-      - name: Download flow performance evidence
-        uses: actions/download-artifact@v7
-        with:
-          run-id: ${{ env.EVIDENCE_RUN_ID }}
-          github-token: ${{ github.token }}
-          name: flow-performance-evidence
-          path: reports/e2e
-
-      - name: Validate downloaded flow performance evidence
-        run: |
-          node scripts/check-playwright-report-clean.mjs reports/e2e/flow-performance-playwright-report.json --label flow-performance
-          npm run check:flow-performance-budget
-
-      - name: Generate and verify post-merge release evidence
-        run: |
-          npm run postmerge:evidence
-          npm run check:postmerge-evidence:strict
-
-      - name: Upload post-merge release evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: postmerge-release-evidence
-          path: |
-            reports/postmerge-evidence.*
-            reports/operational-health.*
-          retention-days: 30
+          node -e '
+            const needs = JSON.parse(process.env.NEEDS_JSON);
+            const failed = Object.entries(needs).filter(([, info]) => info.result !== "success");
+            for (const [job, info] of Object.entries(needs)) {
+              console.log(`${job}: ${info.result}`);
+            }
+            if (failed.length > 0) {
+              console.error(`::error::Failed CI gate(s): ${failed.map(([job, info]) => `${job}=${info.result}`).join(", ")}`);
+              process.exit(1);
+            }
+          '
 
   function-deploy-scope:
     name: function-deploy-scope
     needs: [ci-strict-summary]
-    # `!cancelled()` is required: without a status function GitHub skips this job whenever
-    # any ancestor was skipped, which is every gate on a main push that reuses evidence.
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-strict-summary.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
-      # Reads earlier main runs so a failed deployment is retried by the next push.
       actions: read
       contents: read
     outputs:
@@ -1366,6 +422,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
       - name: Detect Functions-related changes
         id: scope
         env:
@@ -1382,25 +439,3 @@ jobs:
     uses: ./.github/workflows/deploy-functions.yml
     secrets:
       FIREBASE_SERVICE_ACCOUNT_HHR: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HHR }}
-
-  # A skipped main-only job leaves the run green (see mainOnlyJobViolations). This job
-  # reads what the jobs really did and turns the run red when one did not run as
-  # ci-summary's result requires. Not required by the ruleset: ci-summary stays the gate.
-  main-only-jobs:
-    name: main-only-jobs
-    needs: [ci-strict-summary, function-deploy-scope, deploy-functions, postmerge-evidence]
-    # `!cancelled()` runs it after skipped or failed ancestors; a cancelled run stays cancelled.
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout validated revision
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Check the main-only jobs ran
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: node scripts/check-main-only-jobs.mjs

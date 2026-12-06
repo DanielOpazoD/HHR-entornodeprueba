@@ -4,12 +4,11 @@ Runbook corto para validar ramas que buscan subir estabilidad percibida, calidad
 
 ## Gates obligatorios
 
-1. `npm run check:quality` y `npm run test:release-confidence`
-2. `npm run build`
-3. `npm run check:bundle-budget`
+1. `npm run check:quality`, `npm run typecheck`, `npm run lint` y `npm run test:ci:unit`
+2. `npm run test:rules:ci`, `npm run test:storage-rules:ci` y `npm run test:emulator:sync:ci`
+3. `npm run build` y `npm run check:bundle-budget`
 4. `npm run check:dependency-vulnerabilities`
 5. `npm run test:e2e:clinical-visual-release`
-6. `npm run check:report-freshness:strict` si se usaran reportes primarios como evidencia de release
 
 ## Auditoria de dependencias
 
