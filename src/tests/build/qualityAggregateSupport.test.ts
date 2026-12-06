@@ -10,7 +10,7 @@ import {
   buildQualityProfileMarkdown,
   getQualityGroupPlan,
   selectQualitySteps,
-} from '../../../scripts/qualityAggregateSupport.mjs';
+} from '../../../scripts/check-quality-aggregate.mjs';
 
 const checks = [
   { id: 'check:architecture', group: 'boundaries' },

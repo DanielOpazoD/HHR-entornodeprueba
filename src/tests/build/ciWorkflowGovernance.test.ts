@@ -8,7 +8,7 @@ import {
   collectCiArtifactContractIssues,
   parseWorkflowJobs,
 } from '../../../scripts/ciArtifactContractSupport.mjs';
-import { selectQualitySteps } from '../../../scripts/qualityAggregateSupport.mjs';
+import { selectQualitySteps } from '../../../scripts/check-quality-aggregate.mjs';
 import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
 
 const readText = (relativePath: string) =>

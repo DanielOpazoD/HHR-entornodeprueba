@@ -25,11 +25,9 @@
   "toolingOnly": {
     "controls": [
       "scripts/check-architecture.mjs",
-      "scripts/check-bundle-risk-ledger.mjs",
       "scripts/check-clinical-clock.mjs",
       "scripts/check-clinical-mutation-audit-policy.mjs",
       "scripts/check-declared-dependencies.mjs",
-      "scripts/check-empty-on-failure-reads.mjs",
       "scripts/check-firestore-emulator-governance.mjs",
       "scripts/check-import-cycles.mjs",
       "scripts/check-module-size.mjs",

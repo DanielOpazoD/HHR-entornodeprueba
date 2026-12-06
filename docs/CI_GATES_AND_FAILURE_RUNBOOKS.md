@@ -1,6 +1,6 @@
 # CI Gates, Guardrails y Checklist de Cierre
 
-> Sólo guía vigente. Consolida los gates de CI, los guardrails de calidad, la cobertura por tipo de cambio, el checklist de cierre y la definición de terminado. El historial de incidentes y parches va en la descripción del PR que los resuelve; el anterior está en el [historial de runbooks](archive/RUNBOOK_HISTORY_2026.md). La guía de soporte de la aplicación está en el [runbook de soporte](RUNBOOK_SUPPORT_OPERATIONS.md).
+> Sólo guía vigente. Consolida los gates de CI, los guardrails de calidad, la cobertura por tipo de cambio, el checklist de cierre y la definición de terminado. El historial de incidentes y parches va en la descripción del PR que los resuelve. La guía de soporte de la aplicación está en el [runbook de soporte](RUNBOOK_SUPPORT_OPERATIONS.md).
 
 ## Objetivo
 
@@ -936,6 +936,4 @@ GHSA-vfj7-8cjw-p6xm del 23-10-2026 y la auditoría fresca sin ese aviso.
 `dependencyAuditGate.test.ts` ejecuta el CLI con informes sintéticos: altos y
 críticos de ambos paquetes bloquean, un futuro aviso de braces también, y los
 hallazgos moderados e informes originales siguen visibles. No renovar huellas
-ni suprimir nuevos avisos para recuperar el verde. El
-[registro de cierre](operations/BRACES_TEMPORARY_RISK_ACCEPTANCE.md) conserva la fuente y
-la autorización histórica.
+ni suprimir nuevos avisos para recuperar el verde.

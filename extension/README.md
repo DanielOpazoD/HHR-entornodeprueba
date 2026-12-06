@@ -652,7 +652,6 @@ actual no está autorizado; la extensión no intenta eludir esa autorización.
 
 ## Recuperación de conexión (0.48.25)
 
-Ver [diagnóstico, política de recuperación y matriz de regresión](../docs/extension-connection-resilience.md) para múltiples pestañas, sesiones prolongadas y actualización del puente.
 La transición a protocolo MAIN 1 conserva lectores 0.48.25 y 0.48.26 solamente cuando
 pertenecen a la generación confiable de la instalación. Desde 0.48.34 esa generación se
 conserva en `chrome.storage.local` sin guardar credenciales; `storage.session` sigue guardando

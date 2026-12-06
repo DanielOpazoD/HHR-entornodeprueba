@@ -52,7 +52,7 @@ Para probar también el PIN, las camas y la cola sin desplegar ni escribir en Fi
 1. Iniciar los servicios aislados con
    `npx firebase emulators:start --project hhr-local-scanner --only auth,functions,firestore,storage`.
 2. En otra terminal definir credenciales exclusivamente ficticias y ejecutar la semilla:
-   `DOCUMENT_SCANNER_LOCAL_PIN=<PIN-LOCAL> DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL=<EMAIL-LOCAL> DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD=<CLAVE-LOCAL> npm run seed:document-scanner:emulator`.
+   `DOCUMENT_SCANNER_LOCAL_PIN=<PIN-LOCAL> DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL=<EMAIL-LOCAL> DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD=<CLAVE-LOCAL> node scripts/seed-document-scanner-emulator.mjs`.
    La semilla crea únicamente dos pacientes ficticios (H1C1 y H1C2).
 3. Iniciar Vite con
    `VITE_FUNCTIONS_EMULATOR_HOST=<IP-DEL-MAC>:5001 VITE_AUTH_EMULATOR_HOST=http://<IP-DEL-MAC>:9099 VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL=<EMAIL-LOCAL> VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD=<CLAVE-LOCAL> npm run dev -- --host 0.0.0.0` y abrir desde el

@@ -6,7 +6,7 @@ import {
   buildBundleRiskLedgerReport,
   formatBundleRiskLedgerMarkdown,
   loadBundleRiskLedgerReport,
-} from '../../../scripts/check-bundle-risk-ledger.mjs';
+} from '../../../scripts/lib/bundleRiskLedger.mjs';
 
 const ledgerConfig = {
   policyVersion: '2026-06-v1',

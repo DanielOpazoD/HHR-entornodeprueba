@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildRuntimeAssetMarginReport,
   formatRuntimeAssetMarginMarkdown,
-} from '../../../scripts/check-runtime-asset-margin.mjs';
+} from '../../../scripts/lib/runtimeAssetMargin.mjs';
 
 const ledgerConfig = {
   policyVersion: 'test-policy',

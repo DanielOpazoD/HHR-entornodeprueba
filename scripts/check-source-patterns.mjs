@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkEmptyOnFailureReads } from './lib/emptyOnFailureReads.mjs';
 
 const ROOT = process.cwd();
 const SOURCE_FILE = /\.(?:[jt]sx?)$/;
@@ -238,16 +239,25 @@ for (const file of files) {
   }
 }
 
-if (violations.length === 0) {
-  console.log(`Source pattern checks passed (${RULES.length} rules, ${files.length} files).`);
+const emptyReads = checkEmptyOnFailureReads(ROOT);
+
+if (violations.length === 0 && emptyReads.status === 0) {
+  console.log(
+    `Source pattern checks passed (${RULES.length} rules + empty-on-failure-reads, ${files.length} files).`
+  );
   process.exit(0);
 }
 
-console.error('\nSource pattern violations:');
-for (const rule of RULES) {
-  const found = violations.filter(violation => violation.rule === rule);
-  if (found.length === 0) continue;
-  console.error(`\n[${rule.id}] ${rule.fix}`);
-  for (const violation of found) console.error(`- ${violation.at} → ${violation.text}`);
+if (violations.length > 0) {
+  console.error('\nSource pattern violations:');
+  for (const rule of RULES) {
+    const found = violations.filter(violation => violation.rule === rule);
+    if (found.length === 0) continue;
+    console.error(`\n[${rule.id}] ${rule.fix}`);
+    for (const violation of found) console.error(`- ${violation.at} → ${violation.text}`);
+  }
+}
+if (emptyReads.status !== 0) {
+  process.stderr.write(emptyReads.stderr);
 }
 process.exit(1);

@@ -1,4 +1,4 @@
-import { REPORT_FRESHNESS_CONTRACTS } from './reportFreshnessSupport.mjs';
+import { REPORT_FRESHNESS_CONTRACTS } from './check-report-freshness.mjs';
 
 export const POST_MERGE_EVIDENCE_COMMANDS = [
   { name: 'preview-bootstrap-evidence', command: 'npm run check:preview-bootstrap-evidence' },

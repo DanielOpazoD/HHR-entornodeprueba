@@ -11,210 +11,239 @@ import {
   buildDependencyFingerprint,
   normalizeDependencyFingerprintValue,
 } from './evidenceProvenanceSupport.mjs';
-import { REPORT_FRESHNESS_CONTRACTS } from './reportFreshnessSupport.mjs';
+import { getEvidenceNode, getEvidenceReportDependencyFiles } from './evidenceDependencyGraph.mjs';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 
-const ROOT = process.cwd();
-const strictMode = process.argv.includes('--strict') || process.env.REPORT_FRESHNESS_STRICT === '1';
-
-const readArgValues = flag => {
-  const values = [];
-  for (let index = 0; index < process.argv.length; index += 1) {
-    if (process.argv[index] !== flag) {
-      continue;
-    }
-    const value = process.argv[index + 1] || '';
-    values.push(
-      ...value
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean)
-    );
-  }
-  return values;
-};
-
-const printIssues = (issues, { stream = console.error } = {}) => {
-  stream('[report-freshness] Stale report artifacts found:');
-  for (const issue of issues) {
-    stream(`- ${issue}`);
-  }
-  const refreshScripts = [...new Set(selectedReports.map(report => report.refreshScript))];
-  stream(
-    `[report-freshness] Refresh with: ${refreshScripts.map(script => `npm run ${script}`).join(' && ')}`
-  );
-};
-
-const fail = issues => {
-  printIssues(issues);
-  process.exit(1);
-};
-
-const onlyReportIds = new Set(readArgValues('--only'));
-const selectedReports =
-  onlyReportIds.size === 0
-    ? REPORT_FRESHNESS_CONTRACTS
-    : REPORT_FRESHNESS_CONTRACTS.filter(report => onlyReportIds.has(report.id));
-
-const unknownReportIds = [...onlyReportIds].filter(
-  reportId => !REPORT_FRESHNESS_CONTRACTS.some(report => report.id === reportId)
-);
-if (unknownReportIds.length > 0) {
-  fail([`Unknown report id(s) for --only: ${unknownReportIds.join(', ')}.`]);
-}
-
-const warn = issues => {
-  printIssues(issues, { stream: console.warn });
-  console.warn('[report-freshness] Advisory only. Use --strict for release evidence gates.');
-};
-
-const isSameCommit = (reportSha, currentSha) =>
-  reportSha === currentSha || reportSha.startsWith(currentSha) || currentSha.startsWith(reportSha);
-
-const matchesAnyAllowedCommit = (reportSha, allowedShas) =>
-  allowedShas.some(allowedSha => isSameCommit(reportSha, allowedSha));
-
-const findMatchingAllowedCommit = (reportSha, allowedShas) =>
-  allowedShas.find(allowedSha => isSameCommit(reportSha, allowedSha)) || '';
-
-const currentGitState = getGitReportState(ROOT);
-const currentGitSha = currentGitState.gitSha;
-if (!currentGitSha) {
-  fail(['Could not resolve current git commit.']);
-}
-const directMergeParentShas = getDirectMergeParentShas(ROOT);
-const reusedEvidence = getReusedEvidenceSource(ROOT);
-const allowedReportShas = [
-  currentGitSha,
-  ...directMergeParentShas,
-  ...(reusedEvidence ? [reusedEvidence.commit] : []),
+export const PRIMARY_EVIDENCE_REPORT_IDS = [
+  'critical-coverage',
+  'sync-convergence',
+  'operational-health',
 ];
 
-const issues = [];
-const advisories = [];
+export const REPORT_FRESHNESS_CONTRACTS = PRIMARY_EVIDENCE_REPORT_IDS.map(id => {
+  const node = getEvidenceNode(id);
+  if (!node) throw new Error(`Evidence graph has no node for ${id}.`);
+  const file = node.artifacts.find(artifact => artifact.endsWith('.json'));
+  return {
+    id,
+    file,
+    field: 'gitSha',
+    refreshScript: node.command,
+    dependsOn: getEvidenceReportDependencyFiles(id),
+  };
+});
 
-const pushProvenanceIssues = ({ report, parsedReport, reportSha }) => {
-  const provenance = parsedReport?.generatedFor;
-  if (!provenance || typeof provenance !== 'object') {
-    return;
-  }
+const runReportFreshnessCli = () => {
+  const ROOT = process.cwd();
+  const strictMode =
+    process.argv.includes('--strict') || process.env.REPORT_FRESHNESS_STRICT === '1';
 
-  const malformedReasons = [];
-  if (typeof provenance.reportId === 'string' && provenance.reportId !== report.id) {
-    malformedReasons.push(`reportId=${provenance.reportId}`);
-  }
-  if (typeof provenance.gitSha === 'string' && !isSameCommit(provenance.gitSha, reportSha)) {
-    malformedReasons.push(`gitSha=${provenance.gitSha}`);
-  }
-
-  if (malformedReasons.length > 0) {
-    issues.push(
-      `${report.file} has malformed provenance (${malformedReasons.join(', ')}); refresh with npm run ${report.refreshScript}.`
-    );
-  }
-
-  if (typeof provenance.treeHash !== 'string' || !provenance.treeHash) {
-    advisories.push(
-      `${report.file} provenance does not declare treeHash; refresh with npm run ${report.refreshScript} to improve audit traceability.`
-    );
-  }
-};
-
-for (const report of selectedReports) {
-  const reportPath = path.join(ROOT, report.file);
-
-  if (!fs.existsSync(reportPath)) {
-    issues.push(`${report.file} is missing.`);
-    continue;
-  }
-
-  let parsedReport;
-  try {
-    parsedReport = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
-  } catch (error) {
-    issues.push(
-      `${report.file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
-    );
-    continue;
-  }
-
-  const reportSha =
-    typeof parsedReport?.[report.field] === 'string' ? parsedReport[report.field] : '';
-  if (!reportSha) {
-    issues.push(`${report.file} does not declare ${report.field}.`);
-    continue;
-  }
-
-  pushProvenanceIssues({ report, parsedReport, reportSha });
-
-  if (!matchesAnyAllowedCommit(reportSha, allowedReportShas)) {
-    issues.push(
-      `${report.file} is stale by commit ancestry: generated for ${reportSha}, current HEAD is ${currentGitSha}; refresh with npm run ${report.refreshScript}.`
-    );
-  }
-
-  const matchingMergeParentSha = findMatchingAllowedCommit(reportSha, directMergeParentShas);
-  const recordedFingerprintValue = normalizeDependencyFingerprintValue(
-    parsedReport?.generatedFor?.dependencyFingerprint
-  );
-  if (!recordedFingerprintValue) {
-    const recordedCommit = matchingMergeParentSha
-      ? `direct merge parent ${matchingMergeParentSha}`
-      : `commit ${reportSha}`;
-    issues.push(
-      `${report.file} was generated for ${recordedCommit} without dependency fingerprint; refresh with npm run ${report.refreshScript} or run npm run postmerge:evidence on main.`
-    );
-  } else if (recordedFingerprintValue) {
-    // A matching commit or preserved mtime cannot prove unchanged report inputs.
-    const expectedFingerprint = buildDependencyFingerprint({
-      root: ROOT,
-      dependencyFiles: report.dependsOn || [],
-    });
-    if (recordedFingerprintValue !== expectedFingerprint.value) {
-      issues.push(
-        `${report.file} is stale by real dependency fingerprint: generated for ${reportSha} with ${recordedFingerprintValue}, expected ${expectedFingerprint.value}; refresh with npm run ${report.refreshScript}.`
+  const readArgValues = flag => {
+    const values = [];
+    for (let index = 0; index < process.argv.length; index += 1) {
+      if (process.argv[index] !== flag) {
+        continue;
+      }
+      const value = process.argv[index + 1] || '';
+      values.push(
+        ...value
+          .split(',')
+          .map(item => item.trim())
+          .filter(Boolean)
       );
     }
-  }
+    return values;
+  };
 
-  if (
-    typeof parsedReport?.gitDirty === 'boolean' &&
-    parsedReport.gitDirty !== currentGitState.gitDirty
-  ) {
-    issues.push(
-      `${report.file} recorded worktree=${parsedReport.gitDirty ? 'dirty' : 'clean'}, current worktree is ${currentGitState.gitDirty ? 'dirty' : 'clean'}.`
+  const printIssues = (issues, { stream = console.error } = {}) => {
+    stream('[report-freshness] Stale report artifacts found:');
+    for (const issue of issues) {
+      stream(`- ${issue}`);
+    }
+    const refreshScripts = [...new Set(selectedReports.map(report => report.refreshScript))];
+    stream(
+      `[report-freshness] Refresh with: ${refreshScripts.map(script => `npm run ${script}`).join(' && ')}`
     );
+  };
+
+  const fail = issues => {
+    printIssues(issues);
+    process.exit(1);
+  };
+
+  const onlyReportIds = new Set(readArgValues('--only'));
+  const selectedReports =
+    onlyReportIds.size === 0
+      ? REPORT_FRESHNESS_CONTRACTS
+      : REPORT_FRESHNESS_CONTRACTS.filter(report => onlyReportIds.has(report.id));
+
+  const unknownReportIds = [...onlyReportIds].filter(
+    reportId => !REPORT_FRESHNESS_CONTRACTS.some(report => report.id === reportId)
+  );
+  if (unknownReportIds.length > 0) {
+    fail([`Unknown report id(s) for --only: ${unknownReportIds.join(', ')}.`]);
   }
 
-  const reportMtimeMs = fs.statSync(reportPath).mtimeMs;
-  for (const dependencyFile of report.dependsOn || []) {
-    const dependencyPath = path.join(ROOT, dependencyFile);
-    if (!fs.existsSync(dependencyPath)) {
+  const warn = issues => {
+    printIssues(issues, { stream: console.warn });
+    console.warn('[report-freshness] Advisory only. Use --strict for release evidence gates.');
+  };
+
+  const isSameCommit = (reportSha, currentSha) =>
+    reportSha === currentSha ||
+    reportSha.startsWith(currentSha) ||
+    currentSha.startsWith(reportSha);
+
+  const matchesAnyAllowedCommit = (reportSha, allowedShas) =>
+    allowedShas.some(allowedSha => isSameCommit(reportSha, allowedSha));
+
+  const findMatchingAllowedCommit = (reportSha, allowedShas) =>
+    allowedShas.find(allowedSha => isSameCommit(reportSha, allowedSha)) || '';
+
+  const currentGitState = getGitReportState(ROOT);
+  const currentGitSha = currentGitState.gitSha;
+  if (!currentGitSha) {
+    fail(['Could not resolve current git commit.']);
+  }
+  const directMergeParentShas = getDirectMergeParentShas(ROOT);
+  const reusedEvidence = getReusedEvidenceSource(ROOT);
+  const allowedReportShas = [
+    currentGitSha,
+    ...directMergeParentShas,
+    ...(reusedEvidence ? [reusedEvidence.commit] : []),
+  ];
+
+  const issues = [];
+  const advisories = [];
+
+  const pushProvenanceIssues = ({ report, parsedReport, reportSha }) => {
+    const provenance = parsedReport?.generatedFor;
+    if (!provenance || typeof provenance !== 'object') {
+      return;
+    }
+
+    const malformedReasons = [];
+    if (typeof provenance.reportId === 'string' && provenance.reportId !== report.id) {
+      malformedReasons.push(`reportId=${provenance.reportId}`);
+    }
+    if (typeof provenance.gitSha === 'string' && !isSameCommit(provenance.gitSha, reportSha)) {
+      malformedReasons.push(`gitSha=${provenance.gitSha}`);
+    }
+
+    if (malformedReasons.length > 0) {
+      issues.push(
+        `${report.file} has malformed provenance (${malformedReasons.join(', ')}); refresh with npm run ${report.refreshScript}.`
+      );
+    }
+
+    if (typeof provenance.treeHash !== 'string' || !provenance.treeHash) {
+      advisories.push(
+        `${report.file} provenance does not declare treeHash; refresh with npm run ${report.refreshScript} to improve audit traceability.`
+      );
+    }
+  };
+
+  for (const report of selectedReports) {
+    const reportPath = path.join(ROOT, report.file);
+
+    if (!fs.existsSync(reportPath)) {
+      issues.push(`${report.file} is missing.`);
       continue;
     }
 
-    const dependencyMtimeMs = fs.statSync(dependencyPath).mtimeMs;
-    if (dependencyMtimeMs > reportMtimeMs) {
-      issues.push(`${report.file} is older than dependency ${dependencyFile}.`);
+    let parsedReport;
+    try {
+      parsedReport = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    } catch (error) {
+      issues.push(
+        `${report.file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
+      );
+      continue;
+    }
+
+    const reportSha =
+      typeof parsedReport?.[report.field] === 'string' ? parsedReport[report.field] : '';
+    if (!reportSha) {
+      issues.push(`${report.file} does not declare ${report.field}.`);
+      continue;
+    }
+
+    pushProvenanceIssues({ report, parsedReport, reportSha });
+
+    if (!matchesAnyAllowedCommit(reportSha, allowedReportShas)) {
+      issues.push(
+        `${report.file} is stale by commit ancestry: generated for ${reportSha}, current HEAD is ${currentGitSha}; refresh with npm run ${report.refreshScript}.`
+      );
+    }
+
+    const matchingMergeParentSha = findMatchingAllowedCommit(reportSha, directMergeParentShas);
+    const recordedFingerprintValue = normalizeDependencyFingerprintValue(
+      parsedReport?.generatedFor?.dependencyFingerprint
+    );
+    if (!recordedFingerprintValue) {
+      const recordedCommit = matchingMergeParentSha
+        ? `direct merge parent ${matchingMergeParentSha}`
+        : `commit ${reportSha}`;
+      issues.push(
+        `${report.file} was generated for ${recordedCommit} without dependency fingerprint; refresh with npm run ${report.refreshScript} or run npm run postmerge:evidence on main.`
+      );
+    } else if (recordedFingerprintValue) {
+      // A matching commit or preserved mtime cannot prove unchanged report inputs.
+      const expectedFingerprint = buildDependencyFingerprint({
+        root: ROOT,
+        dependencyFiles: report.dependsOn || [],
+      });
+      if (recordedFingerprintValue !== expectedFingerprint.value) {
+        issues.push(
+          `${report.file} is stale by real dependency fingerprint: generated for ${reportSha} with ${recordedFingerprintValue}, expected ${expectedFingerprint.value}; refresh with npm run ${report.refreshScript}.`
+        );
+      }
+    }
+
+    if (
+      typeof parsedReport?.gitDirty === 'boolean' &&
+      parsedReport.gitDirty !== currentGitState.gitDirty
+    ) {
+      issues.push(
+        `${report.file} recorded worktree=${parsedReport.gitDirty ? 'dirty' : 'clean'}, current worktree is ${currentGitState.gitDirty ? 'dirty' : 'clean'}.`
+      );
+    }
+
+    const reportMtimeMs = fs.statSync(reportPath).mtimeMs;
+    for (const dependencyFile of report.dependsOn || []) {
+      const dependencyPath = path.join(ROOT, dependencyFile);
+      if (!fs.existsSync(dependencyPath)) {
+        continue;
+      }
+
+      const dependencyMtimeMs = fs.statSync(dependencyPath).mtimeMs;
+      if (dependencyMtimeMs > reportMtimeMs) {
+        issues.push(`${report.file} is older than dependency ${dependencyFile}.`);
+      }
     }
   }
-}
 
-if (issues.length > 0 && strictMode) {
-  fail(issues);
-}
-
-if (issues.length > 0) {
-  warn(issues);
-  process.exit(0);
-}
-
-if (advisories.length > 0) {
-  console.warn('[report-freshness] Provenance advisories:');
-  for (const advisory of advisories) {
-    console.warn(`- ${advisory}`);
+  if (issues.length > 0 && strictMode) {
+    fail(issues);
   }
-}
 
-console.log(
-  `[report-freshness] OK (${selectedReports.length} reports match ${currentGitSha} or a direct merge parent, worktree=${currentGitState.gitDirty ? 'dirty' : 'clean'})`
-);
+  if (issues.length > 0) {
+    warn(issues);
+    process.exit(0);
+  }
+
+  if (advisories.length > 0) {
+    console.warn('[report-freshness] Provenance advisories:');
+    for (const advisory of advisories) {
+      console.warn(`- ${advisory}`);
+    }
+  }
+
+  console.log(
+    `[report-freshness] OK (${selectedReports.length} reports match ${currentGitSha} or a direct merge parent, worktree=${currentGitState.gitDirty ? 'dirty' : 'clean'})`
+  );
+};
+
+if (isDirectCliEntry(import.meta.url)) {
+  runReportFreshnessCli();
+}

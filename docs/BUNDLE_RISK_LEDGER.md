@@ -26,7 +26,7 @@ Este ledger gobierna los chunks que hoy explican el warning de tamaño de Vite o
 - Treat a near-limit warning as release-visible debt, not a blocker, when the runtime is async or still below the startup ceiling.
 - Do not raise a threshold unless the ledger explains the owner, measured baseline and rollback path.
 - Keep optional HEIC/PDF runtimes and the PDF.js worker out of install-time precache so offline install size does not grow silently.
-- Run `npm run check:runtime-asset-margin` after production build when a runtime asset approaches its warning band.
+- Run `npm run check:bundle-budget` after production build when a runtime asset approaches its warning band (includes runtime asset margin).
 
 ## Next recommended PR
 
@@ -35,7 +35,7 @@ Open a focused follow-up PR for one of these, not both:
 1. Reduce `app-authenticated-shell` by moving one more secondary authenticated concern behind a lazy boundary.
 2. Separate PDF generation/viewer dependencies more finely so `vendor-pdf-lib`, `vendor-pdf-core` and `vendor-pdfjs` can be reasoned about by workflow instead of as one PDF family.
 
-The next PR should include `npm run build`, `npm run check:bundle-budget`, `npm run check:chunk-graph`, `npm run check:runtime-asset-margin` and one targeted build/static test proving the dependency no longer belongs to the startup path.
+The next PR should include `npm run build`, `npm run check:bundle-budget`, `npm run check:chunk-graph` and one targeted build/static test proving the dependency no longer belongs to the startup path.
 
 ## PR #469: confirmed-cache ordering (2026-09-22)
 

@@ -258,6 +258,3 @@ shards, Storage, E2E crítico y performance de flujo del mismo run. Esa lista es
 cada pack especializado.
 Los scopes parciales omiten este job de forma intencional. Un artefacto de un intento anterior sólo se reutiliza si pertenece al mismo run y
 árbol probado y acredita una ejecución completa aprobada.
-
-El saneamiento y los contratos conservados se documentan en
-[Saneamiento de la suite](TEST_SUITE_SANITIZATION.md).

@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from './config/onlineOnlyAssets.mjs';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
+import {
+  formatRuntimeAssetMarginMarkdown,
+  loadRuntimeAssetMarginReport,
+} from './lib/runtimeAssetMargin.mjs';
 import { extractStaticRelativeJsImports } from './lib/staticChunkImports.mjs';
 
 const toKb = value => `${(value / 1024).toFixed(1)} KB`;
@@ -421,5 +425,16 @@ if (isDirectCliEntry(import.meta.url)) {
   }
   if (result.status !== 0) {
     process.exit(result.status);
+  }
+  if (fs.existsSync(path.join(process.cwd(), 'scripts/config/bundle-risk-ledger.json'))) {
+    const marginReport = loadRuntimeAssetMarginReport({ root: process.cwd() });
+    if (marginReport.status === 'blocking') {
+      console.error('[runtime-asset-margin] Blocking runtime asset margin:');
+      console.error('\n' + formatRuntimeAssetMarginMarkdown(marginReport));
+      process.exit(1);
+    }
+    console.log(
+      `[runtime-asset-margin] ${marginReport.status.toUpperCase()} - ${marginReport.trackedSurfaces.length} tracked surfaces, ${marginReport.topAssets.length} top assets.`
+    );
   }
 }

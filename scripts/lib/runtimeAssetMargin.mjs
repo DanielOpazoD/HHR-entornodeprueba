@@ -2,8 +2,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { classifyBuildAssetBudget } from './bundleBudgetSupport.mjs';
-import { isDirectCliEntry } from './lib/cliEntry.mjs';
+import { classifyBuildAssetBudget } from '../bundleBudgetSupport.mjs';
+import { isDirectCliEntry } from './cliEntry.mjs';
 
 export const RUNTIME_ASSET_MARGIN_GENERATED_AT = 'stable:runtime-asset-margin';
 

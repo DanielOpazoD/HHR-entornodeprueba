@@ -127,8 +127,7 @@ mensual ni su escritura clínica.
 
 La atribución se vuelve a validar dentro de la transacción del lote clínico, leyendo
 ambos días. Un reingreso concurrente con el mismo documento bloquea la atribución.
-El orden de despliegue de [la protección y el productor](CUDYR_DOCUMENTARY_ROLLOUT.md)
-debe completarse antes de activar esta lectura. Por eso la recuperación documental
+El despliegue de la protección y el productor debe completarse antes de activar esta lectura. Por eso la recuperación documental
 solo se habilita en el modo clínico `enforced`
 y usa la versión 3 del contrato de campos existente. Los servidores anteriores
 rechazan esa versión antes de escribir; el flujo queda pendiente durante el despliegue,

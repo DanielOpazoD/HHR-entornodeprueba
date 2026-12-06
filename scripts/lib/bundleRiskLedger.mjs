@@ -2,8 +2,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { ONLINE_ONLY_PRECACHE_PATTERNS } from './config/onlineOnlyAssets.mjs';
-import { isDirectCliEntry } from './lib/cliEntry.mjs';
+import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../config/onlineOnlyAssets.mjs';
+import { isDirectCliEntry } from './cliEntry.mjs';
 
 export const BUNDLE_RISK_LEDGER_GENERATED_AT = 'stable:bundle-risk-ledger';
 

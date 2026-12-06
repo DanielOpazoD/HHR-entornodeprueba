@@ -60,11 +60,8 @@ export const execute<Op>PatientCommand = async (
 Pilots iniciales para `discharge` y `transfer` existieron y demostraron que el
 contrato escala más allá de `admit`, pero fueron eliminados (audit
 2026-05-03) por no tener callers en producción y duplicar 65-70% del código
-con sus adoption facades. La auditoría completa con justificación está en
-[AUDIT_2026-05_PILOT_FACADE_OVERLAP.md](../archive/AUDIT_2026-05_PILOT_FACADE_OVERLAP.md).
-Las adoption facades que los reemplazaron tampoco llegaron a encenderse y se
-retiraron el 2026-11-17 (ver
-[ADR_CANONICAL_WRITE_ADOPTION_FACADES](../archive/ADR_CANONICAL_WRITE_ADOPTION_FACADES.md)).
+con sus adoption facades. Las adoption facades que los reemplazaron tampoco
+llegaron a encenderse y se retiraron el 2026-11-17.
 Discharge y transfer escriben por `usePatientDischarges` / `usePatientTransfers`.
 
 ## Cobertura mínima de tests
@@ -100,6 +97,4 @@ auditoría y dispatch a UI con estilos divergentes. Eso producía:
   basta con retornar `ApplicationOutcome<...>` sin separar puerto + comando.
 - Cuando la persistencia legacy es muy rica para encapsularla en un puerto
   simple (caso discharge/transfer en este repo), no envolverla en una fachada
-  apagada: el intento quedó registrado en
-  [ADR_CANONICAL_WRITE_ADOPTION_FACADES](../archive/ADR_CANONICAL_WRITE_ADOPTION_FACADES.md)
-  y se retiró sin haberse encendido.
+  apagada: el intento previo se retiró el 2026-11-17 sin haberse encendido.
