@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusContext } from '@/context/CensusContext';
 import { useAuth } from '@/context/AuthContext';
-import { useDailyRecordData, useDailyRecordSync } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord, useDailyRecordSyncStateReader } from '@/context/DailyRecordContext';
 import { useExportManager } from '@/hooks/useExportManager';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 
@@ -21,8 +21,8 @@ vi.mock('@/context/CensusContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: vi.fn(),
-  useDailyRecordSync: vi.fn(),
+  useDailyRecordRecord: vi.fn(),
+  useDailyRecordSyncStateReader: vi.fn(),
 }));
 
 vi.mock('@/context/AuthContext', () => ({
@@ -131,20 +131,16 @@ describe('useAppContentRuntime', () => {
       byteLength: 1024,
     });
 
-    vi.mocked(useDailyRecordData).mockImplementation(
+    vi.mocked(useDailyRecordRecord).mockImplementation(
       () =>
-        ({
-          record: recordAvailable ? { date: selectedDate } : null,
-        }) as unknown as ReturnType<typeof useDailyRecordData>
+        (recordAvailable ? { date: selectedDate } : null) as unknown as ReturnType<
+          typeof useDailyRecordRecord
+        >
     );
-    vi.mocked(useDailyRecordSync).mockImplementation(
-      () =>
-        ({
-          syncStatus: syncStatusValue,
-          hasSaveException,
-          lastSyncTime: 'now',
-        }) as unknown as ReturnType<typeof useDailyRecordSync>
-    );
+    vi.mocked(useDailyRecordSyncStateReader).mockImplementation(() => () => ({
+      syncStatus: syncStatusValue,
+      hasSaveException,
+    }));
 
     vi.mocked(useCensusContext).mockImplementation(
       () =>
@@ -244,8 +240,8 @@ describe('useAppContentRuntime', () => {
     const firstRecord = { date: selectedDate, lastUpdated: 't1' };
     const secondRecord = { date: selectedDate, lastUpdated: 't2' };
     let currentRecord = firstRecord;
-    vi.mocked(useDailyRecordData).mockImplementation(
-      () => ({ record: currentRecord }) as unknown as ReturnType<typeof useDailyRecordData>
+    vi.mocked(useDailyRecordRecord).mockImplementation(
+      () => currentRecord as unknown as ReturnType<typeof useDailyRecordRecord>
     );
 
     const { rerender } = renderHook(() => useAppContentRuntime({ ui }));

@@ -3,14 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useCensusActionDependencies } from '@/features/census/hooks/useCensusActionDependencies';
 
-const mockedUseDailyRecordData = vi.fn();
+const mockedUseDailyRecordRecord = vi.fn();
+const mockedUseDailyRecordStability = vi.fn();
 const mockedUseDailyRecordBedActions = vi.fn();
 const mockedUseDailyRecordMovementActions = vi.fn();
 const mockedUseConfirmDialog = vi.fn();
 const mockedUseNotification = vi.fn();
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => mockedUseDailyRecordData(),
+  useDailyRecordRecord: () => mockedUseDailyRecordRecord(),
+  useDailyRecordStability: () => mockedUseDailyRecordStability(),
 }));
 
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
@@ -39,10 +41,8 @@ describe('useCensusActionDependencies', () => {
     const confirm = vi.fn();
     const notifyError = vi.fn();
 
-    mockedUseDailyRecordData.mockReturnValue({
-      record: null,
-      stabilityRules: { canPerformActions: true },
-    });
+    mockedUseDailyRecordRecord.mockReturnValue(null);
+    mockedUseDailyRecordStability.mockReturnValue({ canPerformActions: true });
     mockedUseDailyRecordBedActions.mockReturnValue({
       clearPatient,
       moveOrCopyPatient,

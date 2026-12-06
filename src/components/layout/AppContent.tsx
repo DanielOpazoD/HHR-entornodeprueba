@@ -90,7 +90,7 @@ const DeferredReminderCenterProvider: React.FC<{
   );
 };
 
-export const AppContent: React.FC<AppContentProps> = ({
+export const AppContent: React.FC<AppContentProps> = React.memo(function AppContent({
   ui,
   renderModuleRouter,
   overlayViews,
@@ -101,7 +101,7 @@ export const AppContent: React.FC<AppContentProps> = ({
   onPrefetchDay,
   secondaryStartupReady = true,
   postRemoteStartupReady = secondaryStartupReady,
-}) => {
+}) {
   const runtime = useAppContentRuntime({
     ui,
     canVerifyArchiveStatusReady: postRemoteStartupReady,
@@ -163,4 +163,4 @@ export const AppContent: React.FC<AppContentProps> = ({
       </div>
     </DeferredReminderCenterProvider>
   );
-};
+});

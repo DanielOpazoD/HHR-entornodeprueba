@@ -118,7 +118,14 @@ export interface DailyRecordMovementActions extends PatientMovementActions {
   convertCmaToTransfer: (id: string) => void;
 }
 
+export interface DailyRecordSyncStateSnapshot {
+  syncStatus: SyncStatus;
+  hasSaveException?: boolean;
+}
+
 export interface DailyRecordActionsContextType
-  extends DailyRecordDayActions, DailyRecordPersistenceActions, DailyRecordBedActions {}
+  extends DailyRecordDayActions, DailyRecordPersistenceActions, DailyRecordBedActions {
+  readSyncState?: () => DailyRecordSyncStateSnapshot;
+}
 
 export type DailyRecordContextType = DailyRecordDataContextType & DailyRecordActionsContextType;

@@ -214,4 +214,5 @@ export {
   useDailyRecordBedActions,
   useDailyRecordDayActions,
   useDailyRecordPersistenceActions,
+  useDailyRecordSyncStateReader,
 } from '@/context/useDailyRecordScopedActions';

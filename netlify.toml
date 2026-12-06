@@ -159,6 +159,11 @@
   [headers.values]
     Cache-Control = "no-cache, no-store, must-revalidate"
 
+[[headers]]
+  for = "/runtime-contract.json"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
 # Cache-Control: Vite hashed assets are immutable and safe to cache forever
 [[headers]]
   for = "/assets/*"

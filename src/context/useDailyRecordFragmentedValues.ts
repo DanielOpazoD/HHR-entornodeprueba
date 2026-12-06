@@ -1,6 +1,6 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type {
   DailyRecordActionsContextType,
   DailyRecordContextType,
@@ -77,14 +77,22 @@ export const useDailyRecordFragmentedValues = (
   value: DailyRecordContextType
 ): UseDailyRecordFragmentedValuesResult => {
   const bootstrapPhaseValue: DailyRecordBootstrapPhase = value?.bootstrapPhase || 'local_only';
+  const syncStatus = value?.syncStatus || 'idle';
+  const hasSaveException = value?.hasSaveException;
+  const syncStateRef = useRef({ syncStatus, hasSaveException });
+  useLayoutEffect(() => {
+    syncStateRef.current = { syncStatus, hasSaveException };
+  }, [syncStatus, hasSaveException]);
+  const readSyncState = useCallback(() => syncStateRef.current, []);
+
   const syncValue = useMemo(
     () => ({
-      syncStatus: value?.syncStatus || 'idle',
-      hasSaveException: value?.hasSaveException,
+      syncStatus,
+      hasSaveException,
       lastSyncTime: value?.lastSyncTime || null,
       bootstrapPhase: bootstrapPhaseValue,
     }),
-    [bootstrapPhaseValue, value?.hasSaveException, value?.syncStatus, value?.lastSyncTime]
+    [bootstrapPhaseValue, hasSaveException, syncStatus, value?.lastSyncTime]
   );
 
   const bedsValue = useMemo(() => value?.record?.beds || null, [value?.record?.beds]);
@@ -189,6 +197,7 @@ export const useDailyRecordFragmentedValues = (
         updateBlockedReason: value?.updateBlockedReason,
         toggleBedType: value?.toggleBedType,
         copyPatientToDate: value?.copyPatientToDate,
+        readSyncState,
       }) as DailyRecordActionsContextType,
     [
       value?.createDay,
@@ -208,6 +217,7 @@ export const useDailyRecordFragmentedValues = (
       value?.updateBlockedReason,
       value?.toggleBedType,
       value?.copyPatientToDate,
+      readSyncState,
     ]
   );
 

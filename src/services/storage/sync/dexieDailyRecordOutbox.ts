@@ -220,33 +220,44 @@ export const foldWriteIntoOutbox = ({
   const patchBaseValues = { ...previous?.patchBaseValues };
   const patchBaseRevisions = { ...previous?.patchBaseRevisions };
   if (patchWrite) {
-    // Where an edit was stripped, this write's base is the value that edit was written over,
-    // never its unsent text (#1661): the server holding that value is not a change elsewhere.
-    const remaining = stripped?.task.syncContract?.changedPaths ?? [];
-    const heldBases = Object.fromEntries(
-      (stripped ? (existing?.syncContract?.changedPaths ?? []) : [])
-        .filter(
-          path => !remaining.includes(path) && Object.hasOwn(existing?.patchBaseValues ?? {}, path)
-        )
-        .map(path => [path, existing?.patchBaseValues?.[path]])
-    ) as DailyRecordPatch;
-    const base = patchWrite.prepare(applyPatches(patchWrite.baseRecord, heldBases), {});
-    for (const path of Object.keys(patchWrite.patch)) {
-      const overlapsPending = (previous?.syncContract?.changedPaths ?? ['*']).some(
+    // Only capture bases for paths not already owned by a pending write on this day.
+    const pathsToCapture = Object.keys(patchWrite.patch).filter(path => {
+      if (!previous) return true;
+      return !(previous.syncContract?.changedPaths ?? ['*']).some(
         pending =>
           pending === '*' ||
           pending === path ||
           pending.startsWith(`${path}.`) ||
           path.startsWith(`${pending}.`)
       );
-      if (previous && overlapsPending) continue;
-      patchBaseValues[path] = getValueAtPath(base, path);
-      // The revision of the copy that value came from: the census, or the held edit's own.
-      const revision = Object.hasOwn(heldBases, path)
-        ? existing?.patchBaseRevisions?.[path]
-        : resolveRecordBaseRevision(patchWrite.baseRecord);
-      if (revision === undefined) delete patchBaseRevisions[path];
-      else patchBaseRevisions[path] = revision;
+    });
+    if (pathsToCapture.length > 0) {
+      // Where an edit was stripped, this write's base is the value that edit was written over,
+      // never its unsent text (#1661): the server holding that value is not a change elsewhere.
+      const remaining = stripped?.task.syncContract?.changedPaths ?? [];
+      const heldBases = Object.fromEntries(
+        (stripped ? (existing?.syncContract?.changedPaths ?? []) : [])
+          .filter(
+            path =>
+              !remaining.includes(path) && Object.hasOwn(existing?.patchBaseValues ?? {}, path)
+          )
+          .map(path => [path, existing?.patchBaseValues?.[path]])
+      ) as DailyRecordPatch;
+      // Avoid a second full-record prepare/Zod parse inside the Dexie RW lock when no held edits
+      // were stripped: baseRecord already holds the unpatched local state for those paths.
+      const base =
+        Object.keys(heldBases).length > 0
+          ? patchWrite.prepare(applyPatches(patchWrite.baseRecord, heldBases), {})
+          : patchWrite.baseRecord;
+      for (const path of pathsToCapture) {
+        patchBaseValues[path] = getValueAtPath(base, path);
+        // The revision of the copy that value came from: the census, or the held edit's own.
+        const revision = Object.hasOwn(heldBases, path)
+          ? existing?.patchBaseRevisions?.[path]
+          : resolveRecordBaseRevision(patchWrite.baseRecord);
+        if (revision === undefined) delete patchBaseRevisions[path];
+        else patchBaseRevisions[path] = revision;
+      }
     }
   }
   // A direct write of fields the held conflict does not hold: once the server confirms it, the

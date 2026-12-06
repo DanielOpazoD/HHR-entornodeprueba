@@ -143,8 +143,6 @@ const createDateStripRuntime = (overrides: Partial<DateStripRuntime> = {}): Date
   auth: createAuth({ role: 'admin' }),
   dateNav: createDateNav(),
   censusEmail: createCensusEmail(),
-  syncStatus: 'saved',
-  lastSyncTime: new Date('2026-04-22T08:00:00.000Z'),
   exportManager: createExportManager(),
   canUseCensusExports: true,
   handleExportExcel: vi.fn().mockResolvedValue(undefined),
@@ -365,8 +363,6 @@ describe('appContentChromeController', () => {
       runtime: createDateStripRuntime({
         auth: createAuth({ role: 'doctor_urgency' }),
         dateNav: createDateNav({ existingDaysInMonth: [] }),
-        syncStatus: 'idle',
-        lastSyncTime: null,
         censusAccessProfile: 'default',
       }),
       censusQuickActionPatients: [],
@@ -391,7 +387,6 @@ describe('appContentChromeController', () => {
         daysInMonth: 31,
         existingDaysInMonth: [3],
       }),
-      lastSyncTime: null,
       exportManager: createExportManager({
         handlePrintWithBrowserOptions,
       }),
