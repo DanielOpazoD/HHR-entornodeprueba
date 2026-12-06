@@ -120,15 +120,6 @@ const forbiddenPatterns = [
     },
   },
 ];
-const DEPRECATED_IMPORTS = [
-  {
-    importPath: '@/shared/controllerResult',
-    ruleId: 'deprecated-shared-controller-result',
-    description:
-      'Generic controller result contracts must import from "@/shared/contracts/controllerResult"; shared/controllerResult is a compatibility shim.',
-    allowBypass: file => file === 'src/shared/controllerResult.ts' || file.startsWith('src/tests/'),
-  },
-];
 const failures = [];
 
 const getSourceBasenameSet = dirPath => {
@@ -219,20 +210,6 @@ for (const file of trackedFiles) {
       rule: {
         id: boundary.ruleId,
         description: boundary.description,
-      },
-    });
-  }
-
-  for (const deprecatedImport of DEPRECATED_IMPORTS) {
-    if (deprecatedImport.allowBypass(file) || !source.includes(deprecatedImport.importPath)) {
-      continue;
-    }
-
-    failures.push({
-      file,
-      rule: {
-        id: deprecatedImport.ruleId,
-        description: deprecatedImport.description,
       },
     });
   }

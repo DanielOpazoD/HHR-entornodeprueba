@@ -45,7 +45,6 @@ updates:
           - pdf-lib
           - pdfjs-dist
           - pizzip
-          - xlsx-populate
         update-types:
           - patch
           - minor
@@ -154,7 +153,6 @@ updates:
           - minor
       repository-tooling-minor:
         patterns:
-          - '@netlify/config'
           - lint-staged
           - prettier
         update-types:

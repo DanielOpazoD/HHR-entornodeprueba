@@ -12,7 +12,6 @@ import {
   ONLINE_ONLY_PRECACHE_PATTERNS,
 } from './scripts/config/onlineOnlyAssets.mjs';
 import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
-import { netlifyFunctionDevServerPlugin } from './scripts/config/netlifyFunctionDevServer';
 import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
 import { startupPublicAssetsPlugin } from './scripts/config/startupPublicAssetsPlugin';
 import { preloadAppChunkPlugin } from './scripts/config/preloadAppChunkPlugin';
@@ -126,7 +125,6 @@ export default defineConfig(({ mode }) => {
       extensionDownloadPlugin(__dirname),
       versionRuntimePlugin(buildVersionInfo),
       excelJsRuntimeAssetPlugin(),
-      netlifyFunctionDevServerPlugin(),
       minsalSharedInteropPlugin(__dirname),
       // plugin-react supports fastRefresh at runtime, but current bundled types
       // do not expose the option in this repo's version matrix.
