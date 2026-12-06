@@ -162,6 +162,8 @@ export const torax: TransferPaperworkPack = {
           /(?:Colonization|Infection)$/.test(field.key)
             ? {
                 ...field,
+                // A checkbox is a different answer from the dates requested by Calvo/INCA.
+                key: field.key + 'Status',
                 options: ['Sí', 'No'],
                 label: field.key.endsWith('Colonization') ? 'Colonización' : 'Infección activa',
               }

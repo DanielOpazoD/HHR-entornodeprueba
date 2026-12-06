@@ -44,6 +44,8 @@ además de propiedades personales y vínculos externos. Las pruebas usan pacient
 
 - Nombre, identificación, diagnóstico, ingreso, fecha del Censo y destino proceden del
   episodio correspondiente. Se reutilizan respuestas comunes entre sus documentos.
+- Las fechas de colonización/infección y las casillas Sí/No de INT se guardan por separado;
+  cambiar de destino no convierte ni sobrescribe esas respuestas distintas.
 - Las respuestas clínicas no confirmadas se muestran como **Por aclarar**. No se transforman
   automáticamente en «No» ni se memorizan como constantes para pacientes posteriores.
 - Los detalles condicionales se conservan en el borrador, pero no se exportan cuando su
