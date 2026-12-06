@@ -137,9 +137,7 @@ jobs:
       - name: Run Firebase Functions tests
         run: >-
           npx vitest run src/tests/functions
-          src/tests/build/firebaseFunctionDeployVerification.test.ts
-          src/tests/build/firebaseFunctionDeleteResult.test.ts
-          src/tests/build/firebaseFunctionRegionVerification.test.ts
+          src/tests/build/functionDeploymentSupport.test.ts
 
       - name: Validate serverless contracts and runtime scripts
         run: |
@@ -933,14 +931,11 @@ jobs:
         env:
           PREVIEW_SMOKE_INCLUDE_DICOM: ${{ needs.ci-scope.outputs.run-dicom-preview != 'false' }}
 
-      - name: Enforce preview bootstrap report artifact
-        run: test -f reports/e2e/preview-bootstrap/report.json
-
-      - name: Record preview bootstrap artifact provenance
-        run: npm run write:preview-bootstrap-provenance
-
-      - name: Validate preview bootstrap artifact evidence
-        run: npm run check:preview-bootstrap-evidence
+      - name: Record and validate preview bootstrap evidence
+        run: |
+          test -f reports/e2e/preview-bootstrap/report.json
+          npm run write:preview-bootstrap-provenance
+          npm run check:preview-bootstrap-evidence
 
       - name: Upload preview bootstrap artifacts
         if: always()
@@ -1050,16 +1045,12 @@ jobs:
           name: dist
           path: dist
 
-      - name: Validate flow performance evidence
+      - name: Validate flow performance and regenerate operational health
         run: |
           node scripts/check-playwright-report-clean.mjs reports/e2e/flow-performance-playwright-report.json --label flow-performance
           npm run check:flow-performance-budget
-
-      - name: Regenerate operational health from final runtime evidence
-        run: npm run report:operational-health
-
-      - name: Enforce final operational health freshness
-        run: npm run check:report-freshness:strict -- --only operational-health
+          npm run report:operational-health
+          npm run check:report-freshness:strict -- --only operational-health
 
       - name: Upload final operational health + flow evidence artifacts
         uses: actions/upload-artifact@v7
@@ -1295,20 +1286,13 @@ jobs:
       - name: Validate CI artifact contract
         run: npm run check:guardrail-governance
 
-      - name: Verify build artifact availability
-        run: node scripts/verify-github-run-artifact.mjs --artifact dist --producer build-budget
+      - name: Verify required release artifacts availability
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Verify preview bootstrap artifact availability
-        run: node scripts/verify-github-run-artifact.mjs --artifact preview-bootstrap-artifacts --producer final-confidence-and-readiness
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Verify critical coverage artifact availability
-        run: node scripts/verify-github-run-artifact.mjs --artifact critical-coverage --producer critical-coverage-report
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/verify-github-run-artifact.mjs --artifact dist --producer build-budget
+          node scripts/verify-github-run-artifact.mjs --artifact preview-bootstrap-artifacts --producer final-confidence-and-readiness
+          node scripts/verify-github-run-artifact.mjs --artifact critical-coverage --producer critical-coverage-report
 
       - name: Download build artifacts
         uses: actions/download-artifact@v7
@@ -1350,11 +1334,10 @@ jobs:
           node scripts/check-playwright-report-clean.mjs reports/e2e/flow-performance-playwright-report.json --label flow-performance
           npm run check:flow-performance-budget
 
-      - name: Generate post-merge release evidence
-        run: npm run postmerge:evidence
-
-      - name: Verify post-merge release evidence
-        run: npm run check:postmerge-evidence:strict
+      - name: Generate and verify post-merge release evidence
+        run: |
+          npm run postmerge:evidence
+          npm run check:postmerge-evidence:strict
 
       - name: Upload post-merge release evidence
         if: always()

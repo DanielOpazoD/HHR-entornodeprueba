@@ -3,7 +3,10 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectPlaywrightReportIssues } from '../../../scripts/check-playwright-report-clean.mjs';
+import {
+  collectPlaywrightReportIssues,
+  collectPlaywrightReportPathIsolationIssues,
+} from '../../../scripts/check-playwright-report-clean.mjs';
 
 const tmpRoots: string[] = [];
 
@@ -166,4 +169,54 @@ it.each([0, 1])(
 it('accepts a collection report with skipped cases when execution is not required', () => {
   const reportPath = makeReport({ expected: 0, unexpected: 0, flaky: 0, skipped: 38 });
   expect(collectPlaywrightReportIssues(reportPath, { requireAnyRecordedTest: false })).toEqual([]);
+});
+
+describe('Playwright report path isolation', () => {
+  const makeIsolationRoot = () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'playwright-report-isolation-'));
+    tmpRoots.push(root);
+    return root;
+  };
+
+  it('accepts two independent report files', () => {
+    const root = makeIsolationRoot();
+    expect(
+      collectPlaywrightReportPathIsolationIssues(
+        path.join(root, 'critical.json'),
+        path.join(root, 'performance.json')
+      )
+    ).toEqual([]);
+  });
+
+  it('rejects normalized aliases for the same report file', () => {
+    const root = makeIsolationRoot();
+    const criticalPath = path.join(root, 'critical.json');
+    expect(
+      collectPlaywrightReportPathIsolationIssues(
+        criticalPath,
+        path.join(root, '.', 'critical.json')
+      )
+    ).toContain('Critical E2E and flow performance reports must use different paths.');
+  });
+
+  it('rejects a dangling symlink that could redirect critical evidence', () => {
+    const root = makeIsolationRoot();
+    const criticalPath = path.join(root, 'critical.json');
+    const performancePath = path.join(root, 'performance.json');
+    fs.symlinkSync(performancePath, criticalPath);
+    expect(collectPlaywrightReportPathIsolationIssues(criticalPath, performancePath)).toContain(
+      'Critical E2E report path must not be a symbolic link.'
+    );
+  });
+
+  it('rejects hardlinks that refer to the same existing file', () => {
+    const root = makeIsolationRoot();
+    const criticalPath = path.join(root, 'critical.json');
+    const performancePath = path.join(root, 'performance.json');
+    fs.writeFileSync(criticalPath, '{}', 'utf8');
+    fs.linkSync(criticalPath, performancePath);
+    expect(collectPlaywrightReportPathIsolationIssues(criticalPath, performancePath)).toContain(
+      'Critical E2E and flow performance reports must not share the same file.'
+    );
+  });
 });
