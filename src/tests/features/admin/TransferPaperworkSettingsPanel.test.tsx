@@ -31,8 +31,14 @@ const chooseCovid = () =>
     target: { value: 'salvador-covid' },
   });
 
-const changeMode = (label: string, mode: string) =>
+const searchFor = (label: string) =>
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar campo' }), {
+    target: { value: label },
+  });
+const changeMode = (label: string, mode: string) => {
+  searchFor(label);
   fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value: mode } });
+};
 
 describe('TransferPaperworkSettingsPanel', () => {
   beforeEach(() => {
@@ -57,6 +63,7 @@ describe('TransferPaperworkSettingsPanel', () => {
     chooseCovid();
     expect(screen.queryByRole('combobox', { name: 'Nombre del paciente' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'RUN' })).not.toBeInTheDocument();
+    searchFor('Tos');
     expect(
       within(screen.getByRole('combobox', { name: 'Tos' })).queryByRole('option', {
         name: 'Fijar valor institucional',
@@ -94,11 +101,13 @@ describe('TransferPaperworkSettingsPanel', () => {
     render(<TransferPaperworkSettingsPanel />);
     chooseCovid();
     changeMode('Cargo de la persona responsable', 'fixed');
+    searchFor('Tos');
+    const submit = screen.getByRole('button', { name: 'Guardar configuración' });
+    fireEvent.click(submit);
     const input = screen.getByRole('textbox', {
       name: 'Valor fijo para Cargo de la persona responsable',
     });
-    const submit = screen.getByRole('button', { name: 'Guardar configuración' });
-    fireEvent.click(submit);
+    expect(input).toHaveFocus();
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(save).not.toHaveBeenCalled();
 

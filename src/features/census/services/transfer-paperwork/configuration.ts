@@ -1,5 +1,6 @@
 import {
   getTransferPaperworkFieldValue,
+  transferPaperworkPacks,
   type TransferPaperworkDocument,
   type TransferPaperworkField,
 } from './catalog';
@@ -115,3 +116,47 @@ export const isTransferPaperworkFieldApplicable = (
   if (configuration?.[condition.key]?.mode === 'hidden') return false;
   return values[condition.key] === condition.value;
 };
+
+export function updateTransferPaperworkRules(
+  configuration: TransferPaperworkConfiguration,
+  packId: string,
+  documentId: string,
+  changes: Readonly<Record<string, TransferPaperworkFieldRule | undefined>>
+): TransferPaperworkConfiguration {
+  const updated = { ...configuration };
+  const documents = { ...updated[packId] };
+  const fields = { ...documents[documentId] };
+  for (const [key, rule] of Object.entries(changes)) {
+    if (rule) fields[key] = rule;
+    else delete fields[key];
+  }
+
+  if (Object.keys(fields).length) documents[documentId] = fields;
+  else delete documents[documentId];
+
+  if (Object.keys(documents).length) updated[packId] = documents;
+  else delete updated[packId];
+  return updated;
+}
+
+export function validateTransferPaperworkConfiguration(
+  configuration: TransferPaperworkConfiguration
+) {
+  const normalized: Record<string, Record<string, TransferPaperworkDocumentConfiguration>> = {};
+  for (const pack of transferPaperworkPacks) {
+    for (const document of pack.documents) {
+      const rules = configuration[pack.id]?.[document.id];
+      if (!rules) continue;
+      const fields: Record<string, TransferPaperworkFieldRule> = {};
+      for (const field of document.fields) {
+        const candidate = rules[field.key];
+        if (!candidate) continue;
+        const rule = resolveTransferPaperworkFieldRule(field, candidate);
+        if (!rule) return { invalid: { packId: pack.id, document, field } };
+        fields[field.key] = rule;
+      }
+      if (Object.keys(fields).length) (normalized[pack.id] ??= {})[document.id] = fields;
+    }
+  }
+  return { configuration: normalized };
+}

@@ -25,7 +25,7 @@ describe('TransferModal', () => {
       />
     );
 
-    expect(screen.getByText('Estado final')).toBeInTheDocument();
+    expect(screen.getByText(/como egreso de esta cama/)).toBeInTheDocument();
     expect(screen.getByText(/traslado clínico/i)).toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe('TransferModal', () => {
       />
     );
 
-    fireEvent.change(screen.getAllByRole('combobox')[0], {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Medio de Evacuación' }), {
       target: { value: EVACUATION_METHOD_COMMERCIAL },
     });
 

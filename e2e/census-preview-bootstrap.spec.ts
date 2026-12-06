@@ -1366,11 +1366,32 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   const selectIaas = () =>
     paperwork.getByRole('radio', { name: /Formulario de traslado IAAS/ }).check();
 
+  const section = (label: string) =>
+    paperwork.getByRole('combobox', { name: 'Sección', exact: true }).selectOption({ label });
+  for (const [width, height] of [
+    [1366, 768],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(paperwork.getByRole('button', { name: 'Descargar XLSX' })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(paperwork.getByRole('button', { name: 'Guardar preparación' })).toBeInViewport({
+      ratio: 1,
+    });
+  }
+  await paperwork.getByLabel('Documento de traslado').selectOption('salvador-covid');
+  await expect(paperwork.getByLabel('Tos', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await selectIaas();
+  await section('Evaluaciones y observación');
   await expect(paperwork.getByText(/12 · Riesgo alto/)).toBeVisible();
   await expect(workflowState('Egreso confirmado')).toHaveText('Por confirmar');
+  await section('Datos comunes');
   await paperwork.getByLabel('Responsable de los formularios').fill('Referente de prueba');
   await selectCovid();
   await paperwork.getByLabel('Tos', { exact: true }).selectOption('No');
+  await section('Evaluaciones y observación');
   await paperwork.getByLabel('Observación de enfermería al traslado').fill('Observación sintética');
   await paperwork.getByRole('button', { name: 'Guardar preparación' }).click();
   await expect(paperwork.getByText(/Preparación guardada/)).toBeVisible();
@@ -1378,6 +1399,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await page.reload();
   await openTransfer();
   await prepare.click();
+  await section('Datos comunes');
   await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
     'Referente de prueba'
   );
@@ -1395,7 +1417,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await selectIaas();
   await review();
   await expect(workflowState('Documentación revisada')).toHaveText('2 de 4');
-  await paperwork.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
+  await paperwork.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
   await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
 
   const paperworkButton = page.getByRole('button', {
@@ -1404,6 +1426,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await paperworkButton.click();
   await expect(workflowState('Egreso confirmado')).toHaveText('Sí');
   await expect(workflowState('Envío registrado')).toHaveText('1 de 4');
+  await section('Evaluaciones y observación');
   await expect(paperwork.getByLabel('Observación de enfermería al traslado')).toHaveValue(
     'Observación sintética'
   );
@@ -1420,6 +1443,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await selectCovid();
   await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('Sí');
   await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
+  await section('Datos comunes');
   await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
     'Referente de prueba'
   );

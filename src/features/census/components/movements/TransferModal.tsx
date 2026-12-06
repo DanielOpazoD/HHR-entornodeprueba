@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { Baby, ClipboardList, Share2 } from 'lucide-react';
+import { Baby, ChevronRight, ClipboardList, Share2 } from 'lucide-react';
 import { getTimeRoundedToStep } from '@/utils/dateUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { TransferEvacuationSection } from '@/features/census/components/movements/transfer/TransferEvacuationSection';
 import { TransferReceivingSection } from '@/features/census/components/movements/transfer/TransferReceivingSection';
 import { MovementDateTimeField } from '@/features/census/components/movements/shared/MovementDateTimeField';
-import { MovementFinalStateNotice } from '@/features/census/components/movements/shared/MovementFinalStateNotice';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { useTransferModalForm } from '@/features/census/components/movements/useTransferModalForm';
 import { useTransferPaperworkPolicy } from '@/features/census/hooks/useTransferPaperworkPolicy';
 import type { TransferModalProps } from '@/features/census/types/censusActionModalContracts';
@@ -254,45 +254,16 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       onClose={closeTransfer}
       title={isEditing ? 'Editar Traslado' : 'Confirmar Traslado'}
       icon={<Share2 size={16} />}
-      size="md"
+      size="xl"
       headerIconColor="text-blue-600"
       variant="white"
+      bodyClassName="transfer-entry p-4 sm:p-5"
     >
-      <div className="space-y-5">
-        {!isEditing && (
-          <MovementFinalStateNotice tone="blue">
-            Se registrará el traslado clínico para esta cama del censo.
-          </MovementFinalStateNotice>
+      <div className="space-y-4">
+        {patient && (
+          <p className="break-words text-sm font-semibold text-slate-900">{patient.patientName}</p>
         )}
-
-        {!isEditing && hasClinicalCrib && (
-          <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-lg flex items-start gap-2 animate-fade-in mb-2">
-            <Baby className="text-blue-500 mt-0.5 shrink-0" size={14} />
-            <div className="space-y-0.5">
-              <p className="text-[9px] font-bold text-blue-900 uppercase tracking-tight">
-                Cuna RN detectada
-              </p>
-              <p className="text-[10px] text-blue-800/80 leading-tight">
-                Se generará un traslado adicional para {clinicalCribName || 'RN'}.
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="space-y-4">
-          <TransferEvacuationSection
-            evacuationMethod={evacuationMethod}
-            evacuationMethodOther={evacuationMethodOther}
-            transferEscort={transferEscort}
-            isPredefinedEscort={isPredefinedEscort}
-            evacuationOtherError={errors.otherEvacuation}
-            escortError={errors.escort}
-            onEvacuationMethodChange={handleEvacuationChange}
-            onEvacuationMethodOtherChange={setEvacuationMethodOther}
-            onEscortSelectChange={handleEscortChange}
-            onEscortValueChange={setTransferEscortValue}
-          />
-
+        <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
           <TransferReceivingSection
             receivingCenter={receivingCenter}
             receivingCenterOther={receivingCenterOther}
@@ -302,6 +273,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           />
 
           <MovementDateTimeField
+            containerClassName="transfer-entry-time"
             label={isEditing ? 'Fecha y Hora de Traslado' : 'Hora de Traslado'}
             showDateInput={isEditing}
             dateValue={transferDate}
@@ -316,53 +288,79 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             onDateChange={setTransferDate}
             onTimeChange={setTransferTime}
           />
-
-          {isEditing && (
-            <label className="block text-xs font-medium text-slate-600">
-              Diagnóstico de egreso
-              <textarea
-                className="mt-1 min-h-20 w-full rounded border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
-                value={diagnosis || ''}
-                onChange={event => onUpdate('diagnosis', event.target.value)}
-              />
-            </label>
-          )}
-          {pack && (
-            <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3 sm:p-4">
-              <button
-                type="button"
-                disabled={!canPrepare || loadingPaperwork === paperworkKey}
-                onClick={() => void openPaperwork()}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60"
-              >
-                <ClipboardList size={16} aria-hidden="true" />
-                {loadingPaperwork === paperworkKey
-                  ? 'Buscando preparación…'
-                  : 'Preparar formularios'}
-              </button>
-              {!canPrepare && (
-                <p className="text-sm text-slate-700">
-                  Vuelve a abrir el traslado cuando el Censo tenga los datos de esta cama.
-                </p>
-              )}
-              {storedDraft && (
-                <p className="text-xs text-slate-600">Hay una preparación guardada en el censo.</p>
-              )}
-            </div>
-          )}
         </div>
-
-        <div className="pt-6 flex justify-end items-center gap-4">
-          <button
-            onClick={closeTransfer}
-            className="text-slate-500 hover:text-slate-700 text-sm font-semibold transition-colors"
-          >
+        {pack && (
+          <div>
+            <button
+              type="button"
+              disabled={!canPrepare || loadingPaperwork === paperworkKey}
+              onClick={() => void openPaperwork()}
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-left text-blue-900 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:opacity-60"
+            >
+              <ClipboardList size={20} aria-hidden="true" className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">
+                  {loadingPaperwork === paperworkKey
+                    ? 'Buscando preparación…'
+                    : storedDraft
+                      ? 'Retomar formularios'
+                      : 'Preparar formularios'}
+                </span>
+                <span className="block text-xs text-blue-900">
+                  {pack.documents.length} {pack.documents.length === 1 ? 'documento' : 'documentos'}
+                  {storedDraft ? ' · Borrador guardado' : ' para completar y descargar'}
+                </span>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+            {!canPrepare && (
+              <p className="mt-1 text-xs text-slate-700">
+                Vuelve a abrir el traslado cuando el Censo tenga los datos de esta cama.
+              </p>
+            )}
+          </div>
+        )}
+        <TransferEvacuationSection
+          evacuationMethod={evacuationMethod}
+          evacuationMethodOther={evacuationMethodOther}
+          transferEscort={transferEscort}
+          isPredefinedEscort={isPredefinedEscort}
+          evacuationOtherError={errors.otherEvacuation}
+          escortError={errors.escort}
+          onEvacuationMethodChange={handleEvacuationChange}
+          onEvacuationMethodOtherChange={setEvacuationMethodOther}
+          onEscortSelectChange={handleEscortChange}
+          onEscortValueChange={setTransferEscortValue}
+        />
+        {isEditing && (
+          <label className="block text-xs font-medium text-slate-600">
+            Diagnóstico de egreso
+            <textarea
+              className="mt-1 min-h-20 w-full rounded border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              value={diagnosis || ''}
+              onChange={event => onUpdate('diagnosis', event.target.value)}
+            />
+          </label>
+        )}
+        {!isEditing && hasClinicalCrib && (
+          <p className="flex items-start gap-2 rounded-md bg-blue-50 p-2 text-sm text-blue-900">
+            <Baby size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>
+              <strong>Cuna RN detectada.</strong> Se generará un traslado adicional para{' '}
+              {clinicalCribName || 'RN'}.
+            </span>
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+          {!isEditing && (
+            <p className="basis-full text-xs text-slate-600">
+              Al confirmar se registrará el traslado clínico como egreso de esta cama.
+            </p>
+          )}
+          <button type="button" onClick={closeTransfer} className={buttonClassName('ghost')}>
             Cancelar
           </button>
-          <button
-            onClick={submit}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-bold shadow-md shadow-blue-600/10 hover:bg-blue-700 transition-all transform active:scale-95"
-          >
+          <button type="button" onClick={submit} className={buttonClassName('primary')}>
             {isEditing ? 'Guardar Cambios' : 'Confirmar Traslado'}
           </button>
         </div>

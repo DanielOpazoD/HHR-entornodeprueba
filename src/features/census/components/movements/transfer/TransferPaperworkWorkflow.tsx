@@ -1,35 +1,183 @@
-import { Download } from 'lucide-react';
-
+import { Check, CheckCheck, Download, FileText, RotateCcw, Send } from 'lucide-react';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import type {
   getTransferPaperworkDocumentStatus,
   TransferPaperworkAction,
-} from '@/features/census/controllers/transferPaperworkController';
+} from '../../../controllers/transferPaperworkController';
 import {
   isTransferPaperworkYesNo,
   type TransferPaperworkDocument,
-} from '@/features/census/services/transfer-paperwork/catalog';
+} from '../../../services/transfer-paperwork/catalog';
 import {
   getTransferPaperworkConfiguredFieldValue,
   isTransferPaperworkFieldApplicable,
   type TransferPaperworkDocumentConfiguration,
-} from '@/features/census/services/transfer-paperwork/configuration';
+} from '../../../services/transfer-paperwork/configuration';
 import { formatClinicalClock, formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
-
-export const paperworkSecondaryButtonClass =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60';
 
 type DocumentStatus = ReturnType<typeof getTransferPaperworkDocumentStatus>;
 
-export const missingPaperworkFields = (
+export function describePaperworkDocument(
   document: TransferPaperworkDocument,
   values: Readonly<Record<string, string>>,
-  configuration?: TransferPaperworkDocumentConfiguration
-) =>
-  document.fields.filter(
+  configuration: TransferPaperworkDocumentConfiguration | undefined,
+  status: DocumentStatus
+) {
+  const unanswered = document.fields.filter(
     field =>
-      field.required &&
+      isTransferPaperworkFieldApplicable(field, values, configuration) &&
+      !configuration?.[field.key] &&
       !getTransferPaperworkConfiguredFieldValue(field, values, configuration).trim()
   );
+  return {
+    document,
+    status,
+    configuration,
+    missing: unanswered.filter(field => field.required),
+    unclear: unanswered.filter(isTransferPaperworkYesNo).length,
+  };
+}
+type DocumentView = ReturnType<typeof describePaperworkDocument>;
+
+const stateLabels: Record<DocumentStatus['state'], string> = {
+  'pending-review': 'Pendiente de revisión',
+  reviewed: 'Revisado',
+  sent: 'Enviado',
+};
+
+function documentSummary({ status, missing, unclear }: DocumentView) {
+  const state = stateLabels[status.state];
+  if (missing.length)
+    return (
+      state +
+      (missing.length === 1
+        ? ' · Falta 1 dato obligatorio'
+        : ` · Faltan ${missing.length} datos obligatorios`)
+    );
+  return unclear ? `${state} · ${unclear} por aclarar` : state;
+}
+
+export function TransferPaperworkMilestones({
+  items,
+  egressConfirmed,
+}: {
+  items: readonly DocumentView[];
+  egressConfirmed: boolean;
+}) {
+  const count = (n: number) => (items.length ? `${n} de ${items.length}` : 'Sin formularios');
+  const milestones = [
+    [
+      'Documentación revisada',
+      count(items.filter(item => item.status.state !== 'pending-review').length),
+    ],
+    ['Envío registrado', count(items.filter(item => item.status.state === 'sent').length)],
+    ['Egreso confirmado', egressConfirmed ? 'Sí' : 'Por confirmar'],
+  ];
+  return (
+    <dl
+      aria-label="Estado del traslado"
+      className="grid grid-cols-3 divide-x divide-slate-200 text-xs"
+    >
+      {milestones.map(([label, value]) => (
+        <div key={label} className="px-2.5 first:pl-0 last:pr-0 sm:px-4">
+          <dt className="leading-tight text-slate-600">{label}</dt>
+          <dd className="mt-0.5 font-semibold text-slate-900">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function TransferPaperworkChecklist({
+  items,
+  selected,
+  onSelect,
+  disabled,
+  prefix,
+}: {
+  items: readonly DocumentView[];
+  selected: string;
+  onSelect: (id: string) => void;
+  disabled: boolean;
+  prefix: string;
+}) {
+  const selectedItem = items.find(item => item.document.id === selected);
+  return (
+    <fieldset
+      disabled={disabled}
+      className="min-w-0 border-b border-slate-200 bg-slate-50/80 px-3 py-2 sm:border-b-0 sm:border-r sm:px-3 sm:py-4"
+    >
+      <legend className="sr-only">Selecciona un documento</legend>
+      <label className="grid gap-1 text-xs font-semibold text-slate-600 sm:hidden">
+        Documento de traslado
+        <select
+          aria-label="Documento de traslado"
+          aria-describedby={prefix + '-mobile-status'}
+          name="paperwork-document"
+          className="h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
+          value={selected}
+          onChange={e => onSelect(e.target.value)}
+        >
+          {items.map(({ document }) => (
+            <option value={document.id} key={document.id}>
+              {document.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {selectedItem && (
+        <p id={prefix + '-mobile-status'} className="mt-1 text-xs text-slate-600 sm:hidden">
+          {documentSummary(selectedItem)}
+        </p>
+      )}
+      <div className="hidden sm:block">
+        <h4 className="mb-2.5 px-2 text-xs font-semibold text-slate-600">
+          Documentos del traslado
+        </h4>
+        <div className="space-y-1.5">
+          {items.map(item => {
+            const { document, status } = item;
+            const id = prefix + '-doc-' + document.id;
+            const Icon =
+              status.state === 'sent' ? CheckCheck : status.state === 'reviewed' ? Check : FileText;
+            return (
+              <div key={id} className="relative">
+                <input
+                  id={id}
+                  type="radio"
+                  name={prefix + '-document'}
+                  value={document.id}
+                  checked={document.id === selected}
+                  onChange={() => onSelect(document.id)}
+                  aria-describedby={id + '-status'}
+                  aria-label={document.label}
+                  className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+                />
+                <label
+                  htmlFor={id}
+                  className="flex min-h-14 cursor-pointer items-start gap-2 rounded-lg border border-transparent px-2.5 py-2 text-slate-700 hover:bg-white peer-checked:border-blue-200 peer-checked:bg-blue-50 peer-checked:text-blue-900 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600"
+                >
+                  <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold leading-tight">
+                      {document.label}
+                    </span>
+                    <span
+                      id={id + '-status'}
+                      className="mt-1 block text-xs font-normal leading-snug text-slate-600"
+                    >
+                      {documentSummary(item)}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </fieldset>
+  );
+}
 
 export function TransferPaperworkConfiguredValues({
   document,
@@ -40,19 +188,21 @@ export function TransferPaperworkConfiguredValues({
 }) {
   const fixed = document.fields.flatMap(field => {
     const rule = configuration?.[field.key];
-    return rule?.mode === 'fixed' ? [{ ...field, value: rule.value }] : [];
+    return rule?.mode === 'fixed'
+      ? [{ key: field.key, label: field.label, value: rule.value }]
+      : [];
   });
   if (!fixed.length) return null;
   return (
-    <details className="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700">
-      <summary className="cursor-pointer font-medium">
+    <details className="text-xs text-slate-600">
+      <summary className="cursor-pointer py-1.5 font-medium">
         Valores fijos del formulario ({fixed.length})
       </summary>
-      <dl className="mt-2 space-y-1">
-        {fixed.map(({ key, label, value }) => (
-          <div key={key} className="grid gap-0.5 break-words sm:grid-cols-2">
-            <dt>{label}</dt>
-            <dd className="font-medium">{value}</dd>
+      <dl className="grid gap-2 py-2 sm:grid-cols-2">
+        {fixed.map(field => (
+          <div key={field.key} className="min-w-0 break-words">
+            <dt>{field.label}</dt>
+            <dd className="font-semibold text-slate-800">{field.value}</dd>
           </div>
         ))}
       </dl>
@@ -60,195 +210,78 @@ export function TransferPaperworkConfiguredValues({
   );
 }
 
-const stateLabels: Record<DocumentStatus['state'], string> = {
-  'pending-review': 'Pendiente de revisión',
-  reviewed: 'Revisado',
-  sent: 'Enviado',
-};
-
-const formatWorkflowTime = (value: string): string => {
+const formatTime = (value: string) => {
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp)
     ? `${formatClinicalDayMonthYear(timestamp)} · ${formatClinicalClock(timestamp)}`
     : '';
 };
 
-interface TransferPaperworkMilestonesProps {
-  statuses: readonly DocumentStatus[];
-  egressConfirmed: boolean;
-}
-
-export function TransferPaperworkMilestones({
-  statuses,
-  egressConfirmed,
-}: TransferPaperworkMilestonesProps) {
-  const reviewedCount = statuses.filter(({ state }) => state !== 'pending-review').length;
-  const sentCount = statuses.filter(({ state }) => state === 'sent').length;
-  const countLabel = (count: number) =>
-    statuses.length ? `${count} de ${statuses.length}` : 'Sin formularios';
-
+export function TransferPaperworkHistory({ status }: { status: DocumentStatus }) {
+  if (!status.lastSentAt && !status.reviewedAt) return null;
   return (
-    <dl
-      aria-label="Estado del traslado"
-      className="grid gap-2 rounded-lg border border-slate-200 px-3 py-3 text-sm sm:grid-cols-3"
-    >
-      <div>
-        <dt className="font-medium text-slate-700">Documentación revisada</dt>
-        <dd className="font-semibold text-slate-900">{countLabel(reviewedCount)}</dd>
-      </div>
-      <div>
-        <dt className="font-medium text-slate-700">Envío registrado</dt>
-        <dd className="font-semibold text-slate-900">{countLabel(sentCount)}</dd>
-      </div>
-      <div>
-        <dt className="font-medium text-slate-700">Egreso confirmado</dt>
-        <dd className="font-semibold text-slate-900">{egressConfirmed ? 'Sí' : 'Por confirmar'}</dd>
-      </div>
-    </dl>
-  );
-}
-
-interface TransferPaperworkChecklistProps {
-  prefix: string;
-  documents: readonly TransferPaperworkDocument[];
-  values: Readonly<Record<string, string>>;
-  statuses: ReadonlyMap<string, DocumentStatus>;
-  configurations?: ReadonlyMap<string, TransferPaperworkDocumentConfiguration>;
-  activeDocumentId: string;
-  disabled: boolean;
-  onSelect: (documentId: string) => void;
-}
-
-export function TransferPaperworkChecklist({
-  prefix,
-  documents,
-  values,
-  statuses,
-  configurations,
-  activeDocumentId,
-  disabled,
-  onSelect,
-}: TransferPaperworkChecklistProps) {
-  return (
-    <fieldset className="space-y-2" disabled={disabled}>
-      <legend className="mb-1 text-sm font-semibold text-slate-900">Selecciona un documento</legend>
-      {documents.map(document => {
-        const configuration = configurations?.get(document.id);
-        const missingCount = missingPaperworkFields(document, values, configuration).length;
-        const unclearCount = document.fields.filter(
-          field =>
-            !configuration?.[field.key] &&
-            isTransferPaperworkFieldApplicable(field, values, configuration) &&
-            isTransferPaperworkYesNo(field) &&
-            !getTransferPaperworkConfiguredFieldValue(field, values, configuration).trim()
-        ).length;
-        const stateLabel = stateLabels[statuses.get(document.id)?.state ?? 'pending-review'];
-        const optionId = `${prefix}-document-${document.id}`;
-        const readinessId = `${optionId}-readiness`;
-
-        return (
-          <div
-            key={document.id}
-            className="flex items-center gap-2 rounded-md border border-slate-200 px-3"
-          >
-            <input
-              id={optionId}
-              name={`${prefix}-document`}
-              type="radio"
-              value={document.id}
-              checked={activeDocumentId === document.id}
-              onChange={() => onSelect(document.id)}
-              aria-describedby={readinessId}
-              className="size-4 accent-blue-700"
-            />
-            <label
-              htmlFor={optionId}
-              className="flex min-h-10 flex-1 cursor-pointer flex-wrap items-center gap-x-1 py-2 text-sm font-medium text-slate-800"
-            >
-              {document.label}{' '}
-              <span className="text-xs text-slate-600">({document.format.toUpperCase()})</span>
-            </label>
-            <span id={readinessId} className="text-right text-xs text-slate-600">
-              <span className="block font-semibold text-slate-800">{stateLabel}</span>
-              {missingCount > 0 && (
-                <span className="block">
-                  {missingCount === 1
-                    ? '1 campo requerido pendiente'
-                    : `${missingCount} campos requeridos pendientes`}
-                </span>
-              )}
-              {unclearCount > 0 && <span className="block">{unclearCount} por aclarar</span>}
-            </span>
-          </div>
-        );
-      })}
-    </fieldset>
-  );
-}
-
-interface TransferPaperworkDocumentActionsProps {
-  sendDescriptionId: string;
-  status: DocumentStatus;
-  format: TransferPaperworkDocument['format'];
-  downloading: boolean;
-  onStatusChange?: (type: TransferPaperworkAction['type']) => void;
-  onDownload: () => void;
-}
-
-export function TransferPaperworkDocumentActions({
-  sendDescriptionId,
-  status,
-  format,
-  downloading,
-  onStatusChange,
-  onDownload,
-}: TransferPaperworkDocumentActionsProps) {
-  const reviewAction = status.state === 'pending-review' ? 'review' : 'reopen';
-  const canRegisterSend = onStatusChange && status.state === 'reviewed';
-
-  return (
-    <>
+    <details className="text-xs text-slate-600">
+      <summary className="cursor-pointer py-1.5 font-medium">Historial del documento</summary>
       {status.reviewedAt && (
-        <p className="text-sm text-slate-700">
-          Revisado el{' '}
-          <time dateTime={status.reviewedAt}>{formatWorkflowTime(status.reviewedAt)}</time>
+        <p>
+          Revisado el <time dateTime={status.reviewedAt}>{formatTime(status.reviewedAt)}</time>
         </p>
       )}
       {status.lastSentAt && (
-        <p className="text-sm text-slate-700">
+        <p>
           Último envío registrado el{' '}
-          <time dateTime={status.lastSentAt}>{formatWorkflowTime(status.lastSentAt)}</time>
+          <time dateTime={status.lastSentAt}>{formatTime(status.lastSentAt)}</time>
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={paperworkSecondaryButtonClass} onClick={onDownload}>
-          <Download size={16} aria-hidden="true" />
-          {downloading ? 'Preparando archivo…' : `Descargar ${format.toUpperCase()}`}
-        </button>
-        {onStatusChange && (
+    </details>
+  );
+}
+
+export function TransferPaperworkDocumentActions({
+  view,
+  downloading,
+  onDownload,
+  onStatusChange,
+}: {
+  view: DocumentView;
+  downloading: boolean;
+  onDownload: () => void;
+  onStatusChange?: (type: TransferPaperworkAction['type']) => void;
+}) {
+  const { document, status } = view;
+  const reviewing = status.state === 'pending-review';
+  return (
+    <>
+      <button type="button" className={buttonClassName('outline', 'sm')} onClick={onDownload}>
+        <Download size={15} aria-hidden="true" />
+        {downloading ? 'Preparando…' : `Descargar ${document.format.toUpperCase()}`}
+      </button>
+      {onStatusChange && (
+        <>
           <button
             type="button"
-            className={paperworkSecondaryButtonClass}
-            onClick={() => onStatusChange(reviewAction)}
+            className={buttonClassName('outline', 'sm')}
+            onClick={() => onStatusChange(reviewing ? 'review' : 'reopen')}
           >
-            {reviewAction === 'review' ? 'Marcar como revisado' : 'Reabrir documento'}
+            {reviewing ? (
+              <Check size={15} aria-hidden="true" />
+            ) : (
+              <RotateCcw size={15} aria-hidden="true" />
+            )}
+            {reviewing ? 'Marcar como revisado' : 'Reabrir documento'}
           </button>
-        )}
-        {canRegisterSend && (
-          <button
-            type="button"
-            className={paperworkSecondaryButtonClass}
-            aria-describedby={sendDescriptionId}
-            onClick={() => onStatusChange('send')}
-          >
-            Registrar envío
-          </button>
-        )}
-      </div>
-      {canRegisterSend && (
-        <p id={sendDescriptionId} className="text-sm text-slate-600">
-          Registra el envío después de entregar el documento por el canal del hospital.
-        </p>
+          {status.state === 'reviewed' && (
+            <button
+              type="button"
+              className={buttonClassName('outline', 'sm')}
+              title="Registrar la entrega realizada por el canal del hospital"
+              onClick={() => onStatusChange('send')}
+            >
+              <Send size={14} aria-hidden="true" />
+              Registrar envío
+            </button>
+          )}
+        </>
       )}
     </>
   );

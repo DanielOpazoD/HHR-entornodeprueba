@@ -26,14 +26,9 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
   const receivingCenterOtherId = useId();
 
   return (
-    <div className="space-y-4 pt-2">
+    <div className="space-y-2">
       <div className="space-y-1.5">
-        <label
-          htmlFor={receivingCenterId}
-          className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1"
-        >
-          Centro que Recibe
-        </label>
+        <label htmlFor={receivingCenterId}>Centro que Recibe</label>
         <select
           id={receivingCenterId}
           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-all cursor-pointer"
@@ -50,13 +45,8 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
 
       {(receivingCenter === RECEIVING_CENTER_OTHER ||
         receivingCenter === RECEIVING_CENTER_EXTRASYSTEM) && (
-        <div className="animate-fade-in space-y-1.5 border-l-2 border-blue-50 pl-4">
-          <label
-            htmlFor={receivingCenterOtherId}
-            className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1"
-          >
-            Especifique Centro
-          </label>
+        <div className="space-y-1.5">
+          <label htmlFor={receivingCenterOtherId}>Especifique Centro</label>
           <input
             id={receivingCenterOtherId}
             type="text"
@@ -72,7 +62,7 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
             autoFocus
           />
           {otherCenterError && (
-            <p className="text-[9px] text-red-500 font-medium mt-1 pl-1">{otherCenterError}</p>
+            <p className="text-xs text-red-700 font-medium mt-1 pl-1">{otherCenterError}</p>
           )}
         </div>
       )}

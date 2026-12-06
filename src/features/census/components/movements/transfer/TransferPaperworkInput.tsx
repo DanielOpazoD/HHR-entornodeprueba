@@ -1,47 +1,7 @@
-import type { ReactNode } from 'react';
 import type { TransferPaperworkField } from '@/features/census/services/transfer-paperwork/catalog';
 
-export function TransferPaperworkFieldGroups({
-  fields,
-  renderField,
-}: {
-  fields: readonly TransferPaperworkField[];
-  renderField: (field: TransferPaperworkField) => ReactNode;
-}) {
-  const groups = new Map<string, TransferPaperworkField[]>();
-  for (const field of fields) {
-    const label = field.section ?? '';
-    groups.set(label, [...(groups.get(label) ?? []), field]);
-  }
-  return (
-    <div className="space-y-3">
-      {[...groups].map(([label, items]) =>
-        label ? (
-          <details
-            key={label}
-            open={label === 'Identificación' || label === 'Cama solicitada'}
-            className="rounded-md border border-slate-200 px-3 py-2"
-          >
-            <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-slate-800">
-              {label}
-            </summary>
-            <fieldset className="grid gap-3 py-2 sm:grid-cols-2">
-              <legend className="sr-only">{label}</legend>
-              {items.map(renderField)}
-            </fieldset>
-          </details>
-        ) : (
-          <div key="ungrouped" className="grid gap-3 sm:grid-cols-2">
-            {items.map(renderField)}
-          </div>
-        )
-      )}
-    </div>
-  );
-}
-
 const fieldClass =
-  'min-h-10 w-full rounded-md border border-slate-400 bg-white px-2.5 py-2 text-base text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 read-only:bg-slate-50 aria-invalid:border-red-700';
+  'min-h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 read-only:bg-slate-50 aria-invalid:border-red-700';
 
 interface PaperworkInputProps {
   field: TransferPaperworkField;
@@ -96,7 +56,7 @@ export function PaperworkInput({
       ) : field.multiline ? (
         <textarea
           {...controlProps}
-          rows={3}
+          rows={2}
           readOnly={readOnly}
           maxLength={field.maxLength}
           onChange={event => onChange(event.target.value)}
@@ -105,6 +65,7 @@ export function PaperworkInput({
         <input
           {...controlProps}
           type="text"
+          placeholder={readOnly && field.options && !value ? 'Por aclarar' : undefined}
           readOnly={readOnly}
           autoComplete="off"
           maxLength={field.maxLength}

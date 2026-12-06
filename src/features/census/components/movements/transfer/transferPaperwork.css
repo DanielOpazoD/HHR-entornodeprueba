@@ -1,0 +1,87 @@
+.transfer-paperwork-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+.transfer-paperwork-dialog .transfer-paperwork-body,
+.transfer-paperwork-body > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+.transfer-paperwork-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+.transfer-paperwork-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+}
+.transfer-paperwork-footer {
+  flex: none;
+  border-top: 1px solid #e2e8f0;
+  padding: 0.65rem 1rem;
+}
+.transfer-paperwork-footer p:not(:empty) {
+  margin-block: 0.25rem;
+}
+.transfer-paperwork-footer button {
+  min-height: 2.5rem;
+}
+.transfer-entry :is(label, .transfer-entry-time > label) {
+  display: block;
+  margin-left: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #334155;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.transfer-entry :is(input, select, textarea) {
+  min-height: 2.5rem;
+}
+@media (min-width: 640px) {
+  .transfer-paperwork-workspace:has(select[name='paperwork-document']) {
+    grid-template-columns: minmax(13rem, 30%) minmax(0, 1fr);
+  }
+}
+@media (min-width: 640px) and (min-height: 650px) {
+  .transfer-paperwork-workspace {
+    min-height: min(21rem, 42dvh);
+  }
+}
+@media (max-width: 639px) {
+  .transfer-paperwork-context {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.55rem 1rem;
+  }
+  .transfer-paperwork-footer {
+    padding: 0.45rem 0.75rem;
+  }
+}
+@media (max-height: 490px) {
+  .transfer-paperwork-context {
+    padding-block: 0.3rem;
+  }
+  .transfer-paperwork-context dl {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .transfer-paperwork-context dl > div {
+    display: flex;
+    gap: 0.35rem;
+  }
+}
