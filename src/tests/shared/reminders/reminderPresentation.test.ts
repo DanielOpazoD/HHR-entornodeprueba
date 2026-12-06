@@ -3,7 +3,7 @@ import {
   formatReminderDateRange,
   formatReminderPriorityLabel,
   formatReminderShiftLabel,
-} from '@/shared/reminders/reminderPresentation';
+} from '@/features/reminders/domain/reminderPresentation';
 
 describe('reminderPresentation', () => {
   it('formatea fechas en dd-mm-aaaa', () => {

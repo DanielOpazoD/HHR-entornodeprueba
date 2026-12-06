@@ -126,30 +126,27 @@ describe('chunkingPolicy', () => {
   });
 
   it('does not force domain providers into the authenticated shell budget', () => {
-    expect(chunkForModule('/repo/src/context/ReminderCenterContext.tsx')).toBeUndefined();
+    expect(
+      chunkForModule('/repo/src/features/reminders/context/ReminderCenterContext.tsx')
+    ).toBeUndefined();
   });
 
-  it('keeps the reminder center provider out of the static authenticated shell import graph', () => {
+  it('keeps the reminder center provider and UI out of the static authenticated shell import graph', () => {
     const appContentSource = readSource('src/components/layout/AppContent.tsx');
-    const reminderProviderLoaderSource = readSource(
-      'src/components/layout/app-content/reminderCenterProviderLoader.ts'
-    );
-    const reminderHookSource = readSource('src/hooks/useReminders.ts');
+    const authShellSource = readSource('src/app-shell/runtime/AuthenticatedAppShell.tsx');
     const navbarSource = readSource('src/components/layout/Navbar.tsx');
+    const reminderContractSource = readSource('src/context/reminderCenterContextContract.ts');
 
-    expect(appContentSource).not.toMatch(
-      /import\s+\{[^}]*ReminderCenterProvider[^}]*\}\s+from ['"]@\/context\/ReminderCenterContext['"]/
+    expect(appContentSource).not.toContain('@/features/reminders/');
+    expect(appContentSource).not.toContain('<ReminderCenterProvider');
+    expect(navbarSource).not.toContain('@/features/reminders/');
+    expect(reminderContractSource).not.toContain('@/features/reminders/');
+    expect(authShellSource).not.toMatch(
+      /import\s+\{[^}]*ReminderCenterProvider[^}]*\}\s+from ['"]@\/features\/reminders\//
     );
-    expect(appContentSource).not.toContain("import('@/context/ReminderCenterContext')");
-    expect(appContentSource).toContain(
-      "from '@/components/layout/app-content/reminderCenterProviderLoader'"
-    );
-    expect(reminderProviderLoaderSource).toContain("import('@/context/ReminderCenterContext')");
-    expect(reminderHookSource).not.toContain('@/context/ReminderCenterContext');
-    expect(navbarSource).not.toMatch(
-      /import\s+\{[^}]*ReminderBadge[^}]*\}\s+from ['"]@\/components\/reminders\/ReminderBadge['"]/
-    );
-    expect(navbarSource).toContain("import('@/components/reminders/ReminderBadge')");
+    expect(authShellSource).toContain("import('@/features/reminders/provider')");
+    expect(authShellSource).toContain("import('@/features/reminders/badge')");
+    expect(authShellSource).toContain("import('@/features/reminders/modal')");
   });
 
   it('keeps the census email hook tree out of the static authenticated shell import graph', () => {

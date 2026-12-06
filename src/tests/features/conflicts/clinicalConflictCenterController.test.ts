@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildClinicalConflictCenterModel,
   classifyClinicalConflictPath,
-} from '@/application/clinical-conflicts/clinicalConflictCenterController';
+} from '@/features/clinical-conflicts/application/clinicalConflictCenterController';
 import type { ConflictVersionSnapshot } from '@/application/ports/dailyRecordConflictRecoveryPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { canManageClinicalConflictCenter } from '@/shared/access/operationalAccessPolicy';

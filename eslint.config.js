@@ -200,7 +200,7 @@ export default tseslint.config(
   },
   {
     // Reminder ids join user, day and shift; they are not clinical keys.
-    files: ['src/services/reminders/reminderShared.ts'],
+    files: ['src/features/reminders/services/reminderShared.ts'],
     rules: {
       'no-restricted-syntax': syntaxRestrictions({ omit: [EPISODE_KEY_BUILD_RESTRICTION] }),
     },
@@ -239,7 +239,7 @@ export default tseslint.config(
     files: [
       'src/types/authRoleTypes.ts',
       'src/schemas/reminderSchemas.ts',
-      'src/shared/reminders/reminderUiOptions.ts',
+      'src/features/reminders/domain/reminderUiOptions.ts',
     ],
     rules: { 'no-restricted-syntax': syntaxRestrictions({ omit: ROLE_RESTRICTIONS }) },
   },

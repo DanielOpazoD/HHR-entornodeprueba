@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReminderReadReceiptId } from '@/services/reminders/reminderShared';
+import { buildReminderReadReceiptId } from '@/features/reminders/services/reminderShared';
 
 describe('buildReminderReadReceiptId', () => {
   it('distingue receipts por turno en el mismo dia', () => {

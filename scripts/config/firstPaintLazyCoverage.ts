@@ -37,9 +37,9 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Document history reads start on patient selection.',
   'src/features/census/components/moa/MoaCompanion':
     'Moa has an isolated error boundary and explicit recovery action.',
-  'src/components/bookmarks/BookmarkBar':
+  'src/features/bookmarks/public':
     'External links bookmark bar is online-only and isolated in an error boundary.',
-  'src/components/clinical-conflicts/CensusConflictQuickAction':
+  'src/features/clinical-conflicts/public':
     'Firestore conflict viewer is online-only and isolated in an error boundary.',
   'src/components/layout/NursingPasswordDialog': 'Password dialog opens from the user menu.',
   'src/components/layout/UserAvatarModal': 'Avatar editor opens on request.',
@@ -51,7 +51,7 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Handoff toolbar belongs to another route.',
   'src/components/layout/navbar/MoaHelpButton':
     'Optional Moa help launcher is online-only and isolated in an error boundary.',
-  'src/components/reminders/ReminderBadge':
+  'src/features/reminders/badge':
     'Online Firestore/Storage reminder badge is isolated in an error boundary.',
   'src/features/laboratory/quick-action':
     'Online Syslab laboratory quick action is isolated in an error boundary.',
@@ -85,10 +85,10 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Imaging viewer opens on request and needs online images.',
   'src/features/radiology/dicom-viewer/DicomViewerDialog':
     'DICOM viewer opens on request from the clinical explorer and needs online images.',
-  'src/components/reminders/ReminderModal': 'Reminder editor opens on request.',
+  'src/features/reminders/modal': 'Reminder editor opens on request.',
   'src/features/backup/components/ExcelViewerModal':
     'Shared census export preview opens on request.',
-  'src/context/ReminderCenterContext':
+  'src/features/reminders/provider':
     'Deferred reminder provider has a local fallback if unavailable.',
   'src/features/census/components/FugaNotificationModal':
     'Fuga notification can mount on first paint; failures stay inside Altas del Día.',

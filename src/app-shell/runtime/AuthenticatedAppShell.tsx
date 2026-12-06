@@ -59,6 +59,49 @@ const LazyHandoffExtensionConnection = lazyWithRetry(() =>
   }))
 );
 
+const BookmarkBar = lazyWithRetry(() =>
+  import('@/features/bookmarks/public').then(module => ({
+    default: module.BookmarkBar,
+  }))
+);
+
+const CensusConflictQuickAction = lazyWithRetry(() =>
+  import('@/features/clinical-conflicts/public').then(module => ({
+    default: module.CensusConflictQuickAction,
+  }))
+);
+
+const ReminderBadge = lazyWithRetry(() =>
+  import('@/features/reminders/badge').then(module => ({
+    default: module.ReminderBadge,
+  }))
+);
+
+const ReminderModal = lazyWithRetry(() =>
+  import('@/features/reminders/modal').then(module => ({
+    default: module.ReminderModal,
+  }))
+);
+
+const loadReminderCenterProvider = async (): Promise<
+  React.ComponentType<{ children: React.ReactNode }>
+> => {
+  const module = await import('@/features/reminders/provider');
+  return module.ReminderCenterProvider;
+};
+
+const CensusConflictQuickActionFallback = () => (
+  <button
+    type="button"
+    disabled
+    data-census-menu-action
+    data-testid="conflict-versions-loading"
+    className="flex items-center gap-2 rounded-md text-slate-400 opacity-60"
+  >
+    Conflictos HHR
+  </button>
+);
+
 const LaboratoryQuickActionFallback = () => (
   <button
     type="button"
@@ -76,6 +119,7 @@ const LaboratoryQuickActionFallback = () => (
 const AUTHENTICATED_OVERLAY_VIEWS = {
   CensusEmailConfigModal,
   GlobalPatientSearchModal,
+  ReminderModal,
 };
 
 const renderAuthenticatedModuleRouter = (ui: UseUIStateReturn, shell: AppRouterShellState) => (
@@ -166,6 +210,19 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     []
   );
 
+  const renderBookmarkBar = React.useCallback(() => <BookmarkBar />, []);
+
+  const renderConflictQuickAction = React.useCallback(
+    () => (
+      <React.Suspense fallback={<CensusConflictQuickActionFallback />}>
+        <CensusConflictQuickAction />
+      </React.Suspense>
+    ),
+    []
+  );
+
+  const renderReminderBadge = React.useCallback(() => <ReminderBadge />, []);
+
   const repositories = useOptionalRepositories();
   const handlePrefetchDay = React.useCallback(
     (date: string) => {
@@ -201,6 +258,10 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           renderFeatureQuickActions={renderFeatureQuickActions}
           radiologyViewer={RadiologyViewerModal}
           renderCensusTrailingActions={renderCensusTrailingActions}
+          renderBookmarkBar={renderBookmarkBar}
+          renderConflictQuickAction={renderConflictQuickAction}
+          renderReminderBadge={renderReminderBadge}
+          loadReminderCenterProvider={loadReminderCenterProvider}
           onPrefetchModule={preloadModuleRoute}
           onPrefetchDay={handlePrefetchDay}
           secondaryStartupReady={isSecondaryStartupReady}

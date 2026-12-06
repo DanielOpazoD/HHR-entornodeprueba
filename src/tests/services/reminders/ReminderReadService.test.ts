@@ -17,19 +17,19 @@ vi.mock('@/services/firebase-runtime/reminderRuntime', () => ({
   defaultReminderFirestoreRuntime: {},
 }));
 
-vi.mock('@/services/reminders/reminderShared', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/reminders/reminderShared')>()),
+vi.mock('@/features/reminders/services/reminderShared', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/reminders/services/reminderShared')>()),
   getReminderReadReceiptsCollectionRef: vi.fn((reminderId: string) => `collection:${reminderId}`),
 }));
 
-vi.mock('@/services/reminders/reminderObservability', () => ({
+vi.mock('@/features/reminders/services/reminderObservability', () => ({
   reminderObservability: {
     logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
     recordEvent: mocks.recordEvent,
   },
 }));
 
-import { createReminderReadService } from '@/services/reminders/ReminderReadService';
+import { createReminderReadService } from '@/features/reminders/services/ReminderReadService';
 
 describe('ReminderReadService read receipts server verification', () => {
   beforeEach(() => {

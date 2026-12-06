@@ -11,22 +11,22 @@ import {
   sortRemindersByPriority,
   getReminderUnreadCount,
   hasUrgentVisibleReminders,
-} from '@/shared/reminders/reminderVisibility';
+} from '@/features/reminders/domain/reminderVisibility';
 import {
   formatReminderDateRange,
   formatReminderPriorityLabel,
   formatReminderShiftLabel,
   formatReminderReceiptDate,
-} from '@/shared/reminders/reminderPresentation';
+} from '@/features/reminders/domain/reminderPresentation';
 import {
   buildReminderReadReceiptId,
   REMINDER_IMAGE_MAX_BYTES,
-} from '@/services/reminders/reminderShared';
+} from '@/features/reminders/services/reminderShared';
 import {
   REMINDER_TYPE_LABELS,
   REMINDER_PRIORITY_LABELS,
   getReminderRoleLabel,
-} from '@/shared/reminders/reminderUiOptions';
+} from '@/features/reminders/domain/reminderUiOptions';
 
 /* ------------------------------------------------------------------ */
 /*  Test data builders                                                 */
