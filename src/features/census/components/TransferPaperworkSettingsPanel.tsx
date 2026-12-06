@@ -48,10 +48,12 @@ function FieldSetting({ field, rule, validate, onChange }: FieldSettingProps) {
   const invalid =
     validate && rule?.mode === 'fixed' && !resolveTransferPaperworkFieldRule(field, rule);
 
+  const fieldTitle = field.subsection ? `${field.subsection} · ${field.label}` : field.label;
+
   if (modes.length === 1) {
     return (
       <div className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(9rem,1.1fr)_minmax(9rem,1fr)_minmax(0,1.4fr)] sm:items-center">
-        <p className="text-sm font-medium text-slate-800">{field.label}</p>
+        <p className="text-sm font-medium text-slate-800">{fieldTitle}</p>
         <p className="text-sm text-slate-600">Visible · campo protegido</p>
       </div>
     );
@@ -66,7 +68,7 @@ function FieldSetting({ field, rule, validate, onChange }: FieldSettingProps) {
   return (
     <div className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(9rem,1.1fr)_minmax(9rem,1fr)_minmax(0,1.4fr)] sm:items-center">
       <label htmlFor={id} className="block text-sm font-medium text-slate-800">
-        {field.label}
+        {fieldTitle}
       </label>
       <select
         id={id}
@@ -149,7 +151,9 @@ function TransferPaperworkSettingsEditor() {
   const rules = (draft?.configuration ?? policy)[pack.id]?.[document.id];
   const query = normalizeSearch(search);
   const matching = query
-    ? document.fields.filter(field => normalizeSearch(field.label).includes(query))
+    ? document.fields.filter(field =>
+        normalizeSearch(`${field.subsection ?? ''} ${field.label}`).includes(query)
+      )
     : document.fields;
   const pages = groupPaperworkFields(matching);
   const page = pages.find(item => item.id === pageId) ?? pages[0];
@@ -332,8 +336,8 @@ function TransferPaperworkSettingsEditor() {
             </label>
           </div>
           {status === 'ready' && (
-            <div className="grid gap-2 sm:grid-cols-2 sm:items-end">
-              <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+            <div className="space-y-2">
+              <label className="grid min-w-0 max-w-sm gap-1 text-xs font-semibold text-slate-600">
                 Buscar campo
                 <input
                   type="search"

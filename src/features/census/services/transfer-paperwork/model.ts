@@ -8,6 +8,7 @@ export interface TransferPaperworkField {
   sharedKey?: 'preparedBy';
   configuration?: 'protected' | 'institutional';
   section?: string;
+  subsection?: string;
   help?: string;
   showWhen?: { key: string; value: string };
   suggestedValue?: string;

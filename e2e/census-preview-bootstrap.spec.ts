@@ -1365,9 +1365,11 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   const selectCovid = () => paperwork.getByRole('radio', { name: /Encuesta de COVID/ }).check();
   const selectIaas = () =>
     paperwork.getByRole('radio', { name: /Formulario de traslado IAAS/ }).check();
+  const dotOption = (groupLabel: string, option: string) =>
+    paperwork
+      .getByRole('radiogroup', { name: groupLabel, exact: true })
+      .getByRole('radio', { name: option, exact: true });
 
-  const section = (label: string) =>
-    paperwork.getByRole('combobox', { name: 'Sección', exact: true }).selectOption({ label });
   for (const [width, height] of [
     [1366, 768],
     [390, 844],
@@ -1380,18 +1382,21 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
       ratio: 1,
     });
   }
-  await paperwork.getByLabel('Documento de traslado').selectOption('salvador-covid');
-  await expect(paperwork.getByLabel('Tos', { exact: true })).toBeVisible();
+  await paperwork
+    .getByRole('group', { name: 'Documentos del traslado' })
+    .getByRole('button', { name: 'Encuesta de COVID' })
+    .click();
+  await expect(paperwork.getByRole('radiogroup', { name: 'Tos', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 768 });
   await selectIaas();
-  await section('Evaluaciones y observación');
   await expect(paperwork.getByText(/12 · Riesgo alto/)).toBeVisible();
   await expect(workflowState('Egreso confirmado')).toHaveText('Por confirmar');
-  await section('Datos comunes');
-  await paperwork.getByLabel('Responsable de los formularios').fill('Referente de prueba');
+  await expect(paperwork.getByText(/Por aclarar/i)).toHaveCount(0);
+  await paperwork.getByRole('tab', { name: /Contactos/ }).click();
+  await expect(paperwork.getByLabel('Fecha de emisión del formulario')).not.toHaveValue('');
+  await paperwork.getByLabel('Nombre de la persona responsable').fill('Referente de prueba');
   await selectCovid();
-  await paperwork.getByLabel('Tos', { exact: true }).selectOption('No');
-  await section('Evaluaciones y observación');
+  await dotOption('Tos', 'No').click();
   await paperwork.getByLabel('Observación de enfermería al traslado').fill('Observación sintética');
   await paperwork.getByRole('button', { name: 'Guardar preparación' }).click();
   await expect(paperwork.getByText(/Preparación guardada/)).toBeVisible();
@@ -1399,15 +1404,14 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await page.reload();
   await openTransfer();
   await prepare.click();
-  await section('Datos comunes');
-  await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
+  await paperwork.getByRole('tab', { name: /Contactos/ }).click();
+  await expect(paperwork.getByLabel('Nombre de la persona responsable')).toHaveValue(
     'Referente de prueba'
   );
   await selectCovid();
-  await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('No');
-  await expect(
-    paperwork.getByLabel('Fiebre', { exact: true }).locator('option:checked')
-  ).toHaveText('Por aclarar');
+  await expect(dotOption('Tos', 'No')).toHaveAttribute('aria-checked', 'true');
+  await expect(dotOption('Fiebre', 'Sí')).toHaveAttribute('aria-checked', 'false');
+  await expect(dotOption('Fiebre', 'No')).toHaveAttribute('aria-checked', 'false');
 
   const review = () => paperwork.getByRole('button', { name: 'Marcar como revisado' }).click();
   await review();
@@ -1426,25 +1430,24 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await paperworkButton.click();
   await expect(workflowState('Egreso confirmado')).toHaveText('Sí');
   await expect(workflowState('Envío registrado')).toHaveText('1 de 4');
-  await section('Evaluaciones y observación');
+  await paperwork.getByRole('tab', { name: /Contactos/ }).click();
   await expect(paperwork.getByLabel('Observación de enfermería al traslado')).toHaveValue(
     'Observación sintética'
   );
   await selectCovid();
-  await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('No');
+  await expect(dotOption('Tos', 'No')).toHaveAttribute('aria-checked', 'true');
   await paperwork.getByRole('button', { name: 'Reabrir documento' }).click();
   await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
   await expect(workflowState('Envío registrado')).toHaveText('0 de 4');
-  await paperwork.getByLabel('Tos', { exact: true }).selectOption('Sí');
+  await dotOption('Tos', 'Sí').click();
   await paperwork.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(paperwork.getByText(/Borrador guardado/)).toBeVisible();
   await page.reload();
   await paperworkButton.click();
   await selectCovid();
-  await expect(paperwork.getByLabel('Tos', { exact: true })).toHaveValue('Sí');
+  await expect(dotOption('Tos', 'Sí')).toHaveAttribute('aria-checked', 'true');
   await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
-  await section('Datos comunes');
-  await expect(paperwork.getByLabel('Responsable de los formularios')).toHaveValue(
+  await expect(paperwork.getByLabel('Responsable de la encuesta')).toHaveValue(
     'Referente de prueba'
   );
 

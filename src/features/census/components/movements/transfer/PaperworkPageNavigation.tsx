@@ -1,72 +1,68 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { buttonClassName } from '@/components/ui/base/buttonStyles';
+import type { KeyboardEvent } from 'react';
 import type { PaperworkPage } from './transferPaperworkPages';
+
+export type PaperworkPageStatus = 'empty' | 'filled' | 'missing';
 
 interface Props {
   pages: readonly PaperworkPage[];
   current: PaperworkPage;
   onSelect: (page: PaperworkPage) => void;
+  getPageStatus?: (page: PaperworkPage) => PaperworkPageStatus;
 }
 
-export function PaperworkPageNavigation({ pages, current, onSelect }: Props) {
-  if (pages.length === 1)
-    return (
-      <p className="text-sm text-slate-700">
-        <span className="text-xs text-slate-600">Sección</span>
-        <br />
-        {current.label}
-      </p>
-    );
+const dotClass: Record<PaperworkPageStatus, string> = {
+  missing: 'border-red-600 bg-red-500',
+  filled: 'border-blue-600 bg-blue-600',
+  empty: 'border-slate-300 bg-white',
+};
+
+export function PaperworkPageNavigation({ pages, current, onSelect, getPageStatus }: Props) {
+  if (pages.length <= 1) return null;
+
   const index = pages.indexOf(current);
-  const go = (next: number) => {
-    if (pages[next]) onSelect(pages[next]);
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, pageIndex: number) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' ? 1 : -1;
+    const next = (pageIndex + delta + pages.length) % pages.length;
+    const target = pages[next];
+    if (target) onSelect(target);
   };
+
   return (
-    <div className="flex min-w-0 items-end gap-2">
-      <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-slate-600">
-        Sección
-        <select
-          aria-label="Sección"
-          name="paperwork-section"
-          value={current.id}
-          onChange={event => go(event.currentTarget.selectedIndex)}
-          className="h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-900"
-        >
-          {pages.map(page => (
-            <option key={page.id} value={page.id}>
-              {page.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="flex h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-white">
-        <button
-          type="button"
-          aria-label="Sección anterior"
-          title="Sección anterior"
-          disabled={index === 0}
-          className={buttonClassName('ghost', 'icon')}
-          onClick={() => go(index - 1)}
-        >
-          <ChevronLeft size={17} />
-        </button>
-        <span
-          className="text-xs font-medium tabular-nums text-slate-600"
-          aria-label={`Sección ${index + 1} de ${pages.length}`}
-        >
-          {index + 1}/{pages.length}
-        </span>
-        <button
-          type="button"
-          aria-label="Sección siguiente"
-          title="Sección siguiente"
-          disabled={index >= pages.length - 1}
-          className={buttonClassName('ghost', 'icon')}
-          onClick={() => go(index + 1)}
-        >
-          <ChevronRight size={17} />
-        </button>
-      </div>
+    <div
+      role="tablist"
+      aria-label="Secciones del formulario"
+      className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2"
+    >
+      {pages.map((page, pageIndex) => {
+        const selected = pageIndex === index;
+        const status = getPageStatus?.(page) ?? 'empty';
+        return (
+          <button
+            key={page.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onSelect(page)}
+            onKeyDown={event => handleKeyDown(event, pageIndex)}
+            className={
+              selected
+                ? 'inline-flex items-center gap-1.5 rounded-full border border-blue-600 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+                : 'inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+            }
+          >
+            {getPageStatus && (
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full border ${dotClass[status]}`}
+              />
+            )}
+            <span>{page.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
