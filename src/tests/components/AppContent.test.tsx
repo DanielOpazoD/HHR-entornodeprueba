@@ -53,8 +53,14 @@ vi.mock('@/components/security/PinLockScreen', () => ({
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordData: () => ({ record: null }),
+  useDailyRecordRecord: () => null,
   useDailyRecordSync: () => ({
     syncStatus: 'idle',
+    hasSaveException: false,
+    lastSyncTime: null,
+  }),
+  useDailyRecordSyncStateReader: () => () => ({
+    syncStatus: 'idle' as const,
     hasSaveException: false,
     lastSyncTime: null,
   }),

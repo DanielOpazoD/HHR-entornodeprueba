@@ -18,6 +18,8 @@ const mockedUseNotification = vi.fn();
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordData: () => mockedUseDailyRecordData(),
+  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
+  useDailyRecordStability: () => mockedUseDailyRecordData().stabilityRules,
 }));
 
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
