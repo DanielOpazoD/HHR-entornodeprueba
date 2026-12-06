@@ -189,9 +189,6 @@ service cloud.firestore {
     function canCreateOwnAuditLogEntry() {
       return canCreateAppendOnlyOperationalLogEntry() && isOwnAuditLogEntry();
     }
-    function canManageCensusAccess() {
-      return hasAnyEffectiveRole(['admin', 'editor']);
-    }
     function isCurrentUser(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -220,49 +217,6 @@ service cloud.firestore {
                 changed.hasAny(['typeUpdatedAt']) &&
                 request.resource.data.get('typeUpdatedAt', null) is string &&
                 request.resource.data.get('prescriptionType', null) in ['comun', 'psicotropicos', 'benzodiazepinas'])));
-    }
-    function isInvitationOwner() {
-      return hasEmail() &&
-             hasResourceData() &&
-             resource.data.email == getUserEmail();
-    }
-    function isPendingUnexpiredInvitationResource() {
-      return hasResourceData() &&
-             resource.data.status == 'pending' &&
-             (resource.data.expiresAt == null || request.time.toMillis() <= resource.data.expiresAt);
-    }
-    function isValidInvitationClaim() {
-      let affectedKeys = request.resource.data.diff(resource.data).affectedKeys();
-      return isAuthenticated() &&
-             isInvitationOwner() &&
-             isPendingUnexpiredInvitationResource() &&
-             affectedKeys.hasOnly(['status', 'usedBy', 'usedAt']) &&
-             request.resource.data.status == 'used' &&
-             request.resource.data.usedBy == request.auth.uid &&
-             request.resource.data.usedAt is int;
-    }
-    function isValidCensusAccessUserWrite(userId) {
-      let payload = request.resource.data;
-      return payload.id == userId &&
-             payload.email is string &&
-             (payload.role in ['viewer', 'editor'] || (payload.role == 'admin' && isAdmin())) &&
-             payload.isActive is bool;
-    }
-    function canReadCensusAccessLog(logOwnerId) {
-      return isAdmin() || isCurrentUser(logOwnerId);
-    }
-    function hasOnlyCensusAccessLogKeys(payload) {
-      return payload.keys().hasOnly(['userId', 'email', 'action', 'timestamp']);
-    }
-    function isValidOwnCensusAccessLog() {
-      let payload = request.resource.data;
-      return isAuthenticated() &&
-             hasEmail() &&
-             hasOnlyCensusAccessLogKeys(payload) &&
-             payload.userId == request.auth.uid &&
-             payload.email == getUserEmail() &&
-             payload.action is string &&
-             payload.timestamp is int;
     }
     function canReadReminderReceipt() {
       return isAdmin() ||
@@ -856,23 +810,6 @@ service cloud.firestore {
     match /config/prescriptionsAccess {
       allow read: if isAdmin();
       allow write: if false;
-    }
-    match /census-access-invitations/{invitationId} {
-      allow read: if canManageCensusAccess() || isInvitationOwner();
-      allow create, delete: if canManageCensusAccess();
-      allow update: if canManageCensusAccess() || isValidInvitationClaim();
-    }
-    match /census-access-users/{userId} {
-      allow read: if canManageCensusAccess();
-      allow create, update: if canManageCensusAccess() && isValidCensusAccessUserWrite(userId);
-      allow delete: if canManageCensusAccess();
-    }
-    match /census-access-logs/{logId} {
-      allow read: if resource != null &&
-                   resource.data != null &&
-                   canReadCensusAccessLog(resource.data.userId);
-      allow create: if isValidOwnCensusAccessLog();
-      allow update, delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;

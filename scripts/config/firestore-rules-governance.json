@@ -30,7 +30,7 @@
       "path": "rules/firestore/22-invitation-and-receipt-helpers.rules",
       "ownerAreaId": "auth",
       "risk": "medium",
-      "reason": "controla invitaciones y recibos vinculados a acceso"
+      "reason": "controla recibos de lectura de avisos"
     },
     {
       "path": "rules/firestore/24-system-health-payload-helpers.rules",
