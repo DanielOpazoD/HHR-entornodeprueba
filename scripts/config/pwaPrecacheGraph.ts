@@ -97,6 +97,7 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'nursingPasswordPolicy',
   'nursingAccountService',
   // Offline Census modals, row actions and deferred providers
+  'ConfirmDialogRenderer',
   'TableConfigProvider',
   'PatientRowModals',
   'PatientActionMenuPanel',

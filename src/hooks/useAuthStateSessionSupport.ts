@@ -12,7 +12,7 @@ import type { AuthUser } from '@/types/authRoleTypes';
 import { safeJsonParse } from '@/utils/jsonUtils';
 import { authStateLogger } from '@/hooks/hookLoggers';
 import { clearSessionScopedClientState } from '@/services/session/sessionScopedStorageService';
-import { clearQueryCache } from '@/config/queryClient';
+import { clearQueryCache } from '@/config/queryCacheClearRegistry';
 import { broadcastLogout } from '@/services/auth/authBroadcastChannel';
 import { clearCachedUserAvatarProfiles } from '@/services/user-profile/userAvatarProfileCache';
 import { flushPendingAuditEvents } from '@/services/admin/auditPendingEvents';

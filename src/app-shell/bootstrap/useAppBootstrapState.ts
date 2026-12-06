@@ -1,7 +1,6 @@
 import React from 'react';
 import { useDateNavigation } from '@/hooks/useDateNavigation';
 import { useVersionCheck } from '@/app-shell/bootstrap/useVersionCheck';
-import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { useStorageMigration } from '@/hooks/useStorageMigration';
 import { hasRecentAuthenticatedSessionHint } from '@/services/auth/authStorageHints';
@@ -103,7 +102,6 @@ export const useAppBootstrapState = (openingDay: string): AppBootstrapState => {
 
   useStorageMigration({ enabled: !auth.isLoading && auth.isAuthenticated });
   useVersionCheck();
-  useStalenessGuard();
 
   const dateNav = useDateNavigation(openingDay);
   const logoutRevision = getLogoutRevision();

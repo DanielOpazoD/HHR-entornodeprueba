@@ -7,9 +7,14 @@
 import React, { createContext, useContext, useMemo, useEffect, ReactNode } from 'react';
 import type { ConfirmOptions, Notification } from '@/context/uiContracts';
 import { ToastRenderer } from '@/context/ui/ToastRenderer';
-import { ConfirmDialogRenderer } from '@/context/ui/ConfirmDialogRenderer';
 import { useDialogController } from '@/context/ui/useDialogController';
 import { useNotificationController } from '@/context/ui/useNotificationController';
+
+const LazyConfirmDialogRenderer = React.lazy(() =>
+  import('@/context/ui/ConfirmDialogRenderer').then(module => ({
+    default: module.ConfirmDialogRenderer,
+  }))
+);
 
 // ============================================================================
 // Types
@@ -127,11 +132,15 @@ export const UIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       </div>
 
       {/* Dialog */}
-      <ConfirmDialogRenderer
-        dialog={dialog}
-        onConfirm={handleDialogConfirm}
-        onCancel={handleDialogCancel}
-      />
+      {dialog.isOpen && (
+        <React.Suspense fallback={null}>
+          <LazyConfirmDialogRenderer
+            dialog={dialog}
+            onConfirm={handleDialogConfirm}
+            onCancel={handleDialogCancel}
+          />
+        </React.Suspense>
+      )}
     </UIContext.Provider>
   );
 };

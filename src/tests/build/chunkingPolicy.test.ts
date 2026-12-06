@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { chunkForModule } from '../../../scripts/config/chunkingPolicy';
+import { rewriteLucideNamedImports } from '../../../scripts/config/lucideDirectImportPlugin';
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
 
 const readSource = (relativePath: string): string =>
@@ -504,6 +505,17 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/node_modules/firebase/firestore/dist/index.mjs')).toBe(
       'vendor-firebase-firestore'
     );
+    expect(
+      chunkForModule(
+        '/repo/node_modules/@firebase/webchannel-wrapper/dist/webchannel-blob/esm/webchannel_blob_es2018.js'
+      )
+    ).toBe('vendor-firebase-firestore');
+    expect(chunkForModule('/repo/node_modules/@tanstack/react-query/build/modern/index.js')).toBe(
+      'vendor-query'
+    );
+    expect(chunkForModule('/repo/node_modules/@tanstack/query-core/build/modern/index.js')).toBe(
+      'vendor-query'
+    );
     expect(chunkForModule('/repo/node_modules/firebase/storage/dist/index.mjs')).toBe(
       'vendor-firebase-aux'
     );
@@ -628,5 +640,27 @@ describe('chunkingPolicy', () => {
     expect(
       patterns.some(pattern => pattern.test('assets/clinical-documents-workspace-test.css'))
     ).toBe(false);
+  });
+
+  it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {
+    const exportMap = new Map([
+      ['AlertCircle', 'lucide-react/dist/esm/icons/circle-alert.js'],
+      ['X', 'lucide-react/dist/esm/icons/x.js'],
+    ]);
+
+    expect(
+      rewriteLucideNamedImports(
+        "import { AlertCircle, X as CloseIcon, createLucideIcon } from 'lucide-react';",
+        exportMap
+      )
+    ).toBe(
+      [
+        "import AlertCircle from 'lucide-react/dist/esm/icons/circle-alert.js';",
+        "import CloseIcon from 'lucide-react/dist/esm/icons/x.js';",
+        "import { createLucideIcon } from 'lucide-react';",
+      ].join('\n')
+    );
+
+    expect(rewriteLucideNamedImports("import React from 'react';", exportMap)).toBeNull();
   });
 });

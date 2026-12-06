@@ -44,7 +44,7 @@ import type {
 import { buildManualMovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
-import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
+import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
 
 const logTransferPersistenceFailure = (action: string, error: unknown): void => {
@@ -121,7 +121,9 @@ export const usePatientTransfers = (
       let confirmedUpdates = updates;
       if (paperworkPrecondition) {
         const { packId, revision } = paperworkPrecondition;
-        const activePackId = resolveTransferPaperworkPack(getTransferCenterLabel(previous))?.id;
+        const activePackId = resolveTransferPaperworkPackSummary(
+          getTransferCenterLabel(previous)
+        )?.id;
         const nextDraft = updates.paperwork?.[packId];
         if (
           !patchRecord ||

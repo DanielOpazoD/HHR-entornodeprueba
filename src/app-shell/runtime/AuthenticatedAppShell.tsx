@@ -1,4 +1,5 @@
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
+import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 import {
@@ -7,6 +8,7 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import React from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query';
 import { FlaskConical } from 'lucide-react';
 import { AppContent } from '@/components/layout/AppContent';
 import { AppProviders } from '@/components/AppProviders';
@@ -85,7 +87,8 @@ interface AuthenticatedAppShellProps {
   dateNav: UseDateNavigationReturn;
 }
 
-export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellProps) => {
+const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProps) => {
+  useStalenessGuard();
   useClinicalChecklistBridge(auth);
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
     { auth, dateNav }
@@ -205,5 +208,17 @@ export const AuthenticatedAppShell = ({ auth, dateNav }: AuthenticatedAppShellPr
         />
       </CensusProvider>
     </AppProviders>
+  );
+};
+
+export const AuthenticatedAppShell = (props: AuthenticatedAppShellProps) => {
+  const existingQueryClient = React.useContext(QueryClientContext);
+  if (existingQueryClient) {
+    return <AuthenticatedAppShellInner {...props} />;
+  }
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthenticatedAppShellInner {...props} />
+    </QueryClientProvider>
   );
 };

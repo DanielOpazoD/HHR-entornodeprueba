@@ -55,7 +55,7 @@ describe.each([useUI, useNotification, useConfirmDialog])(
       fireEvent.click(screen.getByText('Dismiss'));
       expect(screen.queryByText('Saved')).not.toBeInTheDocument();
       fireEvent.click(screen.getByText('Ask'));
-      expect(screen.getByText('Proceed?')).toBeInTheDocument();
+      expect(await screen.findByText('Proceed?')).toBeInTheDocument();
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })));
 
       expect(decision).toBe(true);

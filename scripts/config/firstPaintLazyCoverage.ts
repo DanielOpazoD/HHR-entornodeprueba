@@ -109,6 +109,10 @@ const OPTIONAL_TARGETS: Record<string, string> = {
   'src/features/census/components/StaffShiftDetailsModal': 'Staff detail dialog opens on request.',
   'src/features/census/components/TransferPaperworkSettingsPanel':
     'Transfer paperwork settings open from the administrator configuration page in the pilot.',
+  'src/features/census/components/movements/transfer/TransferModalPaperworkSession':
+    'Transfer paperwork preparation opens on request from the transfer modal in the pilot.',
+  'src/features/census/components/movements/transfer/TransferRowPaperworkModal':
+    'Transfer paperwork dialog opens on request from a transfer row in the pilot.',
   'src/features/census/components/clinical-explorer/ClinicalExplorerLabTrends':
     'Laboratory trends load only when expanded inside the online clinical explorer.',
   'src/features/census/components/clinical-explorer/ClinicalExplorerView':
