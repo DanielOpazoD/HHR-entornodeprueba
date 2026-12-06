@@ -310,7 +310,7 @@ remoto.
 
 Una lectura fallida no es «sin datos», tampoco en suscripciones: se conserva lo último conocido y
 el fallo se señala por su canal de error. Una escritura fallida no es «guardado». El control
-`check:empty-on-failure-reads` no admite excepciones heredadas; solo capacidades opcionales del
+`check:source-patterns` (regla `empty-on-failure-reads`) no admite excepciones heredadas; solo capacidades opcionales del
 navegador, con su motivo junto al retorno.
 
 ### Reenvío sin conexión (SAVE-01, SAVE-02)

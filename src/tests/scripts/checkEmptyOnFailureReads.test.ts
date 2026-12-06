@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkEmptyOnFailureReads } from '../../../scripts/check-empty-on-failure-reads.mjs';
+import { checkEmptyOnFailureReads } from '../../../scripts/lib/emptyOnFailureReads.mjs';
 
-const GUARD = path.resolve('scripts/check-empty-on-failure-reads.mjs');
+const GUARD = path.resolve('scripts/lib/emptyOnFailureReads.mjs');
 const roots: string[] = [];
 
 const READ_WITH_EMPTY_FALLBACK = [

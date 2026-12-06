@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { collectCiArtifactContractIssues } from './ciArtifactContractSupport.mjs';
 import { EVIDENCE_DEPENDENCY_GRAPH } from './evidenceDependencyGraph.mjs';
+import { loadBundleRiskLedgerReport } from './lib/bundleRiskLedger.mjs';
 import { isDirectCliEntry, runIssueListCli } from './lib/cliEntry.mjs';
 
 const CONFIG_PATH = 'scripts/config/guardrail-governance.json';
@@ -280,6 +281,15 @@ export const collectGuardrailGovernanceIssues = root => {
     const workflow = fs.readFileSync(ciWorkflowPath, 'utf8');
     for (const issue of collectCiArtifactContractIssues(workflow)) {
       issues.push(`ci-artifacts: ${issue}`);
+    }
+  }
+
+  const ledgerPath = path.join(root, 'scripts/config/bundle-risk-ledger.json');
+  const budgetPath = path.join(root, 'scripts/config/bundle-budget.json');
+  if (fs.existsSync(ledgerPath) && fs.existsSync(budgetPath)) {
+    const ledgerReport = loadBundleRiskLedgerReport(root);
+    for (const issue of ledgerReport.issues) {
+      issues.push(`bundle-risk-ledger: ${issue}`);
     }
   }
 

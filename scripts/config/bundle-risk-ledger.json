@@ -54,7 +54,7 @@
       "chunkBudgetPattern": "^pdf\\.worker-.*\\.mjs$",
       "precacheIgnoredPattern": "^assets/pdf\\.worker-.*\\.mjs$",
       "releasePosture": "Async worker remains acceptable while excluded from PWA install-time precache and under its dedicated ceiling.",
-      "guardrails": ["check:runtime-asset-margin", "src/tests/build/pwaPrecachePolicy.test.ts"],
+      "guardrails": ["check:bundle-budget", "src/tests/build/pwaPrecachePolicy.test.ts"],
       "nextAction": "Treat worker growth as PDF.js dependency drift; do not raise the budget without confirming extraction workflows still need the current worker."
     },
     {

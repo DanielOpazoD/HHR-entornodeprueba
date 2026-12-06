@@ -22,7 +22,7 @@ La ultima configuracion usada se guarda localmente en el navegador: recetas por 
 Con la app levantada en `http://localhost:3021`, ejecutar:
 
 ```bash
-npm run smoke:prescription-image-proxy
+node scripts/smoke-prescription-image-proxy.mjs
 ```
 
 El smoke levanta una imagen fixture local temporal, la consulta a traves de `/.netlify/functions/prescription-image-proxy` y exige una respuesta `image/jpeg` con header `X-Prescription-Image-Optimization: optimized`.

@@ -75,7 +75,7 @@ Cada contexto tiene acción asociada en `reports/operational-health.md`.
 
 ## Runtime Asset Margin
 
-La verificación de margen de assets pesados corre con `npm run check:runtime-asset-margin`.
+La verificación de margen de assets pesados corre dentro de `npm run check:bundle-budget`.
 
 Superficies gobernadas:
 
@@ -96,7 +96,7 @@ Regla operativa:
 Si una superficie cruza `near-limit`:
 
 1. correr `npm run build`
-2. correr `npm run check:runtime-asset-margin` (muestra el estado de las superficies vigiladas y, si entra en `blocking`, imprime el informe Markdown detallado)
+2. correr `npm run check:bundle-budget` (evalúa budgets y margen de las superficies vigiladas; si entra en `blocking`, imprime el informe Markdown detallado)
 3. revisar que la dependencia siga detrás de su loader (`loadHeicConverter`,
    `loadPdfJsTextRuntime`, `loadPdfLibGenerationRuntime`)
 4. actualizar este runbook solo si cambia el criterio operativo, no por drift normal de bytes
@@ -155,6 +155,6 @@ Regla práctica:
 
 ```bash
 npm run report:operational-health
-npm run check:runtime-asset-margin
+npm run check:bundle-budget
 npm run check:operational-runbooks
 ```

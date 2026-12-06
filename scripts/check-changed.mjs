@@ -36,9 +36,9 @@ try {
       'Declara cada paquete importado en package.json.',
     ],
     [
-      'empty-on-failure-reads',
+      'source-patterns',
       /^src\//,
-      'Conserva los datos conocidos y propaga el error de lectura.',
+      'Corrige el patrón prohibido o conserva los datos conocidos y propaga el error de lectura.',
     ],
     [
       'secret-leaks',

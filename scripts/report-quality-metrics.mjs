@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { countExplicitAny } from './explicitAnySupport.mjs';
-import { findTestModifiers } from './testGovernanceSupport.mjs';
+import { findTestModifiers } from './check-test-governance.mjs';
 import { buildEvidenceProvenance } from './evidenceProvenanceSupport.mjs';
 import { getGitReportState } from './gitReportState.mjs';
 import { analyzeFolderDependencies } from './check-folder-dependencies.mjs';

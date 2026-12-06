@@ -55,5 +55,5 @@ cargada ni pacientes reales.
 El conteo de documentos prueba el alcance de la consulta; no es una medición de
 latencia de producción, bytes transferidos ni facturación. El historial completo
 continúa leyendo el archivo completo. El emulador no reproduce cortes de red ni
-la distribución de la extensión; esos riesgos tienen pruebas separadas en
-[recuperación offline](offline-recovery.md).
+la distribución de la extensión; esos riesgos se cubren en las pruebas de recuperación offline y
+[runbook de resiliencia de sync](../RUNBOOK_SYNC_RESILIENCE.md).

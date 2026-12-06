@@ -2,10 +2,10 @@
   "version": 1,
   "blockingTiers": [],
   "budgets": {
-    "maxQualityChecks": 22,
+    "maxQualityChecks": 20,
     "maxReportOnlyGuards": 3,
-    "maxCheckScriptFiles": 42,
-    "maxPackageScripts": 115
+    "maxCheckScriptFiles": 39,
+    "maxPackageScripts": 106
   },
   "releaseConfidence": {
     "script": "test:release-confidence",
@@ -51,7 +51,6 @@
       { "id": "check:clinical-clock", "group": "boundaries" },
       { "id": "check:declared-dependencies", "group": "hygiene" },
       { "id": "check:extension-source", "group": "hygiene" },
-      { "id": "check:empty-on-failure-reads", "group": "boundaries" },
       { "id": "check:import-cycles", "group": "boundaries" },
       { "id": "check:unreachable-modules", "group": "boundaries" },
       { "id": "check:firestore-emulator-governance", "group": "governance" },
@@ -59,8 +58,7 @@
       { "id": "check:guardrail-governance", "group": "governance" },
       { "id": "check:repo-hygiene", "group": "hygiene" },
       { "id": "check:clinical-mutation-audit-policy", "group": "security" },
-      { "id": "check:security", "group": "security" },
-      { "id": "check:bundle-risk-ledger", "group": "size" }
+      { "id": "check:security", "group": "security" }
     ]
   },
   "guardrailPolicy": {

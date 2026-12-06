@@ -7,7 +7,7 @@ import {
   extractExcludePatterns,
   patternExcludesFile,
   resolveUnitSuiteExcludePatterns,
-} from '../../../scripts/ciRiskPackMembershipSupport.mjs';
+} from '../../../scripts/check-ci-risk-pack-membership.mjs';
 
 const tempRoots: string[] = [];
 

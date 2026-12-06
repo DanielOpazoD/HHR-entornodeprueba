@@ -25,7 +25,7 @@ import { criticalLaneSpecs, CRITICAL_LANES } from '../../../scripts/criticalE2EL
 import {
   mergeCriticalLaneReports,
   selectLatestLaneArtifacts,
-} from '../../../scripts/criticalE2EMergeSupport.mjs';
+} from '../../../scripts/merge-critical-e2e-lanes.mjs';
 import { buildRequiredCiSuites } from '../../../scripts/testExecutionManifestSupport.mjs';
 
 const identity = { gitSha: 'a'.repeat(40), sourceFingerprint: 'synthetic', worktreeDirty: false };

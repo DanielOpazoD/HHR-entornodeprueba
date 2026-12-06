@@ -228,7 +228,7 @@ describe('rules source governance', () => {
     ) as { scripts: Record<string, string> };
 
     expect(packageJson.scripts['check:security']).toContain(
-      'npm run check:firestore-rules-governance'
+      'node scripts/check-firestore-rules-governance.mjs'
     );
   });
 });

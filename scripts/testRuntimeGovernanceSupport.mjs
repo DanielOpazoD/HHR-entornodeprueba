@@ -5,7 +5,7 @@ import { resolveCurrentUnitShardBalance } from './unitShardBalanceSupport.mjs';
 import {
   patternExcludesFile,
   resolveUnitSuiteExcludePatterns,
-} from './ciRiskPackMembershipSupport.mjs';
+} from './check-ci-risk-pack-membership.mjs';
 
 const CONFIG_PATH = 'scripts/config/test-runtime-governance.json';
 const PACKAGE_JSON_PATH = 'package.json';
