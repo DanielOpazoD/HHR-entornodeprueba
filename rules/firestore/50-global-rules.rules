@@ -88,26 +88,6 @@
       allow write: if false;
     }
 
-    match /census-access-invitations/{invitationId} {
-      allow read: if canManageCensusAccess() || isInvitationOwner();
-      allow create, delete: if canManageCensusAccess();
-      allow update: if canManageCensusAccess() || isValidInvitationClaim();
-    }
-
-    match /census-access-users/{userId} {
-      allow read: if canManageCensusAccess();
-      allow create, update: if canManageCensusAccess() && isValidCensusAccessUserWrite(userId);
-      allow delete: if canManageCensusAccess();
-    }
-
-    match /census-access-logs/{logId} {
-      allow read: if resource != null &&
-                   resource.data != null &&
-                   canReadCensusAccessLog(resource.data.userId);
-      allow create: if isValidOwnCensusAccessLog();
-      allow update, delete: if false;
-    }
-
     match /{document=**} {
       allow read, write: if false;
     }

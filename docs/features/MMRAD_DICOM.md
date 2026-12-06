@@ -144,23 +144,14 @@ aplica a las capacidades de 30 minutos del visor anterior.
 Prueba en vivo del 2026-11-02 con un TC de 5 series: manifiesto 200 y el corte central de cada serie
 entregado como DICOM válido con sus tres UID (5/5). No se guardaron imágenes ni identificadores.
 
-**Región de la función.** `visorammym.mmrad.cl` no responde desde Norteamérica, aunque el RIS sí.
-El 2026-11-03, cuatro puntos de prueba en EE. UU. y Canadá y una función de Netlify en Ohio agotaron
-la espera, mientras que Chile, Brasil y Francia respondieron. Por eso `mmrad-dicom` corre en São Paulo
-(`[functions."mmrad-dicom"] region = "gru"` en `netlify.toml`): en una vista previa, Ohio agotó los
-8 s tres veces y São Paulo respondió 200 en 0,2 a 0,8 s. Desde el 2026-11-03 la búsqueda (`mmrad-search`) también corre en São Paulo. Sondas temporales en una
-vista previa midieron 3 rondas por región. Desde Ohio, el inicio de sesión RIS tomó 2,0–2,3 s y cada
-búsqueda unos 400 ms; desde São Paulo, 1,3–1,9 s y unos 300 ms. La consulta de rol a `checkUserRoleSantiago`
-(us-central1) sube de unos 65 ms a unos 220 ms, pero la búsqueda de los 10 dígitos alternativos ahorra
-alrededor de 1 s y Firestore está en `southamerica-west1`.
-
-**Radiografías demasiado grandes.** Medido el 2026-11-03: las radiografías (DX) llegan como originales
-sin comprimir de 23 a 25 MB (Explicit VR Little Endian). La compresión genérica apenas las reduce
-(97–98 %). El endpoint WADO de Universitas ignora `Range` y `transferSyntax`, y no admite CORS. Una
-respuesta normal de Netlify lleva como máximo unos 4,5 MB binarios, y una en streaming, 20 MB. Por eso
-`mmrad-dicom` responde 413 con `code: 'too-large'` y el tamaño cuando MMRAD lo declara, y el visor
-pide entonces ese mismo original a la función de Firebase en Santiago (ver «Radiografías completas
-desde Santiago»). Los TC (unos 0,5 MB por imagen) no pasan por ella.
+**Región de la función (actualizado a Santiago Gen 2).** `visorammym.mmrad.cl` no responde desde
+Norteamérica, aunque el RIS sí. Inicialmente (2026-11-03) las búsquedas y cortes corrieron en
+Netlify São Paulo (`gru`), y posteriormente tanto la búsqueda (`mmradSearchSantiago`) como los
+metadatos y descarga de originales DICOM (`mmradDicomSantiago`) se consolidaron en **Cloud Functions
+Gen 2 en Santiago (`southamerica-west1`)**, junto a Firestore y con límite de respuesta de hasta
+32 MiB en Cloud Run (eliminando el salto previo por Netlify y el límite binario de 4,5 MB).
+Las radiografías (DX, 23–25 MB) y los TC (~0,5 MB por corte) se atienden directamente desde
+`mmradDicomSantiago`.
 
 Los HAR privados suministrados permitieron reconocer dos flujos: `examenZip`
 prepara un archivo ZIP; el visor enumera originales con SockJS/DDP

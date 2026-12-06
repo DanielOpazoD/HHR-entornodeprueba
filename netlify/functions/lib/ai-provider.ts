@@ -1,27 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
-
 export type ClinicalAIProvider = 'gemini' | 'openai' | 'anthropic' | 'deepseek';
-export type ClinicalAIAction =
-  | 'clinical_document_import'
-  | 'cie10_search'
-  | 'clinical_attachment_name_suggestion';
-
-export interface ClinicalAIRoutingRule {
-  enabled?: boolean;
-  provider?: ClinicalAIProvider | null;
-  model?: string | null;
-}
-
-export interface ClinicalAIRoutingConfig {
-  actions?: Partial<Record<ClinicalAIAction, ClinicalAIRoutingRule | null>>;
-}
-
-export interface ClinicalAIProviderAvailability {
-  provider: ClinicalAIProvider;
-  configured: boolean;
-  model: string;
-  endpoint?: string;
-}
 
 export interface ClinicalAIProviderConfig {
   provider: ClinicalAIProvider;
@@ -45,6 +22,8 @@ const DEFAULT_PROVIDER_MODELS: Record<ClinicalAIProvider, string> = {
   deepseek: 'deepseek-chat',
 };
 
+const AI_PROVIDER_FETCH_TIMEOUT_MS = 25_000;
+
 const normalizeProvider = (value: string | undefined): ClinicalAIProvider | null => {
   const normalized = value?.trim().toLowerCase();
   if (
@@ -60,37 +39,22 @@ const normalizeProvider = (value: string | undefined): ClinicalAIProvider | null
 
 interface ResolveClinicalAIProviderConfigOptions {
   env?: NodeJS.ProcessEnv;
-  action?: ClinicalAIAction;
-  routingConfig?: ClinicalAIRoutingConfig | null;
 }
 
-const normalizeResolveOptions = (
+const resolveEnv = (
   input?: NodeJS.ProcessEnv | ResolveClinicalAIProviderConfigOptions
-): Required<Pick<ResolveClinicalAIProviderConfigOptions, 'env'>> &
-  Omit<ResolveClinicalAIProviderConfigOptions, 'env'> => {
-  const maybeOptions = input as ResolveClinicalAIProviderConfigOptions | undefined;
-  const isOptionsObject =
-    Boolean(input) &&
-    typeof input === 'object' &&
-    ('action' in input || 'routingConfig' in input || typeof maybeOptions?.env === 'object');
-
-  if (!input || !isOptionsObject) {
-    return { env: (input as NodeJS.ProcessEnv | undefined) ?? process.env };
+): NodeJS.ProcessEnv => {
+  if (!input) return process.env;
+  const maybeOptions = input as ResolveClinicalAIProviderConfigOptions;
+  if (typeof maybeOptions.env === 'object' && maybeOptions.env !== null) {
+    return maybeOptions.env;
   }
-
-  return {
-    env: maybeOptions?.env ?? process.env,
-    action: maybeOptions?.action,
-    routingConfig: maybeOptions?.routingConfig,
-  };
+  return input as NodeJS.ProcessEnv;
 };
 
 const resolveChatCompletionsEndpoint = (baseUrl: string | undefined, defaultBaseUrl: string) => {
   const normalized = (baseUrl?.trim() || defaultBaseUrl).replace(/\/+$/, '');
-  if (normalized.endsWith('/chat/completions')) {
-    return normalized;
-  }
-  return `${normalized}/chat/completions`;
+  return normalized.endsWith('/chat/completions') ? normalized : `${normalized}/chat/completions`;
 };
 
 const getProviderApiKey = (provider: ClinicalAIProvider, env: NodeJS.ProcessEnv) => {
@@ -123,72 +87,25 @@ const getProviderEndpoint = (
   return undefined;
 };
 
-export const listClinicalAIProviderAvailability = (
-  env: NodeJS.ProcessEnv = process.env
-): ClinicalAIProviderAvailability[] =>
-  (['gemini', 'openai', 'anthropic', 'deepseek'] as const).map(provider => ({
-    provider,
-    configured: Boolean(getProviderApiKey(provider, env)?.trim()),
-    model: getProviderModel(provider, env)?.trim() || DEFAULT_PROVIDER_MODELS[provider],
-    endpoint: getProviderEndpoint(provider, env),
-  }));
-
 export const resolveClinicalAIProviderConfig = (
   input?: NodeJS.ProcessEnv | ResolveClinicalAIProviderConfigOptions
 ): ClinicalAIProviderConfig | null => {
-  const { env, action, routingConfig } = normalizeResolveOptions(input);
+  const env = resolveEnv(input);
   const explicitProvider = normalizeProvider(env.AI_PROVIDER);
-  const actionRule = action ? routingConfig?.actions?.[action] : null;
 
-  const buildConfig = (
-    provider: ClinicalAIProvider,
-    model?: string | null
-  ): ClinicalAIProviderConfig | null => {
-    const apiKey = getProviderApiKey(provider, env);
-    if (!apiKey?.trim()) {
-      return null;
-    }
-
+  const buildConfig = (provider: ClinicalAIProvider): ClinicalAIProviderConfig | null => {
+    const apiKey = getProviderApiKey(provider, env)?.trim();
+    if (!apiKey) return null;
     return {
       provider,
-      apiKey: apiKey.trim(),
-      model:
-        model?.trim() ||
-        getProviderModel(provider, env)?.trim() ||
-        DEFAULT_PROVIDER_MODELS[provider],
+      apiKey,
+      model: getProviderModel(provider, env)?.trim() || DEFAULT_PROVIDER_MODELS[provider],
       endpoint: getProviderEndpoint(provider, env),
     };
   };
 
-  if (actionRule && actionRule.enabled === false) {
-    return null;
-  }
-
-  const routedProvider = normalizeProvider(actionRule?.provider ?? undefined);
-  if (routedProvider) {
-    return buildConfig(routedProvider, actionRule?.model);
-  }
-
-  if (explicitProvider === 'gemini') {
-    return buildConfig('gemini');
-  }
-  if (explicitProvider === 'openai') {
-    return buildConfig('openai');
-  }
-  if (explicitProvider === 'anthropic') {
-    return buildConfig('anthropic');
-  }
-  if (explicitProvider === 'deepseek') {
-    return buildConfig('deepseek');
-  }
-
-  if (action === 'clinical_attachment_name_suggestion') {
-    return (
-      buildConfig('deepseek') ||
-      buildConfig('gemini') ||
-      buildConfig('openai') ||
-      buildConfig('anthropic')
-    );
+  if (explicitProvider) {
+    return buildConfig(explicitProvider);
   }
 
   return (
@@ -200,10 +117,7 @@ export const resolveClinicalAIProviderConfig = (
 };
 
 const parseOpenAIContent = (value: unknown): string => {
-  if (typeof value === 'string') {
-    return value;
-  }
-
+  if (typeof value === 'string') return value;
   if (Array.isArray(value)) {
     return value
       .map(item => {
@@ -217,15 +131,11 @@ const parseOpenAIContent = (value: unknown): string => {
       .join('\n')
       .trim();
   }
-
   return '';
 };
 
 const parseAnthropicContent = (value: unknown): string => {
-  if (!Array.isArray(value)) {
-    return '';
-  }
-
+  if (!Array.isArray(value)) return '';
   return value
     .map(item => {
       if (!item || typeof item !== 'object') return '';
@@ -243,20 +153,41 @@ const generateGeminiText = async ({
   temperature = 0.2,
   maxTokens = 1200,
 }: GenerateClinicalAITextParams): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: config.apiKey });
-  const response = await ai.models.generateContent({
-    model: config.model,
-    contents: `${systemPrompt}\n\n${userPrompt}`,
-    config: {
-      temperature,
-      maxOutputTokens: maxTokens,
-    },
-  });
+  const modelId = encodeURIComponent(config.model);
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`,
+    {
+      method: 'POST',
+      signal: AbortSignal.timeout(AI_PROVIDER_FETCH_TIMEOUT_MS),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+        generationConfig: {
+          temperature,
+          maxOutputTokens: maxTokens,
+        },
+      }),
+    }
+  );
 
-  return response.text?.trim() || '';
+  if (!response.ok) {
+    const message = await response.text();
+    throw new Error(`Gemini request failed (${response.status}): ${message}`);
+  }
+
+  const payload = (await response.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const parts = payload.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .map(part => (typeof part?.text === 'string' ? part.text : ''))
+    .join('')
+    .trim();
 };
-
-const AI_PROVIDER_FETCH_TIMEOUT_MS = 25_000;
 
 const generateOpenAICompatibleText = async ({
   config,
@@ -291,7 +222,6 @@ const generateOpenAICompatibleText = async ({
   const payload = (await response.json()) as {
     choices?: Array<{ message?: { content?: unknown } }>;
   };
-
   return parseOpenAIContent(payload.choices?.[0]?.message?.content);
 };
 
@@ -324,10 +254,7 @@ const generateAnthropicText = async ({
     throw new Error(`Anthropic request failed (${response.status}): ${message}`);
   }
 
-  const payload = (await response.json()) as {
-    content?: unknown;
-  };
-
+  const payload = (await response.json()) as { content?: unknown };
   return parseAnthropicContent(payload.content);
 };
 
@@ -337,14 +264,8 @@ export const generateClinicalAIText = async (
   if (params.config.provider === 'gemini') {
     return generateGeminiText(params);
   }
-
-  if (params.config.provider === 'openai') {
+  if (params.config.provider === 'openai' || params.config.provider === 'deepseek') {
     return generateOpenAICompatibleText(params);
   }
-
-  if (params.config.provider === 'deepseek') {
-    return generateOpenAICompatibleText(params);
-  }
-
   return generateAnthropicText(params);
 };

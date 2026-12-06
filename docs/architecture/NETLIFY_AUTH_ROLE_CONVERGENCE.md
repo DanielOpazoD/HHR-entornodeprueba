@@ -114,15 +114,14 @@ Evitar estos cambios salvo rediseño explícito:
 1. abrir [docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md](../RUNBOOK_AUTH_ACCESS_INCIDENTS.md)
 2. confirmar que el correo exista en `config/roles`
 3. confirmar que el shell resuelva rol por `checkUserRoleSantiago`
-4. confirmar que `netlify/functions/lib/firebase-auth.ts` siga llamando al callable canónico
-5. confirmar que el proyecto/region de Firebase usado por Netlify correspondan al entorno correcto
+4. confirmar que `functions/lib/http/santiagoHttpBoundary.js` siga resolviendo rol mediante `resolveRoleForEmail`
+5. confirmar que el proyecto y región (`southamerica-west1`) publicados correspondan al entorno correcto
 
-## Validación mínima al tocar auth Netlify
+## Validación mínima al tocar auth serverless
 
 Antes de dar por bueno cualquier refactor en esta zona:
 
 ```bash
-npx vitest run src/tests/netlify/firebaseAuth.test.ts
 npx vitest run src/tests/functions/syslabProxySantiagoFunction.test.ts src/tests/functions/exalabProxySantiagoFunction.test.ts src/tests/functions/mmradSearchSantiagoFunction.test.ts src/tests/functions/mmradDicomSantiagoFunction.test.ts
 npm run typecheck
 ```

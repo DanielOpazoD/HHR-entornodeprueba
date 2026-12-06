@@ -127,18 +127,18 @@ Orden correcto de revisión:
 
 1. confirmar que el correo esté presente en `config/roles`
 2. confirmar que el shell efectivamente entró con ese mismo correo
-3. confirmar que la Netlify Function esté usando la ruta canónica:
-   - `netlify/functions/lib/firebase-auth.ts`
-   - callable `checkUserRoleSantiago`
+3. confirmar que el proxy en Santiago (`southamerica-west1`) esté usando el borde canónico:
+   - `functions/lib/http/santiagoHttpBoundary.js`
+   - resolución unificada de rol (`resolveRoleForEmail`, compartida con `checkUserRoleSantiago`)
 4. no asumir que un `403 unauthorized` implica ausencia del correo en `config/roles`
-5. si Netlify auth volvió a leer Firestore por una vía paralela, tratarlo como regresión de arquitectura y no como incidente operativo menor
+5. si un proxy volvió a leer Firestore o claims por una vía paralela, tratarlo como regresión de arquitectura y no como incidente operativo menor
 
 Señal de regresión típica:
 
 - shell entra;
 - `config/roles` está correcto;
 - `LAB/MMRAD` responden `unauthorized`;
-- y `netlify/functions/lib/firebase-auth.ts` ya no usa el callable canónico.
+- y el endpoint HTTP dejó de usar `santiagoHttpBoundary.js` / `resolveRoleForEmail`.
 
 ## Caso 5: tras `F5` no vuelve a la misma vista funcional
 
