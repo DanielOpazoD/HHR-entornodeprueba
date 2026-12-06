@@ -137,8 +137,6 @@ export const buildDateStripProps = ({
     | 'auth'
     | 'dateNav'
     | 'censusEmail'
-    | 'syncStatus'
-    | 'lastSyncTime'
     | 'exportManager'
     | 'canUseCensusExports'
     | 'handleExportExcel'
@@ -187,8 +185,6 @@ export const buildDateStripProps = ({
     emailStatus: runtime.censusEmail.status,
     emailErrorMessage: runtime.censusEmail.error,
     emailBlockedReason: runtime.censusEmail.emailBlockedReason,
-    syncStatus: runtime.syncStatus,
-    lastSyncTime: runtime.lastSyncTime,
     onToggleBookmarks: resolveBookmarkToggleAction({
       canShowBookmarkToggle: shouldShowBookmarkToggle({
         currentModule: ui.currentModule,

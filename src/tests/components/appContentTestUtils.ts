@@ -190,8 +190,6 @@ export const createShellRuntimeMock = (
 ): AppContentRuntime => ({
   auth: createShellAuthMock(),
   record: null,
-  syncStatus: 'idle',
-  lastSyncTime: null,
   dateNav: createShellDateNavMock(),
   censusEmail: createShellCensusEmailMock(),
   fileOps: createShellFileOpsMock(),

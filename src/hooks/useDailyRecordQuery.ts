@@ -262,6 +262,10 @@ export const useSaveDailyRecordMutation = () => {
     },
     onSettled: (payload, _error, input) => {
       if (!isAuthoringSessionCurrent(input.authoringSession)) return;
+      // When onSuccess already published the server-confirmed record, skip the redundant refetch.
+      if (payload?.result?.state === 'confirmed' && payload.result.confirmedRecord) {
+        return;
+      }
       if (payload?.record) {
         invalidateDailyRecordQuery(queryClient, payload.record.date);
       }

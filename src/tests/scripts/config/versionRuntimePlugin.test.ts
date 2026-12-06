@@ -21,6 +21,7 @@ describe('versionRuntimePlugin', () => {
     (plugin.configureServer as (server: ViteDevServer) => void)(server);
 
     expect(use).toHaveBeenCalledWith('/version.json', expect.any(Function));
+    expect(use).toHaveBeenCalledWith('/runtime-contract.json', expect.any(Function));
 
     const middleware = use.mock.calls[0]?.[1] as (
       request: unknown,

@@ -12,9 +12,7 @@ export interface RemoteRuntimeContract {
 }
 
 export type RemoteRuntimeContractDisposition =
-  | 'compatible'
-  | 'runtime_contract_mismatch'
-  | 'schema_ahead_of_client';
+  'compatible' | 'runtime_contract_mismatch' | 'schema_ahead_of_client';
 
 export interface RemoteRuntimeContractAssessment {
   ok: boolean;
@@ -83,7 +81,7 @@ export const fetchRemoteRuntimeContract = async (
       : undefined;
 
   try {
-    const response = await fetch('/.netlify/functions/runtime-contract', {
+    const response = await fetch('/runtime-contract.json', {
       cache: 'no-store',
       ...(controller ? { signal: controller.signal } : {}),
     });

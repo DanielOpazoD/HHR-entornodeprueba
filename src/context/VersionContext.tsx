@@ -18,12 +18,10 @@ import {
 } from '@/services/config/runtimeContractClient';
 
 type VersionUpdateReason =
-  | 'current'
-  | 'new_build_available'
-  | 'runtime_contract_mismatch'
-  | 'schema_ahead_of_client';
+  'current' | 'new_build_available' | 'runtime_contract_mismatch' | 'schema_ahead_of_client';
 
 const RUNTIME_CONTRACT_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const RUNTIME_CONTRACT_PASSIVE_RECHECK_COOLDOWN_MS = 60 * 1000;
 
 interface VersionContextType {
   isOutdated: boolean;
@@ -48,6 +46,7 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
   const schemaAhead = useRef(false);
   const checkInFlight = useRef<Promise<void> | null>(null);
   const checkController = useRef<AbortController | null>(null);
+  const lastCompletedCheckAt = useRef<number>(0);
 
   const checkVersion = useCallback((remoteVersionValue: number) => {
     if (remoteVersionValue > CURRENT_SCHEMA_VERSION) {
@@ -77,6 +76,7 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
             controller ? { signal: controller.signal } : undefined
           );
           if (!mounted.current || !contract) return;
+          lastCompletedCheckAt.current = Date.now();
 
           setRuntimeContract(previous =>
             previous &&
@@ -133,13 +133,23 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
     void checkRuntimeContract();
     const interval = window.setInterval(checkRuntimeContract, RUNTIME_CONTRACT_CHECK_INTERVAL_MS);
 
+    const checkRuntimeContractOnResume = () => {
+      if (
+        lastCompletedCheckAt.current > 0 &&
+        Date.now() - lastCompletedCheckAt.current < RUNTIME_CONTRACT_PASSIVE_RECHECK_COOLDOWN_MS
+      ) {
+        return;
+      }
+      void checkRuntimeContract();
+    };
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        void checkRuntimeContract();
+        checkRuntimeContractOnResume();
       }
     };
 
-    window.addEventListener('focus', checkRuntimeContract);
+    window.addEventListener('focus', checkRuntimeContractOnResume);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
@@ -147,7 +157,7 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
       checkController.current?.abort();
       checkController.current = null;
       window.clearInterval(interval);
-      window.removeEventListener('focus', checkRuntimeContract);
+      window.removeEventListener('focus', checkRuntimeContractOnResume);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [checkRuntimeContract]);

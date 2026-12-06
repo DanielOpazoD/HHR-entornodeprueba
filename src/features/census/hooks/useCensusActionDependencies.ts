@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord, useDailyRecordStability } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -54,12 +54,23 @@ export const buildCensusActionDependenciesModelParams = ({
   },
 });
 
+import type { StabilityRules } from '@/hooks/useStabilityRules';
+
+const DEFAULT_LOCKED_STABILITY: StabilityRules = {
+  isDateLocked: true,
+  isDayShiftLocked: true,
+  isNightShiftLocked: true,
+  canEditField: () => false,
+  canPerformActions: false,
+};
+
 export type CensusActionDependencies = CensusActionDependenciesData &
   CensusActionDependenciesRuntime &
   CensusActionDependenciesUi;
 
 export const useCensusActionDependencies = (): CensusActionDependencies => {
-  const { record, stabilityRules } = useDailyRecordData();
+  const record = useDailyRecordRecord();
+  const stabilityRules = useDailyRecordStability() ?? DEFAULT_LOCKED_STABILITY;
   const { clearPatient, moveOrCopyPatient, copyPatientToDate } = useDailyRecordBedActions();
   const { addDischarge, updateDischarge, addTransfer, updateTransfer, addCMA } =
     useCensusMovementActions();

@@ -150,6 +150,28 @@ describe('runtime contract provider lifecycle', () => {
     expect(consumerRenders).toBe(settledRenders);
   });
 
+  it('throttles passive focus and visibility rechecks within the 60s cooldown while keeping explicit checks immediate', async () => {
+    const view = renderHook(() => useVersion(), { wrapper: VersionProvider });
+    await act(async () => undefined);
+    expect(fetchContract).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(fetchContract).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(fetchContract).toHaveBeenCalledTimes(2);
+
+    // Explicit manual check still runs immediately regardless of cooldown.
+    await act(async () => view.result.current.checkRuntimeContract());
+    expect(fetchContract).toHaveBeenCalledTimes(3);
+  });
+
   it('aborts an in-flight runtime contract probe when the provider unmounts', async () => {
     let passedSignal: AbortSignal | undefined;
     const first = deferredContract();
