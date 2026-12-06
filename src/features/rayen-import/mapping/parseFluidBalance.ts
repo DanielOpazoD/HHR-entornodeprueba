@@ -1,4 +1,4 @@
-import type { FluidBalancePeriod, PatientFluidBalance } from '@/types/domain/fluidBalance';
+import type { FluidBalancePeriod, PatientFluidBalance } from '@/types/domain/patient';
 import { addCalendarDays, calendarDayAtUtcNoon } from '@/utils/clinicalDateUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { removeAccents } from '@/utils/stringUtils';

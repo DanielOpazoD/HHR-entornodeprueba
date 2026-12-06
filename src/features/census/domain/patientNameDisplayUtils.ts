@@ -1,5 +1,5 @@
 import { normalizeNameSpacing, resolveLegacyNameParts } from '@/utils/legacyNameParts';
-import type { PatientNamePartsSource } from '@/types/domain/patientIdentity';
+import type { PatientNamePartsSource } from '@/types/domain/patient';
 
 /** Display only: preserve the stored identity and the casing of the rest of the name. */
 export const formatCensusPatientName = (name: string): string => name.replace(/\brn\b/gi, 'RN');

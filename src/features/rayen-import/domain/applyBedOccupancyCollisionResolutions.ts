@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DischargeData, TransferData } from '@/types/domain/movements';
-import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenBedCollision';
+import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import { normalizeRut } from '@/utils/rutUtils';
 import { normalizePatientUpcForBed } from '@/shared/census/upcBedPolicy';
 import type {

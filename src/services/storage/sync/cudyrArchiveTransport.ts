@@ -1,6 +1,6 @@
 import { getDoc } from 'firebase/firestore';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
 import { archiveCudyrHistory } from '@/services/cudyr/cudyrHistoryService';
 import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrArchiveAcknowledgement';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BEDS } from '@/constants/beds';
-import { resolveBlockedBedsGridItems } from '@/features/census/controllers/bedManagerGridItemsController';
+import { resolveBlockedBedsGridItems } from '@/features/census/controllers/bedManagerModalController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 

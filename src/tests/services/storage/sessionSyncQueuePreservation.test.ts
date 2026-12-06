@@ -7,7 +7,7 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', async importOriginal => ({
   isDatabaseInFallbackMode: () => storage.fallback,
 }));
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { STORAGE_KEY } from '@/services/storage/localstorage/localStorageCore';
+import { STORAGE_KEY } from '@/services/storage/localpersistence/localPersistenceService';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { clearSessionDailyRecords } from '@/services/session/sessionSyncQueuePreservation';
 import { matchesTaskClaim } from '@/services/storage/sync/syncQueueTaskFactory';

@@ -5,7 +5,7 @@ import { createFirestoreServiceRuntime } from '@/services/storage/firestore/fire
 import {
   buildFirestoreMonthDateRange,
   mapFirestoreRecords,
-} from '@/services/storage/firestore/firestoreQuerySupport';
+} from '@/services/storage/firestore/firestoreRecordQueries';
 import { HangaRoaDatabase } from '@/services/storage/indexeddb/indexedDbDatabase';
 import {
   getIndexedDbRecoveryBudgetSnapshot,

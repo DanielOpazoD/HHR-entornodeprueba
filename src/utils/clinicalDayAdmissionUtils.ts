@@ -5,7 +5,7 @@ import {
   parseTimeMinutes,
   resolveClinicalDayBounds,
 } from './clinicalDayScheduleUtils';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 
 import { calendarStampInClinicalTimeZone } from './clinicalTimeZone';
 

@@ -1,7 +1,7 @@
 import type { PatientMainRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
 import type { PatientMainRowActionCellProps } from '@/features/census/components/patient-row/patientRowContracts';
-import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigViewController';
-import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientIdentityController';
+import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigCardController';
+import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
 import type { PatientClinicalAccessProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { resolvePatientActionMenuViewState } from '@/features/census/controllers/patientActionMenuViewController';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';

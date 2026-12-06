@@ -1,5 +1,5 @@
 import type { AdmissionOrigin, PatientData } from '@/types/domain/patient';
-import { PatientIdentityStatus } from '@/types/domain/patientIdentity';
+import { PatientIdentityStatus } from '@/types/domain/patient';
 
 export type BiologicalSex = 'Masculino' | 'Femenino' | 'Indeterminado';
 export type Insurance = 'Fonasa' | 'Isapre' | 'Particular';

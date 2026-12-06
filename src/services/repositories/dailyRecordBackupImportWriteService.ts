@@ -7,7 +7,7 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { isClinicalDerivedLayoutRegression } from '@/services/storage/clinicalDerivedImportGuard';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/dailyRecordRepositoryWriteOutcome';
+import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 
 /** D3 checks every date the file names (even if D10 skips it) and every date it will write. */
 export const saveBackupImport = async (records: DailyRecord[], sourceDates: string[]) => {

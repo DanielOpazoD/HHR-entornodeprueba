@@ -10,7 +10,7 @@ import { AuditLogEntry } from '@/types/auditLogTypes';
 import { ErrorLog } from '@/services/logging/errorLogTypes';
 
 import { SyncTask } from '../syncQueueTypes';
-import { CatalogRecord } from './indexedDbCatalogContracts';
+import { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 import type { IndexedDbDatabaseLike, IndexedDbTransactionTableArg } from './indexedDbContracts';
 
 const toTableName = (table: IndexedDbTransactionTableArg): string =>

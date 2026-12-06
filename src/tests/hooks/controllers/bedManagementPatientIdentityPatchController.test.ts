@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasDisplayablePatientName,
   shouldAnchorFirstSeenDate,
-} from '@/hooks/controllers/bedManagementPatientIdentityPatchController';
+} from '@/hooks/controllers/bedManagementPatchController';
 import { editsPatientDocumentIdentity } from '@/utils/patientDocumentIdentity';
 
 describe('bedManagementPatientIdentityPatchController', () => {

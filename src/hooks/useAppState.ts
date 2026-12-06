@@ -132,3 +132,6 @@ export function useAppState(options: UseAppStateOptions = {}): UseAppStateReturn
 }
 
 export default useAppState;
+
+export type UseUIStateReturn = UseAppStateReturn;
+export { useAppState as useUIState };

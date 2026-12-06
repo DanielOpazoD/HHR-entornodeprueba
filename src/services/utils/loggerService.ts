@@ -1,16 +1,3 @@
-/**
- * Logger Service
- * Centralized logging with configurable levels and structured output.
- *
- * Features:
- * - Configurable log levels (debug, info, warn, error)
- * - Environment-aware (verbose in dev, minimal in prod)
- * - Structured log format with timestamps
- * - Context support for grouping related logs
- */
-
-import type { LogEntry, LogLevel, LoggerConfig } from '@/services/utils/loggerTypes';
-
 const emitConsoleLog = (level: LogLevel, formattedMessage: string, data?: unknown): void => {
   const payload = data !== undefined ? data : '';
 
@@ -54,8 +41,6 @@ const formatLogMessage = (
 
   return parts.join(' ');
 };
-
-export type { LogEntry, LogLevel } from '@/services/utils/loggerTypes';
 
 // Level priority for filtering
 const LEVEL_PRIORITY: Record<LogLevel, number> = {
@@ -327,3 +312,20 @@ export const log = {
   warn: logger.warn.bind(logger),
   error: logger.error.bind(logger),
 };
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'none';
+
+export interface LogEntry {
+  timestamp: string;
+  level: LogLevel;
+  message: string;
+  context?: string;
+  data?: unknown;
+}
+
+export interface LoggerConfig {
+  minLevel: LogLevel;
+  enableTimestamps: boolean;
+  enableContext: boolean;
+  maxStoredEntries: number;
+}

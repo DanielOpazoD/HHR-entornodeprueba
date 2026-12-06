@@ -5,7 +5,7 @@ import Dexie, { type Table } from 'dexie';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
-import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbCatalogContracts';
+import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   const db = new Dexie('catalog-single-computer-synthetic');
   db.version(1).stores({ catalogs: 'id' });

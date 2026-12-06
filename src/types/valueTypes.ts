@@ -3,7 +3,7 @@
  * These replace `any` types throughout the codebase for better type safety.
  */
 
-import { ClinicalEvent } from './domain/clinicalEvents';
+import { ClinicalEvent } from '@/types/domain/patient';
 import type { CudyrScore } from './domain/cudyr';
 import type { DeviceDetails, DeviceInstance } from './domain/devices';
 import type { FhirResource } from './domain/fhir';

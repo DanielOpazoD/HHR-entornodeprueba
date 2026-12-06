@@ -90,7 +90,7 @@ const requiredDocs = [
     file: 'src/services/storage/README.md',
     patterns: [
       'sync/syncQueueEngine.ts',
-      'firestore/firestoreQuerySupport.ts',
+      'firestore/firestoreRecordQueries.ts',
       'firestore/firestoreWriteSupport.ts',
       'storage/sync',
       'docs/RUNBOOK_OPERATIONAL_BUDGETS.md',

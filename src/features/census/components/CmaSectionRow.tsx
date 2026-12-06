@@ -8,7 +8,7 @@ import type { CMAData } from '@/types/domain/movements';
 import { CensusMovementActionsMenu } from '@/features/census/components/CensusMovementActionsMenu';
 import { CMA_INTERVENTION_TYPES } from '@/features/census/controllers/censusCmaController';
 import { buildCmaClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
-import { resolveCmaUndoButtonTitle } from '@/features/census/controllers/censusCmaTableController';
+import { resolveCmaUndoButtonTitle } from '@/features/census/controllers/censusMovementTableHeaders';
 import { useCensusMovementActionsCellModel } from '@/features/census/hooks/useCensusMovementActionsCellModel';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
 import { CensusMovementPatientIdentity } from './CensusMovementPatientIdentity';

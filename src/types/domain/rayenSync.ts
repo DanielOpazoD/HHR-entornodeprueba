@@ -272,11 +272,7 @@ export interface RayenStaffingBoundaryExclusion {
   role: string;
   recordedAt: string;
   source:
-    | 'evolution'
-    | 'shift-change'
-    | 'evaluation-scale'
-    | 'medication-administration'
-    | 'vital-signs';
+    'evolution' | 'shift-change' | 'evaluation-scale' | 'medication-administration' | 'vital-signs';
   boundary: 'day_start' | 'night_start' | 'night_end';
 }
 
@@ -425,4 +421,12 @@ export interface RayenSyncMeta {
   changes?: RayenSyncChanges;
   source?: RayenSyncSource;
   staffingObservation?: RayenSyncStaffingObservation;
+}
+
+export interface RayenBedCollisionResolutionReceipt {
+  id: string;
+  selectedEpisodeId: string;
+  otherEpisodeId: string;
+  otherDisposition:
+    { kind: 'move'; targetBedId: string } | { kind: 'discharge' | 'transfer' | 'remove' };
 }

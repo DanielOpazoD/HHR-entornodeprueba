@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
   Upload,
 } from 'lucide-react';
-import type { BookmarkBarAlignment } from '@/hooks/bookmarks/bookmarkBarPreferencesController';
+import type { BookmarkBarAlignment } from '@/hooks/bookmarks/useBookmarkBarPreferences';
 
 interface BookmarkBarActionsMenuProps {
   bookmarksCount: number;

@@ -1,5 +1,5 @@
 import { ensureDbReady, hospitalDB as db } from './indexedDbCore';
-import { CatalogRecord } from './indexedDbCatalogContracts';
+import { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
 export const getCatalogValues = async <T = string>(catalogId: string): Promise<T[]> => {

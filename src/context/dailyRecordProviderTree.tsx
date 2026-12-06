@@ -8,7 +8,7 @@ import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordB
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import type { DailyRecordStaffingDetailsV1 } from '@/types/domain/dailyRecordStaffingDetails';
 import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
-import { DailyRecordActionsContext } from './dailyRecordActionsContext';
+import { DailyRecordActionsContext } from '@/context/useDailyRecordScopedActions';
 
 export const DailyRecordRecordContext = createContext<DailyRecord | null | undefined>(undefined);
 

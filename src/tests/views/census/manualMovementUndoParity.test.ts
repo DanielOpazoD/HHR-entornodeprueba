@@ -4,7 +4,7 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
-import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/cmaEpisodeMovementFields';
+import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/censusCmaController';
 import { buildUndoCmaPatch } from '@/features/census/controllers/cmaUndoPatchUseCase';
 import { buildDischarge } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import {

@@ -3,7 +3,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 import type { ErrorLog } from '@/services/logging/errorLogTypes';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbCatalogContracts';
+import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 import type {
   IndexedDbDatabaseLike,
   IndexedDbFilteredCollectionLike,

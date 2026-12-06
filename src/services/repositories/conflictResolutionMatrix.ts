@@ -30,7 +30,7 @@ import {
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';
 import { mergeRecordObjectFields } from '@/services/repositories/conflictResolutionRecordObjectMergeUtils';
 import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
-import { mergeRayenSyncHistory } from '@/services/repositories/dailyRecordRayenSyncHistoryPolicy';
+import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
 import {
   STAFFING_SLOT_ARRAY_FIELDS,
   buildMergedDayShiftStaffingMirror,

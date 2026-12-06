@@ -12,7 +12,7 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
 vi.mock('@/services/cudyr/cudyrHistoryService', () => ({ archiveCudyrHistory: h.archive }));
 import { replayCudyrArchive } from '@/services/storage/sync/cudyrArchiveTransport';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 
 const request = {
   schemaVersion: 1,

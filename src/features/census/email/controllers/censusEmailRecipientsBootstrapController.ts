@@ -12,7 +12,7 @@ import {
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListService';
 import { getSetting, saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
-import { censusEmailBootstrapLogger } from '@/hooks/controllers/hookControllerLoggers';
+import { censusEmailBootstrapLogger } from '@/hooks/hookLoggers';
 
 export interface CensusEmailRecipientsBootstrapResult {
   recipients: string[];

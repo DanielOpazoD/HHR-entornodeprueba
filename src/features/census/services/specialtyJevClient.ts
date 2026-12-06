@@ -2,7 +2,7 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/dailyRecordRepositoryWriteOutcome';
+import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 import type { SpecialtyIntent } from '@/types/domain/specialtyDecision';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { loadCIE10Database } from '@/services/terminology/cie10SpanishDatabase';

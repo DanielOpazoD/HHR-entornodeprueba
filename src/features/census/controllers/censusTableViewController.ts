@@ -2,7 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { BedDefinition } from '@/types/domain/beds';
 import { BedType } from '@/types/domain/beds';
-import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientIdentityController';
+import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
 import { buildClinicalCribScopeOwner } from '@/features/census/controllers/patientRowInputController';
 
 import {

@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import React from 'react';
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 
 import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';

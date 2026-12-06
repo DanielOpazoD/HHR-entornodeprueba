@@ -2,7 +2,7 @@ import { MAX_RAYEN_SYNC_HISTORY } from '@/types/domain/rayenSync';
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { mergeRayenSyncHistory } from '@/services/repositories/dailyRecordRayenSyncHistoryPolicy';
+import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 
 const event = (

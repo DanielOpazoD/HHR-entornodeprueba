@@ -8,7 +8,7 @@ import type { DailyRecordContextType } from '@/context/dailyRecordContextContrac
 import { useExportManager, type UseExportManagerReturn } from '@/hooks/useExportManager';
 import { useCensusMasterExcelExport } from '@/hooks/useCensusMasterExcelExport';
 import { waitForExportReadiness } from '@/hooks/controllers/exportReadinessController';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import {
   resolveSpecialistCapabilities,
   resolveSpecialistCensusAccessProfile,

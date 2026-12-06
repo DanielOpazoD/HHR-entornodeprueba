@@ -1,3 +1,5 @@
+import { DailyRecordRemoteCompatibilityTier } from '@/services/repositories/dailyRecordRemoteLoader';
+import { MigrationCompatibilityIntensity } from '@/services/repositories/dataMigrationContracts';
 import {
   captureAuthoringSession,
   guardAuthoringSession,
@@ -15,12 +17,6 @@ import {
   buildInitializedDayRecord,
   preparePatientForCarryover,
 } from '@/services/repositories/dailyRecordInitializationSupport';
-import {
-  createCopySourceInitializationSeed,
-  createFreshInitializationSeed,
-  DailyRecordInitializationSeed,
-  shouldReturnSeedRecord,
-} from '@/services/repositories/dailyRecordInitializationSeed';
 import { createCopyPatientToDateCommand } from '@/services/repositories/contracts/dailyRecordLifecycleCommands';
 import { measureRepositoryOperation } from '@/services/repositories/repositoryPerformance';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
@@ -42,10 +38,7 @@ export interface DailyRecordInitializationResult {
   outcome: 'clean' | 'repaired';
   sourceDate?: string;
   sourceCompatibilityIntensity:
-    | 'none'
-    | 'normalized_only'
-    | 'legacy_staff_promoted'
-    | 'legacy_schema_bridge';
+    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
   sourceMigrationRulesApplied: string[];
 }
 
@@ -56,10 +49,7 @@ export interface CopyPatientToDateResult {
   targetBedId: string;
   outcome: 'clean' | 'repaired';
   sourceCompatibilityIntensity:
-    | 'none'
-    | 'normalized_only'
-    | 'legacy_staff_promoted'
-    | 'legacy_schema_bridge';
+    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
   sourceMigrationRulesApplied: string[];
 }
 
@@ -332,3 +322,34 @@ export const copyPatientToDateDetailed = async (
     sourceMigrationRulesApplied: sourceResult.migrationRulesApplied,
   };
 };
+
+export type DailyRecordInitializationSeedSource =
+  'copy_source' | 'remote_firestore' | 'remote_legacy' | 'local_current' | 'fresh';
+
+export interface DailyRecordInitializationSeed {
+  record: DailyRecord | null;
+  source: DailyRecordInitializationSeedSource;
+  compatibilityTier: DailyRecordRemoteCompatibilityTier | 'local_runtime';
+  compatibilityIntensity: MigrationCompatibilityIntensity;
+}
+
+export const createCopySourceInitializationSeed = (
+  record: DailyRecord
+): DailyRecordInitializationSeed => ({
+  record,
+  source: 'copy_source',
+  compatibilityTier: 'local_runtime',
+  compatibilityIntensity: 'none',
+});
+
+export const createFreshInitializationSeed = (): DailyRecordInitializationSeed => ({
+  record: null,
+  source: 'fresh',
+  compatibilityTier: 'none',
+  compatibilityIntensity: 'none',
+});
+
+export const shouldReturnSeedRecord = (
+  seed: DailyRecordInitializationSeed
+): seed is DailyRecordInitializationSeed & { record: DailyRecord } =>
+  Boolean(seed.record && seed.source !== 'copy_source');

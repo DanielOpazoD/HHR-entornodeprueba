@@ -26,7 +26,7 @@ import {
 } from '@/features/census/hooks/usePatientMovementExecutors';
 import { usePatientMovementAudit } from '@/features/census/hooks/usePatientMovementAudit';
 import { useMovementReclassificationExecution } from '@/features/census/hooks/useMovementReclassificationExecution';
-import { patientMovementRuntimeLogger } from '@/hooks/controllers/hookControllerLoggers';
+import { patientMovementRuntimeLogger } from '@/hooks/hookLoggers';
 import {
   convertTransferToCmaRecord,
   convertTransferToHomeDischargeRecord,

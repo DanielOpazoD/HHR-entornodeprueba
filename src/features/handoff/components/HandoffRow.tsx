@@ -2,7 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 import React, { useState } from 'react';
 
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import { AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';

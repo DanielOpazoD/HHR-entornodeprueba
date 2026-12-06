@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigViewController';
+import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigCardController';
 
 describe('patientBedConfigViewController', () => {
   it('returns null when required dates are missing', () => {

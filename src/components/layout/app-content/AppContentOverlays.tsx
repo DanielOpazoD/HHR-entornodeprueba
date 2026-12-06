@@ -2,7 +2,7 @@ import React from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
 import { PinLockScreen } from '@/components/security/PinLockScreen';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import { buildAppContentOverlayState } from '@/components/layout/app-content/appContentOverlaysController';
 import { useReminderCenter } from '@/hooks/useReminders';

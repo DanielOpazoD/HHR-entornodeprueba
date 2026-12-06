@@ -4,7 +4,7 @@ import {
   applyCudyrCensusEvidence,
 } from '@/services/cudyr/cudyrCensusSource';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
-import type { ArchivedCudyrCensus } from '@/types/domain/cudyrCensusEvidence';
+import type { ArchivedCudyrCensus } from '@/types/domain/cudyrHistory';
 const source = () =>
   ({
     id: 'source',

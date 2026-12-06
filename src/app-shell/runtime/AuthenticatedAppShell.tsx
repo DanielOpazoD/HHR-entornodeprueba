@@ -11,7 +11,7 @@ import { AppContent } from '@/components/layout/AppContent';
 import { AppProviders } from '@/components/AppProviders';
 import { AppRouter } from '@/app-shell/routing/AppRouter';
 import type { AppRouterShellState } from '@/app-shell/routing/appRouterController';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { CensusEmailConfigModal, GlobalPatientSearchModal } from '@/app-shell/routing/LazyViews';
 import { preloadModuleRoute } from '@/app-shell/routing/moduleRoutePreloader';
 import { CensusProvider } from '@/context/CensusContext';

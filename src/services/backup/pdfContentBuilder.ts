@@ -10,7 +10,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 import type jsPDF from 'jspdf';
 
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { DeviceDetails } from '@/types/domain/devices';
 import { BEDS } from '@/constants/beds';
 import { DEFAULT_SHIFT_SCHEDULE } from '@/utils/clinicalDayUtils';

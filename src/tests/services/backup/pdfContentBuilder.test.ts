@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildHandoffPdfContent } from '@/services/backup/pdfContentBuilder';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import { PatientStatus } from '@/types/domain/patientClassification';
 
 describe('pdfContentBuilder', () => {

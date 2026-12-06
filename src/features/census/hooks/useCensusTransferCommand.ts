@@ -11,7 +11,7 @@ import {
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
-import { useCensusModalCommand } from '@/features/census/hooks/useCensusModalCommand';
+import { useCensusModalCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 import type { TransferExecutionInput } from '@/features/census/domain/movements/contracts';
 import type { TransferState } from '@/domain/censusActionContracts';
 import { useAuth } from '@/context/AuthContext';

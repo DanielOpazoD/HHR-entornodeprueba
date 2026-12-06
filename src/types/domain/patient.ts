@@ -1,9 +1,6 @@
-import type { PatientFluidBalance } from './fluidBalance';
 import type { PatientClinicalAlert } from './clinicalAlerts';
 import type { NeonatalPlacementDecision } from './neonatalPlacementDecision';
-import type { PatientIdentityStatus, PatientNamePartsSource } from './patientIdentity';
 import type { Specialty, PatientStatus } from './patientClassification';
-import type { ClinicalEvent } from './clinicalEvents';
 import type { CudyrScore } from './cudyr';
 import type { DeviceInstance, DeviceDetails } from './devices';
 import type { PatientEvaluationScores } from './evaluationScores';
@@ -229,4 +226,30 @@ export interface PatientData {
 
   // HL7 FHIR Core-CL Resource (Optional for dual-mode sync)
   fhir_resource?: FhirResource;
+}
+
+export type PatientIdentityStatus = 'provisional' | 'official';
+
+/** `eloisa`: the given-name/surname split was read from Eloísa's separate name fields. */
+export type PatientNamePartsSource = 'eloisa';
+
+export interface ClinicalEvent {
+  id: string;
+  name: string;
+  date: string;
+  note?: string;
+  createdAt: string;
+}
+
+/** Eloísa totals for one hospital day, 08:00 through 07:59 the next day. */
+export interface FluidBalancePeriod {
+  intakeMl: number;
+  urineOutputMl: number;
+  records: number;
+}
+
+export interface PatientFluidBalance {
+  censusDate: string;
+  day: FluidBalancePeriod;
+  night: FluidBalancePeriod;
 }

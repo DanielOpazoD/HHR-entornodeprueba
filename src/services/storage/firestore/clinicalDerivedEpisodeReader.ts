@@ -17,7 +17,7 @@ import {
 } from '@/services/storage/clinicalDerivedContract';
 import { docToRecord, getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 
 /**
@@ -41,8 +41,7 @@ export interface ClinicalDerivedReadOptions {
 }
 
 export type ClinicalDerivedReadFailure =
-  | { status: 'permission_denied'; code: string }
-  | { status: 'failed'; code: string };
+  { status: 'permission_denied'; code: string } | { status: 'failed'; code: string };
 
 /** `fromCache`: answered by the local cache (offline), which may lack documents. */
 export type ClinicalDerivedEpisodeDocsReadResult =

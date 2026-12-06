@@ -25,7 +25,7 @@ import {
 import { firestoreCatalogLogger } from '@/services/storage/storageLoggers';
 import { readStringCatalogFromSnapshot } from '@/services/storage/firestore/firestoreShared';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import {
   readFirestoreDocument,
   subscribeToFirestoreDocument,

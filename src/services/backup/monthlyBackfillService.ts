@@ -1,5 +1,5 @@
 import type jsPDF from 'jspdf';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import { getMonthRecordsFromFirestore } from '@/services/storage/firestore';
 import { generateDateRange } from '@/utils/dateRangeUtils';
 import { getShiftSchedule } from '@/utils/clinicalDayUtils';

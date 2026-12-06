@@ -1,4 +1,4 @@
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { HandoffPdfStaffingRecord } from '@/services/pdf/contracts/handoffPdfContracts';
 import { calculateHospitalizedDays } from '@/utils/clinicalDayUtils';
 import { resolvePresentedNightHandoffReceives } from '@/services/staff/dailyRecordStaffingPresentation';

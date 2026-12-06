@@ -37,7 +37,7 @@ import {
   buildNavbarProps,
   buildCensusQuickActionPatientsFromBeds,
 } from '@/components/layout/app-content/appContentChromeController';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';

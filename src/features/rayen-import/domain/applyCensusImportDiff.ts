@@ -13,7 +13,7 @@ import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoM
 import { normalizeRut } from '@/utils/rutUtils';
 import * as collisionApply from './applyBedOccupancyCollisionResolutions';
 import { applyRayenDischargeVerification } from './applyRayenDischargeVerification';
-import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenBedCollision';
+import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import { matchesDischargeSubject } from './dischargeSubjectIdentity';
 import {
   hasIndependentClinicalCribOutcome,

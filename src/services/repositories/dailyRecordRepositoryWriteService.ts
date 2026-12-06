@@ -49,7 +49,7 @@ import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/adm
 import { classifyConflictChangedContexts } from '@/services/repositories/conflictResolutionDomainPolicy';
 import { isMovementReclassificationPatch } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import { runWithDailyRecordWriteLock } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/dailyRecordRepositoryWriteOutcome';
+import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
 import {
   buildGuardedDailyRecordPatchPolicy,
   buildGuardedDailyRecordRemoteWriteOptions,

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useDailyRecordBootstrapPhase, useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
-import type { UseUIStateReturn } from '@/hooks/useUIState';
+import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import {

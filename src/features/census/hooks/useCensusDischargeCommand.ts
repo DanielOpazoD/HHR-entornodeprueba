@@ -7,7 +7,7 @@ import {
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
-import { useCensusModalCommand } from '@/features/census/hooks/useCensusModalCommand';
+import { useCensusModalCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 import type { DischargeExecutionInput } from '@/features/census/domain/movements/contracts';
 import type { DischargeState } from '@/domain/censusActionContracts';
 import { recordCriticalClinicalAction } from '@/services/observability/criticalClinicalActionRecorder';

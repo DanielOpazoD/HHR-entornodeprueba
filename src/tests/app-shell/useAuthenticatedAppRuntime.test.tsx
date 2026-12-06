@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AuthContextType } from '@/context';
+import type { AuthContextType } from '@/context/AuthContext';
 import type { FirestoreSyncState } from '@/services/repositories/repositoryConfig';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import type { AuthUser } from '@/types/authRoleTypes';

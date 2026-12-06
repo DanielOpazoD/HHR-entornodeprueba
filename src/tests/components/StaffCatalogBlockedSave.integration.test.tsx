@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import Dexie, { type Table } from 'dexie';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbCatalogContracts';
+import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   const db = new Dexie('catalog-point-read-synthetic');
   db.version(1).stores({ catalogs: 'id' });

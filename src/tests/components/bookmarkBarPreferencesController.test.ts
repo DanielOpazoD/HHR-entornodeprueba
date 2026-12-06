@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampBookmarkBarOffset,
   resolveBookmarkBarAlignmentClass,
-} from '@/hooks/bookmarks/bookmarkBarPreferencesController';
+} from '@/hooks/bookmarks/useBookmarkBarPreferences';
 
 describe('bookmarkBarPreferencesController', () => {
   it('resolves alignment classes', () => {

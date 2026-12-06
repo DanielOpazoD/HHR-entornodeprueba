@@ -7,7 +7,7 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import { ModalSection } from '@/components/shared/baseModalSection';
 import { BedReasonDialog } from '@/features/census/components/bed-manager/BedReasonDialog';
 import { BlockedBedsGrid } from '@/features/census/components/bed-manager/BlockedBedsGrid';
-import { resolveBlockedBedsGridItems } from '@/features/census/controllers/bedManagerGridItemsController';
+import { resolveBlockedBedsGridItems } from '@/features/census/controllers/bedManagerModalController';
 import { useBedManagerModalModel } from '@/features/census/hooks/useBedManagerModalModel';
 
 interface BedManagerModalProps {

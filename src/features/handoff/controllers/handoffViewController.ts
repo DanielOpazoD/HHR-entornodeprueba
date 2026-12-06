@@ -3,9 +3,9 @@ import type {
   DailyRecordBedLayoutState,
   DailyRecordDateRef,
 } from '@/types/domain/dailyRecordSlices';
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import type { PatientData } from '@/types/domain/patient';
-import type { ShiftType } from '@/types/domain/shift';
+import type { ShiftType } from '@/types/domain/dailyRecord';
 import { resolveNursingHandoffNovedadesText } from '@/shared/handoff/handoffNovedades';
 import { isAdmittedDuringShift } from '@/utils/clinicalDayUtils';
 import type { AuditAction } from '@/types/auditActionTypes';

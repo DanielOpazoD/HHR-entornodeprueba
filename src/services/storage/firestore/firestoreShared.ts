@@ -4,7 +4,7 @@ import { COLLECTIONS, getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/consta
 import { migrateLegacyData } from '@/services/repositories/dataMigration';
 import { normalizeUnknownDailyRecordStaffing } from '@/services/staff/dailyRecordStaffing';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
-import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/ports/firestoreServiceRuntimePort';
+import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 
 export const getRecordsCollection = (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime

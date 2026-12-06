@@ -3,7 +3,7 @@
  * Used in nursing handoff view, within the diagnosis cell
  */
 import React, { useState, useCallback } from 'react';
-import type { ClinicalEvent } from '@/types/domain/clinicalEvents';
+import type { ClinicalEvent } from '@/types/domain/patient';
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react';
 import clsx from 'clsx';
 import { formatHandoffDate } from '@/shared/handoff/handoffPresentation';

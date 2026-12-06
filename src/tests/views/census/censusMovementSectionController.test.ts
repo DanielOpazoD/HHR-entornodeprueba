@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveMovementSectionState } from '@/features/census/controllers/censusMovementSectionController';
+import { resolveMovementSectionState } from '@/features/census/controllers/censusMovementTableHeaders';
 
 describe('censusMovementSectionController', () => {
   it('returns non-renderable state when list is null', () => {
