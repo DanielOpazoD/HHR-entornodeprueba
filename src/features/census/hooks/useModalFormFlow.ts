@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { clearModalFieldErrors, submitModalForm } from '@/application/census/public';
+import {
+  clearModalFieldErrors,
+  submitModalForm,
+} from '@/features/census/controllers/modalFormController';
 import { useLatestRef } from '@/hooks/useLatestRef';
 
 type ModalFieldErrorValue = string | undefined;

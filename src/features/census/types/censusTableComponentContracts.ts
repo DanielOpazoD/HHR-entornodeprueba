@@ -8,10 +8,10 @@ import type {
   UnifiedBedRow,
 } from '@/features/census/types/censusTableTypes';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowUiContracts';
+import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 
 import type { UserRole } from '@/types/authRoleTypes';
-import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowActionContracts';
+import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowContracts';
 
 export interface CensusTableHeaderProps {
   scoresAction?: import('react').ReactNode;

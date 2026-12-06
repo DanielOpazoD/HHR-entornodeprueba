@@ -37,7 +37,7 @@ vi.mock('@/services/laboratory/syslabExtensionBridge', () => ({
     mockDownloadExtensionBundle(...args),
 }));
 
-vi.mock('@/services/exporters/exportDownload', () => ({
+vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: (...args: unknown[]) => mockDownloadBlob(...args),
 }));
 

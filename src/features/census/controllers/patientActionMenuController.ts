@@ -7,8 +7,8 @@ import { canUseCensusUtilityActions } from '@/shared/access/operationalAccessPol
 import type {
   PatientActionMenuBinding,
   PatientActionMenuIndicators,
-} from '@/features/census/components/patient-row/patientRowActionContracts';
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowUiContracts';
+} from '@/features/census/components/patient-row/patientRowContracts';
+import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import { EMPTY_PATIENT_ROW_INDICATORS } from '@/features/census/controllers/patientRowIndicatorsController';
 import {

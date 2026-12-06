@@ -22,7 +22,7 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
     fetchMMRADPdfBlob: (...args: unknown[]) => mocks.blob(...args),
   };
 });
-vi.mock('@/services/exporters/exportDownload', () => ({
+vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: (...args: unknown[]) => mocks.download(...args),
 }));
 vi.mock('@/features/radiology/dicom-viewer/useDicomReviewCache', () => ({

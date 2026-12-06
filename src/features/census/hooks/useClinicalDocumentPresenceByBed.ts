@@ -11,7 +11,9 @@ import {
   countActiveClinicalDocumentsByBed,
 } from '@/features/census/controllers/clinicalDocumentPresenceController';
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
-import { clinicalDocumentPresenceLogger } from '@/features/census/hooks/censusHookLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+
+const clinicalDocumentPresenceLogger = createScopedLogger('useClinicalDocumentPresenceByBed');
 
 interface UseClinicalDocumentPresenceByBedParams {
   unifiedRows: UnifiedBedRow[];

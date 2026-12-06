@@ -17,10 +17,12 @@ import { DEFAULT_SHIFT_SCHEDULE } from '@/utils/clinicalDayUtils';
 import { diffCalendarDays } from '@/utils/clinicalDateUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/domain/dailyRecordSlices';
-import { pdfContentBuilderLogger } from '@/services/backup/backupLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
 import { addNovedadesSection } from '@/services/pdf/handoffPdfLayoutSections';
 import { getHandoffStaffInfo } from '@/services/pdf/handoffPdfUtils';
 import { resolveNursingHandoffNovedadesText } from '@/shared/handoff/handoffNovedades';
+
+const pdfContentBuilderLogger = createScopedLogger('PdfContentBuilder');
 
 // Logo path
 const LOGO_PATH = '/images/logos/logo_HHR.svg';

@@ -1,4 +1,13 @@
-import type { CensusMovementTableHeader } from '@/features/census/types/censusMovementTableTypes';
+export interface CensusMovementTableHeader {
+  label: string;
+  className?: string;
+}
+
+export interface CensusMovementSectionModel<TItem> {
+  isRenderable: boolean;
+  isEmpty: boolean;
+  items: TItem[];
+}
 
 export const buildCensusMovementTableHeaders = (
   detailLabels: readonly [string, string]

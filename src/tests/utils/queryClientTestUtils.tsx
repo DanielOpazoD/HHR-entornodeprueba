@@ -5,7 +5,7 @@ import {
   type QueryClientConfig,
 } from '@tanstack/react-query';
 import { type ReactElement, type ReactNode } from 'react';
-import { RepositoryProvider, createTestRepositoryContainer } from '@/context/RepositoryContext';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { queryClient as appQueryClient } from '@/config/queryClient';
 
 interface QueryClientTestWrapperOptions {
@@ -62,7 +62,7 @@ export const createQueryClientTestWrapper = (
   wrapper: ({ children }: { children: ReactNode }) => ReactElement;
 } => {
   const queryClient = options.queryClient ?? createTestQueryClient(options.config);
-  const repositories = createTestRepositoryContainer();
+  const repositories = createRepositoryContainer();
 
   const wrapper = ({ children }: { children: ReactNode }) => {
     const repositoryWrappedChildren = (

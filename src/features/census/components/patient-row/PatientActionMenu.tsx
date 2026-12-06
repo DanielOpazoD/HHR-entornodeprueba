@@ -8,8 +8,8 @@ import type {
   PatientActionMenuActionFilter,
   PatientActionMenuCallbacks,
   PatientActionMenuIndicators,
-} from './patientRowActionContracts';
-import type { RowMenuAlign } from './patientRowUiContracts';
+} from './patientRowContracts';
+import type { RowMenuAlign } from './patientRowContracts';
 import { usePatientActionMenu } from './usePatientActionMenu';
 import { resolvePatientActionMenuDemographicsInteraction } from '@/features/census/controllers/patientActionMenuController';
 

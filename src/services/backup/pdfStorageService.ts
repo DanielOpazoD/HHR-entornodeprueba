@@ -31,7 +31,9 @@ import { assertStorageAvailable } from './storageAvailability';
 import { createStorageLookupResult, type StorageLookupResult } from './storageLookupContracts';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import { pdfStorageLogger } from '@/services/backup/backupLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+
+const pdfStorageLogger = createScopedLogger('PdfStorage');
 import {
   createBackupMutationResultFromError,
   resolveBackupStorage,

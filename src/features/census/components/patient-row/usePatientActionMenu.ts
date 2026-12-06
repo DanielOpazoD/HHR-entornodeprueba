@@ -8,11 +8,8 @@ import {
 import { buildPatientActionMenuInteractionHandlers } from '@/features/census/controllers/patientActionMenuInteractionController';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
-import type {
-  PatientActionMenuBinding,
-  PatientActionMenuIndicators,
-} from './patientRowActionContracts';
-import type { RowMenuAlign } from './patientRowUiContracts';
+import type { PatientActionMenuBinding, PatientActionMenuIndicators } from './patientRowContracts';
+import type { RowMenuAlign } from './patientRowContracts';
 
 interface UsePatientActionMenuParams {
   isBlocked: boolean;

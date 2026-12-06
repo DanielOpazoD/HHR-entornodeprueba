@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Loader2 } from 'lucide-react';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { downloadBlob } from '@/services/exporters/exportDownload';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { buildMMRADReportClipboardText } from '@/domain/radiology/mmradReportSupport';
 import { deliverMmradPdf, type MMRADExam } from '@/features/radiology/public';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';

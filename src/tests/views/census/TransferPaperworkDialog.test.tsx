@@ -9,7 +9,7 @@ import {
   type TransferPaperworkAction,
 } from '@/features/census/controllers/transferPaperworkController';
 import type { TransferPaperworkDocument } from '@/features/census/services/transfer-paperwork/catalog';
-import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
+import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/templateValues';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
 
 const { downloadDocument } = vi.hoisted(() => ({

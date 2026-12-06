@@ -8,7 +8,7 @@ import { createWorkbook } from '@/services/exporters/excelUtils';
 import {
   downloadWorkbookFile,
   type DownloadWorkbookOutcome,
-} from '@/services/exporters/excelFileDownload';
+} from '@/features/analytics/services/excelFileDownload';
 
 /**
  * Export MINSAL statistics to Excel workbook

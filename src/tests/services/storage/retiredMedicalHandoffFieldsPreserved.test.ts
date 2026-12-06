@@ -27,7 +27,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 
 const download = vi.hoisted(() => ({ blob: null as Blob | null }));
-vi.mock('@/services/exporters/exportDownload', () => ({
+vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: (blob: Blob) => {
     download.blob = blob;
   },

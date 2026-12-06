@@ -1,4 +1,4 @@
-import { downloadBlob } from '@/services/exporters/exportDownload';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
 import {
   downloadSyslabPdfBundleThroughExtension,

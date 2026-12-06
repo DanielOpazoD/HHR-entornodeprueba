@@ -12,7 +12,7 @@ import {
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { TransferModalConfirmPayload } from '@/types/movements';
 import type { TransferUpdateField } from '@/features/census/types/censusActionModalContracts';
-import { useModalFormFlow } from '@/hooks/useModalFormFlow';
+import { useModalFormFlow } from '@/features/census/hooks/useModalFormFlow';
 
 interface UseTransferModalFormParams {
   isOpen: boolean;

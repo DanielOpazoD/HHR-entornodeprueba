@@ -5,7 +5,7 @@ import FunctionsRecoveryNotice from '@/components/ui/FunctionsRecoveryNotice';
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createDefaultRepositoryContainer, RepositoryProvider } from '@/context/RepositoryContext';
+import { createRepositoryContainer, RepositoryProvider } from '@/context/RepositoryContext';
 import {
   useSaveDailyRecordMutation,
   usePatchDailyRecordMutation,
@@ -79,7 +79,7 @@ export async function mountSavePathProbe(date: string, audit = false) {
   }
   createRoot(node).render(
     <QueryClientProvider client={client}>
-      <RepositoryProvider value={createDefaultRepositoryContainer()}>
+      <RepositoryProvider value={createRepositoryContainer()}>
         <Probe />
       </RepositoryProvider>
     </QueryClientProvider>

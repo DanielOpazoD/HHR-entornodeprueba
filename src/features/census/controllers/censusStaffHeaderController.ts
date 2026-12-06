@@ -1,5 +1,4 @@
 import type { DischargeData, TransferData } from '@/types/domain/movements';
-import type { CensusHeaderPatientContract } from '@/features/census/contracts/censusStaffHeaderContracts';
 import { classifyPatientMovementForRecord } from '@/domain/clinical-episode/clinicalEpisode';
 import {
   resolveDetailedStaffingState,
@@ -12,6 +11,14 @@ import {
   getActiveTransfers,
   getActiveMovements,
 } from '@/domain/movements/movementTombstonePolicy';
+
+export interface CensusHeaderPatientContract {
+  patientName?: string;
+  isBlocked?: boolean;
+  admissionDate?: string;
+  admissionTime?: string;
+  clinicalCrib?: CensusHeaderPatientContract;
+}
 
 export interface StaffSelectorsState {
   nursesDayShift: string[];

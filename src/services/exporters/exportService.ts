@@ -1,5 +1,5 @@
 import { getAllRecords } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { downloadBlob } from '@/services/exporters/exportDownload';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { buildDailyRecordCsv } from '@/services/exporters/exportCsvSerialization';
 import {
   buildClinicalDerivedBackupSection,

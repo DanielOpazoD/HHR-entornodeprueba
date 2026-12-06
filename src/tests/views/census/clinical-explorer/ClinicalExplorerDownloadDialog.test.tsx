@@ -37,7 +37,7 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
     fetchMMRADPdfBlob: (...args: unknown[]) => mocks.pdf(...args),
   };
 });
-vi.mock('@/services/exporters/exportDownload', () => ({
+vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: (...args: unknown[]) => mocks.download(...args),
 }));
 // The real pdf-lib, behind a gate a test can hold to act while the PDF is being joined.

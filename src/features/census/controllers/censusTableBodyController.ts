@@ -1,6 +1,6 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowUiContracts';
+import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 import { buildOccupiedPatientRowIndicators } from '@/features/census/controllers/patientRowIndicatorsController';
 import type { CensusTableResolvedOccupiedRow } from '@/features/census/types/censusTableComponentContracts';
 

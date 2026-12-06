@@ -7,7 +7,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { updatePartial } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { StaffProvider } from '@/context/StaffProvider';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
-import { useShiftStaffManagement } from '@/hooks/useShiftStaffManagement';
+import { useShiftStaffManagement } from '@/features/census/hooks/useShiftStaffManagement';
 import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';

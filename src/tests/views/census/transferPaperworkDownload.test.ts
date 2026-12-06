@@ -4,7 +4,7 @@ import PizZip from 'pizzip';
 import { describe, expect, it } from 'vitest';
 import { resolveTransferPaperworkPack } from '@/features/census/services/transfer-paperwork/catalog';
 import { buildTransferPaperworkDocument } from '@/features/census/services/transfer-paperwork/download';
-import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
+import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/templateValues';
 
 const ambulanceTemplate = 'public/docs/transfer-paperwork/salvador-ambulance.v1.docx';
 

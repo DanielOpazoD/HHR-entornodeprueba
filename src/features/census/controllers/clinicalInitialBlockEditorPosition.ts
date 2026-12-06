@@ -1,7 +1,7 @@
 import type {
   OverlayAnchorRect,
   VerticalPlacementPosition,
-} from '@/shared/ui/anchoredOverlayTypes';
+} from '@/features/census/types/anchoredOverlayTypes';
 
 export type ClinicalInitialBlockEditorPosition = VerticalPlacementPosition;
 

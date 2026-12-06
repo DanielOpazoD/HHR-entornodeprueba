@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   getRecordsRange: vi.fn(),
   getRemoteRecordsRange: vi.fn(),
   downloadBlob: vi.fn(),
-  saveAs: vi.fn(),
   repositorySave: vi.fn(),
 }));
 
@@ -36,8 +35,7 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
 vi.mock('@/services/storage/firestore', () => ({
   getRecordsRangeFromFirestore: mocks.getRemoteRecordsRange,
 }));
-vi.mock('@/services/exporters/exportDownload', () => ({ downloadBlob: mocks.downloadBlob }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.saveAs }));
+vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.downloadBlob }));
 vi.mock('@/services/admin/auditService', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/services/admin/utils/auditUtils', () => ({ getCurrentUserEmail: () => 'admin@hhr' }));
 
@@ -220,7 +218,7 @@ describe('clinicalDerived section of the JSON backups (D10)', () => {
     mocks.getRemoteRecordsRange.mockResolvedValue([]);
 
     const { data: result } = await exportMonthRecordsWithOutcome(2026, 11);
-    const backup = (await blobJson(mocks.saveAs.mock.calls[0][0])) as unknown as MonthBackup;
+    const backup = (await blobJson(mocks.downloadBlob.mock.calls[0][0])) as unknown as MonthBackup;
 
     expect(result).toMatchObject({
       status: 'partial',
@@ -247,7 +245,7 @@ describe('clinicalDerived section of the JSON backups (D10)', () => {
 
     const marked = await exportYearToDateRecordsWithOutcome(2025);
     const markedBackup = (await blobJson(
-      mocks.saveAs.mock.calls[0][0]
+      mocks.downloadBlob.mock.calls[0][0]
     )) as unknown as YearToDateBackup;
 
     expect(marked).toMatchObject({ status: 'success', data: { recordCount: 2 } });
@@ -263,7 +261,7 @@ describe('clinicalDerived section of the JSON backups (D10)', () => {
     mocks.readBackup.mockClear();
     mocks.getRecordsRange.mockResolvedValueOnce([day('2025-03-01')]);
     const unmarked = await exportYearToDateRecordsWithOutcome(2025);
-    const unmarkedBackup = await blobJson(mocks.saveAs.mock.calls[1][0]);
+    const unmarkedBackup = await blobJson(mocks.downloadBlob.mock.calls[1][0]);
 
     expect(unmarked).toMatchObject({ status: 'success' });
     expect(unmarkedBackup).not.toHaveProperty('clinicalDerived');
@@ -283,6 +281,6 @@ describe('clinicalDerived section of the JSON backups (D10)', () => {
       issues: [expect.objectContaining({ severity: 'warning' })],
     });
     expect(outcome.userSafeMessage).toContain('2025-03-02');
-    expect(mocks.saveAs).toHaveBeenCalledTimes(1);
+    expect(mocks.downloadBlob).toHaveBeenCalledTimes(1);
   });
 });

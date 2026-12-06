@@ -1,6 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
-import { ResizableHeader } from '@/components/ui/ResizableHeader';
+import { ResizableHeader } from '@/features/census/components/ResizableHeader';
 import { CensusActionHeaderCell } from '@/features/census/components/CensusActionHeaderCell';
 import { CensusResetDayMenuEntry } from '@/features/census/components/CensusResetDayMenuEntry';
 import { buildCensusHeaderCellModels } from '@/features/census/controllers/censusTableHeaderController';

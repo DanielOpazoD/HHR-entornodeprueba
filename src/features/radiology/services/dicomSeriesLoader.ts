@@ -6,9 +6,9 @@ import { fetchDicomInstance } from './mmradDicomService';
 import { type DicomSeries, type DicomStudy } from '@/domain/radiology/dicomTypes';
 import type { SliceGeometry } from '@/features/radiology/domain/dicomGeometry';
 import { validateDicomInstanceIdentity } from './dicomInstanceIdentity';
-import { supportsDicomResampling } from './dicomPixelMapping';
+import { supportsDicomResampling } from './dicomQuantitative';
 import { hasDicomHuCalibration } from './dicomQuantitative';
-import { isDicomCtLocalizer } from './dicomLocalizer';
+import { isDicomCtLocalizer } from './dicomQuantitative';
 import {
   readDicomSpacingAttributes,
   registerDicomImage,

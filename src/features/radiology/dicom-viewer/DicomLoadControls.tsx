@@ -2,7 +2,7 @@ import React from 'react';
 import { Activity } from 'lucide-react';
 import type { DicomStackState } from '../services/dicomProgressiveStack';
 import type { DicomLoadState } from '../services/dicomLoadState';
-import { DICOM_DOWNLOAD_LIMITS } from '../services/dicomDownloadLimits';
+import { DICOM_DOWNLOAD_LIMITS } from '../services/dicomDownloadQueue';
 import type { ProgressiveDicomSeries } from '../services/dicomSeriesLoader';
 
 export const DicomLoadControls: React.FC<{

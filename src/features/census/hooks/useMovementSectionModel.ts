@@ -1,5 +1,5 @@
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
-import type { CensusMovementSectionModel } from '@/features/census/types/censusMovementSectionModelTypes';
+import type { CensusMovementSectionModel } from '@/features/census/controllers/censusMovementTableHeaders';
 import { resolveMovementSectionState } from '../controllers/censusMovementSectionController';
 import { useMovementSectionActions } from './useMovementSectionActions';
 

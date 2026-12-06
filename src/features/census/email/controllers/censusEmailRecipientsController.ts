@@ -8,11 +8,7 @@ import {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type EmailRecipientsErrorCode =
-  | 'EMPTY_EMAIL'
-  | 'INVALID_EMAIL'
-  | 'DUPLICATE_EMAIL'
-  | 'EMPTY_RECIPIENTS'
-  | 'INVALID_INDEX';
+  'EMPTY_EMAIL' | 'INVALID_EMAIL' | 'DUPLICATE_EMAIL' | 'EMPTY_RECIPIENTS' | 'INVALID_INDEX';
 
 type EmailRecipientsError = ControllerError<EmailRecipientsErrorCode>;
 type EmailRecipientsResult<TValue> = ControllerResult<
@@ -61,8 +57,7 @@ interface ResolveSendingRecipientsParams {
 }
 
 type ResolveSendingRecipientsResult =
-  | { ok: true; recipients: string[] }
-  | { ok: false; error: string };
+  { ok: true; recipients: string[] } | { ok: false; error: string };
 
 export const resolveSendingRecipients = ({
   recipients,

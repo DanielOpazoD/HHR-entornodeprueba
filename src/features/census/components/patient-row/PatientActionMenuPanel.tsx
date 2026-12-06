@@ -2,7 +2,7 @@ import React from 'react';
 import { Ban, History } from 'lucide-react';
 import { PatientRowMenuPortal } from './PatientRowMenuPortal';
 
-import type { PatientActionMenuBinding } from '@/features/census/components/patient-row/patientRowActionContracts';
+import type { PatientActionMenuBinding } from '@/features/census/components/patient-row/patientRowContracts';
 import type { UtilityActionConfig } from '@/features/census/components/patient-row/patientActionMenuConfig';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import { resolvePatientActionMenuPanelModel } from '@/features/census/controllers/patientActionMenuPanelController';

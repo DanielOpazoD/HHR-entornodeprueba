@@ -13,5 +13,5 @@ El fallback implícito escondía wiring incompleto, mezclaba bootstrap con ejecu
 ## Consecuencia
 
 - La app debe montar `RepositoryProvider` explícitamente.
-- Los tests usan `createTestRepositoryContainer()` o wrappers dedicados para inyectar dobles.
+- Los tests usan `createRepositoryContainer()` o wrappers dedicados para inyectar dobles.
 - La ausencia del provider falla rápido y de forma visible.

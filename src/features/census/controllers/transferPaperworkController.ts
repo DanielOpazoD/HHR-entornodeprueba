@@ -15,7 +15,7 @@ import {
   type TransferPaperworkDocument,
   type TransferPaperworkPack,
 } from '@/features/census/services/transfer-paperwork/catalog';
-import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/downloadError';
+import { TransferPaperworkDownloadError } from '@/features/census/services/transfer-paperwork/templateValues';
 import { resolveTransferPaperworkTemplateValues } from '@/features/census/services/transfer-paperwork/templateValues';
 import { fieldValueDigest } from '@/services/storage/sync/fieldWriteAttribution';
 import {

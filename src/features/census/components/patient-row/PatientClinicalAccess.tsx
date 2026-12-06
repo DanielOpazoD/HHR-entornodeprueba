@@ -11,7 +11,7 @@ import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { buildClinicalPanelKey } from '@/features/census/controllers/clinicalPanelNavigationController';
 import { resolvePatientClinicalTopics } from '@/features/census/controllers/patientClinicalTopicsController';
-import type { PatientClinicalAccessProps } from './patientRowInputViewContracts';
+import type { PatientClinicalAccessProps } from './patientRowContracts';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
 import type { ClinicalAccessRadialItem } from './ClinicalAccessRadialMenu';
 import {

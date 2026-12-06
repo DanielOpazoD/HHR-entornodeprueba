@@ -3,7 +3,7 @@ import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListSupport';
-import { resolveStoredRecipients } from '@/application/census/public';
+import { resolveStoredRecipients } from '@/features/census/email/controllers/censusEmailRecipientsController';
 
 export type CensusRecipientSelectionSource = 'firebase' | 'local' | 'default';
 

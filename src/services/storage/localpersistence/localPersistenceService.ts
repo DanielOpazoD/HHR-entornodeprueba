@@ -7,7 +7,7 @@ import {
   readLocalStorageJson,
   writeLocalStorageJson,
 } from '@/services/storage/localstorage/localStorageCore';
-import { buildMonthRecordPrefix } from '@/services/storage/storageDateSupport';
+import { buildMonthRecordPrefix } from '@/utils/dateCoreUtils';
 
 const SETTINGS_INDEX_KEY = 'hhr_fallback_settings_index';
 

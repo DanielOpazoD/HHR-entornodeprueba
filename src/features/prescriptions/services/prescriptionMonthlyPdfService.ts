@@ -9,7 +9,7 @@ import {
 import type {
   PrescriptionMonthlyPdfImageQuality,
   PrescriptionMonthlyPdfOptions,
-} from '@/features/prescriptions/services/prescriptionMonthlyPdfTypes';
+} from '@/features/prescriptions/services/prescriptionMonthlyPdfPrintDocument';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 export type {
@@ -17,7 +17,7 @@ export type {
   PrescriptionMonthlyPdfImageQuality,
   PrescriptionMonthlyPdfOptions,
   PrescriptionsPerPageOption,
-} from '@/features/prescriptions/services/prescriptionMonthlyPdfTypes';
+} from '@/features/prescriptions/services/prescriptionMonthlyPdfPrintDocument';
 
 const PRINT_TRIGGER_DELAY_MS = 150;
 const PRINT_CLEANUP_TIMEOUT_MS = 60_000;

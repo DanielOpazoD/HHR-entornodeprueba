@@ -2,7 +2,7 @@ import PizZip from 'pizzip';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { TransferPaperworkDocument } from './catalog';
 import type { TransferPaperworkDocumentConfiguration } from './configuration';
-import { TransferPaperworkDownloadError } from './downloadError';
+import { TransferPaperworkDownloadError } from './templateValues';
 import { resolveTransferPaperworkTemplateValues } from './templateValues';
 
 const mainPart = {

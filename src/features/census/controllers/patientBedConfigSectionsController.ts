@@ -3,7 +3,7 @@ import type { MouseEventHandler } from 'react';
 import { OCCUPANCY_ONLY_EXTRA_BED_IDS } from '@/constants/beds';
 import type { EventTextHandler } from '@/features/census/components/patient-row/inputCellTypes';
 import type { PatientBedConfigProps } from '@/features/census/components/patient-row/patientRowContracts';
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowUiContracts';
+import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 
 interface PatientBedConfigMenuBindings {
   align: RowMenuAlign;

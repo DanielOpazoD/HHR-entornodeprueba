@@ -5,7 +5,7 @@ import { useDailyRecordPersistenceActions } from '@/context/useDailyRecordScoped
 import {
   useDetailedStaffingManagement,
   useShiftStaffManagement,
-} from '@/hooks/useShiftStaffManagement';
+} from '@/features/census/hooks/useShiftStaffManagement';
 
 /**
  * Shift-staffing actions composed inside the lazy census route rather than the global shell.

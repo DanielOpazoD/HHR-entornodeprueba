@@ -1,12 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import {
   defaultDailyRecordRepositoryPort,
   type DailyRecordRepositoryPort,
 } from '@/application/ports/dailyRecordPort';
 
-/**
- * Interface defining the set of repositories available in the application.
- */
 export interface IRepositoryContainer {
   dailyRecord: DailyRecordRepositoryPort;
 }
@@ -22,19 +19,8 @@ export const createRepositoryContainer = (
   ...overrides,
 });
 
-export const createDefaultRepositoryContainer = (): IRepositoryContainer =>
-  createRepositoryContainer();
-
-export const createTestRepositoryContainer = (
-  overrides: Partial<IRepositoryContainer> = {}
-): IRepositoryContainer => createRepositoryContainer(overrides);
-
 const RepositoryContext = createContext<IRepositoryContainer | undefined>(undefined);
 
-/**
- * Hook to access the repository container.
- * This is the core of our Dependency Injection system.
- */
 export const useRepositories = (): IRepositoryContainer => {
   const context = useContext(RepositoryContext);
   if (!context) {
@@ -49,8 +35,6 @@ export const useOptionalRepositories = (): IRepositoryContainer | undefined =>
 
 export const RepositoryProvider = RepositoryContext.Provider;
 
-export const DefaultRepositoryProvider = ({ children }: { children: ReactNode }) => {
-  const [repositories] = useState(createDefaultRepositoryContainer);
-
-  return <RepositoryProvider value={repositories}>{children}</RepositoryProvider>;
-};
+export const DefaultRepositoryProvider = ({ children }: { children: ReactNode }) => (
+  <RepositoryProvider value={defaultRepositoryImplementations}>{children}</RepositoryProvider>
+);
