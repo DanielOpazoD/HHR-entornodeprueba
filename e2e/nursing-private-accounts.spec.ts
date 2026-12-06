@@ -52,7 +52,7 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       }
       const name = new URL(route.request().url()).pathname.slice(1);
       try {
-        if (name === 'deliverNursingPasswordRecovery' || !api[name]?.run)
+        if (name === 'deliverNursingPasswordRecoverySantiago' || !api[name]?.run)
           throw new Error('Not available in this account scenario');
         const bearer = route
           .request()
@@ -94,8 +94,8 @@ test('initial RUT access, password visibility, mandatory setup and email recover
           body: JSON.stringify({ result }),
         });
         if (name === 'requestNursingPasswordRecoverySantiago') {
-          // Explicit simulation of the Firestore onCreate delivery, after the public response.
-          await api.deliverNursingPasswordRecovery.run(undefined, {
+          // Explicit simulation of the Firestore Gen 2 onDocumentCreated delivery, after the public response.
+          await api.deliverNursingPasswordRecoverySantiago.run({
             params: { challengeId: result.challengeId },
           });
         }
