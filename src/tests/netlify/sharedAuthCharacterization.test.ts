@@ -12,12 +12,8 @@ vi.mock('../../../netlify/functions/lib/firebase-auth', async importOriginal => 
 }));
 
 import { handler as census } from '../../../netlify/functions/send-census-email';
-import { handler as mmrad } from '../../../netlify/functions/mmrad-search';
 
-const functions = [
-  ['census', census, 'POST'],
-  ['mmrad', mmrad, 'GET'],
-] as const;
+const functions = [['census', census, 'POST']] as const;
 const cases = [
   ['missing', {}, null],
   ['malformed', { authorization: 'Basic synthetic' }, null],

@@ -1,12 +1,14 @@
-const { createDecipheriv, createHash, createHmac, timingSafeEqual } = require('node:crypto');
+const {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} = require('node:crypto');
 
-/**
- * Firebase copy of the instance access that `mmrad-dicom` (Netlify) issues. It must stay
- * byte-compatible with `issueInstanceTicket`/`verifyInstanceTicket` in
- * `netlify/functions/lib/mmrad-dicom-policy.ts` and `sealShareAccess`/`openShareAccess` in
- * `netlify/functions/lib/mmrad-universitas.ts`; `mmradDicomTicketParity.test.ts` checks both ways.
- * Only Universitas tickets are accepted here: the legacy viewer never reaches this function.
- */
+const MMRAD_VIEWER = 'https://hhangaroavisor.mmrad.cl:4446';
+const WADO_ROOT = 'http://172.16.20.110:1000/wado/HHANGAROA';
 const UNIVERSITAS_ORIGIN = 'https://visorammym.mmrad.cl';
 const PUBLIC_SESSION = /^[a-f0-9]{16,128}$/i;
 const SERVER = /^[a-zA-Z0-9_-]{1,100}$/;
@@ -18,7 +20,6 @@ class InstanceAccessError extends Error {
   }
 }
 
-/** An authentic ticket of this very user whose time ran out; the browser may reopen the study. */
 class InstanceTicketExpiredError extends Error {
   constructor() {
     super('El acceso al estudio venció.');
@@ -28,7 +29,6 @@ class InstanceTicketExpiredError extends Error {
 const isDicomUid = value =>
   typeof value === 'string' && value.length <= 64 && /^\d+(?:\.\d+)+$/.test(value);
 
-// The same secret as Netlify's MMRAD_PASSWORD, read as is (no trimming), with the same domains.
 const mmradSecret = () => {
   const password = process.env.MMRAD_PASSWORD;
   if (!password) throw new InstanceAccessError();
@@ -41,21 +41,108 @@ const signature = payload =>
 const shareKey = () =>
   createHash('sha256').update('hhr-dicom-share-session-v1\0').update(mmradSecret()).digest();
 
-const verifyUniversitasTicket = (ticket, subject, now = Date.now()) => {
+const viewerStudyFromHtml = html => {
+  const studies = new Set();
+  for (const match of String(html || '').matchAll(/<iframe\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)) {
+    const rawSrc = match[1];
+    if (!rawSrc) continue;
+    let url;
+    try {
+      url = new URL(rawSrc.replace(/&amp;/g, '&'));
+    } catch {
+      continue;
+    }
+    const uid = url.pathname.match(/^\/viewer\/(\d+(?:\.\d+)+)\/?$/)?.[1];
+    if (
+      url.origin === MMRAD_VIEWER &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      isDicomUid(uid)
+    ) {
+      studies.add(uid);
+    }
+  }
+  const [onlyStudy] = studies;
+  if (studies.size !== 1 || !onlyStudy) {
+    throw new Error('MMRAD no entregó un enlace único y permitido al estudio DICOM.');
+  }
+  return onlyStudy;
+};
+
+const validatedWadoServer = (raw, study, series, sop) => {
+  if (typeof raw !== 'string') throw new Error('Falta el original DICOM.');
+  const url = new URL(raw, MMRAD_VIEWER);
+  if (
+    url.origin !== MMRAD_VIEWER ||
+    url.pathname !== '/__wado_proxy' ||
+    url.username ||
+    url.password ||
+    url.hash
+  ) {
+    throw new Error('Destino DICOM no permitido.');
+  }
+  const query = url.searchParams;
+  if ([...query.keys()].sort().join(',') !== 'serverId,url') {
+    throw new Error('Parámetros DICOM no permitidos.');
+  }
+  const server = query.get('serverId') || '';
+  if (!SERVER.test(server)) throw new Error('Servidor DICOM no válido.');
+  const nested = new URL(query.get('url') || '');
+  if (
+    `${nested.origin}${nested.pathname}` !== WADO_ROOT ||
+    nested.username ||
+    nested.password ||
+    nested.hash
+  ) {
+    throw new Error('Destino WADO no permitido.');
+  }
+  const expected = {
+    requestType: 'WADO',
+    studyUID: study,
+    seriesUID: series,
+    objectUID: sop,
+    contentType: 'application/dicom',
+  };
+  if (
+    [...nested.searchParams.keys()].sort().join(',') !== Object.keys(expected).sort().join(',') ||
+    Object.entries(expected).some(([key, value]) => nested.searchParams.get(key) !== value)
+  ) {
+    throw new Error('El original DICOM no corresponde al estudio solicitado.');
+  }
+  return server;
+};
+
+const issueInstanceTicket = (value, ttlMs = 30 * 60_000, now = Date.now()) => {
+  const payload = Buffer.from(
+    JSON.stringify({ ...value, expires: now + Math.min(ttlMs, 30 * 60_000) })
+  ).toString('base64url');
+  return `${payload}.${signature(payload).toString('base64url')}`;
+};
+
+const verifyInstanceTicket = (
+  ticket,
+  subject,
+  now = Date.now(),
+  { requireUniversitas = false } = {}
+) => {
   if (typeof ticket !== 'string' || ticket.length > 1500) throw new InstanceAccessError();
   const parts = ticket.split('.');
   const [payloadPart, signaturePart] = parts;
   if (parts.length !== 2 || !payloadPart || !signaturePart) throw new InstanceAccessError();
   const received = Buffer.from(signaturePart, 'base64url');
   const expected = signature(payloadPart);
-  if (received.length !== expected.length || !timingSafeEqual(received, expected))
+  if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
     throw new InstanceAccessError();
+  }
   let value;
   try {
     value = JSON.parse(Buffer.from(payloadPart, 'base64url').toString());
   } catch {
     throw new InstanceAccessError();
   }
+  const isUniversitas = value?.viewer === 'universitas';
   if (
     !value ||
     typeof value !== 'object' ||
@@ -66,14 +153,25 @@ const verifyUniversitasTicket = (ticket, subject, now = Date.now()) => {
     ![value.study, value.series, value.sop].every(isDicomUid) ||
     typeof value.server !== 'string' ||
     !SERVER.test(value.server) ||
-    value.viewer !== 'universitas' ||
-    typeof value.session !== 'string' ||
-    !SEALED_SESSION.test(value.session)
-  )
+    (requireUniversitas && !isUniversitas) ||
+    (value.viewer !== undefined &&
+      (!isUniversitas || typeof value.session !== 'string' || !SEALED_SESSION.test(value.session)))
+  ) {
     throw new InstanceAccessError();
-  // Expiry is checked last, so only a signed, well-formed ticket of this user reads as expired.
+  }
   if (value.expires <= now) throw new InstanceTicketExpiredError();
   return value;
+};
+
+const verifyUniversitasTicket = (ticket, subject, now = Date.now()) =>
+  verifyInstanceTicket(ticket, subject, now, { requireUniversitas: true });
+
+const sealShareAccess = access => {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', shareKey(), iv);
+  const plain = JSON.stringify({ session: access.session, cookie: access.cookie });
+  const sealed = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString('base64url');
 };
 
 const openShareAccess = sealed => {
@@ -94,33 +192,57 @@ const openShareAccess = sealed => {
   if (
     !PUBLIC_SESSION.test(session) ||
     !cookie.toLowerCase().startsWith(`cc_public_share_${session}=`.toLowerCase())
-  )
+  ) {
     throw new InstanceAccessError();
+  }
   return { session, cookie };
 };
 
-/** The one URL this function fetches: the original on the Universitas host, with its cookie. */
 const universitasInstanceRequest = ticket => {
   const access = openShareAccess(ticket.session);
-  const query = new URLSearchParams({
+  return {
+    url: `${UNIVERSITAS_ORIGIN}/api/public/wado/${encodeURIComponent(ticket.server)}?${new URLSearchParams(
+      {
+        requestType: 'WADO',
+        studyUID: ticket.study,
+        seriesUID: ticket.series,
+        objectUID: ticket.sop,
+        contentType: 'application/dicom',
+        shareSession: access.session,
+      }
+    )}`,
+    cookie: access.cookie,
+  };
+};
+
+const instanceWadoUrl = ticket => {
+  const inner = new URL(WADO_ROOT);
+  inner.search = new URLSearchParams({
     requestType: 'WADO',
     studyUID: ticket.study,
     seriesUID: ticket.series,
     objectUID: ticket.sop,
     contentType: 'application/dicom',
-    shareSession: access.session,
-  });
-  return {
-    url: `${UNIVERSITAS_ORIGIN}/api/public/wado/${encodeURIComponent(ticket.server)}?${query}`,
-    cookie: access.cookie,
-  };
+  }).toString();
+  return `${MMRAD_VIEWER}/__wado_proxy?${new URLSearchParams({
+    serverId: ticket.server,
+    url: inner.href,
+  })}`;
 };
 
 module.exports = {
-  UNIVERSITAS_ORIGIN,
   InstanceAccessError,
   InstanceTicketExpiredError,
+  MMRAD_VIEWER,
+  UNIVERSITAS_ORIGIN,
+  instanceWadoUrl,
+  isDicomUid,
+  issueInstanceTicket,
   openShareAccess,
+  sealShareAccess,
   universitasInstanceRequest,
+  validatedWadoServer,
+  verifyInstanceTicket,
   verifyUniversitasTicket,
+  viewerStudyFromHtml,
 };

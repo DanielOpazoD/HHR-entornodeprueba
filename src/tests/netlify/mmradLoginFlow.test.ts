@@ -1,5 +1,8 @@
+import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loginToMMRAD } from '../../../netlify/functions/lib/mmrad-session';
+
+const require = createRequire(import.meta.url);
+const { loginToMMRAD } = require('../../../functions/lib/mmrad/mmradSession.js');
 
 const loginAction = 'https://ris.mmrad.cl/c/portal/login%2Flogin';
 const searchAction = 'https://ris.mmrad.cl/examenportlet/search';

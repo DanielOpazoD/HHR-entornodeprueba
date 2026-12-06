@@ -28,7 +28,7 @@ for (const width of [1440, 390]) {
         },
       });
     });
-    await page.route('**/.netlify/functions/mmrad-search?*', route => {
+    await page.route('**/mmradSearchSantiago?*', route => {
       const params = new URL(route.request().url()).searchParams;
       return route.fulfill({
         json: {

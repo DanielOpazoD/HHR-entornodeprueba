@@ -338,14 +338,14 @@ describe('CI change scope classification', () => {
     ).toBe('docs-only');
     expect(
       classify([
-        changed('netlify/functions/mmrad-search.ts'),
+        changed('netlify/functions/send-census-email.ts'),
         changed('src/tests/netlify/mmradSearch.test.ts'),
         changed('src/tests/security/netlifySensitiveFunctionAuthGovernanceStatic.test.ts'),
       ]).scope
     ).toBe('netlify-only');
     expect(
       classify([
-        changed('netlify/functions/mmrad-search.ts'),
+        changed('netlify/functions/send-census-email.ts'),
         changed('src/features/laboratory/services/syslabService.ts'),
       ]).scope
     ).toBe('full');

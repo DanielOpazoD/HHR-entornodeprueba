@@ -1,8 +1,6 @@
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { issueInstanceTicket } from '../../../netlify/functions/lib/mmrad-dicom-policy';
-import { sealShareAccess } from '../../../netlify/functions/lib/mmrad-universitas';
 import {
   SYNTHETIC_SERIES_UID,
   SYNTHETIC_STUDY_UID,
@@ -13,6 +11,23 @@ import {
 const require = createRequire(import.meta.url);
 const requireFromFunctions = createRequire(require.resolve('firebase-functions/v1'));
 const express = requireFromFunctions('express');
+const {
+  issueInstanceTicket,
+  openShareAccess,
+  sealShareAccess,
+  universitasInstanceRequest,
+  validatedWadoServer,
+  verifyInstanceTicket,
+} = require('../../../functions/lib/mmrad/mmradInstanceAccess.js');
+const {
+  isUniversitasLink,
+  normalizeUniversitasStudy,
+  normalizeVendorStudy,
+  publicSessionFromRedirect,
+  shareCookieFrom,
+  sockJsMessages,
+  universitasShortLinkFromHtml,
+} = require('../../../functions/lib/mmrad/mmradDicomMetadata.js');
 const {
   createMmradDicomSantiagoFunction,
 } = require('../../../functions/lib/mmrad/mmradDicomSantiagoFunction.js');
@@ -120,18 +135,18 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
     vi.restoreAllMocks();
   });
 
-  it('is declared in Santiago with the MMRAD secret and room for a 30 MB original', () => {
+  it('is declared in Santiago with MMRAD secrets, public invoker and room for a 30 MB original', () => {
     vi.stubEnv('GCLOUD_PROJECT', 'demo-hhr-radiology');
     expect(createMmradDicomSantiagoFunction(dependencies()).__endpoint).toMatchObject({
       platform: 'gcfv2',
       region: ['southamerica-west1'],
       serviceAccountEmail: 'demo-hhr-radiology@appspot.gserviceaccount.com',
-      secretEnvironmentVariables: [{ key: 'MMRAD_PASSWORD' }],
+      secretEnvironmentVariables: [{ key: 'MMRAD_USERNAME' }, { key: 'MMRAD_PASSWORD' }],
       availableMemoryMb: 1024,
       timeoutSeconds: 180,
       maxInstances: 10,
       minInstances: 0,
-      httpsTrigger: {},
+      httpsTrigger: { invoker: ['public'] },
     });
   });
 
@@ -351,5 +366,194 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
       }
     });
     for (const spy of logs) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('serves action:metadata for Universitas studies and rejects invalid RUTs or external links', async () => {
+    const portletLink =
+      'https://ris.mmrad.cl/group/hhangaroa/examenes?p_p_id=2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12' +
+      '&_2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12__spage=%2Fportlet_action%2Fexamen%2Fabrirestudio' +
+      '&_2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12_idexamen=123456';
+    const manifest = {
+      source: 'public',
+      wadoRoot: '/api/public/wado',
+      serverAE: 'HHANGAROA',
+      patient: { id: 'synthetic-internal-id', name: 'PACIENTE PRUEBA', birthDate: '', sex: 'O' },
+      study: {
+        studyInstanceUid: SYNTHETIC_STUDY_UID,
+        accessionNumber: '1',
+        date: '20261102',
+        description: 'RX TORAX',
+      },
+      series: [
+        {
+          seriesInstanceUid: SYNTHETIC_SERIES_UID,
+          seriesNumber: 1,
+          modality: 'CR',
+          description: 'PA',
+          instances: [{ sopInstanceUid: syntheticSopUid(0), instanceNumber: 1, numberOfFrames: 1 }],
+        },
+      ],
+      publicSession: SESSION,
+    };
+    const deps = dependencies({
+      loadUniversitas: vi.fn(async () => ({
+        access: { session: SESSION, cookie: COOKIE, ttlMs: 9 * 60_000 },
+        manifest,
+      })),
+    });
+    await withFunction(deps, async endpoint => {
+      const ok = await post(endpoint, {
+        action: 'metadata',
+        link: portletLink,
+        patientId: '11.111.111-1',
+        registeredPatientId: '11.111.111-7',
+      });
+      expect(ok.status).toBe(200);
+      const study = await ok.json();
+      expect(study.uid).toBe(SYNTHETIC_STUDY_UID);
+      expect(study.registeredPatientId).toBe('111111117');
+      expect(study.series[0].instances[0].ticket).toMatch(/\./);
+      expect(JSON.stringify(study)).not.toContain(SESSION);
+      expect(JSON.stringify(study)).not.toContain('synthetic-cookie-value');
+
+      const slice = await post(endpoint, {
+        action: 'instance',
+        ticket: study.series[0].instances[0].ticket,
+      });
+      expect(slice.status).toBe(200);
+      expect(deps.resolveRoleForEmail).toHaveBeenCalledTimes(1);
+
+      const badRut = await post(endpoint, {
+        action: 'metadata',
+        link: portletLink,
+        patientId: '11.111.111-2',
+      });
+      expect(badRut.status).toBe(400);
+
+      const badRegistered = await post(endpoint, {
+        action: 'metadata',
+        link: portletLink,
+        patientId: '11.111.111-1',
+        registeredPatientId: '22.222.222-2',
+      });
+      expect(badRegistered.status).toBe(400);
+
+      const externalLink = await post(endpoint, {
+        action: 'metadata',
+        link: 'https://evil.example/study',
+        patientId: '11.111.111-1',
+      });
+      expect(externalLink.status).toBe(400);
+    });
+  });
+
+  it('serves action:instance for legacy WADO tickets as well as Universitas tickets', async () => {
+    const deps = dependencies();
+    const legacyTicket = ticketFor({ viewer: undefined, session: undefined });
+    await withFunction(deps, async endpoint => {
+      const response = await post(endpoint, { action: 'instance', ticket: legacyTicket });
+      expect(response.status).toBe(200);
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(ORIGINAL);
+    });
+    const [url] = deps.fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain('https://hhangaroavisor.mmrad.cl:4446/__wado_proxy?');
+  });
+
+  it('enforces Universitas & vendor WADO policy helpers cleanly', () => {
+    const portlet =
+      'https://ris.mmrad.cl/group/hhangaroa/examenes?p_p_id=2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12' +
+      '&_2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12__spage=%2Fportlet_action%2Fexamen%2Fabrirestudio' +
+      '&_2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12_idexamen=123456';
+    expect(isUniversitasLink(portlet)).toBe(true);
+    expect(isUniversitasLink(portlet.replace('abrirestudio', 'other'))).toBe(false);
+    expect(isUniversitasLink(portlet.replace('https://ris.mmrad.cl', 'https://evil.example'))).toBe(
+      false
+    );
+
+    const code = 'SyntheticShortLinkCode_0123456789abcdef';
+    expect(
+      universitasShortLinkFromHtml(
+        `<a href="https://visorammym.mmrad.cl/s/${code}">x</a><script>location.replace("https://visorammym.mmrad.cl/s/${code}")</script>`
+      )
+    ).toBe(code);
+    expect(() => universitasShortLinkFromHtml('<p>Sin enlace</p>')).toThrow();
+    expect(publicSessionFromRedirect(`http://visorammym.mmrad.cl/?public=${SESSION}`)).toBe(
+      SESSION
+    );
+    expect(() => publicSessionFromRedirect(`https://evil.example/?public=${SESSION}`)).toThrow();
+    expect(
+      shareCookieFrom([`${COOKIE}; Max-Age=567; Path=/; HttpOnly`, 'other=1'], SESSION)
+    ).toEqual({ cookie: COOKIE, ttlMs: 537_000 });
+    expect(() => shareCookieFrom([], SESSION)).toThrow();
+
+    const sealed = sealShareAccess({ session: SESSION, cookie: COOKIE });
+    expect(sealed).not.toContain(SESSION);
+    expect(openShareAccess(sealed)).toEqual({ session: SESSION, cookie: COOKIE });
+    const req = universitasInstanceRequest({
+      server: 'HHANGAROA',
+      study: SYNTHETIC_STUDY_UID,
+      series: SYNTHETIC_SERIES_UID,
+      sop: syntheticSopUid(0),
+      session: sealed,
+    });
+    expect(req.url).toBe(WADO_URL);
+    expect(req.cookie).toBe(COOKIE);
+
+    const wadoInner =
+      'http://172.16.20.110:1000/wado/HHANGAROA?' +
+      new URLSearchParams({
+        requestType: 'WADO',
+        studyUID: SYNTHETIC_STUDY_UID,
+        seriesUID: SYNTHETIC_SERIES_UID,
+        objectUID: syntheticSopUid(0),
+        contentType: 'application/dicom',
+      });
+    const wadouri = `https://hhangaroavisor.mmrad.cl:4446/__wado_proxy?${new URLSearchParams({
+      serverId: 'HHANGAROA',
+      url: wadoInner,
+    })}`;
+    expect(
+      validatedWadoServer(wadouri, SYNTHETIC_STUDY_UID, SYNTHETIC_SERIES_UID, syntheticSopUid(0))
+    ).toBe('HHANGAROA');
+    expect(() =>
+      validatedWadoServer(
+        'https://evil.example/__wado_proxy?serverId=X&url=http://1.2.3.4',
+        SYNTHETIC_STUDY_UID,
+        SYNTHETIC_SERIES_UID,
+        syntheticSopUid(0)
+      )
+    ).toThrow();
+
+    expect(sockJsMessages('o\na["{\\"msg\\":\\"connected\\"}"]\n')).toEqual([{ msg: 'connected' }]);
+    expect(() => sockJsMessages('c[3000,"closed"]')).toThrow();
+
+    const normalizedVendor = normalizeVendorStudy(
+      {
+        studyInstanceUid: SYNTHETIC_STUDY_UID,
+        studyDate: '20261102',
+        seriesList: [
+          {
+            seriesInstanceUid: SYNTHETIC_SERIES_UID,
+            seriesNumber: 1,
+            modality: 'CR',
+            instances: [{ sopInstanceUid: syntheticSopUid(0), instanceNumber: 1, wadouri }],
+          },
+        ],
+      },
+      SYNTHETIC_STUDY_UID,
+      '11.111.111-1',
+      SUBJECT
+    );
+    expect(
+      verifyInstanceTicket(normalizedVendor.series[0].instances[0].ticket, SUBJECT)
+    ).toMatchObject({ server: 'HHANGAROA', sop: syntheticSopUid(0) });
+    expect(() =>
+      normalizeUniversitasStudy(
+        { source: 'bridge', wadoRoot: '/api/public/wado', serverAE: 'HHANGAROA', series: [] },
+        { session: SESSION, cookie: COOKIE, ttlMs: 60_000 },
+        '11.111.111-1',
+        SUBJECT
+      )
+    ).toThrow();
   });
 });

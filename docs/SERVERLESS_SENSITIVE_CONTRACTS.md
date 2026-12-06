@@ -2,19 +2,20 @@
 
 ## Netlify Functions críticas
 
-| Endpoint            | Método          | Auth            | Roles                                                                                | Variables clave                                       | Errores esperables                |
-| ------------------- | --------------- | --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------- | --------------------------------- |
-| `mmrad-search`      | `GET`,`OPTIONS` | Bearer Firebase | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor`, `viewer` | `VITE_FIREBASE_*`, `MMRAD_USERNAME`, `MMRAD_PASSWORD` | `400`, `401`, `403`, `500`, `502` |
-| `send-census-email` | `POST`          | Bearer Firebase | `admin`, `nurse_hospital`                                                            | `VITE_FIREBASE_*`, Gmail secrets                      | `400`, `401`, `403`, `500`        |
+| Endpoint            | Método | Auth            | Roles                     | Variables clave                  | Errores esperables         |
+| ------------------- | ------ | --------------- | ------------------------- | -------------------------------- | -------------------------- |
+| `send-census-email` | `POST` | Bearer Firebase | `admin`, `nurse_hospital` | `VITE_FIREBASE_*`, Gmail secrets | `400`, `401`, `403`, `500` |
 
 ## Cloud Functions HTTP Gen 2 en Santiago (`southamerica-west1`)
 
-| Endpoint                       | Método                   | Auth                                       | Roles                                                                                                                                                           | Secretos GCP Secret Manager                                     | Errores esperables                                     |
-| ------------------------------ | ------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| `clinicalAiSantiago`           | `GET`, `POST`, `OPTIONS` | Bearer Firebase                            | `/admin-status`, `/admin-test`: `admin`; `/cie10-search`: login general; `/clinical-document-import`, `/clinical-attachment-name`: roles de documentos clínicos | `GEMINI_API_KEY`                                                | `400`, `401`, `403`, `405`, `429`, `500`, `502`        |
-| `sendFugaNotificationSantiago` | `POST`, `OPTIONS`        | Bearer Firebase                            | `admin`, `nurse_hospital` (`testMode`: solo `admin`)                                                                                                            | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | `400`, `401`, `403`, `405`, `429`, `500`               |
-| `syslabProxySantiago`          | `GET`, `POST`, `OPTIONS` | Bearer Firebase                            | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor`, `viewer`                                                                            | `SYSLAB_PROXY_URL`, `SYSLAB_API_TOKEN`                          | `400`, `401`, `403`, `405`, `429`, `502`, `503`, `504` |
-| `exalabProxySantiago`          | `GET`, `POST`, `OPTIONS` | Bearer Firebase o capacidad para `connect` | Los mismos seis roles de Syslab para las acciones autenticadas                                                                                                  | `SYSLAB_PROXY_URL`, `SYSLAB_API_TOKEN`                          | `400`, `401`, `403`, `409`, `429`, `502`, `503`, `504` |
+| Endpoint                       | Método                   | Auth                                       | Roles                                                                                                                                                           | Secretos GCP Secret Manager                                     | Errores esperables                                            |
+| ------------------------------ | ------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
+| `clinicalAiSantiago`           | `GET`, `POST`, `OPTIONS` | Bearer Firebase                            | `/admin-status`, `/admin-test`: `admin`; `/cie10-search`: login general; `/clinical-document-import`, `/clinical-attachment-name`: roles de documentos clínicos | `GEMINI_API_KEY`                                                | `400`, `401`, `403`, `405`, `429`, `500`, `502`               |
+| `sendFugaNotificationSantiago` | `POST`, `OPTIONS`        | Bearer Firebase                            | `admin`, `nurse_hospital` (`testMode`: solo `admin`)                                                                                                            | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | `400`, `401`, `403`, `405`, `429`, `500`                      |
+| `syslabProxySantiago`          | `GET`, `POST`, `OPTIONS` | Bearer Firebase                            | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor`, `viewer`                                                                            | `SYSLAB_PROXY_URL`, `SYSLAB_API_TOKEN`                          | `400`, `401`, `403`, `405`, `429`, `502`, `503`, `504`        |
+| `exalabProxySantiago`          | `GET`, `POST`, `OPTIONS` | Bearer Firebase o capacidad para `connect` | Los mismos seis roles de Syslab para las acciones autenticadas                                                                                                  | `SYSLAB_PROXY_URL`, `SYSLAB_API_TOKEN`                          | `400`, `401`, `403`, `409`, `429`, `502`, `503`, `504`        |
+| `mmradSearchSantiago`          | `GET`, `OPTIONS`         | Bearer Firebase                            | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor`, `viewer`                                                                            | `MMRAD_USERNAME`, `MMRAD_PASSWORD`                              | `400`, `401`, `403`, `405`, `429`, `500`, `502`               |
+| `mmradDicomSantiago`           | `POST`, `OPTIONS`        | Bearer Firebase + capacidad firmada        | `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor`, `viewer`                                                                            | `MMRAD_USERNAME`, `MMRAD_PASSWORD`                              | `400`, `401`, `403`, `405`, `413`, `422`, `429`, `502`, `503` |
 
 Los proxies de laboratorio usan Node 22 y el Admin SDK de Firebase. El despliegue inicial en
 `hhr-pruebas` requiere un Owner para configurar la invocación pública de Cloud Run y dar acceso
@@ -33,31 +34,24 @@ Una regla de Netlify conserva el emparejamiento en las extensiones Eloísa ya in
 
 ## Reglas de contrato
 
-`mmrad-dicom` (`POST`, `OPTIONS`) exige Bearer Firebase y los mismos roles clínicos
-que `mmrad-search`, resueltos por el callable canónico. Usa `VITE_FIREBASE_*`,
-`MMRAD_USERNAME` y `MMRAD_PASSWORD`; responde `400`, `401`, `403`, `429` o `502`
-ante errores. Metadatos e imágenes se obtienen sólo de destinos fijos institucionales,
-sin reenviar cookies RIS al visor. Cada instancia exige una capacidad firmada,
-ligada al usuario y al estudio/serie/SOP, con vencimiento y límite de 3,5 MB.
-Respuestas `no-store`, sin datos clínicos en logs o telemetría. Protocolo, cotas y
-pruebas: [MMRAD_DICOM.md](features/MMRAD_DICOM.md).
-
-`mmradDicomSantiago` (Firebase HTTP Gen2, `southamerica-west1`; `POST`, `OPTIONS`) trae
-los originales de más de 3,5 MB que `mmrad-dicom` no puede llevar, hasta 30 MB. Exige
-Bearer Firebase verificado con el Admin SDK, los mismos roles que `mmrad-dicom` con la
-lógica de `checkUserRoleSantiago`, un origen HHR y una capacidad Universitas vigente del mismo
-usuario, firmada y sellada con `MMRAD_PASSWORD` (Secret Manager). Sólo consulta la URL
-WADO fija del visor; responde `400`, `401`, `403` (`ticket-expired` si venció), `405`,
+`mmradDicomSantiago` (Firebase HTTP Gen2, `southamerica-west1`; `POST`, `OPTIONS`) unifica
+metadatos de estudio (`action: "metadata"`, Universitas y WADO institucional) y descarga
+directa de originales DICOM de hasta 30 MB (`action: "instance"`, sin paso intermedio por
+Netlify). Exige Bearer Firebase verificado con el Admin SDK, los mismos roles que
+`mmradSearchSantiago` con la lógica de `checkUserRoleSantiago`, un origen HHR y, para cada
+instancia, una capacidad firmada ligada al usuario y al estudio/serie/SOP, sellada con
+`MMRAD_PASSWORD` (Secret Manager). Sólo consulta destinos fijos institucionales sin reenviar
+cookies RIS al visor; responde `400`, `401`, `403` (`ticket-expired` si venció), `405`,
 `413`, `422`, `429`, `502` o `503`, siempre `no-store` y sin registrar capacidades,
-cookies, sesiones, UID ni excepciones.
+cookies, sesiones, UID ni excepciones. Protocolo, cotas y pruebas: [MMRAD_DICOM.md](features/MMRAD_DICOM.md).
 
 - Toda Function sensible debe validar `Origin`.
 - Toda Function sensible debe validar método HTTP.
 - Toda Function sensible debe parsear JSON con helper compartido.
 - Toda Function sensible debe responder con envelope consistente por runtime.
 - Ninguna Function Netlify debe depender de `firebase-functions/v1`.
-- Toda Function Netlify sensible que dependa del rol del usuario debe converger con el callable `checkUserRoleSantiago`, no con una lectura paralela de `config/roles`. En proxies clínicos de lectura como `mmrad-search` y `mmrad-dicom`, `firebase-auth.ts` aplica coalescing single-flight y caché positivo acotado a 20 s por hash de token (acotado por `exp` y sesión de 12 h, sin cachear `unauthorized` ni errores); las funciones administrativas y de correo exigen `bypassRoleCache: true` (ventana de revocación 0 s).
-- `mmrad-search` sólo envía credenciales/cookies a `https://ris.mmrad.cl`, sin usuario o contraseña en la URL. Valida enlaces antes del login y cada destino de redirección; conserva rutas relativas institucionales y limita a cinco las redirecciones automáticas. Un enlace externo devuelve `400`; un destino inválido recibido del portal falla sin consultarlo.
+- Toda Function Netlify sensible que dependa del rol del usuario debe converger con el callable `checkUserRoleSantiago`, no con una lectura paralela de `config/roles`; las funciones administrativas y de correo exigen `bypassRoleCache: true` (ventana de revocación 0 s).
+- `mmradSearchSantiago` sólo envía credenciales/cookies a `https://ris.mmrad.cl`, sin usuario o contraseña en la URL. Valida enlaces antes del login y cada destino de redirección; conserva rutas relativas institucionales y limita a cinco las redirecciones automáticas. Un enlace externo devuelve `400`; un destino inválido recibido del portal falla sin consultarlo.
 
 ## Firebase callable clínico
 
@@ -165,10 +159,10 @@ Contrato, límites y validación: [CUDYR_HISTORY.md](./CUDYR_HISTORY.md).
 
 ## Convergencia obligatoria de rol
 
-Para `syslabProxySantiago`, `exalabProxySantiago` y `mmrad-search`:
+Para `syslabProxySantiago`, `exalabProxySantiago`, `mmradSearchSantiago` y `mmradDicomSantiago`:
 
 - la fuente de verdad sigue siendo `config/roles`;
-- las funciones de Santiago llaman al mismo `resolveRoleForEmail` que `checkUserRoleSantiago`, y `mmrad-search` invoca el callable;
+- las funciones de Santiago llaman al mismo `resolveRoleForEmail` que `checkUserRoleSantiago`;
 - no se debe reintroducir una vía separada de lectura de Firestore con semántica distinta;
 - claims sincronizados no reemplazan esta convergencia.
 
@@ -260,7 +254,8 @@ mismos su pertenencia a un episodio del censo.
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `syslabProxySantiago`                 | `GET` para `health`, `POST` para consultas y trabajos, `OPTIONS`. Conserva `GET` para `search`, `pdf`, `job-status` y `job-result` | Bearer Firebase y los seis roles de laboratorio; `OPTIONS` sin autenticación                                                                                | Acción, RUT, enlaces, identificador de trabajo o JSON del censo/revisión                                                                                                | Estado, exámenes, detalles, PDF binario o respuesta del trabajo. `health` indica desconexión con HTTP `200`. El propietario de los trabajos se deriva de proyecto, usuario y hospital.                                                         |
 | `exalabProxySantiago`                 | `GET` para `status`, `POST` para `pdf`, `pair`, `connect`, `disconnect`, `search`, `OPTIONS`. Conserva `GET` para `pdf`            | Bearer Firebase y los seis roles de laboratorio, con la capacidad del puente para `connect`. Admite origen de extensión Chrome para `connect`.              | Acción, RUT y rango, enlace `hhr-exalab://report/` o `pair`, `session`, `expectedOwner`                                                                                 | JSON del puente o PDF binario validado. El propietario de las acciones autenticadas se deriva de proyecto, usuario y hospital.                                                                                                                 |
-| `mmrad-search`                        | `GET`, `OPTIONS`                                                                                                                   | Bearer Firebase y los seis roles de laboratorio; `OPTIONS` sin autenticación                                                                                | RUT, nombre opcional, Desde/Hasta; acciones `pdf`, `portalReceipt` o `check-digit` con enlace o nombre según corresponda; credenciales RIS en servidor                  | Exámenes y enlaces, secciones de informe, PDF o HTML del comprobante. El PDF y comprobante usan caché privada de 300 s. Puede informar búsqueda por dígito parcial; la hidratación de un informe CT fallida conserva el examen.                |
+| `mmradSearchSantiago`                 | `GET`, `OPTIONS`                                                                                                                   | Bearer Firebase y los seis roles de radiología; `OPTIONS` sin autenticación                                                                                 | RUT, nombre opcional, Desde/Hasta; acciones `pdf`, `portalReceipt` o `check-digit` con enlace o nombre según corresponda; credenciales RIS en Secret Manager            | Exámenes y enlaces, secciones de informe, PDF binario o HTML del comprobante. El PDF y comprobante usan caché privada de 300 s. Puede informar búsqueda por dígito parcial; la hidratación de un informe CT fallida conserva el examen.        |
+| `mmradDicomSantiago`                  | `POST`, `OPTIONS`                                                                                                                  | Bearer Firebase y los seis roles de radiología (capacidad firmada por usuario para cada instancia); `OPTIONS` sin autenticación                             | `action: "metadata"` con enlace MMRAD y RUT del paciente, o `action: "instance"` con capacidad firmada del estudio/serie/SOP                                            | Metadatos normalizados de estudio/series con capacidades firmadas o archivo binario DICOM original hasta 30 MB (`no-store`, `Server-Timing`, sin cookies ni UID en logs).                                                                      |
 | `prescription-image-proxy`            | `GET`, `OPTIONS`                                                                                                                   | Sin Bearer ni comprobación de rol; valida origen. El acceso depende de la URL de Storage recibida                                                           | URL HTTPS de `firebasestorage.googleapis.com` en un bucket HHR configurado y ruta `prescriptions/`, ancho y calidad acotados. Acepta localhost solo con flag de fixture | Imagen JPEG optimizada o imagen JPEG/PNG/WebP original si falla la transformación; base64, `no-store`, sandbox y `nosniff`. No verifica propietario, episodio ni token de descarga por separado.                                               |
 | `send-fuga-notification`              | `POST`, `OPTIONS`                                                                                                                  | Bearer Firebase, `admin` o `nurse_hospital`; modo prueba solo `admin`; `OPTIONS` sin autenticación                                                          | Nombre, RUT, diagnóstico, cama, fecha/hora, mensaje y destinatarios; destinatarios de psiquiatría configurados en servidor                                              | Envía correo con Gmail una vez, sin reintento automático; devuelve `success`, mensaje y `gmailId`, o error. Valida esquema y política de destinatarios; no consulta el episodio ni verifica su estado de fuga.                                 |
 | `clinical-document-ai-import`         | `POST`, `OPTIONS`                                                                                                                  | Bearer Firebase, `admin`, `nurse_hospital`, `doctor_urgency`, `doctor_specialist`, `editor`; `OPTIONS` y respuesta de IA no configurada antes de autenticar | JSON con texto fuente saneado; enrutamiento y credenciales del proveedor en servidor                                                                                    | `available:false` si no hay IA, o proveedor, modelo y documento estructurado validado. El texto saneado se envía al proveedor; la instrucción de no inventar contenido no equivale a una verificación clínica del resultado.                   |
@@ -288,5 +283,3 @@ programado. No acreditan exposición pública ni rechazo HTTP en el runtime desp
 
 - `firebase-config`: configuración pública del cliente Firebase, incluida su API key
   pública. No lee pacientes ni expone credenciales de servidor.
-- `runtime-contract`: constantes públicas de versiones de runtime y esquema, sin lecturas
-  clínicas ni acciones administrativas.

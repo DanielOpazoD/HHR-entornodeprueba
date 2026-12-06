@@ -90,13 +90,13 @@ const setup = async (page: Page) => {
   await page.addInitScript(() =>
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true })
   );
-  await page.route('**/.netlify/functions/mmrad-search*', route =>
+  await page.route('**/mmradSearchSantiago*', route =>
     route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ rut: '11111111-1', examenes: [exam] }),
     })
   );
-  await page.route('**/.netlify/functions/mmrad-dicom', route => {
+  await page.route('**/mmradDicomSantiago', route => {
     const body = route.request().postDataJSON();
     if (body.action === 'metadata')
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(study) });
@@ -290,7 +290,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
           const pdf = await PDFDocument.create();
           pdf.addPage().drawText('INFORME SINTETICO');
           const bytes = Buffer.from(await pdf.save());
-          await page.route('**/.netlify/functions/mmrad-search*', route =>
+          await page.route('**/mmradSearchSantiago*', route =>
             route.fulfill({
               contentType: 'application/json',
               body: JSON.stringify({
@@ -299,7 +299,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
               }),
             })
           );
-          await page.route('**/.netlify/functions/mmrad-search?action=pdf&*', route =>
+          await page.route('**/mmradSearchSantiago?action=pdf&*', route =>
             route.fulfill({ contentType: 'application/pdf', body: bytes })
           );
           let downloads = 0;
@@ -372,7 +372,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       await new Promise(resolve => setTimeout(resolve, 1500));
       await route.continue();
     });
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       if (route.request().postDataJSON().action === 'metadata') {
         samples.metadataStart = performance.now();
         await new Promise(resolve => setTimeout(resolve, 1500));
@@ -429,7 +429,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       })),
     };
     const requests: string[] = [];
-    await page.route('**/.netlify/functions/mmrad-dicom', route => {
+    await page.route('**/mmradDicomSantiago', route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata')
         return route.fulfill({
@@ -566,7 +566,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
           .slice(0, 4)
           .map((instance, i) => ({ ...instance, ticket: `other-${i}` })),
       };
-      await page.route('**/.netlify/functions/mmrad-dicom', route => {
+      await page.route('**/mmradDicomSantiago', route => {
         const body = route.request().postDataJSON();
         if (body.action === 'metadata')
           return route.fulfill({
@@ -643,10 +643,13 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     let requested = 0,
       aborted = 0;
     page.on('requestfailed', request => {
-      if (request.url().includes('/mmrad-dicom') && String(request.postData()).includes('slow-'))
+      if (
+        request.url().includes('/mmradDicomSantiago') &&
+        String(request.postData()).includes('slow-')
+      )
         aborted++;
     });
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata')
         return route.fulfill({
@@ -710,7 +713,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
         .map((item, i) => ({ ...item, ticket: `second-${i}` })),
     };
     const requests: string[] = [];
-    await page.route('**/.netlify/functions/mmrad-dicom', route => {
+    await page.route('**/mmradDicomSantiago', route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata')
         return route.fulfill({
@@ -781,7 +784,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
         instances: series.instances.map((item, i) => ({ ...item, ticket: `other-${i}` })),
       })),
     };
-    await page.route('**/.netlify/functions/mmrad-search*', route =>
+    await page.route('**/mmradSearchSantiago*', route =>
       route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
@@ -795,7 +798,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     );
     let downloads = 0,
       metadata = 0;
-    await page.route('**/.netlify/functions/mmrad-dicom', route => {
+    await page.route('**/mmradDicomSantiago', route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata') {
         metadata++;
@@ -848,7 +851,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     page,
   }) => {
     await setup(page);
-    await page.route('**/.netlify/functions/mmrad-dicom', route => {
+    await page.route('**/mmradDicomSantiago', route => {
       const body = route.request().postDataJSON();
       if (body.action !== 'instance') return route.fallback();
       const index = Number(String(body.ticket).split('-')[1]);
@@ -1007,7 +1010,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
   }) => {
     await setup(page);
     // One uniform value per axial cut, rising with the cut and inside the W400/L40 window.
-    await page.route('**/.netlify/functions/mmrad-dicom', route => {
+    await page.route('**/mmradDicomSantiago', route => {
       const body = route.request().postDataJSON();
       if (body.action !== 'instance') return route.fallback();
       const index = Number(String(body.ticket).split('-')[1]);
@@ -1239,7 +1242,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       page,
     }) => {
       await setup(page);
-      await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+      await page.route('**/mmradDicomSantiago', async route => {
         const body = route.request().postDataJSON();
         if (body.action !== 'instance') return route.fallback();
         const index = Number(String(body.ticket).split('-')[1]);
@@ -1310,7 +1313,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
   }) => {
     await setup(page);
     const requests = new Map<number, number>();
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata') return route.fallback();
       const index = Number(String(body.ticket).split('-')[1]);
@@ -1372,7 +1375,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     let served = 0;
     let expired = false;
     const metadata: string[] = [];
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata') {
         metadata.push(expired ? 'renewal' : 'open');
@@ -1424,7 +1427,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     const waiting = new Map<number, () => void>();
     const requested: number[] = [];
     let releaseAll = false;
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata') return route.fallback();
       const index = Number(String(body.ticket).split('-')[1]);
@@ -1485,7 +1488,10 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       await setup(page);
       let requests = 0;
       page.on('request', request => {
-        if (request.url().endsWith('/mmrad-dicom') && request.postDataJSON()?.action === 'instance')
+        if (
+          request.url().endsWith('/mmradDicomSantiago') &&
+          request.postDataJSON()?.action === 'instance'
+        )
           requests++;
       });
       const editor = await openSalvador(page);
@@ -2197,7 +2203,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
       const valid = scenario === 'localizer';
       const localizerIndex = scenario === 'gap' ? 12 : 0;
       await setup(page);
-      await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+      await page.route('**/mmradDicomSantiago', async route => {
         const body = route.request().postDataJSON();
         if (body.action !== 'instance') return route.fallback();
         const index = Number(String(body.ticket).split('-')[1]);
@@ -2277,7 +2283,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     page,
   }) => {
     await setup(page);
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       const body = route.request().postDataJSON();
       if (body.action !== 'instance') return route.fallback();
       const index = Number(String(body.ticket).split('-')[1]);
@@ -2318,7 +2324,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     page,
   }) => {
     await setup(page);
-    await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+    await page.route('**/mmradDicomSantiago', async route => {
       const body = route.request().postDataJSON();
       if (body.action !== 'instance') return route.fallback();
       const index = Number(String(body.ticket).split('-')[1]);
@@ -2385,7 +2391,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
   for (const failure of ['coverage', 'padding'] as const)
     test(`rejects unsafe heterogeneous ${failure} and recovers original`, async ({ page }) => {
       await setup(page);
-      await page.route('**/.netlify/functions/mmrad-dicom', async route => {
+      await page.route('**/mmradDicomSantiago', async route => {
         const body = route.request().postDataJSON();
         if (body.action !== 'instance') return route.fallback();
         const index = Number(String(body.ticket).split('-')[1]);
@@ -2441,7 +2447,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     const editor = await openSalvador(page);
     const imagingRequests = () =>
       requests.filter(url =>
-        /DicomViewer|vendor-dicom|dicomRuntime|decodeImageFrameWorker|computeWorker|\.wasm|mmrad-dicom/.test(
+        /DicomViewer|vendor-dicom|dicomRuntime|decodeImageFrameWorker|computeWorker|\.wasm|mmradDicomSantiago/.test(
           url
         )
       );
@@ -2598,7 +2604,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     page,
   }) => {
     await setup(page);
-    await page.route('**/.netlify/functions/mmrad-dicom', route => {
+    await page.route('**/mmradDicomSantiago', route => {
       const body = route.request().postDataJSON();
       if (body.action === 'metadata')
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify(study) });
@@ -2628,7 +2634,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
     });
     // Uniform synthetic CT: 533 × 2 − 1024 = 42 HU wherever the mapping is validated.
     const routeUniformCt = (page: Page, calibrated: boolean) =>
-      page.route('**/.netlify/functions/mmrad-dicom', async route => {
+      page.route('**/mmradDicomSantiago', async route => {
         const body = route.request().postDataJSON();
         if (body.action !== 'instance') return route.fallback();
         const index = Number(String(body.ticket).split('-')[1]);
@@ -3016,7 +3022,7 @@ test.describe('DICOM viewer and Salvador annexes', () => {
         columns: 64,
         instances: [{ uid: syntheticSopUid(0), number: 1, frames: 1, ticket: `rx-${kind}-0` }],
       }));
-      await page.route('**/.netlify/functions/mmrad-dicom', route => {
+      await page.route('**/mmradDicomSantiago', route => {
         const body = route.request().postDataJSON();
         if (body.action === 'metadata')
           return route.fulfill({

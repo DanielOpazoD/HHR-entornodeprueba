@@ -3,35 +3,41 @@ const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { normalizeEmail } = require('../auth/authEmailUtils');
 const { MMRAD_ALLOWED_ROLES, canAccessMmradRole } = require('../auth/rolePredicates');
 const {
+  ALLOWED_ORIGINS,
+  isOriginAllowed,
+  createRateLimiter,
+} = require('../http/santiagoHttpBoundary');
+const {
   InstanceTicketExpiredError,
+  MMRAD_VIEWER,
   UNIVERSITAS_ORIGIN,
+  instanceWadoUrl,
   universitasInstanceRequest,
-  verifyUniversitasTicket,
+  verifyInstanceTicket,
 } = require('./mmradInstanceAccess');
+const {
+  isUniversitasLink,
+  loadUniversitasManifest,
+  loadVendorStudyMetadata,
+  normalizeUniversitasStudy,
+  normalizeVendorStudy,
+} = require('./mmradDicomMetadata');
+const {
+  isSameRutWithOtherVerifier,
+  isValidRut,
+  normalizeDicomPatientId,
+} = require('./mmradRutSupport');
+const { BoundedResponseTooLargeError, normalizeMmradUrl } = require('./mmradSession');
 
 /**
- * Brings one MMRAD original that `mmrad-dicom` (Netlify) cannot carry. MMRAD's radiographs are
- * uncompressed originals of 23-25 MB (measured 2026-11-03); a Netlify response carries ~4.5 MB.
- * Cloud Run answers up to 32 MiB, and `visorammym.mmrad.cl` answers from Chile but not from North
- * America, so this runs in Santiago. It accepts only an instance ticket that `mmrad-dicom` issued
- * for the Universitas viewer and fetches only that original from the fixed viewer host.
+ * Unified MMRAD DICOM endpoint in Santiago (southamerica-west1, colocated in Chile with
+ * ris.mmrad.cl and visorammym.mmrad.cl). Serves study metadata (Universitas + legacy WADO
+ * fallback) and original DICOM files up to 30 MB directly, replacing the 3.5 MB Netlify split.
  */
 const MAX_ORIGINAL_BYTES = 30_000_000;
 const UPSTREAM_TIMEOUT_MS = 60_000;
 const MAX_REQUEST_BYTES = 6000;
-// HHR's published sites and their deploy previews, as the Chrome extension lists them.
-const ALLOWED_ORIGINS = new Set([
-  'https://hhr-hospitalizados.app',
-  'https://testinghhr.netlify.app',
-  'https://hhr-entorno-prueba.netlify.app',
-]);
-const PREVIEW_ORIGIN =
-  /^https:\/\/deploy-preview-[1-9]\d*--(?:testinghhr|hhr-entorno-prueba)\.netlify\.app$/;
 const TRANSIENT_UPSTREAM = new Set([408, 429, 500, 502, 503, 504]);
-
-const isOriginAllowed = origin => ALLOWED_ORIGINS.has(origin) || PREVIEW_ORIGIN.test(origin);
-
-class BoundedResponseTooLargeError extends Error {}
 
 const readBoundedBody = async (response, limit) => {
   if (!response.body) throw new Error('MMRAD no entregó el original.');
@@ -39,7 +45,7 @@ const readBoundedBody = async (response, limit) => {
   const chunks = [];
   let length = 0;
   try {
-    while (true) {
+    for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.length;
@@ -60,25 +66,15 @@ const retryAfterSeconds = value => {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
 };
 
-/** Per instance, like Netlify's quota; a radiograph study has a handful of originals. */
-const createRateLimiter = (maxPerWindow = 60, windowMs = 60_000) => {
-  const windows = new Map();
-  return (key, now = Date.now()) => {
-    for (const [stored, value] of windows)
-      if (now - value.start >= windowMs) windows.delete(stored);
-    const current = windows.get(key) ?? { start: now, count: 0 };
-    current.count += 1;
-    windows.set(key, current);
-    return current.count > maxPerWindow;
-  };
-};
-
 const createMmradDicomSantiagoHandler =
   ({
     verifyIdToken,
     resolveRoleForEmail,
     fetchImpl = (url, init) => fetch(url, init),
-    isRateLimited = createRateLimiter(),
+    isRateLimited = createRateLimiter(1500, 60_000),
+    isMetadataRateLimited = createRateLimiter(10, 60_000),
+    loadUniversitas = loadUniversitasManifest,
+    loadVendorMetadata = loadVendorStudyMetadata,
   }) =>
   async (req, res) => {
     const origin = req.get('origin');
@@ -92,13 +88,13 @@ const createMmradDicomSantiagoHandler =
         code: 'too-large',
         ...(bytes ? { bytes } : {}),
       });
-    // Requests without Origin are not from a browser; authentication still applies to them.
     if (origin && !isOriginAllowed(origin)) return json(403, { error: 'Origin not allowed' });
-    if (origin)
+    if (origin) {
       res.set({
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Expose-Headers': 'Retry-After, Server-Timing',
       });
+    }
     if (req.method === 'OPTIONS') {
       res.set({
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -116,6 +112,7 @@ const createMmradDicomSantiagoHandler =
     const unauthenticated = () =>
       json(401, { error: 'Se requiere una sesión con acceso a radiología.' });
     if (scheme !== 'Bearer' || !token) return unauthenticated();
+
     let decoded;
     try {
       decoded = await verifyIdToken(token);
@@ -125,52 +122,117 @@ const createMmradDicomSantiagoHandler =
     const subject = typeof decoded?.sub === 'string' ? decoded.sub : '';
     const email = normalizeEmail(decoded?.email);
     if (!subject || !email) return unauthenticated();
-    // The role checkUserRole returns (legacy aliases are already resolved there).
-    let role;
-    try {
-      role = await resolveRoleForEmail(email, {
-        auth: { uid: decoded.uid || subject, token: decoded },
-      });
-    } catch {
-      return json(503, { error: 'No se pudo verificar el acceso a radiología. Reintenta.' });
-    }
-    if (!canAccessMmradRole(role))
-      return json(403, { error: 'Se requiere una sesión con acceso a radiología.' });
-    const authMs = performance.now() - authStart;
 
     const rawLength = Buffer.isBuffer(req.rawBody) ? req.rawBody.length : 0;
     const body = req.body;
-    if (
-      rawLength > MAX_REQUEST_BYTES ||
-      !body ||
-      typeof body !== 'object' ||
-      Array.isArray(body) ||
-      typeof body.ticket !== 'string'
-    )
+    const isExplicitSliceAction =
+      body && typeof body === 'object' && !Array.isArray(body) && body.action === 'instance';
+
+    // Opening a study (or legacy ticket-only request) checks the user's radiology role.
+    // Explicit per-slice instance requests already carry a short-lived user-bound HMAC ticket.
+    if (!isExplicitSliceAction) {
+      let role;
+      try {
+        role = await resolveRoleForEmail(email, {
+          auth: { uid: decoded.uid || subject, token: decoded },
+        });
+      } catch {
+        return json(503, { error: 'No se pudo verificar el acceso a radiología. Reintenta.' });
+      }
+      if (!canAccessMmradRole(role)) {
+        return json(403, { error: 'Se requiere una sesión con acceso a radiología.' });
+      }
+    }
+    const authMs = performance.now() - authStart;
+
+    if (rawLength > MAX_REQUEST_BYTES || !body || typeof body !== 'object' || Array.isArray(body)) {
       return json(400, { error: 'Solicitud DICOM no válida.' });
-    if (isRateLimited(subject))
+    }
+
+    if (body.action === 'metadata') {
+      if (isMetadataRateLimited(subject)) {
+        return json(
+          429,
+          { error: 'Demasiadas solicitudes. Reintenta en un minuto.' },
+          { 'Retry-After': '60' }
+        );
+      }
+      const link = normalizeMmradUrl(typeof body.link === 'string' ? body.link : null);
+      const patient = typeof body.patientId === 'string' ? body.patientId.trim() : '';
+      const document = normalizeDicomPatientId(patient);
+      const registered =
+        typeof body.registeredPatientId === 'string' ? body.registeredPatientId.trim() : '';
+      if (
+        !link ||
+        !/^[0-9.kK\s-]{2,16}$/.test(patient) ||
+        !/^\d{1,8}[\dK]$/.test(document) ||
+        !isValidRut(document) ||
+        (registered && !isSameRutWithOtherVerifier(document, registered))
+      ) {
+        return json(400, { error: 'Estudio o paciente no válido.' });
+      }
+      const withIdentity = study =>
+        registered ? { ...study, registeredPatientId: normalizeDicomPatientId(registered) } : study;
+      try {
+        if (isUniversitasLink(link)) {
+          const { access, manifest } = await loadUniversitas(link, AbortSignal.timeout(25_000));
+          return json(
+            200,
+            withIdentity(normalizeUniversitasStudy(manifest, access, patient, subject))
+          );
+        }
+        const { uid, metadata } = await loadVendorMetadata(link, AbortSignal.timeout(25_000));
+        return json(200, withIdentity(normalizeVendorStudy(metadata, uid, patient, subject)));
+      } catch {
+        return json(502, {
+          error:
+            'No se pudo abrir el estudio o verificar su paciente en MMRAD. Vuelve a intentarlo o utiliza el visor externo.',
+        });
+      }
+    }
+
+    const isLegacyInstance = body.action === undefined;
+    if ((!isExplicitSliceAction && !isLegacyInstance) || typeof body.ticket !== 'string') {
+      return json(400, { error: 'Solicitud DICOM no válida.' });
+    }
+
+    if (isRateLimited(subject)) {
       return json(
         429,
         { error: 'Demasiadas solicitudes. Reintenta en un minuto.' },
-        {
-          'Retry-After': '60',
-        }
+        { 'Retry-After': '60' }
       );
+    }
 
     let ticket;
-    let upstream;
+    let upstreamUrl;
+    let upstreamHeaders;
     try {
-      ticket = verifyUniversitasTicket(body.ticket, subject);
-      upstream = universitasInstanceRequest(ticket);
+      ticket = verifyInstanceTicket(body.ticket, subject, Date.now(), {
+        requireUniversitas: isLegacyInstance,
+      });
+      if (ticket.viewer === 'universitas' && ticket.session) {
+        const universitas = universitasInstanceRequest(ticket);
+        upstreamUrl = universitas.url;
+        upstreamHeaders = {
+          Referer: `${UNIVERSITAS_ORIGIN}/`,
+          Accept: 'application/dicom',
+          Cookie: universitas.cookie,
+        };
+      } else {
+        upstreamUrl = instanceWadoUrl(ticket);
+        upstreamHeaders = {
+          Referer: `${MMRAD_VIEWER}/viewer/${ticket.study}`,
+          Accept: 'application/dicom',
+        };
+      }
     } catch (error) {
-      // Only an authentic, expired ticket of this user gets a code: the viewer renews it silently.
       return json(403, {
         error: 'El acceso al estudio no es válido o venció. Vuelve a abrir el visor.',
         ...(error instanceof InstanceTicketExpiredError ? { code: 'ticket-expired' } : {}),
       });
     }
 
-    // A browser that leaves (another series, closed viewer) stops the upstream transfer too.
     const departed = new AbortController();
     res.on('close', () => {
       if (!res.writableFinished) departed.abort();
@@ -178,14 +240,10 @@ const createMmradDicomSantiagoHandler =
     let receivedHeaders = false;
     const upstreamStart = performance.now();
     try {
-      const response = await fetchImpl(upstream.url, {
+      const response = await fetchImpl(upstreamUrl, {
         redirect: 'error',
         signal: AbortSignal.any([departed.signal, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)]),
-        headers: {
-          Referer: `${UNIVERSITAS_ORIGIN}/`,
-          Accept: 'application/dicom',
-          Cookie: upstream.cookie,
-        },
+        headers: upstreamHeaders,
       });
       receivedHeaders = true;
       const upstreamHeadersMs = performance.now() - upstreamStart;
@@ -207,8 +265,9 @@ const createMmradDicomSantiagoHandler =
       const bodyStart = performance.now();
       const bytes = await readBoundedBody(response, MAX_ORIGINAL_BYTES);
       const upstreamBodyMs = performance.now() - bodyStart;
-      if (bytes.length < 132 || bytes.toString('latin1', 128, 132) !== 'DICM')
+      if (bytes.length < 132 || bytes.toString('latin1', 128, 132) !== 'DICM') {
         return json(422, { error: 'MMRAD no entregó un original DICOM válido.' });
+      }
       res.status(200).set({
         'Content-Type': 'application/dicom',
         'Content-Length': String(bytes.length),
@@ -240,29 +299,28 @@ const createMmradDicomSantiagoHandler =
     }
   };
 
-// Tickets, cookies, sessions, UIDs and exceptions never reach logs: every path answers itself.
 const createMmradDicomSantiagoFunction = dependencies => {
   const handler = createMmradDicomSantiagoHandler(dependencies);
   return onRequest(
     {
       region: 'southamerica-west1',
+      invoker: 'public',
       serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
-      secrets: ['MMRAD_PASSWORD'],
-      // A 30 MB original is held twice at most while it is checked and sent; 4 at a time fit.
+      secrets: ['MMRAD_USERNAME', 'MMRAD_PASSWORD'],
       memory: '1GiB',
       cpu: 1,
       concurrency: 4,
       minInstances: 0,
       maxInstances: 10,
-      // 25 MB to Rapa Nui can take a while on a slow link; MMRAD itself has 60 s.
       timeoutSeconds: 180,
     },
     async (req, res) => {
       try {
         await handler(req, res);
       } catch {
-        if (!res.headersSent)
+        if (!res.headersSent) {
           res.status(500).json({ error: 'No se pudo descargar el original DICOM.' });
+        }
       }
     }
   );

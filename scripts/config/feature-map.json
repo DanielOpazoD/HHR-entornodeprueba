@@ -1062,13 +1062,13 @@
       "gate": [
         "src/features/radiology/services/mmradService.ts",
         "src/features/radiology/components/RadiologyViewerModal.tsx",
-        "netlify/functions/mmrad-search.ts"
+        "functions/lib/mmrad/mmradSearchSantiagoFunction.js"
       ],
       "tests": [
         "src/tests/components/modals/RadiologyViewerModal.test.tsx",
         "src/tests/services/radiology/mmradService.test.ts",
         "src/tests/netlify/mmradLoginFlow.test.ts",
-        "src/tests/netlify/mmradSearch.test.ts",
+        "src/tests/functions/mmradSearchSantiagoFunction.test.ts",
         "e2e/mmrad-history-recovery.spec.ts › recovers earlier MMRAD studies while the laboratory tunnel is unavailable at ${width}px"
       ],
       "rules": ["SAVE-01", "ID-01"]
@@ -1083,7 +1083,7 @@
       },
       "gate": [
         "src/features/radiology/dicom-viewer/DicomViewer.tsx",
-        "netlify/functions/lib/mmrad-dicom-policy.ts"
+        "functions/lib/mmrad/mmradInstanceAccess.js"
       ],
       "tests": [
         "src/tests/netlify/mmradDicomViewerPolicy.test.ts",

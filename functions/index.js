@@ -38,6 +38,7 @@ const { createAccountFunctions } = require('./lib/accounts/accountFunctions');
 const { createDailyRecordRestoreFunctions } = require('./lib/dailyRecordRestoreFunctions');
 
 const { createMmradDicomSantiagoFunction } = require('./lib/mmrad/mmradDicomSantiagoFunction');
+const { createMmradSearchSantiagoFunction } = require('./lib/mmrad/mmradSearchSantiagoFunction');
 const { createClinicalAiSantiagoFunction } = require('./lib/ai/clinicalAiSantiagoFunction');
 const {
   createSyslabProxySantiagoFunction,
@@ -136,6 +137,10 @@ module.exports = {
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),
   mmradDicomSantiago: createMmradDicomSantiagoFunction({
+    verifyIdToken: token => auth.verifyIdToken(token),
+    resolveRoleForEmail: authHelpers.resolveRoleForEmail,
+  }),
+  mmradSearchSantiago: createMmradSearchSantiagoFunction({
     verifyIdToken: token => auth.verifyIdToken(token),
     resolveRoleForEmail: authHelpers.resolveRoleForEmail,
   }),

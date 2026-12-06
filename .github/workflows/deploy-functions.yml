@@ -307,6 +307,8 @@ jobs:
             sendFugaNotificationSantiago \
             syslabProxySantiago \
             exalabProxySantiago \
+            mmradDicomSantiago \
+            mmradSearchSantiago \
             deliverNursingPasswordRecoverySantiago \
             nursingHandoffHostedSantiago \
             nursingHandoffDeviceSantiago \
@@ -351,6 +353,8 @@ jobs:
             sendFugaNotificationSantiago@southamerica-west1 \
             syslabProxySantiago@southamerica-west1 \
             exalabProxySantiago@southamerica-west1 \
+            mmradDicomSantiago@southamerica-west1 \
+            mmradSearchSantiago@southamerica-west1 \
             '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
             '!applyRayenClinicalEnrichmentBatch@us-central1' \
             '!saveDailyRecordWithClinicalAuthority@southamerica-east1' \

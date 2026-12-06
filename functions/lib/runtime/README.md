@@ -8,7 +8,7 @@
   soportado y rango de schema esperado.
 - La versión 3 del backend corresponde a los días divididos de la fase 1a
   (`DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md`).
-- El cliente mínimo publicado es solo un aviso: lo sirve `netlify/functions/runtime-contract.js`
+- El cliente mínimo publicado es solo un aviso: lo sirve `/runtime-contract.json` (generado estáticamente en el build por `versionRuntimePlugin.ts`)
   con la publicación web, el cliente se bloquea a sí mismo (`VersionContext.tsx`) y ninguna
   Function lo lee. La valla real es la verificación por solicitud: en un día dividido, o que la
   escritura dividiría, el parche con guarda y el lote clínico rechazan una escritura de campos

@@ -4,6 +4,7 @@
  */
 
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import type { MMRADReportSections } from '@/domain/radiology/mmradReportSupport';
@@ -86,7 +87,8 @@ export interface MMRADSearchParams {
   dateTo?: string;
 }
 
-const buildMMRADProxyUrl = (query: string): string => `/.netlify/functions/mmrad-search${query}`;
+const buildMMRADProxyUrl = (query: string): string =>
+  resolveSantiagoHttpEndpoint('mmradSearchSantiago', query, { allowLocalEmulator: true });
 
 const resolveMmradUserFacingError = (message: string): string => {
   if (message.includes('Acceso denegado para MMRAD')) {

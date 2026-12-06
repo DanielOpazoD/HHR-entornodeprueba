@@ -23,21 +23,8 @@
   node_bundler = "esbuild"
   external_node_modules = ["xlsx-populate", "exceljs", "sharp"]
 
-# MMRAD's Universitas viewer host (visorammym.mmrad.cl) does not answer from North America, so the
-# DICOM function runs in South America (São Paulo), where it does. Measured 2026-11-03.
-[functions."mmrad-dicom"]
-  region = "gru"
-
-# The RIS answers faster from São Paulo than from Ohio: login 1.3-1.9 s vs 2.0-2.3 s and each
-# search ~300 ms vs ~400 ms (deploy-preview probes, 2026-11-03). The check-digit search runs ten.
-[functions."mmrad-search"]
-  region = "gru"
-
 # Public startup bootstrap metadata: pin near Chile/Rapa Nui so CDN misses never cross to US-East.
 [functions."firebase-config"]
-  region = "gru"
-
-[functions."runtime-contract"]
   region = "gru"
 
 # Clinical and operational HTTP functions near Rapa Nui and Santiago.

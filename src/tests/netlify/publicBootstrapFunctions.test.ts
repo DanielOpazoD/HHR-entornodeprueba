@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handler as firebaseConfigHandler } from '../../../netlify/functions/firebase-config.js';
-import { handler as runtimeContractHandler } from '../../../netlify/functions/runtime-contract.js';
 
 describe('public Netlify bootstrap functions edge caching and region', () => {
   afterEach(() => {
@@ -27,21 +26,10 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
     expect(errorResponse.headers['Netlify-CDN-Cache-Control']).toBeUndefined();
   });
 
-  it('emits Netlify Edge CDN cache headers on 200 runtime-contract responses', async () => {
-    const response = await runtimeContractHandler();
-    expect(response.statusCode).toBe(200);
-    expect(response.headers['Cache-Control']).toBe('no-cache');
-    expect(response.headers['Netlify-CDN-Cache-Control']).toContain('max-age=60');
-    expect(response.headers['CDN-Cache-Control']).toContain('stale-while-revalidate=3600');
-  });
-
-  it('pins user-facing bootstrap and clinical HTTP functions to São Paulo (gru) in netlify.toml', () => {
+  it('pins remaining Netlify bootstrap and operational HTTP functions to São Paulo (gru) in netlify.toml', () => {
     const toml = readFileSync('netlify.toml', 'utf8');
     for (const fn of [
       'firebase-config',
-      'runtime-contract',
-      'mmrad-dicom',
-      'mmrad-search',
       'prescription-image-proxy',
       'send-census-email',
       'operational-telemetry',
