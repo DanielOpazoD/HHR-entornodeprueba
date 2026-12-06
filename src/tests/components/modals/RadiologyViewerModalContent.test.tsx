@@ -73,7 +73,7 @@ describe('RadiologyViewerModalContent', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /ver pdf/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Informe PDF' }));
     fireEvent.click(screen.getByRole('button', { name: /comprobante portal/i }));
     fireEvent.click(screen.getByRole('button', { name: /copiar informe/i }));
 

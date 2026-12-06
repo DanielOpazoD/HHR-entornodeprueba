@@ -280,7 +280,7 @@ const RadiologyExamCard = ({
             className={clsx(examActionClass, neutralExamActionClass)}
           >
             <FileText size={14} aria-hidden="true" />
-            Ver PDF
+            Informe PDF
           </button>
         )}
         {exam.portal_web_receipt_url && (
