@@ -20,7 +20,7 @@ export E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT="$performance_report"
 if [[ $# -gt 0 ]]; then
   export E2E_CRITICAL_LANE="$1"
   node --input-type=module -e 'import { criticalLaneSpecs } from "./scripts/criticalE2ELanes.mjs"; criticalLaneSpecs(process.env.E2E_CRITICAL_LANE);'
-  run_firestore_emulator_exec "node scripts/run-critical-e2e-lane.mjs"
+  run_firestore_emulator_exec "node scripts/criticalE2ELanes.mjs"
   exit
 fi
 

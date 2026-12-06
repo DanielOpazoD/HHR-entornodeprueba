@@ -118,9 +118,9 @@ Cuando Dependabot abre un PR con un bump **mayor** (`X.0.0 → X+1.0.0`):
   dentro de las 48 h siguientes si algo falla en producción.
 - **No se mergea antes de leer el CHANGELOG completo** del release mayor y
   buscar issues abiertos con la etiqueta `regression` o `breaking`.
-- Si el bump mayor toca **React**, **Firebase** o **Vite**, correr
-  `npm run ci:release-gate` local y abrir una ventana de soak de 1 semana en
-  preview antes de promover a producción.
+- Si el bump mayor toca **React**, **Firebase** o **Vite**, validar la matriz
+  completa en CI (`ci-summary` en verde) y abrir una ventana de soak en preview
+  antes de promover a producción.
 
 Minors y patches siguen el flujo estándar de Dependabot: revisión rápida del
 changelog, merge cuando CI es verde.
@@ -129,8 +129,13 @@ Excepción explícita: **parches de seguridad críticos** (CVE high/critical en
 deps directas, marcadas como tales por `npm audit` o GitHub Security) pueden
 acortar la ventana a 7 días si no hay workaround disponible.
 
+## Cadencia y cero markers `TODO`/`FIXME`
+
+- Revisar deuda operativa por evidencia real (CI verde, `npm run check:quality`, `npm run report:operational-health`) y no por cuotas cosméticas de PRs o archivos.
+- Mantener **cero** `TODO`/`FIXME`/`HACK`/`XXX` dispersos en `src/**` y `functions/**`: resolverlos antes de fusionar, convertir brechas en `it.todo(...)` o registrar la decisión en un ADR/issue con criterio de cierre.
+
 ## Cómo usar esta política junto con otras guías
 
 - Esta política decide si una mejora merece hacerse.
 - [docs/CI_GATES_AND_FAILURE_RUNBOOKS.md](./CI_GATES_AND_FAILURE_RUNBOOKS.md) define los límites estructurales, los gates vigentes y la definición de terminado cuando un cambio sí se implementa.
-- [docs/TECHNICAL_DEBT_REGISTER.md](./TECHNICAL_DEBT_REGISTER.md) define qué deuda priorizada sigue abierta.
+- [PROJECT_STATUS.md](../PROJECT_STATUS.md) explica cómo verificar el estado real del commit evaluado.
