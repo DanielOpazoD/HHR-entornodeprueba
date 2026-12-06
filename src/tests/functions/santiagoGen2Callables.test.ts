@@ -136,30 +136,33 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       });
 
       const highMemory1GiB = [
-        ['archiveCudyrHistorySantiago', cudyrHistory.archiveCudyrHistorySantiago],
-        ['readCudyrHistorySantiago', cudyrHistory.readCudyrHistorySantiago],
+        ['archiveCudyrHistorySantiago', cudyrHistory.archiveCudyrHistorySantiago, 10],
+        ['readCudyrHistorySantiago', cudyrHistory.readCudyrHistorySantiago, 20],
         [
           'saveDailyRecordWithClinicalAuthoritySantiago',
           writeAuthority.saveDailyRecordWithClinicalAuthoritySantiago,
+          10,
         ],
         [
           'patchDailyRecordWithClinicalAuthoritySantiago',
           writeAuthority.patchDailyRecordWithClinicalAuthoritySantiago,
+          20,
         ],
         [
           'applyRayenClinicalEnrichmentBatchSantiago',
           rayenBatch.applyRayenClinicalEnrichmentBatchSantiago,
+          10,
         ],
       ] as const;
 
-      for (const [name, fn] of highMemory1GiB) {
+      for (const [name, fn, expectedConcurrency] of highMemory1GiB) {
         expect(fn.__endpoint, name).toMatchObject({
           platform: 'gcfv2',
           region: ['southamerica-west1'],
           serviceAccountEmail: expectedSa,
           availableMemoryMb: 1024,
           cpu: 1,
-          concurrency: 1,
+          concurrency: expectedConcurrency,
           minInstances: 0,
           maxInstances: 10,
           timeoutSeconds: 60,
@@ -242,8 +245,20 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       });
       const accounts = createAccountFunctions({});
 
+      expect(checklists.clinicalChecklistsSantiago.__endpoint).toMatchObject({
+        platform: 'gcfv2',
+        region: ['southamerica-west1'],
+        serviceAccountEmail: expectedSa,
+        availableMemoryMb: 256,
+        cpu: 1,
+        concurrency: 10,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+        callableTrigger: {},
+      });
+
       const wave2Standard256 = [
-        ['clinicalChecklistsSantiago', checklists.clinicalChecklistsSantiago],
         ['setUserRoleSantiago', authFunctions.setUserRoleSantiago],
         [
           'validatePrescriptionAccessPinSantiago',

@@ -35,6 +35,7 @@ const applySantiagoCors = (
   {
     methods = 'POST, OPTIONS',
     headers = 'Authorization, Content-Type, Accept',
+    exposeHeaders = 'Retry-After',
     allowOrigin = isOriginAllowed,
     originDeniedBody = { error: 'Origin not allowed' },
   } = {}
@@ -52,7 +53,7 @@ const applySantiagoCors = (
   if (origin) {
     res.set({
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Expose-Headers': 'Retry-After',
+      'Access-Control-Expose-Headers': exposeHeaders,
     });
   }
   if (req.method === 'OPTIONS') {

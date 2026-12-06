@@ -163,22 +163,6 @@ Señal de regresión típica:
 - usuario removido:
   - no rehidrata shell al recargar.
 
-## Gate para retirar el alias legacy del viewer
-
-Antes de eliminar la compatibilidad del alias legacy en functions o rules:
-
-1. ejecutar `cd functions && npm run audit:legacy-viewer-alias`
-   - requiere credenciales de Firebase Admin y `GOOGLE_CLOUD_PROJECT` resoluble
-2. revisar `reports/auth-legacy-viewer-alias-audit.md`
-3. confirmar que:
-   - `configRolesLegacyCount = 0`
-   - `authClaimsLegacyCount = 0`
-4. solo entonces recortar:
-   - `functions/lib/auth/authHelpersFactory.js`
-   - `netlify/functions/lib/firebase-auth.ts`
-   - `firestore.rules`
-   - `storage.rules`
-
 ## Archivos clave
 
 - [src/services/auth/authPolicy.ts](../src/services/auth/authPolicy.ts)

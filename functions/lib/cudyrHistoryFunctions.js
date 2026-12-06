@@ -282,10 +282,12 @@ const createCudyrHistoryFunctions = ({
   const archiveCudyrHistorySantiago = createSantiagoCallable(archiveCudyrHistoryHandler, {
     memory: '1GiB',
     cpu: 1,
+    concurrency: 10,
   });
   const readCudyrHistorySantiago = createSantiagoCallable(readCudyrHistoryHandler, {
     memory: '1GiB',
     cpu: 1,
+    concurrency: 20,
   });
   return {
     archiveCudyrHistorySantiago,

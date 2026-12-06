@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { promisify } = require('util');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { resolveCallerRole } = require('./auth/authEmailUtils');
 const { isClinicalStaffRole } = require('./auth/rolePredicates');
 const { getAccessConfigRef } = require('./prescriptionUploadReadSupport');
 
@@ -60,14 +61,6 @@ const requireAuthentication = context => {
   if (!context?.auth) {
     throw new HttpsError('unauthenticated', 'User must be authenticated.');
   }
-};
-
-const resolveCallerRole = async (context, resolveRoleForEmail) => {
-  const email = String(context?.auth?.token?.email || '')
-    .toLowerCase()
-    .trim();
-  if (!email) return 'unauthorized';
-  return resolveRoleForEmail(email, context);
 };
 
 // A valid PIN authorizes on its own, so a role that could not be read must not stop it.

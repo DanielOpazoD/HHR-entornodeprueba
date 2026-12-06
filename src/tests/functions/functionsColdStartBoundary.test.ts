@@ -3,14 +3,16 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('Firebase Functions cold-start boundary', () => {
-  it('keeps optional Drive and PDF runtimes out of the auth callable startup graph', () => {
+  it('keeps optional Drive, PDF, SheetJS and CIE-10 catalog out of the cold-start module graph', () => {
     const root = process.cwd();
     const probe = [
       "require('./functions/index.js');",
       "const loaded = Object.keys(require.cache).map(file => file.replaceAll('\\\\', '/'));",
       'process.stdout.write(JSON.stringify({',
-      "  googleapis: loaded.some(file => file.includes('/googleapis/')) ,",
-      "  pdfLib: loaded.some(file => file.includes('/pdf-lib/'))",
+      "  googleapis: loaded.some(file => file.includes('/googleapis/')),",
+      "  pdfLib: loaded.some(file => file.includes('/pdf-lib/')),",
+      "  xlsx: loaded.some(file => file.includes('/node_modules/xlsx/')),",
+      "  cie10Catalog: loaded.some(file => file.endsWith('/clinicalCie10Catalog.json'))",
       '}));',
     ].join('\n');
 
@@ -22,6 +24,8 @@ describe('Firebase Functions cold-start boundary', () => {
     expect(JSON.parse(output)).toEqual({
       googleapis: false,
       pdfLib: false,
+      xlsx: false,
+      cie10Catalog: false,
     });
   });
 });

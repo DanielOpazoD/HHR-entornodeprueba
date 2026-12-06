@@ -4,7 +4,7 @@ const { normalizeEmail } = require('../auth/authEmailUtils');
 const { MMRAD_ALLOWED_ROLES, canAccessMmradRole } = require('../auth/rolePredicates');
 const {
   ALLOWED_ORIGINS,
-  isOriginAllowed,
+  applySantiagoCors,
   createRateLimiter,
 } = require('../http/santiagoHttpBoundary');
 const {
@@ -77,8 +77,6 @@ const createMmradDicomSantiagoHandler =
     loadVendorMetadata = loadVendorStudyMetadata,
   }) =>
   async (req, res) => {
-    const origin = req.get('origin');
-    res.set({ Vary: 'Origin', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const json = (status, payload, headers = {}) => {
       res.status(status).set(headers).json(payload);
     };
@@ -88,21 +86,12 @@ const createMmradDicomSantiagoHandler =
         code: 'too-large',
         ...(bytes ? { bytes } : {}),
       });
-    if (origin && !isOriginAllowed(origin)) return json(403, { error: 'Origin not allowed' });
-    if (origin) {
-      res.set({
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Expose-Headers': 'Retry-After, Server-Timing',
-      });
-    }
-    if (req.method === 'OPTIONS') {
-      res.set({
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-        'Access-Control-Max-Age': '600',
-      });
-      return res.status(204).end();
-    }
+    const cors = applySantiagoCors(req, res, {
+      methods: 'POST, OPTIONS',
+      headers: 'Authorization, Content-Type',
+      exposeHeaders: 'Retry-After, Server-Timing',
+    });
+    if (cors.handled) return;
     if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
     const authStart = performance.now();

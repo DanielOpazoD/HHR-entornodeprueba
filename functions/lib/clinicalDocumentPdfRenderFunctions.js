@@ -1,5 +1,6 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { canRenderClinicalDocumentPdfRole } = require('./auth/rolePredicates');
+const { resolveCallerRole } = require('./auth/authEmailUtils');
 const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 
 const MAX_HTML_LENGTH = 650_000;
@@ -19,14 +20,6 @@ const assertString = (value, fieldName) => {
     throw new HttpsError('invalid-argument', `Missing required field: ${fieldName}`);
   }
   return value;
-};
-
-const resolveCallerRole = async (context, resolveRoleForEmail) => {
-  const callerEmail = String(context?.auth?.token?.email || '')
-    .trim()
-    .toLowerCase();
-  if (!callerEmail) return 'unauthorized';
-  return resolveRoleForEmail(callerEmail, context);
 };
 
 const assertRenderAccess = async (context, resolveRoleForEmail) => {
