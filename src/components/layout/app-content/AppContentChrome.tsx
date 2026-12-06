@@ -1,5 +1,6 @@
 import { CensusConflictMenuFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 import React from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { Navbar } from '@/components/layout/Navbar';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
@@ -145,9 +146,11 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                       </button>
                     )}
                     {canManageClinicalConflictCenter(auth.role) && (
-                      <React.Suspense fallback={<CensusConflictMenuFallback />}>
-                        <CensusConflictQuickAction />
-                      </React.Suspense>
+                      <ErrorBoundary fallback={null}>
+                        <React.Suspense fallback={<CensusConflictMenuFallback />}>
+                          <CensusConflictQuickAction />
+                        </React.Suspense>
+                      </ErrorBoundary>
                     )}
                     <div ref={setHandoffTarget} />
                   </CensusOptionsMenu>
@@ -170,9 +173,11 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
           showBookmarksBar: ui.showBookmarksBar,
           role: auth.role,
         }) && (
-          <React.Suspense fallback={null}>
-            <BookmarkBar />
-          </React.Suspense>
+          <ErrorBoundary fallback={null}>
+            <React.Suspense fallback={null}>
+              <BookmarkBar />
+            </React.Suspense>
+          </ErrorBoundary>
         )}
       </div>
       <main className="max-w-screen-2xl mx-auto px-4 pt-4 pb-20 flex-1 w-full print:p-0 print:pb-0 print:max-w-none">

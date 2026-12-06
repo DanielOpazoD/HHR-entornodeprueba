@@ -125,16 +125,10 @@ it.each([
   'CensusModals',
   'EmptyDayPrompt',
   'AppContentOverlays',
-  'ReminderBadge',
-  'BookmarkBar',
-  'CensusConflictQuickAction',
   'DateStripQuickActions',
-  'quick-action',
+  'clinical-library-quick-action',
   'DateStripYearNavigator',
   'DateStripMonthNavigator',
-  'EmailDropdown',
-  'PdfButtons',
-  'MoaHelpButton',
   'FunctionsRecoveryNotice',
   'NursingHandoffLogoutDialog',
   'NursingHandoffSessionNotice',
@@ -172,22 +166,16 @@ it.each(['CensusRouteView', 'census-view', 'CensusRegisterSections'])(
 const bootRoots = [
   'App',
   'app-authenticated-shell',
-  'quick-action',
+  'clinical-library-quick-action',
   'CensusRouteView',
   'census-view',
   'CensusRegisterSections',
   'CensusModals',
   'EmptyDayPrompt',
   'AppContentOverlays',
-  'ReminderBadge',
-  'BookmarkBar',
-  'CensusConflictQuickAction',
   'DateStripQuickActions',
   'DateStripYearNavigator',
   'DateStripMonthNavigator',
-  'EmailDropdown',
-  'PdfButtons',
-  'MoaHelpButton',
   'FunctionsRecoveryNotice',
   'NursingHandoffLogoutDialog',
   'NursingHandoffSessionNotice',
@@ -215,14 +203,15 @@ it.each([
   'terminologyService-fixture',
   'replanRayenStructure-first',
   'replanRayenStructure-second',
-])('rejects either quick-action mount importing excluded %s', dependency => {
+])('rejects clinical-library-quick-action mount importing excluded %s', dependency => {
   const chunks = bootFixture();
-  chunks.push({ fileName: 'assets/quick-action-second.js', imports: [], isEntry: false });
   const missing = `assets/${dependency}.js`;
   const urls = chunks.map(chunk => chunk.fileName);
   chunks.push({ fileName: missing, imports: [], isEntry: false });
   expect(() => assertPrecacheStaticImports(chunks, urls)).not.toThrow();
-  for (const quick of chunks.filter(chunk => chunk.fileName.startsWith('assets/quick-action-'))) {
+  for (const quick of chunks.filter(chunk =>
+    chunk.fileName.startsWith('assets/clinical-library-quick-action-')
+  )) {
     quick.imports.push(missing);
     expect(() => assertPrecacheStaticImports(chunks, urls)).toThrow(missing);
     quick.imports.pop();

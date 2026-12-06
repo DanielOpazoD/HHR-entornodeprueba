@@ -99,9 +99,11 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
       <div className="hidden sm:block">
         <SyncStatusIndicator />
       </div>
-      <React.Suspense fallback={<ReminderBadgeFallback />}>
-        <ReminderBadge />
-      </React.Suspense>
+      <ErrorBoundary fallback={null}>
+        <React.Suspense fallback={<ReminderBadgeFallback />}>
+          <ReminderBadge />
+        </React.Suspense>
+      </ErrorBoundary>
 
       {!isFirebaseConnected && <WifiOff size={14} className="text-red-200/80" aria-hidden="true" />}
     </div>

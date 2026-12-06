@@ -56,6 +56,7 @@
       "@/features/rayen-import/census-status",
       "@/features/rayen-import/clinical-panel",
       "@/features/rayen-import/manual-import"
-    ]
+    ],
+    "wound-care": ["@/features/wound-care/modal"]
   }
 }

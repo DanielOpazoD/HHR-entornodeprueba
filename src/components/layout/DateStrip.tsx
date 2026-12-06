@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { CalendarClock, Search } from 'lucide-react';
 import {
   resolveShiftedMonthYear,
@@ -292,7 +293,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
                 )}
 
                 {showEmailAction && (
-                  <React.Suspense
+                  <ErrorBoundary
                     fallback={
                       <EmailButton
                         disabled
@@ -301,21 +302,33 @@ export const DateStrip: React.FC<DateStripProps> = ({
                       />
                     }
                   >
-                    <EmailDropdown
-                      onSendEmail={onSendEmail}
-                      onCopyShareLink={onCopyShareLink}
-                      onConfigureEmail={onConfigureEmail}
-                      emailStatus={emailStatus}
-                      emailErrorMessage={emailErrorMessage}
-                      emailBlockedReason={emailBlockedReason}
-                    />
-                  </React.Suspense>
+                    <React.Suspense
+                      fallback={
+                        <EmailButton
+                          disabled
+                          emailStatus={emailStatus}
+                          emailErrorMessage={emailErrorMessage}
+                        />
+                      }
+                    >
+                      <EmailDropdown
+                        onSendEmail={onSendEmail}
+                        onCopyShareLink={onCopyShareLink}
+                        onConfigureEmail={onConfigureEmail}
+                        emailStatus={emailStatus}
+                        emailErrorMessage={emailErrorMessage}
+                        emailBlockedReason={emailBlockedReason}
+                      />
+                    </React.Suspense>
+                  </ErrorBoundary>
                 )}
 
                 {showCensusPdfAction && (
-                  <React.Suspense fallback={<PdfButton disabled />}>
-                    <PdfButtons onExportPDF={onExportPDF} />
-                  </React.Suspense>
+                  <ErrorBoundary fallback={<PdfButton disabled />}>
+                    <React.Suspense fallback={<PdfButton disabled />}>
+                      <PdfButtons onExportPDF={onExportPDF} />
+                    </React.Suspense>
+                  </ErrorBoundary>
                 )}
               </div>
 
