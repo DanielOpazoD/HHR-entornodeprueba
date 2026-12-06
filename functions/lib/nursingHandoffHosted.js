@@ -1,9 +1,9 @@
 const { timingSafeEqual } = require('node:crypto');
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, SESSION_SECONDS } = require('./accounts/accountPolicy');
 const { isAdminOrHospitalNurseRole } = require('./auth/rolePredicates');
 const { createHandler } = require('./nursingHandoffExtension');
+const { createSantiagoCallable } = require('./runtime/santiagoCallable');
 
 const lifetime = 4 * 60 * 60 * 1000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -116,6 +116,11 @@ function createHostedHandler({
 }
 
 const createHostedNursingHandoff = dependencies =>
-  functions.region('southamerica-east1').https.onCall(createHostedHandler(dependencies));
+  createSantiagoCallable(createHostedHandler(dependencies), {
+    memory: '256MiB',
+    concurrency: 1,
+    maxInstances: 10,
+    timeoutSeconds: 60,
+  });
 
 module.exports = { createHostedHandler, createHostedNursingHandoff };

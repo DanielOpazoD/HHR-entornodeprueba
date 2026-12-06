@@ -20,7 +20,10 @@ const createSantiagoAccountFunction = callableHandler => {
   );
   if (typeof callableHandler?.run === 'function') {
     Object.defineProperty(fn, 'run', {
-      value: request => callableHandler.run(request?.data, request),
+      value: request =>
+        callableHandler.__endpoint?.platform === 'gcfv2'
+          ? callableHandler.run(request)
+          : callableHandler.run(request?.data, request),
       enumerable: false,
     });
   }

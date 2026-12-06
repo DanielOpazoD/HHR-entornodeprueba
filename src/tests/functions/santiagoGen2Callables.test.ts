@@ -385,7 +385,8 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(accounts.requestNursingPasswordRecovery).toBeUndefined();
       expect(accounts.resetNursingPassword).toBeUndefined();
       expect(accounts.changeNursingPassword).toBeUndefined();
-      expect(accounts.deliverNursingPasswordRecovery).toBeDefined();
+      expect(accounts.deliverNursingPasswordRecovery).toBeUndefined();
+      expect(accounts.deliverNursingPasswordRecoverySantiago).toBeDefined();
     }
   );
 });

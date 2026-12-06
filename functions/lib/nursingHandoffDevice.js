@@ -1,6 +1,5 @@
 const { timingSafeEqual } = require('node:crypto');
-const { region } = require('firebase-functions/v1');
-const { HttpsError } = require('firebase-functions/v2/https');
+const { HttpsError, onRequest } = require('firebase-functions/v2/https');
 const {
   ACCESS,
   PRIVATE,
@@ -11,7 +10,8 @@ const {
   normalizeRut,
   hasCurrentAccountSession,
 } = require('./accounts/accountPolicy');
-const { HOSPITAL_ID } = require('./runtime/runtimeConfig');
+const { HOSPITAL_ID, resolveFirebaseProjectId } = require('./runtime/runtimeConfig');
+const { SANTIAGO_REGION, createSantiagoCallable } = require('./runtime/santiagoCallable');
 const { isAdminOrHospitalNurseRole, isAdminRole } = require('./auth/rolePredicates');
 const { createHandler } = require('./nursingHandoffExtension');
 
@@ -277,52 +277,73 @@ function createNursingHandoffDeviceFunctions(deps, env = process.env) {
   )
     return {};
   const { operate, register } = createDeviceHandoffHandlers(deps);
-  const zone = region('southamerica-east1');
   return {
-    registerNursingHandoffDevice: zone.https.onCall(register),
-    nursingHandoffDevice: zone.https.onRequest(async (req, res) => {
-      res.set({ Vary: 'Origin', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-      try {
-        if (req.get('origin') !== sourceOrigin) throw denied();
-        res.set('Access-Control-Allow-Origin', sourceOrigin);
-        if (req.method === 'OPTIONS') {
-          res.set({
-            'Access-Control-Allow-Methods': 'POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type',
-          });
-          res.status(204).end();
-          return;
-        }
-        if (req.method !== 'POST') {
-          res
-            .set('Allow', 'POST, OPTIONS')
-            .status(405)
-            .json({
-              error: {
-                status: 'METHOD_NOT_ALLOWED',
-                message: 'Usa POST para consultar la entrega.',
-              },
-            });
-          return;
-        }
-        const data = req.body?.data;
-        if (
-          !req.is('application/json') ||
-          !data ||
-          typeof data !== 'object' ||
-          Array.isArray(data)
-        ) {
-          throw new HttpsError('invalid-argument', 'Se requiere una solicitud JSON válida.');
-        }
-        res.json({ result: await operate(data) });
-      } catch (error) {
-        const failure =
-          error instanceof HttpsError
-            ? error
-            : new HttpsError('internal', 'HHR no pudo procesar la entrega de turno.');
-        res.status(failure.httpErrorCode.status).json({ error: failure.toJSON() });
-      }
+    registerNursingHandoffDeviceSantiago: createSantiagoCallable(register, {
+      memory: '256MiB',
+      concurrency: 1,
+      maxInstances: 10,
+      timeoutSeconds: 60,
     }),
+    nursingHandoffDeviceSantiago: onRequest(
+      {
+        region: SANTIAGO_REGION,
+        invoker: 'public',
+        serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+        memory: '256MiB',
+        cpu: 'gcf_gen1',
+        concurrency: 1,
+        minInstances: 0,
+        maxInstances: 10,
+        timeoutSeconds: 60,
+      },
+      async (req, res) => {
+        res.set({
+          Vary: 'Origin',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        try {
+          if (req.get('origin') !== sourceOrigin) throw denied();
+          res.set('Access-Control-Allow-Origin', sourceOrigin);
+          if (req.method === 'OPTIONS') {
+            res.set({
+              'Access-Control-Allow-Methods': 'POST, OPTIONS',
+              'Access-Control-Allow-Headers': 'Content-Type',
+            });
+            res.status(204).end();
+            return;
+          }
+          if (req.method !== 'POST') {
+            res
+              .set('Allow', 'POST, OPTIONS')
+              .status(405)
+              .json({
+                error: {
+                  status: 'METHOD_NOT_ALLOWED',
+                  message: 'Usa POST para consultar la entrega.',
+                },
+              });
+            return;
+          }
+          const data = req.body?.data;
+          if (
+            !req.is('application/json') ||
+            !data ||
+            typeof data !== 'object' ||
+            Array.isArray(data)
+          ) {
+            throw new HttpsError('invalid-argument', 'Se requiere una solicitud JSON válida.');
+          }
+          res.json({ result: await operate(data) });
+        } catch (error) {
+          const failure =
+            error instanceof HttpsError
+              ? error
+              : new HttpsError('internal', 'HHR no pudo procesar la entrega de turno.');
+          res.status(failure.httpErrorCode.status).json({ error: failure.toJSON() });
+        }
+      }
+    ),
   };
 }
 

@@ -99,8 +99,8 @@ de Apps Script configurada en el backend. El secreto compartido nunca se expone 
 
 ### Entrega de turno con un equipo registrado
 
-`registerNursingHandoffDevice` y `nursingHandoffDevice` se exportan en
-`southamerica-east1` en el proyecto Firebase `hhr-pruebas`, autoridad del sitio `hhr-hospitalizados.app`.
+`registerNursingHandoffDeviceSantiago` y `nursingHandoffDeviceSantiago` se exportan en
+`southamerica-west1` (Gen 2) en el proyecto Firebase `hhr-pruebas`, autoridad del sitio `hhr-hospitalizados.app`.
 La variable del repositorio `HHR_NURSING_HANDOFF_DEVICE_ORIGIN` fija el origen
 de la extensión. El documento de acceso exclusivo del servidor
 `hhr_account_private/nursingHandoffAdministrator` guarda en `runHash` el SHA-256
@@ -204,7 +204,7 @@ una hora, ligado al RUT verificado; sólo entonces permite elegir la contraseña
 `signInWithRutSantiago` verifica la contraseña mediante Firebase Auth del mismo proyecto.
 `changeNursingPasswordSantiago` exige sesión individual vigente y contraseña actual.
 `requestNursingPasswordRecoverySantiago` y `resetNursingPasswordSantiago` operan la
-recuperación por correo junto al trigger Firestore `deliverNursingPasswordRecovery`.
+recuperación por correo junto al trigger Firestore Gen 2 `deliverNursingPasswordRecoverySantiago` en `southamerica-west1`.
 Versiones y locks cierran el acceso durante cambios/revocaciones incompletos.
 El transporte limita intentos por cuenta/IP, usa destino fijo y nunca registra
 contraseñas, códigos o cuerpos del proveedor. Los callables usan el envelope de

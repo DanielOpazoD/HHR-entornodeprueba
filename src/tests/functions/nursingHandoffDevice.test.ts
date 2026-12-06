@@ -199,18 +199,28 @@ describe('llave individual de enfermería', () => {
     expect(
       createNursingHandoffDeviceFunctions(deps, { ...env, FUNCTIONS_EMULATOR: 'true' })
     ).toEqual({});
-    const { nursingHandoffDevice, registerNursingHandoffDevice } =
+    const { nursingHandoffDeviceSantiago, registerNursingHandoffDeviceSantiago } =
       createNursingHandoffDeviceFunctions(deps, env);
-    expect(registerNursingHandoffDevice).toBeTypeOf('function');
+    expect(registerNursingHandoffDeviceSantiago).toBeTypeOf('function');
+    expect(registerNursingHandoffDeviceSantiago.__endpoint).toMatchObject({
+      platform: 'gcfv2',
+      region: ['southamerica-west1'],
+      callableTrigger: {},
+    });
+    expect(nursingHandoffDeviceSantiago.__endpoint).toMatchObject({
+      platform: 'gcfv2',
+      region: ['southamerica-west1'],
+      httpsTrigger: { invoker: ['public'] },
+    });
     const res = {
       set: vi.fn().mockReturnThis(),
       status: vi.fn().mockReturnThis(),
       json: vi.fn(),
       end: vi.fn(),
     };
-    await nursingHandoffDevice({ headers: {}, get: () => 'https://other.example' }, res);
+    await nursingHandoffDeviceSantiago({ headers: {}, get: () => 'https://other.example' }, res);
     expect(res.status).toHaveBeenLastCalledWith(403);
-    await nursingHandoffDevice(
+    await nursingHandoffDeviceSantiago(
       {
         headers: {},
         get: () => sourceOrigin,
