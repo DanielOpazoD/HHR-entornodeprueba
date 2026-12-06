@@ -1,4 +1,5 @@
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { ExalabExam } from '@/types/domain/labExamTypes';
 import {
@@ -17,20 +18,18 @@ export class ExalabRequestError extends Error {
     super(message);
   }
 }
-const request = async (
-  action: string,
-  signal: AbortSignal,
-  body?: Record<string, unknown>,
-  link?: string
-) => {
+const request = async (action: string, signal: AbortSignal, body?: Record<string, unknown>) => {
   const isSessionShown = sessionEpochGuard();
   const headers = await resolveCurrentUserAuthHeaders();
   if (signal.aborted || !isSessionShown())
     throw new DOMException('Consulta cancelada.', 'AbortError');
   if (!headers.Authorization) throw new ExalabRequestError('Inicia sesión en HHR.');
-  const query = new URLSearchParams({ action, ...(link ? { link } : {}) });
-  const response = await fetch(`/.netlify/functions/exalab-proxy?${query}`, {
-    method: ['pair', 'search', 'disconnect'].includes(action) ? 'POST' : 'GET',
+  const query = new URLSearchParams({ action });
+  const endpoint = resolveSantiagoHttpEndpoint('exalabProxySantiago', `?${query}`, {
+    allowLocalEmulator: true,
+  });
+  const response = await fetch(endpoint, {
+    method: action === 'status' ? 'GET' : 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     signal,
@@ -108,7 +107,7 @@ export const searchExalab = async (
   return data.data as ExalabExam[];
 };
 export const fetchExalabPdf = async (link: string, signal: AbortSignal): Promise<Blob> => {
-  const result = await request('pdf', signal, undefined, link);
+  const result = await request('pdf', signal, { link });
   if (!(result instanceof Blob)) throw new ExalabRequestError('Exalab no devolvió el PDF.');
   return result;
 };

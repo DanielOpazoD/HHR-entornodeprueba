@@ -40,7 +40,6 @@ import {
   checkSyslabConnection,
   searchSyslabExams,
   fetchSyslabExamDetails,
-  buildSyslabPdfUrl,
   fetchSyslabPdfBlobUrl,
 } from '@/services/laboratory/syslabService';
 
@@ -92,46 +91,6 @@ describe('getSyslabBaseUrl', () => {
   });
 });
 
-describe('buildSyslabPdfUrl', () => {
-  beforeEach(() => {
-    setImportMetaEnv({
-      PROD: false,
-      VITE_SYSLAB_API_URL: 'http://localhost:3000',
-    });
-    setRuntimeLocation('3000');
-  });
-
-  it('builds a proxy URL with encoded link parameter', () => {
-    const link = 'http://10.4.69.90/syslab/detalleexamenes.php?id=123&user=abc';
-    const result = buildSyslabPdfUrl(link);
-
-    expect(result).toContain('/api/exams/pdf?link=');
-    expect(result).toContain(encodeURIComponent(link));
-  });
-
-  it('URL-encodes special characters in the link', () => {
-    const link = 'http://10.4.69.90/syslab/test?a=1&b=2';
-    const result = buildSyslabPdfUrl(link);
-
-    expect(result).not.toContain('&b=');
-    expect(result).toContain(encodeURIComponent('&b=2'));
-  });
-
-  it('builds a Netlify function URL under netlify dev', () => {
-    setImportMetaEnv({
-      PROD: false,
-      VITE_SYSLAB_API_URL: 'http://localhost:3000',
-    });
-    setRuntimeLocation('8888');
-
-    const link = 'http://example.com/pdf?id=1';
-    const result = buildSyslabPdfUrl(link);
-
-    expect(result).toContain('/.netlify/functions/syslab-proxy?action=pdf&link=');
-    expect(result).toContain(encodeURIComponent(link));
-  });
-});
-
 describe('fetchSyslabPdfBlobUrl', () => {
   const mockFetch = vi.fn();
 
@@ -159,16 +118,33 @@ describe('fetchSyslabPdfBlobUrl', () => {
       arrayBuffer: () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer),
     });
 
-    const result = await fetchSyslabPdfBlobUrl('http://example.com/pdf?id=1');
+    const link = 'http://example.com/pdf?id=1&test=2';
+    const result = await fetchSyslabPdfBlobUrl(link);
 
     expect(result).toBe('blob:syslab-pdf');
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/exams/pdf?link='),
+      `http://localhost:3000/api/exams/pdf?link=${encodeURIComponent(link)}`,
       expect.objectContaining({
         headers: expect.objectContaining({
           Authorization: 'Bearer token-123',
         }),
       })
+    );
+  });
+
+  it('keeps the report link in the body of hosted PDF requests', async () => {
+    setImportMetaEnv({ PROD: true });
+    const link = 'https://laboratory.example.test/fixture?id=1&test=2';
+    mockFetch.mockResolvedValue({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer),
+    });
+    await expect(fetchSyslabPdfBlobUrl(link)).resolves.toBe('blob:syslab-pdf');
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=pdf$/
+      ),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ link }) })
     );
   });
 });
@@ -206,10 +182,10 @@ describe('searchSyslabExams', () => {
     expect(calledUrl).not.toContain('-');
   });
 
-  it('uses the Netlify function proxy under netlify dev', async () => {
+  it('uses the Santiago endpoint from netlify dev when no Express bridge is configured', async () => {
     setImportMetaEnv({
       PROD: false,
-      VITE_SYSLAB_API_URL: 'http://localhost:3000',
+      VITE_SYSLAB_API_URL: undefined,
     });
     setRuntimeLocation('8888');
     mockFetch.mockResolvedValue({
@@ -219,8 +195,12 @@ describe('searchSyslabExams', () => {
 
     await searchSyslabExams('1.000.109-9');
 
-    const calledUrl = mockFetch.mock.calls[0][0] as string;
-    expect(calledUrl).toContain('/.netlify/functions/syslab-proxy?action=search&rut=1000109');
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=search$/
+      ),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ rut: '1000109' }) })
+    );
   });
 
   it('returns parsed JSON on success', async () => {
@@ -296,6 +276,7 @@ describe('checkSyslabConnection', () => {
   });
 
   it('returns available when the Syslab health endpoint reports connected', async () => {
+    setImportMetaEnv({ VITE_SYSLAB_API_URL: undefined });
     mockFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ success: true, connected: true }),
@@ -306,7 +287,9 @@ describe('checkSyslabConnection', () => {
       message: 'Conectado',
     });
     expect(mockFetch).toHaveBeenCalledWith(
-      '/.netlify/functions/syslab-proxy?action=health',
+      expect.stringMatching(
+        /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=health$/
+      ),
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer token-123' }),
       })
@@ -472,9 +455,9 @@ describe('fetchSyslabExamDetails', () => {
     await expect(fetchSyslabExamDetails(['link'])).rejects.toThrow('Internal error');
   });
 
-  it('uses the Netlify function proxy for details under netlify dev', async () => {
+  it('uses the Santiago endpoint for details from the hosted app', async () => {
     setImportMetaEnv({
-      PROD: false,
+      PROD: true,
       VITE_SYSLAB_API_URL: 'http://localhost:3000',
     });
     setRuntimeLocation('8888');
@@ -490,6 +473,8 @@ describe('fetchSyslabExamDetails', () => {
     await fetchSyslabExamDetails(['http://example.com/exam1']);
 
     const [url] = mockFetch.mock.calls[0];
-    expect(url).toContain('/.netlify/functions/syslab-proxy?action=details');
+    expect(url).toMatch(
+      /southamerica-west1-.*\.cloudfunctions\.net\/syslabProxySantiago\?action=details$/
+    );
   });
 });

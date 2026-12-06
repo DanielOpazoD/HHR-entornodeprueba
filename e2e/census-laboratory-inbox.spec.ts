@@ -90,7 +90,13 @@ for (const viewport of [
         },
       ],
     };
-    await page.route('**/.netlify/functions/syslab-proxy?*', async route => {
+    await page.route('**/syslabProxySantiago?*', async route => {
+      const headers = {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-methods': 'POST, OPTIONS',
+        'access-control-allow-headers': 'authorization,content-type',
+      };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       const action = new URL(route.request().url()).searchParams.get('action');
       expect(route.request().headers().authorization).toMatch(/^Bearer /);
       if (action === 'job-create') {
@@ -102,15 +108,20 @@ for (const viewport of [
         created = true;
         return route.fulfill({
           status: 202,
+          headers,
           json: { success: true, job: { id: 'synthetic-job' } },
         });
       }
       if (action === 'census-review') {
-        expect(route.request().postDataJSON()).toEqual({ id: entry.id, revision: entry.revision });
+        expect(route.request().postDataJSON()).toEqual({
+          id: entry.id,
+          revision: entry.revision,
+        });
         reviewed = true;
-        return route.fulfill({ json: { success: true } });
+        return route.fulfill({ headers, json: { success: true } });
       }
       return route.fulfill({
+        headers,
         json: {
           success: true,
           entries: created && finished && !reviewed ? [entry] : [],

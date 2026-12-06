@@ -5,9 +5,7 @@
  * For patients in the HHR census, uses the extension's authenticated Syslab
  * session and searches by RUT body. It does not require a Ficha Médico session.
  *
- * In production (Netlify), calls the `syslab-proxy` Netlify Function
- * which forwards requests server-side to the Express proxy exposed via
- * a public tunnel.
+ * Hosted requests go through the Santiago Cloud Function to the Mac mini bridge.
  *
  * @example
  * ```ts
@@ -19,6 +17,7 @@
  */
 
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import {
   fetchSyslabDetailsThroughExtension,
@@ -45,8 +44,10 @@ const isNetlifyDevRuntime = (): boolean =>
   /^(localhost|127\.0\.0\.1)$/.test(globalThis.location.hostname) &&
   globalThis.location.port === '8888';
 
-/** True when requests should go through the Netlify Function proxy. */
-const shouldUseNetlifyProxy = (): boolean => import.meta.env.PROD || isNetlifyDevRuntime();
+const shouldUseSantiagoProxy = (): boolean =>
+  import.meta.env.PROD ||
+  (!getSyslabBaseUrl() &&
+    (isNetlifyDevRuntime() || Boolean(import.meta.env.VITE_FUNCTIONS_EMULATOR_HOST)));
 
 /** Return the explicitly configured legacy Syslab Express proxy URL. */
 export const getSyslabBaseUrl = (): string => {
@@ -56,7 +57,10 @@ export const getSyslabBaseUrl = (): string => {
     : '';
 };
 
-const buildSyslabProxyUrl = (query: string): string => `/.netlify/functions/syslab-proxy${query}`;
+const buildSyslabProxyUrl = (action: string): string =>
+  resolveSantiagoHttpEndpoint('syslabProxySantiago', `?${new URLSearchParams({ action })}`, {
+    allowLocalEmulator: true,
+  });
 
 const isPlainViteLocalRuntime = (): boolean =>
   typeof globalThis.location !== 'undefined' &&
@@ -100,7 +104,7 @@ const preferredExtensionStatus = async () => {
 };
 
 const directWebTransportConfigured = (): boolean =>
-  shouldUseNetlifyProxy() || Boolean(getSyslabBaseUrl());
+  shouldUseSantiagoProxy() || Boolean(getSyslabBaseUrl());
 
 const DIRECT_WEB_UNAVAILABLE_MESSAGE =
   'El acceso web directo a Syslab no está configurado. Activa la extensión Eloísa, recarga HHR y vuelve a intentar.';
@@ -170,7 +174,7 @@ const fetchWithRetry = async (
 
       if (!response.ok) {
         const errorData = await readSyslabJson<{ error?: string }>(response).catch(error => {
-          syslabLogger.warn('Failed to parse Syslab error response body', error);
+          syslabLogger.warn('Failed to parse Syslab error response body');
           return {
             error:
               error instanceof Error && error.message.startsWith('Syslab ')
@@ -191,7 +195,7 @@ const fetchWithRetry = async (
       }
 
       if (attempt < MAX_RETRIES) {
-        syslabLogger.warn(`Retry ${attempt + 1}/${MAX_RETRIES} for ${url}`);
+        syslabLogger.warn(`Retry ${attempt + 1}/${MAX_RETRIES} for Syslab`);
         await new Promise(r => setTimeout(r, 1000));
       }
     }
@@ -218,11 +222,10 @@ export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> =
   }
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
-  const url = shouldUseNetlifyProxy()
-    ? buildSyslabProxyUrl('?action=health')
-    : `${getSyslabBaseUrl()}/health`;
+  const useProxy = shouldUseSantiagoProxy();
+  const url = useProxy ? buildSyslabProxyUrl('health') : `${getSyslabBaseUrl()}/health`;
 
-  if (shouldSkipPlainViteLocalHealthCheck(url)) {
+  if (!useProxy && shouldSkipPlainViteLocalHealthCheck(url)) {
     return {
       available: false,
       message:
@@ -249,7 +252,7 @@ export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> =
       message: connected ? 'Conectado' : data.error || 'Syslab no disponible',
     };
   } catch (error) {
-    syslabLogger.warn('Syslab health check failed', error);
+    syslabLogger.warn('Syslab health check failed');
     return {
       available: false,
       message: error instanceof Error ? error.message : 'Syslab no disponible',
@@ -287,24 +290,26 @@ export const searchSyslabExams = async (rut: string): Promise<SyslabSearchRespon
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
 
-  const url = shouldUseNetlifyProxy()
-    ? buildSyslabProxyUrl(`?action=search&rut=${encodeURIComponent(cleanRut)}`)
+  const useProxy = shouldUseSantiagoProxy();
+  const url = useProxy
+    ? buildSyslabProxyUrl('search')
     : `${getSyslabBaseUrl()}/api/exams?rut=${encodeURIComponent(cleanRut)}`;
-
-  try {
-    const response = await fetchWithRetry(url, { headers: authHeaders });
-    return await readSyslabJson<SyslabSearchResponse>(response);
-  } catch (error) {
-    syslabLogger.error('Syslab exam search failed', error);
-    throw error;
-  }
+  const request = useProxy
+    ? {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rut: cleanRut }),
+      }
+    : { headers: authHeaders };
+  const response = await fetchWithRetry(url, request);
+  return readSyslabJson<SyslabSearchResponse>(response);
 };
 
 /**
  * Fetch structured lab results by parsing exam PDFs server-side.
  *
  * Extension search results remain bound to their opaque, expiring batch.
- * Legacy web links use the explicitly configured Netlify/Express proxy.
+ * Web links use the Santiago proxy or the explicitly configured local bridge.
  */
 export const fetchSyslabExamDetails = async (
   links: string[],
@@ -333,8 +338,8 @@ export const fetchSyslabExamDetails = async (
   if (!directWebTransportConfigured()) throw new Error(DIRECT_WEB_UNAVAILABLE_MESSAGE);
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
-  const url = shouldUseNetlifyProxy()
-    ? buildSyslabProxyUrl('?action=details')
+  const url = shouldUseSantiagoProxy()
+    ? buildSyslabProxyUrl('details')
     : `${getSyslabBaseUrl()}/api/exams/details`;
 
   const fetchDetailsBatch = async (batchLinks: string[]): Promise<SyslabDetailsResponse> => {
@@ -350,24 +355,8 @@ export const fetchSyslabExamDetails = async (
     return await readSyslabJson<SyslabDetailsResponse>(response);
   };
 
-  try {
-    return await readSyslabDetailsInBatches(links, fetchDetailsBatch, options);
-  } catch (error) {
-    syslabLogger.error('Syslab exam details fetch failed', error);
-    throw error;
-  }
+  return readSyslabDetailsInBatches(links, fetchDetailsBatch, options);
 };
-
-/**
- * Build a URL that proxies an exam PDF for inline viewing.
- *
- * Legacy web links route through the explicitly configured Netlify/Express proxy.
- * Extension links are opened by the secure extension viewer instead.
- */
-export const buildSyslabPdfUrl = (examLink: string): string =>
-  shouldUseNetlifyProxy()
-    ? buildSyslabProxyUrl(`?action=pdf&link=${encodeURIComponent(examLink)}`)
-    : `${getSyslabBaseUrl()}/api/exams/pdf?link=${encodeURIComponent(examLink)}`;
 
 const buildSyslabPdfBlob = async (examLink: string): Promise<Blob> => {
   if (isSyslabExtensionLink(examLink)) {
@@ -377,11 +366,18 @@ const buildSyslabPdfBlob = async (examLink: string): Promise<Blob> => {
   if (!directWebTransportConfigured()) throw new Error(DIRECT_WEB_UNAVAILABLE_MESSAGE);
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
-  const response = await fetchWithRetry(
-    buildSyslabPdfUrl(examLink),
-    { headers: authHeaders },
-    60_000
-  );
+  const useProxy = shouldUseSantiagoProxy();
+  const url = useProxy
+    ? buildSyslabProxyUrl('pdf')
+    : `${getSyslabBaseUrl()}/api/exams/pdf?link=${encodeURIComponent(examLink)}`;
+  const request = useProxy
+    ? {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: examLink }),
+      }
+    : { headers: authHeaders };
+  const response = await fetchWithRetry(url, request, 60_000);
   const buffer = await response.arrayBuffer();
   return new Blob([buffer], { type: 'application/pdf' });
 };

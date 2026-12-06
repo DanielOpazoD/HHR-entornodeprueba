@@ -198,16 +198,16 @@
       ]
     },
     {
-      "id": "syslab_proxy",
-      "functionFile": "netlify/functions/syslab-proxy.ts",
-      "endpoint": "syslab-proxy",
-      "testFiles": ["src/tests/netlify/syslabProxy.test.ts"]
+      "id": "syslab_proxy_santiago",
+      "functionFile": "functions/lib/laboratory/syslabProxySantiagoFunction.js",
+      "endpoint": "syslabProxySantiago",
+      "testFiles": ["src/tests/functions/syslabProxySantiagoFunction.test.ts"]
     },
     {
-      "id": "exalab_proxy",
-      "functionFile": "netlify/functions/exalab-proxy.ts",
-      "endpoint": "exalab-proxy",
-      "testFiles": ["src/tests/netlify/exalabProxy.test.ts"]
+      "id": "exalab_proxy_santiago",
+      "functionFile": "functions/lib/laboratory/exalabProxySantiagoFunction.js",
+      "endpoint": "exalabProxySantiago",
+      "testFiles": ["src/tests/functions/exalabProxySantiagoFunction.test.ts"]
     },
     {
       "id": "mmrad_search",

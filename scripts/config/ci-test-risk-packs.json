@@ -19,6 +19,8 @@
     "src/tests/netlify/sendCensusEmailFunction.test.ts",
     "src/tests/functions/clinicalAiSantiagoFunction.test.ts",
     "src/tests/functions/sendFugaNotificationSantiagoFunction.test.ts",
+    "src/tests/functions/syslabProxySantiagoFunction.test.ts",
+    "src/tests/functions/exalabProxySantiagoFunction.test.ts",
     "src/tests/services/backup/storageContracts.test.ts",
     "src/tests/services/backup/storageAvailability.test.ts",
     "src/tests/services/backup/censusStorageService.test.ts",

@@ -68,14 +68,18 @@ describe('remote Syslab durable details', () => {
     const fetch = vi.fn(async (url: string, options: RequestInit) => {
       const query = new URL(url, 'https://hhr.test').searchParams;
       const action = query.get('action')!;
+      const body = JSON.parse(options.body as string);
+      expect([...query.keys()]).toEqual(['action']);
+      expect(options.method).toBe('POST');
       actions.push(action);
       if (action === 'job-create') {
-        expect(JSON.parse(options.body as string).links).toEqual(links);
+        expect(body.links).toEqual(links);
         return json({ job: job(0, 'queued') });
       }
+      expect(body.id).toBe(jobId);
       if (action === 'job-status')
         return json({ job: ++polls === 1 ? job(16) : job(32, 'completed') });
-      const offset = Number(query.get('offset'));
+      const offset = body.offset;
       return json({
         data: links
           .slice(offset, offset + 16)

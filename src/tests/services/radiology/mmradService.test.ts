@@ -49,9 +49,11 @@ describe('mmradService', () => {
         json: async () => ({ rut: '11111111-1', examenes: [{ nombre_examen: 'TAC SINTÉTICO' }] }),
       };
     });
-    await expect(global.fetch('/.netlify/functions/syslab-proxy?action=health')).rejects.toThrow(
-      'tunnel unavailable'
-    );
+    await expect(
+      global.fetch(
+        'https://southamerica-west1-demo-laboratory.cloudfunctions.net/syslabProxySantiago?action=health'
+      )
+    ).rejects.toThrow('tunnel unavailable');
     const result = await searchMMRADExams({ rut: '11111111-1' });
     expect(result.examenes).toEqual([{ nombre_examen: 'TAC SINTÉTICO' }]);
     expect(mockFetch).toHaveBeenCalledTimes(2);

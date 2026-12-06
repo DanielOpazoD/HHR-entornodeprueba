@@ -11,16 +11,23 @@ for (const width of [1440, 390]) {
     page.on('pageerror', error => errors.push(error.message));
     await seedVisualCensus(page);
     await page.route('**/firestore.googleapis.com/**', route => route.abort());
-    await page.route('**/.netlify/functions/syslab-proxy?*', route =>
-      route.fulfill({
+    await page.route('**/syslabProxySantiago?*', route => {
+      const headers = {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-headers': 'authorization',
+      };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      return route.fulfill({
         status: 503,
+        headers,
         json: {
           success: false,
           connected: false,
           error: 'Synthetic laboratory tunnel unavailable',
         },
-      })
-    );
+      });
+    });
     await page.route('**/.netlify/functions/mmrad-search?*', route => {
       const params = new URL(route.request().url()).searchParams;
       return route.fulfill({

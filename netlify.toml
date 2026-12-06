@@ -1,3 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   # The last step keeps recent releases' /assets/* reachable for tabs opened before this one.
   command = "npm ci && npm run build && node scripts/link-previous-release-assets.mjs"
@@ -38,14 +40,7 @@
 [functions."runtime-contract"]
   region = "gru"
 
-# Clinical & operational HTTP functions: pin to São Paulo (gru) so Chilean hospital hosts
-# (Exalab, Syslab), Rapa Nui browsers, and Santiago role checks stay in South America.
-[functions."exalab-proxy"]
-  region = "gru"
-
-[functions."syslab-proxy"]
-  region = "gru"
-
+# Clinical and operational HTTP functions near Rapa Nui and Santiago.
 [functions."prescription-image-proxy"]
   region = "gru"
 
@@ -57,6 +52,14 @@
 
 [functions."eloisa-drift-alert"]
   region = "gru"
+
+# Installed Eloísa extensions use this same-origin path to hand off a pairing capability.
+[[redirects]]
+  from = "/.netlify/functions/exalab-proxy"
+  to = "https://southamerica-west1-hhr-pruebas.cloudfunctions.net/exalabProxySantiago?action=connect"
+  query = { action = "connect" }
+  status = 200
+  force = true
 
 # Public decorative data only, served same-origin without expanding connect-src.
 # Keep these exact routes above the SPA fallback. The renderer validates hashes and sizes.

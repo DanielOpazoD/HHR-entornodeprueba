@@ -5,10 +5,10 @@
 Documentar la arquitectura que mantiene alineados:
 
 - el login general del shell;
-- las Netlify Functions sensibles de `LAB` y `MMRAD`;
+- los proxies de `LAB` en Santiago y los de `MMRAD` en Netlify;
 - la fuente canónica de roles en `config/roles`.
 
-Este documento existe para evitar que futuros refactors vuelvan a introducir una deriva donde el usuario entra al shell, pero `syslab-proxy` o `mmrad-search` lo rechazan como `unauthorized`.
+El shell y los proxies consultan la misma política de acceso para mantener alineado el rol efectivo.
 
 ## Regla canónica
 
@@ -55,6 +55,11 @@ Google / Firebase Auth
 
 ### LAB y MMRAD
 
+Syslab y Exalab verifican la identidad con Firebase Admin y llaman al mismo
+`resolveRoleForEmail` que implementa `checkUserRoleSantiago`.
+
+`mmrad-search` y `mmrad-dicom` resuelven el rol desde Netlify:
+
 ```text
 Browser obtiene Firebase ID token
   -> Bearer token a Netlify Function
@@ -90,7 +95,8 @@ Piezas clave:
   - expone `checkUserRoleSantiago`
 - [functions/lib/auth/authHelpersFactory.js](../../functions/lib/auth/authHelpersFactory.js)
   - consulta `config/roles`
-- [netlify/functions/syslab-proxy.ts](../../netlify/functions/syslab-proxy.ts)
+- [functions/lib/laboratory/syslabProxySantiagoFunction.js](../../functions/lib/laboratory/syslabProxySantiagoFunction.js)
+- [functions/lib/laboratory/exalabProxySantiagoFunction.js](../../functions/lib/laboratory/exalabProxySantiagoFunction.js)
 - [netlify/functions/mmrad-search.ts](../../netlify/functions/mmrad-search.ts)
 
 ## Allowed roles actuales
@@ -130,7 +136,7 @@ Antes de dar por bueno cualquier refactor en esta zona:
 
 ```bash
 npx vitest run src/tests/netlify/firebaseAuth.test.ts
-npx vitest run src/tests/netlify/syslabProxy.test.ts src/tests/netlify/mmradSearch.test.ts
+npx vitest run src/tests/functions/syslabProxySantiagoFunction.test.ts src/tests/functions/exalabProxySantiagoFunction.test.ts src/tests/netlify/mmradSearch.test.ts
 npm run typecheck
 ```
 
