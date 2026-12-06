@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   useDailyRecordBeds,
-  useDailyRecordData,
+  useDailyRecordRecord,
   useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordOverrides,
@@ -37,7 +37,7 @@ vi.mock('@/context/TableConfigContext', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: vi.fn(),
+  useDailyRecordRecord: vi.fn(),
   useDailyRecordMovements: vi.fn(),
   useDailyRecordBeds: vi.fn(),
   useDailyRecordMeta: vi.fn(),
@@ -193,11 +193,7 @@ describe('CensusTable clinical indicators', () => {
       })
     );
 
-    vi.mocked(useDailyRecordData).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordData>>({
-        record: mockRecord,
-      })
-    );
+    vi.mocked(useDailyRecordRecord).mockReturnValue(mockRecord);
 
     vi.mocked(useDailyRecordDayActions).mockReturnValue(
       asContextReturn<ReturnType<typeof useDailyRecordDayActions>>({
@@ -351,12 +347,10 @@ describe('CensusTable clinical indicators', () => {
       R3: DataFactory.createMockPatient('R3', { clinicalEpisodeId: 'ep_repeated' }),
     };
     const renderWithRecord = (date: string, marked: boolean) => {
-      vi.mocked(useDailyRecordData).mockReturnValue(
-        asContextReturn<ReturnType<typeof useDailyRecordData>>({
-          record: DataFactory.createMockDailyRecord(date, {
-            beds,
-            ...(marked ? { clinicalDerivedLayout: { version: 1, generation: GENERATION } } : {}),
-          }),
+      vi.mocked(useDailyRecordRecord).mockReturnValue(
+        DataFactory.createMockDailyRecord(date, {
+          beds,
+          ...(marked ? { clinicalDerivedLayout: { version: 1, generation: GENERATION } } : {}),
         })
       );
       vi.mocked(useDailyRecordBeds).mockReturnValue(

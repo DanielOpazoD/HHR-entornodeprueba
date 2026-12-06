@@ -1,5 +1,4 @@
 import { isAuthoringSessionCurrent } from '@/services/session/authoringSession';
-import { loadDailyRecordSavePersistence } from '@/hooks/useWarmDailyRecordSavePath';
 import { mutationOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../config/queryClient';
 import { useRepositories } from '@/context/RepositoryContext';
@@ -31,6 +30,7 @@ import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repository
 import {
   ensureFreshDailyRecordSaveMutation,
   ensureFreshDailyRecordQuery,
+  persistDailyRecordSaveMutation,
   type SaveDailyRecordMutationInput,
 } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import { useDailyRecordFreshnessRecovery } from '@/hooks/useDailyRecordFreshnessRecovery';
@@ -205,10 +205,8 @@ export const useSaveDailyRecordMutation = () => {
 
   const [remoteSelected, setRemoteSelected] = useState(false);
   const options = mutationOptions({
-    mutationFn: async (input: SaveDailyRecordMutationInput) => {
-      const { persistDailyRecordSaveMutation } = await loadDailyRecordSavePersistence();
-      return persistDailyRecordSaveMutation(dailyRecord, input);
-    },
+    mutationFn: (input: SaveDailyRecordMutationInput) =>
+      persistDailyRecordSaveMutation(dailyRecord, input),
     onMutate: async (input: SaveDailyRecordMutationInput) => {
       const newRecord = input.record;
       await ensureFreshDailyRecordSaveMutation(input, { dailyRecord, queryClient });

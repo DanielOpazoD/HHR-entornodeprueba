@@ -130,9 +130,12 @@ describe('AppContentChrome', () => {
         renderCensusTrailingActions={renderCensusTrailingActions}
       />
     );
+    const trailing = readTrailing();
+    expect(trailing).toBeTruthy();
+    const trailingView = render(<>{trailing}</>);
     expect(renderCensusTrailingActions).toHaveBeenCalledTimes(1);
     expect(renderCensusTrailingActions).toHaveBeenCalledWith(expect.any(Array));
-    expect(readTrailing()).toBeTruthy();
+    trailingView.unmount();
 
     rerender(
       <AppContentChrome

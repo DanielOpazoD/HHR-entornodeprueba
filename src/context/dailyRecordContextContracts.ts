@@ -126,6 +126,7 @@ export interface DailyRecordSyncStateSnapshot {
 export interface DailyRecordActionsContextType
   extends DailyRecordDayActions, DailyRecordPersistenceActions, DailyRecordBedActions {
   readSyncState?: () => DailyRecordSyncStateSnapshot;
+  readRecord?: () => DailyRecord | null;
 }
 
 export type DailyRecordContextType = DailyRecordDataContextType & DailyRecordActionsContextType;

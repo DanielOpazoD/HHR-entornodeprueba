@@ -157,3 +157,12 @@ export const ensureFreshDailyRecordSaveMutation = async (
     : input.record;
   await ensureFreshClinicalSaveMutation(anchor, dependencies);
 };
+
+export const persistDailyRecordSaveMutation = async (
+  dailyRecord: DailyRecordRepositoryPort,
+  input: SaveDailyRecordMutationInput
+) => {
+  const { record, expectedLastUpdated = record.lastUpdated, ...options } = input;
+  const result = await dailyRecord.save(record, expectedLastUpdated, options);
+  return { record: result.confirmedRecord ?? record, result };
+};

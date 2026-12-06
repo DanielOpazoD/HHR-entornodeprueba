@@ -2,7 +2,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const loaders = vi.hoisted(() => ({
-  save: vi.fn(),
   write: vi.fn(),
   outbox: vi.fn(),
   warn: vi.fn(),
@@ -13,10 +12,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
 vi.mock('@/services/storage/sync/dailyRecordOutboxLoader', () => ({
   loadDailyRecordOutbox: loaders.outbox,
 }));
-vi.mock('@/hooks/controllers/dailyRecordSavePersistenceController', () => {
-  loaders.save();
-  return {};
-});
 vi.mock('@/services/repositories/repositoryLoggers', () => ({
   dailyRecordWriteLogger: { warn: loaders.warn },
 }));

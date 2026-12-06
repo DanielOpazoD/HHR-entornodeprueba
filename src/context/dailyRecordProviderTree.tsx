@@ -2,7 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import React, { createContext } from 'react';
-import type { DailyRecordDataContextType, SyncStatus } from '@/context/dailyRecordContextContracts';
+import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
@@ -11,10 +11,6 @@ import type { CMAData, DischargeData, TransferData } from '@/types/domain/moveme
 import { DailyRecordActionsContext } from '@/context/useDailyRecordScopedActions';
 
 export const DailyRecordRecordContext = createContext<DailyRecord | null | undefined>(undefined);
-
-export const DailyRecordDataContext = createContext<DailyRecordDataContextType | undefined>(
-  undefined
-);
 
 export const DailyRecordBedsContext = createContext<Record<string, PatientData> | null | undefined>(
   undefined
@@ -81,7 +77,6 @@ interface DailyRecordProviderTreeProps {
   bedsValue: React.ComponentProps<typeof DailyRecordBedsContext.Provider>['value'];
   metaValue: React.ComponentProps<typeof DailyRecordMetaContext.Provider>['value'];
   recordValue: React.ComponentProps<typeof DailyRecordRecordContext.Provider>['value'];
-  dataValue: React.ComponentProps<typeof DailyRecordDataContext.Provider>['value'];
   children: React.ReactNode;
 }
 
@@ -95,7 +90,6 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
   bedsValue,
   metaValue,
   recordValue,
-  dataValue,
   children,
 }) => (
   <DailyRecordActionsContext.Provider value={actionsValue}>
@@ -107,9 +101,7 @@ export const DailyRecordProviderTree: React.FC<DailyRecordProviderTreeProps> = (
               <DailyRecordBedsContext.Provider value={bedsValue}>
                 <DailyRecordMetaContext.Provider value={metaValue}>
                   <DailyRecordRecordContext.Provider value={recordValue}>
-                    <DailyRecordDataContext.Provider value={dataValue}>
-                      {children}
-                    </DailyRecordDataContext.Provider>
+                    {children}
                   </DailyRecordRecordContext.Provider>
                 </DailyRecordMetaContext.Provider>
               </DailyRecordBedsContext.Provider>

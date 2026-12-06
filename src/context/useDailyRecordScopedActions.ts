@@ -35,6 +35,8 @@ export const useOptionalDailyRecordPatch = () => useContext(DailyRecordActionsCo
 export const useDailyRecordSyncStateReader = () =>
   useContext(DailyRecordActionsContext)?.readSyncState;
 
+export const useDailyRecordRecordReader = () => useContext(DailyRecordActionsContext)?.readRecord;
+
 export const useDailyRecordBedActions = (): DailyRecordBedActions => {
   const actions = useRequiredDailyRecordActionsContext('useDailyRecordBedActions');
   return useMemo(

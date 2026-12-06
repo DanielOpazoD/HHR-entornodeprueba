@@ -1,11 +1,6 @@
 import React from 'react';
 import { Calculator, ListChecks, Mail, Pill, Syringe, PlaneTakeoff } from 'lucide-react';
 import type { LibraryToolId } from '../domain/libraryCatalogTypes';
-import { CriticalMedicationsTool } from './tools/CriticalMedicationsTool';
-import { DosingCalculatorTool } from './tools/DosingCalculatorTool';
-import { InfusionCalculatorTool } from './tools/InfusionCalculatorTool';
-import { ScoresTool } from './tools/ScoresTool';
-import { TransferCoverTool } from './tools/TransferCoverTool';
 import type { ToolComponentProps } from './tools/ToolFrame';
 
 export const loadMedifTool = () => import('./tools/MedifTool');
@@ -17,6 +12,27 @@ const PharmacyReturnTool = React.lazy(() =>
 );
 const PharmacyDisposalTool = React.lazy(() =>
   loadPharmacyTool().then(module => ({ default: module.PharmacyDisposalTool }))
+);
+const TransferCoverTool = React.lazy(() =>
+  import('./tools/TransferCoverTool').then(module => ({ default: module.TransferCoverTool }))
+);
+const CriticalMedicationsTool = React.lazy(() =>
+  import('./tools/CriticalMedicationsTool').then(module => ({
+    default: module.CriticalMedicationsTool,
+  }))
+);
+const InfusionCalculatorTool = React.lazy(() =>
+  import('./tools/InfusionCalculatorTool').then(module => ({
+    default: module.InfusionCalculatorTool,
+  }))
+);
+const DosingCalculatorTool = React.lazy(() =>
+  import('./tools/DosingCalculatorTool').then(module => ({
+    default: module.DosingCalculatorTool,
+  }))
+);
+const ScoresTool = React.lazy(() =>
+  import('./tools/ScoresTool').then(module => ({ default: module.ScoresTool }))
 );
 
 interface ToolRegistration {

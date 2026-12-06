@@ -12,7 +12,7 @@ const context = vi.hoisted(() => ({
 }));
 let generation = 'a';
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: context.record, bootstrapPhase: 'confirmed_empty' }),
+  useDailyRecordRecord: () => context.record,
   useDailyRecordMeta: () => ({
     date: context.record?.date,
     rayenCoverageCompletedAt: context.record?.rayenSync?.coverage?.completedAt || '',

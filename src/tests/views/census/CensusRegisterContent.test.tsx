@@ -24,7 +24,8 @@ vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStatus: () => mockUseDailyRecordStatus(),
-  useDailyRecordData: () => ({ record: null }),
+  useDailyRecordRecord: () => null,
+  useOptionalDailyRecordBeds: () => ({}),
 }));
 
 vi.mock('@/context/CensusContext', () => ({

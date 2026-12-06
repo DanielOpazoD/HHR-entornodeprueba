@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   useDailyRecordBeds,
-  useDailyRecordData,
+  useDailyRecordRecord,
   useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordOverrides,
@@ -29,7 +29,7 @@ vi.mock('@/features/census/context/censusActionContexts', () => ({
 vi.mock('@/context/UIContext', () => ({ useConfirmDialog: vi.fn(), useNotification: vi.fn() }));
 vi.mock('@/context/TableConfigContext', () => ({ useTableConfig: vi.fn() }));
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: vi.fn(),
+  useDailyRecordRecord: vi.fn(),
   useDailyRecordMovements: vi.fn(),
   useDailyRecordBeds: vi.fn(),
   useDailyRecordMeta: vi.fn(),
@@ -79,9 +79,7 @@ describe('CensusTable rows', () => {
         isEditor: true,
       })
     );
-    vi.mocked(useDailyRecordData).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordData>>({ record })
-    );
+    vi.mocked(useDailyRecordRecord).mockReturnValue(record);
     vi.mocked(useDailyRecordDayActions).mockReturnValue(
       asContextReturn<ReturnType<typeof useDailyRecordDayActions>>({ resetDay: vi.fn() })
     );

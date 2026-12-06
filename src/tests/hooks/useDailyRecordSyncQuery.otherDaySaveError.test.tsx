@@ -54,8 +54,6 @@ vi.mock('@/hooks/controllers/dailyRecordMutationFreshnessController', async impo
     typeof import('@/hooks/controllers/dailyRecordMutationFreshnessController')
   >()),
   ensureFreshDailyRecordSaveMutation: async () => {},
-}));
-vi.mock('@/hooks/controllers/dailyRecordSavePersistenceController', () => ({
   persistDailyRecordSaveMutation: async () => {
     throw new Error('synthetic refused save');
   },

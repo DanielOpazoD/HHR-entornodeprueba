@@ -692,11 +692,7 @@ for (const retry of ['online', 'save'] as const) {
     await page.goto('/e2e/fixtures/offlineSavePath.html');
     const blocked: string[] = [];
     await page.route('**/*', route => {
-      if (
-        /dailyRecordSavePersistenceController|dailyRecordRepositoryWriteService|dexieDailyRecordOutbox/.test(
-          route.request().url()
-        )
-      ) {
+      if (/dailyRecordRepositoryWriteService|dexieDailyRecordOutbox/.test(route.request().url())) {
         blocked.push(route.request().url());
         return route.abort();
       }
@@ -711,7 +707,7 @@ for (const retry of ['online', 'save'] as const) {
       Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
     );
     await mount();
-    await expect.poll(() => blocked.length).toBeGreaterThanOrEqual(3);
+    await expect.poll(() => blocked.length).toBeGreaterThanOrEqual(2);
     await page.getByTestId('probe-full').click();
     await expect(page.getByTestId('mutation-state')).toHaveText('error');
     await expect(page.getByRole('status')).toBeEmpty();

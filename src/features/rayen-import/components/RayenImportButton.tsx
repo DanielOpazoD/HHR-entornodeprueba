@@ -1,6 +1,6 @@
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useRayenImport } from '../hooks/useRayenImport';
 import { useRayenFillProgress } from '../hooks/useRayenFillStatus';
 import { useRayenExtensionHealth } from '../hooks/useRayenExtensionHealth';
@@ -99,7 +99,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const policyNotice =
     policyBlockReason ?? (policyStatus === 'loading' ? 'La política aún se está cargando.' : null);
 
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const fill = useRayenFillProgress();
   const extension = useRayenExtensionHealth();
   const refreshExtension = extension.refresh;

@@ -1,7 +1,7 @@
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
 import * as dailyRecordQuery from '@/hooks/useDailyRecordQuery';
 import { useRepositories } from '@/context/RepositoryContext';
@@ -85,7 +85,7 @@ export const useRayenImportEngine = ({
     [tens.manualData, tens.identities]
   );
   const mode = policy.mode;
-  const dailyRecordData = useDailyRecordData();
+  const currentRecord = useDailyRecordRecord() as DailyRecord | null | undefined;
   const { currentUser, role } = useAuth();
   const { mutateAsync: saveDailyRecordMutation } = dailyRecordQuery.useSaveDailyRecordMutation();
   const { dailyRecord } = useRepositories();
@@ -110,7 +110,6 @@ export const useRayenImportEngine = ({
   const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
   const clinicalRetryTokenRef = useRef<ClinicalRetryToken | null>(null);
   const persistenceQueueRef = useRef(createRayenSyncPersistenceQueue());
-  const currentRecord = dailyRecordData.record as DailyRecord | null | undefined;
   const currentRecordRef = useRef(currentRecord);
   useEffect(() => {
     currentRecordRef.current = currentRecord;

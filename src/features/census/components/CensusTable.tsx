@@ -19,7 +19,7 @@ import {
   useCensusClinicalDerivedDay,
 } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
 import { useCensusTableBindingsModel } from '@/features/census/hooks/useCensusTableBindingsModel';
-import { useDailyRecordData } from '@/context/DailyRecordContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useNotification } from '@/context/UIContext';
 import { ViewLoader } from '@/components/ui/ViewLoader';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
@@ -49,7 +49,7 @@ const CensusClinicalDerivedDayBoundary: React.FC<{
   currentDateString: string;
   children: React.ReactNode;
 }> = ({ currentDateString, children }) => {
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   const clinicalDerivedDay = useCensusClinicalDerivedDay(record, currentDateString);
   return (
     <ClinicalDerivedDayProvider value={clinicalDerivedDay}>{children}</ClinicalDerivedDayProvider>
@@ -60,7 +60,7 @@ const CensusClinicalDerivedDayBoundary: React.FC<{
 const CensusTableLastUpdatedSync: React.FC<{
   targetRef: React.MutableRefObject<string | undefined>;
 }> = ({ targetRef }) => {
-  const { record } = useDailyRecordData();
+  const record = useDailyRecordRecord();
   useLayoutEffect(() => {
     targetRef.current = record?.lastUpdated;
   }, [record?.lastUpdated, targetRef]);

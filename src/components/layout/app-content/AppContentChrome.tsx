@@ -7,6 +7,7 @@ import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStal
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { Search, BarChart3 } from 'lucide-react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
+import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
 import { CensusOptionsMenu } from '@/components/layout/date-strip/CensusOptionsMenu';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import {
@@ -44,6 +45,20 @@ import type { AppContentRuntime } from '@/components/layout/app-content/useAppCo
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 import type { ModuleType } from '@/constants/navigationConfig';
+
+/** Isolates bed subscriptions to the census trailing actions slot so bed edits never re-render AppContentChrome or DateStrip. */
+const CensusTrailingActionsSlot: React.FC<{
+  renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  fallbackBeds: NonNullable<AppContentRuntime['record']>['beds'] | undefined;
+}> = React.memo(function CensusTrailingActionsSlot({ renderCensusTrailingActions, fallbackBeds }) {
+  const contextBeds = useOptionalDailyRecordBeds();
+  const effectiveBeds = contextBeds ?? fallbackBeds;
+  const patients = React.useMemo(
+    () => buildCensusQuickActionPatientsFromBeds(effectiveBeds),
+    [effectiveBeds]
+  );
+  return <>{renderCensusTrailingActions?.(patients)}</>;
+});
 
 export interface AppContentChromeProps {
   ui: UseUIStateReturn;
@@ -103,7 +118,10 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
             trailingActions={
               ui.currentModule === 'CENSUS' ? (
                 <>
-                  {renderCensusTrailingActions?.(censusQuickActionPatients)}
+                  <CensusTrailingActionsSlot
+                    renderCensusTrailingActions={renderCensusTrailingActions}
+                    fallbackBeds={recordBeds}
+                  />
                   <CensusOptionsMenu>
                     {dateStripProps.onOpenPatientSearch && (
                       <button

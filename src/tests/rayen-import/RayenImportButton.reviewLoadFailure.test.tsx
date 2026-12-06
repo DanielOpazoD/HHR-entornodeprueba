@@ -5,7 +5,7 @@ import { RayenImportButton } from '@/features/rayen-import/components/RayenImpor
 
 const state = vi.hoisted(() => ({ open: false, imports: 0, confirm: vi.fn() }));
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordData: () => ({ record: { date: '2026-11-11' } }),
+  useDailyRecordRecord: () => ({ date: '2026-11-11' }),
 }));
 vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
   useRayenImport: () => ({
