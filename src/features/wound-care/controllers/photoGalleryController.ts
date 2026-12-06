@@ -5,7 +5,7 @@
  */
 
 import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCarePhotoTime';
-import type { WoundCarePhoto, WoundCarePhotoSession } from '@/types/domain/woundCare';
+import type { WoundCarePhoto, WoundCarePhotoSession } from '@/features/wound-care/types/woundCare';
 
 /**
  * Format a date string for display in the gallery header.

@@ -10,7 +10,7 @@ import { getPatientByRut } from '@/services/repositories/PatientMasterRepository
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import type { LabPatient, SyslabExamItem } from '@/types/domain/labExamTypes';
 
-vi.mock('@/services/laboratory/syslabService', () => ({ searchSyslabExams: vi.fn() }));
+vi.mock('@/features/laboratory/services/syslabService', () => ({ searchSyslabExams: vi.fn() }));
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({ getPatientByRut: vi.fn() }));
 vi.mock('@/features/laboratory/services/labPatientPdfMetadataService', () => ({
   resolveLabPatientBirthDateFromPdf: vi.fn(),

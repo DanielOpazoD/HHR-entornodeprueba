@@ -4,8 +4,8 @@ import {
   buildAdmitPatientPatch,
   createDailyRecordAdmitPatientPort,
   type AdmitPatientPersistenceFn,
-} from '@/services/daily-record/dailyRecordAdmitPatientPort';
-import type { AdmitPatientInput } from '@/application/daily-record/commands/admitPatientCommand';
+} from '@/features/census/services/dailyRecordAdmitPatientPort';
+import type { AdmitPatientInput } from '@/features/census/commands/admitPatientCommand';
 
 const baseInput = (overrides: Partial<AdmitPatientInput> = {}): AdmitPatientInput => ({
   bedId: 'H5C1',

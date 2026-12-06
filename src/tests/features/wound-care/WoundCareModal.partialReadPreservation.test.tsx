@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WoundCareModal } from '@/features/wound-care/components/WoundCareModal';
-import type { WoundCareConsent, WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,

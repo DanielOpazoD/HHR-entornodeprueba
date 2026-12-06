@@ -42,7 +42,7 @@ import type {
   AdmitPatientPort,
   AdmittedPatientSnapshot,
   EloisaManualAdmissionSource,
-} from '@/shared/contracts/admitPatientContracts';
+} from '@/features/census/contracts/admitPatientContracts';
 
 export type {
   AdmitPatientInput,

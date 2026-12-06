@@ -6,15 +6,18 @@ import { useSyslabAccess } from '@/features/laboratory/hooks/useSyslabAccess';
 import {
   openSyslabLoginWindow,
   requestSyslabExtensionStatus,
-} from '@/services/laboratory/syslabExtensionBridge';
+} from '@/features/laboratory/services/syslabExtensionBridge';
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   usesRemoteSyslab: vi.fn(() => false),
   checkSyslabConnection: vi.fn(),
 }));
-import { usesRemoteSyslab, checkSyslabConnection } from '@/services/laboratory/syslabService';
+import {
+  usesRemoteSyslab,
+  checkSyslabConnection,
+} from '@/features/laboratory/services/syslabService';
 
-vi.mock('@/services/laboratory/syslabExtensionBridge', () => ({
+vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
   requestSyslabExtensionStatus: vi.fn(),
   openSyslabLoginWindow: vi.fn(),
 }));

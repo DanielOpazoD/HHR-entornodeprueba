@@ -8,7 +8,7 @@ import { resolveEmptyBedSaveAction } from '@/features/census/controllers/admitPa
 import { useAdmitPatient } from '@/features/census/hooks/useAdmitPatient';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import type { PatientData } from '@/types/domain/patient';
-import type { EloisaManualPatientPayload } from '@/features/rayen-manual-import';
+import type { EloisaManualPatientPayload } from '@/features/rayen-import/manual-import';
 
 const censusTableAdmitLogger = createScopedLogger('CensusTableAdmit');
 const EMPTY_BED_OPTIONS: Array<{ id: string; label: string }> = [];
@@ -19,7 +19,7 @@ const LazyDemographicsModal = lazyWithRetry(() =>
   }))
 );
 const LazyEloisaPatientCodeImportModal = lazyWithRetry(() =>
-  import('@/features/rayen-manual-import').then(module => ({
+  import('@/features/rayen-import/manual-import').then(module => ({
     default: module.EloisaPatientCodeImportModal,
   }))
 );
@@ -71,7 +71,7 @@ export const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModa
         return 'La cama seleccionada ya no está disponible. Actualiza la selección.';
       }
       const [{ findManualPatientDuplicate }, { buildEloisaAdmissionInput }] = await Promise.all([
-        import('@/features/rayen-manual-import'),
+        import('@/features/rayen-import/manual-import'),
         import('@/features/census/components/eloisaAdmissionInput'),
       ]);
       const duplicate = findManualPatientDuplicate(record, payload);

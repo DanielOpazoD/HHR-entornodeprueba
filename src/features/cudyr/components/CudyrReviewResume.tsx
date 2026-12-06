@@ -1,4 +1,4 @@
-import type { SavedCudyrReview, CudyrReviewSource } from '@/types/domain/cudyrReview';
+import type { SavedCudyrReview, CudyrReviewSource } from '@/features/cudyr/types/cudyrReview';
 import { cudyrReviewSourceSets } from '@/features/cudyr/reconciliation/cudyrReviewResume';
 
 export const CudyrReviewResume = ({

@@ -9,7 +9,7 @@ import {
   buildDefaultFugaAutomaticMessage,
   resolveFugaRecipients,
   validateFugaNotificationRequest,
-} from '@/domain/census/fugaNotificationPolicy';
+} from '@/features/census/domain/fugaNotificationPolicy';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import type { DischargeData } from '@/types/domain/movements';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ConsentStatus } from '@/features/wound-care/components/ConsentStatus';
-import type { WoundCareConsent, WoundCareAuditActor } from '@/types/domain/woundCare';
+import type { WoundCareConsent, WoundCareAuditActor } from '@/features/wound-care/types/woundCare';
 
 // ============================================================================
 // Helpers

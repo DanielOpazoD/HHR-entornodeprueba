@@ -7,7 +7,7 @@ import {
   parseFugaRecipientConfig,
   resolveFugaRecipients,
   validateFugaNotificationRequest,
-} from '@/domain/census/fugaNotificationPolicy';
+} from '@/features/census/domain/fugaNotificationPolicy';
 
 describe('fugaNotificationPolicyController', () => {
   it('detects psychiatry specialties with and without accents', () => {

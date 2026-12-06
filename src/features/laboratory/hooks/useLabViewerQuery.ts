@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { searchSyslabExams } from '@/services/laboratory/syslabService';
+import { searchSyslabExams } from '@/features/laboratory/services/syslabService';
 import {
   SYSLAB_LIST_RETENTION_MS,
   SYSLAB_LIST_REUSE_MS,

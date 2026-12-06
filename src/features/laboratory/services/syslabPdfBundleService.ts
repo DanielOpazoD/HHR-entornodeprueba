@@ -3,8 +3,8 @@ import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
 import {
   downloadSyslabPdfBundleThroughExtension,
   isSyslabExtensionLink,
-} from '@/services/laboratory/syslabExtensionBridge';
-import { fetchSyslabPdfArrayBuffer } from '@/services/laboratory/syslabService';
+} from '@/features/laboratory/services/syslabExtensionBridge';
+import { fetchSyslabPdfArrayBuffer } from '@/features/laboratory/services/syslabService';
 import { buildLabPdfFilename } from './labPdfFilenameController';
 import type {
   SyslabExamItem,

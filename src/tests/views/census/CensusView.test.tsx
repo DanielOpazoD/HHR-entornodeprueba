@@ -41,8 +41,8 @@ vi.mock('@/components/ui/ViewLoader', () => ({
   ViewLoader: () => <div data-testid="view-loader">View Loader</div>,
 }));
 
-vi.mock('@/utils/dateUtils', async () => {
-  const actual = await vi.importActual('@/utils/dateUtils');
+vi.mock('@/utils/dateCoreUtils', async () => {
+  const actual = await vi.importActual('@/utils/dateCoreUtils');
   return {
     ...actual,
     getTodayISO: () => '2025-01-01',

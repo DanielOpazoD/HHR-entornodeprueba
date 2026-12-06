@@ -7,7 +7,7 @@ import {
   reviewCensusLaboratoryEntry,
   type CensusLabEntry,
   type CensusLabInput,
-} from '@/services/laboratory/syslabJobs';
+} from '@/features/laboratory/services/syslabJobs';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { queryClient as appQueryClient } from '@/config/queryClient';
 

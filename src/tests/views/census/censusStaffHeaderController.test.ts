@@ -7,7 +7,7 @@ import {
   resolveStaffSelectorsState,
 } from '@/features/census/controllers/censusStaffHeaderController';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { isNewAdmissionForClinicalDay } from '@/utils/dateUtils';
+import { isNewAdmissionForClinicalDay } from '@/utils/clinicalDayUtils';
 import {
   resolveDetailedStaffingState,
   updateDetailedStaffingStandardSlot,

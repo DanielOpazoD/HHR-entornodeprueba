@@ -6,7 +6,7 @@ import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
 } from '@/features/wound-care/use-cases/woundCarePort';
-import type { WoundCareConsent, WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 
 const { mockWoundCareHistoryLogger } = vi.hoisted(() => ({
   mockWoundCareHistoryLogger: vi.fn(),

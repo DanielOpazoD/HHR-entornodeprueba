@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { formatDateDDMMYYYY, getTodayISO } from '@/utils/dateUtils';
+import { getTodayISO } from '@/utils/dateCoreUtils';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
 describe('dateFormatter', () => {
   describe('formatDateDDMMYYYY', () => {

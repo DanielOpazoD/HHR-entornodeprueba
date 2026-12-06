@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { PatientInputSchema } from '@/schemas/inputSchemas';
+import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
 import { useAuditContext } from '@/context/AuditContext';
 import {
   DemographicSubset,

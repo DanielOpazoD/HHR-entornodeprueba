@@ -26,11 +26,11 @@ vi.mock('@/context/AuditContext', async () => {
   };
 });
 
-vi.mock('@/application/daily-record/commands/admitPatientCommand', () => ({
+vi.mock('@/features/census/commands/admitPatientCommand', () => ({
   executeAdmitPatientCommand: executeAdmitPatientMock,
 }));
 
-vi.mock('@/services/daily-record/dailyRecordAdmitPatientPort', () => ({
+vi.mock('@/features/census/services/dailyRecordAdmitPatientPort', () => ({
   defaultDailyRecordAdmitPatientPort: defaultPortMock,
 }));
 

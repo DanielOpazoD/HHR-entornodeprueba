@@ -4,7 +4,7 @@ import {
   cudyrReviewSourceSets,
 } from '@/features/cudyr/reconciliation/cudyrReviewResume';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
-import type { SavedCudyrReview } from '@/types/domain/cudyrReview';
+import type { SavedCudyrReview } from '@/features/cudyr/types/cudyrReview';
 import { reviewRequest } from '../../fixtures/cudyrReviewFixture';
 const sources = [{ ...reviewRequest().evidence.sources[0], kind: 'categories' as const }];
 const archived = (id: string, hash: string) =>

@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   copy: vi.fn(),
 }));
-vi.mock('@/services/laboratory/syslabService', () => ({ fetchSyslabExamDetails: mocks.fetch }));
+vi.mock('@/features/laboratory/services/syslabService', () => ({
+  fetchSyslabExamDetails: mocks.fetch,
+}));
 vi.mock('@/features/laboratory/services/labMicrobiologyPdfService', () => ({
   enrichMicrobiologyDetailsFromPdf: mocks.micro,
 }));

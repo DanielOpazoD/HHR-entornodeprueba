@@ -7,7 +7,7 @@ const bridgeMocks = vi.hoisted(() => ({
   pdf: vi.fn(),
 }));
 
-vi.mock('@/services/laboratory/syslabExtensionBridge', () => ({
+vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
   cleanRutForSyslab: (rut: string) =>
     rut.replace(/\./g, '').replace(/-.*$/, '').replace(/\D/g, '').trim(),
   requestSyslabExtensionStatus: bridgeMocks.status,
@@ -33,7 +33,7 @@ import {
   fetchSyslabPdfArrayBuffer,
   getSyslabBaseUrl,
   searchSyslabExams,
-} from '@/services/laboratory/syslabService';
+} from '@/features/laboratory/services/syslabService';
 
 const OPAQUE_LINK =
   'hhr-syslab-extension://batch/123e4567-e89b-12d3-a456-426614174000/exam/43091284';

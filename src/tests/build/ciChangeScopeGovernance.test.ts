@@ -346,7 +346,7 @@ describe('CI change scope classification', () => {
     expect(
       classify([
         changed('netlify/functions/mmrad-search.ts'),
-        changed('src/services/laboratory/syslabService.ts'),
+        changed('src/features/laboratory/services/syslabService.ts'),
       ]).scope
     ).toBe('full');
     expect(

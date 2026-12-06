@@ -84,7 +84,7 @@ vi.mock('@/features/laboratory/services/labExcelService', () => ({
   exportComparisonToExcel: vi.fn(),
 }));
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   buildSyslabPdfUrl: (link: string) =>
     `http://localhost:3000/api/exams/pdf?link=${encodeURIComponent(link)}`,
   fetchSyslabPdfBlobUrl: vi.fn(async () => 'blob:syslab-test'),

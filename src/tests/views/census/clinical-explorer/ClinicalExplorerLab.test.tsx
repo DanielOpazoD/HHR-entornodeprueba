@@ -12,8 +12,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // The laboratory feature owns the Syslab read; the test replaces its transport and session only.
-vi.mock('@/services/laboratory/syslabService', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/laboratory/syslabService')>();
+vi.mock('@/features/laboratory/services/syslabService', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/features/laboratory/services/syslabService')>();
   return {
     ...actual,
     searchSyslabExams: (...args: unknown[]) => mocks.search(...args),

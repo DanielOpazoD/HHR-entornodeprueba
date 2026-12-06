@@ -6,11 +6,11 @@
 import React from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
-import { fetchSyslabPdfBlobUrl } from '@/services/laboratory/syslabService';
+import { fetchSyslabPdfBlobUrl } from '@/features/laboratory/services/syslabService';
 import {
   isSyslabExtensionLink,
   openSyslabPdfThroughExtension,
-} from '@/services/laboratory/syslabExtensionBridge';
+} from '@/features/laboratory/services/syslabExtensionBridge';
 
 interface LabViewerPdfProps {
   exam: SyslabExamItem;

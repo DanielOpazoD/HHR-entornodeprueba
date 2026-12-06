@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react';
 import { WoundCareModal } from '@/features/wound-care/components/WoundCareModal';
 import { useWoundCareUpload } from '@/features/wound-care/hooks/useWoundCareUpload';
-import type { WoundCareConsent, WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,

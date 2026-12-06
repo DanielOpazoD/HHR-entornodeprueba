@@ -13,7 +13,7 @@ import {
   resolveSaveOutcomeFeedback,
 } from '@/hooks/controllers/dailyRecordSyncNotificationController';
 import { assertDailyRecordWriteAccepted } from '@/hooks/controllers/dailyRecordWriteOutcomeGuard';
-import { createDailyRecordAdmitPatientPort } from '@/services/daily-record/dailyRecordAdmitPatientPort';
+import { createDailyRecordAdmitPatientPort } from '@/features/census/services/dailyRecordAdmitPatientPort';
 import { assignSpecialtyManually } from '@/features/census/services/specialtyJevClient';
 import {
   isHistoricalPatchOnlyQueued,

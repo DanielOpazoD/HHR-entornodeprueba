@@ -9,7 +9,7 @@
 
 import { firestoreDb } from '@/services/storage/firestore';
 import { getActiveHospitalId, getWoundCareConsentsPath } from '@/constants/firestorePaths';
-import type { WoundCareConsent } from '@/types/domain/woundCare';
+import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import { safeParseWoundCareConsent } from '@/features/wound-care/schemas/woundCare';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 

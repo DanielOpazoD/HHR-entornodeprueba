@@ -7,7 +7,7 @@ import {
   parseFugaRecipientConfig,
   resolveFugaRecipients,
   validateFugaNotificationRequest,
-} from '@/domain/census/fugaNotificationPolicy';
+} from '@/features/census/domain/fugaNotificationPolicy';
 import { getUndoMovementErrorMessage } from '@/features/census/controllers/patientMovementUndoErrorPresentation';
 
 describe('criticalCoverageControllers', () => {

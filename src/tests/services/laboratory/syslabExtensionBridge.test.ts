@@ -8,7 +8,7 @@ import {
   openSyslabPdfThroughExtension,
   requestSyslabExtensionStatus,
   searchSyslabThroughExtension,
-} from '@/services/laboratory/syslabExtensionBridge';
+} from '@/features/laboratory/services/syslabExtensionBridge';
 
 const BATCH_ID = '123e4567-e89b-12d3-a456-426614174000';
 const OPAQUE_LINK = `hhr-syslab-extension://batch/${BATCH_ID}/exam/43091284`;

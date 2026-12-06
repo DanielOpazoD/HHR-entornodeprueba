@@ -806,15 +806,15 @@
     {
       "id": "eloisa.patient-code-import",
       "name": "Importar un paciente con el código copiado de Eloísa",
-      "owner": "src/features/rayen-manual-import",
+      "owner": "src/features/rayen-import",
       "reach": {
         "screen": "Censo Diario, datos del paciente de una cama",
         "controls": [{ "text": "Importar código de Eloísa" }]
       },
       "gate": [
-        "src/features/rayen-manual-import/domain/eloisaPatientCode.ts",
-        "src/features/rayen-manual-import/components/EloisaPatientCodeImportModal.tsx",
-        "src/features/rayen-manual-import/domain/manualPatientImportPolicy.ts"
+        "src/features/rayen-import/domain/eloisaPatientCode.ts",
+        "src/features/rayen-import/manual/EloisaPatientCodeImportModal.tsx",
+        "src/features/rayen-import/domain/manualPatientImportPolicy.ts"
       ],
       "tests": [
         "src/tests/features/rayen-manual-import/EloisaPatientCodeImportModal.test.tsx",

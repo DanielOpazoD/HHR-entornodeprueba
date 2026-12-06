@@ -4,7 +4,7 @@ import type {
   CudyrReviewEvidence,
   CudyrReviewSource,
   SavedCudyrReview,
-} from '@/types/domain/cudyrReview';
+} from '@/features/cudyr/types/cudyrReview';
 
 // Stable property ordering: refresh timestamps are excluded, clinically relevant context is not.
 const canonical = (value: unknown): unknown => {

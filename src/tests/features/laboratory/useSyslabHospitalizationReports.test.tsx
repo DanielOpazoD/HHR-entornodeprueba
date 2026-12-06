@@ -5,8 +5,9 @@ import './labAnalyticsController.testSupport';
 
 const mocks = vi.hoisted(() => ({ search: vi.fn(), details: vi.fn(), access: vi.fn() }));
 
-vi.mock('@/services/laboratory/syslabService', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/laboratory/syslabService')>();
+vi.mock('@/features/laboratory/services/syslabService', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/features/laboratory/services/syslabService')>();
   return {
     ...actual,
     searchSyslabExams: (...args: unknown[]) => mocks.search(...args),

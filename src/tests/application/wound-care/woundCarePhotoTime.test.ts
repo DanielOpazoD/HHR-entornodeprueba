@@ -5,7 +5,7 @@ import {
   hospitalTakenAt,
   resolvePhotoWallClock,
 } from '@/features/wound-care/use-cases/woundCarePhotoTime';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 
 // Tests run on a mainland (Santiago) device clock; the hospital is in Rapa Nui (UTC-5 in March).
 const photo = (id: string, takenAt: string, uploadedAt: string): WoundCarePhoto =>

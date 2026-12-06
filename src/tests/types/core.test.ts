@@ -8,7 +8,7 @@ import type { PatientData } from '@/types/domain/patient';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
 import type { DischargeData, TransferData, CMAData } from '@/types/domain/movements';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { Statistics } from '@/types/domain/statistics';
+import type { Statistics } from '@/features/census/types/statistics';
 
 describe('core contracts', () => {
   describe('PatientData interface structure', () => {

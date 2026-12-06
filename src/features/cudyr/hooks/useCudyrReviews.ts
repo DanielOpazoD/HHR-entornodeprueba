@@ -6,7 +6,7 @@ import type {
   CudyrReviewEvidence,
   CudyrReviewSource,
   SavedCudyrReview,
-} from '@/types/domain/cudyrReview';
+} from '@/features/cudyr/types/cudyrReview';
 import { buildCudyrReviewEvidence } from '@/features/cudyr/reconciliation/cudyrReviewEvidence';
 import {
   loadCudyrReviews,

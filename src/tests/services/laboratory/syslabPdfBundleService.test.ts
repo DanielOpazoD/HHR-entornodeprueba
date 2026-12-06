@@ -26,11 +26,11 @@ const selectedExams = [
   },
 ];
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   fetchSyslabPdfArrayBuffer: (...args: unknown[]) => mockFetchSyslabPdfArrayBuffer(...args),
 }));
 
-vi.mock('@/services/laboratory/syslabExtensionBridge', () => ({
+vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
   isSyslabExtensionLink: (link: string) =>
     /^hhr-syslab-extension:\/\/batch\/[0-9a-f-]{36}\/exam\/\d+$/i.test(link),
   downloadSyslabPdfBundleThroughExtension: (...args: unknown[]) =>

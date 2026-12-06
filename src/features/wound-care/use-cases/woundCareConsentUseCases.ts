@@ -15,7 +15,7 @@ import {
   defaultWoundCareConsentPort,
   defaultWoundCareStoragePort,
 } from '@/features/wound-care/use-cases/woundCarePort';
-import type { WoundCareAuditActor, WoundCareConsent } from '@/types/domain/woundCare';
+import type { WoundCareAuditActor, WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import {
   buildConsentStoragePath,
   extractFileExtension,

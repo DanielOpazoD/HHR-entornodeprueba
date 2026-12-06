@@ -11,7 +11,7 @@ import {
 } from '@/features/cudyr/reconciliation/cudyrMonthlyComparison';
 import { readCudyrReconciliationFile } from '@/features/cudyr/reconciliation/cudyrReconciliationFile';
 import { CudyrReviewWorkspace } from './CudyrReviewWorkspace';
-import type { CudyrReviewSource } from '@/types/domain/cudyrReview';
+import type { CudyrReviewSource } from '@/features/cudyr/types/cudyrReview';
 
 export const CudyrMonthlyReconciliation = ({
   data,

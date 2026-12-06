@@ -20,7 +20,7 @@ import type {
   WoundCareConsent,
   WoundCarePhoto,
   WoundCareAuditActor,
-} from '@/types/domain/woundCare';
+} from '@/features/wound-care/types/woundCare';
 
 // ============================================================================
 // Consent Status Controller

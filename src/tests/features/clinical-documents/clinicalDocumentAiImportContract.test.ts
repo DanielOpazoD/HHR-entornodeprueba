@@ -4,7 +4,7 @@ import {
   parseClinicalDocumentAiImportJson,
   sanitizeClinicalDocumentAiImportSourceText,
   validateClinicalDocumentAiImportSourceText,
-} from '@/shared/contracts/clinicalDocumentAiImportContract';
+} from '@/features/clinical-documents/contracts/clinicalDocumentAiImportContract';
 
 describe('clinicalDocumentAiImportContract', () => {
   it('is portable and sanitizes administrative identifiers before AI use', () => {

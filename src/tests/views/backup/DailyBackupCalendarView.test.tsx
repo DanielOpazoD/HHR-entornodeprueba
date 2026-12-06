@@ -4,12 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { DailyBackupCalendarView } from '@/features/backup/components/internal/DailyBackupCalendarView';
 import type { BaseStoredFile } from '@/types/backupArtifacts';
 
-vi.mock('@/utils/dateUtils', () => ({
-  formatDateDDMMYYYY: (isoDate?: string) => {
-    if (!isoDate) return '-';
-    const [year, month, day] = isoDate.split('-');
-    return `${day}-${month}-${year}`;
-  },
+vi.mock('@/utils/dateRangeUtils', () => ({
   generateDateRange: () => ['2026-03-01', '2026-03-02'],
 }));
 

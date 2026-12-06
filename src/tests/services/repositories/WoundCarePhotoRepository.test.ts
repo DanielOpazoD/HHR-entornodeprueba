@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 
 vi.mock('@/services/storage/firestore', () => ({
   firestoreDb: {
@@ -18,7 +18,7 @@ import { firestoreDb } from '@/services/storage/firestore';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { WoundCarePhotoRepository } from '@/features/wound-care/services/WoundCarePhotoRepository';
 import { WoundCareConsentRepository } from '@/features/wound-care/services/WoundCareConsentRepository';
-import type { WoundCareConsent } from '@/types/domain/woundCare';
+import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 
 const buildPhoto = (id: string, uploadedAt: string): WoundCarePhoto => ({
   id,

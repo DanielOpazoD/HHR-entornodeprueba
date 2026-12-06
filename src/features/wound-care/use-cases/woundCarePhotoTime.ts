@@ -9,7 +9,7 @@
  * stored is rewritten.
  */
 
-import type { WoundCarePhoto, WoundCarePhotoSession } from '@/types/domain/woundCare';
+import type { WoundCarePhoto, WoundCarePhotoSession } from '@/features/wound-care/types/woundCare';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 
 export interface WoundCarePhotoWallClock {

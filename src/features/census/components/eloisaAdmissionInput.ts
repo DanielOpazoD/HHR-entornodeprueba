@@ -1,9 +1,9 @@
-import type { AdmitPatientInput } from '@/application/daily-record/commands/admitPatientCommand';
+import type { AdmitPatientInput } from '@/features/census/commands/admitPatientCommand';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import {
   buildEloisaPatientDisplayName,
   type EloisaManualPatientPayload,
-} from '@/features/rayen-manual-import';
+} from '@/features/rayen-import/manual-import';
 import {
   mapRayenInvasiveDeviceEntries,
   mergeReportDevices,

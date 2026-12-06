@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Camera, Upload, Calendar } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { EpisodeContext } from '@/features/wound-care/use-cases/woundCareUseCases';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { useWoundCareUpload } from '../hooks/useWoundCareUpload';
 import { BODY_LOCATION_OPTIONS } from '../domain/woundCareValidation';
 import {

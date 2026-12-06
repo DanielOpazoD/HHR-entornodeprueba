@@ -5,7 +5,7 @@ import {
   type AdmitPatientInput,
   type AdmitPatientPort,
   type AdmittedPatientSnapshot,
-} from '@/application/daily-record/commands/admitPatientCommand';
+} from '@/features/census/commands/admitPatientCommand';
 import { createApplicationSuccess } from '@/shared/contracts/applicationOutcomeFactories';
 import type { executeWriteAuditEvent as ExecuteWriteAuditEventType } from '@/application/audit/writeAuditEventUseCase';
 

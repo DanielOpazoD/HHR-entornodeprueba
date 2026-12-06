@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CombinedSummaryCard, SummaryCard } from '@/features/census/components/SummaryCard';
 import type { DischargeData } from '@/types/domain/movements';
-import type { Statistics } from '@/types/domain/statistics';
+import type { Statistics } from '@/features/census/types/statistics';
 
 describe('SummaryCard Components', () => {
   const asDischarge = (partial: Partial<DischargeData>): DischargeData => partial as DischargeData;

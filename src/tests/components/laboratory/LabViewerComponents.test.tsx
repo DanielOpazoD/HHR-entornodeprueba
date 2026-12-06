@@ -14,13 +14,13 @@ import userEvent from '@testing-library/user-event';
 
 const mockOpenSyslabPdfThroughExtension = vi.hoisted(() => vi.fn());
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   buildSyslabPdfUrl: (link: string) =>
     `http://localhost:3000/api/exams/pdf?link=${encodeURIComponent(link)}`,
   fetchSyslabPdfBlobUrl: vi.fn(async () => 'blob:syslab-test'),
 }));
 
-vi.mock('@/services/laboratory/syslabExtensionBridge', () => ({
+vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
   isSyslabExtensionLink: (link: string) => link.startsWith('hhr-syslab-extension://'),
   openSyslabPdfThroughExtension: mockOpenSyslabPdfThroughExtension,
 }));

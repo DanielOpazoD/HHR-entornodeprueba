@@ -4,7 +4,7 @@ import type {
   CudyrReviewDecision,
   CudyrReviewEvidence,
   SavedCudyrReview,
-} from '@/types/domain/cudyrReview';
+} from '@/features/cudyr/types/cudyrReview';
 
 /** Each call is its own operation, begun when the person acts: the guard is taken here. */
 const call = <T>(endpoint: CudyrFunctionEndpoint, request: unknown, signal: AbortSignal) =>

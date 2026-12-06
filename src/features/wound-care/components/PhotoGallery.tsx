@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Trash2, ImageOff, AlertTriangle, RefreshCw } from 'lucide-react';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { groupPhotosByDate } from '@/features/wound-care/use-cases/woundCarePhotoTime';
 import {
   formatSessionDate,

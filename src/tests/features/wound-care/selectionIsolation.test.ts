@@ -5,7 +5,7 @@ import type {
   WoundCarePhoto,
   WoundCareConsent,
   WoundCareAuditActor,
-} from '@/types/domain/woundCare';
+} from '@/features/wound-care/types/woundCare';
 import {
   defaultWoundCarePhotoPort,
   defaultWoundCareConsentPort,

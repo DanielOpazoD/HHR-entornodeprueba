@@ -3,10 +3,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { LaboratoryQuickAction } from '@/features/laboratory/components/LaboratoryQuickAction';
-import { checkSyslabConnection } from '@/services/laboratory/syslabService';
+import { checkSyslabConnection } from '@/features/laboratory/services/syslabService';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 
-vi.mock('@/services/laboratory/syslabService', () => ({
+vi.mock('@/features/laboratory/services/syslabService', () => ({
   checkSyslabConnection: vi.fn(),
 }));
 

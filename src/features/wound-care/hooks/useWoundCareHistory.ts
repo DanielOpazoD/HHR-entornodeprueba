@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import type { WoundCareConsent, WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import {
   defaultWoundCarePhotoPort,
   defaultWoundCareConsentPort,

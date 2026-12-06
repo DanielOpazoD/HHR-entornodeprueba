@@ -137,7 +137,7 @@ describe('census startup payload', () => {
     expect(emptyBedModals).not.toMatch(
       /import\s+\{[^}]*\}\s+from\s+['"]@\/features\/census\/components\/eloisaAdmissionInput['"]/
     );
-    expect(emptyBedModals).toContain("import('@/features/rayen-manual-import')");
+    expect(emptyBedModals).toContain("import('@/features/rayen-import/manual-import')");
     expect(emptyBedModals).toContain("import('@/features/census/components/eloisaAdmissionInput')");
 
     const upcContext = read(`${rowDir}/UpcClassificationWindowContext.tsx`);

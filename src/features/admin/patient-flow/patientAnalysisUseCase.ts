@@ -4,7 +4,7 @@ import {
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-import type { PatientMasterWritePort } from '@/application/ports/patientMasterPort';
+import type { PatientMasterWritePort } from '@/features/admin/patient-flow/patientMasterPort';
 import type { AuditPort } from '@/application/ports/auditPort';
 import {
   buildPatientAnalysis,

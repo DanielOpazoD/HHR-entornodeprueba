@@ -12,8 +12,7 @@ interface CensusIdentitySnapshot {
 }
 
 export type ManualPatientDuplicate =
-  | { kind: 'rut'; bedId: string }
-  | { kind: 'episode'; bedId: string };
+  { kind: 'rut'; bedId: string } | { kind: 'episode'; bedId: string };
 
 export const findManualPatientDuplicate = (
   record: CensusIdentitySnapshot | null | undefined,

@@ -16,7 +16,7 @@ import {
   Pencil,
   Check,
 } from 'lucide-react';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { formatFileSize, formatCompressionRatio } from '../controllers/photoUploadController';
 import { usePhotoLightboxZoom } from '../hooks/usePhotoLightboxZoom';
 import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCarePhotoTime';

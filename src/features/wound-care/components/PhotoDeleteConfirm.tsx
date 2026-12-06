@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
-import type { WoundCarePhoto } from '@/types/domain/woundCare';
+import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 
 interface PhotoDeleteConfirmProps {
   photo: WoundCarePhoto;

@@ -49,5 +49,8 @@ export { buildLabSummaryText } from './controllers/labSummaryController';
 export { getLabResults, saveLabResults } from './services/labFirestoreService';
 export type { StoredLabExam, LabResultsDocument } from './services/labFirestoreService';
 
+// Syslab lookup (shared with clinical documents lab insert dialog)
+export { searchSyslabExams, fetchSyslabExamDetails } from './services/syslabService';
+
 // Types
 export type { ProgressState, ExportConfig } from './types/labViewerTypes';

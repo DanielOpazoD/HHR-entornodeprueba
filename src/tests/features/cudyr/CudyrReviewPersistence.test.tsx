@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CudyrReviewWorkspace } from '@/features/cudyr/components/CudyrReviewWorkspace';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import type { CudyrComparisonItem } from '@/types/domain/cudyrReconciliation';
-import type { CudyrReviewSource, SavedCudyrReview } from '@/types/domain/cudyrReview';
+import type { CudyrReviewSource, SavedCudyrReview } from '@/features/cudyr/types/cudyrReview';
 import { reportInput } from '../../services/cudyr/reportFixtures';
 const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 vi.mock('@/features/cudyr/reconciliation/cudyrReviewService', () => ({
