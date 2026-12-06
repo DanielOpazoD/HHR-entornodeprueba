@@ -1,0 +1,224 @@
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const requireFromFunctions = createRequire(require.resolve('firebase-functions/v1'));
+const express = requireFromFunctions('express');
+const {
+  createSendCensusEmailSantiagoFunction,
+  ensurePinInEmailBody,
+} = require('../../../functions/lib/census/sendCensusEmailSantiagoFunction.js');
+const { buildRawMimeMessage } = require('../../../functions/lib/mail/gmailRestClient.js');
+
+const ORIGIN = 'https://hhr-hospitalizados.app';
+
+const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
+  CensusEmailRequestPayloadSchema: {
+    safeParse: vi.fn((input: unknown) => ({ success: true, data: input })),
+  },
+  CensusEmailResponseSchema: {
+    parse: vi.fn((input: unknown) => input),
+  },
+  buildCensusMasterBuffer: vi.fn(async () => Buffer.from('PK\x03\x04' + 'x'.repeat(2048))),
+  getCensusMasterFilename: vi.fn((date: string) => `Censo diario HHR ${date}.xlsx`),
+  reserveCensusEmailDiagnoses: vi.fn((record: unknown) => record),
+  generateCensusPassword: vi.fn(() => '123456'),
+  validateExcelBuffer: vi.fn(() => ({ valid: true })),
+  validateExcelFilename: vi.fn(() => ({ valid: true })),
+  MIN_EXCEL_SIZE: 100,
+  CENSUS_DEFAULT_RECIPIENTS: ['default@hospital.cl'],
+  buildCensusEmailSubject: vi.fn((date: string) => `Censo diario ${date}`),
+  buildCensusEmailBody: vi.fn(() => 'Cuerpo por defecto\n\nSaludos cordiales,'),
+  ...overrides,
+});
+
+const createDeps = (overrides: Record<string, unknown> = {}) => ({
+  verifyIdToken: vi.fn(async (token: string) => {
+    if (token !== 'valid-token') throw new Error('invalid');
+    return { uid: 'uid-nurse', sub: 'uid-nurse', email: 'nurse@hospital.cl' };
+  }),
+  resolveRoleForEmail: vi.fn(async () => 'nurse_hospital'),
+  sendGmail: vi.fn(async () => ({ id: 'gmail-msg-1' })),
+  loadRuntime: vi.fn(() => createRuntimeMock()),
+  encryptWorkbook: vi.fn(async (buf: Buffer) => buf),
+  isRateLimited: vi.fn(() => false),
+  ...overrides,
+});
+
+const withFunction = async (
+  deps: ReturnType<typeof createDeps>,
+  verify: (endpoint: string) => Promise<void>
+) => {
+  const app = express();
+  app.use(
+    express.json({
+      verify: (req: { rawBody?: Buffer }, _res: unknown, buffer: Buffer) => {
+        req.rawBody = buffer;
+      },
+    })
+  );
+  app.use(createSendCensusEmailSantiagoFunction(deps));
+  const server = createServer(app);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected bound port');
+    await verify(`http://127.0.0.1:${address.port}`);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+};
+
+const post = (
+  endpoint: string,
+  body: unknown,
+  { origin = ORIGIN, authorization = 'Bearer valid-token', method = 'POST' } = {}
+) =>
+  fetch(endpoint, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(origin ? { Origin: origin } : {}),
+      ...(authorization ? { Authorization: authorization } : {}),
+    },
+    ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2', () => {
+  beforeEach(() => {
+    vi.stubEnv('GCLOUD_PROJECT', 'demo-hhr-mail');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('declares a Santiago Gen 2 HTTP endpoint with Gmail secrets and public invoker', () => {
+    expect(createSendCensusEmailSantiagoFunction(createDeps()).__endpoint).toMatchObject({
+      platform: 'gcfv2',
+      region: ['southamerica-west1'],
+      serviceAccountEmail: 'demo-hhr-mail@appspot.gserviceaccount.com',
+      secretEnvironmentVariables: [
+        { key: 'GMAIL_CLIENT_ID' },
+        { key: 'GMAIL_CLIENT_SECRET' },
+        { key: 'GMAIL_REFRESH_TOKEN' },
+      ],
+      availableMemoryMb: 1024,
+      timeoutSeconds: 120,
+      maxInstances: 10,
+      minInstances: 0,
+      httpsTrigger: { invoker: ['public'] },
+    });
+  });
+
+  it('enforces CORS, POST-only method, Bearer auth, admin/nurse role and rate limits without loading Excel runtime early', async () => {
+    const loadRuntime = vi.fn(() => createRuntimeMock());
+    await withFunction(createDeps({ loadRuntime }), async endpoint => {
+      const preflight = await fetch(endpoint, {
+        method: 'OPTIONS',
+        headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'POST' },
+      });
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+
+      expect((await post(endpoint, {}, { origin: 'https://evil.example' })).status).toBe(403);
+      expect((await post(endpoint, {}, { method: 'GET' })).status).toBe(405);
+      expect((await post(endpoint, {}, { authorization: '' })).status).toBe(401);
+      expect((await post(endpoint, {}, { authorization: 'Bearer forged' })).status).toBe(401);
+    });
+    expect(loadRuntime).not.toHaveBeenCalled();
+
+    const forbidden = createDeps({ resolveRoleForEmail: vi.fn(async () => 'doctor_urgency') });
+    await withFunction(forbidden, async endpoint => {
+      expect((await post(endpoint, {})).status).toBe(403);
+    });
+    expect(forbidden.loadRuntime).not.toHaveBeenCalled();
+
+    const limited = createDeps({ isRateLimited: vi.fn(() => true) });
+    await withFunction(limited, async endpoint => {
+      const res = await post(endpoint, {});
+      expect(res.status).toBe(429);
+      expect(res.headers.get('retry-after')).toBe('60');
+    });
+  });
+
+  it('redacts diagnoses, encrypts the workbook, injects PIN and sends Gmail multipart attachment', async () => {
+    const runtime = createRuntimeMock();
+    const sendGmail = vi.fn(async () => ({ id: 'gmail-999' }));
+    const encryptWorkbook = vi.fn(async (buf: Buffer) => buf);
+    const deps = createDeps({
+      loadRuntime: vi.fn(() => runtime),
+      sendGmail,
+      encryptWorkbook,
+    });
+
+    await withFunction(deps, async endpoint => {
+      const shareRejected = await post(endpoint, {
+        date: '2026-05-01',
+        records: [{ date: '2026-05-01', beds: {} }],
+        shareLink: 'https://legacy.example/link',
+      });
+      expect(shareRejected.status).toBe(400);
+
+      const response = await post(endpoint, {
+        date: '2026-05-01',
+        records: [
+          { date: '2026-05-02', beds: {} },
+          { date: '2026-05-01', beds: {} },
+        ],
+        recipients: ['jefe@hospital.cl'],
+        body: 'Adjunto censo.\n\nSaludos cordiales,',
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        success: true,
+        message: 'Correo enviado correctamente.',
+        gmailId: 'gmail-999',
+        censusDate: '2026-05-01',
+        exportPassword: '123456',
+      });
+    });
+
+    expect(runtime.reserveCensusEmailDiagnoses).toHaveBeenCalledTimes(2);
+    expect(encryptWorkbook).toHaveBeenCalledWith(expect.any(Buffer), '123456');
+    expect(sendGmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipients: ['jefe@hospital.cl'],
+        subject: 'Censo diario 2026-05-01',
+        body: expect.stringContaining('Clave Excel: 123456'),
+        attachment: expect.objectContaining({
+          filename: 'Censo diario HHR 2026-05-01.xlsx',
+          contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }),
+      })
+    );
+  });
+
+  it('builds RFC-2045 multipart/mixed MIME messages with attachment and places PIN before signature', () => {
+    expect(ensurePinInEmailBody('Hola\n\nSaludos cordiales,', '9999')).toBe(
+      'Hola\n\nClave Excel: 9999\n\nSaludos cordiales,'
+    );
+    const raw = buildRawMimeMessage({
+      from: 'Hospital Hanga Roa <hospitalizados@hospitalhangaroa.cl>',
+      recipients: ['jefe@hospital.cl'],
+      subject: 'Censo diario',
+      body: 'Resumen',
+      attachment: {
+        filename: 'Censo.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: Buffer.from('excel-bytes'),
+      },
+    });
+    const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+    expect(decoded).toContain('Content-Type: multipart/mixed;');
+    expect(decoded).toContain('filename="Censo.xlsx"');
+    expect(decoded).toContain(Buffer.from('excel-bytes').toString('base64'));
+  });
+});

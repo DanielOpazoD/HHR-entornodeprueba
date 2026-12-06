@@ -272,7 +272,7 @@ describe('prescriptionMonthlyPdfService', () => {
 
     await vi.waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining('/.netlify/functions/prescription-image-proxy'),
+        expect.stringContaining('prescriptionImageProxySantiago'),
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     );

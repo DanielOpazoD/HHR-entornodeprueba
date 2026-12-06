@@ -22,10 +22,65 @@ const getGmailRestConfig = (env = process.env) => {
   return { clientId, clientSecret, refreshToken };
 };
 
-const sendPlainTextGmail = async ({
+const buildRawMimeMessage = ({ from, recipients, subject, body, attachment }) => {
+  const encodedBody = Buffer.from(String(body || ''), 'utf8').toString('base64');
+  if (!attachment?.buffer || !attachment?.filename) {
+    return Buffer.from(
+      [
+        `From: ${sanitizeHeaderValue(from)}`,
+        `To: ${recipients.join(', ')}`,
+        `Subject: ${encodeMimeHeaderUtf8(subject)}`,
+        'MIME-Version: 1.0',
+        'Content-Language: es-CL',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        encodedBody,
+      ].join('\r\n')
+    ).toString('base64url');
+  }
+
+  const boundary = '----=_Part_HHR_Santiago_0_123456789';
+  const safeFilename = sanitizeHeaderValue(attachment.filename).replace(/"/g, "'");
+  const contentType = sanitizeHeaderValue(attachment.contentType || 'application/octet-stream');
+  const attachmentBase64 = Buffer.isBuffer(attachment.buffer)
+    ? attachment.buffer.toString('base64')
+    : Buffer.from(attachment.buffer).toString('base64');
+
+  return Buffer.from(
+    [
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      'MIME-Version: 1.0',
+      'Content-Language: es-CL',
+      `From: ${sanitizeHeaderValue(from)}`,
+      `To: ${recipients.join(', ')}`,
+      `Subject: ${encodeMimeHeaderUtf8(subject)}`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Language: es-CL',
+      'Content-Transfer-Encoding: base64',
+      'Content-Disposition: inline',
+      '',
+      encodedBody,
+      '',
+      `--${boundary}`,
+      `Content-Type: ${contentType}; name="${safeFilename}"`,
+      'MIME-Version: 1.0',
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${safeFilename}"`,
+      '',
+      attachmentBase64,
+      `--${boundary}--`,
+    ].join('\r\n')
+  ).toString('base64url');
+};
+
+const sendGmailMessage = async ({
   recipients,
   subject,
   body,
+  attachment,
   from = DEFAULT_SENDER,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   env = process.env,
@@ -43,19 +98,13 @@ const sendPlainTextGmail = async ({
     throw new Error('At least one email recipient is required.');
   }
 
-  const encodedBody = Buffer.from(String(body || ''), 'utf8').toString('base64');
-  const raw = Buffer.from(
-    [
-      `From: ${sanitizeHeaderValue(from)}`,
-      `To: ${normalizedRecipients.join(', ')}`,
-      `Subject: ${encodeMimeHeaderUtf8(subject)}`,
-      'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: base64',
-      '',
-      encodedBody,
-    ].join('\r\n')
-  ).toString('base64url');
+  const raw = buildRawMimeMessage({
+    from,
+    recipients: normalizedRecipients,
+    subject,
+    body,
+    attachment,
+  });
 
   const signal = AbortSignal.timeout(timeoutMs);
   const tokenResponse = await fetchImpl(GOOGLE_OAUTH_TOKEN_URL, {
@@ -94,8 +143,12 @@ const sendPlainTextGmail = async ({
   return { id: typeof payload?.id === 'string' ? payload.id : '' };
 };
 
+const sendPlainTextGmail = params => sendGmailMessage(params);
+
 module.exports = {
   DEFAULT_SENDER,
+  buildRawMimeMessage,
   getGmailRestConfig,
+  sendGmailMessage,
   sendPlainTextGmail,
 };

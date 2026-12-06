@@ -1,3 +1,5 @@
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
+
 export interface CensusEmailRuntimePolicyInput {
   isDevelopment: boolean;
   allowDevEmailSendRaw?: string;
@@ -9,14 +11,15 @@ export interface CensusEmailRuntimePolicy {
   allowDevelopmentEmailSend: boolean;
 }
 
-export const DEFAULT_CENSUS_EMAIL_ENDPOINT = '/.netlify/functions/send-census-email';
+export const resolveDefaultCensusEmailEndpoint = (): string =>
+  resolveSantiagoHttpEndpoint('sendCensusEmailSantiago', '', { allowLocalEmulator: true });
 
 export const resolveCensusEmailRuntimePolicy = ({
   isDevelopment,
   allowDevEmailSendRaw,
   endpointRaw,
 }: CensusEmailRuntimePolicyInput): CensusEmailRuntimePolicy => {
-  const endpoint = endpointRaw?.trim() || DEFAULT_CENSUS_EMAIL_ENDPOINT;
+  const endpoint = endpointRaw?.trim() || resolveDefaultCensusEmailEndpoint();
   const allowDevelopmentEmailSend =
     isDevelopment && String(allowDevEmailSendRaw || '').toLowerCase() === 'true';
 

@@ -395,7 +395,7 @@ Efecto esperado:
 - [src/services/auth/authRoleLookup.ts](../src/services/auth/authRoleLookup.ts)
 - [functions/lib/auth/authFunctionsFactory.js](../functions/lib/auth/authFunctionsFactory.js)
 - [functions/lib/auth/authHelpersFactory.js](../functions/lib/auth/authHelpersFactory.js)
-- [netlify/functions/lib/firebase-auth.ts](../netlify/functions/lib/firebase-auth.ts)
+- [functions/lib/http/santiagoHttpBoundary.js](../functions/lib/http/santiagoHttpBoundary.js)
 - [firestore.rules](../firestore.rules)
 - [Firestore Rules Critical Access Matrix](architecture/FIRESTORE_RULES_CRITICAL_ACCESS_MATRIX.md)
 

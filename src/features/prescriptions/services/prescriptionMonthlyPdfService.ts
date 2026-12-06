@@ -1,4 +1,5 @@
 import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
+import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { type PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 import {
   createPrescriptionMonthlyPrintDocument,
@@ -156,7 +157,9 @@ const buildOptimizedPrescriptionImageUrl = (
     w: String(preset.width),
     q: String(preset.quality),
   });
-  return `/.netlify/functions/prescription-image-proxy?${params.toString()}`;
+  return resolveSantiagoHttpEndpoint('prescriptionImageProxySantiago', `?${params.toString()}`, {
+    allowLocalEmulator: true,
+  });
 };
 
 const resolvePrintableImageAsset = async (

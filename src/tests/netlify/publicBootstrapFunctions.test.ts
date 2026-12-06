@@ -30,9 +30,9 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
     const toml = readFileSync('netlify.toml', 'utf8');
     for (const fn of [
       'firebase-config',
-      'prescription-image-proxy',
-      'send-census-email',
       'operational-telemetry',
+      'eloisa-drift-alert',
+      'exalab-proxy',
     ]) {
       expect(toml).toMatch(new RegExp(`\\[functions\\."${fn}"\\]\\s+region = "gru"`));
     }

@@ -1,50 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../../../');
 
-const SENSITIVE_NETLIFY_FUNCTIONS = ['netlify/functions/send-census-email.ts'];
-
-describe('Netlify sensitive function auth governance', () => {
-  it('keeps origin validation and bearer role authorization on every sensitive function', () => {
-    const violations = SENSITIVE_NETLIFY_FUNCTIONS.flatMap(file => {
-      const contents = readFileSync(path.join(ROOT, file), 'utf8');
-      const missingChecks: string[] = [];
-
-      if (!contents.includes('isOriginAllowed')) {
-        missingChecks.push('isOriginAllowed');
-      }
-      if (!contents.includes('extractBearerToken')) {
-        missingChecks.push('extractBearerToken');
-      }
-      if (!contents.includes('authorizeRoleRequest')) {
-        missingChecks.push('authorizeRoleRequest');
-      }
-
-      return missingChecks.length > 0 ? [`${file}: ${missingChecks.join(', ')}`] : [];
-    });
-
-    expect(violations).toEqual([]);
-  });
-
-  it('keeps the Firebase Web SDK (firebase/app, firebase/firestore) out of Netlify functions', () => {
-    const filesToCheck = [...SENSITIVE_NETLIFY_FUNCTIONS, 'netlify/functions/lib/firebase-auth.ts'];
-    const violations = filesToCheck.filter(file => {
-      const contents = readFileSync(path.join(ROOT, file), 'utf8');
+describe('Netlify function auth and security boundary governance', () => {
+  it('keeps zero Firebase Web SDK or legacy Netlify Firebase auth modules in netlify/functions', () => {
+    const functionsDir = path.join(ROOT, 'netlify/functions');
+    const files = readdirSync(functionsDir).filter(file => /\.(ts|js|mjs)$/.test(file));
+    const violations = files.filter(file => {
+      const contents = readFileSync(path.join(functionsDir, file), 'utf8');
       return (
         contents.includes('firebase/firestore') ||
         contents.includes('firebase/app') ||
-        contents.includes('firebase-server')
+        contents.includes('firebase-server') ||
+        contents.includes('firebase-auth')
       );
     });
     expect(violations).toEqual([]);
   });
 
   it('keeps the beacon telemetry receiver unauthenticated only with its compensating controls', () => {
-    // `navigator.sendBeacon` cannot send Authorization, so this endpoint accepts anonymous POSTs.
-    // It must therefore keep origin allowlisting, per-IP rate limiting, a body size cap and the
-    // sanitizing parser; and it must never gain Firestore or clinical reads.
     const contents = readFileSync(
       path.join(ROOT, 'netlify/functions/operational-telemetry.ts'),
       'utf8'
@@ -58,6 +34,7 @@ describe('Netlify sensitive function auth governance', () => {
     expect(contents).not.toContain('getFirebaseServer');
     expect(contents).not.toContain('firebase/firestore');
   });
+
   it('keeps the retry worker private and the store strongly consistent and conditional', () => {
     const worker = readFileSync(
       path.join(ROOT, 'netlify/functions/operational-telemetry-retry.ts'),

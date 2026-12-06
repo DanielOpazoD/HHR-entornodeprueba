@@ -1,27 +1,38 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
-  DEFAULT_CENSUS_EMAIL_ENDPOINT,
   getDevelopmentSendDisabledMessage,
   resolveCensusEmailRuntimePolicy,
+  resolveDefaultCensusEmailEndpoint,
 } from '@/services/integrations/censusEmailRuntimePolicy';
 
+vi.mock('@/services/firebase-runtime/firebaseConfigRuntimeAdapter', () => ({
+  defaultFirebaseConfigRuntimeAdapter: {
+    getOptionalApp: () => ({ options: { projectId: 'demo-hhr-mail' } }),
+  },
+}));
+
 describe('censusEmailRuntimePolicy', () => {
-  it('uses default endpoint when none is provided', () => {
+  it('uses default Santiago Gen 2 endpoint when none is provided', () => {
     const policy = resolveCensusEmailRuntimePolicy({
       isDevelopment: false,
     });
 
-    expect(policy.endpoint).toBe(DEFAULT_CENSUS_EMAIL_ENDPOINT);
+    expect(policy.endpoint).toBe(resolveDefaultCensusEmailEndpoint());
+    expect(policy.endpoint).toBe(
+      'https://southamerica-west1-demo-hhr-mail.cloudfunctions.net/sendCensusEmailSantiago'
+    );
     expect(policy.allowDevelopmentEmailSend).toBe(false);
   });
 
   it('allows overriding endpoint from env', () => {
     const policy = resolveCensusEmailRuntimePolicy({
       isDevelopment: false,
-      endpointRaw: 'http://localhost:8888/.netlify/functions/send-census-email',
+      endpointRaw: 'http://localhost:5001/demo-hhr-mail/southamerica-west1/sendCensusEmailSantiago',
     });
 
-    expect(policy.endpoint).toBe('http://localhost:8888/.netlify/functions/send-census-email');
+    expect(policy.endpoint).toBe(
+      'http://localhost:5001/demo-hhr-mail/southamerica-west1/sendCensusEmailSantiago'
+    );
   });
 
   it('enables dev email send only with explicit opt-in', () => {

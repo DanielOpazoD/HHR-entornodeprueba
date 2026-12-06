@@ -123,6 +123,9 @@ jobs:
       - name: Verify shared daily record contracts
         run: node scripts/build-shared-functions-contracts.mjs --check
 
+      - name: Verify shared census email bundle
+        run: node scripts/build-census-email-bundle.mjs --check
+
       - name: Install function dependencies
         working-directory: functions
         run: npm ci --no-audit --no-fund
@@ -309,6 +312,8 @@ jobs:
             exalabProxySantiago \
             mmradDicomSantiago \
             mmradSearchSantiago \
+            sendCensusEmailSantiago \
+            prescriptionImageProxySantiago \
             deliverNursingPasswordRecoverySantiago \
             nursingHandoffHostedSantiago \
             nursingHandoffDeviceSantiago \
@@ -355,6 +360,8 @@ jobs:
             exalabProxySantiago@southamerica-west1 \
             mmradDicomSantiago@southamerica-west1 \
             mmradSearchSantiago@southamerica-west1 \
+            sendCensusEmailSantiago@southamerica-west1 \
+            prescriptionImageProxySantiago@southamerica-west1 \
             '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
             '!applyRayenClinicalEnrichmentBatch@us-central1' \
             '!saveDailyRecordWithClinicalAuthority@southamerica-east1' \

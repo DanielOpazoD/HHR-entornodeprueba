@@ -55,7 +55,7 @@ const writeFixtureWorkspace = (extraRunbookContent?: string) => {
     'docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md':
       'AI_PROVIDER GEMINI_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY DEEPSEEK_API_KEY',
     'docs/SERVERLESS_SENSITIVE_CONTRACTS.md':
-      'send-census-email clinicalAiSantiago sendFugaNotificationSantiago',
+      'sendCensusEmailSantiago clinicalAiSantiago sendFugaNotificationSantiago',
     'docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md':
       extraRunbookContent ?? 'cd functions && npm run audit:legacy-viewer-alias',
     'src/services/repositories/README.md':

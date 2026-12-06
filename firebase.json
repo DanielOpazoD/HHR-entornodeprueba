@@ -10,7 +10,10 @@
         "firebase-debug.log",
         "firebase-debug.*.log"
       ],
-      "predeploy": ["node scripts/build-cudyr-source-parser.mjs"]
+      "predeploy": [
+        "node scripts/build-cudyr-source-parser.mjs",
+        "node scripts/build-census-email-bundle.mjs"
+      ]
     }
   ],
   "firestore": {

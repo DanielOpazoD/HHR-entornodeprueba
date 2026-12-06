@@ -36,10 +36,10 @@
       ]
     },
     {
-      "id": "send_census_email",
-      "functionFile": "netlify/functions/send-census-email.ts",
-      "endpoint": "send-census-email",
-      "testFiles": ["src/tests/netlify/sendCensusEmailFunction.test.ts"]
+      "id": "send_census_email_santiago",
+      "functionFile": "functions/lib/census/sendCensusEmailSantiagoFunction.js",
+      "endpoint": "sendCensusEmailSantiago",
+      "testFiles": ["src/tests/functions/sendCensusEmailSantiagoFunction.test.ts"]
     },
     {
       "id": "clinical_ai_santiago",
@@ -209,10 +209,10 @@
       "testFiles": ["src/tests/functions/exalabProxySantiagoFunction.test.ts"]
     },
     {
-      "id": "prescription_image_proxy",
-      "functionFile": "netlify/functions/prescription-image-proxy.ts",
-      "endpoint": "prescription-image-proxy",
-      "testFiles": ["src/tests/netlify/prescriptionImageProxy.test.ts"]
+      "id": "prescription_image_proxy_santiago",
+      "functionFile": "functions/lib/prescriptions/prescriptionImageProxySantiagoFunction.js",
+      "endpoint": "prescriptionImageProxySantiago",
+      "testFiles": ["src/tests/functions/prescriptionImageProxySantiagoFunction.test.ts"]
     },
     {
       "id": "operational_telemetry",
