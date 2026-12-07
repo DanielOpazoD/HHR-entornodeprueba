@@ -129,21 +129,18 @@ registerRoute(
   })
 );
 
-// Firebase/Firestore - Network First with cache fallback
-// Restrict to Firebase data endpoints and exclude Auth endpoints to avoid login flow interference.
+// Firebase Realtime Database (if ever used) - Network First; Firebase Storage objects
+// (prescriptions, attachments, exports, signatures) are excluded via isPrivateStorageObjectUrl
+// so PHI never enters Cache Storage on a shared hospital workstation.
 registerRoute(
   ({ url }) => {
-    const isFirebaseDataOrigin =
-      url.origin.includes('firebaseio.com') ||
-      url.origin.includes('firebasestorage.googleapis.com') ||
-      url.origin.includes('firebasestorage.app');
+    const isFirebaseDataOrigin = url.origin.includes('firebaseio.com');
     const isAuthOrigin =
       url.hostname.includes('identitytoolkit.googleapis.com') ||
       url.hostname.includes('securetoken.googleapis.com') ||
       url.hostname.includes('apis.google.com') ||
       url.hostname.includes('accounts.google.com');
 
-    // Owner-only objects (a personal signature) go straight to the network, never to a cache.
     return isFirebaseDataOrigin && !isAuthOrigin && !isPrivateStorageObjectUrl(url);
   },
   new NetworkFirst({

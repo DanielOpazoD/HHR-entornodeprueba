@@ -205,6 +205,40 @@ const resolveUploadPatientOptionForExactDate = async (
   return { sourceDate: resolvedSourceDate, patient: selected };
 };
 
+const resolveCanonicalPatientForSubmission = async (firestore, payload) => {
+  const bedId = optionalString(payload?.bedId, 32);
+  const patientName = optionalString(payload?.patientName, 256);
+  const patientRut = optionalString(payload?.patientRut, 32);
+
+  const canonical = await resolveUploadPatientOptionsForDate(firestore, resolveIsoDate(undefined));
+  if (!canonical.patientOptions.length) {
+    return { bedId, patientName, patientRut };
+  }
+
+  const submittedRutKey = patientDocumentIdentityKey(patientRut);
+  const matched = canonical.patientOptions.find(option => {
+    if (!bedId || option.bedId !== bedId) return false;
+    const optionRutKey = patientDocumentIdentityKey(option.patientRut);
+    if (optionRutKey) {
+      return Boolean(submittedRutKey) && optionRutKey === submittedRutKey;
+    }
+    return true;
+  });
+
+  if (!matched) {
+    throw new HttpsError(
+      'failed-precondition',
+      'El paciente seleccionado ya no coincide con el censo vigente. Actualiza el selector antes de subir.'
+    );
+  }
+
+  return {
+    bedId: matched.bedId,
+    patientName: matched.patientName || patientName,
+    patientRut: matched.patientRut || patientRut,
+  };
+};
+
 const createdAtMatchesIsoDate = (createdAt, isoDate) => {
   const created = new Date(createdAt);
   if (Number.isNaN(created.getTime())) return false;
@@ -220,22 +254,12 @@ const resolveDownloadUrlForStoragePath = async (storage, storagePath) => {
   if (!storagePath) return null;
   const bucket = storage.bucket();
   const file = bucket.file(storagePath);
+  const isEmulator =
+    process.env.FUNCTIONS_EMULATOR === 'true' ||
+    Boolean(process.env.FIREBASE_STORAGE_EMULATOR_HOST);
 
-  try {
-    const [metadata] = await file.getMetadata();
-    const tokenValue = metadata?.metadata?.firebaseStorageDownloadTokens;
-    const token = String(tokenValue || '')
-      .split(',')
-      .find(Boolean);
-    const bucketName = bucket.name || metadata?.bucket;
-    if (token && bucketName) {
-      return buildFirebaseStorageDownloadUrl(bucketName, storagePath, token);
-    }
-  } catch (error) {
-    console.error('[prescriptions/readonly] failed to resolve metadata:', redactError(error));
-  }
-
-  if (typeof file.getSignedUrl === 'function') {
+  // Prefer short-lived signed URLs (15 min) so QR+PIN phones never receive permanent download tokens.
+  if (!isEmulator && typeof file.getSignedUrl === 'function') {
     try {
       const [signedUrl] = await file.getSignedUrl({
         action: 'read',
@@ -244,6 +268,23 @@ const resolveDownloadUrlForStoragePath = async (storage, storagePath) => {
       return signedUrl;
     } catch (error) {
       console.error('[prescriptions/readonly] failed to sign URL:', redactError(error));
+    }
+  }
+
+  // Local Storage emulator (or test doubles without getSignedUrl) fall back to metadata token URL.
+  if (isEmulator || typeof file.getSignedUrl !== 'function') {
+    try {
+      const [metadata] = await file.getMetadata();
+      const tokenValue = metadata?.metadata?.firebaseStorageDownloadTokens;
+      const token = String(tokenValue || '')
+        .split(',')
+        .find(Boolean);
+      const bucketName = bucket.name || metadata?.bucket;
+      if (token && bucketName) {
+        return buildFirebaseStorageDownloadUrl(bucketName, storagePath, token);
+      }
+    } catch (error) {
+      console.error('[prescriptions/readonly] failed to resolve metadata:', redactError(error));
     }
   }
 
@@ -302,6 +343,7 @@ module.exports = {
   listPrescriptionRecordsForDate,
   omitUndefined,
   optionalString,
+  resolveCanonicalPatientForSubmission,
   resolveIsoDate,
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,

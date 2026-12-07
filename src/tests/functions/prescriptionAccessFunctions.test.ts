@@ -495,9 +495,10 @@ describe('listPrescriptionUploadReadonlyRecords', () => {
       { field: 'createdAt', op: '<', value: '2026-05-05T06:00:00.000Z' },
     ]);
     expect(result.records[0].image.fullDownloadUrl).toMatch(
-      /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/hhr-test\.appspot\.com\/o\//
+      /^https:\/\/storage\.googleapis\.com\/hhr-test\.appspot\.com\/prescriptions\/hhr\/rx-today\/full\.jpg\?X-Goog-Expires=/
     );
-    expect(result.records[0].image.thumbnailDownloadUrl).toContain('alt=media');
+    expect(result.records[0].image.fullDownloadUrl).not.toContain('token=');
+    expect(result.records[0].image.thumbnailDownloadUrl).toContain('X-Goog-Expires=');
   });
 
   it('limits QR readonly access to today and yesterday', async () => {

@@ -124,6 +124,44 @@ describe('submitPrescriptionPhoto', () => {
     ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
+  it('validates patient identity against today census when dailyRecords are present', async () => {
+    const { admin, accessConfig, writtenPrescriptions, storedBlobs } = buildAdminHarness({
+      dailyRecords: {
+        '2026-05-04': {
+          beds: {
+            H5C1: {
+              bedId: 'H5C1',
+              patientName: 'Paciente Canónico',
+              rut: '11.111.111-1',
+            },
+          },
+        },
+      },
+    });
+    await seedPin(accessConfig, '7351');
+
+    const handler = createSubmitHandler({
+      firestore: admin.firestore(),
+      storage: admin.storage(),
+      resolveRoleForEmail: vi.fn(),
+    });
+
+    await expect(
+      handler(validPayload({ patientRut: '99.999.999-9' }), undefined)
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(Object.keys(storedBlobs)).toHaveLength(0);
+
+    const ok = (await handler(
+      validPayload({ patientName: 'Nombre Cliente Alterado', patientRut: '11111111-1' }),
+      undefined
+    )) as { id: string };
+    expect(writtenPrescriptions[ok.id]).toMatchObject({
+      bedId: 'H5C1',
+      patientName: 'Paciente Canónico',
+      patientRut: '11.111.111-1',
+    });
+  });
+
   describe('when the role of a signed-in caller cannot be read', () => {
     const session = { auth: { uid: 'google-1', token: { email: 'google@h.cl' } } };
     const rolesReadError = new Error('Synthetic roles read unavailable');

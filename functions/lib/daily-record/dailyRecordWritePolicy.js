@@ -221,10 +221,10 @@ const isWithinNurseEditingWindow = date => {
   return now > dayStart - 86_400_000 && now < dayStart + 172_800_000;
 };
 
-// Every nurse patch keeps to the window, clinical fields included, as the rules require of any
-// direct nurse update. The administrator has no window.
+// Every non-admin patch keeps to the editing window (SAVE-04), clinical fields included,
+// preventing doctors/editors from mutating closed historical days. Only admin has no window.
 const assertNursePatchWindow = ({ date, role }) => {
-  if (!isHospitalNurseRole(role) || isWithinNurseEditingWindow(date)) return;
+  if (isAdminRole(role) || isWithinNurseEditingWindow(date)) return;
   throw new HttpsError(
     'permission-denied',
     'The nurse editing window for this daily record has closed.'

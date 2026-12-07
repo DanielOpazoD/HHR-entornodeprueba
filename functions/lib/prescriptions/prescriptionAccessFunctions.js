@@ -23,6 +23,7 @@ const {
   listPrescriptionRecordsForDate,
   omitUndefined,
   optionalString,
+  resolveCanonicalPatientForSubmission,
   resolveIsoDate,
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,
@@ -296,7 +297,7 @@ const createSubmitHandler =
     if (!PRESCRIPTION_TYPES.has(payload.prescriptionType)) {
       throw new HttpsError('invalid-argument', 'Tipo de receta inválido.');
     }
-    resolveAssignmentScope(payload);
+    const assignmentScope = resolveAssignmentScope(payload);
 
     const uploaderIdentity = await resolveUploaderIdentity({
       firestore,
@@ -304,6 +305,10 @@ const createSubmitHandler =
       payload,
       resolveRoleForEmail,
     });
+    const resolvedPatient =
+      assignmentScope === 'patient'
+        ? await resolveCanonicalPatientForSubmission(firestore, payload)
+        : null;
     const { fullBuffer, thumbBuffer, width, height } = decodeAndValidateImagePayload(payload);
     const uploadSlotId = await reservePrescriptionUploadSlot(firestore);
 
@@ -328,7 +333,7 @@ const createSubmitHandler =
 
       const record = buildPrescriptionRecord({
         prescriptionId,
-        payload,
+        payload: resolvedPatient ? { ...payload, ...resolvedPatient } : payload,
         uploaderIdentity,
         fullPath,
         thumbPath,
