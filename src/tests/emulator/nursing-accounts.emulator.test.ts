@@ -242,12 +242,14 @@ const enabled = Boolean(
         )
       );
       const clinicalFile = (client: ReturnType<RulesTestEnvironment['authenticatedContext']>) =>
-        client.storage().ref('censo-diario/nursing-session.txt');
+        client.storage().ref('censo-diario/nursing-session.xlsx');
       const writeClinicalFile = (
         client: ReturnType<RulesTestEnvironment['authenticatedContext']>
       ) =>
         Promise.resolve(
-          clinicalFile(client).put(new Uint8Array([1]), { contentType: 'text/plain' })
+          clinicalFile(client).put(new Uint8Array([1]), {
+            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          })
         );
       const sharedRules = rules.authenticatedContext(
         sharedContext.auth.uid,
