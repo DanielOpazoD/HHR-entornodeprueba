@@ -6,26 +6,13 @@ import type { DailyRecordCsvExportState } from '@/types/domain/dailyRecordSlices
 import { BEDS } from '@/constants/beds';
 import { CSV_HEADERS } from '@/constants/export';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import { escapeCsvValue } from '@/utils/csvUtils';
 import { resolveExportableNursesText } from '@/services/staff/dailyRecordStaffingPresentation';
 import { resolveEffectiveUpcState } from '@/shared/census/upcBedPolicy';
 import {
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
-
-const escapeCsvValue = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  const stringValue = String(value);
-  if (
-    stringValue.includes(',') ||
-    stringValue.includes('"') ||
-    stringValue.includes('\n') ||
-    stringValue.includes('\r')
-  ) {
-    return `"${stringValue.replace(/"/g, '""')}"`;
-  }
-  return stringValue;
-};
 
 const resolveNurseField = (record: DailyRecordCsvExportState): string =>
   resolveExportableNursesText(record);

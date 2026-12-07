@@ -6,6 +6,8 @@
  * can be 5–12 MB; this reduces them to ~200–500 KB.
  */
 
+import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -113,19 +115,7 @@ const resolveOutputType = (): string =>
   supportsOutputType(PREFERRED_OUTPUT_TYPE) ? PREFERRED_OUTPUT_TYPE : FALLBACK_OUTPUT_TYPE;
 
 const canvasToBlob = (canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> =>
-  new Promise((resolve, reject) => {
-    canvas.toBlob(
-      blob => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error('Canvas toBlob returned null'));
-        }
-      },
-      type,
-      quality
-    );
-  });
+  canvasToBlobOrThrow(canvas, type, quality, 'Canvas toBlob returned null');
 
 const compressWithOptions = async (
   file: File,

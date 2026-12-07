@@ -17,6 +17,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { DailyRecord } from '@/types/domain/dailyRecord';
+import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
 import { COLLECTIONS, getActiveHospitalId } from '@/constants/firestorePaths';
 import {
   docToRecord,
@@ -199,14 +200,8 @@ export const getAvailableDatesFromFirestore = async (): Promise<string[]> => {
  */
 export const RECENT_CENSUS_WINDOW_DAYS = 30;
 
-export const shiftIsoDate = (date: string, deltaDays: number): string => {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) {
-    return date;
-  }
-  parsed.setUTCDate(parsed.getUTCDate() + deltaDays);
-  return parsed.toISOString().slice(0, 10);
-};
+export const shiftIsoDate = (date: string, deltaDays: number): string =>
+  isCalendarDate(date) ? addCalendarDays(date, deltaDays) : date;
 
 const readCensusDateWindow = async (fromDate: string, beforeDate?: string): Promise<string[]> => {
   const constraints = [where(documentId(), '>=', fromDate)];

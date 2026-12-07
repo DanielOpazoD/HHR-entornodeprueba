@@ -2,21 +2,12 @@ import type { ClinicalExplorerPatient } from '@/features/census/controllers/clin
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import { escapeHtml } from '@/utils/htmlEscape';
 
 export interface PrintableIndication {
   title: string;
   text: string;
 }
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-const escapeHtml = (value: string): string =>
-  value.replace(/[&<>"']/g, character => HTML_ESCAPES[character] ?? character);
 
 const STYLE = `
   @page { size: letter; margin: 16mm 14mm; }

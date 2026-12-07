@@ -5,9 +5,10 @@ import type { ClinicalEvent } from '@/types/domain/patient';
 
 import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
+import { PatientStatus } from '@/domain/handoff/patientContracts';
 import { ClinicalEventsPanel } from './ClinicalEventsPanel';
-import { resolveClinicalEventsCellState } from '@/features/handoff/controllers/handoffRowCellsController';
 import { MedicalBadge } from '@/components/ui/base/MedicalBadge';
+import type { MedicalBadgeVariant } from '@/shared/ui/medicalBadgeContracts';
 
 interface HandoffDiagnosisCellProps {
   patient: PatientData;
@@ -34,17 +35,15 @@ export const HandoffDiagnosisCell: React.FC<HandoffDiagnosisCellProps> = ({
 }) => {
   const canManageEvents =
     Boolean(onClinicalEventAdd) && Boolean(onClinicalEventUpdate) && Boolean(onClinicalEventDelete);
-  const clinicalEventsCellState = resolveClinicalEventsCellState({
-    patientStatus: patient.status,
-    isSubRow,
-    hasEvents,
-    canAdd: Boolean(onClinicalEventAdd),
-    canUpdate: Boolean(onClinicalEventUpdate),
-    canDelete: Boolean(onClinicalEventDelete),
-    showEvents,
-  });
-  const { canToggleEvents, shouldRenderEventsPanel, showStatusBadge, statusVariant } =
-    clinicalEventsCellState;
+  const statusVariant: MedicalBadgeVariant =
+    patient.status === PatientStatus.GRAVE
+      ? 'red'
+      : patient.status === PatientStatus.DE_CUIDADO
+        ? 'orange'
+        : 'green';
+  const canToggleEvents = !isSubRow && (Boolean(onClinicalEventAdd) || hasEvents);
+  const shouldRenderEventsPanel = showEvents && canManageEvents;
+  const showStatusBadge = !showEvents;
 
   return (
     <td className="p-1.5 border-r border-slate-200/60 w-[220px] text-slate-700 align-top relative print:w-20 print:text-[10px] print:leading-tight print:p-1">

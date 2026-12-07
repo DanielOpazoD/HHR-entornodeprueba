@@ -1,5 +1,4 @@
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
-import type { ConfirmOptions } from '@/context/uiContracts';
 import { getClinicalDocumentDefinition } from '@/domain/clinical-documents/definitions';
 
 /** Serializes a clinical document record to JSON, returning empty string for null. */
@@ -61,19 +60,4 @@ export const buildClinicalDocumentActor = (
   email: user?.email || '',
   displayName: formatClinicalDocumentAuthorName(user?.displayName || user?.email || 'Usuario'),
   role: role || 'viewer',
-});
-
-/** Assembles the notification port (success, warning, error, info, confirm) for workspace actions. */
-export const buildClinicalDocumentWorkspaceNotifyPort = (
-  success: (title: string, message?: string) => void,
-  warning: (title: string, message?: string) => void,
-  notifyError: (title: string, message?: string) => void,
-  info: (title: string, message?: string) => void,
-  confirm: (options: ConfirmOptions) => Promise<boolean>
-) => ({
-  success,
-  warning,
-  error: notifyError,
-  info,
-  confirm,
 });

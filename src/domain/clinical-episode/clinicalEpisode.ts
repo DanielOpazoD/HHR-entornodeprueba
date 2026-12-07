@@ -1,4 +1,5 @@
 import type { PatientEpisodeContract } from '@/domain/clinical-episode/clinicalEpisodeContracts';
+import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
 import {
   isNewAdmissionForClinicalDay,
   normalizeDateOnly,
@@ -90,13 +91,8 @@ const uniqueNonEmpty = (values: Array<string | undefined | null>): string[] =>
     new Set(values.map(value => String(value || '').trim()).filter(value => value.length > 0))
   );
 
-const shiftIsoDate = (isoDate: string, deltaDays: number): string | null => {
-  if (!ISO_DATE_ONLY_PATTERN.test(isoDate)) return null;
-  const date = new Date(`${isoDate}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) return null;
-  date.setUTCDate(date.getUTCDate() + deltaDays);
-  return date.toISOString().slice(0, 10);
-};
+const shiftIsoDate = (isoDate: string, deltaDays: number): string | null =>
+  isCalendarDate(isoDate) ? addCalendarDays(isoDate, deltaDays) : null;
 
 export const buildLegacyClinicalDocumentEpisodeLookupKeys = ({
   rut,

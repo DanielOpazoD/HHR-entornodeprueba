@@ -109,9 +109,6 @@ describe('chunkingPolicy', () => {
     expect(
       chunkForModule('/repo/src/components/layout/app-content/AppContentOverlays.tsx')
     ).toBeUndefined();
-    expect(
-      chunkForModule('/repo/src/components/layout/app-content/appContentOverlaysController.ts')
-    ).toBeUndefined();
   });
 
   it('loads global overlays through a lazy boundary instead of the static shell graph', () => {

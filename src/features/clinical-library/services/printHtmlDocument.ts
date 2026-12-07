@@ -8,6 +8,9 @@ import {
   defaultBrowserWindowRuntime,
   type BrowserWindowRuntime,
 } from '@/shared/runtime/browserWindowRuntimeCore';
+import { escapeHtml } from '@/utils/htmlEscape';
+
+export { escapeHtml };
 
 export interface PrintableHtmlDocument {
   title: string;
@@ -18,14 +21,6 @@ export interface PrintableHtmlDocument {
 
 export const buildPrintableHtml = (document: PrintableHtmlDocument): string =>
   `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(document.title)}</title><style>${document.styles}</style></head><body>${document.body}</body></html>`;
-
-export const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 export type PrintHtmlOutcome = 'printed' | 'blocked';
 

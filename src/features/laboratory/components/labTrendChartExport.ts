@@ -1,20 +1,17 @@
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
 const EXPORT_SCALE = 2;
 const EXPORT_PADDING = 0;
 const FALLBACK_WIDTH = 960;
 const FALLBACK_HEIGHT = 640;
 
 const canvasToBlob = (canvas: HTMLCanvasElement): Promise<Blob> =>
-  new Promise((resolve, reject) => {
-    canvas.toBlob(blob => {
-      if (blob) {
-        resolve(blob);
-        return;
-      }
-
-      reject(new Error('No se pudo generar el archivo PNG de tendencias.'));
-    }, 'image/png');
-  });
+  canvasToBlobOrThrow(
+    canvas,
+    'image/png',
+    undefined,
+    'No se pudo generar el archivo PNG de tendencias.'
+  );
 
 const drawRoundedRect = (
   context: CanvasRenderingContext2D,

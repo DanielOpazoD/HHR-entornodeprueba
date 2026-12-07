@@ -3,7 +3,7 @@ import { Bookmark } from '@/features/bookmarks/types/bookmarks';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ChevronUp, ChevronDown, Trash2, Edit2, GripVertical, Save } from 'lucide-react';
-import { useBookmarkManagerActions } from '@/features/bookmarks/hooks/useBookmarkManagerActions';
+import { deleteBookmark, reorderBookmarks } from '@/features/bookmarks/services/bookmarkService';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { useOptionalUI } from '@/context/UIContext';
 import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
@@ -23,7 +23,6 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
   onEdit,
 }) => {
   const ui = useOptionalUI();
-  const { saveBookmarkOrder, removeBookmark } = useBookmarkManagerActions();
   const [localBookmarks, setLocalBookmarks] = useState<Bookmark[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -53,7 +52,7 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
   const handleSaveOrder = async () => {
     setIsSaving(true);
     try {
-      await saveBookmarkOrder(localBookmarks);
+      await reorderBookmarks(localBookmarks);
       setHasChanges(false);
       onClose();
     } catch (error) {
@@ -79,7 +78,7 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
         })
       : defaultBrowserWindowRuntime.confirm('¿Eliminar este marcador?');
     if (confirmed) {
-      await removeBookmark(id);
+      await deleteBookmark(id);
     }
   };
 

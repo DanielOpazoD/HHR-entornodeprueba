@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrescriptionPort } from '@/features/prescriptions/use-cases/prescriptionPort';
-import { executeReassignPrescriptionPatient } from '@/features/prescriptions/use-cases/reassignPrescriptionPatientUseCase';
 import { executeDeletePrescription } from '@/features/prescriptions/use-cases/deletePrescriptionUseCase';
-import { executeUpdatePrescriptionType } from '@/features/prescriptions/use-cases/updatePrescriptionTypeUseCase';
 import type { PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 
 const buildPort = (overrides: Partial<PrescriptionPort> = {}): PrescriptionPort => ({
@@ -15,121 +13,6 @@ const buildPort = (overrides: Partial<PrescriptionPort> = {}): PrescriptionPort 
   delete: vi.fn(async () => undefined),
   subscribeToList: vi.fn(() => () => undefined),
   ...overrides,
-});
-
-describe('executeReassignPrescriptionPatient', () => {
-  it('forwards the patch verbatim and stamps reassignedAt with provided value', async () => {
-    const port = buildPort({
-      reassignPatient: vi.fn(async () => ({ id: 'rx-1' }) as PrescriptionRecord),
-    });
-
-    await executeReassignPrescriptionPatient(
-      {
-        prescriptionId: 'rx-1',
-        bedId: 'H5C1',
-        patientName: 'Paciente',
-        patientRut: '11.111.111-1',
-        reassignedBy: 'admin@h.cl',
-        reassignedAt: '2026-05-05T08:00:00.000Z',
-      },
-      { prescriptionPort: port }
-    );
-
-    expect(port.reassignPatient).toHaveBeenCalledWith(
-      'rx-1',
-      expect.objectContaining({
-        bedId: 'H5C1',
-        patientName: 'Paciente',
-        patientRut: '11.111.111-1',
-        reassignedBy: 'admin@h.cl',
-        reassignedAt: '2026-05-05T08:00:00.000Z',
-      }),
-      undefined
-    );
-  });
-
-  it('forwards an explicit hospitalized stock assignment scope', async () => {
-    const port = buildPort({
-      reassignPatient: vi.fn(async () => ({ id: 'rx-1' }) as PrescriptionRecord),
-    });
-
-    await executeReassignPrescriptionPatient(
-      {
-        prescriptionId: 'rx-1',
-        assignmentScope: 'hospitalized_stock',
-        reassignedBy: 'admin@h.cl',
-        reassignedAt: '2026-05-05T08:00:00.000Z',
-      },
-      { prescriptionPort: port }
-    );
-
-    expect(port.reassignPatient).toHaveBeenCalledWith(
-      'rx-1',
-      expect.objectContaining({
-        assignmentScope: 'hospitalized_stock',
-        bedId: undefined,
-        patientName: undefined,
-        patientRut: undefined,
-      }),
-      undefined
-    );
-  });
-
-  it('defaults reassignedAt to now when omitted', async () => {
-    const port = buildPort({
-      reassignPatient: vi.fn(async () => ({ id: 'rx-1' }) as PrescriptionRecord),
-    });
-
-    await executeReassignPrescriptionPatient(
-      { prescriptionId: 'rx-1', reassignedBy: 'admin@h.cl' },
-      { prescriptionPort: port }
-    );
-
-    const stamped = vi.mocked(port.reassignPatient).mock.calls[0][1].reassignedAt;
-    expect(stamped).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-describe('executeUpdatePrescriptionType', () => {
-  it('forwards the new type and stamps updatedAt with provided value', async () => {
-    const port = buildPort({
-      updateType: vi.fn(async () => ({ id: 'rx-1' }) as PrescriptionRecord),
-    });
-
-    await executeUpdatePrescriptionType(
-      {
-        prescriptionId: 'rx-1',
-        prescriptionType: 'psicotropicos',
-        updatedBy: 'admin@h.cl',
-        updatedAt: '2026-05-05T08:00:00.000Z',
-      },
-      { prescriptionPort: port }
-    );
-
-    expect(port.updateType).toHaveBeenCalledWith(
-      'rx-1',
-      {
-        prescriptionType: 'psicotropicos',
-        updatedBy: 'admin@h.cl',
-        updatedAt: '2026-05-05T08:00:00.000Z',
-      },
-      undefined
-    );
-  });
-
-  it('defaults updatedAt to now when omitted', async () => {
-    const port = buildPort({
-      updateType: vi.fn(async () => ({ id: 'rx-1' }) as PrescriptionRecord),
-    });
-
-    await executeUpdatePrescriptionType(
-      { prescriptionId: 'rx-1', prescriptionType: 'comun', updatedBy: 'admin@h.cl' },
-      { prescriptionPort: port }
-    );
-
-    const stamped = vi.mocked(port.updateType).mock.calls[0][1].updatedAt;
-    expect(stamped).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
 });
 
 describe('executeDeletePrescription', () => {

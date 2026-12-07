@@ -1,9 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { ArrowLeft, FileDown, Grid3x3, Inbox, List, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { executeReassignPrescriptionPatient } from '@/features/prescriptions/use-cases/reassignPrescriptionPatientUseCase';
 import { executeDeletePrescription } from '@/features/prescriptions/use-cases/deletePrescriptionUseCase';
-import { executeUpdatePrescriptionType } from '@/features/prescriptions/use-cases/updatePrescriptionTypeUseCase';
+import { defaultPrescriptionPort } from '@/features/prescriptions/use-cases/prescriptionPort';
 import {
   type PrescriptionRecord,
   type PrescriptionType,
@@ -65,12 +64,12 @@ export const PrescriptionVisorView: React.FC = () => {
     }) => {
       if (!selected) return;
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      const updated = await executeReassignPrescriptionPatient({
-        prescriptionId: selected.id,
+      const updated = await defaultPrescriptionPort.reassignPatient(selected.id, {
         bedId: patch.clear ? undefined : patch.bedId,
         patientName: patch.clear ? undefined : patch.patientName,
         patientRut: patch.clear ? undefined : patch.patientRut,
         reassignedBy,
+        reassignedAt: new Date().toISOString(),
       });
       setSelected(updated);
     },
@@ -81,10 +80,10 @@ export const PrescriptionVisorView: React.FC = () => {
     async (nextType: PrescriptionType) => {
       if (!selected) return;
       const updatedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      const updated = await executeUpdatePrescriptionType({
-        prescriptionId: selected.id,
+      const updated = await defaultPrescriptionPort.updateType(selected.id, {
         prescriptionType: nextType,
         updatedBy,
+        updatedAt: new Date().toISOString(),
       });
       setSelected(updated);
     },
@@ -97,12 +96,12 @@ export const PrescriptionVisorView: React.FC = () => {
       target: { bedId: string; patientName: string; patientRut: string }
     ) => {
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await executeReassignPrescriptionPatient({
-        prescriptionId: record.id,
+      await defaultPrescriptionPort.reassignPatient(record.id, {
         bedId: target.bedId,
         patientName: target.patientName || undefined,
         patientRut: target.patientRut || undefined,
         reassignedBy,
+        reassignedAt: new Date().toISOString(),
       });
     },
     [auth.currentUser]
@@ -119,12 +118,12 @@ export const PrescriptionVisorView: React.FC = () => {
       }
     ) => {
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await executeReassignPrescriptionPatient({
-        prescriptionId: record.id,
+      await defaultPrescriptionPort.reassignPatient(record.id, {
         bedId: patch.clear ? undefined : patch.bedId,
         patientName: patch.clear ? undefined : patch.patientName,
         patientRut: patch.clear ? undefined : patch.patientRut,
         reassignedBy,
+        reassignedAt: new Date().toISOString(),
       });
     },
     [auth.currentUser]
@@ -133,10 +132,10 @@ export const PrescriptionVisorView: React.FC = () => {
   const handleGridAssignStock = useCallback(
     async (record: PrescriptionRecord) => {
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await executeReassignPrescriptionPatient({
-        prescriptionId: record.id,
+      await defaultPrescriptionPort.reassignPatient(record.id, {
         assignmentScope: 'hospitalized_stock',
         reassignedBy,
+        reassignedAt: new Date().toISOString(),
       });
     },
     [auth.currentUser]
@@ -145,10 +144,10 @@ export const PrescriptionVisorView: React.FC = () => {
   const handleGridUpdateType = useCallback(
     async (record: PrescriptionRecord, nextType: PrescriptionType) => {
       const updatedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await executeUpdatePrescriptionType({
-        prescriptionId: record.id,
+      await defaultPrescriptionPort.updateType(record.id, {
         prescriptionType: nextType,
         updatedBy,
+        updatedAt: new Date().toISOString(),
       });
     },
     [auth.currentUser]

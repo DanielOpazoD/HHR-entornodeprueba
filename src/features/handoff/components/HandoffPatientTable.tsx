@@ -6,11 +6,11 @@ import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContract
 
 import type { ClinicalEvent } from '@/types/domain/patient';
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import {
   buildSpecialistHandoffIdentity,
   specialistHandoffIdentityKey,
 } from '@/features/handoff/services/specialistMedicalHandoffIdentity';
-import { resolveHandoffPatientRowPlan } from '@/features/handoff/controllers/handoffPatientTableController';
 import { WoundCarePhotoCountProvider } from '@/features/wound-care/public';
 import { HandoffRow } from './HandoffRow';
 import { Maximize2, Minimize2 } from 'lucide-react';
@@ -179,20 +179,26 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
 
   const rowPlans = useMemo(
     () =>
-      visibleBeds.map(bed => ({
-        bed,
-        rowPlan: resolveHandoffPatientRowPlan(bed, record.beds[bed.id], {
-          shouldShowPatient,
-        }),
-      })),
+      visibleBeds.map(bed => {
+        const patient = record.beds[bed.id];
+        const shouldShowMainRow = Boolean(
+          patient && (patient.isBlocked || !patient.patientName || shouldShowPatient(bed.id))
+        );
+        const basePatient = shouldShowMainRow && patient ? patient : createEmptyPatient('');
+        return {
+          bed,
+          basePatient,
+          shouldRenderClinicalCrib:
+            shouldShowMainRow && Boolean(patient?.clinicalCrib?.patientName),
+        };
+      }),
     [visibleBeds, record.beds, shouldShowPatient]
   );
 
   const visibleEpisodeKeys = useMemo(() => {
     const keys: string[] = [];
-    for (const { rowPlan } of rowPlans) {
-      if (!rowPlan.shouldRender || !rowPlan.shouldRenderMainRow) continue;
-      const { rut, admissionDate, admissionTime } = rowPlan.basePatient;
+    for (const { basePatient } of rowPlans) {
+      const { rut, admissionDate, admissionTime } = basePatient;
       if (!rut?.trim() || !admissionDate?.trim()) continue;
       keys.push(buildClinicalEpisodeKey(rut, admissionDate, admissionTime));
     }
@@ -295,28 +301,20 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
               </tr>
             </thead>
             <tbody>
-              {rowPlans.map(({ bed, rowPlan }) => {
-                if (!rowPlan.shouldRender) {
-                  return null;
-                }
-
-                return (
-                  <React.Fragment key={bed.id}>
-                    {rowPlan.shouldRenderMainRow
-                      ? renderRow(bed, rowPlan.basePatient, {
-                          isNested: false,
-                          forcedExpand: allEventsExpanded,
-                        })
-                      : null}
-                    {rowPlan.shouldRenderClinicalCrib && rowPlan.basePatient.clinicalCrib
-                      ? renderRow(bed, rowPlan.basePatient.clinicalCrib, {
-                          isNested: true,
-                          forcedExpand: allEventsExpanded,
-                        })
-                      : null}
-                  </React.Fragment>
-                );
-              })}
+              {rowPlans.map(({ bed, basePatient, shouldRenderClinicalCrib }) => (
+                <React.Fragment key={bed.id}>
+                  {renderRow(bed, basePatient, {
+                    isNested: false,
+                    forcedExpand: allEventsExpanded,
+                  })}
+                  {shouldRenderClinicalCrib && basePatient.clinicalCrib
+                    ? renderRow(bed, basePatient.clinicalCrib, {
+                        isNested: true,
+                        forcedExpand: allEventsExpanded,
+                      })
+                    : null}
+                </React.Fragment>
+              ))}
 
               {!hasAnyPatients && (
                 <tr>

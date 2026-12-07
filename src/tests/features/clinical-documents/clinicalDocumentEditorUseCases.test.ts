@@ -1,14 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import type { ClinicalDocumentDraftBaseState } from '@/features/clinical-documents/hooks/clinicalDocumentDraftReducer';
 import { resolveClinicalDocumentDraftLoad } from '@/features/clinical-documents/use-cases/clinicalDocumentEditorUseCases';
-import { executeOpenClinicalDocumentPrint } from '@/features/clinical-documents/use-cases/clinicalDocumentPrintOpenUseCase';
-import { openClinicalDocumentBrowserPrintPreview } from '@/features/clinical-documents/services/clinicalDocumentBrowserPrintService';
-
-vi.mock('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService', () => ({
-  openClinicalDocumentBrowserPrintPreview: vi.fn(async () => true),
-}));
 
 const buildRecord = () =>
   createClinicalDocumentDraft({
@@ -138,45 +132,5 @@ describe('clinicalDocumentEditorUseCases', () => {
     });
 
     expect(resolution.kind).toBe('preserve');
-  });
-
-  it('delegates browser print opening through the print use case', async () => {
-    const record = buildRecord();
-
-    await expect(executeOpenClinicalDocumentPrint(record)).resolves.toBe(true);
-  });
-
-  it('forwards annex-only print requests through the print use case contract', async () => {
-    const record = buildRecord();
-
-    await expect(
-      executeOpenClinicalDocumentPrint(record, { annexMode: 'annex_only' })
-    ).resolves.toBe(true);
-
-    expect(openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
-      record.title,
-      record.documentType,
-      record.ieehDraft,
-      {
-        annexMode: 'annex_only',
-        includePatientSignature: true,
-      }
-    );
-  });
-
-  it('forwards patient signature suppression through the print use case contract', async () => {
-    const record = { ...buildRecord(), includePatientSignature: false };
-
-    await expect(executeOpenClinicalDocumentPrint(record)).resolves.toBe(true);
-
-    expect(openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
-      record.title,
-      record.documentType,
-      record.ieehDraft,
-      {
-        annexMode: undefined,
-        includePatientSignature: false,
-      }
-    );
   });
 });

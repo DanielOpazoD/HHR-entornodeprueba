@@ -25,10 +25,22 @@ interface UseClinicalDocumentWorkspaceExportActionsParams {
   notify: NotificationPort;
 }
 
-const loadClinicalDocumentPrintUseCase = async () =>
-  import('@/features/clinical-documents/use-cases/clinicalDocumentPrintOpenUseCase').then(
-    module => module.executeOpenClinicalDocumentPrint
+const openClinicalDocumentPrint = async (
+  record: ClinicalDocumentRecord,
+  options: { annexMode?: ClinicalDocumentAnnexPrintMode } = {}
+): Promise<boolean> => {
+  const { openClinicalDocumentBrowserPrintPreview } =
+    await import('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService');
+  return openClinicalDocumentBrowserPrintPreview(
+    record.title,
+    record.documentType,
+    record.ieehDraft,
+    {
+      annexMode: options.annexMode,
+      includePatientSignature: record.includePatientSignature ?? true,
+    }
   );
+};
 
 const downloadClinicalDocumentJson = (document: ClinicalDocumentRecord) => {
   const blob = new Blob([stringifyClinicalDocumentJsonExport(document)], {
@@ -154,12 +166,11 @@ export const useClinicalDocumentWorkspaceExportActions = ({
 
   const handlePrint = useCallback(async () => {
     if (!selectedDocument) return;
-    const executeOpenClinicalDocumentPrint = await loadClinicalDocumentPrintUseCase();
     const annexMode: ClinicalDocumentAnnexPrintMode =
       selectedDocument.annexContent?.trim() && selectedDocument.annexIncludedInPrint === false
         ? 'exclude'
         : 'include';
-    const opened = await executeOpenClinicalDocumentPrint(selectedDocument, { annexMode });
+    const opened = await openClinicalDocumentPrint(selectedDocument, { annexMode });
     if (!opened) {
       recordOperationalTelemetry({
         category: 'export',
@@ -211,9 +222,8 @@ export const useClinicalDocumentWorkspaceExportActions = ({
       return;
     }
 
-    const executeOpenClinicalDocumentPrint = await loadClinicalDocumentPrintUseCase();
     const pageTitle = `Anexo del documento - ${selectedDocument.patientName || selectedDocument.title}`;
-    const opened = await executeOpenClinicalDocumentPrint(
+    const opened = await openClinicalDocumentPrint(
       {
         ...selectedDocument,
         title: pageTitle,

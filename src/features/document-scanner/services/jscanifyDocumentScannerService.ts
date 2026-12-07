@@ -1,3 +1,4 @@
+import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
 import type { DocumentScanFilterMode } from './documentFilterProfiles';
 import {
   getDocumentPage,
@@ -118,13 +119,7 @@ export const redetectDocumentScanPage = async (
 };
 
 const canvasToBlob = (canvas: HTMLCanvasElement, quality = 0.88): Promise<Blob> =>
-  new Promise((resolve, reject) => {
-    canvas.toBlob(
-      blob => (blob ? resolve(blob) : reject(new Error('No se pudo generar la imagen procesada.'))),
-      'image/jpeg',
-      quality
-    );
-  });
+  canvasToBlobOrThrow(canvas, 'image/jpeg', quality, 'No se pudo generar la imagen procesada.');
 
 const encodeCanvasWithinBudget = async (
   source: HTMLCanvasElement,
