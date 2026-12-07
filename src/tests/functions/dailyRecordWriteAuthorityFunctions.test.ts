@@ -477,4 +477,72 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
 
     expect(set).not.toHaveBeenCalled();
   });
+
+  it('rejects non-admin roles (doctor_urgency, doctor_specialist, editor) patching closed historical days', async () => {
+    for (const role of ['doctor_urgency', 'doctor_specialist', 'editor'] as const) {
+      const { admin, set } = createAdminMock({
+        remoteData: {
+          ...makeRecord(),
+          date: '2026-01-10',
+          lastUpdated: '2026-01-10T10:00:00.000Z',
+        },
+      });
+      const functionsApi = createDailyRecordWriteAuthorityFunctions({
+        firestore: admin.firestore(),
+        Timestamp: admin.firestore.Timestamp,
+        resolveRoleForEmail: vi.fn().mockResolvedValue(role),
+      });
+
+      await expect(
+        functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
+            expectedLastUpdated: '2026-01-10T10:00:00.000Z',
+            date: '2026-01-10',
+            mode: 'enforced',
+            origin: 'direct_partial_update',
+            patch: { 'beds.R1.pathology': 'Cambio historico indebido' },
+          },
+          ...makeContext(),
+        })
+      ).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+      expect(set).not.toHaveBeenCalled();
+    }
+  });
+
+  it('strips parenthesized patient names from errorMessage stored in functionsTelemetry', async () => {
+    const emptyRecord = {
+      ...makeRecord(),
+      beds: { R1: { bedId: 'R1', patientName: '', rut: '', isBlocked: false } },
+    };
+    const { admin, telemetryAdd } = createAdminMock({
+      remoteData: makeRecord(),
+    });
+    const functionsApi = createDailyRecordWriteAuthorityFunctions({
+      firestore: admin.firestore(),
+      Timestamp: admin.firestore.Timestamp,
+      resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
+    });
+
+    await expect(
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
+          expectedLastUpdated: makeRecord().lastUpdated,
+          date: '2026-05-13',
+          mode: 'enforced',
+          origin: 'outbox',
+          record: emptyRecord,
+        },
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    expect(telemetryAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failure',
+        errorMessage: expect.not.stringContaining('Paciente Uno'),
+      })
+    );
+  });
 });

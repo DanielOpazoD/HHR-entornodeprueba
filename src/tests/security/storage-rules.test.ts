@@ -407,8 +407,9 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     await assertFails(uploadClinicalAttachment(unauth, target, new Uint8Array(64), 'image/png'));
   });
 
-  it('keeps prescription Storage blobs readable by clinical staff (including specialists) and never client-writable', async () => {
+  it('keeps prescription Storage blobs readable by clinical staff (including specialists), never client-uploaded, and deletable only by admin/nursing', async () => {
     const target = 'prescriptions/hhr/rx-1/full.jpg';
+    const targetNurse = 'prescriptions/hhr/rx-2/full.jpg';
     const backupTarget = 'censo-diario/hhr/export.pdf';
     const admin = testEnv.authenticatedContext('rx_admin', { role: 'admin' }).storage();
     const nurse = testEnv.authenticatedContext('rx_nurse', { role: 'nurse_hospital' }).storage();
@@ -421,6 +422,11 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     await testEnv.withSecurityRulesDisabled(async bypass => {
       await uploadBytes(
         ref(bypass.storage(), target),
+        new Blob([new Uint8Array(64)], { type: 'image/jpeg' }),
+        { contentType: 'image/jpeg' }
+      );
+      await uploadBytes(
+        ref(bypass.storage(), targetNurse),
         new Blob([new Uint8Array(64)], { type: 'image/jpeg' }),
         { contentType: 'image/jpeg' }
       );
@@ -441,6 +447,10 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     await assertFails(
       uploadClinicalAttachment(specialist, target, new Uint8Array(64), 'image/jpeg')
     );
-    await assertFails(deleteObject(ref(admin, target)));
+    await assertFails(deleteObject(ref(doctor, target)));
+    await assertFails(deleteObject(ref(specialist, target)));
+    await assertFails(deleteObject(ref(unauth, target)));
+    await assertSucceeds(deleteObject(ref(admin, target)));
+    await assertSucceeds(deleteObject(ref(nurse, targetNurse)));
   });
 });

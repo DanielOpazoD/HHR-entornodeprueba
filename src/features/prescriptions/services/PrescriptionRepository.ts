@@ -11,9 +11,34 @@
 import { firestoreDb } from '@/services/storage/firestore';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
 
 const getPrescriptionsCollectionPath = (hospitalId: string = getActiveHospitalId()): string =>
   `hospitals/${hospitalId}/prescriptions`;
+
+const deleteStorageBlobBestEffort = async (storagePath: string | undefined): Promise<void> => {
+  if (!storagePath) return;
+  try {
+    const [{ ref, deleteObject }, storage] = await Promise.all([
+      import('firebase/storage'),
+      defaultStorageRuntime.getStorage(),
+    ]);
+    await deleteObject(ref(storage, storagePath));
+  } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined;
+    if (code === 'storage/object-not-found' || code === 'storage/unauthorized') {
+      return;
+    }
+    recordOperationalTelemetry({
+      category: 'prescription',
+      status: 'degraded',
+      operation: 'delete',
+      issues: ['No se pudo eliminar la imagen de receta en Storage.'],
+      context: { code },
+    });
+  }
+};
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { safeParsePrescriptionRecord } from '@/features/prescriptions/schemas/prescriptionSchemas';
 import type {
@@ -154,8 +179,18 @@ export const PrescriptionRepository = {
     return next;
   },
 
-  async delete(prescriptionId: string, hospitalId: string = getActiveHospitalId()): Promise<void> {
+  async delete(
+    prescriptionId: string,
+    hospitalId: string = getActiveHospitalId(),
+    imagePaths?: { storagePath?: string; thumbnailStoragePath?: string }
+  ): Promise<void> {
     if (!isFirestoreEnabled()) return;
+    const resolvedPaths =
+      imagePaths ?? (await this.get(prescriptionId, hospitalId).catch(() => null))?.image;
+    await Promise.all([
+      deleteStorageBlobBestEffort(resolvedPaths?.storagePath),
+      deleteStorageBlobBestEffort(resolvedPaths?.thumbnailStoragePath),
+    ]);
     await firestoreDb.deleteDoc(getPrescriptionsCollectionPath(hospitalId), prescriptionId);
   },
 

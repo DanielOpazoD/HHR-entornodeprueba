@@ -129,6 +129,14 @@ service firebase.storage {
       ]);
     }
 
+    // Mirrors Firestore canEdit() on prescriptions manual deletion.
+    function canDeletePrescriptions() {
+      return hasNormalizedRole([
+        'admin',
+        'nurse_hospital'
+      ]);
+    }
+
     function canReadClinicalAttachments() {
       return hasNormalizedRole([
         'admin',

@@ -195,6 +195,9 @@ export const buildAdminHarness = (
           save: async (buffer: Buffer) => {
             storedBlobs[path] = buffer;
           },
+          getSignedUrl: async ({ expires }: { expires: number }) => [
+            `https://storage.googleapis.com/hhr-test.appspot.com/${path}?X-Goog-Expires=${expires}`,
+          ],
           getMetadata: async () => [
             {
               bucket: 'hhr-test.appspot.com',

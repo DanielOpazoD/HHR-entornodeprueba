@@ -128,19 +128,22 @@ describe('service worker and owner-only Storage objects', () => {
     );
   });
 
-  it('never stores a signature download, while other Storage reads keep their offline copy', async () => {
+  it('never stores any Firebase Storage clinical/private download (signatures, prescriptions, exports)', async () => {
+    const prescriptionUrl = `${BUCKET}/prescriptions%2Fhhr%2Frx-1%2Ffull.jpg?alt=media`;
     expect(await (await fetchThroughWorker(SIGNATURE_URL)).text()).toBe('bytes');
+    await fetchThroughWorker(prescriptionUrl);
     await fetchThroughWorker(EXPORT_URL);
 
-    expect(cacheStorage.cachedUrls()).toEqual([EXPORT_URL]);
+    expect(cacheStorage.cachedUrls()).toEqual([]);
   });
 
-  it('removes signatures an earlier worker cached when it activates', async () => {
+  it('purges legacy firebase runtime caches and Firebase Storage objects on activate', async () => {
     const firebase = await cacheStorage.open('firebase-v2.4.0');
     await firebase.put(SIGNATURE_URL, new Response('old signature'));
     await firebase.put(EXPORT_URL, new Response('export'));
     const images = await cacheStorage.open('images-v2.4.0');
     await images.put(`${BUCKET}/user-signatures%2Fuid-b%2Fsignature?alt=media`, new Response('b'));
+    await images.put('https://example.test/logo.png', new Response('logo'));
 
     const pending: Promise<unknown>[] = [];
     const activate = Object.assign(new Event('activate'), {
@@ -149,7 +152,8 @@ describe('service worker and owner-only Storage objects', () => {
     self.dispatchEvent(activate);
     await Promise.all(pending);
 
-    expect(cacheStorage.cachedUrls()).toEqual([EXPORT_URL]);
+    expect(cacheStorage.cachedUrls()).toEqual(['https://example.test/logo.png']);
+    expect(await cacheStorage.has('firebase-v2.4.0')).toBe(false);
   });
 
   it('deletes runtime caches from previous versions on activate while keeping current and precache entries', async () => {

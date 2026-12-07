@@ -78,6 +78,8 @@ const SESSION_KEYS_SURVIVING_LOGOUT = new Set([
   'hhr_recent_manual_logout_v1',
 ]);
 
+import { purgePrivateStorageObjectsFromCaches } from '@/services/pwa/privateStorageObjectCache';
+
 /** Legacy unprefixed localStorage keys that should also be shed on logout. */
 const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'MIGRATION_V1_PATIENT_MASTER',
@@ -85,6 +87,7 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'censusEmailRecipients',
   'cie10_ai_cache',
   'hanga_roa_hospital_data',
+  'hanga_roa_audit_logs',
 ];
 
 const clearUserScopedLocalStorage = (): void => {
@@ -120,6 +123,11 @@ const clearSensitiveSessionState = async (ownerKey: string | null): Promise<void
     }),
     Promise.resolve().then(clearUserScopedLocalStorage),
     Promise.resolve().then(clearUserScopedSessionStorage),
+    Promise.resolve().then(async () => {
+      if (typeof caches !== 'undefined') {
+        await purgePrivateStorageObjectsFromCaches(caches);
+      }
+    }),
   ]);
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length)

@@ -65,6 +65,18 @@ const idempotentAuthority = {
   violations: [],
 };
 
+const sanitizeTelemetryErrorMessage = errorMessage => {
+  if (typeof errorMessage !== 'string') return null;
+  const trimmed = errorMessage.trim();
+  if (!trimmed) return null;
+  // Strip parenthesized patient names (e.g. "La cama R1 (Juan Pérez) tiene un paciente...")
+  // so operational telemetry in Firestore never stores patient names.
+  return trimmed
+    .replace(/(La cama [^\n(]+?)\s*\([^)]+\)/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .slice(0, 240);
+};
+
 /**
  * @param {{
  *   firestore: any,
@@ -123,7 +135,7 @@ const recordAuthorityTelemetry = async ({
         // Firestore rechaza undefined: en éxito estos campos no existen y el
         // .add() fallaba silenciosamente — por eso nunca hubo telemetría de éxito.
         errorCode: errorCode ?? null,
-        errorMessage: errorMessage ?? null,
+        errorMessage: sanitizeTelemetryErrorMessage(errorMessage),
         timestamp: new Date().toISOString(),
         context: {
           date,
