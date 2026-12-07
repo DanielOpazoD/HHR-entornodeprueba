@@ -56,9 +56,10 @@
     }
 
     // Prescription-photo backup blobs are written and cleaned up only by
-    // server-side Cloud Functions. Clinical clients only resolve thumbnails/full images.
+    // server-side Cloud Functions. Clinical clients (including specialists)
+    // only resolve thumbnails/full images in read-only mode.
     match /prescriptions/{allPaths=**} {
-      allow read: if canReadClinicalStorage();
+      allow read: if canReadPrescriptions();
       allow write: if false;
     }
 

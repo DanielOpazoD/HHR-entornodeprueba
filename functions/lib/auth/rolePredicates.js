@@ -34,11 +34,12 @@ const MMRAD_ALLOWED_ROLES = new Set([
   'viewer',
 ]);
 
-// Aligned with storage.rules hasClinicalReadRole() for /prescriptions/* objects.
+// Aligned with storage.rules canReadPrescriptions() for /prescriptions/* objects.
 const PRESCRIPTION_STORAGE_READ_ROLES = new Set([
   'admin',
   'nurse_hospital',
   'doctor_urgency',
+  'doctor_specialist',
   'editor',
   'viewer',
 ]);
