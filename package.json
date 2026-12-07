@@ -89,7 +89,7 @@
     "check:changed": "node scripts/check-changed.mjs"
   },
   "dependencies": {
-    "@cornerstonejs/core": "4.22.13",
+    "@cornerstonejs/core": "5.27.4",
     "@cornerstonejs/dicom-image-loader": "4.22.13",
     "@cornerstonejs/tools": "4.22.13",
     "@fontsource/inter": "^5.3.0",
