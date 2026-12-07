@@ -10,8 +10,17 @@ service cloud.firestore {
       return exists(p) ? get(p).data : {};
     }
 
+    // The server reserves hhrn_ UIDs (and hhrAccountVersion claims) for managed accounts.
+    // Route by signed identity before reading documents so legacy Google sessions do not
+    // pay an extra exists(hhr_account_access/{uid}) read on every request.
+    function isManagedIdentity() {
+      return request.auth != null && (request.auth.uid.matches('hhrn_.*') ||
+        request.auth.token.keys().hasAny(['hhrAccountVersion']));
+    }
+
     function hasManagedAccount() {
-      return request.auth != null && exists(/databases/$(database)/documents/hhr_account_access/$(request.auth.uid));
+      return isManagedIdentity() &&
+        exists(/databases/$(database)/documents/hhr_account_access/$(request.auth.uid));
     }
 
     function managedAccount() {
