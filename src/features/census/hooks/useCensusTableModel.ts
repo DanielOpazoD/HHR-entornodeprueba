@@ -2,7 +2,6 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { useCallback, useMemo } from 'react';
 import { BEDS } from '@/constants/beds';
-import { TableColumnConfig } from '@/context/TableConfigContext';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 import {
@@ -23,7 +22,6 @@ interface UseCensusTableModelParams {
   beds: Record<string, PatientData> | null | undefined;
   activeExtraBeds: string[];
   overrides: Record<string, string> | null | undefined;
-  columns: TableColumnConfig;
   resetDay: () => void;
   confirm: (descriptor: ControllerConfirmDescriptor) => Promise<boolean>;
   warning: (title: string, message: string) => void;
@@ -34,7 +32,6 @@ interface UseCensusTableModelResult {
   resetDayDeniedMessage: string;
   unifiedRows: UnifiedBedRow[];
   bedTypes: BedTypesById;
-  totalWidth: number;
   handleClearAll: () => Promise<void>;
 }
 
@@ -44,7 +41,6 @@ export const useCensusTableModel = ({
   beds,
   activeExtraBeds,
   overrides,
-  columns,
   resetDay,
   confirm,
   warning,
@@ -83,10 +79,6 @@ export const useCensusTableModel = ({
     });
   }, [overrides, visibleBeds]);
 
-  const totalWidth = useMemo(() => {
-    return Object.values(columns).reduce((sum, width) => sum + width, 0);
-  }, [columns]);
-
   const handleClearAll = useCallback(async () => {
     const result = await executeResetDayController(resetDayPermission, {
       warning,
@@ -104,7 +96,6 @@ export const useCensusTableModel = ({
     resetDayDeniedMessage: resetDayPermission.denialMessage,
     unifiedRows,
     bedTypes,
-    totalWidth,
     handleClearAll,
   };
 };

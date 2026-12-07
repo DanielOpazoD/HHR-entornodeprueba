@@ -124,7 +124,7 @@ El IEEH ya no se completa desde el censo: se llena en el panel IEEH de la epicri
   y `falla real de inicialización`.
 - El bootstrap de migración del censo es pasivo y no crítico: debe correr fuera del render inicial
   de `CensusView` y nunca bloquear la primera pintura del registro o del prompt de día vacío.
-- `useCensusViewRouteModel` debe construir props solo para la rama visible (`empty`, `register`)
+- `useCensusViewScreenModel` debe construir props solo para la rama visible (`empty`, `register`)
   para mantener bajo el costo sincrónico del primer render del censo.
 - Qué muestra `CensusView` para el día lo decide solo `resolveCensusDayView`
   (`controllers/censusViewController.ts`): `register`, `confirmedEmpty`, `readFailed` o `loading`.

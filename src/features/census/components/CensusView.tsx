@@ -26,7 +26,7 @@ interface CensusViewProps {
   accessProfile?: CensusAccessProfile;
 }
 
-const CensusViewContent: React.FC<CensusViewProps> = ({
+export const CensusView: React.FC<CensusViewProps> = ({
   selectedDay,
   selectedMonth,
   currentDateString,
@@ -111,6 +111,3 @@ const CensusViewContent: React.FC<CensusViewProps> = ({
     }
   }
 };
-
-// Exported component
-export const CensusView: React.FC<CensusViewProps> = CensusViewContent;

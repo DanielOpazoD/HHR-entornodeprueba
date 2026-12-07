@@ -244,8 +244,6 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                 <CensusRegisterMainContent
                   currentDateString={currentDateString}
                   readOnly={editingReadOnly}
-                  visibleBeds={visibleBeds}
-                  beds={beds}
                   accessProfile={accessProfile}
                   attentionFilter={attentionFilter}
                   onClearAttentionFilter={clearAttentionFilter}

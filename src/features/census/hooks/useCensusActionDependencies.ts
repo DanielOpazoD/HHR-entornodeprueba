@@ -1,60 +1,19 @@
 import { useMemo } from 'react';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { StabilityRules } from '@/hooks/useStabilityRules';
 import { useDailyRecordRecord, useDailyRecordStability } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import {
-  buildCensusActionDependencies,
-  type BuildCensusActionDependenciesParams,
-  type CensusActionDependenciesData,
-  type CensusActionDependenciesRuntime,
-  type CensusActionDependenciesUi,
-} from '@/features/census/controllers/censusActionDependenciesController';
-
-interface BuildCensusActionDependenciesModelParams {
-  dailyRecordData: CensusActionDependenciesData;
-  bedActions: Pick<
-    CensusActionDependenciesRuntime,
-    'clearPatient' | 'moveOrCopyPatient' | 'copyPatientToDate'
-  >;
-  movementActions: Pick<
-    CensusActionDependenciesRuntime,
-    'addDischarge' | 'updateDischarge' | 'addTransfer' | 'updateTransfer' | 'addCMA'
-  >;
-  confirmDialog: Pick<CensusActionDependenciesUi, 'confirm'>;
-  notification: {
-    error: CensusActionDependenciesUi['notifyError'];
-  };
-}
-
-export const buildCensusActionDependenciesModelParams = ({
-  dailyRecordData,
-  bedActions,
-  movementActions,
-  confirmDialog,
-  notification,
-}: BuildCensusActionDependenciesModelParams): BuildCensusActionDependenciesParams => ({
-  data: {
-    record: dailyRecordData.record,
-    stabilityRules: dailyRecordData.stabilityRules,
-  },
-  runtime: {
-    clearPatient: bedActions.clearPatient,
-    moveOrCopyPatient: bedActions.moveOrCopyPatient,
-    addDischarge: movementActions.addDischarge,
-    updateDischarge: movementActions.updateDischarge,
-    addTransfer: movementActions.addTransfer,
-    updateTransfer: movementActions.updateTransfer,
-    addCMA: movementActions.addCMA,
-    copyPatientToDate: bedActions.copyPatientToDate,
-  },
-  ui: {
-    confirm: confirmDialog.confirm,
-    notifyError: notification.error,
-  },
-});
-
-import type { StabilityRules } from '@/hooks/useStabilityRules';
+import type {
+  DischargeRuntimeActions,
+  MoveOrCopyRuntimeActions,
+  TransferRuntimeActions,
+} from '@/features/census/domain/movements/contracts';
+import type {
+  RowActionRuntimeActions,
+  RowActionRuntimeConfirm,
+} from '@/features/census/types/censusRowActionRuntimeTypes';
 
 const DEFAULT_LOCKED_STABILITY: StabilityRules = {
   isDateLocked: true,
@@ -64,9 +23,20 @@ const DEFAULT_LOCKED_STABILITY: StabilityRules = {
   canPerformActions: false,
 };
 
-export type CensusActionDependencies = CensusActionDependenciesData &
-  CensusActionDependenciesRuntime &
-  CensusActionDependenciesUi;
+export interface CensusActionDependencies {
+  record: DailyRecord | null;
+  stabilityRules: StabilityRules;
+  clearPatient: RowActionRuntimeActions['clearPatient'];
+  moveOrCopyPatient: MoveOrCopyRuntimeActions['moveOrCopyPatient'];
+  addDischarge: DischargeRuntimeActions['addDischarge'];
+  updateDischarge: DischargeRuntimeActions['updateDischarge'];
+  addTransfer: TransferRuntimeActions['addTransfer'];
+  updateTransfer: TransferRuntimeActions['updateTransfer'];
+  addCMA: RowActionRuntimeActions['addCMA'];
+  copyPatientToDate: MoveOrCopyRuntimeActions['copyPatientToDate'];
+  confirm: RowActionRuntimeConfirm['confirm'];
+  notifyError: (title: string, message?: string) => void;
+}
 
 export const useCensusActionDependencies = (): CensusActionDependencies => {
   const record = useDailyRecordRecord();
@@ -78,33 +48,20 @@ export const useCensusActionDependencies = (): CensusActionDependencies => {
   const { error: notifyError } = useNotification();
 
   return useMemo(
-    () =>
-      buildCensusActionDependencies(
-        buildCensusActionDependenciesModelParams({
-          dailyRecordData: {
-            record,
-            stabilityRules,
-          },
-          bedActions: {
-            clearPatient,
-            moveOrCopyPatient,
-            copyPatientToDate,
-          },
-          movementActions: {
-            addDischarge,
-            updateDischarge,
-            addTransfer,
-            updateTransfer,
-            addCMA,
-          },
-          confirmDialog: {
-            confirm,
-          },
-          notification: {
-            error: notifyError,
-          },
-        })
-      ),
+    () => ({
+      record,
+      stabilityRules,
+      clearPatient,
+      moveOrCopyPatient,
+      addDischarge,
+      updateDischarge,
+      addTransfer,
+      updateTransfer,
+      addCMA,
+      copyPatientToDate,
+      confirm,
+      notifyError,
+    }),
     [
       addCMA,
       addDischarge,
