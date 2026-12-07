@@ -69,5 +69,5 @@ export const executeDeletePrescription = async (
     throw new Error('No se eliminó la receta porque no se pudo registrar la auditoría.');
   }
 
-  await port.delete(input.prescriptionId, input.hospitalId, record?.image);
+  await port.delete(input.prescriptionId, input.hospitalId);
 };

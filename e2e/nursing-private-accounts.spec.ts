@@ -285,7 +285,8 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       data: { uid: nurse.uid, action: 'revoke' },
       auth: adminContext,
     });
-    await page.clock.fastForward(61000);
+    // Steady-state nursing session revocation polling runs every 180 s (U2).
+    await page.clock.fastForward(181_000);
     await expect(
       page.getByRole('button', { name: 'Ingresar con Google', exact: true })
     ).toBeVisible();

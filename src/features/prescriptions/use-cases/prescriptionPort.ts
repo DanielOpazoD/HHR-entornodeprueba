@@ -39,11 +39,7 @@ export interface PrescriptionPort {
     },
     hospitalId?: string
   ) => Promise<PrescriptionRecord>;
-  delete: (
-    prescriptionId: string,
-    hospitalId?: string,
-    imagePaths?: { storagePath?: string; thumbnailStoragePath?: string }
-  ) => Promise<void>;
+  delete: (prescriptionId: string, hospitalId?: string) => Promise<void>;
   subscribeToList: (
     callback: (records: PrescriptionRecord[]) => void,
     hospitalId?: string
@@ -59,8 +55,8 @@ export const defaultPrescriptionPort: PrescriptionPort = {
     PrescriptionRepository.reassignPatient(prescriptionId, patch, hospitalId),
   updateType: async (prescriptionId, patch, hospitalId) =>
     PrescriptionRepository.updateType(prescriptionId, patch, hospitalId),
-  delete: async (prescriptionId, hospitalId, imagePaths) =>
-    PrescriptionRepository.delete(prescriptionId, hospitalId, imagePaths),
+  delete: async (prescriptionId, hospitalId) =>
+    PrescriptionRepository.delete(prescriptionId, hospitalId),
   subscribeToList: (callback, hospitalId) =>
     PrescriptionRepository.subscribeToList(callback, hospitalId),
 };
