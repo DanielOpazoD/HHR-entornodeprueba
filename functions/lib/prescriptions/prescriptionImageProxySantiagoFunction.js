@@ -6,7 +6,6 @@ const {
   authenticateSantiagoRequest,
   createRateLimiter,
   parseSantiagoJsonBody,
-  readResponseWithinLimit,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 
@@ -20,7 +19,6 @@ const MAX_SHARP_INPUT_PIXELS = 40_000_000;
 const RATE_LIMIT_MAX_PER_MINUTE = 120;
 const MAX_POST_BODY_BYTES = 4_096;
 const MAX_STORAGE_PATH_LENGTH = 512;
-const FIREBASE_STORAGE_OBJECT_PATH = /^\/v0\/b\/([^/]+)\/o\/([^/]+)$/;
 const PRESCRIPTION_STORAGE_PATH_PATTERN =
   /^prescriptions\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+$/;
 
@@ -63,29 +61,6 @@ const detectPassthroughImageType = bytes => {
   return null;
 };
 
-const decodePathSegment = value => {
-  if (!value) return '';
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return '';
-  }
-};
-
-const resolveAllowedStorageBuckets = (env = process.env) => {
-  const projectId = String(
-    env.GCLOUD_PROJECT ||
-      env.GCP_PROJECT ||
-      env.VITE_FIREBASE_PROJECT_ID ||
-      resolveFirebaseProjectId()
-  ).trim();
-  return [
-    String(env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
-    projectId ? `${projectId}.firebasestorage.app` : '',
-    projectId ? `${projectId}.appspot.com` : '',
-  ].filter(Boolean);
-};
-
 const hasUnsafeStorageObjectSegments = objectPath => {
   if (!objectPath || objectPath.includes('\\') || objectPath.includes('\0')) return true;
   if (objectPath.includes('//')) return true;
@@ -101,45 +76,6 @@ const isAllowedPrescriptionStoragePath = value => {
   return PRESCRIPTION_STORAGE_PATH_PATTERN.test(trimmed);
 };
 
-const isAllowedFirebasePrescriptionUrl = (urlValue, env = process.env) => {
-  let sourceUrl;
-  try {
-    sourceUrl = new URL(urlValue);
-  } catch {
-    return false;
-  }
-  if (sourceUrl.protocol !== 'https:') return false;
-  if (sourceUrl.hostname !== 'firebasestorage.googleapis.com') return false;
-  if (sourceUrl.username || sourceUrl.password || sourceUrl.port) return false;
-  if (sourceUrl.searchParams.get('alt') !== 'media') return false;
-
-  const match = sourceUrl.pathname.match(FIREBASE_STORAGE_OBJECT_PATH);
-  if (!match) return false;
-
-  const bucket = decodePathSegment(match[1]);
-  const objectPath = decodePathSegment(match[2]);
-  if (!resolveAllowedStorageBuckets(env).includes(bucket)) return false;
-  if (!objectPath.startsWith('prescriptions/') || hasUnsafeStorageObjectSegments(objectPath)) {
-    return false;
-  }
-  return true;
-};
-
-const isAllowedLocalFixtureUrl = (urlValue, env = process.env) => {
-  if (env.HHR_ALLOW_PRESCRIPTION_IMAGE_PROXY_FIXTURE !== 'true') return false;
-  let sourceUrl;
-  try {
-    sourceUrl = new URL(urlValue);
-  } catch {
-    return false;
-  }
-  if (sourceUrl.protocol !== 'http:') return false;
-  return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(sourceUrl.hostname);
-};
-
-const isAllowedPrescriptionImageSource = (urlValue, env = process.env) =>
-  isAllowedFirebasePrescriptionUrl(urlValue, env) || isAllowedLocalFixtureUrl(urlValue, env);
-
 const defaultTransformImage = async (input, options) => {
   const sharpModule = require('sharp');
   const sharp = /** @type {any} */ (sharpModule.default || sharpModule);
@@ -152,19 +88,6 @@ const defaultTransformImage = async (input, options) => {
     .resize({ width: options.width, withoutEnlargement: true })
     .jpeg({ quality: options.quality, mozjpeg: true })
     .toBuffer();
-};
-
-const readQueryParams = req => {
-  if (typeof req.url === 'string' && req.url.includes('?')) {
-    return new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1));
-  }
-  const params = new URLSearchParams();
-  if (req.query && typeof req.query === 'object') {
-    for (const [key, value] of Object.entries(req.query)) {
-      if (typeof value === 'string') params.set(key, value);
-    }
-  }
-  return params;
 };
 
 const downloadPrescriptionStorageObject = async (getStorage, storagePath, { maxBytes, signal }) => {
@@ -299,12 +222,10 @@ const createPrescriptionImageProxySantiagoHandler = ({
   resolveRoleForEmail = undefined,
   getStorage = undefined,
   downloadStorageFile = undefined,
-  fetchImpl = (url, init) => fetch(url, init),
   transformImage = defaultTransformImage,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
   maxImageBytes = DEFAULT_MAX_IMAGE_BYTES,
   isRateLimited = createRateLimiter(RATE_LIMIT_MAX_PER_MINUTE, 60_000),
-  env = process.env,
 } = {}) => {
   const readStorageObject =
     downloadStorageFile ??
@@ -312,122 +233,66 @@ const createPrescriptionImageProxySantiagoHandler = ({
 
   return async (req, res) => {
     const cors = applySantiagoCors(req, res, {
-      methods: 'GET, POST, OPTIONS',
+      methods: 'POST, OPTIONS',
       headers: 'Authorization, Content-Type',
       exposeHeaders: 'Retry-After, X-Prescription-Image-Optimization',
     });
     if (cors.handled) return undefined;
 
-    if (req.method === 'POST') {
-      if (typeof verifyIdToken !== 'function' || typeof resolveRoleForEmail !== 'function') {
-        return res.status(503).json({ error: 'Autenticación no disponible para este servicio.' });
-      }
-      const auth = await authenticateSantiagoRequest(req, {
-        verifyIdToken,
-        resolveRoleForEmail,
-        allowedRoles: PRESCRIPTION_STORAGE_READ_ROLES,
-        unauthenticatedMessage: 'Autenticación requerida para optimizar recetas.',
-        forbiddenMessage: 'Tu cuenta no tiene permisos para leer imágenes de recetas.',
-        unavailableMessage: 'No se pudo verificar el acceso a recetas. Reintenta.',
-      });
-      if (!auth.ok) {
-        return res.status(auth.status).json({ error: auth.error });
-      }
-
-      if (isRateLimited(`prescription-image:${resolveRequestClientKey(req, auth.uid)}`)) {
-        res.set('Retry-After', '60');
-        return res.status(429).json({
-          error: 'Demasiadas solicitudes. Intente nuevamente en un minuto.',
-        });
-      }
-
-      const parsedBody = parseSantiagoJsonBody(req, MAX_POST_BODY_BYTES);
-      if (!parsedBody.ok) {
-        return res.status(parsedBody.status).json({ error: parsedBody.error });
-      }
-      const rawPath = parsedBody.value.storagePath;
-      if (!isAllowedPrescriptionStoragePath(rawPath)) {
-        return res.status(400).json({ error: 'Ruta de imagen de receta inválida.' });
-      }
-      const storagePath = rawPath.trim();
-      const width = parseBoundedNumber(
-        parsedBody.value.width ?? parsedBody.value.maxWidth,
-        760,
-        MIN_WIDTH,
-        MAX_WIDTH
-      );
-      const quality = parseBoundedNumber(parsedBody.value.quality, 58, MIN_QUALITY, MAX_QUALITY);
-
-      const controller = new AbortController();
-      const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const downloaded = await readStorageObject(storagePath, {
-          maxBytes: maxImageBytes,
-          signal: controller.signal,
-        });
-        if (!downloaded.ok) {
-          return res.status(downloaded.status).json({ error: downloaded.error });
-        }
-        return await sendOptimizedPrescriptionImage(res, downloaded.buffer, {
-          width,
-          quality,
-          transformImage,
-        });
-      } catch {
-        if (controller.signal.aborted) {
-          return res.status(504).json({
-            error: 'Tiempo de espera agotado al descargar la imagen de receta.',
-          });
-        }
-        return res.status(502).json({ error: 'No se pudo optimizar la imagen de receta.' });
-      } finally {
-        clearTimeout(timeoutHandle);
-      }
-    }
-
-    if (req.method !== 'GET') {
+    if (req.method !== 'POST') {
       return res.status(405).json({ error: 'Método no permitido.' });
     }
 
-    // Legacy GET ?url= path kept strictly for backwards compatibility while Netlify production
-    // remains locked at 61ce75e8d; retire once production deploys the authenticated POST client.
-    if (isRateLimited(`prescription-image:${resolveRequestClientKey(req)}`)) {
+    if (typeof verifyIdToken !== 'function' || typeof resolveRoleForEmail !== 'function') {
+      return res.status(503).json({ error: 'Autenticación no disponible para este servicio.' });
+    }
+    const auth = await authenticateSantiagoRequest(req, {
+      verifyIdToken,
+      resolveRoleForEmail,
+      allowedRoles: PRESCRIPTION_STORAGE_READ_ROLES,
+      unauthenticatedMessage: 'Autenticación requerida para optimizar recetas.',
+      forbiddenMessage: 'Tu cuenta no tiene permisos para leer imágenes de recetas.',
+      unavailableMessage: 'No se pudo verificar el acceso a recetas. Reintenta.',
+    });
+    if (!auth.ok) {
+      return res.status(auth.status).json({ error: auth.error });
+    }
+
+    if (isRateLimited(`prescription-image:${resolveRequestClientKey(req, auth.uid)}`)) {
       res.set('Retry-After', '60');
       return res.status(429).json({
         error: 'Demasiadas solicitudes. Intente nuevamente en un minuto.',
       });
     }
 
-    const params = readQueryParams(req);
-    const sourceUrl = params.get('url') ?? '';
-    if (!isAllowedPrescriptionImageSource(sourceUrl, env)) {
-      return res.status(400).json({ error: 'Origen de imagen de receta inválido.' });
+    const parsedBody = parseSantiagoJsonBody(req, MAX_POST_BODY_BYTES);
+    if (!parsedBody.ok) {
+      return res.status(parsedBody.status).json({ error: parsedBody.error });
     }
+    const rawPath = parsedBody.value.storagePath;
+    if (!isAllowedPrescriptionStoragePath(rawPath)) {
+      return res.status(400).json({ error: 'Ruta de imagen de receta inválida.' });
+    }
+    const storagePath = rawPath.trim();
+    const width = parseBoundedNumber(
+      parsedBody.value.width ?? parsedBody.value.maxWidth,
+      760,
+      MIN_WIDTH,
+      MAX_WIDTH
+    );
+    const quality = parseBoundedNumber(parsedBody.value.quality, 58, MIN_QUALITY, MAX_QUALITY);
 
-    const width = parseBoundedNumber(params.get('w'), 760, MIN_WIDTH, MAX_WIDTH);
-    const quality = parseBoundedNumber(params.get('q'), 58, MIN_QUALITY, MAX_QUALITY);
     const controller = new AbortController();
     const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
-
     try {
-      const upstream = await fetchImpl(sourceUrl, {
+      const downloaded = await readStorageObject(storagePath, {
+        maxBytes: maxImageBytes,
         signal: controller.signal,
-        redirect: 'error',
       });
-      if (!upstream.ok) {
-        return res.status(502).json({
-          error: `El origen de la imagen respondió con estado ${upstream.status}.`,
-        });
+      if (!downloaded.ok) {
+        return res.status(downloaded.status).json({ error: downloaded.error });
       }
-
-      const boundedBytes = await readResponseWithinLimit(upstream, maxImageBytes);
-      if (!boundedBytes) {
-        return res.status(413).json({
-          error: 'La imagen de receta supera el tamaño máximo permitido.',
-        });
-      }
-
-      return await sendOptimizedPrescriptionImage(res, boundedBytes, {
+      return await sendOptimizedPrescriptionImage(res, downloaded.buffer, {
         width,
         quality,
         transformImage,
@@ -476,6 +341,5 @@ module.exports = {
   createPrescriptionImageProxySantiagoFunction,
   createPrescriptionImageProxySantiagoHandler,
   detectPassthroughImageType,
-  isAllowedPrescriptionImageSource,
   isAllowedPrescriptionStoragePath,
 };

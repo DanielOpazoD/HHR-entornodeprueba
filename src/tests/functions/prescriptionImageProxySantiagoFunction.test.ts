@@ -9,14 +9,25 @@ const express = requireFromFunctions('express');
 const {
   createPrescriptionImageProxySantiagoFunction,
   detectPassthroughImageType,
-  isAllowedPrescriptionImageSource,
   isAllowedPrescriptionStoragePath,
 } = require('../../../functions/lib/prescriptions/prescriptionImageProxySantiagoFunction.js');
 
 const ORIGIN = 'https://hhr-hospitalizados.app';
-const VALID_STORAGE_URL =
-  'https://firebasestorage.googleapis.com/v0/b/hhr-pruebas.firebasestorage.app/o/prescriptions%2Fhhr%2Frx-1%2Ffull.jpg?alt=media&token=abc';
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+const createStorageMock = (bytes: Buffer, size = bytes.length, missing = false) => ({
+  bucket: () => ({
+    file: vi.fn(() => ({
+      getMetadata: vi.fn(async () => {
+        if (missing) {
+          throw Object.assign(new Error('not found'), { code: 404 });
+        }
+        return [{ size }];
+      }),
+      createReadStream: vi.fn(() => Readable.from([bytes])),
+    })),
+  }),
+});
 
 const withFunction = async (
   deps: Record<string, unknown>,
@@ -46,7 +57,7 @@ const withFunction = async (
   }
 };
 
-describe('prescriptionImageProxySantiago: optimized prescription image proxy in Santiago Gen 2', () => {
+describe('prescriptionImageProxySantiago: authenticated POST-only prescription image proxy in Santiago Gen 2', () => {
   beforeEach(() => {
     vi.stubEnv('GCLOUD_PROJECT', 'hhr-pruebas');
   });
@@ -69,143 +80,6 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
     });
   });
 
-  it('restricts remote sources to HHR Firebase Storage prescription paths with alt=media', () => {
-    const env = { GCLOUD_PROJECT: 'hhr-pruebas' };
-    expect(isAllowedPrescriptionImageSource(VALID_STORAGE_URL, env)).toBe(true);
-    expect(
-      isAllowedPrescriptionImageSource(
-        'https://firebasestorage.googleapis.com/v0/b/other-bucket.appspot.com/o/prescriptions%2F1.jpg?alt=media',
-        env
-      )
-    ).toBe(false);
-    expect(
-      isAllowedPrescriptionImageSource(
-        'https://firebasestorage.googleapis.com/v0/b/hhr-pruebas.firebasestorage.app/o/patients%2F1.jpg?alt=media',
-        env
-      )
-    ).toBe(false);
-    expect(
-      isAllowedPrescriptionImageSource(
-        'https://firebasestorage.googleapis.com/v0/b/hhr-pruebas.firebasestorage.app/o/prescriptions%2F..%2Fsecret.jpg?alt=media',
-        env
-      )
-    ).toBe(false);
-    expect(isAllowedPrescriptionImageSource('http://127.0.0.1:9999/fixture.jpg', env)).toBe(false);
-    expect(
-      isAllowedPrescriptionImageSource('http://127.0.0.1:9999/fixture.jpg', {
-        ...env,
-        HHR_ALLOW_PRESCRIPTION_IMAGE_PROXY_FIXTURE: 'true',
-      })
-    ).toBe(true);
-  });
-
-  it('returns optimized binary JPEG with CORS exposed header and falls back safely on transform failure', async () => {
-    const optimizedBytes = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 1, 2, 3]);
-    const transformImage = vi.fn(async () => optimizedBytes);
-    const fetchImpl = vi.fn(async () => new Response(JPEG_BYTES, { status: 200 }));
-
-    await withFunction({ fetchImpl, transformImage }, async endpoint => {
-      const preflight = await fetch(endpoint, {
-        method: 'OPTIONS',
-        headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'GET' },
-      });
-      expect(preflight.status).toBe(204);
-
-      const badOrigin = await fetch(
-        `${endpoint}?${new URLSearchParams({ url: VALID_STORAGE_URL })}`,
-        { headers: { Origin: 'https://evil.example' } }
-      );
-      expect(badOrigin.status).toBe(403);
-
-      const badSource = await fetch(`${endpoint}?url=https://evil.example/x.jpg`, {
-        headers: { Origin: ORIGIN },
-      });
-      expect(badSource.status).toBe(400);
-
-      const ok = await fetch(
-        `${endpoint}?${new URLSearchParams({ url: VALID_STORAGE_URL, w: '980', q: '66' })}`,
-        { headers: { Origin: ORIGIN } }
-      );
-      expect(ok.status).toBe(200);
-      expect(ok.headers.get('content-type')).toBe('image/jpeg');
-      expect(ok.headers.get('x-prescription-image-optimization')).toBe('optimized');
-      expect(ok.headers.get('access-control-expose-headers')).toContain(
-        'X-Prescription-Image-Optimization'
-      );
-      expect(ok.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
-      expect(Buffer.from(await ok.arrayBuffer())).toEqual(optimizedBytes);
-      expect(transformImage).toHaveBeenCalledWith(expect.any(Uint8Array), {
-        width: 980,
-        quality: 66,
-      });
-    });
-
-    // Fallback path verifies magic bytes and rejects HTML/SVG spoofing with 415.
-    const failingTransform = vi.fn(async () => {
-      throw new Error('sharp failed');
-    });
-    await withFunction(
-      {
-        fetchImpl: vi.fn(async () => new Response(JPEG_BYTES, { status: 200 })),
-        transformImage: failingTransform,
-      },
-      async endpoint => {
-        const fallback = await fetch(
-          `${endpoint}?${new URLSearchParams({ url: VALID_STORAGE_URL })}`,
-          { headers: { Origin: ORIGIN } }
-        );
-        expect(fallback.status).toBe(200);
-        expect(fallback.headers.get('x-prescription-image-optimization')).toBe('fallback');
-      }
-    );
-
-    await withFunction(
-      {
-        fetchImpl: vi.fn(async () => new Response('<svg>xss</svg>', { status: 200 })),
-        transformImage: failingTransform,
-      },
-      async endpoint => {
-        const spoofed = await fetch(
-          `${endpoint}?${new URLSearchParams({ url: VALID_STORAGE_URL })}`,
-          { headers: { Origin: ORIGIN } }
-        );
-        expect(spoofed.status).toBe(415);
-      }
-    );
-
-    expect(
-      detectPassthroughImageType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-    ).toBe('image/png');
-  });
-
-  it('enforces size limits (413) and rate limits (429)', async () => {
-    await withFunction(
-      {
-        fetchImpl: vi.fn(
-          async () =>
-            new Response(JPEG_BYTES, {
-              status: 200,
-              headers: { 'Content-Length': '20000000' },
-            })
-        ),
-        maxImageBytes: 1024,
-      },
-      async endpoint => {
-        const res = await fetch(`${endpoint}?${new URLSearchParams({ url: VALID_STORAGE_URL })}`, {
-          headers: { Origin: ORIGIN },
-        });
-        expect(res.status).toBe(413);
-      }
-    );
-
-    await withFunction({ isRateLimited: vi.fn(() => true) }, async endpoint => {
-      const res = await fetch(`${endpoint}?${new URLSearchParams({ url: VALID_STORAGE_URL })}`, {
-        headers: { Origin: ORIGIN },
-      });
-      expect(res.status).toBe(429);
-    });
-  });
-
   it('validates prescription storage paths strictly for authenticated POST requests', () => {
     expect(isAllowedPrescriptionStoragePath('prescriptions/hanga_roa/rx-1/full.jpg')).toBe(true);
     expect(isAllowedPrescriptionStoragePath('prescriptions/hhr/rx_2/full.png')).toBe(true);
@@ -219,7 +93,7 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
     expect(isAllowedPrescriptionStoragePath('')).toBe(false);
   });
 
-  it('supports authenticated POST via Admin SDK storagePath with role, path, size and 404 checks', async () => {
+  it('enforces POST-only, origin, Bearer auth, role, path, size, 404, 429 and fallback magic-byte checks', async () => {
     const optimizedBytes = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 9, 8, 7]);
     const transformImage = vi.fn(async () => optimizedBytes);
     const verifyIdToken = vi.fn(async (token: string) => {
@@ -227,23 +101,8 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
       return { uid: 'uid-nurse-1', email: 'nurse@hospital.cl' };
     });
     const resolveRoleForEmail = vi.fn(async () => 'nurse_hospital');
-    const storageFile = (bytes: Buffer, size = bytes.length, missing = false) => ({
-      getMetadata: vi.fn(async () => {
-        if (missing) {
-          const err = Object.assign(new Error('not found'), { code: 404 });
-          throw err;
-        }
-        return [{ size }];
-      }),
-      createReadStream: vi.fn(() => Readable.from([bytes])),
-    });
-
-    let activeFile = storageFile(JPEG_BYTES);
-    const getStorage = vi.fn(() => ({
-      bucket: () => ({
-        file: vi.fn(() => activeFile),
-      }),
-    }));
+    let currentStorage = createStorageMock(JPEG_BYTES);
+    const getStorage = vi.fn(() => currentStorage);
 
     await withFunction(
       { verifyIdToken, resolveRoleForEmail, getStorage, transformImage, maxImageBytes: 1024 },
@@ -257,8 +116,21 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
           },
         });
         expect(preflight.status).toBe(204);
-        expect(preflight.headers.get('access-control-allow-methods')).toContain('POST');
+        expect(preflight.headers.get('access-control-allow-methods')).toBe('POST, OPTIONS');
         expect(preflight.headers.get('access-control-allow-headers')).toContain('Authorization');
+
+        const badOrigin = await fetch(endpoint, {
+          method: 'POST',
+          headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ storagePath: 'prescriptions/hhr/rx-1/full.jpg' }),
+        });
+        expect(badOrigin.status).toBe(403);
+
+        const legacyGet = await fetch(`${endpoint}?url=https://example.com/a.jpg`, {
+          method: 'GET',
+          headers: { Origin: ORIGIN },
+        });
+        expect(legacyGet.status).toBe(405);
 
         const unauth = await fetch(endpoint, {
           method: 'POST',
@@ -302,7 +174,7 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
         });
         expect(badPath.status).toBe(400);
 
-        activeFile = storageFile(JPEG_BYTES, JPEG_BYTES.length, true);
+        currentStorage = createStorageMock(JPEG_BYTES, JPEG_BYTES.length, true);
         const notFound = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -314,7 +186,7 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
         });
         expect(notFound.status).toBe(404);
 
-        activeFile = storageFile(JPEG_BYTES, 2048);
+        currentStorage = createStorageMock(JPEG_BYTES, 2048);
         const tooLarge = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -326,7 +198,7 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
         });
         expect(tooLarge.status).toBe(413);
 
-        activeFile = storageFile(JPEG_BYTES);
+        currentStorage = createStorageMock(JPEG_BYTES);
         const ok = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -343,6 +215,9 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
         expect(ok.status).toBe(200);
         expect(ok.headers.get('content-type')).toBe('image/jpeg');
         expect(ok.headers.get('x-prescription-image-optimization')).toBe('optimized');
+        expect(ok.headers.get('access-control-expose-headers')).toContain(
+          'X-Prescription-Image-Optimization'
+        );
         expect(ok.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
         expect(Buffer.from(await ok.arrayBuffer())).toEqual(optimizedBytes);
         expect(transformImage).toHaveBeenCalledWith(expect.any(Uint8Array), {
@@ -351,5 +226,77 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
         });
       }
     );
+
+    const failingTransform = vi.fn(async () => {
+      throw new Error('sharp failed');
+    });
+    await withFunction(
+      {
+        verifyIdToken,
+        resolveRoleForEmail,
+        getStorage: () => createStorageMock(JPEG_BYTES),
+        transformImage: failingTransform,
+      },
+      async endpoint => {
+        const fallback = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            Authorization: 'Bearer valid-token',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ storagePath: 'prescriptions/hhr/rx-1/full.jpg' }),
+        });
+        expect(fallback.status).toBe(200);
+        expect(fallback.headers.get('x-prescription-image-optimization')).toBe('fallback');
+      }
+    );
+
+    await withFunction(
+      {
+        verifyIdToken,
+        resolveRoleForEmail,
+        getStorage: () => createStorageMock(Buffer.from('<svg>xss</svg>')),
+        transformImage: failingTransform,
+      },
+      async endpoint => {
+        const spoofed = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            Authorization: 'Bearer valid-token',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ storagePath: 'prescriptions/hhr/rx-1/full.jpg' }),
+        });
+        expect(spoofed.status).toBe(415);
+      }
+    );
+
+    await withFunction(
+      {
+        verifyIdToken,
+        resolveRoleForEmail,
+        getStorage: () => createStorageMock(JPEG_BYTES),
+        isRateLimited: vi.fn(() => true),
+      },
+      async endpoint => {
+        const limited = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            Authorization: 'Bearer valid-token',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ storagePath: 'prescriptions/hhr/rx-1/full.jpg' }),
+        });
+        expect(limited.status).toBe(429);
+        expect(limited.headers.get('retry-after')).toBe('60');
+      }
+    );
+
+    expect(
+      detectPassthroughImageType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    ).toBe('image/png');
   });
 });
