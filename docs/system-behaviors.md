@@ -150,7 +150,7 @@ El sistema detecta automáticamente cuando hay una nueva versión desplegada y a
 
 - `src/services/config/clientBootstrapRecovery.ts` - Reconciliación temprana de deploy y cleanup de SW legacy
 - `src/services/config/postDeployRecentRecordRefresh.ts` - Refresco selectivo post-deploy de registros diarios recientes
-- `src/hooks/useVersionCheck.ts` - Revisión secundaria, polling y re-check por foco/visibilidad
+- `src/app-shell/bootstrap/useVersionCheck.ts` - Revisión secundaria, polling y re-check por foco/visibilidad
 - `src/context/VersionContext.tsx` - Validación de schema y contrato runtime
 - `src/services/config/runtimeContractClient.ts` - Lectura del contrato runtime publicado
 - `netlify/functions/runtime-contract.js` - Endpoint runtime publicado por Netlify/Functions
