@@ -784,12 +784,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /stats/system_health/users/{userId} {
-      allow read: if canReportSystemHealth();
-      allow create, update: if isValidSystemHealthWrite(userId);
+      allow read: if isAdmin();
+      allow create, update: if canReportSystemHealth() && isValidSystemHealthWrite(userId);
       allow delete: if canManageSystemHealthOperations();
     }
     match /stats/system_health/resolutions/{resolutionId} {
-      allow read: if canReportSystemHealth();
+      allow read: if isAdmin();
       allow create, update: if isValidSystemHealthResolutionWrite();
       allow delete: if false;
     }

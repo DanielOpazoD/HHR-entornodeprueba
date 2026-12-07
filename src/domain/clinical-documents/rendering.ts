@@ -19,9 +19,9 @@ const stripClinicalDocumentHtmlToText = (value: string): string => {
     return stripTags(value);
   }
 
-  const container = document.createElement('div');
-  container.innerHTML = value;
-  return (container.textContent || '').replace(/\n{3,}/g, '\n\n').trim() || stripTags(value);
+  const template = document.createElement('template');
+  template.innerHTML = value;
+  return (template.content.textContent || '').replace(/\n{3,}/g, '\n\n').trim() || stripTags(value);
 };
 
 export const buildClinicalDocumentRenderedText = (

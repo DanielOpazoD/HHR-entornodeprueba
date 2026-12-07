@@ -44,7 +44,7 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
     }
 
     if (spreadsheetUrl) {
-      defaultBrowserWindowRuntime.open(spreadsheetUrl, '_blank', 'noopener');
+      defaultBrowserWindowRuntime.open(spreadsheetUrl, '_blank', 'noopener,noreferrer');
       return;
     }
 

@@ -287,6 +287,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
         URL.revokeObjectURL(url);
         return;
       }
+      openedWindow.opener = null;
       globalThis.setTimeout(() => {
         URL.revokeObjectURL(url);
       }, PDF_PREVIEW_REVOKE_DELAY_MS);

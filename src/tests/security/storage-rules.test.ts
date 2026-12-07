@@ -332,6 +332,22 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
       )
     );
     await assertSucceeds(deleteObject(ref(nurse, target)));
+    await assertFails(
+      uploadClinicalAttachment(
+        nurse,
+        'wound-care/hhr/test/active.svg',
+        new Uint8Array(64),
+        'image/svg+xml'
+      )
+    );
+    await assertFails(
+      uploadClinicalAttachment(
+        testEnv.authenticatedContext('svg_owner', { role: 'viewer' }).storage(),
+        'user-avatars/svg_owner/avatar.svg',
+        new Uint8Array(64),
+        'image/svg+xml'
+      )
+    );
   });
 
   it('denies unauthenticated Storage reads for censo-diario while allowing clinical readers', async () => {

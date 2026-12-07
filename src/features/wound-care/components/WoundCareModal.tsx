@@ -255,7 +255,7 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
   const handlePrintConsent = async () => {
     const admissionDate = resolveAdmissionDateFromClinicalEpisodeKey(episodeContext.episodeKey);
     const blobUrl = await generateConsentPdf({ patientName, patientRut, admissionDate });
-    defaultBrowserWindowRuntime.open(blobUrl);
+    defaultBrowserWindowRuntime.open(blobUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (

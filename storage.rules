@@ -173,7 +173,7 @@ service firebase.storage {
       allow read: if isCurrentUser(userId);
       allow create, update: if isCurrentUser(userId)
                    && request.resource.size < 2 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+                   && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)');
       allow delete: if isCurrentUser(userId);
     }
 
@@ -189,7 +189,7 @@ service firebase.storage {
       allow read: if canReadClinicalAttachments();
       allow create, update: if canWriteClinicalAttachments()
                       && request.resource.size < 15 * 1024 * 1024
-                      && request.resource.contentType.matches('image/.*|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+                      && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
       allow delete: if canWriteClinicalAttachments();
     }
 
@@ -205,7 +205,7 @@ service firebase.storage {
       allow read: if canReadClinicalStorage();
       allow create, update: if canWriteWoundCare()
                       && request.resource.size < 15 * 1024 * 1024
-                      && request.resource.contentType.matches('image/.*|application/pdf');
+                      && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)|application/pdf');
       allow delete: if canWriteWoundCare();
     }
 

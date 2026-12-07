@@ -5,6 +5,17 @@ const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
 const MAX_HTML_LENGTH = 650_000;
 const IGNORED_OBSERVATION_PROTOCOLS = new Set(['data:', 'blob:', 'about:']);
+const ALLOWED_HTTPS_ORIGINS = new Set([
+  'https://hhr-hospitalizados.app',
+  'https://testinghhr.netlify.app',
+  'https://hhr-pruebas.web.app',
+  'https://hhr-pruebas.firebaseapp.com',
+  'https://firebasestorage.googleapis.com',
+  'https://storage.googleapis.com',
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com',
+]);
+const ALLOWED_NETLIFY_PREVIEW_SUFFIX = '--testinghhr.netlify.app';
 const MAX_OBSERVED_ORIGIN_ENTRIES = 25;
 const PDF_BROWSER_VIEWPORT = {
   deviceScaleFactor: 1,
@@ -53,6 +64,24 @@ const resolveChromiumDependency = moduleValue => moduleValue?.default || moduleV
  * contain credentials, Storage object paths (which may carry patient RUTs),
  * query tokens, or fragments.
  */
+const isAllowedPdfRenderRequestUrl = rawUrl => {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol === 'about:') return rawUrl === 'about:blank';
+  if (parsed.protocol === 'blob:') return true;
+  if (parsed.protocol === 'data:') {
+    return /^data:(?:image\/(?:png|jpeg|jpg|gif|webp|bmp)|font\/|text\/css)/i.test(rawUrl);
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (ALLOWED_HTTPS_ORIGINS.has(parsed.origin)) return true;
+  return parsed.hostname.endsWith(ALLOWED_NETLIFY_PREVIEW_SUFFIX) && !parsed.port;
+};
+
 const classifyObservedRequestOrigin = rawUrl => {
   if (typeof rawUrl !== 'string' || !rawUrl) return null;
   let parsed;
@@ -142,18 +171,37 @@ const renderPdfFromHtml = async (html, loadDependencies = loadPuppeteerDependenc
   let detachRequestObserver = () => {};
   const observer = createExternalRequestObserver();
 
+  const handleRequest = request => {
+    observer.onRequest(request);
+    if (typeof request?.abort !== 'function' || typeof request?.continue !== 'function') {
+      return;
+    }
+    try {
+      const rawUrl = typeof request.url === 'function' ? request.url() : '';
+      if (isAllowedPdfRenderRequestUrl(rawUrl)) {
+        void Promise.resolve(request.continue()).catch(() => {});
+      } else {
+        void Promise.resolve(request.abort('blockedbyclient')).catch(() => {});
+      }
+    } catch {
+      void Promise.resolve(request.abort('blockedbyclient')).catch(() => {});
+    }
+  };
+
   try {
     const page = await browser.newPage();
     // Clinical document HTML is static print markup; disabling JS blocks event-handler execution
     // (e.g. img onerror/svg onload) inside the headless Chromium instance.
     await page.setJavaScriptEnabled(false);
-    // Passive observation mode: record external request origins + resource types (never URLs/tokens)
-    // without blocking or intercepting requests so we can validate real production origins safely.
+    // Block SSRF, file:// reads, and untrusted origins while observing external request origins.
+    if (typeof page.setRequestInterception === 'function') {
+      await page.setRequestInterception(true);
+    }
     if (typeof page.on === 'function') {
-      page.on('request', observer.onRequest);
+      page.on('request', handleRequest);
       if (typeof page.off === 'function') {
         detachRequestObserver = () => {
-          page.off?.('request', observer.onRequest);
+          page.off?.('request', handleRequest);
         };
       }
     }
@@ -216,6 +264,7 @@ const createClinicalDocumentPdfRenderFunctions = ({
 module.exports = {
   classifyObservedRequestOrigin,
   createClinicalDocumentPdfRenderFunctions,
+  isAllowedPdfRenderRequestUrl,
   renderPdfFromHtml,
   resolveChromiumDependency,
 };
