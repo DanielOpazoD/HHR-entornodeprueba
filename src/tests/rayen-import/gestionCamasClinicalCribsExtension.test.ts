@@ -1,5 +1,5 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
@@ -53,11 +53,11 @@ interface ActiveBedsRuntime {
 
 const context = vm.createContext({});
 vm.runInContext(
-  readFileSync(path.resolve('extension/gestion-camas-active-beds.js'), 'utf8'),
+  readFileSync(resolveExtensionPath('gestion-camas-active-beds.js'), 'utf8'),
   context
 );
 vm.runInContext(
-  readFileSync(path.resolve('extension/gestion-camas-clinical-cribs.js'), 'utf8'),
+  readFileSync(resolveExtensionPath('gestion-camas-clinical-cribs.js'), 'utf8'),
   context
 );
 const runtime = (context as unknown as { HhrGestionCamasClinicalCribs: ClinicalCribRuntime })
@@ -142,11 +142,11 @@ describe('Gestión de Camas clinical-crib mapping', () => {
   });
 
   it('wires the verified bed inventory into the snapshot route', () => {
-    const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
+    const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     expect(background).toContain("'gestion-camas-active-beds.js'");
     expect(background).toContain("'gestion-camas-clinical-cribs.js'");
     const activeBedsSource = readFileSync(
-      path.resolve('extension/gestion-camas-active-beds.js'),
+      resolveExtensionPath('gestion-camas-active-beds.js'),
       'utf8'
     );
     expect(activeBedsSource).toContain('/facility/${encodeURIComponent(record.facId)}/beds');

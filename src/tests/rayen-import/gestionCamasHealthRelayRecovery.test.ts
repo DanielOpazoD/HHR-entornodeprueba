@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/connection-relay-recovery.js';
-import '../../../extension/health-check.js';
-import '../../../extension/gestion-camas-session-health.js';
-import '../../../extension/gestion-camas-health.js';
+import '~/eloisa-extension/connection-relay-recovery.js';
+import '~/eloisa-extension/health-check.js';
+import '~/eloisa-extension/gestion-camas-session-health.js';
+import '~/eloisa-extension/gestion-camas-health.js';
 
 const health = (
   globalThis as typeof globalThis & {

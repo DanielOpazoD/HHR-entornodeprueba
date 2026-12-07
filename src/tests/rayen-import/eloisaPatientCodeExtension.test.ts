@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEloisaPatientCode } from '@/features/rayen-import/domain/eloisaPatientCode';
 import { mapRayenInvasiveDeviceEntries, mergeReportDevices } from '@/features/rayen-import';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import '../../../extension/eloisa-patient-code-contract.js';
+import '~/eloisa-extension/eloisa-patient-code-contract.js';
 
 type ExtensionContract = {
   buildPayload: (input: Record<string, unknown>) => Record<string, unknown>;

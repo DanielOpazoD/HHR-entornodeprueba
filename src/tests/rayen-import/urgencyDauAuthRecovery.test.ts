@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { harness, hhrSender, selection, type Sender } from './urgencyInlineAuth.fixture';
-import '../../../extension/urgency-dau-page.js';
-import '../../../extension/urgency-dau-source.js';
+import '~/eloisa-extension/urgency-dau-page.js';
+import '~/eloisa-extension/urgency-dau-source.js';
 
 type AuthPrompt = { flowId: string; url: string; reason?: 'profile' };
 type Native = ReturnType<typeof harness>['auth'] & { readDau: () => Promise<Uint8Array> };

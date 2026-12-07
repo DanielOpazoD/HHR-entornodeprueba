@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as PDFLib from 'pdf-lib';
 
-import '../../../extension/syslab-session-transport.js';
-import '../../../extension/syslab-pdf-filename.js';
-import '../../../extension/syslab-pdf-bundle.js';
-import '../../../extension/syslab-runtime.js';
+import '~/eloisa-extension/syslab-session-transport.js';
+import '~/eloisa-extension/syslab-pdf-filename.js';
+import '~/eloisa-extension/syslab-pdf-bundle.js';
+import '~/eloisa-extension/syslab-runtime.js';
 
 type StoredValues = Record<string, unknown>;
 

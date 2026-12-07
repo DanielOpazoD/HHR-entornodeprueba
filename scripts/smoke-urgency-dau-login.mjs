@@ -3,10 +3,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { extensionDirectory } from '@hhr/eloisa-extension/package';
 
 // Isolated Chromium and synthetic credentials only. The fixture worker composes the shipping
 // auth modules with a synthetic API, so no real login or clinical backend can be contacted.
 const root = process.cwd();
+const sourceExtension = path.resolve(extensionDirectory);
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'hhr-urgency-login-smoke-'));
 const extension = path.join(temporary, 'extension');
 await fs.mkdir(extension);
@@ -29,10 +31,10 @@ const files = [
   'urgency-login.css',
 ];
 await Promise.all(
-  files.map(file => fs.copyFile(path.join(root, 'extension', file), path.join(extension, file)))
+  files.map(file => fs.copyFile(path.join(sourceExtension, file), path.join(extension, file)))
 );
 const productionManifest = JSON.parse(
-  await fs.readFile(path.join(root, 'extension/manifest.json'), 'utf8')
+  await fs.readFile(path.join(sourceExtension, 'manifest.json'), 'utf8')
 );
 await fs.writeFile(
   path.join(extension, 'manifest.json'),

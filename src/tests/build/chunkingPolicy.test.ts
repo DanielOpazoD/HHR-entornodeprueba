@@ -207,10 +207,10 @@ describe('chunkingPolicy', () => {
     expect(staffingSource).not.toContain('eloisaStaffIdentity');
   });
 
-  it('keeps route-specific handoff, movement and staffing hooks out of useDailyRecordDomainModules', () => {
-    const domainModulesSource = readSource('src/hooks/useDailyRecordDomainModules.ts');
+  it('keeps route-specific handoff, movement and staffing hooks out of useDailyRecord', () => {
+    const dailyRecordHookSource = readSource('src/hooks/useDailyRecord.ts');
 
-    expect(domainModulesSource).not.toMatch(
+    expect(dailyRecordHookSource).not.toMatch(
       /from ['"]@\/(?:hooks\/(?:useHandoffManagement|usePatientDischarges|usePatientTransfers|useCMA|useShiftStaffManagement)|features\/handoff\/hooks\/useHandoffManagement|features\/census\/hooks\/(?:usePatientDischarges|usePatientTransfers|useCMA|useShiftStaffManagement))['"]/
     );
   });

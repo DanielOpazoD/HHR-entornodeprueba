@@ -4,12 +4,12 @@ import { unzipSync } from 'fflate';
 import * as PDFLib from 'pdf-lib';
 import { jsPDF } from 'jspdf';
 
-import '../../../../extension/message-contract.js';
-import '../../../../extension/zip-store-writer.js';
-import '../../../../extension/audit-history-segments.js';
-import '../../../../extension/audit-day-annex.js';
-import '../../../../extension/audit-history-reconstruction.js';
-import '../../../../extension/audit-documents-runtime.js';
+import '~/eloisa-extension/message-contract.js';
+import '~/eloisa-extension/zip-store-writer.js';
+import '~/eloisa-extension/audit-history-segments.js';
+import '~/eloisa-extension/audit-day-annex.js';
+import '~/eloisa-extension/audit-history-reconstruction.js';
+import '~/eloisa-extension/audit-documents-runtime.js';
 
 export type Result = Record<string, unknown> & {
   ok?: boolean;

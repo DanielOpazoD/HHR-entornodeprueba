@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHILEAN_HOLIDAYS } from '@/utils/chileanHolidays';
 import { clinicalCensusDayInRapaNui } from '@/features/rayen-import/domain/historicalCensusSync';
-import '../../../extension/clinical-day-runtime.js';
-import '../../../extension/clinical-history-coverage.js';
+import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/clinical-history-coverage.js';
 
 const runtime = (
   globalThis as typeof globalThis & {

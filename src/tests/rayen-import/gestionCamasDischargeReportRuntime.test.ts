@@ -1,5 +1,5 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -22,15 +22,15 @@ interface FetcherRuntime {
 
 const context = vm.createContext({ URL });
 vm.runInContext(
-  readFileSync(path.resolve('extension/gestion-camas-statistical-report-fetcher.js'), 'utf8'),
+  readFileSync(resolveExtensionPath('gestion-camas-statistical-report-fetcher.js'), 'utf8'),
   context
 );
 vm.runInContext(
-  readFileSync(path.resolve('extension/gestion-camas-discharge-report-runtime.js'), 'utf8'),
+  readFileSync(resolveExtensionPath('gestion-camas-discharge-report-runtime.js'), 'utf8'),
   context
 );
 vm.runInContext(
-  readFileSync(path.resolve('extension/gestion-camas-statistical-evidence-runtime.js'), 'utf8'),
+  readFileSync(resolveExtensionPath('gestion-camas-statistical-evidence-runtime.js'), 'utf8'),
   context
 );
 const fetcherRuntime = (

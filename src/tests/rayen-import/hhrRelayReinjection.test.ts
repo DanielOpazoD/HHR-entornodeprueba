@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 const ORIGIN = 'https://hhr-hospitalizados.app';
 
 const installTwice = (file: string) => {
-  const source = fs.readFileSync(`extension/${file}`, 'utf8');
+  const source = fs.readFileSync(resolveExtensionPath(file), 'utf8');
   const listeners = new Set<(event: unknown) => void>();
   const sendMessage = vi.fn(() => new Promise(() => undefined));
   const windowObject = {

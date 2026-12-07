@@ -11,8 +11,8 @@ import type {
   EgresoLookupTarget,
 } from '@/features/rayen-import/contracts/egresoLookup';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
-import '../../../extension/clinical-day-runtime.js';
-import '../../../extension/gestion-camas-egreso-lookup.js';
+import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/gestion-camas-egreso-lookup.js';
 
 const extensionTargets = (
   globalThis as typeof globalThis & {

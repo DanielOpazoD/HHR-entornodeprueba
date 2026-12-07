@@ -1,12 +1,12 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 
-import '../../../extension/epicrisis-pdf.js';
-import '../../../extension/prescription-print.js';
+import '~/eloisa-extension/epicrisis-pdf.js';
+import '~/eloisa-extension/prescription-print.js';
 
 describe('epicrisis PDF extension', () => {
   it('places next control before one compact prescription page', async () => {
@@ -212,7 +212,7 @@ describe('epicrisis PDF extension', () => {
   });
 
   it('uses a finite header boundary and accepts continuation pages without Próximo Control', () => {
-    const source = readFileSync(path.resolve('extension/prescription-print.js'), 'utf8');
+    const source = readFileSync(resolveExtensionPath('prescription-print.js'), 'utf8');
     const epicrisisStart = source.indexOf('var extractOfficialEpicrisisLayout');
     const epicrisisEnd = source.indexOf('var derivePrescriptionDates', epicrisisStart);
     const extractor = source.slice(epicrisisStart, epicrisisEnd);

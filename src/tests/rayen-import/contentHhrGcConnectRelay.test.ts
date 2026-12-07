@@ -1,15 +1,15 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
 
 const contentBridgeSource = readHhrBridgeSource('content-hhr.js');
 const repairBridgeSource = readHhrBridgeSource('content-hhr-connection-repair.js');
-const bridgeGenerationSource = readFileSync(path.resolve('extension/bridge-generation.js'), 'utf8');
+const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
 const healthPushOrderingSource = readFileSync(
-  path.resolve('extension/health-push-ordering-runtime.js'),
+  resolveExtensionPath('health-push-ordering-runtime.js'),
   'utf8'
 );
 
@@ -83,7 +83,7 @@ const createHarness = (
     filename: 'content-hhr-connection-repair.js',
   });
   vm.runInContext(
-    readFileSync(path.resolve('extension/health-request-runtime.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('health-request-runtime.js'), 'utf8'),
     context,
     { filename: 'health-request-runtime.js' }
   );

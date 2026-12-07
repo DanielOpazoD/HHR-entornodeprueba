@@ -1,27 +1,27 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 /** Shared isolated runtime factory with synthetic-only dependencies. */
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { vi } from 'vitest';
 
 export const runtimeSource = readFileSync(
-  path.resolve('extension/clinical-report-runtime.js'),
+  resolveExtensionPath('clinical-report-runtime.js'),
   'utf8'
 );
 const hospitalizationReportSearchSource = readFileSync(
-  path.resolve('extension/hospitalization-report-search-runtime.js'),
+  resolveExtensionPath('hospitalization-report-search-runtime.js'),
   'utf8'
 );
 const hospitalizationReportsSource = readFileSync(
-  path.resolve('extension/hospitalization-reports-runtime.js'),
+  resolveExtensionPath('hospitalization-reports-runtime.js'),
   'utf8'
 );
 const epicrisisDownloadSource = readFileSync(
-  path.resolve('extension/epicrisis-download-runtime.js'),
+  resolveExtensionPath('epicrisis-download-runtime.js'),
   'utf8'
 );
-export const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
+export const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 
 type RuntimeDependencies = Record<string, unknown>;
 
@@ -40,7 +40,7 @@ export const loadFactory = () => {
     filename: 'hospitalization-reports-runtime.js',
   });
   vm.runInContext(
-    readFileSync(path.resolve('extension/epicrisis-pdf-download.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('epicrisis-pdf-download.js'), 'utf8'),
     context,
     { filename: 'epicrisis-pdf-download.js' }
   );

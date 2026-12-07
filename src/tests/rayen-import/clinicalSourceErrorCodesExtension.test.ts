@@ -1,13 +1,14 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import '../../../extension/clinical-day-runtime.js';
-import '../../../extension/clinical-history-coverage.js';
-import '../../../extension/fichamedico-history-read-model.js';
-import '../../../extension/fichamedico-device-evidence-runtime.js';
-import '../../../extension/clinical-read-error-contract.js';
-import '../../../extension/fichamedico-clinical-client.js';
+import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/clinical-history-coverage.js';
+import '~/eloisa-extension/fichamedico-history-read-model.js';
+import '~/eloisa-extension/fichamedico-device-evidence-runtime.js';
+import '~/eloisa-extension/clinical-read-error-contract.js';
+import '~/eloisa-extension/fichamedico-clinical-client.js';
 
 type Result = { forms?: unknown[]; error?: string; errorCode?: string };
 const factory = (
@@ -62,7 +63,7 @@ describe('extension forms source codes', () => {
     });
   });
   it('keeps episode authorization distinct from session failures in the real handler', async () => {
-    const source = readFileSync('extension/background.js', 'utf8');
+    const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     const start = source.indexOf('const handleScalesReportRequest =');
     const end = source.indexOf('\n};', start) + 3;
     const authorized = vi.fn(() => false);

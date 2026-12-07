@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
+import { extensionDirectory } from '@hhr/eloisa-extension/package';
 
 // Pin the previous 0.48.56 release so this exercises the actual capability upgrade
 // while preserving the already-open documents and their MAIN readers.
 const PREVIOUS_REF = 'd0af164e076619f593433c53ad398581b92a6979';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SOURCE_EXTENSION = path.join(ROOT, 'extension');
+const SOURCE_EXTENSION = path.resolve(extensionDirectory);
 const currentManifest = JSON.parse(
   await readFile(path.join(SOURCE_EXTENSION, 'manifest.json'), 'utf8')
 );

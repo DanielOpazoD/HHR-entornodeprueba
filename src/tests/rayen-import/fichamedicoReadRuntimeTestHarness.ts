@@ -1,33 +1,33 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
-const injectSource = readFileSync(path.resolve('extension/inject-fichamedico.js'), 'utf8');
+const injectSource = readFileSync(resolveExtensionPath('inject-fichamedico.js'), 'utf8');
 const bridgeGenerationSource = readFileSync(
-  path.resolve('extension/bridge-generation-main.js'),
+  resolveExtensionPath('bridge-generation-main.js'),
   'utf8'
 );
 const connectionRecoverySource = readFileSync(
-  path.resolve('extension/connection-relay-recovery.js'),
+  resolveExtensionPath('connection-relay-recovery.js'),
   'utf8'
 );
 const isolationNormalizationSource = readFileSync(
-  path.resolve('extension/fichamedico-isolation-normalization.js'),
+  resolveExtensionPath('fichamedico-isolation-normalization.js'),
   'utf8'
 );
 const diagnosisCodingSource = readFileSync(
-  path.resolve('extension/fichamedico-diagnosis-coding.js'),
+  resolveExtensionPath('fichamedico-diagnosis-coding.js'),
   'utf8'
 );
 const normalizationSource = readFileSync(
-  path.resolve('extension/fichamedico-normalization.js'),
+  resolveExtensionPath('fichamedico-normalization.js'),
   'utf8'
 );
 const resilienceSource = readFileSync(
-  path.resolve('extension/fichamedico-read-resilience.js'),
+  resolveExtensionPath('fichamedico-read-resilience.js'),
   'utf8'
 );
-const censusSource = readFileSync(path.resolve('extension/fichamedico-census-runtime.js'), 'utf8');
+const censusSource = readFileSync(resolveExtensionPath('fichamedico-census-runtime.js'), 'utf8');
 const AUTH_HEADER_FIXTURE = ['HSP', 'fixture'].join(' ');
 export const LIST_PATH = '/encounter/list/filter';
 const RUNTIME_GENERATION_FIXTURE = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -149,7 +149,7 @@ export const createFichamedicoReadHarness = async (apiResolver: (url: string) =>
   vm.runInContext(normalizationSource, context, { filename: 'fichamedico-normalization.js' });
   vm.runInContext(resilienceSource, context, { filename: 'fichamedico-read-resilience.js' });
   vm.runInContext(
-    readFileSync(path.resolve('extension/fichamedico-capture-cache.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('fichamedico-capture-cache.js'), 'utf8'),
     context,
     { filename: 'fichamedico-capture-cache.js' }
   );

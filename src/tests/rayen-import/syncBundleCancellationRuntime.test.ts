@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/sync-bundle-cancellation-runtime.js';
+import '~/eloisa-extension/sync-bundle-cancellation-runtime.js';
 
 interface CancellationRuntime {
   CANCELLED_MESSAGE: string;

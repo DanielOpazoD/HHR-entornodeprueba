@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ type Authorization = {
   ready: Promise<void>;
 };
 
-const source = readFileSync('extension/tab-encounter-authorization.js', 'utf8');
+const source = readFileSync(resolveExtensionPath('tab-encounter-authorization.js'), 'utf8');
 
 /** Each call loads the script anew, as a worker waking up from sleep does. */
 const wakeWorker = (storage?: unknown): Authorization => {

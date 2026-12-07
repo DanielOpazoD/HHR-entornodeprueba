@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { strFromU8 } from 'fflate';
 import * as PDFLib from 'pdf-lib';
 
-import '../../../extension/audit-history-segments.js';
+import '~/eloisa-extension/audit-history-segments.js';
 import { BOTH, PATIENT_A, makeRuntime, row } from './support/auditDocumentsRuntimeHarness';
 
 const segments = (

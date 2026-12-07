@@ -1,3 +1,4 @@
+import { extensionDirectory } from '@hhr/eloisa-extension/package';
 import { extensionDownloadPlugin } from './scripts/config/extensionDownloadPlugin';
 /// <reference types="vitest" />
 import { defineConfig } from 'vitest/config';
@@ -14,12 +15,18 @@ export default defineConfig({
   plugins: [extensionDownloadPlugin(dirname)],
   resolve: {
     alias: {
+      '~/eloisa-extension': path.resolve(extensionDirectory),
       '@': path.resolve(dirname, 'src'),
     },
   },
   test: {
     environment: 'node',
     globals: true,
+    server: {
+      deps: {
+        inline: [/@hhr\/eloisa-extension\/extension\//],
+      },
+    },
     include: ['src/tests/emulator/**/*.test.ts'],
     setupFiles: ['./src/tests/emulator/setup.ts'],
     exclude: ['node_modules/**/*'],

@@ -62,7 +62,7 @@ try {
     ],
     [
       'clinical-clock',
-      /^(src\/|functions\/|netlify\/|e2e\/|extension\/|playwright[\w.-]*\.config\.ts$)/,
+      /^(src\/|functions\/|netlify\/|e2e\/|playwright[\w.-]*\.config\.ts$)/,
       'Usa el reloj del hospital (src/utils/clinicalTimeZone.ts) como indica el control.',
     ],
     [

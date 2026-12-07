@@ -1,11 +1,11 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { vi } from 'vitest';
 
-const runtimeSource = readFileSync(path.resolve('extension/clinical-score-runtime.js'), 'utf8');
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
+const runtimeSource = readFileSync(resolveExtensionPath('clinical-score-runtime.js'), 'utf8');
+const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 
 type RuntimeDependencies = Record<string, unknown>;
 type RuntimeApi = {
@@ -26,10 +26,7 @@ type RuntimeApi = {
 
 const loadFactory = () => {
   const context = vm.createContext({ URL, Date, Set, Map, Promise, encodeURIComponent });
-  vm.runInContext(
-    readFileSync(path.resolve('extension/cudyr-capture-support.js'), 'utf8'),
-    context
-  );
+  vm.runInContext(readFileSync(resolveExtensionPath('cudyr-capture-support.js'), 'utf8'), context);
   vm.runInContext(runtimeSource, context, { filename: 'clinical-score-runtime.js' });
   return (
     context as unknown as {

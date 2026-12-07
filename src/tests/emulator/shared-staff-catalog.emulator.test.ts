@@ -8,7 +8,7 @@ import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreR
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import type { StaffObservation } from '@/services/staff/eloisaStaffIdentity';
 import { mergeStaffCatalog } from '@/services/staff/eloisaStaffIdentity';
-import '../../../extension/fichamedico-history-read-model.js';
+import '~/eloisa-extension/fichamedico-history-read-model.js';
 
 let activeDb: unknown;
 let localDb: Dexie;

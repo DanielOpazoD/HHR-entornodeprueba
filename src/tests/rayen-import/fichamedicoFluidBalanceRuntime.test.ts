@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import '../../../extension/fichamedico-fluid-balance-runtime.js';
+import '~/eloisa-extension/fichamedico-fluid-balance-runtime.js';
 const { create } = (
   globalThis as typeof globalThis & {
     HhrFichaMedicoFluidBalanceRuntime: {

@@ -3,8 +3,8 @@ import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historic
 import { resolveSyncReportRequest } from '@/features/rayen-import/hooks/reportDateHelpers';
 import { resolveClinicalHistoryReadPolicy } from '@/features/rayen-import/domain/clinicalHistoryReadPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import '../../../extension/clinical-day-runtime.js';
-import '../../../extension/census-sync-horizon-runtime.js';
+import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/census-sync-horizon-runtime.js';
 
 const extension = globalThis as typeof globalThis & {
   HhrCensusSyncHorizonRuntime: { isSupportedTargetDay: (day: string, at: Date) => boolean };

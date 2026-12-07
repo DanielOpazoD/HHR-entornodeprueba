@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { harness as authHarness, hhrSender, type Sender } from './urgencyInlineAuth.fixture';
-import '../../../extension/urgency-dau-page.js';
-import '../../../extension/urgency-dau-source.js';
-import '../../../extension/urgency-session-page.js';
-import '../../../extension/urgency-dau-runtime.js';
+import '~/eloisa-extension/urgency-dau-page.js';
+import '~/eloisa-extension/urgency-dau-source.js';
+import '~/eloisa-extension/urgency-session-page.js';
+import '~/eloisa-extension/urgency-dau-runtime.js';
 
 type PdfResult = { ok: boolean; base64?: string; code?: string };
 type Selection = { patientRun: string; attentionId: string };

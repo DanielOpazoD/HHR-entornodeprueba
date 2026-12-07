@@ -7,7 +7,7 @@ import { sanitizeForFirestore } from '@/services/storage/firestore/firestoreShar
 import { makeContext } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   firebaseReady: Promise.resolve(),
-  firestoreReady: Promise.resolve(),
+  ensureFirestoreReady: () => Promise.resolve(),
   auth: null,
   get db() {
     throw new Error('This suite uses only the local emulator.');

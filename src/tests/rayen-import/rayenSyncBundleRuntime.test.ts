@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/clinical-day-runtime.js';
-import '../../../extension/census-sync-horizon-runtime.js';
-import '../../../extension/capture-read-recovery.js';
-import '../../../extension/rayen-sync-bundle-runtime.js';
+import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/census-sync-horizon-runtime.js';
+import '~/eloisa-extension/capture-read-recovery.js';
+import '~/eloisa-extension/rayen-sync-bundle-runtime.js';
 
 interface SyncBundleCaptureResult {
   ok?: boolean;

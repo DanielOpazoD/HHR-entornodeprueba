@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -9,7 +10,7 @@ import {
 
 describe('clinical antecedents runtime', () => {
   it('compone una sola instancia persistente en el service worker', () => {
-    const background = readFileSync('extension/background.js', 'utf8');
+    const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     expect(background.match(/HhrClinicalAntecedents\.create/g)).toHaveLength(1);
     expect(background).toContain(
       'clinicalAntecedentsRuntime.handleRequest({ ...message, sender })'

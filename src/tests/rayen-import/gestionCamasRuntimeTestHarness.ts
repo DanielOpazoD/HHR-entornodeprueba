@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { vi } from 'vitest';
 
-import '../../../extension/health-check.js';
-import '../../../extension/gestion-camas-session.js';
-import '../../../extension/connection-relay-recovery.js';
-import '../../../extension/gestion-camas-session-health.js';
-import '../../../extension/gestion-camas-health.js';
-import '../../../extension/gestion-camas-session-verification.js';
-import '../../../extension/gestion-camas-runtime.js';
+import '~/eloisa-extension/health-check.js';
+import '~/eloisa-extension/gestion-camas-session.js';
+import '~/eloisa-extension/connection-relay-recovery.js';
+import '~/eloisa-extension/gestion-camas-session-health.js';
+import '~/eloisa-extension/gestion-camas-health.js';
+import '~/eloisa-extension/gestion-camas-session-verification.js';
+import '~/eloisa-extension/gestion-camas-runtime.js';
 
 type StoredValues = Record<string, unknown>;
 // The default unit fixture models freshness as a finite session timestamp.

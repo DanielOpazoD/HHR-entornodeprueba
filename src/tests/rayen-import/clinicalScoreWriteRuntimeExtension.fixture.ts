@@ -1,15 +1,12 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { vi } from 'vitest';
 
-const runtimeSource = readFileSync(
-  path.resolve('extension/clinical-score-write-runtime.js'),
-  'utf8'
-);
-const modelSource = readFileSync(path.resolve('extension/clinical-score-write-model.js'), 'utf8');
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
+const runtimeSource = readFileSync(resolveExtensionPath('clinical-score-write-runtime.js'), 'utf8');
+const modelSource = readFileSync(resolveExtensionPath('clinical-score-write-model.js'), 'utf8');
+const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 
 type RuntimeDependencies = Record<string, unknown>;
 type SaveRequest = {

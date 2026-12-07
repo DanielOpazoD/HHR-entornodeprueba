@@ -156,7 +156,7 @@ const formerBoundaryCases: {
   {
     name: 'servicios → hooks',
     from: 'src/services/admin/probe.ts',
-    to: 'src/hooks/useDailyRecordDomainModules.ts',
+    to: 'src/hooks/useDailyRecord.ts',
     now: 'rejected',
   },
   {

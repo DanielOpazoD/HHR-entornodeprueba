@@ -21,7 +21,8 @@
     "jsx": "react-jsx",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "~/eloisa-extension/*": ["node_modules/@hhr/eloisa-extension/extension/*"]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
