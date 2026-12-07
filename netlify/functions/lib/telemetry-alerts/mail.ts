@@ -1,4 +1,4 @@
-import { DEFAULT_GMAIL_SENDER, sendCensusEmail } from '../gmailClient';
+import { DEFAULT_GMAIL_SENDER, sendOperationalEmail } from '../gmailClient';
 import {
   buildOperationalTelemetryAlert,
   type SanitizedOperationalTelemetryEvent,
@@ -60,7 +60,7 @@ export const classifyAlertMailError = (error: unknown): AlertMailOutcome => {
 export const createAlertMailer =
   (deps: {
     env: () => NodeJS.ProcessEnv;
-    sendEmail?: typeof sendCensusEmail;
+    sendEmail?: typeof sendOperationalEmail;
     timeoutMs?: number;
   }) =>
   async (event: SanitizedOperationalTelemetryEvent, id: string): Promise<AlertMailOutcome> => {
@@ -72,7 +72,7 @@ export const createAlertMailer =
     try {
       const timeoutMs = deps.timeoutMs ?? ALERT_MAIL_TIMEOUT_MS;
       await Promise.race([
-        (deps.sendEmail ?? sendCensusEmail)({
+        (deps.sendEmail ?? sendOperationalEmail)({
           date: event.date ?? getClinicalCalendarDateISO(new Date(event.timestamp)),
           ...mailbox,
           subject,

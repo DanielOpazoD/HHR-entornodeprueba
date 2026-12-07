@@ -200,7 +200,9 @@ export const ClinicalAIProviderRoutingPanel: React.FC = () => {
       <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
         <div className="flex items-center gap-2 font-semibold">
           <ShieldCheck size={14} />
-          DeepSeek queda disponible sólo si Netlify tiene `DEEPSEEK_API_KEY`.
+          Los proveedores clínicos se ejecutan en Firebase Functions (`clinicalAiSantiago`) con
+          secretos en GCP Secret Manager; sólo los proveedores con clave vinculada en el entorno
+          quedan disponibles.
         </div>
       </div>
 

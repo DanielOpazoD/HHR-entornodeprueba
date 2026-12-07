@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import retry, { config } from '../../../netlify/functions/operational-telemetry-retry';
 import { createRuntimeAlertQueue } from '../../../netlify/functions/lib/telemetry-alerts/runtime';
 import { getRuntimeAlertLedgerStore } from '../../../netlify/functions/lib/telemetry-alerts/store';
-import { sendCensusEmail } from '../../../netlify/functions/lib/gmailClient';
+import { sendOperationalEmail } from '../../../netlify/functions/lib/gmailClient';
 import { createAlertTestStore } from './support/alertTestStore';
 
 // Keep the entrypoint, runtime, queue and mail classifier real; replace only external I/O.
@@ -11,7 +11,7 @@ vi.mock('../../../netlify/functions/lib/telemetry-alerts/store', () => ({
   getRuntimeAlertLedgerStore: vi.fn(),
 }));
 vi.mock('../../../netlify/functions/lib/gmailClient', () => ({
-  sendCensusEmail: vi.fn(),
+  sendOperationalEmail: vi.fn(),
   DEFAULT_GMAIL_SENDER: { name: 'Synthetic guard', email: 'sender@example.invalid' },
 }));
 
@@ -84,7 +84,7 @@ beforeEach(() => {
   );
   store = createAlertTestStore();
   vi.mocked(getRuntimeAlertLedgerStore).mockReturnValue(store);
-  vi.mocked(sendCensusEmail).mockResolvedValue({ id: 'synthetic-message' });
+  vi.mocked(sendOperationalEmail).mockResolvedValue({ id: 'synthetic-message' });
   logs = ['info', 'warn', 'error', 'log', 'debug'].map(method =>
     vi.spyOn(console, method as 'info').mockImplementation(() => {})
   );
@@ -110,7 +110,7 @@ describe('operational telemetry scheduled retry', () => {
     const first = await seed();
     const second = await seed('send_census_email');
     await sweep();
-    expect(sendCensusEmail).toHaveBeenCalledTimes(1);
+    expect(sendOperationalEmail).toHaveBeenCalledTimes(1);
     expectSweep({ processed: 1, sent: 1 });
     expect((await jobs())?.filter(job => job.state === 'sent')).toHaveLength(1);
     expect((await jobs())?.filter(job => job.state === 'pending')).toHaveLength(1);
@@ -129,21 +129,21 @@ describe('operational telemetry scheduled retry', () => {
       );
     }
     await sweep();
-    expect(sendCensusEmail).toHaveBeenCalledTimes(2);
+    expect(sendOperationalEmail).toHaveBeenCalledTimes(2);
     expect(await jobs()).toEqual(receipts);
     expectSweep({});
   });
 
   it('does not send mail when the store is empty', async () => {
     await sweep();
-    expect(sendCensusEmail).not.toHaveBeenCalled();
+    expect(sendOperationalEmail).not.toHaveBeenCalled();
     expect(await jobs()).toEqual([]);
     expectSweep({});
   });
 
   it('retains a rejected delivery for its due retry, then records one successful delivery', async () => {
     const queued = await seed();
-    vi.mocked(sendCensusEmail).mockRejectedValueOnce(
+    vi.mocked(sendOperationalEmail).mockRejectedValueOnce(
       Object.assign(new Error(rawError), { response: { status: 429 } })
     );
     await sweep();
@@ -158,16 +158,16 @@ describe('operational telemetry scheduled retry', () => {
     });
     expect(pending.nextDueAt).toBeGreaterThan(Date.now());
     await sweep();
-    expect(sendCensusEmail).toHaveBeenCalledTimes(1);
+    expect(sendOperationalEmail).toHaveBeenCalledTimes(1);
     vi.setSystemTime(pending.nextDueAt);
     await sweep();
     expect(await jobs()).toEqual([
       expect.objectContaining({ id: queued.id, state: 'sent', attempts: 2 }),
     ]);
     await sweep();
-    expect(sendCensusEmail).toHaveBeenCalledTimes(2);
+    expect(sendOperationalEmail).toHaveBeenCalledTimes(2);
     const messageIds = vi
-      .mocked(sendCensusEmail)
+      .mocked(sendOperationalEmail)
       .mock.calls.map(([mail]) => mail.deliveryOptions?.messageId);
     expect(messageIds).toEqual([
       `<hhr-alert-${queued.id}@hospitalhangaroa.cl>`,
@@ -177,7 +177,7 @@ describe('operational telemetry scheduled retry', () => {
 
   it('retains an uncertain provider outcome without automatically duplicating the mail', async () => {
     const queued = await seed();
-    vi.mocked(sendCensusEmail).mockRejectedValueOnce(new Error(rawError));
+    vi.mocked(sendOperationalEmail).mockRejectedValueOnce(new Error(rawError));
     await sweep();
     expectSweep({ processed: 1, uncertain: 1 });
     expect(await jobs()).toEqual([
@@ -191,7 +191,7 @@ describe('operational telemetry scheduled retry', () => {
     ]);
     vi.setSystemTime(Date.now() + 5 * 60_000);
     await sweep();
-    expect(sendCensusEmail).toHaveBeenCalledTimes(1);
+    expect(sendOperationalEmail).toHaveBeenCalledTimes(1);
   });
 
   it.each(['initialization', 'read'] as const)(
@@ -211,12 +211,12 @@ describe('operational telemetry scheduled retry', () => {
           code: 'alert_store_unavailable',
         })
       );
-      expect(sendCensusEmail).not.toHaveBeenCalled();
+      expect(sendOperationalEmail).not.toHaveBeenCalled();
       expect(await jobs()).toEqual([
         expect.objectContaining({ id: queued.id, state: 'pending', attempts: 0 }),
       ]);
       await sweep();
-      expect(sendCensusEmail).toHaveBeenCalledOnce();
+      expect(sendOperationalEmail).toHaveBeenCalledOnce();
     }
   );
 
@@ -229,7 +229,7 @@ describe('operational telemetry scheduled retry', () => {
     async method => {
       await seed();
       await retry(request(method), context);
-      expect(sendCensusEmail).toHaveBeenCalledTimes(1);
+      expect(sendOperationalEmail).toHaveBeenCalledTimes(1);
     }
   );
 });

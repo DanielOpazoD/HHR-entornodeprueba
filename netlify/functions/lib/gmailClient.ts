@@ -1,23 +1,15 @@
-import { buildCensusEmailBody, buildCensusEmailSubject } from '../../../src/constants/email';
-
 const GOOGLE_OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const GMAIL_SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 
 const createGmailHttpError = (message: string, status: number): Error =>
   Object.assign(new Error(message), { status, response: { status } });
 
-interface SendCensusEmailParams {
-  date: string;
+export interface SendOperationalEmailParams {
+  /** Hospital calendar date (YYYY-MM-DD) associated with the operational alert. */
+  date?: string;
   recipients: string[];
-  attachmentBuffer?: ArrayBuffer | Buffer;
-  attachmentName?: string;
-  nursesSignature?: string;
-  /** Optional explicit subject override for operational flows such as fuga notifications. */
-  subject?: string;
-  /** Optional plain-text body override. Defaults to the standard census email body when omitted. */
-  body?: string;
-
-  encryptionPin?: string;
+  subject: string;
+  body: string;
   /**
    * Optional sender identity. Gmail only honours a From that belongs to the authorized mailbox
    * (or one of its verified aliases), so a different sender needs its own refresh token.
@@ -84,18 +76,8 @@ const base64UrlEncode = (value: Buffer) =>
 const encodeHeaderUtf8 = (value: string) =>
   `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
 
-const buildMimeMessage = (params: SendCensusEmailParams) => {
-  const {
-    date,
-    recipients,
-    attachmentBuffer,
-    attachmentName,
-    nursesSignature,
-    subject,
-    body,
-    encryptionPin,
-    sender = DEFAULT_GMAIL_SENDER,
-  } = params;
+const buildMimeMessage = (params: SendOperationalEmailParams) => {
+  const { recipients, subject, body, sender = DEFAULT_GMAIL_SENDER } = params;
 
   if (
     /[\r\n]/.test(sender.name) ||
@@ -109,54 +91,26 @@ const buildMimeMessage = (params: SendCensusEmailParams) => {
   ) {
     throw new Error('Referencia de correo inválida.');
   }
-  const boundary = '----=_Part_0_123456789.123456789';
-  const mailSubject = subject || buildCensusEmailSubject(date);
-  const baseBody = body || buildCensusEmailBody(date, nursesSignature, encryptionPin);
-  // Audit line removed per user request
-  const mailBodyBase64 = Buffer.from(baseBody).toString('base64');
-  const parts = [
-    'Content-Type: multipart/mixed; boundary="' + boundary + '"',
-    'MIME-Version: 1.0',
-    'Content-Language: es-CL',
-    `From: ${encodeHeaderUtf8(sender.name)} <${sender.email}>`,
-    'To: ' + recipients.join(', '),
-    'Subject: ' + encodeHeaderUtf8(mailSubject),
-    ...(params.deliveryOptions ? ['Message-ID: ' + params.deliveryOptions.messageId] : []),
-    '',
-    '--' + boundary,
+
+  const mailBodyBase64 = Buffer.from(body, 'utf8').toString('base64');
+  const headers = [
     'Content-Type: text/plain; charset=UTF-8',
+    'MIME-Version: 1.0',
     'Content-Language: es-CL',
     'Content-Transfer-Encoding: base64',
     'Content-Disposition: inline',
+    `From: ${encodeHeaderUtf8(sender.name)} <${sender.email}>`,
+    'To: ' + recipients.join(', '),
+    'Subject: ' + encodeHeaderUtf8(subject),
+    ...(params.deliveryOptions ? ['Message-ID: ' + params.deliveryOptions.messageId] : []),
     '',
     mailBodyBase64,
-    '',
   ];
 
-  if (attachmentBuffer && attachmentName) {
-    const attachmentBase64 = Buffer.isBuffer(attachmentBuffer)
-      ? attachmentBuffer.toString('base64')
-      : Buffer.from(attachmentBuffer).toString('base64');
-
-    parts.push(
-      '--' + boundary,
-      'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="' +
-        attachmentName +
-        '"',
-      'MIME-Version: 1.0',
-      'Content-Transfer-Encoding: base64',
-      'Content-Disposition: attachment; filename="' + attachmentName + '"',
-      '',
-      attachmentBase64
-    );
-  }
-
-  parts.push('--' + boundary + '--');
-
-  return parts.join('\r\n');
+  return headers.join('\r\n');
 };
 
-export const sendCensusEmail = async (params: SendCensusEmailParams) => {
+export const sendOperationalEmail = async (params: SendOperationalEmailParams) => {
   const credentials = resolveGmailCredentials(params.refreshToken);
   const mimeMessage = buildMimeMessage(params);
   const raw = base64UrlEncode(Buffer.from(mimeMessage));
