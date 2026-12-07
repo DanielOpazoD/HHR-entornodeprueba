@@ -62,7 +62,7 @@ describe('RUT bootstrap and session monitor share the initial role lookup', () =
   it('forces periodic revocation checks even if another consumer just refreshed the role', async () => {
     await getDynamicRoleForEmail(email);
     stop = watchNursingSession(user(), revoked);
-    await vi.advanceTimersByTimeAsync(55_000);
+    await vi.advanceTimersByTimeAsync(175_000);
     await getDynamicRoleForEmail(email);
     expect(transport.call).toHaveBeenCalledTimes(2);
     transport.call.mockResolvedValue({ data: { role: null } });
