@@ -41,16 +41,20 @@ describe('Cloud Functions v1 downward-only restriction', () => {
     ).toBe(true);
   });
 
-  it('keeps LEGACY_FUNCTIONS_V1_FILES strictly downward-only (every listed file still uses v1)', () => {
-    for (const relativeFile of LEGACY_FUNCTIONS_V1_FILES) {
-      const fullPath = path.join(ROOT, relativeFile);
-      expect(fs.existsSync(fullPath), `${relativeFile} no longer exists`).toBe(true);
-      const source = fs.readFileSync(fullPath, 'utf8');
-      expect(
-        /firebase-functions\/v1(?:\/|['"])/.test(source),
-        `${relativeFile} no longer imports firebase-functions/v1 — remove it from LEGACY_FUNCTIONS_V1_FILES`
-      ).toBe(true);
-    }
+  it('keeps LEGACY_FUNCTIONS_V1_FILES empty and guarantees 100% Gen 2 across functions/', () => {
+    expect(LEGACY_FUNCTIONS_V1_FILES).toEqual([]);
+
+    const functionsFiles = [
+      path.join(ROOT, 'functions/index.js'),
+      ...fs
+        .readdirSync(path.join(ROOT, 'functions/lib'), { recursive: true, encoding: 'utf8' })
+        .filter(file => /\.c?js$/.test(file))
+        .map(file => path.join(ROOT, 'functions/lib', file)),
+    ];
+    const v1Offenders = functionsFiles
+      .filter(file => /firebase-functions\/v1(?:\/|['"])/.test(fs.readFileSync(file, 'utf8')))
+      .map(file => path.relative(ROOT, file));
+    expect(v1Offenders).toEqual([]);
   });
 
   it('keeps HttpsError on firebase-functions/v2/https across all Cloud Functions modules', () => {

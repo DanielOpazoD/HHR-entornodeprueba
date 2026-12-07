@@ -225,7 +225,6 @@ const enabled = Boolean(
       expect(await helpers.resolveRoleForEmail('old@example.invalid', unmanagedContext)).toBe(
         'unauthorized'
       );
-      expect(await helpers.assignRole(await auth.getUser(unmanaged.localId))).toBe('unauthorized');
       expect((await auth.getUser(unmanaged.localId)).customClaims?.role).toBeUndefined();
       const adminRules = rules.authenticatedContext(
         adminContext.auth.uid,

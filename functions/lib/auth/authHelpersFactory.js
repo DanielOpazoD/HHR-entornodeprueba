@@ -4,7 +4,7 @@ const { GENERAL_LOGIN_ROLES } = require('./authConfig');
 const { normalizeEmail } = require('./authEmailUtils');
 const { sanitizeLogValue } = require('../logging/redaction');
 
-const createAuthHelpers = ({ auth, firestore }) => {
+const createAuthHelpers = ({ firestore }) => {
   const resolveRoleForEmail = async (email, context) => {
     const individualRole = await resolveIndividualAccountRole(firestore, context);
     if (individualRole !== null) return individualRole;
@@ -41,30 +41,10 @@ const createAuthHelpers = ({ auth, firestore }) => {
     return GENERAL_LOGIN_ROLES.has(resolvedRole);
   };
 
-  const assignRole = async user => {
-    // Managed activation publishes its version only after private password establishment.
-    if (
-      user.uid?.startsWith('hhrn_') ||
-      user.providerData?.some(provider => provider.providerId === 'password')
-    )
-      return 'unauthorized';
-    const email = normalizeEmail(user.email);
-    const role = await resolveRoleForEmail(email);
-
-    try {
-      await auth.setCustomUserClaims(user.uid, { role });
-      return role;
-    } catch (error) {
-      console.error('Error assigning role to user', sanitizeLogValue({ email, error }));
-      throw error;
-    }
-  };
-
   return {
     normalizeEmail,
     resolveRoleForEmail,
     hasCallableClinicalAccess,
-    assignRole,
     isIndividualAccessEnabled: async () =>
       (await firestore.doc(POLICY).get()).data()?.enabled === true,
   };

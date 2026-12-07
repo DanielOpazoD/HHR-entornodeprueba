@@ -221,6 +221,7 @@ jobs:
             deliverNursingPasswordRecovery
             readSpecialtyPolicy
             checkSharedCensusAccess
+            onUserCreated
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)
@@ -407,7 +408,8 @@ jobs:
             '!pruneDailyRecordHistory@southamerica-east1' \
             '!deliverNursingPasswordRecovery@us-central1' \
             '!readSpecialtyPolicy@southamerica-east1' \
-            '!checkSharedCensusAccess@us-central1'
+            '!checkSharedCensusAccess@us-central1' \
+            '!onUserCreated@us-central1'
 
       - name: Cleanup credentials
         if: always()

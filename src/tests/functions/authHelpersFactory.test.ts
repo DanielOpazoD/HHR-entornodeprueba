@@ -95,16 +95,6 @@ describe('functions authHelpersFactory', () => {
       await expect(helpers.resolveRoleForEmail('doctor@example.com')).rejects.toBe(rolesReadError);
       await expect(helpers.hasCallableClinicalAccess(callerToken)).rejects.toBe(rolesReadError);
     });
-
-    it('stamps no role on a new account', async () => {
-      const services = createFirebaseServicesStub({ rolesReadError });
-      const helpers = createAuthHelpers(services);
-
-      await expect(
-        helpers.assignRole({ uid: 'new-user', email: 'doctor@example.com' })
-      ).rejects.toBe(rolesReadError);
-      expect(services.auth.setCustomUserClaims).not.toHaveBeenCalled();
-    });
   });
 
   it.each([

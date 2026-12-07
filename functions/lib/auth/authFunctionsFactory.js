@@ -121,14 +121,7 @@ const createAuthRoleMutationFunctions = ({ auth, helpers }) => {
   };
 };
 
-const createLegacyOnUserCreatedFunction = ({ assignRole }) => {
-  // Defer firebase-functions/v1 until the legacy Auth trigger is actually registered.
-  const functions = require('firebase-functions/v1');
-  return functions.auth.user().onCreate(async user => assignRole(user));
-};
-
 const createAuthFunctions = ({ auth, helpers }) => ({
-  onUserCreated: createLegacyOnUserCreatedFunction({ assignRole: helpers.assignRole }),
   ...createAuthRoleMutationFunctions({ auth, helpers }),
   checkUserRoleSantiago: createCheckUserRoleFunction({
     resolveRoleForEmail: helpers.resolveRoleForEmail,
@@ -139,5 +132,4 @@ module.exports = {
   createAuthFunctions,
   createAuthRoleMutationFunctions,
   createCheckUserRoleFunction,
-  createLegacyOnUserCreatedFunction,
 };
