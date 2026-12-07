@@ -9,7 +9,7 @@
  * before the bug ships.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import { createRequire } from 'node:module';
 import path from 'path';
@@ -19,13 +19,6 @@ import {
   PRESCRIPTION_RETENTION_DAYS_BY_TYPE,
   PRESCRIPTION_TYPES,
 } from '@/features/prescriptions/types/prescriptionTypes';
-
-vi.mock('firebase-functions/v1', () => ({
-  https: {
-    onCall: (handler: unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {},
-  },
-}));
 
 const requireFromHere = createRequire(import.meta.url);
 const { computeExpiresAt } = requireFromHere(

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const requireFromFunctions = createRequire(require.resolve('firebase-functions/v1'));
+const requireFromFunctions = createRequire(require.resolve('firebase-functions/v2/https'));
 const express = requireFromFunctions('express');
 const {
   createPrescriptionImageProxySantiagoFunction,

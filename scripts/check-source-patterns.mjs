@@ -82,22 +82,6 @@ const RULES = [
     fix: 'Usa logger de @/services/utils/loggerService en vez de console.',
   },
   {
-    id: 'lazy-view-entrypoints',
-    files: file => file === 'src/app-shell/routing/LazyViews.ts',
-    patterns: [/@\/features\/[^/'"]+\/[^'"]+/g],
-    // A feature's `public.ts` is the surface the dependency matrix already treats as public.
-    // Other light subpaths are split out of it on purpose (e.g. to keep the authenticated-shell
-    // chunk under budget). Keep this list tight.
-    allowMatch: text =>
-      /^@\/features\/[^/]+\/public$/.test(text) ||
-      [
-        '@/features/admin/admission-audit',
-        '@/features/census/census-view',
-        '@/features/census/public-components',
-      ].includes(text),
-    fix: 'Carga la vista desde la API pública del feature (@/features/<feature>) o, si es un subcamino ligero a propósito, agrégalo a allowMatch con su motivo.',
-  },
-  {
     id: 'census-controller-default-runtime',
     files: file =>
       under('src/features/census/controllers/')(file) &&

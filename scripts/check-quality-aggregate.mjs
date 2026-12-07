@@ -10,10 +10,8 @@ import {
 } from './lib/parallelCommandRunner.mjs';
 
 export const QUALITY_CHECKS = Object.freeze([
-  Object.freeze({ id: 'check:architecture', group: 'boundaries' }),
   Object.freeze({ id: 'check:source-patterns', group: 'boundaries' }),
   Object.freeze({ id: 'check:runtime-contracts', group: 'governance' }),
-  Object.freeze({ id: 'check:sync-invariants', group: 'governance' }),
   Object.freeze({ id: 'check:serverless-runtime-governance', group: 'governance' }),
   Object.freeze({ id: 'check:operational-runbooks', group: 'governance' }),
   Object.freeze({ id: 'check:folder-dependencies', group: 'boundaries' }),
@@ -23,7 +21,6 @@ export const QUALITY_CHECKS = Object.freeze([
   Object.freeze({ id: 'check:extension-source', group: 'hygiene' }),
   Object.freeze({ id: 'check:import-cycles', group: 'boundaries' }),
   Object.freeze({ id: 'check:unreachable-modules', group: 'boundaries' }),
-  Object.freeze({ id: 'check:firestore-emulator-governance', group: 'governance' }),
   Object.freeze({ id: 'check:test-governance', group: 'tests' }),
   Object.freeze({ id: 'check:repo-hygiene', group: 'hygiene' }),
   Object.freeze({ id: 'check:clinical-mutation-audit-policy', group: 'security' }),

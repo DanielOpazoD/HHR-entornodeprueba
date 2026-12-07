@@ -1,8 +1,28 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { resolveBookBase } from '../folderDependencyBook.mjs';
+const git = (root, args) => {
+  try {
+    return execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+};
+
+const resolveBookBase = (root, env = process.env) => {
+  const requested = env.FOLDER_BOOK_BASE?.trim();
+  if (!requested) return { base: git(root, ['merge-base', 'HEAD', 'origin/main']) };
+  const base = git(root, ['rev-parse', '--verify', '--quiet', `${requested}^{commit}`]);
+  return base
+    ? { base }
+    : {
+        error: `FOLDER_BOOK_BASE=${requested} no es un commit de este checkout: trae la base (fetch-depth) para comparar con ella.`,
+      };
+};
 
 export const CALENDAR_SOURCES = new Set([
   'src/utils/clinicalDateUtils.ts',

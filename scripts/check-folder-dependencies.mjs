@@ -1,37 +1,17 @@
 #!/usr/bin/env node
 
 /**
- * The one direction rule between the top-level folders of `src/`.
+ * Single AST dependency and architecture boundary check over `src/` and `netlify/functions/`.
  *
- * `scripts/folder-dependency-matrix.json` gives every top-level folder (and the files directly
- * in `src/`) a layer, from the pure core (0) to composition (6). A module depends only on its own
- * layer or the ones below. The rule binds references that run code: value imports and re-exports
- * (evaluated when the module loads) and deferred loads (`import()`, and
- * `new URL('x', import.meta.url)` for workers). Type-only references are erased when compiling
- * and are allowed in any direction. Any spelling counts: `@/` alias, relative, with or without
- * extension.
+ * Enforces unconditionally (zero-exception policy):
+ * 1. Top-level folder layer direction (`scripts/folder-dependency-matrix.json`): value & deferred
+ *    references point only to the same or lower layers (`import type` may cross any direction).
+ * 2. Shared UI (`components/`) opens no data service (Firestore, Storage, Dexie, IndexedDB).
+ * 3. Netlify Functions import only Layer 0 (pure core) from `src/`.
+ * 4. Controllers and hooks never import component implementations (`.tsx`/`.jsx` under `/components/`),
+ *    and feature-restricted layers (`controllers`, `hooks`, `domain`, `types`) never cross features.
  *
- * Shared UI holds no data access: `components/` does not load, by value or deferred, a module of
- * `services/` that opens data, that is, one that imports a package of `dataAccess.packages`
- * (Firestore, Storage, IndexedDB through Dexie), uses a global of `dataAccess.globals` (the raw
- * `indexedDB`) or is listed in `dataAccess.modules` (data readers no package reveals: the REST
- * reader of Firestore, the local DailyRecord backup), directly or through other modules of
- * `services/`. It is a guide, not a proof: other ways to data are left to review.
- * Data access is spread over many service folders next to pure helpers, so it is told by what a
- * module imports, not by its folder.
- *
- * The relations of both rules that exist today are listed one by one, file to file, in the
- * exceptions book (`exceptions` and `dataAccess.exceptions`), each with its reason. The book only
- * shrinks: see `scripts/lib/folderDependencyBook.mjs`.
- *
- * Feature to feature imports are not this rule: `hhr/feature-boundaries` and
- * `hhr/public-import-boundaries` own them with `scripts/feature-dependency-matrix.json`.
- *
- * `--ownership` prints a report, not a rule: shared modules that a single feature reaches.
- * Consumers are features, composition (`app-shell`, `src/*`), Netlify Functions and the
- * entry points declared in `scripts/config/unreachable-modules.json` (the worker of the PWA, the
- * CUDYR parser that Functions compiles from `src/`). A module there is a candidate to move into
- * that feature after its owner reviews it; the report never fails.
+ * `--ownership` prints shared modules reached by a single feature (informational report).
  */
 
 import fs from 'node:fs';
@@ -43,12 +23,6 @@ import {
   resolveSpecifier,
   usesGlobal,
 } from './lib/sourceModules.mjs';
-import {
-  compareWithBase,
-  relationKey,
-  resolveBookBase,
-  validateSection,
-} from './lib/folderDependencyBook.mjs';
 
 export const POLICY_PATH = 'scripts/folder-dependency-matrix.json';
 const ENTRY_POINTS_PATH = 'scripts/config/unreachable-modules.json';
@@ -56,6 +30,9 @@ const NETLIFY_DIR = 'netlify/functions';
 export const ROOT_FOLDER = '(raíz)';
 const KIND_LABEL = { value: 'valor', deferred: 'carga diferida', type: 'tipo' };
 const BOUND_KINDS = new Set(['value', 'deferred']);
+const FEATURE_RESTRICTED_CROSS_IMPORT_LAYERS = new Set(['controllers', 'hooks', 'domain', 'types']);
+
+const relationKey = ({ from, to, kind }) => `${from}|${to}|${kind}`;
 
 const readJson = (root, relativePath, fallback) => {
   const absolute = path.join(root, relativePath);
@@ -69,7 +46,20 @@ export const folderOf = file => {
   return parts.length > 2 ? parts[1] : ROOT_FOLDER;
 };
 
-/** Policy problems that make every verdict meaningless; checked before reading the code. */
+const resolveFeatureLayer = relativePath => {
+  if (relativePath.includes('/controllers/')) return 'controllers';
+  if (relativePath.includes('/hooks/')) return 'hooks';
+  if (relativePath.includes('/domain/')) return 'domain';
+  if (relativePath.includes('/types/')) return 'types';
+  if (relativePath.includes('/components/')) return 'components';
+  return null;
+};
+
+const resolveFeatureName = relativePath => {
+  const match = relativePath.match(/^src\/features\/([^/]+)\//);
+  return match ? match[1] : null;
+};
+
 const readPolicy = root => {
   const policy = readJson(root, POLICY_PATH, null);
   const problems = [];
@@ -89,7 +79,6 @@ const readPolicy = root => {
       layerOf.set(folder, entry.layer);
     }
   }
-  const exceptions = policy.exceptions ?? [];
   const dataAccess = policy.dataAccess ?? {};
   const netlifyBoundary = policy.netlifyBoundary ?? null;
   if (!Array.isArray(dataAccess.from) || !Array.isArray(dataAccess.packages)) {
@@ -98,15 +87,9 @@ const readPolicy = root => {
   if (netlifyBoundary !== null && !Number.isInteger(netlifyBoundary.allowedMaxLayer)) {
     problems.push(`${POLICY_PATH} necesita "netlifyBoundary.allowedMaxLayer" (entero).`);
   }
-  problems.push(
-    ...validateSection(exceptions, 'exceptions'),
-    ...validateSection(dataAccess.exceptions ?? [], 'dataAccess.exceptions'),
-    ...validateSection(netlifyBoundary?.exceptions ?? [], 'netlifyBoundary.exceptions')
-  );
-  return { problems, layerOf, nameOf, exceptions, dataAccess, netlifyBoundary, policy };
+  return { problems, layerOf, nameOf, dataAccess, netlifyBoundary, policy };
 };
 
-/** Every resolved reference of production code in `src/` and Netlify Functions. */
 const readGraph = (root, dataGlobals = []) => {
   const appFiles = listProductionSources(root, 'src');
   const netlifyFiles = listProductionSources(root, NETLIFY_DIR);
@@ -128,7 +111,6 @@ const readGraph = (root, dataGlobals = []) => {
   return { appFiles, edges, packageReferences };
 };
 
-/** For each shared module, the consumers that reach it; see the header. */
 const computeConsumers = (root, appFiles, edges, layerOf, featureLayer) => {
   const declaredEntries = new Map(
     (readJson(root, ENTRY_POINTS_PATH, {}).entryPoints ?? []).map(entry => [
@@ -170,11 +152,6 @@ const computeConsumers = (root, appFiles, edges, layerOf, featureLayer) => {
   return consumersOf;
 };
 
-/**
- * Modules of `services/` that open data, each with how: the package or global it uses, its listing
- * in `dataAccess.modules` (a file, or a folder ending in `/`), or the module of `services/` through
- * which it reaches one of those.
- */
 const findDataServices = (
   appFiles,
   edges,
@@ -211,11 +188,53 @@ const findDataServices = (
   return reasons;
 };
 
-/** The whole analysis, for the command and for `report-quality-metrics`. */
+const collectIntraLayerViolations = edges => {
+  const seen = new Set();
+  const violations = [];
+  const pushUnique = (rule, importer, imported) => {
+    const key = `${rule}\0${importer}\0${imported}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    violations.push({ rule, importer, imported });
+  };
+
+  for (const edge of edges) {
+    const importer = edge.from;
+    const imported = edge.to;
+    if (!importer.startsWith('src/') || !imported.startsWith('src/')) continue;
+
+    const importedExt = path.extname(imported);
+    const importedIsComponentImplementation =
+      imported.includes('/components/') && (importedExt === '.tsx' || importedExt === '.jsx');
+
+    if (importer.includes('/controllers/') && importedIsComponentImplementation) {
+      pushUnique('controllers-must-not-import-component-implementation', importer, imported);
+    }
+    if (importer.includes('/hooks/') && importedIsComponentImplementation) {
+      pushUnique('hooks-must-not-import-component-implementation', importer, imported);
+    }
+
+    const importerFeature = resolveFeatureName(importer);
+    const importedFeature = resolveFeatureName(imported);
+    const importerLayer = resolveFeatureLayer(importer);
+    if (
+      importerFeature &&
+      importedFeature &&
+      importerFeature !== importedFeature &&
+      importerLayer &&
+      FEATURE_RESTRICTED_CROSS_IMPORT_LAYERS.has(importerLayer)
+    ) {
+      pushUnique('feature-restricted-layers-must-not-cross-import', importer, imported);
+    }
+  }
+
+  return violations;
+};
+
 export const analyzeFolderDependencies = (root = process.cwd()) => {
   const policy = readPolicy(root);
   if (policy.problems.length > 0) return { problems: policy.problems };
-  const { layerOf, nameOf, exceptions, dataAccess, netlifyBoundary } = policy;
+  const { layerOf, nameOf, dataAccess, netlifyBoundary } = policy;
   const featureLayer = layerOf.get('features');
   const { appFiles, edges, packageReferences } = readGraph(root, dataAccess.globals ?? []);
   const problems = [];
@@ -256,6 +275,7 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
     if (!dataReads.has(relationKey(relation)))
       dataReads.set(relationKey(relation), { ...relation, edge, data: dataServices.get(edge.to) });
   }
+
   const netlifyCrossings = new Map();
   if (netlifyBoundary !== null) {
     for (const edge of edges) {
@@ -267,16 +287,8 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
         netlifyCrossings.set(relationKey(relation), { ...relation, edge });
     }
   }
-  const compare = (found, book) => {
-    const listed = new Set(book.map(relationKey));
-    return {
-      unlisted: [...found.values()].filter(relation => !listed.has(relationKey(relation))),
-      stale: book.filter(entry => !found.has(relationKey(entry))),
-    };
-  };
-  const { unlisted, stale } = compare(upward, exceptions);
-  const data = compare(dataReads, dataAccess.exceptions ?? []);
-  const netlify = compare(netlifyCrossings, netlifyBoundary?.exceptions ?? []);
+
+  const layerViolations = collectIntraLayerViolations(edges);
   const consumersOf = computeConsumers(root, appFiles, edges, layerOf, featureLayer);
   const describe = file => {
     const folder = folderOf(file);
@@ -287,16 +299,11 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
     counts,
     upward: [...upward.values()],
     upwardTypeRelations: upwardTypes.size,
-    unlisted,
-    stale,
     dataReads: [...dataReads.values()],
-    dataUnlisted: data.unlisted,
-    dataStale: data.stale,
     dataServiceCount: dataServices.size,
     netlifyCrossings: [...netlifyCrossings.values()],
-    netlifyUnlisted: netlify.unlisted,
-    netlifyStale: netlify.stale,
     netlifyAllowedMaxLayer: netlifyBoundary?.allowedMaxLayer ?? null,
+    layerViolations,
     policy: policy.policy,
     consumersOf,
     describe,
@@ -308,7 +315,7 @@ const ownerOf = (consumersOf, file) => {
   return labels.length === 1 && labels[0].startsWith('features/') ? labels[0] : null;
 };
 
-const formatUnlisted = (analysis, relation) => {
+const formatUpward = (analysis, relation) => {
   const { describe, consumersOf } = analysis;
   const from = describe(relation.from);
   const to = describe(relation.to);
@@ -321,7 +328,7 @@ const formatUnlisted = (analysis, relation) => {
   return [
     `- ${relation.from}:${relation.edge.line} → ${relation.to} (${KIND_LABEL[relation.kind]}, «${relation.edge.specifier}»)`,
     `  ${from.folder} está en la capa ${from.layer} (${from.name}) y ${to.folder} en la capa ${to.layer} (${to.name}): una capa depende solo de la suya o de las de abajo.`,
-    `  Qué hacer: ${advice} No la agregues a "exceptions" en ${POLICY_PATH}: ese libro solo baja.`,
+    `  Qué hacer: ${advice}`,
   ];
 };
 
@@ -337,7 +344,7 @@ const formatDataRead = (analysis, relation) => {
   return [
     `- ${relation.from}:${relation.edge.line} → ${relation.to} (${KIND_LABEL[relation.kind]}, «${relation.edge.specifier}»)`,
     `  ${from.folder} es ${from.name} sin acceso a datos, y ${relation.to} abre datos: ${how}.`,
-    `  Qué hacer: sube la lectura o la escritura a un hook o contexto (capa 3) o a la feature que la usa, y entrega al componente los datos y las acciones por props. Si basta el tipo, usa «import type». No la agregues a "dataAccess.exceptions" en ${POLICY_PATH}: ese libro solo baja.`,
+    `  Qué hacer: sube la lectura o la escritura a un hook o contexto (capa 3) o a la feature que la usa, y entrega al componente los datos y las acciones por props. Si basta el tipo, usa «import type».`,
   ];
 };
 
@@ -346,15 +353,9 @@ const formatNetlifyCrossing = (analysis, relation) => {
   return [
     `- ${relation.from}:${relation.edge.line} → ${relation.to} (${KIND_LABEL[relation.kind]}, «${relation.edge.specifier}»)`,
     `  Las funciones de Netlify solo pueden importar capa ${analysis.netlifyAllowedMaxLayer} desde src/, y ${to.folder} está en la capa ${to.layer} (${to.name}).`,
-    `  Qué hacer: mueve el contrato o la regla pura a la capa ${analysis.netlifyAllowedMaxLayer} (domain/, shared/, utils/, constants/, schemas/ o types/). Si basta el tipo, usa «import type». No la agregues a "netlifyBoundary.exceptions" en ${POLICY_PATH}: ese libro solo baja.`,
+    `  Qué hacer: mueve el contrato o la regla pura a la capa ${analysis.netlifyAllowedMaxLayer} (domain/, shared/, utils/, constants/, schemas/ o types/). Si basta el tipo, usa «import type».`,
   ];
 };
-
-const formatStale = (entries, label) =>
-  entries.flatMap(entry => [
-    `- ${entry.from} → ${entry.to} (${KIND_LABEL[entry.kind]})`,
-    `  Sácala de "${label}" en ${POLICY_PATH}: el libro solo baja.`,
-  ]);
 
 const formatOwnership = analysis => {
   const byFeature = new Map();
@@ -375,81 +376,45 @@ const formatOwnership = analysis => {
   return `${lines.join('\n')}\n`;
 };
 
-/**
- * Checks the rule in the repository at `root`, as the command prints and exits. `env` gives the
- * base of the book (`FOLDER_BOOK_BASE`); without it, `git merge-base HEAD origin/main`.
- */
-export const checkFolderDependencies = (root = process.cwd(), env = process.env) => {
+export const checkFolderDependencies = (root = process.cwd()) => {
   const analysis = analyzeFolderDependencies(root);
   if (analysis.problems.length > 0) {
     return { status: 1, stdout: '', stderr: `${analysis.problems.join('\n')}\n` };
   }
-  const {
-    counts,
-    upward,
-    unlisted,
-    stale,
-    dataReads,
-    dataUnlisted,
-    dataStale,
-    netlifyCrossings,
-    netlifyUnlisted,
-    netlifyStale,
-  } = analysis;
-  const resolved = resolveBookBase(root, env);
-  if (resolved.error) return { status: 1, stdout: '', stderr: `${resolved.error}\n` };
-  const book = compareWithBase(root, POLICY_PATH, analysis.policy, resolved.base);
+  const { counts, upward, dataReads, netlifyCrossings, layerViolations } = analysis;
   const lines = [];
-  if (unlisted.length > 0) {
-    lines.push(`\nDependencias hacia arriba sin registrar (regla en ${POLICY_PATH}):`);
-    for (const relation of unlisted) lines.push(...formatUnlisted(analysis, relation));
+  if (upward.length > 0) {
+    lines.push(`\nDependencias hacia arriba prohibidas (regla en ${POLICY_PATH}):`);
+    for (const relation of upward) lines.push(...formatUpward(analysis, relation));
   }
-  if (dataUnlisted.length > 0) {
+  if (dataReads.length > 0) {
     lines.push(`\nInterfaz compartida que abre datos (regla "dataAccess" en ${POLICY_PATH}):`);
-    for (const relation of dataUnlisted) lines.push(...formatDataRead(analysis, relation));
+    for (const relation of dataReads) lines.push(...formatDataRead(analysis, relation));
   }
-  if (netlifyUnlisted.length > 0) {
+  if (netlifyCrossings.length > 0) {
     lines.push(
       `\nFunciones de Netlify importando capas no puras de src/ (regla "netlifyBoundary" en ${POLICY_PATH}):`
     );
-    for (const relation of netlifyUnlisted)
+    for (const relation of netlifyCrossings)
       lines.push(...formatNetlifyCrossing(analysis, relation));
   }
-  if (stale.length + dataStale.length + netlifyStale.length > 0) {
-    lines.push('\nEl libro de excepciones registra relaciones que el código ya no tiene:');
-    lines.push(
-      ...formatStale(stale, 'exceptions'),
-      ...formatStale(dataStale, 'dataAccess.exceptions'),
-      ...formatStale(netlifyStale, 'netlifyBoundary.exceptions')
-    );
-  }
-  if (book.added.length > 0) {
-    lines.push(
-      `\nEl libro solo baja: estas entradas no están en el de la base ${book.base.slice(0, 9)}.`
-    );
-    for (const entry of book.added) {
-      lines.push(
-        `- "${entry.section}": ${entry.from} → ${entry.to} (${KIND_LABEL[entry.kind]})`,
-        '  Quítala del libro y corrige la dependencia; registrar una relación nueva es decisión del responsable, en su propia PR.'
-      );
+  if (layerViolations.length > 0) {
+    lines.push('\nViolaciones de capa interna:');
+    for (const { rule, importer, imported } of layerViolations) {
+      lines.push(`- [${rule}] ${importer} -> ${imported}`);
     }
   }
   if (lines.length > 0) return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
-  const byKind = (relations, kind) => relations.filter(relation => relation.kind === kind).length;
   const netlifySummary =
     analysis.netlifyAllowedMaxLayer !== null
-      ? ` ${netlifyCrossings.length} cruces de Netlify fuera de capa ${analysis.netlifyAllowedMaxLayer}, todos en el libro.`
+      ? ` 0 cruces de Netlify fuera de capa ${analysis.netlifyAllowedMaxLayer}.`
       : '';
   const summary =
     `Folder dependency checks passed: ${counts.value} referencias de valor, ${counts.deferred} diferidas y ${counts.type} de tipo entre carpetas; ` +
-    `${upward.length} relaciones hacia arriba, todas en el libro (${byKind(upward, 'value')} de valor, ${byKind(upward, 'deferred')} diferidas); ` +
-    `${analysis.upwardTypeRelations} de tipo hacia arriba, permitidas; ` +
-    `${dataReads.length} lecturas de datos desde la interfaz compartida, todas en el libro (${analysis.dataServiceCount} módulos de services abren datos).${netlifySummary}`;
-  return {
-    status: 0,
-    stdout: `${summary}\n${book.notice ? `${book.notice}\n` : ''}`,
-    stderr: '',
-  };
+    `0 relaciones hacia arriba (${analysis.upwardTypeRelations} de tipo permitidas); ` +
+    `0 lecturas de datos desde la interfaz compartida (${analysis.dataServiceCount} módulos de services abren datos); ` +
+    `0 violaciones de capa interna.${netlifySummary}`;
+  return { status: 0, stdout: `${summary}\n`, stderr: '' };
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {

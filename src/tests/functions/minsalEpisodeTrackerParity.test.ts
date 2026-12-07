@@ -5,7 +5,7 @@ import { createEpisodeAdmissionTracker as createFrontendEpisodeTracker } from '@
 const require = createRequire(import.meta.url);
 const {
   createEpisodeAdmissionTracker: createFunctionsEpisodeTracker,
-} = require('../../../functions/lib/minsal/minsalEpisodeTracker.js');
+} = require('../../../functions/lib/minsal/sharedEpisodeAdmissionTracker.js');
 
 const replayEpisodeScenario = (
   createTracker: typeof createFrontendEpisodeTracker

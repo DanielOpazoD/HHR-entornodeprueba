@@ -1,31 +1,21 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { createUnknownCastRule } from '../../../scripts/lib/eslint/unknownCastRule.mjs';
 
 const RULE = 'types/unknown-cast-ceiling';
-const CEILINGS: Record<string, number> = JSON.parse(
-  readFileSync('scripts/config/unknown-cast-ceilings.json', 'utf8')
-).files;
-
 const eslint = new ESLint({ cwd: process.cwd() });
-const messages = async (code: string, filePath: string, linter = eslint) =>
-  (await linter.lintText(code, { filePath }))[0].messages.filter(
+
+const messages = async (code: string, filePath: string) =>
+  (await eslint.lintText(code, { filePath }))[0].messages.filter(
     message => message.ruleId === RULE
   );
 
 describe('production files never add an `as unknown as`', () => {
-  it('keeps zero production files in scripts/config/unknown-cast-ceilings.json', () => {
-    expect(CEILINGS).toEqual({});
-  });
-
   it.each([
     'export const toNumber = (value: string) => value as unknown as number;',
     'export const toNumber = (value: string) => <number>(<unknown>value);',
-  ])('rejects one in a file without a ceiling and names the fix: %s', async code => {
+  ])('rejects double cast in production code and names the fix: %s', async code => {
     const [message] = await messages(code, 'src/services/storage/newProbe.ts');
-    expect(message?.message).toContain('Este archivo tiene 1 y su techo es 0');
+    expect(message?.message).toContain('«as unknown as» convierte cualquier valor');
     expect(message?.message).toContain('un solo `as` si TypeScript lo acepta');
   });
 
@@ -38,54 +28,10 @@ describe('production files never add an `as unknown as`', () => {
     ).toEqual([]);
   });
 
-  it('keeps each listed file at its ceiling, and asks to lower a ceiling no longer reached', async () => {
-    const file = 'src/services/storage/cappedProbe.ts';
-    const cappedEslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfigFile: true,
-      overrideConfig: [
-        {
-          files: ['**/*.ts'],
-          languageOptions: { parser: tseslint.parser },
-          plugins: {
-            types: {
-              rules: {
-                'unknown-cast-ceiling': createUnknownCastRule({ [file]: 1 }),
-              },
-            },
-          },
-          rules: {
-            'types/unknown-cast-ceiling': 'error',
-          },
-        },
-      ],
-    });
-    const cast = 'export const a = (value: string) => value as unknown as number;';
-    expect(await messages(cast, file, cappedEslint)).toEqual([]);
-    const grown = await messages(
-      `${cast}\nexport const b = (value: string) => value as unknown as number;`,
-      file,
-      cappedEslint
-    );
-    expect(grown.map(message => message.message)).toEqual([
-      expect.stringContaining('Este archivo tiene 2 y su techo es 1'),
-      expect.stringContaining('Este archivo tiene 2 y su techo es 1'),
-    ]);
-    const [lower] = await messages('export const a = 1;', file, cappedEslint);
-    expect(lower?.message).toContain('Baja su techo en scripts/config/unknown-cast-ceilings.json');
-  });
-
   it('applies to production source only', async () => {
     const cast = 'export const toNumber = (value: string) => value as unknown as number;';
     expect(await messages(cast, 'src/tests/probe.test.ts')).toEqual([]);
     expect(await messages(cast, 'src/services/storage/probe.test.ts')).toEqual([]);
-  });
-
-  it('lists only existing files, each with at least one cast', () => {
-    for (const [file, ceiling] of Object.entries(CEILINGS)) {
-      expect(existsSync(file), file).toBe(true);
-      expect(ceiling, file).toBeGreaterThan(0);
-    }
   });
 });
 

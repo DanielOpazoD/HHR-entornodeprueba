@@ -1,20 +1,6 @@
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-
-      constructor(code: string, message: string) {
-        super(message);
-        this.code = code;
-      }
-    },
-  },
-}));
-
 const require = createRequire(import.meta.url);
 const prescriptionAccess = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
 

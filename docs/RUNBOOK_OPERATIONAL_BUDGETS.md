@@ -154,7 +154,6 @@ Regla práctica:
 ## Comandos
 
 ```bash
-npm run report:operational-health
 npm run check:bundle-budget
 npm run check:operational-runbooks
 ```

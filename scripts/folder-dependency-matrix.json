@@ -52,13 +52,10 @@
     "modules": [
       "src/services/storage/firestore/firestoreServerDocumentRead.ts",
       "src/services/storage/localpersistence/"
-    ],
-    "exceptions": []
+    ]
   },
   "netlifyBoundary": {
     "rule": "Las funciones de Netlify solo importan código de src/ desde la capa 0 (núcleo puro: types, domain, utils, constants, schemas, shared), en valor y en carga diferida; los tipos (import type) pueden cruzar. Lo aplica scripts/check-folder-dependencies.mjs.",
-    "allowedMaxLayer": 0,
-    "exceptions": []
-  },
-  "exceptions": []
+    "allowedMaxLayer": 0
+  }
 }

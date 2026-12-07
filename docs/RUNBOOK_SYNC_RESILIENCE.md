@@ -449,7 +449,6 @@ Comandos:
 npm run typecheck
 npm run check:quality
 npm run check:operational-runbooks
-npm run report:operational-health
 npm run test:emulator:sync:ci
 npm run test:rules:ci
 npm run test -- src/tests/integration/sync-resilience.test.ts

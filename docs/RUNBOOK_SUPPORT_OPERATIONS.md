@@ -174,7 +174,6 @@ Criterio de cierre:
 ## Comandos de Diagnóstico Técnico
 
 ```bash
-npm run report:operational-health
 npm run check:operational-runbooks
 npm run typecheck
 npm run check:quality

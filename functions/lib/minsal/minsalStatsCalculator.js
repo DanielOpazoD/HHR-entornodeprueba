@@ -8,7 +8,7 @@ const {
   calculateDischargeStayDays,
   sumStayDurations,
 } = require('./minsalStaySummary');
-const { createEpisodeAdmissionTracker } = require('./minsalEpisodeTracker');
+const { createEpisodeAdmissionTracker } = require('./sharedEpisodeAdmissionTracker');
 const { normalizeMovementReportingSnapshot } = require('./sharedMovementCompatibility');
 const {
   createMinsalEpisodeExitTracker,

@@ -110,14 +110,12 @@ export const FUNCTIONS_ROLE_RESTRICTIONS = [
   },
 ];
 
-// All Cloud Functions have completed migration to firebase-functions/v2; no Gen 1 files remain.
-export const LEGACY_FUNCTIONS_V1_FILES = [];
-
+// All Cloud Functions run on firebase-functions/v2; firebase-functions/v1 is unconditionally banned.
 export const FUNCTIONS_V1_RESTRICTION = {
   selector:
     ":matches(CallExpression[callee.name='require'][arguments.0.value=/^firebase-functions\\/v1(?:\\/|$)/], ImportDeclaration[source.value=/^firebase-functions\\/v1(?:\\/|$)/])",
   message:
-    'No agregues nuevos módulos con firebase-functions/v1: usa firebase-functions/v2 (p. ej. firebase-functions/v2/https). Los módulos Gen 1 existentes están congelados en LEGACY_FUNCTIONS_V1_FILES y solo pueden bajar.',
+    'No uses firebase-functions/v1: todas las Cloud Functions corren en firebase-functions/v2 (p. ej. firebase-functions/v2/https).',
 };
 
 const NETLIFY_ROLE_DECISION_MESSAGE =

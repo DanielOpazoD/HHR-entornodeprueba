@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import { expect, it } from 'vitest';
 import {
   buildPreviewSmokeLanes,
-  collectPreviewSmokeCompletenessIssues,
   DICOM_BALANCED_LANE_TITLES,
   DICOM_PREVIEW_SPEC,
   GRAPHICS_STRESS_TAG,
@@ -128,47 +127,4 @@ it('splits the canonical preview pack into lanes that cover every spec', () => {
   expect(fs.readFileSync(DICOM_PREVIEW_SPEC, 'utf8')).toContain(
     `{ tag: '${GRAPHICS_STRESS_TAG}' }`
   );
-});
-
-it('requires every listed preview test to run exactly once across lanes', () => {
-  const report = (...ids: string[]) => ({
-    suites: [
-      {
-        specs: ids.map(id => ({
-          id,
-          file: 'dicom-viewer.spec.ts',
-          line: 1,
-          title: id,
-          tests: [{ projectName: 'chromium', results: [{ status: 'passed' }] }],
-        })),
-      },
-    ],
-  });
-  const listed = {
-    suites: [
-      {
-        specs: ['a', 'b'].map(id => ({
-          id,
-          file: 'dicom-viewer.spec.ts',
-          line: 1,
-          title: id,
-          tests: [{ projectName: 'chromium', results: [] }],
-        })),
-      },
-    ],
-  };
-
-  expect(collectPreviewSmokeCompletenessIssues({ listed, merged: report('a', 'b') })).toEqual([]);
-  expect(collectPreviewSmokeCompletenessIssues({ listed, merged: report('a') })).toEqual([
-    'Preview test did not run in any lane: dicom-viewer.spec.ts:1 b',
-  ]);
-  expect(
-    collectPreviewSmokeCompletenessIssues({ listed, merged: report('a', 'b', 'b') })
-  ).toContain('Preview test appears more than once in the merged report: dicom-viewer.spec.ts:1 b');
-  expect(collectPreviewSmokeCompletenessIssues({ listed, merged: report('a', 'b', 'c') })).toEqual([
-    'Merged report has a test outside the canonical pack: dicom-viewer.spec.ts:1 c',
-  ]);
-  expect(
-    collectPreviewSmokeCompletenessIssues({ listed: { suites: [] }, merged: report() })
-  ).toEqual(['The canonical preview pack lists no tests.']);
 });

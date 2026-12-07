@@ -1,50 +1,32 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
 import {
   analyzeFolderDependencies,
   checkFolderDependencies,
 } from '../../../scripts/check-folder-dependencies.mjs';
 
-type Exception = { from: string; to: string; kind: string; reason: string };
 const POLICY = 'scripts/folder-dependency-matrix.json';
-// The live layers and data packages with a synthetic book: the verdicts below are written by
-// hand, never derived.
 const livePolicy = JSON.parse(readFileSync(POLICY, 'utf8'));
 const liveLayers = livePolicy.layers;
-const policyText = (
-  exceptions: Exception[] = [],
-  dataExceptions: Exception[] = [],
-  netlifyExceptions?: Exception[]
-) =>
+const policyText = () =>
   JSON.stringify({
     layers: liveLayers,
-    dataAccess: { ...livePolicy.dataAccess, exceptions: dataExceptions },
-    ...(netlifyExceptions !== undefined
-      ? { netlifyBoundary: { ...livePolicy.netlifyBoundary, exceptions: netlifyExceptions } }
-      : {}),
-    exceptions,
+    dataAccess: livePolicy.dataAccess,
+    netlifyBoundary: livePolicy.netlifyBoundary,
   });
-// No CI base leaks into the synthetic repositories.
-const NO_BASE = {};
 const roots: string[] = [];
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-const createRepository = (
-  files: Record<string, string>,
-  exceptions: Exception[] = [],
-  dataExceptions: Exception[] = [],
-  netlifyExceptions?: Exception[]
-) => {
+const createRepository = (files: Record<string, string>) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-folder-dependencies-'));
   roots.push(root);
-  const policy = policyText(exceptions, dataExceptions, netlifyExceptions);
+  const policy = policyText();
   for (const [relativePath, content] of Object.entries({ [POLICY]: policy, ...files })) {
     const destination = path.join(root, relativePath);
     mkdirSync(path.dirname(destination), { recursive: true });
@@ -53,16 +35,8 @@ const createRepository = (
   return root;
 };
 
-const check = (
-  files: Record<string, string>,
-  exceptions: Exception[] = [],
-  dataExceptions: Exception[] = [],
-  netlifyExceptions?: Exception[]
-) => {
-  const result = checkFolderDependencies(
-    createRepository(files, exceptions, dataExceptions, netlifyExceptions),
-    NO_BASE
-  );
+const check = (files: Record<string, string>) => {
+  const result = checkFolderDependencies(createRepository(files));
   return { ...result, output: `${result.stdout}${result.stderr}` };
 };
 
@@ -284,7 +258,6 @@ describe('one direction rule between the folders of src/', () => {
     );
     expect(result.stderr).toContain('mueve hacia abajo lo que comparten');
     expect(result.stderr).toContain('«import type»');
-    expect(result.stderr).toContain(`No la agregues a "exceptions" en ${POLICY}`);
   });
 
   it.each(['?worker', '?sharedworker'])('counts a %s import as a deferred load', query => {
@@ -340,7 +313,7 @@ describe('one direction rule between the folders of src/', () => {
   ])('lets a type-only reference cross upward: %s', code => {
     const result = check({ 'src/services/probe.ts': code, ...target('src/hooks/target.ts') });
     expect(result.status, result.output).toBe(0);
-    expect(result.stdout).toContain('1 de tipo hacia arriba, permitidas');
+    expect(result.stdout).toContain('1 de tipo permitidas');
   });
 
   it('treats a mixed type and value import as a value import', () => {
@@ -369,71 +342,38 @@ describe('one direction rule between the folders of src/', () => {
     expect(shared.stderr).toContain('mueve hacia abajo lo que comparten');
   });
 
-  describe('the exceptions book only shrinks', () => {
-    const upward = {
-      'src/services/probe.ts': "import { x } from '@/application/target';",
-      ...target('src/application/target.ts'),
-    };
-    const listed = {
-      from: 'src/services/probe.ts',
-      to: 'src/application/target.ts',
-      kind: 'value',
-      reason: 'synthetic',
-    };
-
-    it('accepts a listed relation', () => {
-      const result = check(upward, [listed]);
-      expect(result.status, result.output).toBe(0);
-      expect(result.stdout).toContain('1 relaciones hacia arriba, todas en el libro (1 de valor');
-    });
-
-    it('asks to remove a listed relation the code no longer has', () => {
-      const result = check(target('src/application/target.ts'), [listed]);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        `- src/services/probe.ts → src/application/target.ts (valor)\n  Sácala de "exceptions" en ${POLICY}: el libro solo baja.`
-      );
-    });
-
-    it('rejects a new upward relation even when a listed one disappeared', () => {
-      const result = check(
-        {
-          'src/utils/other.ts': "import { x } from '@/services/target';",
-          ...target('src/services/target.ts'),
-          ...target('src/application/target.ts'),
-        },
-        [listed]
-      );
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain('- src/utils/other.ts:1 → src/services/target.ts (valor');
-      expect(result.stderr).toContain('Sácala de "exceptions"');
-    });
-
-    it('does not let a value listing cover a deferred load', () => {
-      const result = check(
-        {
-          'src/services/probe.ts': "export const l = () => import('@/application/target');",
-          ...target('src/application/target.ts'),
-        },
-        [listed]
-      );
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain('(carga diferida');
-      expect(result.stderr).toContain('Sácala de "exceptions"');
-    });
-
-    it('rejects entries without a reason or listed twice', () => {
-      expect(check(upward, [{ ...listed, reason: ' ' }]).stderr).toContain('Excepción inválida');
-      expect(check(upward, [listed, listed]).stderr).toContain('Excepción repetida');
-    });
-
-    it('ignores the former exception list file', () => {
+  describe('intra-layer architecture rules (AST)', () => {
+    it('flags controllers and hooks importing component implementations and cross-feature imports in restricted layers', () => {
       const result = check({
-        'scripts/folder-dependency-allowlist.json': JSON.stringify({ violations: ['x'] }),
-        'src/components/probe.ts': "import('@/features/census/target');",
-        ...target('src/features/census/target.ts'),
+        'src/features/alpha/components/AlphaCard.tsx': 'export const AlphaCard = () => null;\n',
+        'src/features/beta/domain/betaHelper.ts': 'export const beta = 1;\n',
+        'src/features/alpha/controllers/alphaController.ts':
+          "import { AlphaCard } from '../components/AlphaCard';\nexport const x = AlphaCard;\n",
+        'src/features/alpha/hooks/useAlpha.ts':
+          "export const load = () => import('@/features/beta/domain/betaHelper');\n",
       });
       expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        '[controllers-must-not-import-component-implementation] src/features/alpha/controllers/alphaController.ts -> src/features/alpha/components/AlphaCard.tsx'
+      );
+      expect(result.stderr).toContain(
+        '[feature-restricted-layers-must-not-cross-import] src/features/alpha/hooks/useAlpha.ts -> src/features/beta/domain/betaHelper.ts'
+      );
+    });
+
+    it('ignores comment and string decoys that resemble import statements', () => {
+      const result = check({
+        'src/features/alpha/components/AlphaCard.tsx': 'export const AlphaCard = () => null;\n',
+        'src/features/beta/domain/betaHelper.ts': 'export const beta = 1;\n',
+        'src/features/alpha/controllers/alphaController.ts': [
+          "// import { AlphaCard } from '../components/AlphaCard';",
+          'const example = `',
+          "import { beta } from '@/features/beta/domain/betaHelper';",
+          '`;',
+          'export const note = example;',
+        ].join('\n'),
+      });
+      expect(result.status, result.output).toBe(0);
     });
   });
 
@@ -556,12 +496,6 @@ describe('one direction rule between the folders of src/', () => {
     const firestore =
       "import { getFirestore } from 'firebase/firestore';\nexport const x = getFirestore;";
     const component = (code: string) => ({ 'src/components/probe.tsx': code });
-    const dataRead = {
-      from: 'src/components/probe.tsx',
-      to: 'src/services/bookmarks/bookmarkService.ts',
-      kind: 'value',
-      reason: 'synthetic',
-    };
 
     it('rejects a component that imports a service which imports Firestore', () => {
       const result = check({
@@ -576,7 +510,6 @@ describe('one direction rule between the folders of src/', () => {
         'components es interfaz compartida sin acceso a datos, y src/services/bookmarks/bookmarkService.ts abre datos: usa firebase/firestore.'
       );
       expect(result.stderr).toContain('sube la lectura o la escritura a un hook o contexto');
-      expect(result.stderr).toContain(`No la agregues a "dataAccess.exceptions" en ${POLICY}`);
     });
 
     it.each([
@@ -678,145 +611,11 @@ describe('one direction rule between the folders of src/', () => {
         expect(result.status, result.output).toBe(0);
       }
     });
-
-    it('accepts a listed data read and asks to remove it once gone', () => {
-      const files = {
-        ...component("import { x } from '@/services/bookmarks/bookmarkService';"),
-        'src/services/bookmarks/bookmarkService.ts': firestore,
-      };
-      const listed = check(files, [], [dataRead]);
-      expect(listed.status, listed.output).toBe(0);
-      expect(listed.stdout).toContain(
-        '1 lecturas de datos desde la interfaz compartida, todas en el libro'
-      );
-      const gone = check(
-        { 'src/services/bookmarks/bookmarkService.ts': firestore },
-        [],
-        [dataRead]
-      );
-      expect(gone.status).toBe(1);
-      expect(gone.stderr).toContain('Sácala de "dataAccess.exceptions"');
-    });
-  });
-
-  describe('the book only shrinks against the base of the change', () => {
-    const upward = (file: string) => ({
-      [file]: "import { x } from '@/application/target';",
-      ...target('src/application/target.ts'),
-    });
-    const entry = (from: string): Exception => ({
-      from,
-      to: 'src/application/target.ts',
-      kind: 'value',
-      reason: 'synthetic',
-    });
-    const gitIn = (root: string, ...args: string[]) =>
-      execFileSync('git', ['-C', root, ...args], { stdio: 'pipe', encoding: 'utf8' });
-    // A repository whose origin/main holds `baseBook`; the working tree is then changed.
-    const repositoryWithBase = (files: Record<string, string>, baseBook: Exception[] | null) => {
-      const root = createRepository(files, baseBook ?? []);
-      if (baseBook === null)
-        writeFileSync(path.join(root, POLICY), JSON.stringify({ layers: liveLayers }));
-      gitIn(root, 'init', '-q');
-      gitIn(root, 'add', '-A');
-      gitIn(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base');
-      gitIn(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-      return root;
-    };
-    const rewrite = (root: string, files: Record<string, string>, book: Exception[]) => {
-      for (const [file, content] of Object.entries(files)) {
-        mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        writeFileSync(path.join(root, file), content);
-      }
-      writeFileSync(path.join(root, POLICY), policyText(book));
-    };
-
-    it('rejects a new relation listed in the same change', () => {
-      const root = repositoryWithBase(upward('src/services/a.ts'), [entry('src/services/a.ts')]);
-      rewrite(root, upward('src/services/b.ts'), [
-        entry('src/services/a.ts'),
-        entry('src/services/b.ts'),
-      ]);
-      const result = checkFolderDependencies(root, NO_BASE);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        'El libro solo baja: estas entradas no están en el de la base'
-      );
-      expect(result.stderr).toContain(
-        '- "exceptions": src/services/b.ts → src/application/target.ts (valor)'
-      );
-    });
-
-    it('rejects swapping a listed relation for a new one with the same total', () => {
-      const root = repositoryWithBase(upward('src/services/a.ts'), [entry('src/services/a.ts')]);
-      writeFileSync(path.join(root, 'src/services/a.ts'), 'export const a = 1;');
-      rewrite(root, upward('src/services/b.ts'), [entry('src/services/b.ts')]);
-      const result = checkFolderDependencies(root, NO_BASE);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain('- "exceptions": src/services/b.ts');
-    });
-
-    it('accepts removing a relation and its entry', () => {
-      const root = repositoryWithBase(upward('src/services/a.ts'), [entry('src/services/a.ts')]);
-      writeFileSync(path.join(root, 'src/services/a.ts'), 'export const a = 1;');
-      rewrite(root, {}, []);
-      const result = checkFolderDependencies(root, NO_BASE);
-      expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
-    });
-
-    it('compares with FOLDER_BOOK_BASE when CI passes it, and fails when it is missing', () => {
-      const root = repositoryWithBase(upward('src/services/a.ts'), [entry('src/services/a.ts')]);
-      gitIn(root, 'update-ref', '-d', 'refs/remotes/origin/main');
-      rewrite(root, upward('src/services/b.ts'), [
-        entry('src/services/a.ts'),
-        entry('src/services/b.ts'),
-      ]);
-      expect(checkFolderDependencies(root, { FOLDER_BOOK_BASE: 'HEAD' }).status).toBe(1);
-      const missing = checkFolderDependencies(root, { FOLDER_BOOK_BASE: 'deadbeef' });
-      expect(missing.status).toBe(1);
-      expect(missing.stderr).toContain(
-        'FOLDER_BOOK_BASE=deadbeef no es un commit de este checkout'
-      );
-    });
-
-    it('creates the book when the base has none, and only warns without a base', () => {
-      const created = repositoryWithBase(upward('src/services/a.ts'), null);
-      rewrite(created, {}, [entry('src/services/a.ts')]);
-      expect(checkFolderDependencies(created, NO_BASE).status).toBe(0);
-      const local = check(upward('src/services/a.ts'), [entry('src/services/a.ts')]);
-      expect(local.status).toBe(0);
-      expect(local.stdout).toContain('Aviso: no hay base para comprobar que el libro solo baja');
-    });
-
-    it('gets the pull request base in the CI jobs that run the rule', () => {
-      type Step = {
-        uses?: string;
-        run?: string;
-        with?: Record<string, unknown>;
-        env?: Record<string, string>;
-      };
-      const workflow = parse(readFileSync('.github/workflows/ci-cd.yml', 'utf8')) as {
-        jobs: Record<string, { steps: Step[] }>;
-      };
-      const groups = workflow.jobs['quality-checks'].steps;
-      const checkout = groups.find(step => step.uses === 'actions/checkout@v7');
-      expect(Number(checkout?.with?.['fetch-depth'])).toBeGreaterThanOrEqual(2);
-      const run = groups.find(step => step.run === 'npm run check:quality');
-      expect(run?.env?.FOLDER_BOOK_BASE).toContain("'HEAD^1'");
-    });
   });
 
   describe('Netlify Functions import only Layer 0 from src/', () => {
-    const listedCrossing: Exception = {
-      from: 'netlify/functions/send-census-email.ts',
-      to: 'src/services/exporters/censusMasterWorkbook.ts',
-      kind: 'deferred',
-      reason: 'synthetic',
-    };
-
     it('enforces netlifyBoundary with allowedMaxLayer 0 in the live matrix', () => {
       expect(livePolicy.netlifyBoundary?.allowedMaxLayer).toBe(0);
-      expect(Array.isArray(livePolicy.netlifyBoundary?.exceptions)).toBe(true);
     });
 
     it.each([
@@ -836,18 +635,12 @@ describe('one direction rule between the folders of src/', () => {
         'src/services/exporters/helper.ts',
       ],
     ])('rejects a Netlify import above Layer 0: %s', (_label, code, targetFile) => {
-      const result = check(
-        {
-          'netlify/functions/probe.ts': code,
-          ...target(targetFile),
-        },
-        [],
-        [],
-        []
-      );
+      const result = check({
+        'netlify/functions/probe.ts': code,
+        ...target(targetFile),
+      });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('Funciones de Netlify importando capas no puras de src/');
-      expect(result.stderr).toContain(`No la agregues a "netlifyBoundary.exceptions" en ${POLICY}`);
     });
 
     it.each([
@@ -873,75 +666,11 @@ describe('one direction rule between the folders of src/', () => {
         'src/services/exporters/helper.ts',
       ],
     ])('accepts Layer 0 and type-only Netlify imports: %s', (_label, code, targetFile) => {
-      const result = check(
-        {
-          'netlify/functions/probe.ts': code,
-          ...target(targetFile),
-        },
-        [],
-        [],
-        []
-      );
+      const result = check({
+        'netlify/functions/probe.ts': code,
+        ...target(targetFile),
+      });
       expect(result.status, result.output).toBe(0);
-    });
-
-    it('accepts a listed Netlify exception and fails once the code removes it', () => {
-      const files = {
-        'netlify/functions/send-census-email.ts':
-          "export const load = () => import('../../src/services/exporters/censusMasterWorkbook');",
-        ...target('src/services/exporters/censusMasterWorkbook.ts'),
-      };
-      const listed = check(files, [], [], [listedCrossing]);
-      expect(listed.status, listed.output).toBe(0);
-      expect(listed.stdout).toContain('1 cruces de Netlify fuera de capa 0, todos en el libro.');
-
-      const gone = check(
-        target('src/services/exporters/censusMasterWorkbook.ts'),
-        [],
-        [],
-        [listedCrossing]
-      );
-      expect(gone.status).toBe(1);
-      expect(gone.stderr).toContain('Sácala de "netlifyBoundary.exceptions"');
-    });
-
-    it('rejects adding a new netlifyBoundary exception compared to the base commit', () => {
-      const gitIn = (root: string, ...args: string[]) =>
-        execFileSync('git', ['-C', root, ...args], { stdio: 'pipe', encoding: 'utf8' });
-      const root = createRepository(
-        {
-          'netlify/functions/send-census-email.ts':
-            "export const load = () => import('../../src/services/exporters/censusMasterWorkbook');",
-          ...target('src/services/exporters/censusMasterWorkbook.ts'),
-        },
-        [],
-        [],
-        [listedCrossing]
-      );
-      gitIn(root, 'init', '-q');
-      gitIn(root, 'add', '-A');
-      gitIn(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base');
-      gitIn(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-
-      const addedCrossing: Exception = {
-        from: 'netlify/functions/other.ts',
-        to: 'src/services/other.ts',
-        kind: 'value',
-        reason: 'synthetic',
-      };
-      writeFileSync(
-        path.join(root, 'netlify/functions/other.ts'),
-        "import { x } from '../../src/services/other';\nexport { x };"
-      );
-      mkdirSync(path.join(root, 'src/services'), { recursive: true });
-      writeFileSync(path.join(root, 'src/services/other.ts'), 'export const x = 1;');
-      writeFileSync(path.join(root, POLICY), policyText([], [], [listedCrossing, addedCrossing]));
-
-      const result = checkFolderDependencies(root, NO_BASE);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        '- "netlifyBoundary.exceptions": netlify/functions/other.ts → src/services/other.ts (valor)'
-      );
     });
   });
 
@@ -991,7 +720,7 @@ describe('one direction rule between the folders of src/', () => {
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(status);
       expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual(
-        checkFolderDependencies(root, env)
+        checkFolderDependencies(root)
       );
     }
   });
