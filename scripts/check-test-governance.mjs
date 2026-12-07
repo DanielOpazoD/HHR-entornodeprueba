@@ -6,10 +6,12 @@ import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { collectCurrentUnitShardBalanceIssues } from './unitShardBalanceSupport.mjs';
 
 const testRoots = new Set(['it', 'test', 'describe']);
+const HAS_MODIFIER_CANDIDATE = /(?:\.|\[)\s*['"]?(?:only|skip)\b/;
+
 // Keep the existing name-based policy; inspect syntax rather than fixture text.
 // This is not symbol resolution: renamed imports and dynamic keys need review.
 export const findTestModifiers = (relative, content) => {
-  if (!/\b(?:only|skip)\b/.test(content)) return [];
+  if (!HAS_MODIFIER_CANDIDATE.test(content)) return [];
   const source = ts.createSourceFile(relative, content, ts.ScriptTarget.Latest, true);
   const chain = expression => {
     if (ts.isIdentifier(expression)) return [{ name: expression.text, node: expression }];
@@ -66,8 +68,7 @@ export const findTestModifiers = (relative, content) => {
   return [...found.values()];
 };
 
-if (isDirectCliEntry(import.meta.url)) {
-  const projectRoot = process.cwd();
+export const runTestGovernanceCheck = (projectRoot = process.cwd()) => {
   const testsRoot = path.join(projectRoot, 'src', 'tests');
 
   const allowedSkipFiles = new Set(['src/tests/security/firestore-rules.test.ts']);
@@ -91,8 +92,10 @@ if (isDirectCliEntry(import.meta.url)) {
 
       const relative = toPosixRelative(fullPath);
       const content = fs.readFileSync(fullPath, 'utf8');
+      const modifiers = findTestModifiers(relative, content);
+      if (modifiers.length === 0) continue;
       const lines = content.split('\n');
-      for (const modifier of findTestModifiers(relative, content)) {
+      for (const modifier of modifiers) {
         if (modifier.rule === 'skip' && allowedSkipFiles.has(relative)) continue;
         violations.push({ relative, ...modifier, source: lines[modifier.line - 1].trim() });
       }
@@ -103,8 +106,11 @@ if (isDirectCliEntry(import.meta.url)) {
   const hasShardConfig = fs.existsSync(shardConfigPath);
 
   if (!fs.existsSync(testsRoot) && !hasShardConfig) {
-    console.log('[test-governance] src/tests not found, skipping check.');
-    process.exit(0);
+    return {
+      status: 0,
+      stdout: '[test-governance] src/tests not found, skipping check.\n',
+      stderr: '',
+    };
   }
 
   if (fs.existsSync(testsRoot)) {
@@ -114,17 +120,24 @@ if (isDirectCliEntry(import.meta.url)) {
   const runtimeIssues = hasShardConfig ? collectCurrentUnitShardBalanceIssues(projectRoot) : [];
 
   if (violations.length > 0 || runtimeIssues.length > 0) {
-    console.error('[test-governance] Found test governance violations:');
-    for (const violation of violations) {
-      console.error(
-        `- ${violation.relative}:${violation.line} [${violation.rule}] ${violation.source}`
-      );
-    }
-    for (const issue of runtimeIssues) {
-      console.error(`- ${issue}`);
-    }
-    process.exit(1);
+    const lines = [
+      '[test-governance] Found test governance violations:',
+      ...violations.map(v => `- ${v.relative}:${v.line} [${v.rule}] ${v.source}`),
+      ...runtimeIssues.map(issue => `- ${issue}`),
+    ];
+    return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
   }
 
-  console.log('[test-governance] OK (skip/only markers and unit shard balance)');
+  return {
+    status: 0,
+    stdout: '[test-governance] OK (skip/only markers and unit shard balance)\n',
+    stderr: '',
+  };
+};
+
+if (isDirectCliEntry(import.meta.url)) {
+  const { status, stdout, stderr } = runTestGovernanceCheck();
+  if (stdout) process.stdout.write(stdout);
+  if (stderr) process.stderr.write(stderr);
+  process.exit(status);
 }

@@ -62,7 +62,7 @@ npm --prefix functions run check:clinical-pdf-runtime
 1. Durante la edición, ejecutar pruebas focalizadas del módulo tocado o `npm run test:changed`.
 2. Antes de subir, ejecutar `npm run check:changed` (también corre en `pre-push`).
 3. Si el cambio toca reglas Firestore/Storage o emulador, correr el archivo puntual con `npm run test:emulator:file -- <ruta>` o `npm run test:rules:ci`.
-4. Dejar que CI del SHA final (`ci-summary`) acredite la matriz completa (`quality-static`, `unit-risk`, `build-budget`, `preview-smoke-lanes`, emuladores y `e2e-critical`).
+4. Dejar que CI del SHA final (`ci-summary`) acredite la matriz completa (`quality-static`, `unit-shards`, `build-budget`, `preview-smoke`, emuladores y `e2e-critical`).
 
 ## 4. Buenas prácticas
 

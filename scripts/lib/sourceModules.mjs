@@ -106,7 +106,7 @@ export const readClassifiedReferences = (fileName, source) => {
     fileName,
     source,
     ts.ScriptTarget.Latest,
-    true,
+    false,
     /x$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   );
   const references = [];

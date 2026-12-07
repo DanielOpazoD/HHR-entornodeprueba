@@ -181,7 +181,10 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
     }
   }
 
-  const ratchet = handDatePatternRatchet(root, env);
+  const ratchet = handDatePatternRatchet(root, env, {
+    files: [...productionFiles, ...functionsFiles],
+    readSource,
+  });
   if (ratchet.violation)
     violations.push({
       rule: 'hand-date-pattern',

@@ -153,7 +153,7 @@ El sistema detecta automáticamente cuando hay una nueva versión desplegada y a
 - `src/app-shell/bootstrap/useVersionCheck.ts` - Revisión secundaria, polling y re-check por foco/visibilidad
 - `src/context/VersionContext.tsx` - Validación de schema y contrato runtime
 - `src/services/config/runtimeContractClient.ts` - Lectura del contrato runtime publicado
-- `netlify/functions/runtime-contract.js` - Endpoint runtime publicado por Netlify/Functions
+- `/runtime-contract.json` - Contrato runtime estático generado por `scripts/config/versionRuntimePlugin.ts` en cada build y servido con cabeceras sin caché desde Netlify
 - `scripts/config/versionRuntimePlugin.ts` - Sirve la identidad actual sin caché en desarrollo y genera `version.json` en cada build
 - `vite.config.ts` - Crea una sola identidad para el runtime y el bundle
 

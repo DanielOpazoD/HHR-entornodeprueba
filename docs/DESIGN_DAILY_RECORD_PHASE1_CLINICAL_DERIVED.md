@@ -100,7 +100,7 @@ activa: cubre los dos escritores (parche con guarda y lote) y las dos rutas de g
   - Es un campo raíz aparte, fuera de digests y recibos. Si falta o es menor:
     `failed-precondition` con `clinical_derived_client_outdated`.
   - La versión mínima de cliente publicada sube en la activación, pero es solo un aviso. La publica
-    `netlify/functions/runtime-contract.js` con la publicación web, el cliente se bloquea a sí mismo
+    `/runtime-contract.json` (generado en el build por `scripts/config/versionRuntimePlugin.ts`), el cliente se bloquea a sí mismo
     (`VersionContext.tsx`) y ninguna Function la lee. Esta verificación por solicitud es la valla
     real.
 - **D8. Respuesta.** En días divididos, `recordState.record` de los callables de autoridad (guardado
@@ -562,7 +562,7 @@ Pasos:
    principal; mientras HHR sea el alternativo, el responsable puede adelantarla, como hizo el
    2026-10-24 (el primer parche clínico de ese día lo marca, aunque el día ya exista).
 6. El mismo día, comprobar que el deploy publicado es el de la fusión de P6 o posterior (publicarlo
-   si la publicación automática está bloqueada) y que `/.netlify/functions/runtime-contract`
+   si la publicación automática está bloqueada) y que `/runtime-contract.json`
    responde `minSupportedClientRuntimeContractVersion` 3: las pestañas viejas ven el aviso de
    actualización. Desde 24 horas antes de la fecha de inicio hasta el día siguiente, no publicar
    otro cliente; con la publicación automática activa, eso significa no fusionar a `main` cambios

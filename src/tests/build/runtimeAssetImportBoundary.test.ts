@@ -4,8 +4,15 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 
-const readSource = (relativePath: string): string =>
-  fs.readFileSync(path.resolve(ROOT, relativePath), 'utf8');
+const sourceCache = new Map<string, string>();
+const readSource = (relativePath: string): string => {
+  let content = sourceCache.get(relativePath);
+  if (content === undefined) {
+    content = fs.readFileSync(path.resolve(ROOT, relativePath), 'utf8');
+    sourceCache.set(relativePath, content);
+  }
+  return content;
+};
 
 const collectProductionSourceFiles = (directory: string): string[] => {
   const entries = fs.readdirSync(directory, { withFileTypes: true });

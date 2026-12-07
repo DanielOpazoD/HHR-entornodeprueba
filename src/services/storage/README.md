@@ -60,10 +60,9 @@ Cambios en esta capa requieren:
 
 1. tests de servicios,
 2. verificación de degradación/fallback,
-3. si tocan `sync/` o `firestore/`, actualizar `reports/operational-health.md`
-4. mantener alineados `docs/RUNBOOK_SYNC_RESILIENCE.md`,
+3. mantener alineados `docs/RUNBOOK_SYNC_RESILIENCE.md`,
    `docs/RUNBOOK_OPERATIONAL_BUDGETS.md` y `npm run check:operational-runbooks`
-   cuando cambien budgets, degradación local o criterios de alerta.
+   cuando cambien budgets, degradación local o criterios de alerta,
    y mantener `storage/firestore`/`storage/sync` como fachadas curadas.
 
 ## Contrato y límites

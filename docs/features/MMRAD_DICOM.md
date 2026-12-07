@@ -108,7 +108,7 @@ ClearCanvas PACS»), una aplicación sobre Cornerstone3D en `https://visorammym.
 búsqueda prefiere su enlace del menú de la fila (`…_spage=/portlet_action/examen/abrirestudio
 …_idexamen=N`); si no aparece, conserva el enlace del visor anterior y `mmrad-dicom` reconoce ambos.
 
-Recorrido observado el 2026-11-02 y reproducido por `netlify/functions/lib/mmrad-universitas.ts`:
+Recorrido observado el 2026-11-02 y reproducido por `functions/lib/mmrad/mmradUniversitas.js`:
 
 1. Con la sesión RIS, la página `abrirestudio` responde un HTML que solo redirige a un enlace
    corto `https://visorammym.mmrad.cl/s/<código>`. Se exige un único código.

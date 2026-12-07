@@ -23,8 +23,7 @@ Este runbook complementa `docs/RUNBOOK_SYNC_RESILIENCE.md` con una pauta más op
 2. Validar que no existan usuarios con estado crítico por más de 15 minutos.
 3. Confirmar que no hay alertas repetidas de `permission-denied` en consola.
 4. Registrar incidentes abiertos/cerrados del día.
-5. Revisar `reports/operational-health.md` antes de cambios manuales.
-6. Si el cambio o incidente afecta `Censo Diario`, usar también:
+5. Si el cambio o incidente afecta `Censo Diario`, usar también:
    - [docs/operations/CENSUS_OPERATIONAL_VALIDATION_CHECKLIST.md](operations/CENSUS_OPERATIONAL_VALIDATION_CHECKLIST.md)
 
 ## Controles Nuevos (Auth)

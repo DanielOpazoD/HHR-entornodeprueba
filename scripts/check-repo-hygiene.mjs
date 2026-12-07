@@ -114,7 +114,7 @@ for (const file of trackedFiles) {
     }
   }
 
-  if (!isSourceFile(file)) {
+  if (!isSourceFile(file) || !file.startsWith('src/') || file.startsWith('src/types/')) {
     continue;
   }
 

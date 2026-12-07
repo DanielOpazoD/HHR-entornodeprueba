@@ -102,8 +102,7 @@ Para iteración rápida con `dist/` ya generado por un build previo:
 
 El artefacto se escribe en:
 
-- `reports/e2e/flow-performance-budget.json` (medidas crudas).
-- Después corre `node scripts/report-flow-performance-budget.mjs` para derivar `reports/e2e/flow-performance-budget-summary.{json,md}`.
+- `reports/e2e/flow-performance-budget.json` (medidas crudas validadas por `npm run check:flow-performance-budget`).
 
 ### ¿Por qué preview y no dev?
 
@@ -111,19 +110,16 @@ En dev server Vite transforma módulos bajo demanda y no minifica: métricas com
 
 Otros specs del mismo config (critical-emulator, auth resilience, etc.) siguen usando dev por default porque miden comportamiento funcional, no performance. El flag `PLAYWRIGHT_USE_PREVIEW=1` selecciona preview sólo para los specs que lo necesitan.
 
-## Regenerar salud operacional tras correr el flow
+## Validar presupuestos tras correr el flow
 
-Una vez exista `flow-performance-budget-summary.json` fresco, regenerar el resumen operacional y validar:
+Una vez exista `reports/e2e/flow-performance-budget.json` fresco, validar los budgets y la calidad estática:
 
 ```bash
-node scripts/report-flow-performance-budget.mjs
+npm run check:flow-performance-budget
 npm run check:quality
 ```
 
-`operational-health.flowPerformance.status` pasa de `unknown` a:
-
-- `passing` si todas las métricas cumplen el límite exigido.
-- `enforced-violations` si un flow supera el enforced max — **esto sí bloquea release** (`check:flow-performance-budget`).
+Si un flow supera el `enforcedMaxMs`, `npm run check:flow-performance-budget` falla y **bloquea el release**.
 
 ## Targets vs. enforced — política corta
 

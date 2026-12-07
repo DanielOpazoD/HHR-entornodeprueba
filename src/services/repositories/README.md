@@ -41,8 +41,6 @@ primitives Firestore; no sustituirlas por nuevos singletons internos.
   versión y evolución; la compatibilidad histórica permanece protegida.
 - `dailyRecordAggregate.ts` concentra las operaciones del agregado.
 
-Los informes generados son evidencia, no otra implementación de la política:
-`reports/operational-health.md`.
 No retirar lectores históricos, aliases o grace paths sin demostrar que sus
 consumidores operativos desaparecieron.
 

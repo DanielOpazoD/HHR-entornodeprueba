@@ -345,14 +345,6 @@ const buildClinicalEnrichmentMeta = ({ record, payload, batchDigest, canonicalDi
   };
 };
 
-const hasClinicalReceiptForRun = (record, runId) =>
-  resolveReceipts(record).some(receipt => {
-    if (receipt.runId !== runId) return false;
-    // Receipts written before chunk metadata existed came from the original clinical batch and
-    // must conservatively count as a prior clinical snapshot.
-    return receipt.clinicalTargetCount === undefined || Number(receipt.clinicalTargetCount) > 0;
-  });
-
 const buildHistorySnapshotId = runId => `rayen-clinical-${digestValue(runId).slice(0, 24)}`;
 
 module.exports = {
@@ -370,7 +362,6 @@ module.exports = {
   buildLegacyClinicalEnrichmentDigest,
   classifyIdempotency,
   digestValue,
-  hasClinicalReceiptForRun,
   parseClinicalEnrichmentPayload,
   resolveHistoricalCudyrTargets,
   resolveRecordRevision,

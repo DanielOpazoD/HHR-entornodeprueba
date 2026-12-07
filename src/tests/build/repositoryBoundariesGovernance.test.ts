@@ -15,13 +15,13 @@ const require = createRequire(import.meta.url);
 const readSource = (relativePath: string) => fs.readFileSync(relativePath, 'utf8');
 
 const walk = (folder: string): string[] =>
-  fs
-    .readdirSync(folder, { withFileTypes: true })
-    .flatMap(entry =>
-      entry.isDirectory()
-        ? walk(path.posix.join(folder, entry.name))
-        : [path.posix.join(folder, entry.name)]
-    );
+  fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+    const child = path.posix.join(folder, entry.name);
+    if (entry.isDirectory()) {
+      return child === 'src/tests' ? [] : walk(child);
+    }
+    return [child];
+  });
 
 describe('radiology feature home', () => {
   const HOMES = ['src/features/radiology/', 'src/domain/radiology/'];

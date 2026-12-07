@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
+import { runTestGovernanceCheck } from '../../../scripts/check-test-governance.mjs';
 
 const script = path.resolve('scripts/check-test-governance.mjs');
 const roots: string[] = [];
@@ -16,7 +17,8 @@ const fixture = (files: Record<string, string>) => {
   }
   return root;
 };
-const run = (root: string) =>
+const run = (root: string) => runTestGovernanceCheck(root);
+const runCli = (root: string) =>
   spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
 
 afterEach(() => {
@@ -90,8 +92,8 @@ describe('test governance CLI', () => {
     expect(second.stderr).not.toContain('[megatest]');
   });
 
-  it('retains the existing behavior when a workspace has no test tree', () => {
-    const result = run(fixture({}));
+  it('retains the existing behavior when a workspace has no test tree (CLI smoke)', () => {
+    const result = runCli(fixture({}));
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('src/tests not found, skipping check');
   });

@@ -132,7 +132,6 @@ updates:
       css-toolchain-minor:
         patterns:
           - '@tailwindcss/*'
-          - postcss
           - tailwindcss
         update-types:
           - patch
