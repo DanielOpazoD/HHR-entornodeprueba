@@ -186,6 +186,7 @@ describe('RadiologyViewerModalContent', () => {
     fireEvent.click(screen.getByRole('button', { name: /imprimir/i }));
 
     expect(iframe).toHaveAttribute('srcdoc', expect.stringContaining('Datos del paciente'));
+    expect(iframe).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');
     expect(focus).toHaveBeenCalledTimes(1);
     expect(print).toHaveBeenCalledTimes(1);
   });

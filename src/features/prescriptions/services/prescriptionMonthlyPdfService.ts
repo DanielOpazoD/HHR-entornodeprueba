@@ -1,4 +1,5 @@
 import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
+import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { type PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 import {
@@ -145,29 +146,14 @@ const mapWithConcurrency = async <TItem, TResult>(
   return results;
 };
 
-const buildOptimizedPrescriptionImageUrl = (
-  downloadUrl: string,
-  imageQuality: PrescriptionMonthlyPdfImageQuality
-): string => {
-  const preset = PRESCRIPTION_PDF_IMAGE_QUALITY_PRESETS[imageQuality];
-  if (!preset) return downloadUrl;
-
-  const params = new URLSearchParams({
-    url: downloadUrl,
-    w: String(preset.width),
-    q: String(preset.quality),
-  });
-  return resolveSantiagoHttpEndpoint('prescriptionImageProxySantiago', `?${params.toString()}`, {
-    allowLocalEmulator: true,
-  });
-};
-
 const resolvePrintableImageAsset = async (
-  downloadUrl: string,
-  imageQuality: PrescriptionMonthlyPdfImageQuality
+  storagePath: string,
+  imageQuality: PrescriptionMonthlyPdfImageQuality,
+  authHeaders: Record<string, string>
 ): Promise<PrintablePrescriptionImageAsset> => {
   const preset = PRESCRIPTION_PDF_IMAGE_QUALITY_PRESETS[imageQuality];
   if (!preset) {
+    const downloadUrl = await resolvePrescriptionImageDownloadUrl(storagePath);
     return { optimizationFallback: false, url: downloadUrl };
   }
 
@@ -177,15 +163,28 @@ const resolvePrintableImageAsset = async (
       () => abortController.abort(),
       IMAGE_PROXY_REQUEST_TIMEOUT_MS
     );
-    const proxyUrl = buildOptimizedPrescriptionImageUrl(downloadUrl, imageQuality);
+    const proxyUrl = resolveSantiagoHttpEndpoint('prescriptionImageProxySantiago', '', {
+      allowLocalEmulator: true,
+    });
     const proxyResponse = await Promise.resolve()
       .then(() =>
         fetch(proxyUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
+          body: JSON.stringify({
+            storagePath,
+            width: preset.width,
+            quality: preset.quality,
+          }),
           signal: abortController.signal,
         })
       )
       .finally(() => window.clearTimeout(timeoutId));
     if (!proxyResponse.ok) {
+      const downloadUrl = await resolvePrescriptionImageDownloadUrl(storagePath);
       return { optimizationFallback: true, url: downloadUrl };
     }
 
@@ -198,6 +197,7 @@ const resolvePrintableImageAsset = async (
       url: objectUrl,
     };
   } catch {
+    const downloadUrl = await resolvePrescriptionImageDownloadUrl(storagePath);
     return { optimizationFallback: true, url: downloadUrl };
   }
 };
@@ -220,15 +220,18 @@ export const exportMonthlyPrescriptionsPdf = async ({
   document.getElementById(PRESCRIPTION_MONTHLY_PRINT_STYLE_ID)?.remove();
 
   const resolvedOptions = normalizeOptions(options);
+  const authHeaders = PRESCRIPTION_PDF_IMAGE_QUALITY_PRESETS[resolvedOptions.imageQuality]
+    ? await resolveCurrentUserAuthHeaders().catch(() => ({}))
+    : {};
   const imageAssets = await mapWithConcurrency(
     scope.records,
     IMAGE_PROXY_MAX_CONCURRENT_REQUESTS,
-    async record => {
-      const downloadUrl = await resolvePrescriptionImageDownloadUrl(
-        resolveImageStoragePath(record)
-      );
-      return resolvePrintableImageAsset(downloadUrl, resolvedOptions.imageQuality);
-    }
+    async record =>
+      resolvePrintableImageAsset(
+        resolveImageStoragePath(record),
+        resolvedOptions.imageQuality,
+        authHeaders
+      )
   );
   const imageUrls = imageAssets.map(asset => asset.url);
   const optimizationFallbackCount = imageAssets.filter(asset => asset.optimizationFallback).length;

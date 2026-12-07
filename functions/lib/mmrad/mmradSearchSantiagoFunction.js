@@ -84,7 +84,7 @@ const createMmradSearchSantiagoHandler = ({
         res.status(200).set({
           'Content-Type': 'application/pdf',
           'Content-Disposition': 'inline; filename="mmrad-report.pdf"',
-          'Cache-Control': 'private, max-age=300',
+          'Cache-Control': 'no-store',
           'Content-Length': String(result.buffer.length),
         });
         return res.end(result.buffer);
@@ -107,7 +107,8 @@ const createMmradSearchSantiagoHandler = ({
         );
         res.status(200).set({
           'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'private, max-age=300',
+          'Cache-Control': 'no-store',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
         });
         return res.send(html);
       } catch (error) {

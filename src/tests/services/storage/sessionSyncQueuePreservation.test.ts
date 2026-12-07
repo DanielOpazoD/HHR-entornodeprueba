@@ -31,6 +31,7 @@ describe('individual session logout preserves pending edits', () => {
   beforeEach(async () => {
     storage.fallback = false;
     await hospitalDB.syncQueue.clear();
+    await hospitalDB.auditLogs.clear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -97,5 +98,22 @@ describe('individual session logout preserves pending edits', () => {
     await expect(clearSessionDailyRecords(owner)).rejects.toThrow('synthetic clear failure');
 
     expect(await hospitalDB.syncQueue.get(id)).toEqual(before);
+  });
+
+  it('clears local IndexedDB auditLogs containing patient details on logout', async () => {
+    await hospitalDB.auditLogs.add({
+      id: 'audit-logout-1',
+      timestamp: '2026-01-01T10:00:00.000Z',
+      userId: owner,
+      action: 'PATIENT_ADMITTED',
+      entityType: 'patient',
+      entityId: 'R1',
+      summary: 'Ingreso de prueba',
+      details: { patientName: 'Paciente Sintético', rut: '12.345.678-5' },
+    });
+
+    await clearSessionDailyRecords(owner);
+
+    expect(await hospitalDB.auditLogs.count()).toBe(0);
   });
 });
