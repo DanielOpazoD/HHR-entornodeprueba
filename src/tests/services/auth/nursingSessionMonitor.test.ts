@@ -111,6 +111,27 @@ describe('managed RUT session monitoring', () => {
     expect(lookup.role).toHaveBeenCalledOnce();
   });
 
+  it('queues a forced check that arrives while an initial check is still in flight', async () => {
+    let resolveInitial: (role: string | null) => void = () => {};
+    lookup.role
+      .mockReturnValueOnce(new Promise<string | null>(resolve => (resolveInitial = resolve)))
+      .mockResolvedValueOnce(null);
+    const revoked = vi.fn().mockResolvedValue(undefined);
+    stop = watchNursingSession(user(), revoked);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.role).toHaveBeenCalledTimes(1);
+
+    // Periodic interval fires while the initial role check is still pending.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lookup.role).toHaveBeenCalledTimes(1);
+
+    resolveInitial('nurse_hospital');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.clear).toHaveBeenCalledOnce();
+    expect(lookup.role).toHaveBeenCalledTimes(2);
+    expect(revoked).toHaveBeenCalledOnce();
+  });
+
   it('ignores an obsolete denial and stops polling after detachment', async () => {
     let resolveRole: (role: null) => void = () => {};
     lookup.role.mockReturnValue(new Promise<null>(resolve => (resolveRole = resolve)));

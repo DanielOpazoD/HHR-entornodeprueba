@@ -14,6 +14,7 @@ import {
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import type { AuthUser } from '@/types/authRoleTypes';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { beginPendingLogout } from '@/services/auth/authLogoutState';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 const probe = vi.hoisted(() => ({
@@ -166,6 +167,31 @@ describe('useSessionPermissionGuard', () => {
       expect(telemetryOperations()).toEqual([]);
     }
   );
+
+  it('si un logout comienza mientras se prueba una tormenta, no recarga sobre la pantalla de acceso', async () => {
+    probe.outcome = 'readable';
+    let finishProbe: () => void = () => {};
+    probe.wait = new Promise<void>(resolve => {
+      finishProbe = resolve;
+    });
+    setSessionGeneration('active-session', 'user:u1');
+    const handleLogout = vi.fn().mockResolvedValue(undefined);
+    const setSessionState = vi.fn();
+    renderHook(() => useSessionPermissionGuard(user, handleLogout, setSessionState));
+
+    await storm();
+    expect(probe.calls).toBe(1);
+    // Canonical logout marks pending logout synchronously before async storage cleanup clears generation.
+    const finishLogout = beginPendingLogout();
+    finishProbe();
+    await settle();
+    finishLogout();
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(handleLogout).not.toHaveBeenCalled();
+    expect(setSessionState).not.toHaveBeenCalled();
+    expect(telemetryOperations()).toEqual([]);
+  });
 
   it('otra tormenta poco después de una recarga de recuperación cierra sesión sin volver a probar', async () => {
     probe.outcome = 'readable';
