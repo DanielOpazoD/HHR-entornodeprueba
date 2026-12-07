@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 
 interface PrescriptionImageLightboxProps {
   imageUrl: string | null;
@@ -46,10 +48,10 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
   const [translate, setTranslate] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const panOriginRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const { modalRef } = useBaseModalLifecycle({ isOpen: true, onClose });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
       if (event.key === 'ArrowLeft' && canGoPrevious) onPrevious?.();
       if (event.key === 'ArrowRight' && canGoNext) onNext?.();
       if (event.key === '+' || event.key === '=')
@@ -63,7 +65,7 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canGoNext, canGoPrevious, onClose, onNext, onPrevious]);
+  }, [canGoNext, canGoPrevious, onNext, onPrevious]);
 
   const reset = useCallback(() => {
     setScale(1);
@@ -125,12 +127,14 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
     panOriginRef.current = null;
   }, []);
 
-  return (
+  return createPortal(
     <div
+      ref={modalRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Vista ampliada de la receta"
-      className="fixed inset-0 z-[200] flex flex-col bg-black/90 backdrop-blur-sm"
+      className="fixed inset-0 z-[200] flex flex-col bg-black/90 backdrop-blur-sm outline-none"
       onWheel={handleWheel}
     >
       <header className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/40 px-3 py-2 text-white">
@@ -273,6 +277,7 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
       <footer className="border-t border-white/10 bg-black/40 px-3 py-1.5 text-center text-[11px] text-white/70">
         Doble click para zoom · Rueda para acercar · Arrastra cuando esté ampliada · ESC para cerrar
       </footer>
-    </div>
+    </div>,
+    document.body
   );
 };

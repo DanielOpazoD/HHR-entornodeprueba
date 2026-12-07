@@ -461,6 +461,23 @@ describe('ClinicalPanelDrawer', () => {
     expect(closeDrawer).not.toHaveBeenCalled();
   });
 
+  it('closes the drawer on Escape even when focus moved to document.body after clicking text', async () => {
+    const closeDrawer = vi.fn();
+    render(
+      <ClinicalPanelDrawer
+        bedId="H1C2"
+        patientName="Paciente de prueba"
+        clinicalEpisodeId="141121"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={closeDrawer}
+      />
+    );
+    expect(screen.getByText('Paciente de prueba')).toBeInTheDocument();
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(closeDrawer).toHaveBeenCalledOnce();
+  });
+
   it('opens the exact episode from the Rayen mark beside the patient name', async () => {
     render(
       <ClinicalPanelDrawer

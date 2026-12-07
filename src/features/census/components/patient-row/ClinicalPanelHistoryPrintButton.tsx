@@ -3,6 +3,7 @@ import { Loader2, Printer } from 'lucide-react';
 
 import { useNotification } from '@/context/UIContext';
 import { requestRayenHospitalizationDocument } from '@/features/rayen-import/clinical-panel';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface ClinicalPanelHistoryPrintButtonProps {
   patientName: string;
@@ -51,7 +52,10 @@ export const ClinicalPanelHistoryPrintButton: React.FC<ClinicalPanelHistoryPrint
     } catch (error) {
       notifyError(
         'No se pudo abrir el historial',
-        error instanceof Error ? error.message : String(error)
+        resolveClinicalErrorMessage(
+          error,
+          'Ocurrió un problema de conexión al solicitar el historial en Eloísa.'
+        )
       );
     } finally {
       setIsOpening(false);

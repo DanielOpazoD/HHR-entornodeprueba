@@ -4,6 +4,7 @@ import { useNotification } from '@/context/UIContext';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
 import { requestRayenStatisticalDischargeReport } from '@/features/rayen-import/census-status';
 import type { MovementProvenance } from '@/types/domain/movements';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface StatisticalDischargeProvenanceBadgeProps {
   provenance: MovementProvenance;
@@ -33,7 +34,10 @@ export const StatisticalDischargeProvenanceBadge: React.FC<
     } catch (error) {
       notifyError(
         'No se pudo descargar el egreso',
-        error instanceof Error ? error.message : String(error)
+        resolveClinicalErrorMessage(
+          error,
+          'Ocurrió un problema de comunicación al descargar el informe de egreso.'
+        )
       );
     } finally {
       setIsDownloading(false);

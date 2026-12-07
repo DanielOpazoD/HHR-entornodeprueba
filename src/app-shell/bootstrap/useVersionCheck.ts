@@ -44,6 +44,7 @@ export const useVersionCheck = (): void => {
     }, VERSION_CHECK_DELAY_MS);
 
     const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       void checkVersion();
     }, VERSION_CHECK_INTERVAL_MS);
 

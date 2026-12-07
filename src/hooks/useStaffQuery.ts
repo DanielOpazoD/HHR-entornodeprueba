@@ -159,7 +159,8 @@ const useCatalogQuery = <T>(source: CatalogSource<T>, isCatalogRealtimeReady: bo
     queryFn: async () => {
       return await source.read();
     },
-    staleTime: STAFF_CATALOG_STALE_TIME_MS,
+    staleTime: isCatalogRealtimeReady ? Infinity : STAFF_CATALOG_STALE_TIME_MS,
+    refetchOnWindowFocus: !isCatalogRealtimeReady,
     structuralSharing: source.structuralSharing,
   });
 

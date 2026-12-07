@@ -408,4 +408,16 @@ describe('BackupFilesPreview', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No tienes acceso al archivo');
     expect(screen.queryByTitle(file.name)).toBeNull();
   });
+
+  it('replaces raw browser/network errors with a clinician-friendly Spanish fallback', async () => {
+    vi.mocked(readBackupDownloadUrl).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { wrapper } = createQueryClientTestWrapper();
+    render(
+      <BackupFilesPreview previewFile={file} selectedBackupType="handoff" onClose={vi.fn()} />,
+      { wrapper }
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo abrir el respaldo. Intenta nuevamente.'
+    );
+  });
 });
