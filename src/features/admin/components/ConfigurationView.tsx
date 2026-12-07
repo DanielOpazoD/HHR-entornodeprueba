@@ -3,7 +3,6 @@ import {
   Bot,
   Files,
   Settings2,
-  Shield,
   ShieldCheck,
   Sparkles,
   Stethoscope,
@@ -16,10 +15,7 @@ import { AccessRestricted } from './internal/AccessRestricted';
 import { AdminTabsShell } from './internal/AdminTabsShell';
 import RoleManagementView from './RoleManagementView';
 import { ClinicalAIProviderRoutingPanel } from './ClinicalAIProviderRoutingPanel';
-import {
-  SettingsSecurityTab,
-  SettingsTableTab,
-} from '@/features/admin/components/SettingsModalTabs';
+import { SettingsTableTab } from '@/features/admin/components/SettingsModalTabs';
 import { TreatingPhysiciansSettings } from './TreatingPhysiciansSettings';
 import { VitalSignsVisualRangesSettings } from './VitalSignsVisualRangesSettings';
 import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
@@ -27,7 +23,7 @@ import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operati
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
 
 // Configuration view — admin-only page grouping BOTH user preferences (formerly
-// "Preferencias" modal: visual, table, security) AND system administration
+// "Preferencias" modal: visual, table) AND system administration
 // (roles) as tabs on a single page.
 export const ConfigurationView: React.FC = () => {
   const { role } = useAuth();
@@ -123,13 +119,6 @@ export const ConfigurationView: React.FC = () => {
               updatePageMargin={updatePageMargin}
             />
           ),
-        },
-        {
-          id: 'SECURITY',
-          label: 'Seguridad',
-          icon: Shield,
-          color: 'text-amber-400',
-          content: <SettingsSecurityTab />,
         },
         {
           id: 'ROLES',

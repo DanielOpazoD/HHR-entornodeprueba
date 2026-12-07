@@ -1,14 +1,16 @@
 
-    // Entrega de enfermería backups: editable only by clinical editors.
+    // Entrega de enfermería backups: clinical writers create/update bounded PDF/Excel; only admin deletes.
     match /entregas-enfermeria/{allPaths=**} {
       allow read: if canReadClinicalStorage();
-      allow write: if hasClinicalWriteRole();
+      allow create, update: if hasClinicalWriteRole() && isValidBackupUpload();
+      allow delete: if isAdmin();
     }
     
-    // Daily census exports: readable by authenticated clinical users.
+    // Daily census exports: readable by authenticated clinical users; only admin deletes.
     match /censo-diario/{allPaths=**} {
       allow read: if canReadClinicalStorage();
-      allow write: if hasClinicalWriteRole();
+      allow create, update: if hasClinicalWriteRole() && isValidBackupUpload();
+      allow delete: if isAdmin();
     }
     
     // Templates can be read by authorized clinical/shared users.
@@ -17,10 +19,11 @@
       allow write: if false;  // Only upload via Firebase Console
     }
     
-    // CUDYR monthly backups: editable only by clinical editors.
+    // CUDYR monthly backups: clinical writers create/update bounded Excel/PDF; only admin deletes.
     match /cudyr-backup/{allPaths=**} {
       allow read: if canReadClinicalStorage();
-      allow write: if hasClinicalWriteRole();
+      allow create, update: if hasClinicalWriteRole() && isValidBackupUpload();
+      allow delete: if isAdmin();
     }
 
     match /reminders/{allPaths=**} {

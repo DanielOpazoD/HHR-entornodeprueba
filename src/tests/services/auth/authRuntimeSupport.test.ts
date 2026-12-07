@@ -91,6 +91,23 @@ describe('authRuntimeSupport', () => {
     expect(document.getElementById('root')?.innerHTML).not.toContain('onclick=');
   });
 
+  it('escapes HTML payloads in startup warning copy instead of injecting markup', () => {
+    mountFirebaseConfigWarning('xss check', {
+      title: '<img src=x onerror=alert(1)>',
+      summary: '<script>window.__xss=1</script>',
+      steps: ['<b>Paso</b> con VITE_FIREBASE_API_KEY_B64'],
+      footnote: '<a href="javascript:alert(1)">pie</a>',
+    });
+
+    const root = document.getElementById('root');
+    expect(root?.querySelector('img')).toBeNull();
+    expect(root?.querySelector('script')).toBeNull();
+    expect(root?.querySelector('b')).toBeNull();
+    expect(root?.querySelector('a')).toBeNull();
+    expect(root?.querySelector('code')?.textContent).toBe('VITE_FIREBASE_API_KEY_B64');
+    expect(root?.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
   it('resolves bootstrap budgets with the intended precedence', () => {
     expect(
       resolveAuthBootstrapBudget({

@@ -127,11 +127,11 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-600">Notas o Credenciales</label>
+          <label className="text-xs font-semibold text-slate-600">Notas o Referencia</label>
           <textarea
             value={notes}
             onChange={e => setNotes(e.target.value)}
-            placeholder="Usuario, clave o recordatorios..."
+            placeholder="Indicaciones de acceso o recordatorios (sin claves)..."
             rows={1}
             className="hhr-field resize-none"
           />

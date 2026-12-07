@@ -709,6 +709,31 @@ export function registerFirestoreRulesAccessGroups({
       );
     });
 
+    it('blocks another user from overwriting an existing read receipt', async () => {
+      await assertSucceeds(
+        nurse()
+          .doc(receiptPath)
+          .set({
+            userId: 'user_nurse',
+            userName: 'Nurse',
+            readAt: new Date(NOW_MS).toISOString(),
+            shift: 'day',
+            dateKey: CURRENT_RECORD_DATE,
+          })
+      );
+      await assertFails(
+        doctor()
+          .doc(receiptPath)
+          .set({
+            userId: 'user_doctor',
+            userName: 'Doctor',
+            readAt: new Date(NOW_MS).toISOString(),
+            shift: 'day',
+            dateKey: CURRENT_RECORD_DATE,
+          })
+      );
+    });
+
     it('blocks users from creating read receipts with invalid shift payload', async () => {
       await assertFails(
         nurse()

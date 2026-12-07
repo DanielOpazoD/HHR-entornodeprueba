@@ -349,6 +349,28 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     await assertFails(getBytes(ref(unauth, target)));
   });
 
+  it('restricts backup deletion to admins and rejects disallowed MIME types on backup folders', async () => {
+    const admin = testEnv.authenticatedContext('backup_admin', { role: 'admin' }).storage();
+    const nurse = testEnv
+      .authenticatedContext('backup_nurse', { role: 'nurse_hospital' })
+      .storage();
+    const target = 'entregas-enfermeria/hhr/2026-05-01-dia.pdf';
+
+    await assertSucceeds(
+      uploadClinicalAttachment(nurse, target, new Uint8Array(128), 'application/pdf')
+    );
+    await assertFails(
+      uploadClinicalAttachment(
+        nurse,
+        'cudyr-backup/hhr/malicious.html',
+        new Uint8Array(64),
+        'text/html'
+      )
+    );
+    await assertFails(deleteObject(ref(nurse, target)));
+    await assertSucceeds(deleteObject(ref(admin, target)));
+  });
+
   it('restricts reminders storage writes to admins, matching Firestore rules', async () => {
     const target = 'reminders/hhr/banner.png';
     const admin = testEnv.authenticatedContext('reminder_admin', { role: 'admin' }).storage();

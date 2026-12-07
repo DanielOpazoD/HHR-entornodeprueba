@@ -3,14 +3,12 @@ import {
   Download,
   PanelsTopLeft,
   RotateCcw,
-  Shield,
   SlidersHorizontal,
   TableProperties,
   Upload,
 } from 'lucide-react';
 import { Button } from '@/components/ui/base/Button';
 import { ModalSection } from '@/components/shared/baseModalSection';
-import { SecuritySettings } from './SecuritySettings';
 
 interface TableTabProps {
   pageMargin: number;
@@ -140,17 +138,4 @@ export const SettingsTableTab: React.FC<TableTabProps> = ({
       />
     </div>
   </ModalSection>
-);
-
-export const SettingsSecurityTab: React.FC = () => (
-  <div className="space-y-4">
-    <ModalSection
-      title="Seguridad y Bloqueo"
-      icon={<Shield size={16} />}
-      description="Configure PIN, acceso rápido y tiempos de bloqueo automático."
-      variant="warning"
-    >
-      <SecuritySettings />
-    </ModalSection>
-  </div>
 );

@@ -131,7 +131,7 @@ const GinecobstetriciaSubtypeControl: React.FC<GinecobstetriciaSubtypeControlPro
         createPortal(
           <div
             ref={popoverRef}
-            className="fixed z-[10000]"
+            className="fixed z-[120]"
             style={{ top: position.top, left: position.left }}
             onClick={event => event.stopPropagation()}
           >

@@ -143,7 +143,7 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
         createPortal(
           <div
             ref={popoverRef}
-            className="fixed z-[10000] max-h-[calc(100dvh-16px)] w-96 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl"
+            className="fixed z-[120] max-h-[calc(100dvh-16px)] w-96 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl"
             style={{ top: position.top, left: position.left }}
             data-testid={`clinical-block-editor-${data.bedId}`}
             onKeyDown={event => {
