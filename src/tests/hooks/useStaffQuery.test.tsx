@@ -162,17 +162,16 @@ describe('useStaffQuery Hooks', () => {
       expect(subscribeMock).not.toHaveBeenCalled();
     });
 
-    it('refetches nurses when catalog realtime transitions from bootstrapping to ready', async () => {
-      const mockGetNurses = vi
-        .mocked(CatalogRepository.getNurses)
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce(['Nurse 1']);
+    it('hydrates nurses via shared live subscription when realtime transitions from bootstrapping to ready without redundant getDoc', async () => {
+      const mockGetNurses = vi.mocked(CatalogRepository.getNurses).mockResolvedValue([]);
+      const unsubscribeMock = vi.fn();
+      const subscribeMock = vi.fn<SubscribeNursesFn>(callback => {
+        callback(['Nurse 1']);
+        return unsubscribeMock;
+      });
+      vi.mocked(CatalogRepository.subscribeNurses).mockImplementation(subscribeMock);
 
-      vi.mocked(CatalogRepository.subscribeNurses).mockImplementation(
-        vi.fn<SubscribeNursesFn>(() => vi.fn())
-      );
-
-      const { result, rerender } = renderHook(
+      const { result, rerender, unmount } = renderHook(
         ({ remoteSyncStatus }: { remoteSyncStatus: 'bootstrapping' | 'ready' }) => {
           vi.mocked(useAuth).mockReturnValue({
             remoteSyncStatus,
@@ -189,6 +188,7 @@ describe('useStaffQuery Hooks', () => {
       await waitFor(() => {
         expect(result.current.data).toEqual([]);
       });
+      expect(subscribeMock).not.toHaveBeenCalled();
 
       rerender({ remoteSyncStatus: 'ready' });
 
@@ -196,7 +196,30 @@ describe('useStaffQuery Hooks', () => {
         expect(result.current.data).toEqual(['Nurse 1']);
       });
 
-      expect(mockGetNurses).toHaveBeenCalledTimes(2);
+      expect(subscribeMock).toHaveBeenCalledTimes(1);
+      expect(mockGetNurses).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(unsubscribeMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('shares one live catalog listener across concurrent hook consumers in the same QueryClient', async () => {
+      const unsubscribeMock = vi.fn();
+      const subscribeMock = vi.fn<SubscribeNursesFn>(() => unsubscribeMock);
+      vi.mocked(CatalogRepository.getNurses).mockResolvedValue(['Nurse A']);
+      vi.mocked(CatalogRepository.subscribeNurses).mockImplementation(subscribeMock);
+      const { wrapper } = createQueryClientTestWrapper();
+
+      const first = renderHook(() => useNursesQuery(), { wrapper });
+      const second = renderHook(() => useNursesQuery(), { wrapper });
+
+      await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+      expect(subscribeMock).toHaveBeenCalledTimes(1);
+
+      first.unmount();
+      expect(unsubscribeMock).not.toHaveBeenCalled();
+
+      second.unmount();
+      expect(unsubscribeMock).toHaveBeenCalledTimes(1);
     });
   });
 

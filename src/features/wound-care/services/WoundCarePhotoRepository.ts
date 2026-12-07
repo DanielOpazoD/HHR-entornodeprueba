@@ -242,30 +242,4 @@ export const WoundCarePhotoRepository = {
       deletedBy: sanitizeForFirestore(deletedBy),
     });
   },
-
-  /**
-   * Subscribe to real-time photo updates for a hospitalization episode.
-   *
-   * The callback receives the current list of non-deleted, validated photos
-   * sorted by upload date descending. Fires immediately with the current
-   * state, then on every Firestore snapshot change.
-   *
-   * @param episodeKey - Composite key identifying the hospitalization episode.
-   * @param callback   - Invoked on each snapshot with the resolved photo array.
-   * @param hospitalId - Defaults to the active hospital.
-   * @returns An unsubscribe function to tear down the listener.
-   */
-  subscribeByEpisode(
-    episodeKey: string,
-    callback: (photos: WoundCarePhoto[]) => void,
-    hospitalId: string = getActiveHospitalId()
-  ): () => void {
-    return firestoreDb.subscribeQuery<WoundCarePhoto>(
-      getWoundCarePhotosPath(hospitalId),
-      {
-        where: [{ field: 'episodeKey', operator: '==', value: episodeKey }],
-      },
-      docs => callback(visibleEpisodePhotos(docs))
-    );
-  },
 };

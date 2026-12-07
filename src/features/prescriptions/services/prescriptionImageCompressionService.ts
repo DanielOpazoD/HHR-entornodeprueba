@@ -81,12 +81,16 @@ const assertSupportedFileType = (file: File): void => {
   }
 };
 
-const normalizePrescriptionImageFile = async (file: File): Promise<File> => {
-  if (!isHighEfficiencyImage(file)) {
-    return file;
+const decodePrescriptionImage = async (file: File): Promise<DecodedPrescriptionImage> => {
+  try {
+    return await loadImageFromFile(file);
+  } catch (error) {
+    if (!isHighEfficiencyImage(file)) {
+      throw error;
+    }
+    const convertedFile = await convertHighEfficiencyImageToJpeg(file);
+    return loadImageFromFile(convertedFile);
   }
-
-  return convertHighEfficiencyImageToJpeg(file);
 };
 
 const loadImageElementFromFile = (file: File): Promise<DecodedPrescriptionImage> =>
@@ -204,8 +208,7 @@ const blobToBase64 = (blob: Blob): Promise<string> =>
 export const compressPrescriptionImage = async (
   file: File
 ): Promise<CompressedPrescriptionImageBundle> => {
-  const normalizedFile = await normalizePrescriptionImageFile(file);
-  const image = await loadImageFromFile(normalizedFile);
+  const image = await decodePrescriptionImage(file);
   try {
     const fullDraw = await drawCompressedJpeg(
       image,

@@ -153,10 +153,15 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
     const onPointerDown = (event: PointerEvent): void => {
       if (!containerRef.current?.contains(event.target as Node)) onOpenChange(false);
     };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') onOpenChange(false);
+    };
     document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
     return () => {
       clearInterval(timer);
       document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onOpenChange]);
 

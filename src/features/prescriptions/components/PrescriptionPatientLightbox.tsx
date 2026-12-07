@@ -4,6 +4,7 @@ import type { PrescriptionRecord } from '@/features/prescriptions/types/prescrip
 import { PrescriptionImageLightbox } from '@/features/prescriptions/components/PrescriptionImageLightbox';
 import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface PrescriptionPatientLightboxProps {
   record: PrescriptionRecord;
@@ -41,6 +42,7 @@ export const PrescriptionPatientLightbox: React.FC<PrescriptionPatientLightboxPr
   const [urls, setUrls] = useState<Record<string, string>>({ [record.id]: initialUrl });
   const [imageUrl, setImageUrl] = useState<string | null>(initialUrl);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [deletePending, setDeletePending] = useState(false);
 
   const current = group[index] ?? record;
@@ -70,13 +72,13 @@ export const PrescriptionPatientLightbox: React.FC<PrescriptionPatientLightboxPr
       })
       .catch(caught => {
         if (!cancelled) {
-          setImageError(caught instanceof Error ? caught.message : 'No se pudo cargar la receta.');
+          setImageError(resolveClinicalErrorMessage(caught, 'No se pudo cargar la receta.'));
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [current.id, current.image.storagePath, urls]);
+  }, [current.id, current.image.storagePath, retryNonce, urls]);
 
   const handleDelete = async () => {
     if (!onDelete) return;
@@ -99,17 +101,6 @@ export const PrescriptionPatientLightbox: React.FC<PrescriptionPatientLightboxPr
     }
   };
 
-  if (imageError) {
-    return (
-      <p
-        role="alert"
-        className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-      >
-        {imageError}
-      </p>
-    );
-  }
-
   return (
     <PrescriptionImageLightbox
       imageUrl={imageUrl}
@@ -122,6 +113,11 @@ export const PrescriptionPatientLightbox: React.FC<PrescriptionPatientLightboxPr
       canGoNext={index < group.length - 1}
       onDelete={onDelete ? handleDelete : undefined}
       deletePending={deletePending}
+      errorMessage={imageError}
+      onRetry={() => {
+        setImageError(null);
+        setRetryNonce(n => n + 1);
+      }}
     />
   );
 };

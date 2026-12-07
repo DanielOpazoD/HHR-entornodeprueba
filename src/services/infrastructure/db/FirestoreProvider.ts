@@ -147,12 +147,19 @@ export class FirestoreProvider implements IDatabaseProvider {
   subscribeDoc<T>(
     collectionName: string,
     id: string,
-    callback: (data: T | null) => void
+    callback: (data: T | null) => void,
+    onError?: (error: Error) => void
   ): () => void {
     const docRef = this.api.doc(this.getFirestoreInstance(), collectionName, id);
-    return this.api.onSnapshot(docRef, snapshot => {
-      callback(snapshot.exists() ? (snapshot.data() as T) : null);
-    });
+    return this.api.onSnapshot(
+      docRef,
+      snapshot => {
+        callback(snapshot.exists() ? (snapshot.data() as T) : null);
+      },
+      error => {
+        onError?.(error);
+      }
+    );
   }
 
   subscribeQuery<T>(

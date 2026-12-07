@@ -1,4 +1,5 @@
 import { convertHighEfficiencyImageToJpeg } from '@/services/images/highEfficiencyImageConverter';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { sha384Bytes } from '@/utils/sha384';
 import type { DocumentScanCorners, JscanifyDocumentPage } from './documentScannerTypes';
 import type { DocumentScanFilterMode } from './documentFilterProfiles';
@@ -48,7 +49,45 @@ interface ScannerWorkerRuntime {
   nextRequestId: number;
 }
 
+const WORKER_IDLE_DISPOSE_MS = 120_000;
+
 let workerRuntimePromise: Promise<ScannerWorkerRuntime> | null = null;
+let idleDisposeTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearIdleDisposeTimer = (): void => {
+  if (idleDisposeTimer !== null) {
+    clearTimeout(idleDisposeTimer);
+    idleDisposeTimer = null;
+  }
+};
+
+export const disposeDocumentScannerWorker = (): void => {
+  clearIdleDisposeTimer();
+  const pendingPromise = workerRuntimePromise;
+  workerRuntimePromise = null;
+  if (!pendingPromise) return;
+  void pendingPromise
+    .then(runtime => {
+      rejectPendingRequests(runtime, new Error('El procesador local de documentos se cerró.'));
+      runtime.worker.terminate();
+    })
+    .catch(() => undefined);
+};
+
+const scheduleIdleDisposeIfEmpty = (runtime: ScannerWorkerRuntime): void => {
+  clearIdleDisposeTimer();
+  if (runtime.pending.size > 0) return;
+  idleDisposeTimer = setTimeout(() => {
+    idleDisposeTimer = null;
+    if (runtime.pending.size === 0) {
+      disposeDocumentScannerWorker();
+    }
+  }, WORKER_IDLE_DISPOSE_MS);
+};
+
+onSessionChange(() => {
+  disposeDocumentScannerWorker();
+});
 
 const isHighEfficiencyImage = (file: File): boolean =>
   file.type === 'image/heic' || file.type === 'image/heif' || /\.(heic|heif)$/i.test(file.name);
@@ -149,6 +188,7 @@ const createWorkerRuntime = async (): Promise<ScannerWorkerRuntime> => {
       const request = runtime.pending.get(message.id);
       if (!request) return;
       runtime.pending.delete(message.id);
+      scheduleIdleDisposeIfEmpty(runtime);
       if (message.type === 'error') {
         request.reject(new Error(message.message));
         return;
@@ -156,6 +196,7 @@ const createWorkerRuntime = async (): Promise<ScannerWorkerRuntime> => {
       request.resolve(message);
     };
     activeWorker.onerror = () => {
+      clearIdleDisposeTimer();
       rejectPendingRequests(
         runtime,
         new Error('El procesador local de documentos se interrumpió.')
@@ -188,6 +229,7 @@ export const processDocumentPage = async (
   corners?: DocumentScanCorners
 ): Promise<JscanifyDocumentPage> => {
   const runtime = await getWorkerRuntime();
+  clearIdleDisposeTimer();
   const blob = input instanceof File ? await normalizeImageBlob(input) : input;
   const bytes = await blob.arrayBuffer();
   const id = runtime.nextRequestId;
@@ -217,6 +259,7 @@ export const filterDocumentPage = async (
   maximumDimension?: number
 ): Promise<Blob> => {
   const runtime = await getWorkerRuntime();
+  clearIdleDisposeTimer();
   const bytes = await input.arrayBuffer();
   const id = runtime.nextRequestId;
   runtime.nextRequestId += 1;

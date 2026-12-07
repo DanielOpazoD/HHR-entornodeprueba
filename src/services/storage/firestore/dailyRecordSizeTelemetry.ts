@@ -1,4 +1,5 @@
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import {
   CLINICAL_DERIVED_LAYOUT_FIELD,
   CLINICAL_DERIVED_MOVED_FIELDS,
@@ -95,6 +96,10 @@ export const measureDailyRecordDocument = (
 };
 
 const versionsByDate = new Map<string, { lastVersion: string; count: number }>();
+
+onSessionChange(() => {
+  versionsByDate.clear();
+});
 
 const versionOf = (data: Record<string, unknown>): string => {
   const meta = isPlainRecord(data.meta) ? data.meta : {};

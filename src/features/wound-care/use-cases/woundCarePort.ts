@@ -33,11 +33,6 @@ export interface WoundCareConsentPort {
     },
     hospitalId?: string
   ) => Promise<void>;
-  subscribeByEpisode: (
-    episodeKey: string,
-    callback: (consent: WoundCareConsent | null) => void,
-    hospitalId?: string
-  ) => () => void;
 }
 
 export const defaultWoundCareConsentPort: WoundCareConsentPort = {
@@ -50,8 +45,6 @@ export const defaultWoundCareConsentPort: WoundCareConsentPort = {
   create: (consent, hospitalId) => WoundCareConsentRepository.create(consent, hospitalId),
   revoke: (consentId, patch, hospitalId) =>
     WoundCareConsentRepository.revoke(consentId, patch, hospitalId),
-  subscribeByEpisode: (episodeKey, callback, hospitalId) =>
-    WoundCareConsentRepository.subscribeByEpisode(episodeKey, callback, hospitalId),
 };
 
 // ============================================================================
@@ -68,11 +61,6 @@ export interface WoundCarePhotoPort {
     deletedBy: WoundCareAuditActor,
     hospitalId?: string
   ) => Promise<void>;
-  subscribeByEpisode: (
-    episodeKey: string,
-    callback: (photos: WoundCarePhoto[]) => void,
-    hospitalId?: string
-  ) => () => void;
 }
 
 export const defaultWoundCarePhotoPort: WoundCarePhotoPort = {
@@ -85,8 +73,6 @@ export const defaultWoundCarePhotoPort: WoundCarePhotoPort = {
     WoundCarePhotoRepository.updateDescription(photoId, description, hospitalId),
   softDelete: (photoId, deletedBy, hospitalId) =>
     WoundCarePhotoRepository.softDelete(photoId, deletedBy, hospitalId),
-  subscribeByEpisode: (episodeKey, callback, hospitalId) =>
-    WoundCarePhotoRepository.subscribeByEpisode(episodeKey, callback, hospitalId),
 };
 
 // ============================================================================

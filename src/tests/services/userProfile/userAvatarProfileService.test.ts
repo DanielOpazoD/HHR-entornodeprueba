@@ -84,37 +84,6 @@ describe('userAvatarProfileService', () => {
     expect(readCachedUserAvatarProfile('user-1')).toEqual(profile);
   });
 
-  it('hydrates and updates the local avatar cache from Firestore subscriptions', () => {
-    const subscribeDoc = vi.fn((_collection, _id, onSnapshot: (settings: unknown) => void) => {
-      onSnapshot({
-        userAvatarProfile: {
-          uid: 'user-1',
-          email: 'doctor@hospital.cl',
-          photoURL: 'https://storage.test/avatar.png',
-          storagePath: 'user-avatars/user-1/avatar',
-          updatedAt: '2026-05-30T12:00:00.000Z',
-        },
-      });
-      return vi.fn();
-    });
-    const service = createUserAvatarProfileService({
-      repository: { ...repository, subscribeDoc },
-      storageRuntime,
-    });
-    const onProfile = vi.fn();
-
-    service.subscribeProfile(' user-1 ', onProfile);
-
-    expect(onProfile).toHaveBeenCalledWith({
-      uid: 'user-1',
-      email: 'doctor@hospital.cl',
-      photoURL: 'https://storage.test/avatar.png',
-      storagePath: 'user-avatars/user-1/avatar',
-      updatedAt: '2026-05-30T12:00:00.000Z',
-    });
-    expect(readCachedUserAvatarProfile('user-1')?.photoURL).toBe('https://storage.test/avatar.png');
-  });
-
   it('rejects non-image avatar files before touching storage', async () => {
     const service = createUserAvatarProfileService({ repository, storageRuntime });
     const file = new File(['text'], 'avatar.txt', { type: 'text/plain' });

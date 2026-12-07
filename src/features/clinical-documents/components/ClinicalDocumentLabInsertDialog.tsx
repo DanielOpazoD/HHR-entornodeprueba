@@ -90,6 +90,18 @@ const ClinicalDocumentLabInsertSession: React.FC<ClinicalDocumentLabInsertDialog
     };
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        isActive.current = false;
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   // Load exams: first from Firestore cache, then live from Syslab
   useEffect(() => {
     let cancelled = false;

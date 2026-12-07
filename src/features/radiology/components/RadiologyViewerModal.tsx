@@ -33,6 +33,7 @@ import {
   resolveMMRADDatePresetRange,
 } from '../controllers/radiologyViewerModalController';
 import { readRememberedMMRADExams } from '../controllers/radiologyExamListMemory';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -298,7 +299,7 @@ export const RadiologyViewerModal: React.FC<RadiologyViewerModalProps> = ({
     try {
       await deliverMmradPdf(exam.pdf_url, controller, { print: true });
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Error al abrir el PDF.');
+      setError(resolveClinicalErrorMessage(error, 'Error al abrir el PDF.'));
     } finally {
       if (pdfOperation.current === controller) pdfOperation.current = null;
     }
@@ -323,7 +324,7 @@ export const RadiologyViewerModal: React.FC<RadiologyViewerModalProps> = ({
       });
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof Error ? error.message : 'Error al abrir el comprobante portal.');
+        setError(resolveClinicalErrorMessage(error, 'Error al abrir el comprobante portal.'));
       }
     } finally {
       if (receiptOperation.current === controller) {

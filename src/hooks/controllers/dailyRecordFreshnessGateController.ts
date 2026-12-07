@@ -14,6 +14,7 @@ import { applyDailyRecordRemoteConfirmation } from '@/hooks/controllers/dailyRec
 import { didDailyRecordFreshnessHydrateNewerRemote } from '@/hooks/controllers/dailyRecordFreshnessHydrationController';
 import { retainedPointReadPublication } from '@/hooks/controllers/dailyRecordPointReadPublication';
 import { isServerConfirmedRead } from '@/hooks/controllers/dailyRecordQueryResultPrecedence';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 
 export class DailyRecordFreshnessGateError extends Error {
   readonly presentation: 'warning' | 'silent';
@@ -408,3 +409,10 @@ export const resetDailyRecordFreshnessGateForTests = (): void => {
   freshnessByDate.clear();
   freshnessListeners.clear();
 };
+
+onSessionChange(() => {
+  hiddenSince = null;
+  lastStaleResumeAt = undefined;
+  freshnessByDate.clear();
+  notifyFreshnessListeners();
+});

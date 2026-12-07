@@ -108,3 +108,38 @@ it('prioritizes saving over audit recovery over Functions in one notice', async 
     expect(screen.getByRole('status')).toHaveTextContent('los cambios pendientes se conservan')
   );
 });
+
+it('stops polling /version.json once connected and pauses while the tab is hidden', async () => {
+  vi.useFakeTimers();
+  try {
+    setModuleReloadRequired('save-write', true);
+    render(<FunctionsRecoveryNotice />);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    fireEvent.offline(window);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+  }
+});

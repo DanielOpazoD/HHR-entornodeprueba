@@ -194,36 +194,4 @@ export const WoundCareConsentRepository = {
       revocationReason: patch.revocationReason,
     });
   },
-
-  /**
-   * Subscribe to real-time consent updates for a hospitalization episode.
-   *
-   * The callback receives the current consent (preferring signed) or `null`
-   * when no consent exists. Fires immediately with the current state, then
-   * on every Firestore snapshot change.
-   *
-   * @param episodeKey - Composite key identifying the hospitalization episode.
-   * @param callback   - Invoked on each snapshot with the resolved consent.
-   * @param hospitalId - Defaults to the active hospital.
-   * @returns An unsubscribe function to tear down the listener.
-   */
-  subscribeByEpisode(
-    episodeKey: string,
-    callback: (consent: WoundCareConsent | null) => void,
-    hospitalId: string = getActiveHospitalId()
-  ): () => void {
-    return firestoreDb.subscribeQuery<WoundCareConsent>(
-      getWoundCareConsentsPath(hospitalId),
-      { where: [{ field: 'episodeKey', operator: '==', value: episodeKey }] },
-      docs => {
-        const signed = docs.find(d => d.status === 'signed');
-        const record = signed ?? docs[0];
-        if (!record) {
-          callback(null);
-          return;
-        }
-        callback(validateReadConsent(record));
-      }
-    );
-  },
 };

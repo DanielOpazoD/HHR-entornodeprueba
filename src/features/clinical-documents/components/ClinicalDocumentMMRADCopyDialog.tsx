@@ -8,6 +8,7 @@ import { buildMMRADReportClipboardText } from '@/domain/radiology/mmradReportSup
 import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
 import { useTransientFlag } from '@/hooks/useTransientFlag';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface ClinicalDocumentMMRADCopyDialogProps {
   patientRut: string;
@@ -47,6 +48,18 @@ const ClinicalDocumentMMRADCopySession: React.FC<ClinicalDocumentMMRADCopyDialog
   }, []);
 
   useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        isActive.current = false;
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     let cancelled = false;
     const canUpdate = () => !cancelled && isActive.current;
 
@@ -68,7 +81,7 @@ const ClinicalDocumentMMRADCopySession: React.FC<ClinicalDocumentMMRADCopyDialog
         setExams(relevantExams);
       } catch (loadError) {
         if (canUpdate()) {
-          setError(loadError instanceof Error ? loadError.message : 'No se pudo cargar MMRAD.');
+          setError(resolveClinicalErrorMessage(loadError, 'No se pudo cargar MMRAD.'));
         }
       } finally {
         if (canUpdate()) {

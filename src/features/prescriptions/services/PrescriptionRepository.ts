@@ -65,6 +65,8 @@ const validateReadRecord = (record: PrescriptionRecord): PrescriptionRecord | nu
   return parsed;
 };
 
+const DEFAULT_PRESCRIPTION_SUBSCRIPTION_LIMIT = 300;
+
 export const PrescriptionRepository = {
   async list(hospitalId: string = getActiveHospitalId()): Promise<PrescriptionRecord[]> {
     if (!isFirestoreEnabled()) return [];
@@ -132,7 +134,7 @@ export const PrescriptionRepository = {
     hospitalId: string = getActiveHospitalId()
   ): Promise<PrescriptionRecord> {
     if (!isFirestoreEnabled()) {
-      throw new Error('Firestore is not enabled — cannot reassign prescription patient.');
+      throw new Error('El servicio de recetas no está disponible en este momento.');
     }
 
     await firestoreDb.updateDoc(getPrescriptionsCollectionPath(hospitalId), prescriptionId, {
@@ -148,7 +150,7 @@ export const PrescriptionRepository = {
 
     const next = await this.get(prescriptionId, hospitalId);
     if (!next) {
-      throw new Error(`Prescription ${prescriptionId} disappeared after re-assigning patient.`);
+      throw new Error('No se encontró la receta después de actualizar la asignación.');
     }
     return next;
   },
@@ -163,7 +165,7 @@ export const PrescriptionRepository = {
     hospitalId: string = getActiveHospitalId()
   ): Promise<PrescriptionRecord> {
     if (!isFirestoreEnabled()) {
-      throw new Error('Firestore is not enabled — cannot update prescription type.');
+      throw new Error('El servicio de recetas no está disponible en este momento.');
     }
 
     await firestoreDb.updateDoc(getPrescriptionsCollectionPath(hospitalId), prescriptionId, {
@@ -174,7 +176,7 @@ export const PrescriptionRepository = {
 
     const next = await this.get(prescriptionId, hospitalId);
     if (!next) {
-      throw new Error(`Prescription ${prescriptionId} disappeared after updating type.`);
+      throw new Error('No se encontró la receta después de actualizar el tipo.');
     }
     return next;
   },
@@ -196,16 +198,19 @@ export const PrescriptionRepository = {
 
   subscribeToList(
     callback: (records: PrescriptionRecord[]) => void,
-    hospitalId: string = getActiveHospitalId()
+    hospitalId: string = getActiveHospitalId(),
+    options?: { limit?: number }
   ): () => void {
     if (!isFirestoreEnabled()) {
       callback([]);
       return () => {};
     }
 
+    const limitCount = options?.limit ?? DEFAULT_PRESCRIPTION_SUBSCRIPTION_LIMIT;
+
     return firestoreDb.subscribeQuery<PrescriptionRecord>(
       getPrescriptionsCollectionPath(hospitalId),
-      { orderBy: [{ field: 'createdAt', direction: 'desc' }] },
+      { orderBy: [{ field: 'createdAt', direction: 'desc' }], limit: limitCount },
       records =>
         callback(
           sortByCreatedAtDesc(

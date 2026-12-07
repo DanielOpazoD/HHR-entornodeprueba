@@ -25,6 +25,8 @@ interface PrescriptionImageLightboxProps {
   canGoNext?: boolean;
   onDelete?: () => Promise<void> | void;
   deletePending?: boolean;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 const MIN_SCALE = 1;
@@ -42,6 +44,8 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
   canGoNext = false,
   onDelete,
   deletePending = false,
+  errorMessage = null,
+  onRetry,
 }) => {
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
@@ -223,7 +227,23 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
             <ChevronLeft size={22} />
           </button>
         )}
-        {imageUrl ? (
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex max-w-md flex-col items-center gap-3 rounded-lg border border-red-400/40 bg-slate-900/90 px-5 py-4 text-center text-sm text-white shadow-xl"
+          >
+            <p>{errorMessage}</p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-md border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+              >
+                Reintentar
+              </button>
+            )}
+          </div>
+        ) : imageUrl ? (
           <img
             src={imageUrl}
             alt={altText}
