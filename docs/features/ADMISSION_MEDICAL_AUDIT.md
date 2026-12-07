@@ -84,7 +84,7 @@ No se puede exportar un conjunto en el que fallaron todas las lecturas clínicas
 se conserven datos previos en pantalla.
 
 Pruebas focalizadas: `src/tests/features/admin/admission-audit/`, puente clínico,
-runtime de extensión y política de acceso. Cierre: `ci:merge-gate`,
-`test:release-confidence`, release gate de extensión, revisión independiente y CI
+runtime de extensión y política de acceso. Cierre: `check:quality`,
+release gate de extensión, revisión independiente y `ci-summary`
 del SHA definitivo. La evidencia visual utiliza sólo datos sintéticos; no acredita
 la completitud histórica del servidor Eloísa en producción.

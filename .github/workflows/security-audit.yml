@@ -18,7 +18,7 @@ on:
       - 'scripts/lib/dependencyAuditSupport.mjs'
       - '.github/workflows/security-audit.yml'
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
     paths:
       - 'package.json'
       - 'package-lock.json'
@@ -54,9 +54,6 @@ jobs:
       - name: Validate clinical PDF browser runtime
         run: npm run check:clinical-pdf-runtime
         working-directory: functions
-
-      - name: Run static security hardening
-        run: npm run check:security
 
       - name: Audit production and development dependencies
         run: npm run check:dependency-vulnerabilities

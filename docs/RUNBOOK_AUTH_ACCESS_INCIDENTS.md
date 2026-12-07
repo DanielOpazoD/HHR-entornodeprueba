@@ -179,6 +179,6 @@ Señal de regresión típica:
 Consultar `reports/security/dependency-audit.json` de root y Functions. Para
 GHSA-mrhx-c7xc-m3w5 y GHSA-27r3-jxmh-p828, verificar Zod 4.6.7 y body-parser
 1.20.9/2.4.0 en el árbol instalado, incluidos los nodos de Firebase CLI. Completar
-`ci:release-gate`, `test:release-confidence` y auditoría antes de integrar; conservar
+`check:quality`, `ci-summary` y auditoría de dependencias antes de integrar; conservar
 la política de admisión y las reglas existentes. Revertir restaura el estado anterior,
 pero no elimina la vulnerabilidad ni autoriza ignorar el fallo del control.

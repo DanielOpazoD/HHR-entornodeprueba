@@ -4,10 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 // One session gate: an operation that waits asks guardAuthoringSession() whether the person who
 // started it is still signed in, instead of comparing the owner and generation by hand (the same
-// block was copied ~30 times, W17-S1). Owners and the ledger of files still to migrate live in
-// one JSON; a ledger row goes once its file no longer imports a raw reader.
+// block was copied ~30 times, W17-S1). Only declared session owners may import raw session readers.
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-const SESSION_RAW_READ_LEDGER_PATH = 'scripts/config/session-raw-read-ledger.json';
 const SESSION_RAW_READ_LEDGER = JSON.parse(
   readFileSync(new URL('../../config/session-raw-read-ledger.json', import.meta.url), 'utf8')
 );
@@ -27,21 +25,14 @@ export const sessionRawReadRule = {
     schema: [],
     messages: {
       raw: 'No compares la sesión a mano con {{name}}(): usa guardAuthoringSession() (src/services/session/authoringSession.ts) si la operación escribe, guarda o lee datos compartidos después de una espera, y authoringSessionScope() como clave de lo guardado por persona; sessionEpochGuard() si el resultado solo se muestra en esta pestaña; useSessionEpoch() como clave de React (AGENTS.md, sesión).',
-      stale:
-        'Este archivo ya no lee la sesión cruda: quita su fila de «pending» en ' +
-        SESSION_RAW_READ_LEDGER_PATH +
-        ' y baja LEDGER_SIZE en src/tests/build/sessionRawReadLint.test.ts.',
     },
   },
   create(context) {
     const file = path.relative(ROOT, context.filename).split(path.sep).join('/');
     if (isSessionOwner(file)) return {};
-    const pending = Object.hasOwn(SESSION_RAW_READ_LEDGER.pending, file);
-    let rawReads = 0;
     const read = (node, name) => {
       if (!SESSION_RAW_READERS.has(name)) return;
-      rawReads += 1;
-      if (!pending) context.report({ node, messageId: 'raw', data: { name } });
+      context.report({ node, messageId: 'raw', data: { name } });
     };
     // Every way to reach a module's export: a named import or re-export, a namespace import, and
     // import() awaited, destructured or passed to then(). Only names bound to a module count, so an
@@ -87,9 +78,6 @@ export const sessionRawReadRule = {
             : undefined
           : node.property.name;
         read(node.property, property);
-      },
-      'Program:exit'(program) {
-        if (pending && rawReads === 0) context.report({ node: program, messageId: 'stale' });
       },
     };
   },

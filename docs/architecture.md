@@ -246,8 +246,6 @@ Si alguno hace falta de nuevo, primero una decisión escrita que diga qué respo
 
 ## Más detalle
 
-- [Vistas C4](architecture/c4/README.md): contexto, contenedores y componentes, como foto de
-  un commit fijo.
 - Decisiones por subsistema: [censo](adr/ADR_DAILY_RECORD_RUNTIME_PATH.md),
   [auth](adr/ADR_AUTH_RUNTIME_RECOVERY.md),
   [documentos clínicos](adr/ADR_CLINICAL_DOCUMENT_WORKSPACE_CONTRACT.md),

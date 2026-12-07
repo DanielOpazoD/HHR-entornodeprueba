@@ -90,5 +90,5 @@ Riesgo: aprobar un alcance equivocado o evidencia incompleta. Mitigación: revis
 individual, plan exacto, precondiciones y lectura posterior. Rollback: preparar una
 reversión de los campos afectados desde el respaldo, con nuevas precondiciones y
 revisión; nunca restaurar ciegamente el documento completo sobre cambios recientes.
-Cierre técnico de esta herramienta: `ci:pre-merge`, revisión independiente y CI del
+Cierre técnico de esta herramienta: `check:changed`, `typecheck`, revisión independiente y CI del
 head publicado. Su aprobación no autoriza un lote clínico ni reemplaza su validación.

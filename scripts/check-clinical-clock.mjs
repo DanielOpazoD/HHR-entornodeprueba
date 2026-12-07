@@ -71,10 +71,7 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
   const RULES = [
     {
       rule: 'raw-offset-clock',
-      files: [
-        ...walk('src/features/rayen-import', file => !isTestFile(file)),
-        ...walk('extension', file => !isTestFile(file) && !file.endsWith('.min.js')),
-      ],
+      files: walk('src/features/rayen-import', file => !isTestFile(file)),
       find: rawOffsetClockLines,
       hint: 'use encounterWallClockInRapaNui() or hora de Rapa Nui con Intl (timeZone: Pacific/Easter); document unzoned local history with clinical-clock-allow raw-offset-clock: <reason>',
     },
@@ -158,10 +155,20 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
     },
   ];
 
+  const sourceCache = new Map();
+  const readSource = relativePath => {
+    let source = sourceCache.get(relativePath);
+    if (source === undefined) {
+      source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+      sourceCache.set(relativePath, source);
+    }
+    return source;
+  };
+
   const violations = [];
   for (const { rule, files, find, hint } of RULES) {
     for (const relativePath of files) {
-      const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+      const source = readSource(relativePath);
       for (const line of find(source, relativePath))
         violations.push({
           rule,

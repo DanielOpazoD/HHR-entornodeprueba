@@ -1,9 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyCiScope, fetchPullRequestFiles } from '../resolve-ci-scope.mjs';
+import {
+  classifyCiScope,
+  fetchPullRequestFiles,
+  fetchPushCompareFiles,
+} from '../resolve-ci-scope.mjs';
 
-test('runs full CI scope on push events regardless of changed files', () => {
+test('marks pure docs/markdown push events as docsOnly while keeping full CI for code pushes', () => {
   assert.deepEqual(classifyCiScope({ eventName: 'push', changedFiles: ['docs/README.md'] }), {
+    docsOnly: true,
+    runDicom: false,
+    runPerf: false,
+    reason: 'docs-only-push',
+  });
+  assert.deepEqual(
+    classifyCiScope({
+      eventName: 'push',
+      changedFiles: ['docs/README.md', 'src/features/handoff/components/HandoffView.tsx'],
+    }),
+    {
+      docsOnly: false,
+      runDicom: true,
+      runPerf: true,
+      reason: 'event:push',
+    }
+  );
+  assert.deepEqual(
+    classifyCiScope({ eventName: 'push', changedFiles: ['docs/README.md'], truncated: true }),
+    {
+      docsOnly: false,
+      runDicom: true,
+      runPerf: true,
+      reason: 'push-files-truncated',
+    }
+  );
+  assert.deepEqual(classifyCiScope({ eventName: 'push', changedFiles: [] }), {
     docsOnly: false,
     runDicom: true,
     runPerf: true,
@@ -15,7 +46,7 @@ test('marks pure docs/markdown pull requests as docsOnly', () => {
   assert.deepEqual(
     classifyCiScope({
       eventName: 'pull_request',
-      changedFiles: ['docs/RUNBOOK_INDEX.md', 'CONTRIBUTING.md', 'docs/architecture/c4/README.md'],
+      changedFiles: ['docs/RUNBOOK_INDEX.md', 'CONTRIBUTING.md', 'docs/FIREBASE_POLICY.md'],
     }),
     {
       docsOnly: true,
@@ -126,4 +157,44 @@ test('fetchPullRequestFiles collects filenames including rename previous_filenam
   });
   assert.equal(scope.docsOnly, false);
   assert.equal(scope.runDicom, true);
+});
+
+test('fetchPushCompareFiles collects files and fails closed on zero SHA or truncated compare', async () => {
+  const before = 'a'.repeat(40);
+  const after = 'b'.repeat(40);
+  const zero = '0'.repeat(40);
+
+  const zeroResult = await fetchPushCompareFiles({
+    repository: 'owner/repo',
+    before: zero,
+    after,
+    token: 'synthetic',
+    fetchImpl: async () => {
+      throw new Error('should not fetch for zero SHA');
+    },
+  });
+  assert.deepEqual(zeroResult, { files: [], truncated: true });
+
+  const docsResult = await fetchPushCompareFiles({
+    repository: 'owner/repo',
+    before,
+    after,
+    token: 'synthetic',
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        files: [{ filename: 'docs/FIREBASE_POLICY.md', previous_filename: 'docs/OLD.md' }],
+      }),
+    }),
+  });
+  assert.equal(docsResult.truncated, false);
+  assert.deepEqual(docsResult.files, ['docs/FIREBASE_POLICY.md', 'docs/OLD.md']);
+  assert.equal(
+    classifyCiScope({
+      eventName: 'push',
+      changedFiles: docsResult.files,
+      truncated: docsResult.truncated,
+    }).docsOnly,
+    true
+  );
 });

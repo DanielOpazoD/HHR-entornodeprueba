@@ -1,5 +1,5 @@
 {
-  "description": "Archivos de producción que pueden importar los lectores crudos de sesión (getStoredSessionOwnerKey, getSessionGeneration, getSessionEpoch). Los demás usan guardAuthoringSession() o authoringSessionScope() (src/services/session/authoringSession.ts), sessionEpochGuard() (src/services/session/sessionStorageTransition.ts) o useSessionEpoch(). «owners» es la puerta y el ciclo de vida de la sesión; «pending» es el libro de lo que falta migrar y solo baja: ESLint pide quitar la fila cuando el archivo deja de leerlos, también por espacio de nombres o import() (regla session/raw-read en eslint.config.js), y LEDGER_SIZE en src/tests/build/sessionRawReadLint.test.ts baja en el mismo cambio.",
+  "description": "Archivos de producción que pueden importar los lectores crudos de sesión (getStoredSessionOwnerKey, getSessionGeneration, getSessionEpoch). Los demás usan guardAuthoringSession() o authoringSessionScope() (src/services/session/authoringSession.ts), sessionEpochGuard() (src/services/session/sessionStorageTransition.ts) o useSessionEpoch(). «owners» es la puerta y el ciclo de vida de la sesión (regla session/raw-read en eslint.config.js).",
   "owners": {
     "src/services/session/sessionStorageTransition.ts": "dueño de la generación admitida y de la época",
     "src/services/session/sessionOwnerKey.ts": "dueño del propietario guardado",
@@ -9,6 +9,5 @@
     "src/hooks/useSessionEpoch.ts": "la época en React",
     "src/services/storage/sync/browserSyncRuntime.ts": "puerto de sesión de la cola",
     "src/services/auth/": "ciclo de vida de la sesión"
-  },
-  "pending": {}
+  }
 }
