@@ -4,7 +4,7 @@ import {
   createAlertMailer,
   resolveAlertMailbox,
 } from '../../../netlify/functions/lib/telemetry-alerts/mail';
-import { sendCensusEmail } from '../../../netlify/functions/lib/gmailClient';
+import { sendOperationalEmail } from '../../../netlify/functions/lib/gmailClient';
 import type { SanitizedOperationalTelemetryEvent } from '../../shared/observability/operationalTelemetryIngestPolicy';
 
 const createGmailFetchMock = () =>
@@ -140,16 +140,23 @@ describe('operational alert delivery policy', () => {
     );
     expect(mime).not.toContain('dedicated-secret');
   });
-  it('rejects header injection and leaves ordinary census calls without a timeout signal', async () => {
+  it('rejects header injection and leaves unbounded calls without a timeout signal', async () => {
     for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
     await expect(
-      sendCensusEmail({
+      sendOperationalEmail({
         date: '2026-09-11',
         recipients: ['a@example.com'],
+        subject: 'Alerta sintética',
+        body: 'Detalle',
         sender: { name: 'HHR\r\nBcc: other@example.com', email: 'a@example.com' },
       })
     ).rejects.toThrow('Remitente');
-    await sendCensusEmail({ date: '2026-09-11', recipients: ['a@example.com'] });
+    await sendOperationalEmail({
+      date: '2026-09-11',
+      recipients: ['a@example.com'],
+      subject: 'Alerta sintética',
+      body: 'Detalle',
+    });
     const sendInit = fetchMock.mock.calls[1]?.[1] as RequestInit | undefined;
     expect(sendInit?.signal).toBeUndefined();
   });

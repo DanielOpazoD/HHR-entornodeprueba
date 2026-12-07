@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sendCensusEmail } from '../../../netlify/functions/lib/gmailClient';
+import { sendOperationalEmail } from '../../../netlify/functions/lib/gmailClient';
 
 const providerData = { id: 'synthetic-provider-id', threadId: 'synthetic-thread-id' };
 
@@ -46,11 +46,11 @@ const decodeSubject = (mime: string) => {
 };
 
 const decodeBody = (mime: string) => {
-  const encoded = mime.match(/Content-Disposition: inline\r\n\r\n([A-Za-z0-9+/=]+)/)?.[1];
-  return Buffer.from(encoded ?? '', 'base64').toString('utf8');
+  const bodyPart = mime.split('\r\n\r\n')[1] ?? '';
+  return Buffer.from(bodyPart, 'base64').toString('utf8');
 };
 
-describe('Gmail REST transport compatibility', () => {
+describe('Gmail REST operational transport', () => {
   beforeEach(() => {
     vi.stubEnv('GMAIL_CLIENT_ID', 'example');
     vi.stubEnv('GMAIL_CLIENT_SECRET', 'dummy');
@@ -63,23 +63,20 @@ describe('Gmail REST transport compatibility', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sends Unicode MIME and attachment bytes with the sender token and bounded delivery options', async () => {
+  it('sends Unicode operational MIME with custom sender token and bounded delivery options', async () => {
     const fetchMock = mockGmailFetch();
     vi.stubGlobal('fetch', fetchMock);
     const subject = 'Aviso sintético: atención médica 🏥';
     const body = 'Información de prueba\nEnfermería: Ñandú y Rapa Nui.';
-    const attachment = Buffer.from([0, 255, 128, 10, 13, 42]);
     const messageId = '<hhr-alert-synthetic-123@hospitalhangaroa.cl>';
 
-    const result = await sendCensusEmail({
+    const result = await sendOperationalEmail({
       date: '2026-10-21',
       recipients: ['recipient@example.invalid'],
       sender: { name: 'Enfermería sintética', email: 'sender@example.invalid' },
       refreshToken: 'test-token-placeholder',
       subject,
       body,
-      attachmentBuffer: attachment,
-      attachmentName: 'synthetic.xlsx',
       deliveryOptions: { timeoutMs: 5000, messageId },
     });
 
@@ -98,28 +95,26 @@ describe('Gmail REST transport compatibility', () => {
     expect(mime).toContain('To: recipient@example.invalid\r\n');
     expect(mime).toContain(' <sender@example.invalid>\r\n');
     expect(mime).toContain(`Message-ID: ${messageId}\r\n`);
-    const encodedAttachment = mime.match(
-      /Content-Disposition: attachment; filename="synthetic.xlsx"\r\n\r\n([A-Za-z0-9+/=]+)/
-    )?.[1];
-    expect(Buffer.from(encodedAttachment ?? '', 'base64')).toEqual(attachment);
   });
 
-  it('preserves the default census content and institutional token without adding a timeout', async () => {
+  it('defaults to the institutional sender and leaves calls without deliveryOptions unbounded', async () => {
     const fetchMock = mockGmailFetch();
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(
-      sendCensusEmail({ date: '2026-10-21', recipients: ['recipient@example.invalid'] })
+      sendOperationalEmail({
+        recipients: ['recipient@example.invalid'],
+        subject: 'Alerta operativa sintética',
+        body: 'Cuerpo de prueba',
+      })
     ).resolves.toEqual(providerData);
 
     const { tokenParams, sendInit, mime } = readCalls(fetchMock);
     expect(tokenParams.get('refresh_token')).toBe('test-auth-token');
     expect(sendInit?.signal).toBeUndefined();
-    expect(decodeSubject(mime)).toBe('Censo diario pacientes hospitalizados - 21-10-2026');
-    expect(decodeBody(mime)).toContain('correspondiente al 21 de octubre de 2026.');
-    expect(decodeBody(mime)).toContain('Enfermería - Servicio Hospitalizados');
+    expect(decodeSubject(mime)).toBe('Alerta operativa sintética');
+    expect(decodeBody(mime)).toBe('Cuerpo de prueba');
     expect(mime).toContain(' <hospitalizados@hospitalhangaroa.cl>\r\n');
     expect(mime).not.toContain('Message-ID:');
-    expect(mime).not.toContain('Content-Disposition: attachment;');
   });
 });

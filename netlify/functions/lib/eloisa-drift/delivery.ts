@@ -5,7 +5,7 @@ import {
   resolveClinicalAIProviderConfig,
   type ClinicalAIProviderConfig,
 } from '../ai-provider';
-import { sendCensusEmail } from '../gmailClient';
+import { sendOperationalEmail } from '../gmailClient';
 import { createAlertBlobFetch, type TelemetryRuntimeContext } from '../telemetry-alerts/store';
 import { hashDriftFingerprint, type SanitizedEloisaDriftReport } from './schema';
 
@@ -266,7 +266,7 @@ export const sendDriftAlertEmail = async (
     subject: string;
     body: string;
   },
-  sendEmail: typeof sendCensusEmail = sendCensusEmail,
+  sendEmail: typeof sendOperationalEmail = sendOperationalEmail,
   timeoutMs: number = MAIL_SEND_TIMEOUT_MS
 ): Promise<{ gmailId?: string }> => {
   const digest = hashDriftFingerprint(params.fingerprint).slice(0, 16);
