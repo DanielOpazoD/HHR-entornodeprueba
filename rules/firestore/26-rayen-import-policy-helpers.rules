@@ -43,10 +43,10 @@
     // therefore an irreversible write-authority boundary: changing the operational batch mode
     // back to off/shadow must not re-authorize stale clients or persisted v1 outbox entries.
     function preservesServerOwnedClinicalState(hospitalId) {
-      return !(isRayenClinicalWriteFenceActive(hospitalId) ||
-               isSpecialtyDecisionFenceActive(hospitalId)) ||
-             !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                'beds',
                'bedTypeOverrides'
-             ]);
+             ]) ||
+             !(isRayenClinicalWriteFenceActive(hospitalId) ||
+               isSpecialtyDecisionFenceActive(hospitalId));
     }

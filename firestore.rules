@@ -5,8 +5,13 @@ service cloud.firestore {
       let p = /databases/$(database)/documents/config/individualAccounts;
       return exists(p) ? get(p).data : {};
     }
+    function isManagedIdentity() {
+      return request.auth != null && (request.auth.uid.matches('hhrn_.*') ||
+        request.auth.token.keys().hasAny(['hhrAccountVersion']));
+    }
     function hasManagedAccount() {
-      return request.auth != null && exists(/databases/$(database)/documents/hhr_account_access/$(request.auth.uid));
+      return isManagedIdentity() &&
+        exists(/databases/$(database)/documents/hhr_account_access/$(request.auth.uid));
     }
     function managedAccount() {
       return get(/databases/$(database)/documents/hhr_account_access/$(request.auth.uid)).data;
@@ -354,9 +359,9 @@ service cloud.firestore {
       return exists(policyPath) && get(policyPath).data.schemaVersion == 1;
     }
     function preservesServerOwnedClinicalState(hospitalId) {
-      return !(isRayenClinicalWriteFenceActive(hospitalId) ||
-               isSpecialtyDecisionFenceActive(hospitalId)) ||
-             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['beds', 'bedTypeOverrides']);
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['beds', 'bedTypeOverrides']) ||
+             !(isRayenClinicalWriteFenceActive(hospitalId) ||
+               isSpecialtyDecisionFenceActive(hospitalId));
     }
     function transferPaperworkDocumentShape(document, permittedHidden, permittedFixed) {
       return document is map && document.keys().hasOnly(['hidden', 'fixed']) &&
