@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 /**
  * Contrato de tiempos de la conexión Eloísa.
  *
@@ -11,7 +12,6 @@
  * mientras las desigualdades se mantengan.
  */
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +26,7 @@ import {
 } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 
 const readExtensionSource = (file: string): string =>
-  readFileSync(path.resolve('extension', file), 'utf8');
+  readFileSync(resolveExtensionPath(file), 'utf8');
 
 const readNumericConstant = (source: string, name: string): number => {
   const match = source.match(new RegExp(`${name}\\s*=\\s*([\\d_]+)`));

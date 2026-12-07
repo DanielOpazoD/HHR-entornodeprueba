@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import '../../../extension/prescription-print.js';
+import '~/eloisa-extension/prescription-print.js';
 
 export const prescriptionPrint = (
   globalThis as typeof globalThis & {

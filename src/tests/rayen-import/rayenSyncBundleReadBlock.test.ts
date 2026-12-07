@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/clinical-day-runtime.js';
-import '../../../extension/census-sync-horizon-runtime.js';
-import '../../../extension/capture-read-recovery.js';
-import '../../../extension/rayen-sync-bundle-runtime.js';
-import '../../../extension/fichamedico-read-resilience.js';
+import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/census-sync-horizon-runtime.js';
+import '~/eloisa-extension/capture-read-recovery.js';
+import '~/eloisa-extension/rayen-sync-bundle-runtime.js';
+import '~/eloisa-extension/fichamedico-read-resilience.js';
 
 type Health = Record<string, { status: string; message: string }>;
 

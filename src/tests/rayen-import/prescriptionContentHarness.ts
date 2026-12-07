@@ -1,30 +1,30 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { vi } from 'vitest';
 
-import '../../../extension/message-contract.js';
-import '../../../extension/hhr-ui.js';
-import '../../../extension/hhr-center-styles.js';
-import '../../../extension/hhr-center-shell-runtime.js';
-import '../../../extension/hhr-document-preview-runtime.js';
-import '../../../extension/hhr-prescription-center.js';
-import '../../../extension/hhr-hospitalized-documents-center.js';
-import '../../../extension/hhr-lab-request-patient.js';
-import '../../../extension/hhr-lab-center.js';
-import '../../../extension/hhr-clinical-write-client-runtime.js';
-import '../../../extension/hhr-discharge-actions-runtime.js';
-import '../../../extension/hhr-medication-actions-runtime.js';
-import '../../../extension/hhr-connection-repair-controls.js';
-import '../../../extension/hhr-connection-action-model.js';
-import '../../../extension/hhr-connection-presentation.js';
-import '../../../extension/hhr-connection-center-runtime.js';
-import '../../../extension/prescription-print.js';
-import '../../../extension/health-push-ordering-runtime.js';
-import '../../../extension/hhr-prescription-content-runtime.js';
-import '../../../extension/hhr-prescription-ui-lifecycle.js';
+import '~/eloisa-extension/message-contract.js';
+import '~/eloisa-extension/hhr-ui.js';
+import '~/eloisa-extension/hhr-center-styles.js';
+import '~/eloisa-extension/hhr-center-shell-runtime.js';
+import '~/eloisa-extension/hhr-document-preview-runtime.js';
+import '~/eloisa-extension/hhr-prescription-center.js';
+import '~/eloisa-extension/hhr-hospitalized-documents-center.js';
+import '~/eloisa-extension/hhr-lab-request-patient.js';
+import '~/eloisa-extension/hhr-lab-center.js';
+import '~/eloisa-extension/hhr-clinical-write-client-runtime.js';
+import '~/eloisa-extension/hhr-discharge-actions-runtime.js';
+import '~/eloisa-extension/hhr-medication-actions-runtime.js';
+import '~/eloisa-extension/hhr-connection-repair-controls.js';
+import '~/eloisa-extension/hhr-connection-action-model.js';
+import '~/eloisa-extension/hhr-connection-presentation.js';
+import '~/eloisa-extension/hhr-connection-center-runtime.js';
+import '~/eloisa-extension/prescription-print.js';
+import '~/eloisa-extension/health-push-ordering-runtime.js';
+import '~/eloisa-extension/hhr-prescription-content-runtime.js';
+import '~/eloisa-extension/hhr-prescription-ui-lifecycle.js';
 
 export const contentSource = readFileSync(
-  path.resolve('extension/content-prescription-print.js'),
+  resolveExtensionPath('content-prescription-print.js'),
   'utf8'
 );
 export const NativeMutationObserver = globalThis.MutationObserver;

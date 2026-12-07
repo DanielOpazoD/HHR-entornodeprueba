@@ -18,7 +18,6 @@ export const QUALITY_CHECKS = Object.freeze([
   Object.freeze({ id: 'check:module-size', group: 'size' }),
   Object.freeze({ id: 'check:clinical-clock', group: 'boundaries' }),
   Object.freeze({ id: 'check:declared-dependencies', group: 'hygiene' }),
-  Object.freeze({ id: 'check:extension-source', group: 'hygiene' }),
   Object.freeze({ id: 'check:import-cycles', group: 'boundaries' }),
   Object.freeze({ id: 'check:unreachable-modules', group: 'boundaries' }),
   Object.freeze({ id: 'check:test-governance', group: 'tests' }),

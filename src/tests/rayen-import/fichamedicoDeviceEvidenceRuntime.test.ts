@@ -1,8 +1,9 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-import '../../../extension/fichamedico-device-evidence-runtime.js';
+import '~/eloisa-extension/fichamedico-device-evidence-runtime.js';
 
 type DeviceRuntimeFactory = {
   create: (dependencies: Record<string, unknown>) => {
@@ -35,7 +36,7 @@ describe('Ficha Médico device evidence runtime', () => {
     factory.create({ resolveSession, readJson, fetchDeviceReportBuffer, clinicalDayAt });
 
   const backgroundRoute = () => {
-    const source = readFileSync('extension/background.js', 'utf8');
+    const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     const start = source.indexOf('[RUNTIME_MESSAGES.DEVICE_REPORT_REQUEST]: runtimeRoute(');
     const end = source.indexOf('[RUNTIME_MESSAGES.PATIENT_FLOW_REPORT_REQUEST]', start);
     const runtime = create();

@@ -1,7 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import prettier from 'prettier';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,7 +8,6 @@ import {
   firstDifferentLine,
   rulesTargets,
 } from '../../../scripts/check-deployed-rules.mjs';
-import { checkExtensionSource } from '../../../scripts/check-extension-source.mjs';
 import { findOwnerProtectedFileChanges } from '../../../scripts/lib/ownerProtectedFiles.mjs';
 import { parseWorkflow } from './workflowYamlTestSupport';
 
@@ -198,42 +195,6 @@ describe('Dependabot governance', () => {
   it('does not retain retired Storybook grouping or Storybook-only major holds', () => {
     expect(rootNpm).not.toContain('storybook-toolchain-minor:');
     expect(rootNpm).not.toContain('storybook');
-  });
-});
-
-describe('extension source synchronization', () => {
-  it('rejects local divergence, preserves pending work and synchronizes only the pinned source', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-extension-source-'));
-    const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-extension-authority-'));
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
-    try {
-      fs.mkdirSync(path.join(root, 'extension'));
-      fs.writeFileSync(path.join(sourceRoot, 'runtime.js'), 'new source');
-      fs.writeFileSync(path.join(root, 'extension/runtime.js'), 'old source');
-      fs.writeFileSync(path.join(root, 'extension/obsolete.js'), 'obsolete');
-      fs.writeFileSync(path.join(root, 'extension/README.md'), 'HHR integration guide');
-      git('init');
-      git('config', 'user.name', 'Synthetic');
-      git('config', 'user.email', 'synthetic@example.invalid');
-      git('add', '.');
-      git('commit', '-m', 'base');
-      expect(() => checkExtensionSource({ root, sourceRoot })).toThrow(/extension:sync/);
-      fs.writeFileSync(path.join(root, 'extension/runtime.js'), 'pending change');
-      expect(() => checkExtensionSource({ root, sourceRoot, write: true })).toThrow(/pendientes/);
-      expect(fs.readFileSync(path.join(root, 'extension/runtime.js'), 'utf8')).toBe(
-        'pending change'
-      );
-      git('restore', 'extension/runtime.js');
-      expect(checkExtensionSource({ root, sourceRoot, write: true }).synchronized).toBe(2);
-      expect(fs.existsSync(path.join(root, 'extension/obsolete.js'))).toBe(false);
-      expect(fs.readFileSync(path.join(root, 'extension/README.md'), 'utf8')).toBe(
-        'HHR integration guide'
-      );
-      expect(checkExtensionSource({ root, sourceRoot }).synchronized).toBe(0);
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-      fs.rmSync(sourceRoot, { recursive: true, force: true });
-    }
   });
 });
 

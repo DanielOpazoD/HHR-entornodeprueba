@@ -57,9 +57,6 @@ const resolveFirestoreReadyPromise = (): Promise<unknown> => {
   ) {
     return (configNamespace.ensureFirestoreReady as () => Promise<unknown>)();
   }
-  if ('firestoreReady' in configNamespace && configNamespace.firestoreReady instanceof Promise) {
-    return configNamespace.firestoreReady;
-  }
   return resolveReadyPromise();
 };
 

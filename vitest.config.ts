@@ -1,3 +1,4 @@
+import { extensionDirectory } from '@hhr/eloisa-extension/package';
 import { extensionDownloadPlugin } from './scripts/config/extensionDownloadPlugin';
 /// <reference types="vitest" />
 import fs from 'node:fs';
@@ -28,12 +29,18 @@ export default defineConfig({
         dirname,
         'src/services/exporters/excelJsModuleLoader.node.ts'
       ),
+      '~/eloisa-extension': path.resolve(extensionDirectory),
       '@': path.resolve(dirname, 'src'),
     },
   },
   test: {
     environment: 'node',
     globals: true,
+    server: {
+      deps: {
+        inline: [/@hhr\/eloisa-extension\/extension\//],
+      },
+    },
     setupFiles: ['./src/tests/setup.ts'],
     include: ['src/tests/**/*.test.ts', 'src/tests/**/*.test.tsx'],
     exclude: ['node_modules/**/*'],

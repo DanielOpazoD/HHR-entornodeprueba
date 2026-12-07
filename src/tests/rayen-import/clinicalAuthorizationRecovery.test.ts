@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +44,7 @@ const loadRuntime = () => {
     'tab-encounter-authorization.js',
     'fichamedico-patient-flow-runtime.js',
   ])
-    vm.runInContext(readFileSync(`extension/${file}`, 'utf8'), context);
+    vm.runInContext(readFileSync(resolveExtensionPath(file), 'utf8'), context);
   return vm.runInContext(
     'HhrFichaMedicoPatientFlowRuntime.create',
     context
@@ -54,7 +55,7 @@ const loadRuntime = () => {
 };
 
 const scalesHandler = (runtime: Runtime) => {
-  const source = readFileSync('extension/background.js', 'utf8');
+  const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
   const start = source.indexOf('const handleScalesReportRequest =');
   const end = source.indexOf('\n};', start) + 3;
   return vm.runInContext(

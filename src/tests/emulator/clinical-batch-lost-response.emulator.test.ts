@@ -23,7 +23,7 @@ import type { DocumentaryCudyr } from '@/features/rayen-import/domain/documentar
 // an uninjected path tries to use a configured client instead of the local admin SDK.
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   firebaseReady: Promise.resolve(),
-  firestoreReady: Promise.resolve(),
+  ensureFirestoreReady: () => Promise.resolve(),
   auth: null,
   get db() {
     throw new Error('Browser Firestore is not available in this local emulator test.');

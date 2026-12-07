@@ -2,10 +2,14 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { Script } from 'node:vm';
+import { extensionDirectory as packagedExtensionDirectory } from '@hhr/eloisa-extension/package';
 import ts from 'typescript';
 
 const root = process.cwd();
-const extensionDir = path.join(root, 'extension');
+const localExtensionDir = path.join(root, 'extension');
+const extensionDir = existsSync(localExtensionDir)
+  ? localExtensionDir
+  : path.resolve(packagedExtensionDirectory);
 const manifestPath = path.join(extensionDir, 'manifest.json');
 const healthBridgePath = path.join(
   root,

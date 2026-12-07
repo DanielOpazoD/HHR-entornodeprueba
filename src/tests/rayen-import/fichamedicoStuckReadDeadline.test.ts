@@ -1,13 +1,13 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/health-check.js';
-import '../../../extension/encounter-navigation.js';
-import '../../../extension/connection-relay-recovery.js';
-import '../../../extension/fichamedico-transport-runtime.js';
-import '../../../extension/capture-read-recovery.js';
+import '~/eloisa-extension/health-check.js';
+import '~/eloisa-extension/encounter-navigation.js';
+import '~/eloisa-extension/connection-relay-recovery.js';
+import '~/eloisa-extension/fichamedico-transport-runtime.js';
+import '~/eloisa-extension/capture-read-recovery.js';
 
 import { createRayenSyncRequestController } from '@/features/rayen-import/hooks/rayenSyncRequestLifecycle';
 
@@ -39,10 +39,7 @@ const globals = globalThis as typeof globalThis & {
   };
 };
 
-const backgroundSource = readFileSync(
-  path.resolve(process.cwd(), 'extension/background.js'),
-  'utf8'
-);
+const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 const backgroundConstant = (name: string): number => {
   const match = backgroundSource.match(new RegExp(`const ${name} = ([\\d_]+);`));
   if (!match) throw new Error(`Missing ${name} in extension/background.js`);

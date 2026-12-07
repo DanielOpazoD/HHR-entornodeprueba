@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/fichamedico-read-resilience.js';
+import '~/eloisa-extension/fichamedico-read-resilience.js';
 
 type Reader = {
   read: () => Promise<unknown>;

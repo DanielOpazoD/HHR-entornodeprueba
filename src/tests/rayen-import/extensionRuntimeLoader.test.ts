@@ -1,54 +1,55 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 
-const loaderSource = readFileSync(path.resolve('extension/runtime-loader.js'), 'utf8');
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
+const loaderSource = readFileSync(resolveExtensionPath('runtime-loader.js'), 'utf8');
+const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 const clinicalWriteRecoveryPolicySource = readFileSync(
-  path.resolve('extension/clinical-write-recovery-policy.js'),
+  resolveExtensionPath('clinical-write-recovery-policy.js'),
   'utf8'
 );
 const patientContextSource = readFileSync(
-  path.resolve('extension/fichamedico-patient-context.js'),
+  resolveExtensionPath('fichamedico-patient-context.js'),
   'utf8'
 );
 const clinicalScoreRuntimeSource = readFileSync(
-  path.resolve('extension/clinical-score-runtime.js'),
+  resolveExtensionPath('clinical-score-runtime.js'),
   'utf8'
 );
 const clinicalScoreWriteRuntimeSource = readFileSync(
-  path.resolve('extension/clinical-score-write-runtime.js'),
+  resolveExtensionPath('clinical-score-write-runtime.js'),
   'utf8'
 );
 const clinicalScoreWriteModelSource = readFileSync(
-  path.resolve('extension/clinical-score-write-model.js'),
+  resolveExtensionPath('clinical-score-write-model.js'),
   'utf8'
 );
 const clinicalHandoffRuntimeSource = readFileSync(
-  path.resolve('extension/clinical-handoff-runtime.js'),
+  resolveExtensionPath('clinical-handoff-runtime.js'),
   'utf8'
 );
 const clinicalBatchPrintRuntimeSource = readFileSync(
-  path.resolve('extension/clinical-batch-print-runtime.js'),
+  resolveExtensionPath('clinical-batch-print-runtime.js'),
   'utf8'
 );
-const gestionCamasSource = readFileSync(path.resolve('extension/inject-gestioncamas.js'), 'utf8');
+const gestionCamasSource = readFileSync(resolveExtensionPath('inject-gestioncamas.js'), 'utf8');
 const gestionCamasRuntimeSource = readFileSync(
-  path.resolve('extension/gestion-camas-runtime.js'),
+  resolveExtensionPath('gestion-camas-runtime.js'),
   'utf8'
 );
 const gestionCamasEgresoQuerySource = readFileSync(
-  path.resolve('extension/gestion-camas-egreso-query-runtime.js'),
+  resolveExtensionPath('gestion-camas-egreso-query-runtime.js'),
   'utf8'
 );
 const fichaMedicoTransportSource = readFileSync(
-  path.resolve('extension/fichamedico-transport-runtime.js'),
+  resolveExtensionPath('fichamedico-transport-runtime.js'),
   'utf8'
 );
 const extensionManifest = JSON.parse(
-  readFileSync(path.resolve('extension/manifest.json'), 'utf8')
+  readFileSync(resolveExtensionPath('manifest.json'), 'utf8')
 ) as {
   content_scripts?: Array<{ matches?: string[]; js?: string[]; run_at?: string }>;
 };
@@ -56,7 +57,7 @@ const healthBridgeSource = readFileSync(
   path.resolve('src/features/rayen-import/bridge/extensionHealthBridge.ts'),
   'utf8'
 );
-const extensionDirectory = path.resolve('extension');
+const extensionDirectory = resolveExtensionPath();
 
 describe('extension heavy runtime loading', () => {
   it('injects the Ficha Medico session bridge and operations UI on every route', () => {

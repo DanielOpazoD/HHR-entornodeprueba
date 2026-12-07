@@ -1,18 +1,18 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
 
-const contractSource = readFileSync(path.resolve('extension/message-contract.js'), 'utf8');
-const bridgeGenerationSource = readFileSync(path.resolve('extension/bridge-generation.js'), 'utf8');
+const contractSource = readFileSync(resolveExtensionPath('message-contract.js'), 'utf8');
+const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
 const bridgeHealthSource = readFileSync(
-  path.resolve('extension/gestion-camas-bridge-health.js'),
+  resolveExtensionPath('gestion-camas-bridge-health.js'),
   'utf8'
 );
-const relaySource = readFileSync(path.resolve('extension/content-gestioncamas.js'), 'utf8');
-const injectSource = readFileSync(path.resolve('extension/inject-gestioncamas.js'), 'utf8');
-const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
+const relaySource = readFileSync(resolveExtensionPath('content-gestioncamas.js'), 'utf8');
+const injectSource = readFileSync(resolveExtensionPath('inject-gestioncamas.js'), 'utf8');
+const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
   version: string;
 };
 const generation = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';

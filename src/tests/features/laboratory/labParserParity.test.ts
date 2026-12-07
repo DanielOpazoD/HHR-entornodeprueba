@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import '../../../../extension/lab-result-parser.js';
+import '~/eloisa-extension/lab-result-parser.js';
 import { parseLabMeasurement } from '@/features/laboratory/controllers/labNumericParser';
 import {
   classifyLabSpecimen,

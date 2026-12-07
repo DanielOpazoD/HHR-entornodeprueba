@@ -1,7 +1,7 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import {
   owner,
   messages,
@@ -29,17 +29,14 @@ describe('Centro HHR connection runtime', () => {
     expect(() => owner().create({})).toThrow(/runtime de conexiones HHR/);
     expect(Object.isFrozen(owner())).toBe(true);
 
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
+    const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
       content_scripts?: Array<{ js?: string[] }>;
     };
     const scripts =
       manifest.content_scripts?.find(entry => entry.js?.includes('content-prescription-print.js'))
         ?.js || [];
-    const content = readFileSync(path.resolve('extension/content-prescription-print.js'), 'utf8');
-    const runtime = readFileSync(
-      path.resolve('extension/hhr-connection-center-runtime.js'),
-      'utf8'
-    );
+    const content = readFileSync(resolveExtensionPath('content-prescription-print.js'), 'utf8');
+    const runtime = readFileSync(resolveExtensionPath('hhr-connection-center-runtime.js'), 'utf8');
 
     expect(scripts.indexOf('hhr-connection-center-runtime.js')).toBeGreaterThan(-1);
     expect(scripts.indexOf('hhr-connection-center-runtime.js')).toBeLessThan(

@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 import type { ClinicalActionResult } from '@/features/rayen-import';
-import '../../../extension/clinical-antecedents-attachment.js';
-import '../../../extension/clinical-antecedents-fields.js';
-import '../../../extension/clinical-antecedents-cache.js';
-import '../../../extension/clinical-antecedents-detail.js';
-import '../../../extension/clinical-antecedents-window.js';
-import '../../../extension/clinical-antecedents-transport.js';
-import '../../../extension/clinical-antecedents-sources.js';
-import '../../../extension/clinical-antecedents-runtime.js';
+import '~/eloisa-extension/clinical-antecedents-attachment.js';
+import '~/eloisa-extension/clinical-antecedents-fields.js';
+import '~/eloisa-extension/clinical-antecedents-cache.js';
+import '~/eloisa-extension/clinical-antecedents-detail.js';
+import '~/eloisa-extension/clinical-antecedents-window.js';
+import '~/eloisa-extension/clinical-antecedents-transport.js';
+import '~/eloisa-extension/clinical-antecedents-sources.js';
+import '~/eloisa-extension/clinical-antecedents-runtime.js';
 
 type Result = {
   ok: boolean;
@@ -59,21 +59,19 @@ export const createHarness = (
   documentUri = 'https://gestordocumentalrayen.blob.core.windows.net/fixture'
 ) => {
   const getContext = vi.fn(async () => ({ patientId: '42', info: {} }));
-  const readJson = vi.fn(
-    async ({ path }: { path: string }): Promise<{ data: unknown }> => ({
-      data:
-        path === '/api/visorHCC'
-          ? { respuestaObtenerURLVisorHCC: { url: visorUrl } }
-          : path === '/api/viau'
-            ? { url: 'https://viau.ssmso.cl/visor/?access_token=fixture' }
-            : {
-                id: '42',
-                preferredIdentifierCode: patientRun,
-                prefferedPeridentId: 2,
-                patientIdentifier: [{ peridentId: 7, identifierCode: '77', deleted: false }],
-              },
-    })
-  );
+  const readJson = vi.fn(async ({ path }: { path: string }): Promise<{ data: unknown }> => ({
+    data:
+      path === '/api/visorHCC'
+        ? { respuestaObtenerURLVisorHCC: { url: visorUrl } }
+        : path === '/api/viau'
+          ? { url: 'https://viau.ssmso.cl/visor/?access_token=fixture' }
+          : {
+              id: '42',
+              preferredIdentifierCode: patientRun,
+              prefferedPeridentId: 2,
+              patientIdentifier: [{ peridentId: 7, identifierCode: '77', deleted: false }],
+            },
+  }));
   const fetchImpl = vi.fn(async (url: string, options?: { headers?: Record<string, string> }) => ({
     ok: true,
     json: async () => {

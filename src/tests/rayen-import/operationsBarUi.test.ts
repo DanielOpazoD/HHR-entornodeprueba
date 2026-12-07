@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/hhr-ui.js';
+import '~/eloisa-extension/hhr-ui.js';
 
 type Controller = {
   closeMenu: (restoreFocus?: boolean) => void;

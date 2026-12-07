@@ -1,10 +1,11 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import '../../../extension/hhr-origin-policy.js';
-import '../../../extension/tab-encounter-authorization.js';
-import '../../../extension/fichamedico-patient-flow-runtime.js';
+import '~/eloisa-extension/hhr-origin-policy.js';
+import '~/eloisa-extension/tab-encounter-authorization.js';
+import '~/eloisa-extension/fichamedico-patient-flow-runtime.js';
 
 type RuntimeFactory = {
   create: (dependencies: {
@@ -139,7 +140,7 @@ describe('Ficha Médico patient-flow runtime', () => {
     resolve: unknown,
     fetch: unknown
   ) => {
-    const source = readFileSync('extension/background.js', 'utf8');
+    const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     const start = source.indexOf('const handleScalesReportRequest =');
     const end = source.indexOf('\n};', start) + 3;
     const context = vm.createContext({

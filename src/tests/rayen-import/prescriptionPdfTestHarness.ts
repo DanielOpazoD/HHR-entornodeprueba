@@ -5,8 +5,8 @@ import { jsPDF } from 'jspdf';
 import * as PDFLib from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-import '../../../extension/prescription-pdf.js';
-import '../../../extension/pdf-print.js';
+import '~/eloisa-extension/prescription-pdf.js';
+import '~/eloisa-extension/pdf-print.js';
 
 const standardFontDataUrl = path.resolve('node_modules/pdfjs-dist/standard_fonts') + path.sep;
 

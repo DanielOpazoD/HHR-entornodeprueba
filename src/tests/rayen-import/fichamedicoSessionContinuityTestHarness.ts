@@ -1,8 +1,8 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
-const extensionSource = (file: string) => readFileSync(path.resolve('extension', file), 'utf8');
+const extensionSource = (file: string) => readFileSync(resolveExtensionPath(file), 'utf8');
 const injectSource = extensionSource('inject-fichamedico.js');
 const bridgeGenerationSource = extensionSource('bridge-generation-main.js');
 const isolationNormalizationSource = extensionSource('fichamedico-isolation-normalization.js');

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import '../../../extension/patient-clinical-bundle-runtime.js';
+import '~/eloisa-extension/patient-clinical-bundle-runtime.js';
 
 const runtime = (
   globalThis as typeof globalThis & {

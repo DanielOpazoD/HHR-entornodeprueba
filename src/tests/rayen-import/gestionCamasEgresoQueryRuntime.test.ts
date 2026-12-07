@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,7 @@ type Factory = {
     }>;
   };
 };
-const source = (file: string) => readFileSync(`extension/${file}`, 'utf8');
+const source = (file: string) => readFileSync(resolveExtensionPath(file), 'utf8');
 const syntheticRun = '10000000K';
 const day = '2030-01-10';
 const sender = { tab: { id: 17 }, frameId: 0 };

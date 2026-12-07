@@ -1,6 +1,6 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   requestPatientClinicalBundle,
@@ -114,7 +114,7 @@ describe('device evidence capability negotiation', () => {
   });
 
   it('has the extension preserve PDF compatibility unless the page opts in', () => {
-    const source = readFileSync(path.resolve('extension/content-hhr.js'), 'utf8');
+    const source = readFileSync(resolveExtensionPath('content-hhr.js'), 'utf8');
 
     expect(source).toContain('acceptEntries: data.acceptEntries === true');
     expect(source).not.toContain('fecha: data.fecha, acceptEntries: true');

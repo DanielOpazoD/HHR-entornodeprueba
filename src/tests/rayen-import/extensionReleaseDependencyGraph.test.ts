@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { extensionDirectory } from './extensionSourcePath';
 
 const repositoryRoot = process.cwd();
 const checkerPath = path.join(repositoryRoot, 'scripts/check-rayen-extension-release.mjs');
@@ -11,7 +12,7 @@ const temporaryRoots: string[] = [];
 const createPackageFixture = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rayen-extension-release-'));
   temporaryRoots.push(root);
-  fs.cpSync(path.join(repositoryRoot, 'extension'), path.join(root, 'extension'), {
+  fs.cpSync(extensionDirectory, path.join(root, 'extension'), {
     recursive: true,
   });
 

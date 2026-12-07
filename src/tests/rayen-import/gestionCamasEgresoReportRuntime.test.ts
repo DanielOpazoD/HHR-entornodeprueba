@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/gestion-camas-egreso-report-runtime.js';
+import '~/eloisa-extension/gestion-camas-egreso-report-runtime.js';
 
 type DownloadItem = { state?: string; filename?: string };
 type RuntimeFactory = {

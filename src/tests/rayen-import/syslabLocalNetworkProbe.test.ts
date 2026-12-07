@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -5,9 +6,9 @@ import { TextDecoder, TextEncoder } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const source =
-  readFileSync('extension/syslab-network-probe.js', 'utf8') +
+  readFileSync(resolveExtensionPath('syslab-network-probe.js'), 'utf8') +
   '\n' +
-  readFileSync('extension/syslab-bridge.js', 'utf8');
+  readFileSync(resolveExtensionPath('syslab-bridge.js'), 'utf8');
 const searchUrl = 'http://10.4.69.90/syslab/parbusqueRut.php';
 
 const probe = (fetchMock: ReturnType<typeof vi.fn>) => {

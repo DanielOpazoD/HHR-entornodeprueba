@@ -1,8 +1,9 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/bridge-generation.js';
+import '~/eloisa-extension/bridge-generation.js';
 
 /**
  * Tres endurecimientos de la extensión que salieron de la revisión del 10-09:
@@ -12,7 +13,7 @@ import '../../../extension/bridge-generation.js';
  *     y guardados privilegiados ya no existen en producción.
  */
 
-const read = (file: string) => fs.readFileSync(path.resolve('extension', file), 'utf8');
+const read = (file: string) => fs.readFileSync(resolveExtensionPath(file), 'utf8');
 
 type Relay = {
   context: Promise<{ runtimeGeneration: string } | null>;

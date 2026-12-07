@@ -1,12 +1,12 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
 
-const runtimeSource = readFileSync(path.resolve('extension/clinical-handoff-runtime.js'), 'utf8');
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
-const readmeSource = readFileSync(path.resolve('extension/README.md'), 'utf8');
+const runtimeSource = readFileSync(resolveExtensionPath('clinical-handoff-runtime.js'), 'utf8');
+const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
+const readmeSource = readFileSync(resolveExtensionPath('README.md'), 'utf8');
 
 interface ShiftChangeEntry {
   id?: string | number;

@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  * identificador del profesional por uno fijo.
  */
 
-const extensionDir = path.resolve('extension');
+const extensionDir = resolveExtensionPath();
 const read = (file: string) => fs.readFileSync(path.join(extensionDir, file), 'utf8');
 
 const pageBridges = fs

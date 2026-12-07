@@ -3,7 +3,7 @@ import { formatClinicalAntecedentDate } from '@/features/census/components/patie
 import { uniqueClinicalAntecedentEntries } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
 import { decodeClinicalAntecedentDetail } from '@/features/rayen-import/bridge/clinicalAntecedentDetail';
 import type { ClinicalAntecedentEntry } from '@/features/rayen-import';
-import '../../../extension/clinical-antecedents-fields.js';
+import '~/eloisa-extension/clinical-antecedents-fields.js';
 
 const { project } = (
   globalThis as unknown as {

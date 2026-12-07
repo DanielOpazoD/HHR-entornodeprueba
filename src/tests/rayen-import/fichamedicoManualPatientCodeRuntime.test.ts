@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import '../../../extension/fichamedico-manual-patient-code-runtime.js';
+import '~/eloisa-extension/fichamedico-manual-patient-code-runtime.js';
 
 type RuntimeFactory = {
   create: (

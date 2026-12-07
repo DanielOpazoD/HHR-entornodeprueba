@@ -1,7 +1,7 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import {
 } from '@/features/rayen-import/bridge/rayenImportBridge';
 
 const contentBridgeSource = readHhrBridgeSource('content-hhr.js');
-const bridgeGenerationSource = readFileSync(path.resolve('extension/bridge-generation.js'), 'utf8');
+const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
 
 describe('CUDYR evidence contract', () => {
   afterEach(() => {

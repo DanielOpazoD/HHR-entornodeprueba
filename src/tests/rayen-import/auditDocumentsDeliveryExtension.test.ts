@@ -1,7 +1,7 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import {
   BOTH,
@@ -102,7 +102,7 @@ describe('audit download requests, cancellation and delivery', () => {
   });
 
   it('is stopped by an HHR session change in the worker', () => {
-    const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
+    const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     const route = background.slice(background.indexOf('[RUNTIME_MESSAGES.HHR_SESSION_CHANGED]'));
     expect(
       route.slice(0, route.indexOf('}, ')).includes('auditDocumentsRuntime.cancelAll();')

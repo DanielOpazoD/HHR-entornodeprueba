@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import * as PDFLib from 'pdf-lib';
 import { createRequire } from 'node:module';
 
-import '../../../extension/audit-day-annex.js';
+import '~/eloisa-extension/audit-day-annex.js';
 
 interface Entry {
   time: string;

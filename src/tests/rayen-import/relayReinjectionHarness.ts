@@ -1,12 +1,12 @@
 import { vi } from 'vitest';
 
-import '../../../extension/hhr-origin-policy.js';
-import '../../../extension/relay-reinjection-manifest.js';
-import '../../../extension/relay-reinjection-health.js';
-import '../../../extension/relay-reinjection-operations.js';
-import '../../../extension/relay-reinjection-session.js';
-import '../../../extension/relay-reinjection-tab-events.js';
-import '../../../extension/relay-reinjection-runtime.js';
+import '~/eloisa-extension/hhr-origin-policy.js';
+import '~/eloisa-extension/relay-reinjection-manifest.js';
+import '~/eloisa-extension/relay-reinjection-health.js';
+import '~/eloisa-extension/relay-reinjection-operations.js';
+import '~/eloisa-extension/relay-reinjection-session.js';
+import '~/eloisa-extension/relay-reinjection-tab-events.js';
+import '~/eloisa-extension/relay-reinjection-runtime.js';
 
 type ReinjectionRuntime = {
   create: (deps: Record<string, unknown>) => {

@@ -9,7 +9,9 @@ import { useDailyRecordSyncQuery } from './useDailyRecordSyncQuery';
 // Domain hooks
 import { useRepositories } from '@/context/RepositoryContext';
 import { useNotification } from '@/context/UIContext';
-import { useDailyRecordDomainModules } from '@/hooks/useDailyRecordDomainModules';
+import { useBedManagement } from '@/hooks/useBedManagement';
+import { useInventory } from '@/hooks/useInventory';
+import { useStabilityRules } from '@/hooks/useStabilityRules';
 import type { StaleDayEditGuard } from '@/hooks/useStaleDayEditGuard';
 import { useDailyRecordCopyActions } from '@/hooks/useDailyRecordCopyActions';
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
@@ -52,11 +54,9 @@ export const useDailyRecord = (
     setRecord,
   });
 
-  const { inventory, stabilityRules, bedManagement } = useDailyRecordDomainModules(
-    record,
-    patchRecord,
-    ensureStaleDayEditAllowed
-  );
+  const inventory = useInventory(record);
+  const stabilityRules = useStabilityRules(record);
+  const bedManagement = useBedManagement(record, patchRecord, ensureStaleDayEditAllowed);
 
   // ========================================================================
   // Cross-date Copy

@@ -3,11 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import { extensionDirectory } from '@hhr/eloisa-extension/package';
 import { packageRayenExtension } from '../../../scripts/config/extensionDownloadPlugin';
+
+const sourceExtensionDirectory = path.resolve(extensionDirectory);
+const sourceExtensionPackageRoot = path.dirname(sourceExtensionDirectory);
 
 describe('extension distribution artifact', () => {
   it('packages the complete runtime with a root manifest and versioned URL', () => {
-    const artifact = packageRayenExtension(process.cwd());
+    const artifact = packageRayenExtension(sourceExtensionPackageRoot);
     const entries = unzipSync(artifact.zip);
     const manifest = JSON.parse(strFromU8(entries['manifest.json']));
     expect(manifest.version).toBe(artifact.version);
@@ -26,14 +30,11 @@ describe('extension distribution artifact', () => {
     ]) {
       expect(entries[removed], removed).toBeUndefined();
     }
-    for (const file of fs.readdirSync(path.join(process.cwd(), 'extension'), { recursive: true })) {
+    for (const file of fs.readdirSync(sourceExtensionDirectory, { recursive: true })) {
       const name = String(file).split(path.sep).join('/');
-      if (
-        fs.statSync(path.join(process.cwd(), 'extension', name)).isFile() &&
-        name !== 'README.md'
-      ) {
+      if (fs.statSync(path.join(sourceExtensionDirectory, name)).isFile() && name !== 'README.md') {
         expect(entries[name], name).toBeDefined();
-        const source = fs.readFileSync(path.join(process.cwd(), 'extension', name));
+        const source = fs.readFileSync(path.join(sourceExtensionDirectory, name));
         if (name === 'manifest.json') {
           const { version_name: _generated, ...packagedManifest } = manifest;
           expect(packagedManifest).toEqual(JSON.parse(source.toString()));

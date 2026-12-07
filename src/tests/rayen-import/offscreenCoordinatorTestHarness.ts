@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import '../../../extension/offscreen-contract.js';
-import '../../../extension/offscreen-coordinator.js';
+import '~/eloisa-extension/offscreen-contract.js';
+import '~/eloisa-extension/offscreen-coordinator.js';
 
 export type Message = {
   target: string;

@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { Blob as NodeBlob } from 'node:buffer';
@@ -10,13 +11,13 @@ import { PDFDocument } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/message-contract.js';
+import '~/eloisa-extension/message-contract.js';
 
-const helperSource = readFileSync(path.resolve('extension/exam-request-print.js'), 'utf8');
-const contentSource = readFileSync(path.resolve('extension/content-exam-request-print.js'), 'utf8');
-const pdfSource = readFileSync(path.resolve('extension/exam-request-pdf.js'), 'utf8');
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
-const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
+const helperSource = readFileSync(resolveExtensionPath('exam-request-print.js'), 'utf8');
+const contentSource = readFileSync(resolveExtensionPath('content-exam-request-print.js'), 'utf8');
+const pdfSource = readFileSync(resolveExtensionPath('exam-request-pdf.js'), 'utf8');
+const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
+const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
   content_scripts?: Array<{ js?: string[] }>;
 };
 

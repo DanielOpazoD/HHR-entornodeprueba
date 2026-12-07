@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { extensionDirectory } from '@hhr/eloisa-extension/package';
 import { unzipSync } from 'fflate';
 import { packageRayenExtension } from '../../config/extensionDownloadPlugin.ts';
 
@@ -61,7 +63,10 @@ export const UNRELATED_ORIGINS = [
 export const unpackExtensionArtifact = async cwd => {
   const packageDirectory = await mkdtemp(path.join(os.tmpdir(), 'hhr-extension-runtime-'));
   const extensionPath = path.join(packageDirectory, 'extension');
-  const artifact = packageRayenExtension(cwd);
+  const packageRoot = existsSync(path.join(cwd, 'extension'))
+    ? cwd
+    : path.dirname(path.resolve(extensionDirectory));
+  const artifact = packageRayenExtension(packageRoot);
   for (const [name, bytes] of Object.entries(unzipSync(artifact.zip))) {
     const file = path.join(extensionPath, name);
     await mkdir(path.dirname(file), { recursive: true });

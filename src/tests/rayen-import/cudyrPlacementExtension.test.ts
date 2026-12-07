@@ -1,3 +1,4 @@
+import { resolveExtensionPath } from './extensionSourcePath';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -9,10 +10,7 @@ for (const file of [
   'gestion-camas-clinical-cribs.js',
   'cudyr-placement-support.js',
 ]) {
-  vm.runInContext(
-    readFileSync(new URL(`../../../extension/${file}`, import.meta.url), 'utf8'),
-    context
-  );
+  vm.runInContext(readFileSync(resolveExtensionPath(file), 'utf8'), context);
 }
 const api = (
   context as unknown as {
