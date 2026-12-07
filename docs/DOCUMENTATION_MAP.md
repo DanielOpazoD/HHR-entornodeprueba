@@ -1,6 +1,6 @@
 # Documentation Map
 
-Última actualización: 2026-10-24
+Última actualización: 2026-12-07
 
 > Índice único del repositorio. Si un documento nuevo no aparece aquí, o queda
 > sin categoría, debe añadirse en el mismo PR que lo crea. `check:operational-runbooks`
@@ -37,12 +37,20 @@ Documentos que gobiernan decisiones activas y estructura actual del repo.
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — entorno, selección de pruebas, política de dependencias mayores y publicación
 - [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 - [docs/DOMAIN_RULES.md](DOMAIN_RULES.md) — intención, invariantes y políticas operativas; leer antes de modificar un flujo
+- [docs/AUTH_ACCESS_MODEL.md](AUTH_ACCESS_MODEL.md) — modelo canónico de roles, permisos y acceso
+- [docs/FIREBASE_POLICY.md](FIREBASE_POLICY.md) — política de entornos Firebase (`hhr-pruebas`), despliegue y Storage IAM
 - [docs/GLOSSARY.md](GLOSSARY.md) — vocabulario canónico del dominio (paciente/cama/alta/traslado/CUDYR/CMA/MINSAL…)
 - [docs/README_AUDIT.md](README_AUDIT.md) — auditoría v2: qué se registra, conexiones por equipo y pantalla Auditoría (agrupaciones, filtros, exportación)
 - [docs/CLINICAL_MUTATION_AUDIT_POLICY.md](CLINICAL_MUTATION_AUDIT_POLICY.md) — postura de auditoría declarada por `AuditAction` (gate `check:clinical-mutation-audit-policy`)
+- [docs/CLINICAL_SYNC_SIMULATOR_CONTRACT.md](CLINICAL_SYNC_SIMULATOR_CONTRACT.md) — contrato del simulador de sincronización clínica
+- [docs/CUDYR_HISTORY.md](CUDYR_HISTORY.md) — archivo histórico y lectura mensual CUDYR
+- [docs/SERVERLESS_SENSITIVE_CONTRACTS.md](SERVERLESS_SENSITIVE_CONTRACTS.md) — contratos de seguridad de endpoints serverless sensibles
 - [docs/SYNC_CONCURRENCY_MODEL.md](SYNC_CONCURRENCY_MODEL.md) — rutas de escritura del censo diario, enrutamiento a la autoridad, guardas y límites conocidos
+- [docs/SYNC_PERFORMANCE_REGRESSION_CHECKS.md](SYNC_PERFORMANCE_REGRESSION_CHECKS.md) — umbrales y controles de regresión de rendimiento de sincronización
 - [docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md](DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md) — diseño aprobado: datos clínicos derivados fuera del registro del día (fase 1a), riesgos, plan de PR y activación
 - [docs/rayen-incremental-clinical-sync.md](rayen-incremental-clinical-sync.md) — enriquecimiento clínico incremental Eloísa → HHR: checkpoint, escritor por corrida y cola por fecha
+- [docs/system-behaviors.md](system-behaviors.md) — comportamientos transversales del sistema y preferencias de sesión
+- [docs/transfer-paperwork-formats.md](transfer-paperwork-formats.md) — formatos de formularios y documentación de traslados
 
 #### ADRs
 
@@ -85,6 +93,7 @@ actualizar el `Estado` y apuntar al ADR reemplazante.
 - [RUNBOOK_DAILY_RECORD_RESTORE](RUNBOOK_DAILY_RECORD_RESTORE.md) — restaurar un día del censo a un momento anterior
 - [RUNBOOK_DAILY_RECORD_AUTHORITY_ROLLOUT](RUNBOOK_DAILY_RECORD_AUTHORITY_ROLLOUT.md) — transición de autoridad de escrituras diarias
 - [RUNBOOK_DAILY_RECORD_MOVEMENT_TOMBSTONES](RUNBOOK_DAILY_RECORD_MOVEMENT_TOMBSTONES.md) — recuperación de movimientos eliminados
+- [RUNBOOK_LABORATORY_SYSLAB_ISSUES](RUNBOOK_LABORATORY_SYSLAB_ISSUES.md) — incidentes del puente Syslab / laboratorio
 - [RUNBOOK_NETLIFY_SERVERLESS_DEPLOY](RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md) — deploy serverless
 - [RUNBOOK_PRESCRIPTIONS_BACKUP](RUNBOOK_PRESCRIPTIONS_BACKUP.md) — respaldo de recetas
 - [RUNBOOK_PROFESSIONAL_RELEASE_CHECK](RUNBOOK_PROFESSIONAL_RELEASE_CHECK.md) — verificación profesional previa a release
@@ -99,15 +108,21 @@ Documentos que ayudan a ejecutar trabajo, validar cambios o entender un área co
 - `docs/testing/*`
 - `docs/features/*`
 - `docs/architecture/*`
+- `docs/operations/*`
+- `docs/migration/*`
+- `docs/design/*`
+- `docs/ui/*`
+- `docs/moa/*`
 - README por módulo en `src/`
 - [rules/README.md](../rules/README.md)
+- [docs/architecture/FIRESTORE_RULES_CRITICAL_ACCESS_MATRIX.md](architecture/FIRESTORE_RULES_CRITICAL_ACCESS_MATRIX.md)
+- [docs/architecture/FIRESTORE_STORAGE_COST_CONTROL.md](architecture/FIRESTORE_STORAGE_COST_CONTROL.md)
 - [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
 
 ### Generada
 
 Artefactos producidos por tooling o reportes automáticos. Son útiles para consulta, pero no son la fuente primaria de diseño.
 
-- [Mapa arquitectónico C4](architecture/c4/README.md) — SVG generados y fuentes PlantUML; snapshot por SHA, no reemplaza la guía canónica
 - `reports/**/*.md`
 - `reports/**/*.json`
 

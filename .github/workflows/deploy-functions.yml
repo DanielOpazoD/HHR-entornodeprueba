@@ -169,7 +169,8 @@ jobs:
           set -euo pipefail
           # Deploy only touches exported targets, so a function removed from
           # functions/index.js keeps running until it is listed here.
-          # Includes historical retired exports plus Fase C (Olas 1-4) Gen 1 callables.
+          # Fase C Gen 1 callables were retired and verified absent in #2398;
+          # keep retired mirror/legacy handoff guards plus pruneDailyRecordHistory.
           RETIRED_FUNCTIONS=(
             mirrorDailyRecords
             mirrorAuditLogs
@@ -179,49 +180,7 @@ jobs:
             updateSpecialistMedicalHandoff
             getMedicalHandoffSignaturePayload
             submitMedicalHandoffSignature
-            setAdminCudyrResult
-            calculateMinsalStats
-            setMinsalSpecialtyReclassification
-            publishSpecialtyMemory
-            configureSpecialtyPolicy
-            requestSpecialtyJevSuggestion
-            previewDailyRecordRestore
-            restoreDailyRecord
-            renderClinicalDocumentPdfFromHtml
-            openMedicalHandoffSpreadsheet
-            clinicalChecklists
-            validatePrescriptionAccessPin
-            listPrescriptionUploadPatientOptions
-            listPrescriptionUploadReadonlyRecords
-            submitPrescriptionPhoto
-            setPrescriptionAccessPin
-            submitScannedDocument
-            listScannedDocuments
-            confirmScannedDocumentUploaded
-            archiveCudyrHistory
-            readCudyrHistory
-            applyRayenClinicalEnrichmentBatch
-            saveDailyRecordWithClinicalAuthority
-            patchDailyRecordWithClinicalAuthority
-            checkUserRole
-            setUserRole
-            syncCurrentUserRoleClaim
-            signInWithRut
-            createNursingAccount
-            listNursingAccounts
-            manageNursingAccount
-            enableIndividualAccounts
-            activateNursingAccount
-            requestNursingPasswordRecovery
-            resetNursingPassword
-            changeNursingPassword
-            validateWoundCareMobileUploadSession
-            uploadWoundCareMobilePhoto
             pruneDailyRecordHistory
-            deliverNursingPasswordRecovery
-            readSpecialtyPolicy
-            checkSharedCensusAccess
-            onUserCreated
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)
@@ -365,51 +324,7 @@ jobs:
             prescriptionImageProxySantiago@southamerica-west1 \
             '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
             '!applyRayenClinicalEnrichmentBatch@us-central1' \
-            '!saveDailyRecordWithClinicalAuthority@southamerica-east1' \
-            '!saveDailyRecordWithClinicalAuthority@us-central1' \
-            '!patchDailyRecordWithClinicalAuthority@southamerica-east1' \
-            '!patchDailyRecordWithClinicalAuthority@us-central1' \
-            '!archiveCudyrHistory@southamerica-east1' \
-            '!readCudyrHistory@southamerica-east1' \
-            '!checkUserRole@us-central1' \
-            '!setUserRole@us-central1' \
-            '!syncCurrentUserRoleClaim@us-central1' \
-            '!signInWithRut@us-central1' \
-            '!signInWithRut@southamerica-east1' \
-            '!createNursingAccount@us-central1' \
-            '!listNursingAccounts@us-central1' \
-            '!manageNursingAccount@us-central1' \
-            '!enableIndividualAccounts@us-central1' \
-            '!activateNursingAccount@us-central1' \
-            '!requestNursingPasswordRecovery@us-central1' \
-            '!resetNursingPassword@us-central1' \
-            '!changeNursingPassword@us-central1' \
-            '!setAdminCudyrResult@us-central1' \
-            '!calculateMinsalStats@us-central1' \
-            '!setMinsalSpecialtyReclassification@us-central1' \
-            '!renderClinicalDocumentPdfFromHtml@us-central1' \
-            '!openMedicalHandoffSpreadsheet@us-central1' \
-            '!validatePrescriptionAccessPin@us-central1' \
-            '!listPrescriptionUploadPatientOptions@us-central1' \
-            '!listPrescriptionUploadReadonlyRecords@us-central1' \
-            '!submitPrescriptionPhoto@us-central1' \
-            '!setPrescriptionAccessPin@us-central1' \
-            '!submitScannedDocument@us-central1' \
-            '!listScannedDocuments@us-central1' \
-            '!confirmScannedDocumentUploaded@us-central1' \
-            '!publishSpecialtyMemory@southamerica-east1' \
-            '!configureSpecialtyPolicy@southamerica-east1' \
-            '!requestSpecialtyJevSuggestion@southamerica-east1' \
-            '!clinicalChecklists@southamerica-east1' \
-            '!previewDailyRecordRestore@southamerica-east1' \
-            '!restoreDailyRecord@southamerica-east1' \
-            '!validateWoundCareMobileUploadSession@us-central1' \
-            '!uploadWoundCareMobilePhoto@us-central1' \
-            '!pruneDailyRecordHistory@southamerica-east1' \
-            '!deliverNursingPasswordRecovery@us-central1' \
-            '!readSpecialtyPolicy@southamerica-east1' \
-            '!checkSharedCensusAccess@us-central1' \
-            '!onUserCreated@us-central1'
+            '!pruneDailyRecordHistory@southamerica-east1'
 
       - name: Cleanup credentials
         if: always()

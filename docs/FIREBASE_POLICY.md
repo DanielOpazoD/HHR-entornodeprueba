@@ -4,7 +4,7 @@
 
 Este repositorio (**HHR-entornodeprueba**) publica la aplicación clínica del Hospital Hanga Roa.
 Su proyecto de Firebase, `hhr-pruebas`, conserva ese nombre por historia, pero **guarda datos
-reales de pacientes**: un merge a `main` publica la app (Netlify) y despliega Functions contra él.
+reales de pacientes**: un merge a `main` despliega Functions contra él cuando corresponde, mientras que producción en Netlify (`testinghhr`) mantiene el auto-deploy bloqueado y exige promoción manual tras `ci-summary` verde (ver [AGENTS.md](../AGENTS.md)).
 Opera bajo las siguientes reglas estrictas:
 
 ---
@@ -117,7 +117,7 @@ No configurar `VITE_LEGACY_FIREBASE_*` para `hospital-hanga-roa` en este reposit
 
 ---
 
-_Última actualización: Enero 2026_
+_Última actualización: Diciembre 2026_
 
 ### Revisión de permisos para preparar la transición
 

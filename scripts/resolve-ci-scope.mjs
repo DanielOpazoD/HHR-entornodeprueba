@@ -6,6 +6,9 @@ import { pathToFileURL } from 'node:url';
 
 const MAX_PR_FILES_PAGES = 30;
 const PR_FILES_PER_PAGE = 100;
+const MAX_COMPARE_FILES = 300;
+const COMMIT_SHA_RE = /^[a-f0-9]{40}$/i;
+const ZERO_SHA_RE = /^0+$/;
 
 const DOCS_ONLY_PATTERNS = [/^docs\//, /\.md$/i, /^\.vscode\//];
 
@@ -34,6 +37,31 @@ const normalizePath = filePath =>
     .trim();
 
 export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) => {
+  const normalized = Array.isArray(changedFiles)
+    ? changedFiles.map(normalizePath).filter(Boolean)
+    : [];
+
+  if (eventName === 'push') {
+    const docsOnly =
+      !truncated &&
+      normalized.length > 0 &&
+      normalized.every(file => DOCS_ONLY_PATTERNS.some(pattern => pattern.test(file)));
+    if (docsOnly) {
+      return {
+        docsOnly: true,
+        runDicom: false,
+        runPerf: false,
+        reason: 'docs-only-push',
+      };
+    }
+    return {
+      docsOnly: false,
+      runDicom: true,
+      runPerf: true,
+      reason: truncated ? 'push-files-truncated' : 'event:push',
+    };
+  }
+
   if (eventName !== 'pull_request') {
     return {
       docsOnly: false,
@@ -42,10 +70,6 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
       reason: `event:${eventName || 'unknown'}`,
     };
   }
-
-  const normalized = Array.isArray(changedFiles)
-    ? changedFiles.map(normalizePath).filter(Boolean)
-    : [];
 
   if (truncated || normalized.length === 0) {
     return {
@@ -124,6 +148,54 @@ export const fetchPullRequestFiles = async ({
   return { files, truncated: true };
 };
 
+export const fetchPushCompareFiles = async ({
+  repository,
+  before,
+  after,
+  token,
+  fetchImpl = globalThis.fetch,
+}) => {
+  if (
+    !repository ||
+    !before ||
+    !after ||
+    !token ||
+    ZERO_SHA_RE.test(before) ||
+    !COMMIT_SHA_RE.test(before) ||
+    !COMMIT_SHA_RE.test(after) ||
+    typeof fetchImpl !== 'function'
+  ) {
+    return { files: [], truncated: true };
+  }
+
+  const url = `https://api.github.com/repos/${repository}/compare/${before}...${after}`;
+  const response = await fetchImpl(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub compare API returned HTTP ${response.status}`);
+  }
+  const payload = await response.json();
+  if (!payload || !Array.isArray(payload.files)) {
+    throw new Error('Unexpected GitHub compare payload');
+  }
+  const files = [];
+  for (const entry of payload.files) {
+    if (entry && typeof entry.filename === 'string') {
+      files.push(entry.filename);
+    }
+    if (entry && typeof entry.previous_filename === 'string') {
+      files.push(entry.previous_filename);
+    }
+  }
+  const truncated = payload.files.length >= MAX_COMPARE_FILES;
+  return { files, truncated };
+};
+
 const writeOutputs = (outputPath, scope) => {
   const lines = [
     `docs_only=${scope.docsOnly ? 'true' : 'false'}`,
@@ -141,7 +213,22 @@ const main = async () => {
   const eventName = process.env.GITHUB_EVENT_NAME || '';
   let scope;
 
-  if (eventName !== 'pull_request') {
+  if (eventName === 'push') {
+    try {
+      const { files, truncated } = await fetchPushCompareFiles({
+        repository: process.env.GITHUB_REPOSITORY,
+        before: process.env.PUSH_BEFORE,
+        after: process.env.PUSH_AFTER,
+        token: process.env.GITHUB_TOKEN,
+      });
+      scope = classifyCiScope({ eventName, changedFiles: files, truncated });
+    } catch (error) {
+      console.warn(
+        `[ci-scope] Falling back to full CI scope after push compare lookup error: ${error?.message || error}`
+      );
+      scope = classifyCiScope({ eventName, changedFiles: [], truncated: true });
+    }
+  } else if (eventName !== 'pull_request') {
     scope = classifyCiScope({ eventName, changedFiles: [] });
   } else {
     try {

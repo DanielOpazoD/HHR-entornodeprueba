@@ -267,7 +267,7 @@ La elección se repite antes de una búsqueda nueva, nunca al abrir cada PDF. Lo
 de informes conservan el transporte de su búsqueda incluso al cambiar de red. Una vez
 enviada una consulta local, un fallo o un resultado vacío no la repite mediante el túnel.
 `remote` fuerza el Mac mini y `extension` conserva el comportamiento anterior. La configuración y el rollback están en
-[el runbook Syslab](../../../docs/runbooks/laboratory-syslab-issues.md#puente-remoto-del-mac-mini).
+[el runbook Syslab](../../../docs/RUNBOOK_LABORATORY_SYSLAB_ISSUES.md#puente-remoto-del-mac-mini).
 
 ## Actualización del censo y resultados nuevos
 

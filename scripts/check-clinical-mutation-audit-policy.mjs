@@ -179,6 +179,7 @@ export const findMissingLinkedFiles = ({
  * misclassified. Returns `{ line }` for each violation. No IO, so it is unit-testable.
  */
 export const detectIgnoredAuditOutcomes = source => {
+  if (!source.includes(AUDIT_FN)) return [];
   const sourceFile = ts.createSourceFile('auditCall.tsx', source, ts.ScriptTarget.Latest, true);
   const violations = [];
 

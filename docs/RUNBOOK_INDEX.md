@@ -97,7 +97,7 @@ Abrir en este orden:
 Usa cuando:
 
 - necesitas decidir qué gate correr
-- falla `ci:pre-merge`, `ci:merge-gate` o `ci:release-gate`
+- falla `check:changed`, `check:quality` o algún gate de `ci-summary`
 - quieres un mapa corto de recovery por falla
 
 Abrir en este orden:

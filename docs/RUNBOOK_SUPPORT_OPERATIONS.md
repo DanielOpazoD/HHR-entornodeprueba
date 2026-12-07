@@ -214,7 +214,7 @@ los controles de Storage y sus resultados parciales conservan sus contratos.
 Regresiones: `useAppContentRuntime.test.tsx`, `useExportManager.test.ts` y
 `exportReadinessController.test.ts`. El controlador cubre la espera y la segunda
 comprobación; el hook cubre PDF, Excel, impresión y respaldo confirmado. Aplicar
-`ci:merge-gate` y el pack blocking de `test:release-confidence`, reutilizando sólo
+`check:quality` y `ci-summary` en CI, reutilizando sólo
 controles ya aprobados sobre el mismo código y configuración.
 
 ### Detalle de signos o scores no disponible
@@ -363,8 +363,8 @@ npx vitest run src/tests/functions/accountRateLimit.test.ts src/tests/functions/
 Estas pruebas cubren snapshot tras commit/reintento, rechazo y expiración de
 límites, revocación durante la verificación y sustitución de sesión mientras
 espera el lock del navegador. Conservar además ciclo de vida, recuperación y
-`test:accounts:emulator:ci`; para cierre, `ci:merge-gate`,
-`test:release-confidence`, revisión independiente y CI del head definitivo.
+`test:accounts:emulator:ci`; para cierre, `check:quality`,
+revisión independiente y `ci-summary` del head definitivo.
 Los dobles transaccionales no sustituyen la comprobación del SDK y emuladores.
 Una menor cantidad de viajes remotos no prueba menor latencia inicial: comparar
 primer ingreso observado y siguientes sin llamar «frío» a un inicio no controlado.

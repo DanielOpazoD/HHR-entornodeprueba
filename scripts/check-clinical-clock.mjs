@@ -158,10 +158,20 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
     },
   ];
 
+  const sourceCache = new Map();
+  const readSource = relativePath => {
+    let source = sourceCache.get(relativePath);
+    if (source === undefined) {
+      source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+      sourceCache.set(relativePath, source);
+    }
+    return source;
+  };
+
   const violations = [];
   for (const { rule, files, find, hint } of RULES) {
     for (const relativePath of files) {
-      const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+      const source = readSource(relativePath);
       for (const line of find(source, relativePath))
         violations.push({
           rule,

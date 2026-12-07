@@ -40,7 +40,7 @@ bash scripts/run-e2e-critical-emulator-ci.sh
 
 ## Correr sólo el readback CMA/Firestore de release
 
-Usar este gate focal cuando se quiere cerrar rápido el riesgo de lectura/escritura CMA sin ejecutar todo `ci:release-gate`.
+Usar este gate focal cuando se quiere cerrar rápido el riesgo de lectura/escritura CMA sin ejecutar toda la matriz de CI (`ci-summary`).
 El script levanta Firestore emulator con el helper compartido, elige un puerto local disponible y ejecuta sólo
 `src/tests/emulator/cma-specialty-readback.emulator.test.ts`.
 

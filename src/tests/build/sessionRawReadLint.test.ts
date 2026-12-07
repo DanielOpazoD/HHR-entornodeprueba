@@ -3,12 +3,9 @@ import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 const RULE = 'session/raw-read';
-const LEDGER: { owners: Record<string, string>; pending: Record<string, string> } = JSON.parse(
+const LEDGER: { owners: Record<string, string> } = JSON.parse(
   readFileSync('scripts/config/session-raw-read-ledger.json', 'utf8')
 );
-// The ledger only goes down. This is its exact size: migrating a file means removing its row
-// (ESLint asks for it) and lowering this number in the same change, so a new row always fails.
-const LEDGER_SIZE = 0;
 
 const eslint = new ESLint({ cwd: process.cwd() });
 const messages = async (code: string, filePath: string) =>
@@ -98,8 +95,7 @@ describe('a session decision goes through the session gate', () => {
     }
   });
 
-  it('has drained the pending ledger and rejects raw reads in formerly pending files', async () => {
-    expect(Object.keys(LEDGER.pending)).toEqual([]);
+  it('rejects raw reads in non-owner persistence modules', async () => {
     const found = await messages(
       RAW_IMPORT('getSessionEpoch'),
       'src/services/storage/indexeddb/indexedDbRecordService.ts'
@@ -114,19 +110,9 @@ describe('a session decision goes through the session gate', () => {
     );
   });
 
-  it('lists only existing files, and the ledger keeps its exact size', () => {
-    for (const file of [...Object.keys(LEDGER.owners), ...Object.keys(LEDGER.pending)]) {
+  it('lists only existing owner paths', () => {
+    for (const file of Object.keys(LEDGER.owners)) {
       expect(existsSync(file), file).toBe(true);
-      expect(isOwner(file), file).toBe(Object.hasOwn(LEDGER.owners, file));
     }
-    expect(
-      Object.keys(LEDGER.pending),
-      'El libro solo baja: al migrar un archivo, quita su fila y baja LEDGER_SIZE; no se agregan filas.'
-    ).toHaveLength(LEDGER_SIZE);
   });
 });
-
-const isOwner = (file: string) =>
-  Object.keys(LEDGER.owners).some(owner =>
-    owner.endsWith('/') ? file.startsWith(owner) : file === owner
-  );

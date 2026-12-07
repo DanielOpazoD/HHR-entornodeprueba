@@ -30,7 +30,6 @@ updates:
           - react
           - react-dom
           - react-error-boundary
-          - react-is
           - '@types/react'
           - '@types/react-dom'
         update-types:
@@ -38,7 +37,6 @@ updates:
           - minor
       document-runtime-minor:
         patterns:
-          - docx
           - exceljs
           - jspdf
           - jspdf-autotable
@@ -58,9 +56,7 @@ updates:
           - minor
       cloud-api-runtime-minor:
         patterns:
-          - '@google/genai'
           - '@netlify/blobs'
-          - googleapis
         update-types:
           - patch
           - minor
@@ -69,7 +65,6 @@ updates:
           - '@tanstack/*'
           - clsx
           - lucide-react
-          - motion
           - recharts
         update-types:
           - patch
@@ -78,7 +73,6 @@ updates:
         patterns:
           - '@fontsource/*'
           - heic2any
-          - html2canvas
           - qrcode
           - sharp
         update-types:

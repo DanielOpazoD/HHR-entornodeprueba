@@ -12,7 +12,7 @@ Entorno declarado: Node **22.x** (`npm ci`, `cp .env.example .env.local`, `npm r
 ## Validación y caché local
 
 - Antes de subir: `npm run check:changed` y `npm run typecheck:local` (también los corren `.husky/pre-commit`, `.husky/commit-msg` y `.husky/pre-push`).
-- Si `typecheck:local` o `check:unchecked-index` discrepan con CI, borra `output/typecheck/*.tsbuildinfo`.
+- Si `typecheck:local` discrepa con CI, borra `output/typecheck/*.tsbuildinfo`.
 - CI (`ci-summary`) acredita la matriz completa del SHA final; no duplicar toda la matriz en local salvo diagnóstico.
 - Mantener cero markers `TODO`/`FIXME`/`HACK`/`XXX` dispersos en `src/**` y `functions/**`.
 
