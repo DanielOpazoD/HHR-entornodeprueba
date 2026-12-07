@@ -10990,11 +10990,14 @@ var getCensusMasterFilename = (date2) => {
   return `Censo diario HHR ${formattedDate}.xlsx`;
 };
 
+// src/utils/stringUtils.ts
+var removeAccents = (str) => {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
+
 // src/domain/census/censusEmailDiagnosisPrivacy.ts
 var RESERVED_DIAGNOSIS = "[Diagnostico reservado]";
-var isPsychiatry = (value) => Boolean(
-  value?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("psiquiatr")
-);
+var isPsychiatry = (value) => Boolean(value && removeAccents(value).toLowerCase().includes("psiquiatr"));
 var hasPsychiatry = (patient) => isPsychiatry(patient?.specialty) || isPsychiatry(patient?.secondarySpecialty);
 var reservePatient = (patient) => ({
   ...patient,
