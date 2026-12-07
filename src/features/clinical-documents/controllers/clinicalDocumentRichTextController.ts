@@ -9,6 +9,7 @@
 
 import {
   ALLOWED_TAGS,
+  DROP_CONTENT_TAGS,
   sanitizeElementStyle,
   preserveElementAttributes,
 } from '@/features/clinical-documents/controllers/clinicalDocumentHtmlSanitizer';
@@ -96,6 +97,9 @@ export const sanitizeClinicalDocumentHtml = (value: string): string => {
 
     const element = node as HTMLElement;
     const tagName = element.tagName.toUpperCase();
+    if (DROP_CONTENT_TAGS.has(tagName)) {
+      return [];
+    }
     const sanitizedChildren = Array.from(element.childNodes).flatMap(child => sanitizeNode(child));
 
     if (!ALLOWED_TAGS.has(tagName)) {
@@ -270,9 +274,9 @@ export const stripClinicalDocumentHtml = (value: string): string => {
       .trim();
   }
 
-  const container = document.createElement('div');
-  container.innerHTML = normalized;
-  return serializeNodesToText(container.childNodes)
+  const template = document.createElement('template');
+  template.innerHTML = normalized;
+  return serializeNodesToText(template.content.childNodes)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 };
@@ -300,6 +304,9 @@ export const sanitizePastedHtml = (html: string): string => {
 
     const element = node as HTMLElement;
     const tagName = element.tagName.toUpperCase();
+    if (DROP_CONTENT_TAGS.has(tagName)) {
+      return [];
+    }
     const children = Array.from(element.childNodes).flatMap(c => sanitizeNode(c));
 
     if (!ALLOWED_TAGS.has(tagName)) {

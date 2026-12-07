@@ -5,7 +5,7 @@ import {
   cacheAIResults,
 } from '@/features/clinical-documents/services/aiResultsCache';
 
-const CACHE_KEY = 'cie10_ai_cache';
+const CACHE_KEY = 'hhr_cie10_ai_cache_v1';
 
 describe('aiResultsCache', () => {
   beforeEach(() => {

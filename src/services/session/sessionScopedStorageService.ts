@@ -83,6 +83,7 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'MIGRATION_V1_PATIENT_MASTER',
   'criticalErrors',
   'censusEmailRecipients',
+  'cie10_ai_cache',
 ];
 
 const clearUserScopedLocalStorage = (): void => {
@@ -90,7 +91,7 @@ const clearUserScopedLocalStorage = (): void => {
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && key.startsWith('hhr_') && !survivesLogout(key)) {
+    if (key && (key.startsWith('hhr_') || key.startsWith('hhr:')) && !survivesLogout(key)) {
       keysToRemove.push(key);
     }
   }

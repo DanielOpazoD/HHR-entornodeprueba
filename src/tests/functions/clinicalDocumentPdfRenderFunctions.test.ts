@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const {
   classifyObservedRequestOrigin,
   createClinicalDocumentPdfRenderFunctions,
+  isAllowedPdfRenderRequestUrl,
   renderPdfFromHtml,
   resolveChromiumDependency,
 } = require('../../../functions/lib/clinical-documents/clinicalDocumentPdfRenderFunctions.js');
@@ -356,6 +357,90 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
       } finally {
         infoSpy.mockRestore();
       }
+    });
+
+    it('enables request interception and aborts file://, SSRF metadata, and untrusted origins', async () => {
+      expect(isAllowedPdfRenderRequestUrl('about:blank')).toBe(true);
+      expect(isAllowedPdfRenderRequestUrl('data:image/png;base64,AAAA')).toBe(true);
+      expect(isAllowedPdfRenderRequestUrl('data:image/svg+xml,<svg/>')).toBe(false);
+      expect(isAllowedPdfRenderRequestUrl('https://hhr-hospitalizados.app/assets/index.css')).toBe(
+        true
+      );
+      expect(
+        isAllowedPdfRenderRequestUrl('https://deploy-preview-99--testinghhr.netlify.app/a.css')
+      ).toBe(true);
+      expect(
+        isAllowedPdfRenderRequestUrl('https://firebasestorage.googleapis.com/v0/b/hhr/o/a.png')
+      ).toBe(true);
+      expect(isAllowedPdfRenderRequestUrl('file:///etc/passwd')).toBe(false);
+      expect(isAllowedPdfRenderRequestUrl('http://169.254.169.254/computeMetadata/v1/')).toBe(
+        false
+      );
+      expect(isAllowedPdfRenderRequestUrl('https://evil.example/leak.css')).toBe(false);
+
+      let requestListener:
+        | ((req: {
+            url: () => string;
+            resourceType: () => string;
+            continue: () => Promise<void>;
+            abort: (reason?: string) => Promise<void>;
+          }) => void)
+        | null = null;
+      const setRequestInterception = vi.fn(async () => undefined);
+      const allowedContinue = vi.fn(async () => undefined);
+      const allowedAbort = vi.fn(async () => undefined);
+      const ssrfContinue = vi.fn(async () => undefined);
+      const ssrfAbort = vi.fn(async () => undefined);
+      const fileContinue = vi.fn(async () => undefined);
+      const fileAbort = vi.fn(async () => undefined);
+
+      const page = {
+        setJavaScriptEnabled: vi.fn(async () => undefined),
+        setRequestInterception,
+        on: vi.fn((event: string, listener: typeof requestListener) => {
+          if (event === 'request') requestListener = listener;
+        }),
+        off: vi.fn(),
+        setContent: vi.fn(async () => {
+          requestListener?.({
+            url: () => 'https://hhr-hospitalizados.app/assets/index.css',
+            resourceType: () => 'stylesheet',
+            continue: allowedContinue,
+            abort: allowedAbort,
+          });
+          requestListener?.({
+            url: () => 'http://169.254.169.254/computeMetadata/v1/',
+            resourceType: () => 'fetch',
+            continue: ssrfContinue,
+            abort: ssrfAbort,
+          });
+          requestListener?.({
+            url: () => 'file:///etc/passwd',
+            resourceType: () => 'document',
+            continue: fileContinue,
+            abort: fileAbort,
+          });
+        }),
+        pdf: vi.fn(async () => Uint8Array.from(Buffer.from('%PDF-1.4\n'))),
+      };
+      const browser = { newPage: vi.fn(async () => page), close: vi.fn(async () => undefined) };
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      try {
+        await renderPdfFromHtml('<html><body>Secure</body></html>', () => ({
+          chromium: { executablePath: vi.fn(async () => '/usr/bin/chromium'), args: [] },
+          puppeteer: { defaultArgs: vi.fn(async () => []), launch: vi.fn(async () => browser) },
+        }));
+      } finally {
+        infoSpy.mockRestore();
+      }
+
+      expect(setRequestInterception).toHaveBeenCalledWith(true);
+      expect(allowedContinue).toHaveBeenCalledTimes(1);
+      expect(allowedAbort).not.toHaveBeenCalled();
+      expect(ssrfAbort).toHaveBeenCalledWith('blockedbyclient');
+      expect(ssrfContinue).not.toHaveBeenCalled();
+      expect(fileAbort).toHaveBeenCalledWith('blockedbyclient');
+      expect(fileContinue).not.toHaveBeenCalled();
     });
   });
 });

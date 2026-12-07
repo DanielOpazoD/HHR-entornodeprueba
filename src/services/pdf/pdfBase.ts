@@ -27,6 +27,7 @@ const scheduleDownloadFallback = (
     URL.revokeObjectURL(url);
     return;
   }
+  popup.opener = null;
 
   revokeObjectUrlLater(url);
 };

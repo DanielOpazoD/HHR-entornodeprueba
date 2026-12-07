@@ -40,8 +40,9 @@ const removeLeadingPlanPlaceholderLine = (value: string): string => {
     );
   }
 
-  const container = document.createElement('div');
-  container.innerHTML = normalized;
+  const template = document.createElement('template');
+  template.innerHTML = normalized;
+  const container = template.content;
 
   while (container.firstChild) {
     const firstNode = container.firstChild;
@@ -66,7 +67,7 @@ const removeLeadingPlanPlaceholderLine = (value: string): string => {
     container.removeChild(firstNode);
   }
 
-  return normalizeClinicalDocumentPlanSubsectionContent(container.innerHTML);
+  return normalizeClinicalDocumentPlanSubsectionContent(template.innerHTML);
 };
 
 const normalizePlanIndicationLineText = (value: string): string | null => {
@@ -109,8 +110,9 @@ export const appendClinicalDocumentPlanIndicationLine = (
     return sanitizeClinicalDocumentHtml(`${normalizedCurrent}${nextLinesHtml}`);
   }
 
-  const container = document.createElement('div');
-  container.innerHTML = normalizedCurrent;
+  const currentTemplate = document.createElement('template');
+  currentTemplate.innerHTML = normalizedCurrent;
+  const container = currentTemplate.content;
 
   const removeTrailingEmptyNodes = () => {
     while (container.lastChild) {
@@ -142,7 +144,7 @@ export const appendClinicalDocumentPlanIndicationLine = (
   container.appendChild(template.content.cloneNode(true));
 
   return normalizeClinicalDocumentPlanSubsectionContent(
-    sanitizeClinicalDocumentHtml(container.innerHTML)
+    sanitizeClinicalDocumentHtml(currentTemplate.innerHTML)
   );
 };
 

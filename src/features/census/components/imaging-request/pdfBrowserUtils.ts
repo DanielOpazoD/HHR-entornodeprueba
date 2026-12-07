@@ -127,6 +127,7 @@ export const openPdfBlobInNewTab = ({
     link.click();
     globalThis.setTimeout(() => URL.revokeObjectURL(url), PDF_DOWNLOAD_REVOKE_DELAY_MS);
   } else {
+    newWindow.opener = null;
     globalThis.setTimeout(() => URL.revokeObjectURL(url), PDF_TAB_REVOKE_DELAY_MS);
   }
 

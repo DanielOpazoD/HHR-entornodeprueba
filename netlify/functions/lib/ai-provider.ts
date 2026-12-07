@@ -174,8 +174,7 @@ const generateGeminiText = async ({
   );
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`Gemini request failed (${response.status}): ${message}`);
+    throw new Error(`Gemini request failed (HTTP ${response.status}).`);
   }
 
   const payload = (await response.json()) as {
@@ -215,8 +214,7 @@ const generateOpenAICompatibleText = async ({
   });
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`${config.provider} request failed (${response.status}): ${message}`);
+    throw new Error(`${config.provider} request failed (HTTP ${response.status}).`);
   }
 
   const payload = (await response.json()) as {
@@ -250,8 +248,7 @@ const generateAnthropicText = async ({
   });
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`Anthropic request failed (${response.status}): ${message}`);
+    throw new Error(`Anthropic request failed (HTTP ${response.status}).`);
   }
 
   const payload = (await response.json()) as { content?: unknown };

@@ -164,58 +164,44 @@ export function registerFirestoreRulesIdentityGroups({
       userAgent: 'Vitest',
     };
 
-    it('Users can write their own system health record', async () => {
-      await assertSucceeds(
-        authed().doc('stats/system_health/users/user_basic').set(validSystemHealthPayload)
-      );
-    });
+    const validNurseHealthPayload = {
+      ...validSystemHealthPayload,
+      uid: 'user_nurse',
+      email: 'hospitalizados@hospitalhangaroa.cl',
+      displayName: 'Nurse User',
+    };
 
-    it('Regular viewers cannot read system health snapshots, even their own', async () => {
-      await assertSucceeds(
+    it('Regular viewers cannot write or read system health records', async () => {
+      await assertFails(
         authed().doc('stats/system_health/users/user_basic').set(validSystemHealthPayload)
       );
       await assertFails(authed().doc('stats/system_health/users/user_basic').get());
     });
 
-    it('Clinical write roles can read system health snapshots', async () => {
+    it('Clinical health reporters can write their own snapshot, while only admins can read snapshots', async () => {
       await assertSucceeds(
-        nurse()
-          .doc('stats/system_health/users/user_nurse')
-          .set({
-            ...validSystemHealthPayload,
-            uid: 'user_nurse',
-            email: 'hospitalizados@hospitalhangaroa.cl',
-            displayName: 'Nurse User',
-          })
+        nurse().doc('stats/system_health/users/user_nurse').set(validNurseHealthPayload)
       );
-      await assertSucceeds(nurse().doc('stats/system_health/users/user_nurse').get());
+      await assertFails(nurse().doc('stats/system_health/users/user_nurse').get());
+      await assertSucceeds(admin().doc('stats/system_health/users/user_nurse').get());
     });
 
     it('Only admins can delete stale system health snapshots', async () => {
       const healthPath = 'stats/system_health/users/user_nurse';
-      await assertSucceeds(
-        nurse()
-          .doc(healthPath)
-          .set({
-            ...validSystemHealthPayload,
-            uid: 'user_nurse',
-            email: 'hospitalizados@hospitalhangaroa.cl',
-            displayName: 'Nurse User',
-          })
-      );
+      await assertSucceeds(nurse().doc(healthPath).set(validNurseHealthPayload));
 
       await assertFails(nurse().doc(healthPath).delete());
       await assertSucceeds(admin().doc(healthPath).delete());
     });
 
     it('Regular viewers cannot delete system health snapshots', async () => {
-      const healthPath = 'stats/system_health/users/user_basic';
-      await assertSucceeds(authed().doc(healthPath).set(validSystemHealthPayload));
+      const healthPath = 'stats/system_health/users/user_nurse';
+      await assertSucceeds(nurse().doc(healthPath).set(validNurseHealthPayload));
 
       await assertFails(authed().doc(healthPath).delete());
     });
 
-    it('Only admins can persist system health incident resolutions', async () => {
+    it('Only admins can persist and read system health incident resolutions', async () => {
       const resolutionPath = 'stats/system_health/resolutions/user_nurse%3Aevent-1';
       const resolutionPayload = {
         resolutionKey: 'user_nurse:event-1',
@@ -237,7 +223,8 @@ export function registerFirestoreRulesIdentityGroups({
 
       await assertFails(nurse().doc(resolutionPath).set(resolutionPayload));
       await assertSucceeds(admin().doc(resolutionPath).set(resolutionPayload));
-      await assertSucceeds(nurse().doc(resolutionPath).get());
+      await assertFails(nurse().doc(resolutionPath).get());
+      await assertSucceeds(admin().doc(resolutionPath).get());
     });
 
     it('Regular viewers cannot write or read system health incident resolutions', async () => {
@@ -265,16 +252,16 @@ export function registerFirestoreRulesIdentityGroups({
 
     it('Users cannot write system health for other users', async () => {
       await assertFails(
-        authed().doc('stats/system_health/users/user_other').set(validSystemHealthPayload)
+        nurse().doc('stats/system_health/users/user_other').set(validNurseHealthPayload)
       );
     });
 
     it('Users cannot forge uid field in own system health record', async () => {
       await assertFails(
-        authed()
-          .doc('stats/system_health/users/user_basic')
+        nurse()
+          .doc('stats/system_health/users/user_nurse')
           .set({
-            ...validSystemHealthPayload,
+            ...validNurseHealthPayload,
             uid: 'someone_else',
           })
       );
@@ -282,10 +269,10 @@ export function registerFirestoreRulesIdentityGroups({
 
     it('Users cannot write non-whitelisted fields in system health payload', async () => {
       await assertFails(
-        authed()
-          .doc('stats/system_health/users/user_basic')
+        nurse()
+          .doc('stats/system_health/users/user_nurse')
           .set({
-            ...validSystemHealthPayload,
+            ...validNurseHealthPayload,
             injected: true,
           })
       );
@@ -293,19 +280,19 @@ export function registerFirestoreRulesIdentityGroups({
 
     it('Users cannot write invalid operational counters in system health payload', async () => {
       await assertFails(
-        authed()
-          .doc('stats/system_health/users/user_basic')
+        nurse()
+          .doc('stats/system_health/users/user_nurse')
           .set({
-            ...validSystemHealthPayload,
+            ...validNurseHealthPayload,
             operationalFailureCount: -1,
           })
       );
 
       await assertFails(
-        authed()
-          .doc('stats/system_health/users/user_basic')
+        nurse()
+          .doc('stats/system_health/users/user_nurse')
           .set({
-            ...validSystemHealthPayload,
+            ...validNurseHealthPayload,
             operationalSyncReadUnavailableCount: 'many',
           })
       );

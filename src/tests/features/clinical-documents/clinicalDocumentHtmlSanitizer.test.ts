@@ -10,9 +10,15 @@ import {
   ALLOWED_TAGS,
   ALLOWED_STYLE_KEYS,
   IMAGE_ALLOWED_STYLE_KEYS,
+  sanitizeClinicalDocumentHref,
+  sanitizeClinicalDocumentImageSrc,
   sanitizeElementStyle,
   preserveElementAttributes,
 } from '@/features/clinical-documents/controllers/clinicalDocumentHtmlSanitizer';
+import {
+  sanitizeClinicalDocumentHtml,
+  sanitizePastedHtml,
+} from '@/features/clinical-documents/controllers/clinicalDocumentRichTextController';
 
 describe('ALLOWED_TAGS', () => {
   it('includes formatting tags', () => {
@@ -135,5 +141,50 @@ describe('preserveElementAttributes', () => {
     preserveElementAttributes(source, clone, 'DIV');
 
     expect(clone.getAttribute('data-custom')).toBeNull();
+  });
+
+  it('strips dangerous URI schemes from links and images and enforces rel on _blank links', () => {
+    expect(sanitizeClinicalDocumentHref('javascript:alert(1)')).toBeNull();
+    expect(sanitizeClinicalDocumentHref('  JaVaScRiPt:\talert(1)')).toBeNull();
+    expect(sanitizeClinicalDocumentHref('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(sanitizeClinicalDocumentHref('https://hospitalhangaroa.cl/guia')).toBe(
+      'https://hospitalhangaroa.cl/guia'
+    );
+    expect(sanitizeClinicalDocumentImageSrc('data:image/svg+xml;base64,PHN2Zz4=')).toBeNull();
+    expect(sanitizeClinicalDocumentImageSrc('javascript:alert(1)')).toBeNull();
+    expect(sanitizeClinicalDocumentImageSrc('data:image/png;base64,abc')).toBe(
+      'data:image/png;base64,abc'
+    );
+
+    const xssLink = document.createElement('a');
+    xssLink.setAttribute('href', 'javascript:alert(1)');
+    xssLink.setAttribute('target', '_blank');
+    const xssClone = document.createElement('a');
+    preserveElementAttributes(xssLink, xssClone, 'A');
+    expect(xssClone.getAttribute('href')).toBeNull();
+    expect(xssClone.getAttribute('target')).toBeNull();
+
+    const safeLink = document.createElement('a');
+    safeLink.setAttribute('href', 'https://hospitalhangaroa.cl');
+    safeLink.setAttribute('target', '_blank');
+    const safeClone = document.createElement('a');
+    preserveElementAttributes(safeLink, safeClone, 'A');
+    expect(safeClone.getAttribute('href')).toBe('https://hospitalhangaroa.cl');
+    expect(safeClone.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('drops script and style subtrees completely instead of unwrapping text into clinical prose', () => {
+    const raw =
+      '<p>Paciente estable</p><style>body{display:none}</style><script>alert(1)</script><a href="javascript:evil()">Enlace</a>';
+    const sanitized = sanitizeClinicalDocumentHtml(raw);
+    expect(sanitized).toContain('Paciente estable');
+    expect(sanitized).not.toContain('display:none');
+    expect(sanitized).not.toContain('alert(1)');
+    expect(sanitized).not.toContain('javascript:');
+
+    const pasted = sanitizePastedHtml(raw);
+    expect(pasted).not.toContain('display:none');
+    expect(pasted).not.toContain('alert(1)');
+    expect(pasted).not.toContain('javascript:');
   });
 });

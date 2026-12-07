@@ -35,6 +35,7 @@ export const printHtmlDocument = (
 ): PrintHtmlOutcome => {
   const target = runtime.open('', '_blank');
   if (!target) return 'blocked';
+  target.opener = null;
   target.document.open();
   target.document.write(buildPrintableHtml(document));
   target.document.close();
