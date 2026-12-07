@@ -309,7 +309,7 @@ Piezas comunes del cliente:
   alineación con el servidor, como `dailyRecordAuthorityContractAlignment.test.ts`: la misma matriz
   sintética de superposición sobre las dos copias.
 - El lector de Firestore devuelve un resultado tipado (`resolved`, `permission_denied`, `failed`).
-  - Nunca devuelve una lista vacía ante un error (`scripts/check-empty-on-failure-reads.mjs`).
+  - Nunca devuelve una lista vacía ante un error (`scripts/lib/emptyOnFailureReads.mjs`, ejecutado por `scripts/check-source-patterns.mjs`).
   - No usa `logFirestoreQueryError`, que reporta la denegación al detector de tormentas de permisos
     y puede cerrar la sesión.
 - La superposición, el servicio de lectura y la restauración de respaldos se cargan con import

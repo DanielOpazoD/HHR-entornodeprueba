@@ -110,7 +110,6 @@ Resultado esperado:
 - `src/tests/features/census/StaffSelector.test.tsx`
 - `src/tests/shared/date/admissionDateTimeOptions.test.ts`
 - `src/tests/hooks/useDailyRecord.lifecycle.test.tsx`
-- `src/tests/views/census/censusLogicController.test.ts`
 - `src/tests/views/census/patientDemographicsEpisodeSyncController.test.ts`
 - `src/tests/views/census/usePatientRowInputHandlers.test.ts`
 

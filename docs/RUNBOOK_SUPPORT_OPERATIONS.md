@@ -154,13 +154,8 @@ Criterio de cierre:
   - Niveles válidos: `debug`, `info`, `warn`, `error`, `none`.
   - Usar este modo solo mientras se diagnostica; no dejarlo persistido para operación normal.
 - Reporte operativo E2E en CI:
-  - Se genera `reports/e2e/critical-operational-metrics.json` y `reports/e2e/critical-operational-summary.md`.
-  - `durationMs` suma los intentos; `wallDurationMs` mide el tiempo total de Playwright. No son intercambiables cuando hay paralelismo. `slowestTests` (máximo 10) y `files` localizan el coste sin cambiar umbrales.
-  - Revisar `flaky`, `retriesUsed` y `durationMs` antes de aprobar release si hubo incidentes de estabilidad.
-  - Umbrales operativos definidos en `scripts/config/e2e-operational-thresholds.json`.
-  - El gate operativo con `--enforce` bloquea evidencia ausente, inválida, vacía o no limpia y `maxFlaky`; duración y reintentos siguen como advertencia operativa. Los informes JSON y Markdown se conservan incluso ante un fallo.
-  - Cada ejecución reemplaza sus informes JSON y Markdown. Para comparar el rendimiento, indica un JSON anterior con `E2E_BASELINE_METRICS_PATH`. Se comparan ejecuciones completas y limpias con el mismo conjunto de pruebas, navegador y resultados finales. Una referencia incompatible genera una advertencia y se omite la comparación.
-  - El informe conjunto está en `e2e-critical-emulator-artifacts`. Para capturas y trazas de un carril, abre su artefacto `e2e-critical-lane-<intento>-<carril>`. El informe de vista previa está en `preview-bootstrap-artifacts`.
+  - Los presupuestos de desempeño de flujos críticos viven en `scripts/config/flow-performance-budgets.json` y el gate `e2e-critical` sube capturas y trazas ante fallo por carril.
+  - Revisar estabilidad y fallos del gate `e2e-critical` y `preview-smoke` antes de aprobar release si hubo incidentes.
 
 ## Evidencia Mínima para Escalar a Ingeniería
 

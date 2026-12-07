@@ -3,6 +3,9 @@ import ts from 'typescript';
 const RELATIVE_JS_SPECIFIER = /^\.[^"']+\.js$/;
 
 const collectRelativeJsImports = content => {
+  if (!content.includes('.js') || (!content.includes('import') && !content.includes('export'))) {
+    return { static: [], dynamic: [] };
+  }
   const staticImports = new Set();
   const dynamicImports = new Set();
   const tree = ts.createSourceFile(

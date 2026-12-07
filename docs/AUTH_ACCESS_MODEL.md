@@ -560,7 +560,7 @@ que el enfermero ingrese con su RUT y clave HHR una sola vez por equipo, y no en
 - Todo lo demás (shell, datos clínicos, `userSettings`) conserva las doce horas.
 
 Rollback: borrar el fragmento y su entrada en `scripts/rulesSourceSupport.mjs` y en
-`scripts/config/firestore-rules-governance.json`; la colección queda sin acceso por la regla final.
+`scripts/check-firestore-rules-governance.mjs`; la colección queda sin acceso por la regla final.
 
 ## Transición y recuperación administrativa
 

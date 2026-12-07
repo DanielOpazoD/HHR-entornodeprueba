@@ -179,7 +179,9 @@ const isScopeNode = node =>
 export const localCalendarGetterLines =
   rule =>
   (source, relativePath = 'file.ts') => {
-    if (!source.includes('new Date')) return [];
+    if (!source.includes('new Date') || !/(?:getFullYear|getMonth|getDate|setHours)/.test(source)) {
+      return [];
+    }
     const tree = parseAst(source, relativePath);
     const sourceLines = source.split('\n');
     const allowed = new RegExp(`^\\s*// clinical-clock-allow ${rule}:\\s*\\S.*$`);
