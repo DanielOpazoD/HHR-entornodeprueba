@@ -40,6 +40,16 @@ const ALLOWED_COMPATIBILITY_REFERENCES: string[] = [];
 
 const toPosix = (value: string): string => value.split(path.sep).join('/');
 
+const fileContentCache = new Map<string, string>();
+const readCachedFile = (relativePath: string): string => {
+  let content = fileContentCache.get(relativePath);
+  if (content === undefined) {
+    content = fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
+    fileContentCache.set(relativePath, content);
+  }
+  return content;
+};
+
 const collectFiles = (relativeRoot: string, accumulator: string[]): void => {
   const absolute = path.join(ROOT, relativeRoot);
   if (!fs.existsSync(absolute)) return;
@@ -72,7 +82,7 @@ describe('retired legacy surfaces governance', () => {
     for (const root of SEARCH_ROOTS) collectFiles(root, candidateFiles);
 
     const matches = candidateFiles
-      .filter(relative => fs.readFileSync(path.join(ROOT, relative), 'utf8').includes(NEEDLE))
+      .filter(relative => readCachedFile(relative).includes(NEEDLE))
       .map(toPosix)
       .sort();
 
@@ -93,7 +103,7 @@ describe('retired legacy surfaces governance', () => {
           !/\.test\./.test(relative) && relative !== 'src/features/clinical-documents/public.ts'
       )
       .filter(relative => {
-        const content = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+        const content = readCachedFile(relative);
         return markers.some(marker => content.includes(marker));
       })
       .sort();
@@ -127,7 +137,7 @@ describe('retired legacy surfaces governance', () => {
           relative !== 'src/features/clinical-documents/domain/clinicalDocumentEpisodeTypes.ts'
       )
       .filter(relative => {
-        const content = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+        const content = readCachedFile(relative);
         return markers.some(marker => content.includes(marker));
       })
       .sort();

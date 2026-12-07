@@ -6,7 +6,6 @@ Centralizar los thresholds monitorables y los reportes base para soporte e ingen
 
 Fuentes obligatorias:
 
-- `reports/operational-health.md`
 - `docs/RUNBOOK_SYNC_RESILIENCE.md`
 - `docs/RUNBOOK_SUPPORT_OPERATIONS.md`
 
@@ -35,7 +34,7 @@ Budget complementario:
 
 ## Sync Queue
 
-Budgets monitoreables desde `reports/operational-health.md`:
+Budgets monitoreables en `Admin > System Health` y telemetría de sync:
 
 - tamaño de batch
 - retries máximos
@@ -54,9 +53,8 @@ Regla operativa:
 
 Si estos valores cambian:
 
-1. regenerar `reports/operational-health.md`
-2. revisar `docs/RUNBOOK_SYNC_RESILIENCE.md`
-3. correr `npm run check:operational-runbooks`
+1. revisar `docs/RUNBOOK_SYNC_RESILIENCE.md`
+2. correr `npm run check:operational-runbooks`
 
 ## Conflictos por Contexto
 
@@ -71,7 +69,7 @@ Contextos que soporte debe reconocer:
 - `metadata`
 - `unknown`
 
-Cada contexto tiene acción asociada en `reports/operational-health.md`.
+Cada contexto tiene acción operativa asociada en `docs/RUNBOOK_SYNC_RESILIENCE.md`.
 
 ## Runtime Asset Margin
 
@@ -103,7 +101,7 @@ Si una superficie cruza `near-limit`:
 
 ## Local Persistence
 
-Los budgets de degradación local se derivan desde `src/services/storage/indexeddb/indexedDbRecoveryBudgets.ts` y aparecen en `reports/operational-health.md`:
+Los budgets de degradación local se derivan desde `src/services/storage/indexeddb/indexedDbRecoveryBudgets.ts`:
 
 - open timeout
 - max background recovery attempts

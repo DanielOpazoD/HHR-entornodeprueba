@@ -2,9 +2,13 @@ import ts from 'typescript';
 
 export const lineOf = (source, index) => source.slice(0, index).split('\n').length;
 
+const HAS_INSTANT_SLICE_CANDIDATE =
+  /\.(?:slice|substring|substr)\s*\(\s*0\s*,\s*10\s*\)|\.split\s*\(\s*['"]T['"]\s*\)/;
+
 // Follow syntax and local aliases so assertions, fallbacks and arbitrary alias names cannot
 // conceal an instant. Explicit UTC calendar arithmetic stays calendar; ambiguous fields need a local reason.
 export const instantCalendarSliceLines = (source, relativePath) => {
+  if (!HAS_INSTANT_SLICE_CANDIDATE.test(source)) return [];
   const tree = ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true);
   const scopes = new Map();
   const isScope = node => ts.isSourceFile(node) || ts.isBlock(node) || ts.isFunctionLike(node);
@@ -162,6 +166,7 @@ const INSTANT_OPERATORS = new Set(
 // directly, through `.getTime()`/`.valueOf()` or through a local. Reading it back with local
 // getters is calendar.
 export const deviceWallClockInstantLines = (source, relativePath) => {
+  if (!source.includes('Date') || !/T\d{2}:\d{2}/.test(source)) return [];
   const tree = ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true);
   const initializers = new Map();
   const lines = new Set();
@@ -213,9 +218,13 @@ export const deviceWallClockInstantLines = (source, relativePath) => {
   return [...lines];
 };
 
+const HAS_RAW_OFFSET_CLOCK_CANDIDATE =
+  /\.(?:slice|substring|substr)\s*\(\s*11\b|\.split\s*\(\s*['"]T['"]\s*\)|\\d\{(?:1,2|2)\}[^\n]*:[^\n]*\\d\{2\}/;
+
 // Raw ISO clock extraction can preserve a mainland offset's digits instead of converting them.
 // This bounded syntax check does not infer external timestamp contracts: local reports need a reason.
 export const rawOffsetClockLines = (source, relativePath) => {
+  if (!HAS_RAW_OFFSET_CLOCK_CANDIDATE.test(source)) return [];
   const tree = ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true);
   const lines = new Set();
   const sourceLines = source.split('\n');

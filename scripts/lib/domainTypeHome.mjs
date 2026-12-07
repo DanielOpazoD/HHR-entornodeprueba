@@ -57,6 +57,13 @@ const runtimeExportsOf = (root, home) => {
  */
 export const isDomainTypeFacade = (file, source, root = process.cwd()) => {
   if (!file.startsWith('src/') || file.startsWith('src/types/')) return false;
+  if (
+    !source.includes('types/domain') &&
+    !source.includes('PatientData') &&
+    !source.includes('DailyRecord')
+  ) {
+    return false;
+  }
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const homeOf = specifier => {
     const resolved = specifier && resolveModule(file, specifier.text);

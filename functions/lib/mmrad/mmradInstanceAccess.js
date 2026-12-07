@@ -163,9 +163,6 @@ const verifyInstanceTicket = (
   return value;
 };
 
-const verifyUniversitasTicket = (ticket, subject, now = Date.now()) =>
-  verifyInstanceTicket(ticket, subject, now, { requireUniversitas: true });
-
 const sealShareAccess = access => {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', shareKey(), iv);
@@ -243,6 +240,5 @@ module.exports = {
   universitasInstanceRequest,
   validatedWadoServer,
   verifyInstanceTicket,
-  verifyUniversitasTicket,
   viewerStudyFromHtml,
 };

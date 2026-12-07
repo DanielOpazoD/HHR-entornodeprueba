@@ -130,12 +130,6 @@ const preserveRayenClinicalFields = ({
   return nextRecord;
 };
 
-const isRayenClinicalBatchEnforced = policySnapshot => {
-  if (!policySnapshot?.exists) return false;
-  const policy = policySnapshot.data?.() || {};
-  return policy.schemaVersion === 2 && policy.clinicalBatchMode === 'enforced';
-};
-
 const isRayenClinicalWriteFenceActive = policySnapshot => {
   if (!policySnapshot?.exists) return false;
   const policy = policySnapshot.data?.() || {};
@@ -165,7 +159,6 @@ module.exports = {
   RAYEN_CLINICAL_FIELDS,
   RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
-  isRayenClinicalBatchEnforced,
   isRayenClinicalWriteFenceActive,
   preserveRayenClinicalFields,
 };

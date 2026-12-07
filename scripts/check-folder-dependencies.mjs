@@ -289,7 +289,7 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
   }
 
   const layerViolations = collectIntraLayerViolations(edges);
-  const consumersOf = computeConsumers(root, appFiles, edges, layerOf, featureLayer);
+  let cachedConsumersOf = null;
   const describe = file => {
     const folder = folderOf(file);
     return { folder, layer: layerOf.get(folder), name: nameOf.get(layerOf.get(folder)) };
@@ -305,7 +305,10 @@ export const analyzeFolderDependencies = (root = process.cwd()) => {
     netlifyAllowedMaxLayer: netlifyBoundary?.allowedMaxLayer ?? null,
     layerViolations,
     policy: policy.policy,
-    consumersOf,
+    get consumersOf() {
+      cachedConsumersOf ??= computeConsumers(root, appFiles, edges, layerOf, featureLayer);
+      return cachedConsumersOf;
+    },
     describe,
   };
 };

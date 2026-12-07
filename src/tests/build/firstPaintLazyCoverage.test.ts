@@ -45,9 +45,6 @@ it.each([
   'const NewMount = lazy(() => import(componentPath));',
 ])('fails closed when a new fixture adds an unclassified mount: %s', source => {
   expect(() =>
-    assertFirstPaintLazyCoverage([
-      ...sources,
-      { file: 'src/features/census/components/Fixture.tsx', source },
-    ])
+    assertFirstPaintLazyCoverage([{ file: 'src/features/census/components/Fixture.tsx', source }])
   ).toThrow(/Unclassified first-paint lazy mounts/);
 });

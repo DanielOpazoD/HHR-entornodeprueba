@@ -4,19 +4,24 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkImportCycles } from '../../../scripts/check-import-cycles.mjs';
 
 const GUARD = path.resolve('scripts/check-import-cycles.mjs');
 const roots: string[] = [];
 
-/** Runs the guard on a synthetic repository made of `files`. */
-const runGuard = (files: Record<string, string>) => {
+const createFixtureRoot = (files: Record<string, string>) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-import-cycles-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
     writeFileSync(path.join(root, relativePath), content);
   }
-  const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
+  return root;
+};
+
+/** Runs the guard in-process on a synthetic repository made of `files`. */
+const runGuard = (files: Record<string, string>) => {
+  const result = checkImportCycles(createFixtureRoot(files));
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
 
@@ -104,12 +109,14 @@ describe('check-import-cycles', () => {
     );
   });
 
-  it('reports a module that imports itself', () => {
-    const { status, output } = runGuard({
+  it('reports a module that imports itself (CLI entrypoint smoke)', () => {
+    const root = createFixtureRoot({
       'src/self/index.ts': "import { x } from '.';\nexport const x = 1;\nexport const y = x;\n",
     });
+    const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
+    const output = `${result.stdout}${result.stderr}`;
 
-    expect(status).toBe(1);
+    expect(result.status).toBe(1);
     expect(output).toContain('[1 files] src/self/index.ts');
   });
 });

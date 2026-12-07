@@ -68,7 +68,6 @@ Umbrales operativos:
 
 - `warning`: `oldestPendingAgeMs >= 5 min` o `retryingSyncTasks >= 1`
 - `critical`: `oldestPendingAgeMs >= 15 min` o `retryingSyncTasks >= 3` o `failed/conflict > 0`
-- Snapshot técnico base: `reports/operational-health.md`
 - Budgets completos: `docs/RUNBOOK_OPERATIONAL_BUDGETS.md`
 
 ## Diagnostico rapido del arranque
@@ -439,7 +438,7 @@ Si el conflicto fue clasificado por contexto, priorizar esta revisión:
 - `metadata`: revisar `lastUpdated`, `schemaVersion`, `dateTimestamp` y reapertura.
 - `unknown`: escalar a ingeniería con paths afectados y evidencia.
 
-Referencia: `reports/operational-health.md` y `conflictos por contexto` allí listados.
+Referencia: `src/services/repositories/conflictResolutionDomainPolicy.ts` y `docs/RUNBOOK_OPERATIONAL_BUDGETS.md`.
 
 ## Diagnóstico local (desarrollo/soporte técnico)
 

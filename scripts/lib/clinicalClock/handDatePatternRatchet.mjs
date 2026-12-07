@@ -64,13 +64,18 @@ const countsHandDatePattern = file =>
   !CALENDAR_SOURCES.has(file);
 
 /** Hand-written date patterns in the working tree, every occurrence (`rg -o -F` counts them). */
-const handDatePatterns = root =>
-  [
-    ...walkIn(root, 'src', countsHandDatePattern),
-    ...walkIn(root, 'functions/lib', countsHandDatePattern),
-  ]
-    .map(file => fs.readFileSync(path.join(root, file), 'utf8'))
+const handDatePatterns = (root, options = {}) => {
+  const files = options.files
+    ? options.files.filter(countsHandDatePattern)
+    : [
+        ...walkIn(root, 'src', countsHandDatePattern),
+        ...walkIn(root, 'functions/lib', countsHandDatePattern),
+      ];
+  const readSource = options.readSource ?? (file => fs.readFileSync(path.join(root, file), 'utf8'));
+  return files
+    .map(readSource)
     .reduce((total, source) => total + source.split(HAND_DATE_PATTERN).length - 1, 0);
+};
 
 /** The same count at commit `base`, or null when git cannot read it. */
 const baseHandDatePatterns = (root, base) => {
@@ -91,7 +96,7 @@ const baseHandDatePatterns = (root, base) => {
 };
 
 /** Fails when hand-written date patterns grew from the base; without a base, says so. */
-export const handDatePatternRatchet = (root, env) => {
+export const handDatePatternRatchet = (root, env, options = {}) => {
   const resolved = resolveBookBase(root, env);
   if (resolved.error) return { violation: resolved.error };
   if (!resolved.base)
@@ -101,7 +106,7 @@ export const handDatePatternRatchet = (root, env) => {
     };
   const before = baseHandDatePatterns(root, resolved.base);
   if (before === null) return { violation: `git grep could not read base ${resolved.base}` };
-  const now = handDatePatterns(root);
+  const now = handDatePatterns(root, options);
   return now > before
     ? {
         violation: `${now} hand-written \\d{4}-\\d{2}-\\d{2} patterns, ${before} at the base ${resolved.base.slice(0, 9)}: validate a calendar day with isCalendarDate() from src/utils/clinicalDateUtils (isCalendarDay() from functions/lib/hospitalCalendarDay on the server)`,

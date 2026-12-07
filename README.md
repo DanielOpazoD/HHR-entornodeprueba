@@ -18,4 +18,4 @@ React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + TanStack Query + Dexie (Indexe
 
 ## Evidencia y estado
 
-`reports/` no se versiona: para evaluar un PR o commit, consultar la corrida de CI del SHA correspondiente (`ci-summary`, `critical-coverage`, `sync-convergence`, `operational-health`). Ver [PROJECT_STATUS.md](PROJECT_STATUS.md).
+`reports/` no se versiona: para evaluar un PR o commit, consultar la corrida de CI del SHA correspondiente (`ci-summary`, `quality-static`, `unit-shards`, `build-budget`, emuladores y `e2e-critical`). Ver [PROJECT_STATUS.md](PROJECT_STATUS.md).

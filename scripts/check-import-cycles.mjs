@@ -19,9 +19,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { listProductionSources, resolveSpecifier } from './lib/sourceModules.mjs';
 
-const ROOT = process.cwd();
 const ROOTS = ['src', 'functions/lib', 'netlify/functions'];
 const STATEMENT =
   /^[ \t]*(?:import|export)[ \t]+([^;]*?)[ \t]*\bfrom[ \t]*['"]([^'"]+)['"]|^[ \t]*import[ \t]*['"]([^'"]+)['"]|\brequire\([ \t]*['"]([^'"]+)['"][ \t]*\)/gm;
@@ -39,11 +39,11 @@ const isTypeOnly = clause => {
 };
 
 /** Runtime import graph: file → files it imports by value at module evaluation. */
-const buildRuntimeImportGraph = files => {
+const buildRuntimeImportGraph = (root, files) => {
   const fileSet = new Set(files);
   const graph = new Map();
   for (const file of files) {
-    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
     const targets = new Set();
     for (const match of source.matchAll(STATEMENT)) {
       const clause = (match[1] ?? '').trim();
@@ -95,21 +95,31 @@ const findCycles = graph => {
   return cycles;
 };
 
-const files = ROOTS.flatMap(root => listProductionSources(ROOT, root));
-const graph = buildRuntimeImportGraph(files);
-const cycles = findCycles(graph);
+export const checkImportCycles = (root = process.cwd()) => {
+  const files = ROOTS.flatMap(dir => listProductionSources(root, dir));
+  const graph = buildRuntimeImportGraph(root, files);
+  const cycles = findCycles(graph);
 
-if (cycles.length === 0) {
-  const edges = [...graph.values()].reduce((total, targets) => total + targets.size, 0);
-  console.log(
-    `Import cycle check passed (${files.length} files, ${edges} runtime imports, 0 cycles).`
-  );
-  process.exit(0);
+  if (cycles.length === 0) {
+    const edges = [...graph.values()].reduce((total, targets) => total + targets.size, 0);
+    return {
+      status: 0,
+      stdout: `Import cycle check passed (${files.length} files, ${edges} runtime imports, 0 cycles).\n`,
+      stderr: '',
+    };
+  }
+
+  const lines = [
+    '\nRuntime import cycles (static value imports and require calls):',
+    ...cycles.map(cycle => `- [${cycle.length} files] ${cycle.join(' ↔ ')}`),
+    '\nBreak each cycle by moving the shared piece to the module that owns it or into a leaf module. In ESM code, import() also works; a require() inside a function does not.',
+  ];
+  return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
+};
+
+if (isDirectCliEntry(import.meta.url)) {
+  const { status, stdout, stderr } = checkImportCycles();
+  if (stdout) process.stdout.write(stdout);
+  if (stderr) process.stderr.write(stderr);
+  process.exit(status);
 }
-
-console.error('\nRuntime import cycles (static value imports and require calls):');
-for (const cycle of cycles) console.error(`- [${cycle.length} files] ${cycle.join(' ↔ ')}`);
-console.error(
-  '\nBreak each cycle by moving the shared piece to the module that owns it or into a leaf module. In ESM code, import() also works; a require() inside a function does not.'
-);
-process.exit(1);

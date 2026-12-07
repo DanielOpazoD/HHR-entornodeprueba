@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { execSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../../../');
+
+const collectOriginalDataFiles = (relativeDir: string, acc: string[]): void => {
+  for (const entry of fs.readdirSync(path.join(ROOT, relativeDir), { withFileTypes: true })) {
+    const child = `${relativeDir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (child !== 'src/tests') collectOriginalDataFiles(child, acc);
+      continue;
+    }
+    if (!/\.(?:ts|tsx)$/.test(entry.name)) continue;
+    if (fs.readFileSync(path.join(ROOT, child), 'utf8').includes('originalData')) {
+      acc.push(child);
+    }
+  }
+};
 
 /**
  * `originalData` holds the pre-movement patient snapshot inside completed
@@ -33,14 +47,9 @@ const isAllowedOriginalDataPath = (relativePath: string): boolean =>
 
 describe('originalData business governance', () => {
   it('confines originalData references to non-UI domain, application, service, audit and undo layers', () => {
-    const command =
-      'grep -rl "originalData" src --include="*.ts" --include="*.tsx" | grep -v "src/tests/" | grep -v "\\.md$"';
-    const rawOutput = execSync(command, { cwd: ROOT, encoding: 'utf8' });
-    const referencedFiles = rawOutput
-      .split('\n')
-      .map(line => line.trim())
-      .filter(Boolean)
-      .sort();
+    const referencedFiles: string[] = [];
+    collectOriginalDataFiles('src', referencedFiles);
+    referencedFiles.sort();
 
     const uiTsxReferences = referencedFiles.filter(file => file.endsWith('.tsx'));
     expect(uiTsxReferences, 'React (.tsx) UI components must never read originalData').toEqual([]);
