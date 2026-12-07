@@ -56,13 +56,13 @@ export class SectionErrorBoundary extends Component<Props, State> {
           style={{ minHeight: fallbackHeight }}
         >
           <div className="flex items-start gap-3">
-            <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5\" size={20} />
+            <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
             <div className="flex-1">
               <h4 className="font-medium text-red-800 mb-1">Error en {sectionName}</h4>
               <p className="text-sm text-red-600 mb-3">
                 Esta sección tuvo un problema. El resto de la aplicación sigue funcionando.
               </p>
-              {error && (
+              {import.meta.env.DEV && error && (
                 <details className="mb-3">
                   <summary className="text-xs text-red-500 cursor-pointer hover:underline">
                     Ver detalles técnicos

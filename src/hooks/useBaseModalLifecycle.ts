@@ -204,6 +204,7 @@ export const useBaseModalLifecycle = ({
   onClose,
   onConfirm,
   initialFocusRef,
+  closeOnEscape = true,
   lifecycleDependencies,
 }: {
   isOpen: boolean;
@@ -211,11 +212,14 @@ export const useBaseModalLifecycle = ({
   /** Optional: pressing Enter (outside a textarea/button/select) triggers this — "grabar/aceptar". */
   onConfirm?: () => void;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Set to false when a modal manages custom multi-step Escape or is non-dismissible. */
+  closeOnEscape?: boolean;
   lifecycleDependencies?: BaseModalLifecycleDependencies;
 }) => {
   const modalRef = React.useRef<HTMLDivElement>(null);
   const onCloseRef = React.useRef(onClose);
   const onConfirmRef = React.useRef(onConfirm);
+  const closeOnEscapeRef = React.useRef(closeOnEscape);
   const dependencies = React.useMemo(
     () => resolveBaseModalLifecycleDependencies(lifecycleDependencies),
     [lifecycleDependencies]
@@ -224,7 +228,8 @@ export const useBaseModalLifecycle = ({
   React.useEffect(() => {
     onCloseRef.current = onClose;
     onConfirmRef.current = onConfirm;
-  }, [onClose, onConfirm]);
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [closeOnEscape, onClose, onConfirm]);
 
   useScrollLock(isOpen);
 
@@ -265,9 +270,11 @@ export const useBaseModalLifecycle = ({
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      const focusedDialog = runtimeDocument.activeElement?.closest('[role="dialog"]');
+      const focusedDialog = runtimeDocument.activeElement?.closest(
+        '[role="dialog"], [role="alertdialog"]'
+      );
       if (focusedDialog && focusedDialog !== modalRef.current) return;
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && closeOnEscapeRef.current) {
         onCloseRef.current();
       }
 
@@ -294,7 +301,11 @@ export const useBaseModalLifecycle = ({
       if (!pending || !modalRef.current) return;
       clearPendingSegmentedTab();
       const target = event.target as HTMLElement | null;
-      if (target && (modalRef.current.contains(target) || target.closest('[role="dialog"]'))) {
+      if (
+        target &&
+        (modalRef.current.contains(target) ||
+          target.closest('[role="dialog"], [role="alertdialog"]'))
+      ) {
         return;
       }
       const focusableElements = sequentialControls(modalRef.current);

@@ -22,6 +22,7 @@ import { usePhotoLightboxZoom } from '../hooks/usePhotoLightboxZoom';
 import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCarePhotoTime';
 import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useScrollLock } from '@/hooks/useScrollLock';
 
 interface PhotoLightboxProps {
   photos: WoundCarePhoto[];
@@ -194,13 +195,8 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
     handleCancelEditDesc,
   ]);
 
-  // Lock body scroll
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, []);
+  // Lock body scroll using ref-counted hook so nested overlays (WoundCareModal) keep their lock
+  useScrollLock(Boolean(photo));
 
   if (!photo) return null;
 

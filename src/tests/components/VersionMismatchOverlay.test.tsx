@@ -40,6 +40,8 @@ describe('VersionMismatchOverlay', () => {
 
     render(<VersionMismatchOverlay />);
 
+    const dialog = screen.getByRole('alertdialog', { name: /actualización obligatoria/i });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByText('App: v42')).toBeInTheDocument();
     expect(screen.getByText('Nube: v43')).toBeInTheDocument();
   });

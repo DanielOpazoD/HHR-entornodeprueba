@@ -33,7 +33,7 @@ describe('managed RUT session monitoring', () => {
     lookup.role.mockResolvedValue(role);
     const revoked = vi.fn().mockResolvedValue(undefined);
     stop = watchNursingSession(user(), revoked);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(180_000);
     expect(lookup.role).toHaveBeenCalledTimes(2);
     expect(revoked).not.toHaveBeenCalled();
   });
@@ -44,7 +44,7 @@ describe('managed RUT session monitoring', () => {
     stop = watchNursingSession(user(), revoked);
     await vi.advanceTimersByTimeAsync(0);
     expect(revoked).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(180_000);
     expect(revoked).toHaveBeenCalledOnce();
   });
 
@@ -122,7 +122,7 @@ describe('managed RUT session monitoring', () => {
     expect(lookup.role).toHaveBeenCalledTimes(1);
 
     // Periodic interval fires while the initial role check is still pending.
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(180_000);
     expect(lookup.role).toHaveBeenCalledTimes(1);
 
     resolveInitial('nurse_hospital');
@@ -130,6 +130,46 @@ describe('managed RUT session monitoring', () => {
     expect(lookup.clear).toHaveBeenCalledOnce();
     expect(lookup.role).toHaveBeenCalledTimes(2);
     expect(revoked).toHaveBeenCalledOnce();
+  });
+
+  it('throttles rapid alt-tab visibility returns within the 45s cooldown window', async () => {
+    lookup.role.mockResolvedValue('admin');
+    const revoked = vi.fn().mockResolvedValue(undefined);
+    stop = watchNursingSession(user(), revoked);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.role).toHaveBeenCalledTimes(1);
+
+    // Returning within 45s of the last confirmed check does not trigger a duplicate read.
+    setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(10_000);
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.role).toHaveBeenCalledTimes(1);
+
+    // Returning after 45s forces a fresh role check.
+    setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(45_000);
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.role).toHaveBeenCalledTimes(2);
+  });
+
+  it('backs off after transient lookup errors and resumes immediately on online', async () => {
+    lookup.role.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('admin');
+    const revoked = vi.fn().mockResolvedValue(undefined);
+    stop = watchNursingSession(user(), revoked);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.role).toHaveBeenCalledTimes(1);
+
+    // Within the 120s backoff window, the 60s heartbeat does not hammer the server.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lookup.role).toHaveBeenCalledTimes(1);
+
+    // Regaining connectivity clears backoff and re-checks immediately.
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookup.role).toHaveBeenCalledTimes(2);
+    expect(revoked).not.toHaveBeenCalled();
   });
 
   it('ignores an obsolete denial and stops polling after detachment', async () => {

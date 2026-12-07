@@ -54,6 +54,20 @@ describe('useVersionCheck', () => {
     expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
   });
 
+  it('skips interval version checks while the tab is hidden', async () => {
+    const visibilitySpy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      renderHook(() => useVersionCheck());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      });
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(1);
+    } finally {
+      visibilitySpy.mockRestore();
+    }
+  });
+
   it('re-checks when the window regains focus', async () => {
     renderHook(() => useVersionCheck());
 

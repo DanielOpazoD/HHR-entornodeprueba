@@ -3,8 +3,8 @@ import { FlaskConical } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { useAuth } from '@/context/AuthContext';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
-import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { CLINICAL_TIME_ZONE, getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 import { useCensusLaboratoryInbox } from '../hooks/useCensusLaboratoryInbox';
 import type {
   CensusLabEntry,
@@ -165,7 +165,12 @@ const InboxContent = ({
         </p>
         {error && (
           <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <p>{error.message}</p>
+            <p>
+              {resolveClinicalErrorMessage(
+                error,
+                'No se pudo consultar la bandeja de laboratorio. Intenta nuevamente.'
+              )}
+            </p>
             <button
               className="mt-2 underline"
               onClick={() => {

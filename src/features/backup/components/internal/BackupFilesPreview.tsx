@@ -9,6 +9,7 @@ import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSup
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import type { BaseStoredFile } from '@/types/backupArtifacts';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 const ExcelViewerModal = React.lazy(() =>
   import('@/features/backup/components/ExcelViewerModal').then(module => ({
@@ -43,7 +44,12 @@ export const BackupFilesPreview: React.FC<BackupFilesPreviewProps> = ({
     return (
       <BaseModal isOpen onClose={onClose} title={previewFile.name}>
         {link.isError ? (
-          <p role="alert">{link.error.message}</p>
+          <p role="alert">
+            {resolveClinicalErrorMessage(
+              link.error,
+              'No se pudo abrir el respaldo. Intenta nuevamente.'
+            )}
+          </p>
         ) : (
           <p role="status">Abriendo respaldo…</p>
         )}

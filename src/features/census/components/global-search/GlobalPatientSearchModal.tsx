@@ -17,6 +17,7 @@ import { SearchResultsSkeleton } from '@/features/census/components/global-searc
 import type { ClinicalDocSummary } from '@/features/census/components/global-search/globalSearchContracts';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents';
 import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 
 const LazyClinicalDocumentsModal = lazyWithRetry(() =>
   import('@/features/clinical-documents').then(module => ({
@@ -92,19 +93,22 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
   );
   const inputRef = useRef<HTMLInputElement>(null);
   const resetRef = useRef(search.reset);
+  const { modalRef } = useBaseModalLifecycle({
+    isOpen,
+    onClose: handleClose,
+    initialFocusRef: inputRef,
+    closeOnEscape: false,
+  });
 
   useEffect(() => {
     resetRef.current = search.reset;
   }, [search.reset]);
 
-  // Focus input on open, reset state on close
+  // Reset search state on close
   useEffect(() => {
     if (!isOpen) {
       resetRef.current();
-      return undefined;
     }
-    const raf = requestAnimationFrame(() => inputRef.current?.focus());
-    return () => cancelAnimationFrame(raf);
   }, [isOpen]);
 
   // Handle Escape at document level so clicking non-focusable areas inside the dialog
@@ -165,7 +169,9 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center pt-[2vh] px-4"
+      ref={modalRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[100] flex items-start justify-center pt-[2vh] px-4 outline-none"
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
       role="dialog"

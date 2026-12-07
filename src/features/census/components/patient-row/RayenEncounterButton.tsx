@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useNotification } from '@/context/UIContext';
 import { requestRayenEncounterNavigation } from '@/features/rayen-import/clinical-panel';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface RayenEncounterButtonProps {
   bedId: string;
@@ -37,7 +38,10 @@ export const RayenEncounterButton: React.FC<RayenEncounterButtonProps> = ({
     } catch (error) {
       notifyError(
         'No se pudo abrir Eloísa',
-        error instanceof Error ? error.message : String(error)
+        resolveClinicalErrorMessage(
+          error,
+          'Ocurrió un problema de comunicación al intentar abrir Eloísa.'
+        )
       );
     } finally {
       setIsOpening(false);

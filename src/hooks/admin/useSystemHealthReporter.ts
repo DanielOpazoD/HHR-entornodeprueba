@@ -180,6 +180,9 @@ export const useSystemHealthReporter = (enabled = true) => {
 
     // Setup interval for periodic reporting
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
       // Only report if enough time has passed (throttle)
       if (Date.now() - lastReportTime.current >= REPORT_INTERVAL_MS - 5000) {
         reportHealth();

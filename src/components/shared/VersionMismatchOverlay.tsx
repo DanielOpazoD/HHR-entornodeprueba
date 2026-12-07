@@ -1,6 +1,9 @@
 import React from 'react';
 import { RefreshCw, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useVersion } from '@/context/VersionContext';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+
+const NOOP_CLOSE = () => undefined;
 
 /**
  * Blocking overlay for version mismatch detection.
@@ -8,6 +11,11 @@ import { useVersion } from '@/context/VersionContext';
  */
 export const VersionMismatchOverlay: React.FC = () => {
   const { isOutdated, appVersion, remoteVersion, forceUpdate, updateReason } = useVersion();
+  const { modalRef } = useBaseModalLifecycle({
+    isOpen: isOutdated,
+    onClose: NOOP_CLOSE,
+    closeOnEscape: false,
+  });
 
   if (!isOutdated) return null;
 
@@ -21,13 +29,22 @@ export const VersionMismatchOverlay: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-[10000] bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden">
-      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-red-200 overflow-hidden animate-scale-in">
+      <div
+        ref={modalRef}
+        tabIndex={-1}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="version-mismatch-title"
+        className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-red-200 overflow-hidden animate-scale-in outline-none"
+      >
         {/* Header */}
         <div className="bg-red-600 p-6 flex flex-col items-center text-white text-center">
           <div className="bg-white/20 p-3 rounded-full mb-4">
-            <ShieldAlert size={48} className="text-white" />
+            <ShieldAlert size={48} className="text-white" aria-hidden="true" />
           </div>
-          <h2 className="text-2xl font-bold">{headerTitle}</h2>
+          <h2 id="version-mismatch-title" className="text-2xl font-bold">
+            {headerTitle}
+          </h2>
         </div>
 
         {/* Content */}

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { render, renderHook } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTableConfig } from '@/context/TableConfigContext';
 import { TableConfigProvider } from '@/context/TableConfigProvider';
+import * as tableConfigService from '@/services/storage/tableConfigService';
 import {
   DEFAULT_COLUMN_WIDTHS,
   cacheTableConfigLocally,
@@ -80,12 +81,49 @@ describe('TableConfigProvider', () => {
         return null;
       });
       const stableChild = <Consumer />;
-      const { rerender } = render(<TableConfigProvider>{stableChild}</TableConfigProvider>);
+      const { rerender, unmount } = render(
+        <TableConfigProvider>{stableChild}</TableConfigProvider>
+      );
 
       expect(consumerRenders).toBe(1);
       rerender(<TableConfigProvider>{stableChild}</TableConfigProvider>);
       rerender(<TableConfigProvider>{stableChild}</TableConfigProvider>);
       expect(consumerRenders).toBe(1);
+      unmount();
     }
   );
+
+  it('uses a single-shot loadTableConfig read until edit mode opens a live subscription', async () => {
+    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    const loadSpy = vi
+      .spyOn(tableConfigService, 'loadTableConfig')
+      .mockResolvedValueOnce(getDefaultConfig());
+    const unsubscribe = vi.fn();
+    const subscribeSpy = vi
+      .spyOn(tableConfigService, 'subscribeToTableConfig')
+      .mockReturnValueOnce(unsubscribe);
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, unmount } = renderHook(() => useTableConfig(), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(loadSpy).toHaveBeenCalledOnce();
+    expect(subscribeSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.setEditMode(true);
+    });
+    expect(subscribeSpy).toHaveBeenCalledOnce();
+
+    act(() => {
+      result.current.setEditMode(false);
+    });
+    expect(unsubscribe).toHaveBeenCalledOnce();
+
+    unmount();
+    loadSpy.mockRestore();
+    subscribeSpy.mockRestore();
+  });
 });

@@ -14,6 +14,7 @@ import {
   type TableConfig,
 } from '@/services/storage/tableConfigDefaults';
 import {
+  loadTableConfig,
   saveTableConfig,
   setFirestoreEnabled as setTableConfigFirestoreEnabled,
   subscribeToTableConfig,
@@ -39,6 +40,32 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
 
+    let cancelled = false;
+    void loadTableConfig()
+      .then(loadedConfig => {
+        if (cancelled) return;
+        if (!localUpdateRef.current) {
+          setConfig(loadedConfig);
+        }
+        localUpdateRef.current = false;
+        setHasRemoteConfigSnapshot(true);
+      })
+      .catch(error => {
+        if (cancelled) return;
+        tableConfigLogger.error('Failed to load table config', error);
+        setHasRemoteConfigSnapshot(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteSyncStatus, remoteTableConfigDisabled]);
+
+  useEffect(() => {
+    if (remoteSyncStatus !== 'ready' || remoteTableConfigDisabled || !isEditMode) {
+      return;
+    }
+
     const unsubscribe = subscribeToTableConfig(newConfig => {
       if (!localUpdateRef.current) {
         setConfig(newConfig);
@@ -48,7 +75,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
     });
 
     return () => unsubscribe();
-  }, [remoteSyncStatus, remoteTableConfigDisabled]);
+  }, [remoteSyncStatus, remoteTableConfigDisabled, isEditMode]);
 
   const debouncedSave = useCallback((newConfig: TableConfig) => {
     if (saveTimeoutRef.current) {
