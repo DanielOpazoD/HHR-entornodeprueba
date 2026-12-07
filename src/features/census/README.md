@@ -199,7 +199,7 @@ al cambiar de paciente; el reintento no modifica datos clínicos ni el protocolo
 
 ### Fuentes para copiar un día vacío
 
-El recorrido activo es `useCensusViewModel` → `src/features/census/hooks/useCensusLogic.ts` →
+El recorrido activo es `src/features/census/hooks/useCensusViewModel.ts` →
 `src/features/census/hooks/useCensusPromptState.ts` → `src/features/census/hooks/censusPromptController.ts`.
 Este flujo vive en una única implementación dentro de la feature; sus pruebas ejercitan
 el hook con los lectores como puertos simulados y el controller puro en su suite propia.

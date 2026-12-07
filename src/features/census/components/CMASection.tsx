@@ -4,10 +4,13 @@ import { Scissors } from 'lucide-react';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import { CMA_TABLE_HEADERS } from '@/features/census/controllers/censusMovementTableHeaders';
+import {
+  CMA_TABLE_HEADERS,
+  resolveMovementSectionState,
+} from '@/features/census/controllers/censusMovementTableHeaders';
 import { CensusMovementSection } from '@/features/census/components/CensusMovementSection';
 import { CmaSectionRow } from '@/features/census/components/CmaSectionRow';
-import { useCmaSectionModel } from '@/features/census/hooks/useCmaSectionModel';
+import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActions';
 import { useCensusMovementData } from '@/features/census/hooks/useCensusMovementData';
 
 export const CMASection: React.FC = () => {
@@ -17,8 +20,14 @@ export const CMASection: React.FC = () => {
   const { updatePatientMultiple } = useDailyRecordBedActions();
   const { confirm } = useConfirmDialog();
   const { error: notifyError } = useNotification();
-  const sectionModel = useCmaSectionModel({
-    cma,
+  const sectionState = resolveMovementSectionState(cma);
+  const {
+    handleUpdate,
+    handleUndo,
+    handleDelete,
+    handleConvertToDischarge,
+    handleConvertToTransfer,
+  } = useCmaSectionActions({
     confirm,
     notifyError,
     updateCMA,
@@ -31,7 +40,7 @@ export const CMASection: React.FC = () => {
 
   return (
     <CensusMovementSection
-      model={sectionModel}
+      model={sectionState}
       title="Hospitalización Diurna"
       subtitle="CMA / PMA"
       emptyMessage="Sin registros para el día seleccionado."
@@ -45,11 +54,11 @@ export const CMASection: React.FC = () => {
         <CmaSectionRow
           item={item}
           recordDate={recordDate}
-          onUpdate={sectionModel.handleUpdate}
-          onUndo={sectionModel.handleUndo}
-          onDelete={sectionModel.handleDelete}
-          onConvertToDischarge={sectionModel.handleConvertToDischarge}
-          onConvertToTransfer={sectionModel.handleConvertToTransfer}
+          onUpdate={handleUpdate}
+          onUndo={handleUndo}
+          onDelete={handleDelete}
+          onConvertToDischarge={handleConvertToDischarge}
+          onConvertToTransfer={handleConvertToTransfer}
         />
       )}
     ></CensusMovementSection>

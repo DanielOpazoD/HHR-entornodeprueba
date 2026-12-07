@@ -46,7 +46,6 @@ describe('censusRecipientListUseCases', () => {
   const browserRuntime: CensusEmailBrowserRuntime = {
     getLegacyRecipients: () => null,
     clearLegacyRecipients: vi.fn(),
-    writeClipboard: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {

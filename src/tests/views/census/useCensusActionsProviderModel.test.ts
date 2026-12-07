@@ -118,4 +118,37 @@ describe('useCensusActionsProviderModel', () => {
       time: '07:45',
     });
   });
+
+  it('keeps commandsValue referentially stable across modal state changes', () => {
+    mockedUseDailyRecordBedActions.mockReturnValue({
+      clearPatient: vi.fn(),
+      moveOrCopyPatient: vi.fn(),
+      copyPatientToDate: vi.fn().mockResolvedValue(undefined),
+    });
+    mockedUseDailyRecordMovementActions.mockReturnValue({
+      addDischarge: vi.fn(),
+      updateDischarge: vi.fn(),
+      addTransfer: vi.fn(),
+      updateTransfer: vi.fn(),
+      addCMA: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useCensusActionsProviderModel());
+    const initialCommands = result.current.commandsValue;
+
+    act(() => {
+      result.current.stateValue.setActionState({
+        type: 'move',
+        sourceBedId: 'R1',
+        targetBedId: 'R2',
+      });
+    });
+
+    expect(result.current.commandsValue).toBe(initialCommands);
+    expect(result.current.stateValue.actionState).toEqual({
+      type: 'move',
+      sourceBedId: 'R1',
+      targetBedId: 'R2',
+    });
+  });
 });

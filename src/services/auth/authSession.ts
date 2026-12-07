@@ -23,26 +23,23 @@ import {
   rememberConfirmedAuthRole,
   clearRecentAuthRoleLookups,
 } from '@/services/auth/authRoleLookup';
-import { type AuthRuntime, defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import {
+  type AuthRuntime,
+  type AuthRuntimeOptions,
+  defaultAuthRuntime,
+} from '@/services/firebase-runtime/authRuntime';
 import { toAuthUser } from '@/services/auth/authShared';
 import { toResolvedAuthSessionState } from '@/services/auth/authSessionState';
 import { getLogoutRevision } from '@/services/auth/authLogoutState';
 import { markPerf } from '@/shared/runtime/perfAudit';
 
-interface AuthRuntimeOptions {
-  authRuntime?: AuthRuntime;
-}
-
 // Explicit logout invalidates pending resolutions before Firebase emits null.
 let logoutGeneration = 0;
-
-const resolveAuthRuntime = ({ authRuntime }: AuthRuntimeOptions = {}): AuthRuntime =>
-  authRuntime ?? defaultAuthRuntime;
 
 export const signOut = async (options?: AuthRuntimeOptions): Promise<void> => {
   logoutGeneration += 1;
   clearConfirmedAuthRole();
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   await authRuntime.ready;
   clearRecentAuthRoleLookups();
   resetAuthClaimSyncSnapshot();
@@ -53,7 +50,7 @@ export const onAuthSessionStateChange = (
   callback: (sessionState: AuthSessionState) => void | Promise<void>,
   options?: AuthRuntimeOptions
 ): (() => void) => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   let active = true;
   let revision = 0;
   let unsubscribeAuth = () => {};
@@ -212,7 +209,7 @@ export const onAuthSessionStateChange = (
 export const resolveCurrentAuthSessionState = async (
   options?: AuthRuntimeOptions
 ): Promise<AuthSessionState | null> => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   const generation = logoutGeneration;
   const closureRevision = getLogoutRevision();
   markPerf('auth-current:runtime-ready-wait-start');
@@ -298,7 +295,7 @@ export const resolveCurrentAuthSessionState = async (
 };
 
 export const getCurrentAuthSessionState = (options?: AuthRuntimeOptions): AuthSessionState => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   const user = authRuntime.getCurrentUser();
   if (!user) {
     return createUnauthenticatedAuthSessionState();

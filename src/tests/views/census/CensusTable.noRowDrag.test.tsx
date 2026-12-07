@@ -7,7 +7,6 @@ import {
   useDailyRecordRecord,
   useDailyRecordMeta,
   useDailyRecordMovements,
-  useDailyRecordOverrides,
 } from '@/context/DailyRecordContext';
 import {
   useDailyRecordBedActions,
@@ -33,7 +32,6 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordMovements: vi.fn(),
   useDailyRecordBeds: vi.fn(),
   useDailyRecordMeta: vi.fn(),
-  useDailyRecordOverrides: vi.fn(),
 }));
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
   useDailyRecordBedActions: vi.fn(),
@@ -106,9 +104,6 @@ describe('CensusTable rows', () => {
         rayenCoverageCompletedAt: '',
         activeExtraBeds: [],
       })
-    );
-    vi.mocked(useDailyRecordOverrides).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordOverrides>>({})
     );
     vi.mocked(useCensusActionCommands).mockReturnValue(
       asContextReturn<ReturnType<typeof useCensusActionCommands>>({ handleRowAction: vi.fn() })

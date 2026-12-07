@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo } from 'react';
+import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
+import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailBrowserRuntimeController';
 import type { RecipientRuntimeMutationSpec } from '@/features/census/email/controllers/censusEmailRecipientMutationActionController';
 import {
-  applyRecipientListSelection,
-  buildRecipientDeferredSyncHandlers,
-  runRecipientRuntimeMutation as runRecipientRuntimeMutationController,
-  type UseCensusEmailRecipientListsParams,
-  type UseCensusEmailRecipientListsReturn,
-} from '@/features/census/email/controllers/censusEmailRecipientListsController';
+  resolveRecipientMutationFailureMessage,
+  resolveRecipientSelectionRuntimeState,
+} from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+import {
+  withRecipientListUseCases,
+  type RecipientUseCaseResult,
+} from '@/features/census/email/controllers/censusEmailRecipientUseCaseLoader';
 import { useCensusEmailRecipientBootstrapEffect } from '@/features/census/email/hooks/useCensusEmailRecipientBootstrapEffect';
 import { useCensusEmailRecipientDeferredSyncEffect } from '@/features/census/email/hooks/useCensusEmailRecipientDeferredSyncEffect';
 import { useCensusEmailRecipientMutationActions } from '@/features/census/email/hooks/useCensusEmailRecipientMutationActions';
@@ -15,6 +18,28 @@ import { saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsServi
 
 const ACTIVE_LIST_STORAGE_KEY = 'censusEmailActiveRecipientListId';
 const RECIPIENTS_STORAGE_KEY = 'censusEmailRecipients';
+
+export interface UseCensusEmailRecipientListsParams {
+  canManageGlobalRecipientLists: boolean;
+  browserRuntime: CensusEmailBrowserRuntime;
+  bootstrapEnabled: boolean;
+  enabled: boolean;
+  user: { uid?: string; email?: string | null } | null;
+}
+
+export interface UseCensusEmailRecipientListsReturn {
+  recipients: string[];
+  setRecipients: (recipients: string[]) => void;
+  recipientLists: GlobalEmailRecipientList[];
+  activeRecipientListId: string;
+  setActiveRecipientListId: (listId: string) => void;
+  createRecipientList: (name: string) => Promise<void>;
+  renameActiveRecipientList: (name: string) => Promise<void>;
+  deleteRecipientList: (listId: string) => Promise<void>;
+  recipientsSource: 'firebase' | 'local' | 'default';
+  isRecipientsSyncing: boolean;
+  recipientsSyncError: string | null;
+}
 
 interface UseCensusEmailRecipientPersistenceEffectParams {
   activeRecipientListId: string;
@@ -34,10 +59,12 @@ export const useCensusEmailRecipientPersistenceEffect = ({
   }, [activeRecipientListId, recipients, recipientsReady]);
 };
 
-export type {
-  UseCensusEmailRecipientListsParams,
-  UseCensusEmailRecipientListsReturn,
-} from '@/features/census/email/controllers/censusEmailRecipientListsController';
+const isSuccessfulRecipientMutation = <TData>(
+  result: RecipientUseCaseResult<TData>
+): result is RecipientUseCaseResult<NonNullable<TData>> & {
+  status: 'success';
+  data: NonNullable<TData>;
+} => result.status === 'success' && result.data != null;
 
 export const useCensusEmailRecipientLists = ({
   canManageGlobalRecipientLists,
@@ -63,13 +90,18 @@ export const useCensusEmailRecipientLists = ({
 
   const selectActiveRecipientList = useCallback(
     (listId: string) => {
-      applyRecipientListSelection({
+      const nextState = resolveRecipientSelectionRuntimeState({
         canManageGlobalRecipientLists,
         recipientLists,
         listId,
-        applyRecipientRuntimeState,
-        setActiveRecipientListId,
       });
+
+      if (!nextState.shouldApplyActiveList) {
+        setActiveRecipientListId(nextState.activeRecipientListId);
+        return;
+      }
+
+      applyRecipientRuntimeState(nextState.runtimeState);
     },
     [
       applyRecipientRuntimeState,
@@ -81,22 +113,40 @@ export const useCensusEmailRecipientLists = ({
 
   const runRecipientRuntimeMutation = useCallback(
     async <T>(spec: RecipientRuntimeMutationSpec<T>) => {
-      await runRecipientRuntimeMutationController(spec, {
-        applyRecipientRuntimeState,
-        setIsRecipientsSyncing,
-        setRecipientsSyncError,
-      });
+      setIsRecipientsSyncing(true);
+      setRecipientsSyncError(null);
+
+      try {
+        const result = await withRecipientListUseCases(useCases => spec.execute(useCases));
+        if (isSuccessfulRecipientMutation(result)) {
+          const nextState = spec.resolveRuntimeState(result.data);
+          if (nextState) {
+            applyRecipientRuntimeState(nextState);
+          }
+          return;
+        }
+
+        setRecipientsSyncError(
+          resolveRecipientMutationFailureMessage(result, spec.fallbackMessage)
+        );
+      } finally {
+        setIsRecipientsSyncing(false);
+      }
     },
     [applyRecipientRuntimeState, setIsRecipientsSyncing, setRecipientsSyncError]
   );
 
   const deferredSyncHandlers = useMemo(
-    () =>
-      buildRecipientDeferredSyncHandlers({
-        applyRecipientSyncState,
-        setIsRecipientsSyncing,
-        setRecipientsSyncError,
-      }),
+    () => ({
+      onSyncStart: () => {
+        setIsRecipientsSyncing(true);
+        setRecipientsSyncError(null);
+      },
+      onSyncState: applyRecipientSyncState,
+      onSyncComplete: () => {
+        setIsRecipientsSyncing(false);
+      },
+    }),
     [applyRecipientSyncState, setIsRecipientsSyncing, setRecipientsSyncError]
   );
 

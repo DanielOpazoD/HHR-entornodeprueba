@@ -24,7 +24,11 @@ import {
   recordAuthOperationalError,
 } from '@/services/auth/authOperationalTelemetry';
 import { signInWithGoogleRedirect } from '@/services/auth/authFallback';
-import { type AuthRuntime, defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import {
+  type AuthRuntime,
+  type AuthRuntimeOptions as BaseAuthRuntimeOptions,
+  defaultAuthRuntime,
+} from '@/services/firebase-runtime/authRuntime';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { recordAuthPerfEvent } from '@/shared/runtime/censusStartupPerf';
 
@@ -33,21 +37,17 @@ import { recordAuthPerfEvent } from '@/shared/runtime/censusStartupPerf';
 // computers). Firebase keeps the popup promise pending far longer than this.
 const GOOGLE_POPUP_AUTH_TIMEOUT_MS = 120_000;
 
-interface AuthRuntimeOptions {
-  authRuntime?: AuthRuntime;
+interface AuthRuntimeOptions extends BaseAuthRuntimeOptions {
   perfAttemptId?: string;
   googleCredential?: { idToken: string; isCurrent: () => boolean };
 }
-
-const resolveAuthRuntime = ({ authRuntime }: AuthRuntimeOptions = {}): AuthRuntime =>
-  authRuntime ?? defaultAuthRuntime;
 
 /**
  * Warm only auth. Speculatively fetching the network-only Functions chunk can
  * leave its module URL permanently failed after an offline PWA launch.
  */
 export const warmGoogleSignInRuntime = (options?: AuthRuntimeOptions): void => {
-  void resolveAuthRuntime(options).ready.catch(() => {});
+  void (options?.authRuntime ?? defaultAuthRuntime).ready.catch(() => {});
 };
 
 const shouldCheckE2EPopupRuntime = (): boolean =>
@@ -122,7 +122,7 @@ const withGoogleLoginLock = async <T>(runner: () => Promise<T>): Promise<T> => {
 
 export const signInWithGoogle = async (options?: AuthRuntimeOptions): Promise<AuthUser> =>
   withGoogleLoginLock(async () => {
-    const authRuntime = resolveAuthRuntime(options);
+    const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
     try {
       await authRuntime.ready;
       // A logout still under way would otherwise be read as the current user.

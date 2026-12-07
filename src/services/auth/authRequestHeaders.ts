@@ -1,16 +1,12 @@
-import { type AuthRuntime, defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
-
-interface AuthRuntimeOptions {
-  authRuntime?: AuthRuntime;
-}
-
-const resolveAuthRuntime = ({ authRuntime }: AuthRuntimeOptions = {}): AuthRuntime =>
-  authRuntime ?? defaultAuthRuntime;
+import {
+  type AuthRuntimeOptions,
+  defaultAuthRuntime,
+} from '@/services/firebase-runtime/authRuntime';
 
 export const resolveCurrentUserBearerToken = async (
   options?: AuthRuntimeOptions
 ): Promise<string | null> => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   await authRuntime.ready;
 
   const currentUser = authRuntime.getCurrentUser();

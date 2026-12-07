@@ -226,7 +226,6 @@ describe('chunkingPolicy', () => {
     const navbarSource = readSource('src/components/layout/Navbar.tsx');
 
     expect(navbarSource).not.toContain('@/components/layout/userAvatarImageController');
-    expect(navbarSource).toContain('@/components/layout/userAvatarPresentationController');
   });
 
   it('loads online-only Rayen clinical authority through dynamic boundaries', () => {

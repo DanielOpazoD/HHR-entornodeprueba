@@ -1,5 +1,12 @@
 import { useMemo, type CSSProperties } from 'react';
-import { useCensusLogic } from '@/features/census/hooks/useCensusLogic';
+import {
+  useDailyRecordBeds,
+  useDailyRecordBootstrapPhase,
+  useDailyRecordMeta,
+} from '@/context/DailyRecordContext';
+import { useDailyRecordDayActions } from '@/context/useDailyRecordScopedActions';
+import { calculateStats } from '@/services/calculations/statsCalculator';
+import { useCensusPromptState } from '@/features/census/hooks/useCensusPromptState';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { BEDS } from '@/constants/beds';
 import {
@@ -9,26 +16,39 @@ import {
 import type { BedDefinition } from '@/types/domain/beds';
 
 const EMPTY_VISIBLE_BEDS: BedDefinition[] = [];
+const EMPTY_EXTRA_BEDS: string[] = [];
 
-interface UseCensusViewModelResult extends ReturnType<typeof useCensusLogic> {
-  marginStyle: CSSProperties;
-  visibleBeds: BedDefinition[];
-}
-
-export const useCensusViewModel = (currentDateString: string): UseCensusViewModelResult => {
-  const censusLogic = useCensusLogic(currentDateString);
+export const useCensusViewModel = (currentDateString: string) => {
+  const beds = useDailyRecordBeds();
+  const meta = useDailyRecordMeta();
+  const { createDay } = useDailyRecordDayActions();
   const { config } = useTableConfig();
+
+  // Only the empty-day prompt uses the copy source, and it mounts once the day is confirmed empty.
+  // `!beds` alone is also true while the day is still loading, on every cold start.
+  const bootstrapPhase = useDailyRecordBootstrapPhase();
+  const copySource = useCensusPromptState(
+    currentDateString,
+    !beds && bootstrapPhase === 'confirmed_empty'
+  );
+
+  const activeExtraBeds = meta?.activeExtraBeds ?? EMPTY_EXTRA_BEDS;
+
+  const stats = useMemo(() => {
+    if (!beds) return null;
+    return calculateStats(beds);
+  }, [beds]);
 
   const marginStyle = useMemo<CSSProperties>(
     () => ({ padding: `0 ${config.pageMargin}px` }),
     [config.pageMargin]
   );
 
-  const visibleExtraBedsSignature = censusLogic.beds
+  const visibleExtraBedsSignature = beds
     ? resolveVisibleExtraBedsSignature({
         allBeds: BEDS,
-        beds: censusLogic.beds,
-        activeExtraBeds: censusLogic.activeExtraBeds,
+        beds,
+        activeExtraBeds,
       })
     : null;
 
@@ -41,7 +61,11 @@ export const useCensusViewModel = (currentDateString: string): UseCensusViewMode
   }, [visibleExtraBedsSignature]);
 
   return {
-    ...censusLogic,
+    beds,
+    activeExtraBeds,
+    stats,
+    copySource,
+    createDay,
     marginStyle,
     visibleBeds,
   };

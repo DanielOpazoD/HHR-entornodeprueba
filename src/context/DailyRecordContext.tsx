@@ -54,8 +54,6 @@ export const buildDailyRecordStatusModel = ({
   isSaved: syncStatus === 'saved',
 });
 
-const EMPTY_OVERRIDES: Record<string, string> = {};
-
 /**
  * Provides fragmented DailyRecord contexts for optimal performance.
  *
@@ -212,17 +210,6 @@ export const useDailyRecordStaff = () => {
     throw new Error('useDailyRecordStaff must be used within a DailyRecordProvider');
   }
   return context;
-};
-
-/**
- * Access bed type overrides from the shared day metadata slice.
- */
-export const useDailyRecordOverrides = () => {
-  const context = useContext(DailyRecordMetaContext);
-  if (context === undefined) {
-    throw new Error('useDailyRecordOverrides must be used within a DailyRecordProvider');
-  }
-  return context.bedTypeOverrides || EMPTY_OVERRIDES;
 };
 
 export {

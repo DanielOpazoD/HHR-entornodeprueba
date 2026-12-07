@@ -10,6 +10,10 @@ export interface AuthRuntime {
   getCurrentUser: () => User | null;
 }
 
+export interface AuthRuntimeOptions {
+  authRuntime?: AuthRuntime;
+}
+
 export const createAuthRuntime = (
   adapter: FirebaseConfigRuntimeAdapter = defaultFirebaseConfigRuntimeAdapter
 ): AuthRuntime => ({

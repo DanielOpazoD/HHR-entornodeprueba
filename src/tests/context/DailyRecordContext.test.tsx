@@ -10,7 +10,6 @@ import {
   useDailyRecordBootstrapPhase,
   useDailyRecordMeta,
   useDailyRecordMovements,
-  useDailyRecordOverrides,
   useDailyRecordStability,
   useDailyRecordSync,
   useDailyRecordStatus,
@@ -246,13 +245,11 @@ describe('DailyRecordContext', () => {
     expect(screen.getByTestId('persistence-actions')).toHaveTextContent('function:function');
   });
 
-  it('preserves referential stability for status and empty overrides across unrelated provider updates', () => {
+  it('preserves referential stability for status across unrelated provider updates', () => {
     const statusRefs: ReturnType<typeof useDailyRecordStatus>[] = [];
-    const overrideRefs: ReturnType<typeof useDailyRecordOverrides>[] = [];
 
     const StabilityProbe = () => {
       statusRefs.push(useDailyRecordStatus());
-      overrideRefs.push(useDailyRecordOverrides());
       return null;
     };
 
@@ -270,8 +267,6 @@ describe('DailyRecordContext', () => {
 
     expect(statusRefs).toHaveLength(2);
     expect(statusRefs[0]).toBe(statusRefs[1]);
-    expect(overrideRefs).toHaveLength(2);
-    expect(overrideRefs[0]).toBe(overrideRefs[1]);
   });
 
   it('isolates beds, staff, and stability consumers from syncStatus updates', () => {

@@ -26,14 +26,44 @@ import {
   resolveBootstrapRecipientRuntimeState,
   resolveStoredRecipientRuntimeState,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
-import { createApplicationSuccess } from '@/shared/contracts/applicationOutcomeFactories';
-import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
-
 import {
-  buildRecipientListServiceFailure,
-  buildRecipientListUnknownFailure,
-  buildRecipientListValidationFailure,
-} from '@/features/census/email/controllers/censusRecipientListOutcomeController';
+  createApplicationFailed,
+  createApplicationSuccess,
+} from '@/shared/contracts/applicationOutcomeFactories';
+import type {
+  ApplicationIssue,
+  ApplicationOutcome,
+} from '@/shared/contracts/applicationOutcomeTypes';
+
+interface RecipientListServiceResultLike {
+  issues?: ApplicationIssue[];
+  userSafeMessage?: string;
+}
+
+const buildRecipientListValidationFailure = <TData>(
+  data: TData,
+  message: string
+): ApplicationOutcome<TData> => createApplicationFailed(data, [{ kind: 'validation', message }]);
+
+const buildRecipientListServiceFailure = <TData>(
+  data: TData,
+  result: RecipientListServiceResultLike
+): ApplicationOutcome<TData> =>
+  createApplicationFailed(data, result.issues ?? [], {
+    userSafeMessage: result.userSafeMessage,
+  });
+
+const buildRecipientListUnknownFailure = <TData>(
+  data: TData,
+  error: unknown,
+  fallbackMessage: string
+): ApplicationOutcome<TData> =>
+  createApplicationFailed(data, [
+    {
+      kind: 'unknown',
+      message: error instanceof Error ? error.message : fallbackMessage,
+    },
+  ]);
 
 interface RecipientListActor {
   uid?: string;

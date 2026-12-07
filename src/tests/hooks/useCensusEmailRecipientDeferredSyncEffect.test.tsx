@@ -2,16 +2,15 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCensusEmailRecipientDeferredSyncEffect } from '@/features/census/email/hooks/useCensusEmailRecipientDeferredSyncEffect';
-import { scheduleDeferredRecipientSync } from '@/features/census/email/controllers/censusEmailRecipientDeferredSyncController';
+import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientUseCaseLoader';
 import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/services/email/emailRecipientListService';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
 
-vi.mock('@/features/census/email/controllers/censusEmailRecipientDeferredSyncController', () => ({
-  scheduleDeferredRecipientSync: vi.fn(),
+vi.mock('@/features/census/email/controllers/censusEmailRecipientUseCaseLoader', () => ({
+  withRecipientListUseCases: vi.fn(),
 }));
 
 describe('useCensusEmailRecipientDeferredSyncEffect', () => {
-  const cancelSync = vi.fn();
   const globalList: GlobalEmailRecipientList = {
     ...CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
     recipients: ['anterior@test.com'],
@@ -23,17 +22,24 @@ describe('useCensusEmailRecipientDeferredSyncEffect', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(scheduleDeferredRecipientSync).mockReturnValue(cancelSync);
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    cancelSync.mockReset();
+    vi.useRealTimers();
   });
 
-  it('schedules deferred sync when the runtime input is actionable', () => {
+  it('runs deferred sync and maps the resolved runtime state when input is actionable', async () => {
     const onSyncStart = vi.fn();
     const onSyncState = vi.fn();
     const onSyncComplete = vi.fn();
+    const executeSyncCensusRecipientList = vi.fn().mockResolvedValue({
+      status: 'success',
+      data: { skipped: false },
+    });
+    vi.mocked(withRecipientListUseCases).mockImplementation(run =>
+      run({ executeSyncCensusRecipientList } as never)
+    );
 
     renderHook(() =>
       useCensusEmailRecipientDeferredSyncEffect({
@@ -51,27 +57,28 @@ describe('useCensusEmailRecipientDeferredSyncEffect', () => {
       })
     );
 
-    expect(scheduleDeferredRecipientSync).toHaveBeenCalledTimes(1);
-    expect(scheduleDeferredRecipientSync).toHaveBeenCalledWith(
+    await vi.advanceTimersByTimeAsync(250);
+
+    expect(onSyncStart).toHaveBeenCalledTimes(1);
+    expect(executeSyncCensusRecipientList).toHaveBeenCalledWith(
       expect.objectContaining({
-        syncInput: expect.objectContaining({
-          canManageGlobalRecipientLists: true,
-          recipientsReady: true,
-          recipients: ['destino@test.com'],
-          lastRemoteRecipients: ['anterior@test.com'],
-          activeRecipientListId: 'census-default',
-          actor: { uid: 'admin-1', email: 'admin@test.com' },
-        }),
+        canManageGlobalRecipientLists: true,
+        recipientsReady: true,
         recipients: ['destino@test.com'],
-        onSyncStart,
-        onSyncState,
-        onSyncComplete,
-        executeSync: expect.any(Function),
+        lastRemoteRecipients: ['anterior@test.com'],
+        activeRecipientListId: 'census-default',
+        actor: { uid: 'admin-1', email: 'admin@test.com' },
       })
     );
+    expect(onSyncState).toHaveBeenCalledWith({
+      recipientsSource: 'firebase',
+      recipientsSyncError: null,
+      lastRemoteRecipients: ['destino@test.com'],
+    });
+    expect(onSyncComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('does not schedule sync when the runtime input should be skipped', () => {
+  it('does not schedule sync when the runtime input should be skipped', async () => {
     renderHook(() =>
       useCensusEmailRecipientDeferredSyncEffect({
         enabled: true,
@@ -88,10 +95,14 @@ describe('useCensusEmailRecipientDeferredSyncEffect', () => {
       })
     );
 
-    expect(scheduleDeferredRecipientSync).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(250);
+
+    expect(withRecipientListUseCases).not.toHaveBeenCalled();
   });
 
-  it('cancels the previous deferred sync when dependencies stop requiring it', () => {
+  it('cancels pending sync before it starts when dependencies stop requiring it', async () => {
+    const onSyncComplete = vi.fn();
+
     const { rerender } = renderHook(
       ({
         recipients,
@@ -111,7 +122,7 @@ describe('useCensusEmailRecipientDeferredSyncEffect', () => {
           user: { uid: 'admin-1', email: 'admin@test.com' },
           onSyncStart: vi.fn(),
           onSyncState: vi.fn(),
-          onSyncComplete: vi.fn(),
+          onSyncComplete,
         }),
       {
         initialProps: {
@@ -125,7 +136,45 @@ describe('useCensusEmailRecipientDeferredSyncEffect', () => {
       recipients: ['destino@test.com'],
       lastRemoteRecipients: ['destino@test.com'],
     });
+    await vi.advanceTimersByTimeAsync(250);
 
-    expect(cancelSync).toHaveBeenCalledTimes(1);
+    expect(withRecipientListUseCases).not.toHaveBeenCalled();
+    expect(onSyncComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('suppresses late sync state updates after unmount', async () => {
+    let resolveSync: ((value: { status: string; data: { skipped: boolean } }) => void) | undefined;
+    vi.mocked(withRecipientListUseCases).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveSync = resolve as typeof resolveSync;
+        })
+    );
+    const onSyncState = vi.fn();
+    const onSyncComplete = vi.fn();
+
+    const { unmount } = renderHook(() =>
+      useCensusEmailRecipientDeferredSyncEffect({
+        enabled: true,
+        canManageGlobalRecipientLists: true,
+        recipientsReady: true,
+        recipients: ['destino@test.com'],
+        lastRemoteRecipients: ['anterior@test.com'],
+        recipientLists: [globalList],
+        activeRecipientListId: 'census-default',
+        user: { uid: 'admin-1', email: 'admin@test.com' },
+        onSyncStart: vi.fn(),
+        onSyncState,
+        onSyncComplete,
+      })
+    );
+
+    await vi.advanceTimersByTimeAsync(250);
+    unmount();
+    resolveSync?.({ status: 'success', data: { skipped: false } });
+    await Promise.resolve();
+
+    expect(onSyncState).not.toHaveBeenCalled();
+    expect(onSyncComplete).toHaveBeenCalledTimes(1);
   });
 });
