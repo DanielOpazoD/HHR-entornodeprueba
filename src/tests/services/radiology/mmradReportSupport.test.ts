@@ -136,4 +136,22 @@ describe('mmradReportSupport', () => {
     expect(html).toContain('9DJRTL51');
     expect(html).not.toMatch(/<button\b/i);
   });
+
+  it('strips unquoted event handlers, active containers and javascript URIs while adding a CSP meta', () => {
+    const html = buildMMRADPortalReceiptPrintHtml(`
+      <img src=x onerror=alert(1) />
+      <svg onload="alert(2)"><script>alert(3)</script></svg>
+      <iframe src="https://evil.example"></iframe>
+      <a href="javascript:alert(4)">Enlace</a>
+      <table><tr><td>Folio seguro</td></tr></table>
+    `);
+
+    expect(html).toContain('Folio seguro');
+    expect(html).toContain('http-equiv="Content-Security-Policy"');
+    expect(html).not.toMatch(/onerror/i);
+    expect(html).not.toMatch(/onload/i);
+    expect(html).not.toMatch(/<svg/i);
+    expect(html).not.toMatch(/<iframe/i);
+    expect(html).not.toMatch(/javascript:/i);
+  });
 });

@@ -84,6 +84,7 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'criticalErrors',
   'censusEmailRecipients',
   'cie10_ai_cache',
+  'hanga_roa_hospital_data',
 ];
 
 const clearUserScopedLocalStorage = (): void => {

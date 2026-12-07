@@ -53,17 +53,20 @@ export const clearSessionDailyRecords = async (ownerKey: string | null): Promise
       // even if the queue step fails, and a failed clear has not changed the queue. The failed
       // cleanup stands this document's queue worker down until this step succeeds on retry.
       localPersistence.records.clear();
-      await hospitalDB.transaction('rw', hospitalDB.syncQueue, () =>
-        preserveSessionSyncQueue(ownerKey)
-      );
+      await hospitalDB.transaction('rw', hospitalDB.syncQueue, hospitalDB.auditLogs, async () => {
+        await preserveSessionSyncQueue(ownerKey);
+        await hospitalDB.auditLogs.clear();
+      });
     } else {
       await hospitalDB.transaction(
         'rw',
         hospitalDB.dailyRecords,
+        hospitalDB.auditLogs,
         hospitalDB.syncQueue,
         async () => {
           await preserveSessionSyncQueue(ownerKey);
           await hospitalDB.dailyRecords.clear();
+          await hospitalDB.auditLogs.clear();
         }
       );
     }

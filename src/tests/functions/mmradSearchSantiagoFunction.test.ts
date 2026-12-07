@@ -228,6 +228,7 @@ describe('mmradSearchSantiago: RIS search, PDF and portal receipt in Santiago Ge
       );
       expect(pdfRes.status).toBe(200);
       expect(pdfRes.headers.get('content-type')).toBe('application/pdf');
+      expect(pdfRes.headers.get('cache-control')).toBe('no-store');
       expect(Buffer.from(await pdfRes.arrayBuffer())).toEqual(pdfBytes);
 
       // Reuses the cached RIS session for portalReceipt without logging in again.
@@ -237,6 +238,8 @@ describe('mmradSearchSantiago: RIS search, PDF and portal receipt in Santiago Ge
         new URLSearchParams({ action: 'portalReceipt', link: '/comprobante' }).toString()
       );
       expect(receiptRes.status).toBe(200);
+      expect(receiptRes.headers.get('cache-control')).toBe('no-store');
+      expect(receiptRes.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
       expect(await receiptRes.text()).toContain('Comprobante');
 
       // Non-PDF response invalidates cached session, re-logs in once, and returns 502 if still non-PDF.

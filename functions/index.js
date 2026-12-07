@@ -266,7 +266,11 @@ const FUNCTION_GROUPS = [
         createPrescriptionImageProxySantiagoFunction,
       } = require('./lib/prescriptions/prescriptionImageProxySantiagoFunction');
       return {
-        prescriptionImageProxySantiago: createPrescriptionImageProxySantiagoFunction(),
+        prescriptionImageProxySantiago: createPrescriptionImageProxySantiagoFunction({
+          verifyIdToken,
+          resolveRoleForEmail,
+          getStorage: () => appContext.storage,
+        }),
       };
     },
   },

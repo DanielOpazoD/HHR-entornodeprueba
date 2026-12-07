@@ -212,10 +212,22 @@ export const buildMMRADReportClipboardText = ({
   return sections.length > 0 ? sections.join('\n\n') : null;
 };
 
-export const buildMMRADPortalReceiptPrintHtml = (receiptHtml: string): string => {
-  const sanitizedReceiptHtml = receiptHtml
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+=["'][^"']*["']/gi, '')
+const BLOCKED_RECEIPT_CONTENT_TAGS =
+  'script|noscript|iframe|object|embed|applet|svg|math|template|form';
+const BLOCKED_RECEIPT_VOID_TAGS = 'meta|base|link|iframe|object|embed|applet|script|form';
+
+const sanitizePortalReceiptFragment = (rawHtml: string): string =>
+  rawHtml
+    .replace(
+      new RegExp(`<(${BLOCKED_RECEIPT_CONTENT_TAGS})\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>`, 'gi'),
+      ''
+    )
+    .replace(new RegExp(`<\\/?(?:${BLOCKED_RECEIPT_VOID_TAGS})\\b[^>]*>`, 'gi'), '')
+    .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi, '')
+    .replace(
+      /\s+(href|src|action|formaction|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^']*'|[^\s"'=<>`]*(?:javascript|vbscript):[^\s"'=<>`]*)/gi,
+      ''
+    )
     .replace(
       /<div\b[^>]*>\s*<button\b[^>]*>\s*Imprimir(?:\s*\/\s*guardar\s*PDF)?\s*<\/button>\s*<\/div>/gi,
       ''
@@ -226,10 +238,17 @@ export const buildMMRADPortalReceiptPrintHtml = (receiptHtml: string): string =>
       ''
     );
 
+export const buildMMRADPortalReceiptPrintHtml = (receiptHtml: string): string => {
+  const sanitizedReceiptHtml = sanitizePortalReceiptFragment(receiptHtml);
+
   return `<!doctype html>
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline';"
+    />
     <title>Comprobante Portal Web paciente</title>
     <style>
       @page { margin: 10mm; }

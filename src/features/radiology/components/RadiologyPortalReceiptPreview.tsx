@@ -46,6 +46,7 @@ export const RadiologyPortalReceiptPreview = ({
         ref={iframeRef}
         title="Comprobante Portal Web paciente"
         srcDoc={html}
+        sandbox="allow-same-origin allow-modals"
         className="h-full w-full border-0 bg-white"
       />
     </BaseModal>

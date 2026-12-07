@@ -8,6 +8,12 @@ vi.mock('@/features/prescriptions/services/prescriptionStorageImageService', () 
   ),
 }));
 
+vi.mock('@/services/auth/authRequestHeaders', () => ({
+  resolveCurrentUserAuthHeaders: vi.fn(async () => ({
+    Authorization: 'Bearer synthetic-rx-token',
+  })),
+}));
+
 import {
   PRESCRIPTION_PDF_IMAGE_QUALITY_PRESETS,
   buildMonthlyPrescriptionPdfFileName,
@@ -189,13 +195,22 @@ describe('prescriptionMonthlyPdfService', () => {
       .querySelector('#prescription-monthly-print-root img')
       ?.getAttribute('src');
     expect(firstImageSrc).toBe('blob:optimized-prescription');
+    expect(resolvePrescriptionImageDownloadUrl).not.toHaveBeenCalled();
     expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining('w=760'),
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    );
-    expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining('q=58'),
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
+      expect.stringContaining('prescriptionImageProxySantiago'),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer synthetic-rx-token',
+        }),
+        body: JSON.stringify({
+          storagePath: 'prescriptions/hhr/rx-1/full.jpg',
+          width: 760,
+          quality: 58,
+        }),
+        signal: expect.any(AbortSignal),
+      })
     );
     const styleText = document.getElementById('prescription-monthly-print-style')?.textContent;
     expect(styleText).toContain('left: -10000px');
@@ -296,7 +311,7 @@ describe('prescriptionMonthlyPdfService', () => {
   it('uses a readable low-quality transform from the full image instead of the tiny thumbnail', async () => {
     vi.useFakeTimers();
     vi.spyOn(window, 'print').mockImplementation(() => {});
-    vi.spyOn(globalThis, 'fetch').mockImplementation(
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>
         new Response(new Blob(['optimized'], { type: 'image/jpeg' }), {
           headers: { 'X-Prescription-Image-Optimization': 'optimized' },
@@ -319,8 +334,17 @@ describe('prescriptionMonthlyPdfService', () => {
     await resultPromise;
     await vi.advanceTimersByTimeAsync(150);
 
-    expect(resolvePrescriptionImageDownloadUrl).toHaveBeenCalledWith(
-      'prescriptions/hhr/rx-low/full.jpg'
+    expect(resolvePrescriptionImageDownloadUrl).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('prescriptionImageProxySantiago'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          storagePath: 'prescriptions/hhr/rx-low/full.jpg',
+          width: 560,
+          quality: 50,
+        }),
+      })
     );
     const lowImageSrc = document
       .querySelector('#prescription-monthly-print-root img')
@@ -383,12 +407,12 @@ describe('prescriptionMonthlyPdfService', () => {
       await vi.waitFor(() => {
         expect(document.querySelectorAll('#prescription-monthly-print-root img')).toHaveLength(1);
       });
-      const calledUrl = vi.mocked(globalThis.fetch).mock.calls[0]?.[0]?.toString() ?? '';
+      const calledBody = String(vi.mocked(globalThis.fetch).mock.calls[0]?.[1]?.body ?? '');
       document
         .querySelectorAll('#prescription-monthly-print-root img')
         .forEach(image => image.dispatchEvent(new Event('load')));
       await resultPromise;
-      return calledUrl;
+      return JSON.parse(calledBody) as { storagePath: string; width: number; quality: number };
     };
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(
@@ -397,14 +421,12 @@ describe('prescriptionMonthlyPdfService', () => {
           headers: { 'X-Prescription-Image-Optimization': 'optimized' },
         })
     );
-    const reducedSrc = await runExport('reduced');
-    const compactSrc = await runExport('compact');
+    const reducedPayload = await runExport('reduced');
+    const compactPayload = await runExport('compact');
 
-    expect(reducedSrc).toContain('w=980');
-    expect(reducedSrc).toContain('q=66');
-    expect(compactSrc).toContain('w=760');
-    expect(compactSrc).toContain('q=58');
-    expect(reducedSrc).not.toBe(compactSrc);
+    expect(reducedPayload).toMatchObject({ width: 980, quality: 66 });
+    expect(compactPayload).toMatchObject({ width: 760, quality: 58 });
+    expect(reducedPayload).not.toEqual(compactPayload);
     vi.useRealTimers();
   });
 });
