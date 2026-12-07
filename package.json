@@ -106,7 +106,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.556.0",
-    "mediabunny": "1.61.6",
+    "mediabunny": "1.66.5",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.5.207",
     "pizzip": "^3.3.0",
@@ -121,7 +121,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@firebase/rules-unit-testing": "^5.0.0",
-    "@firebase/util": "^1.15.1",
+    "@firebase/util": "^1.15.3",
     "@google-cloud/firestore": "^9.3.1",
     "@hhr/eloisa-extension": "git+https://github.com/DanielOpazoD/extensioneloisahhr.git#15d95e2bb100aaba1d896165e200c985d4ace172",
     "@playwright/test": "^1.65.2",
@@ -151,7 +151,7 @@
     "google-auth-library": "^10.5.0",
     "jsdom": "^27.3.0",
     "lint-staged": "^17.6.3",
-    "markdown-it": "14.3.3",
+    "markdown-it": "15.0.3",
     "playwright": "^1.65.2",
     "playwright-core": "^1.65.2",
     "prettier": "^3.10.2",
@@ -167,7 +167,7 @@
     "workbox-precaching": "^7.4.0",
     "workbox-routing": "^7.4.0",
     "workbox-strategies": "^7.4.0",
-    "yaml": "2.8.3"
+    "yaml": "2.9.1"
   },
   "overrides": {
     "minimatch@<4": {
