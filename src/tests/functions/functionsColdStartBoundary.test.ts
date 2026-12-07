@@ -61,6 +61,53 @@ describe('Firebase Functions cold-start boundary', () => {
     expect(result.hasCudyr).toBe(false);
   });
 
+  it('defers unused firebase-admin SDKs and v1 runtime on targeted cold starts', () => {
+    const root = process.cwd();
+    const runProbe = (target: string) => {
+      const probe = [
+        "const mod = require('./functions/index.js');",
+        "const loaded = Object.keys(require.cache).map(file => file.replaceAll('\\\\', '/'));",
+        'process.stdout.write(JSON.stringify({',
+        '  exports: Object.keys(mod),',
+        '  totalModules: loaded.length,',
+        "  hasFirestore: loaded.some(file => file.includes('/@google-cloud/firestore/') || file.includes('/firebase-admin/lib/firestore/')),",
+        "  hasStorage: loaded.some(file => file.includes('/@google-cloud/storage/') || file.includes('/firebase-admin/lib/storage/')),",
+        "  hasV1: loaded.some(file => file.includes('/firebase-functions/lib/v1/')),",
+        '}));',
+      ].join('\n');
+      return JSON.parse(
+        execFileSync(process.execPath, ['-e', probe], {
+          cwd: path.resolve(root),
+          encoding: 'utf8',
+          env: { ...process.env, FUNCTION_TARGET: target },
+        })
+      );
+    };
+
+    for (const target of [
+      'prescriptionImageProxySantiago',
+      'mmradSearchSantiago',
+      'sendCensusEmailSantiago',
+      'checkUserRoleSantiago',
+    ]) {
+      const result = runProbe(target);
+      expect(result.exports).toEqual([target]);
+      expect(result.totalModules).toBeLessThan(320);
+      expect(result.hasFirestore).toBe(false);
+      expect(result.hasStorage).toBe(false);
+      expect(result.hasV1).toBe(false);
+    }
+
+    const dailyWrite = runProbe('saveDailyRecordWithClinicalAuthoritySantiago');
+    expect(dailyWrite.exports).toEqual([
+      'saveDailyRecordWithClinicalAuthoritySantiago',
+      'patchDailyRecordWithClinicalAuthoritySantiago',
+    ]);
+    expect(dailyWrite.hasFirestore).toBe(true);
+    expect(dailyWrite.hasStorage).toBe(false);
+    expect(dailyWrite.hasV1).toBe(false);
+  });
+
   it('resolves every discovered Cloud Function export individually via FUNCTION_TARGET', () => {
     const root = process.cwd();
     const probe = [

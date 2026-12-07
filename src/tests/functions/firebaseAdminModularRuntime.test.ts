@@ -67,8 +67,8 @@ describe('Firebase Functions modular runtime contract', () => {
     expect(appContext).toContain("require('firebase-admin/auth')");
     expect(appContext).toContain("require('firebase-admin/firestore')");
     expect(appContext).toContain("require('firebase-admin/storage')");
-    expect(appContext).toContain('auth,');
-    expect(appContext).toContain('firestore,');
-    expect(appContext).toContain('storage,');
+    expect(appContext).toMatch(/\bget auth\(\)/);
+    expect(appContext).toMatch(/\bget firestore\(\)/);
+    expect(appContext).toMatch(/\bget storage\(\)/);
   });
 });
