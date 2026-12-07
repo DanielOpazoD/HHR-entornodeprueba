@@ -187,4 +187,51 @@ describe('SecurityContext', () => {
     });
     getItemSpy.mockRestore();
   });
+
+  it('recovers cleanly to default config when localStorage contains malformed JSON', () => {
+    localStorage.setItem('hhr_security_config', '{broken-json');
+
+    render(
+      <SecurityProvider>
+        <TestComponent />
+      </SecurityProvider>
+    );
+
+    expect(screen.getByTestId('is-locked').textContent).toBe('false');
+    expect(screen.getByTestId('has-pin').textContent).toBe('false');
+    expect(localStorage.getItem('hhr_security_config')).toBeNull();
+  });
+
+  it('clears persisted PIN configuration when clearPin is called', () => {
+    localStorage.setItem(
+      'hhr_security_config',
+      JSON.stringify({ pin: '1234', lockOnStartup: true, inactivityTimeoutMinutes: 15 })
+    );
+
+    const ClearConsumer = () => {
+      const { isLocked, hasPin, clearPin } = useSecurity();
+      return (
+        <div>
+          <span data-testid="locked">{String(isLocked)}</span>
+          <span data-testid="has-pin">{String(hasPin)}</span>
+          <button onClick={clearPin}>Clear PIN</button>
+        </div>
+      );
+    };
+
+    render(
+      <SecurityProvider>
+        <ClearConsumer />
+      </SecurityProvider>
+    );
+
+    expect(screen.getByTestId('locked').textContent).toBe('true');
+    act(() => {
+      screen.getByText('Clear PIN').click();
+    });
+
+    expect(screen.getByTestId('locked').textContent).toBe('false');
+    expect(screen.getByTestId('has-pin').textContent).toBe('false');
+    expect(localStorage.getItem('hhr_security_config')).toBeNull();
+  });
 });

@@ -42,6 +42,7 @@ export const PRECACHE_STATIC_IMPORT_EXCEPTIONS = [
 export const OFFLINE_STATIC_ASSETS: readonly string[] = [
   'index.html',
   'offline.html',
+  'offline-retry.js',
   'manifest.webmanifest',
   'registerSW.js',
   'startup-surface.js',

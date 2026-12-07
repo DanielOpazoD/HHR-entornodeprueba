@@ -38,19 +38,43 @@ const loadHealthService = createCachedRuntimeLoader(() => import('@/services/adm
  */
 export const useSystemHealthReporter = (enabled = true) => {
   const auth = useAuth();
-  const { currentUser, role } = auth;
+  const { currentUser, role, remoteSyncStatus } = auth;
   const { isOutdated, updateReason } = useVersion();
   const mutatingCount = useIsMutating();
   const lastReportTime = useRef<number>(0);
+  const latestSnapshotRef = useRef({
+    auth,
+    currentUser,
+    isOutdated,
+    updateReason,
+    mutatingCount,
+  });
 
   useEffect(() => {
-    if (!enabled || !currentUser || !canReportSystemHealthForRuntime(role, auth.remoteSyncStatus)) {
+    latestSnapshotRef.current = {
+      auth,
+      currentUser,
+      isOutdated,
+      updateReason,
+      mutatingCount,
+    };
+  });
+
+  const currentUid = currentUser?.uid;
+
+  useEffect(() => {
+    if (!enabled || !currentUid || !canReportSystemHealthForRuntime(role, remoteSyncStatus)) {
       return;
     }
 
     let active = true;
     const reportHealth = async () => {
       try {
+        const snapshot = latestSnapshotRef.current;
+        const activeUser = snapshot.currentUser;
+        if (!activeUser || activeUser.uid !== currentUid) {
+          return;
+        }
         // The store records its own failed read. The rest of the report remains known.
         const logs = await getErrorLogs(100).catch(() => []);
         const localErrorCount = logs.length;
@@ -71,12 +95,13 @@ export const useSystemHealthReporter = (enabled = true) => {
         const operationalEvents = getOperationalTelemetryEvents();
         const operationalTelemetry = getOperationalTelemetrySummary();
         const localPersistence = getLocalPersistenceRuntimeSnapshot();
+        const currentAuth = latestSnapshotRef.current.auth;
         const authRuntime =
-          auth.authRuntime ||
+          currentAuth.authRuntime ||
           buildAuthRuntimeSnapshot({
-            sessionState: auth.sessionState,
-            authLoading: auth.isLoading,
-            isFirebaseConnected: auth.isFirebaseConnected,
+            sessionState: currentAuth.sessionState,
+            authLoading: currentAuth.isLoading,
+            isFirebaseConnected: currentAuth.isFirebaseConnected,
             isOnline: navigator.onLine,
           });
         const runtimeSnapshot = buildClientOperationalRuntimeSnapshot({
@@ -86,14 +111,14 @@ export const useSystemHealthReporter = (enabled = true) => {
         });
 
         const status: UserHealthStatus = buildUserHealthStatus({
-          uid: currentUser.uid,
-          email: currentUser.email,
-          displayName: currentUser.displayName,
+          uid: activeUser.uid,
+          email: activeUser.email,
+          displayName: activeUser.displayName,
           isFirebaseConnected: authRuntime.isFirebaseConnected,
-          isOutdated: !!isOutdated,
-          remoteSyncReason: auth.remoteSyncState.reason,
-          versionUpdateReason: updateReason,
-          mutatingCount,
+          isOutdated: !!latestSnapshotRef.current.isOutdated,
+          remoteSyncReason: currentAuth.remoteSyncState.reason,
+          versionUpdateReason: latestSnapshotRef.current.updateReason,
+          mutatingCount: latestSnapshotRef.current.mutatingCount,
           localErrorCount,
           degradedLocalPersistence: runtimeSnapshot.degradedLocalPersistence,
           navigatorOnline: navigator.onLine,
@@ -126,10 +151,10 @@ export const useSystemHealthReporter = (enabled = true) => {
             now: Date.now(),
             lastReportedAt: Math.max(
               lastReportTime.current,
-              readLastSystemHealthReportAt(currentUser.uid)
+              readLastSystemHealthReportAt(activeUser.uid)
             ),
             signature,
-            lastSignature: readLastSystemHealthSignature(currentUser.uid),
+            lastSignature: readLastSystemHealthSignature(activeUser.uid),
             keepAliveMs: SYSTEM_HEALTH_KEEP_ALIVE_MS,
           })
         ) {
@@ -141,8 +166,8 @@ export const useSystemHealthReporter = (enabled = true) => {
         const published = await reportUserHealth(status);
         if (!active || !published) return;
         lastReportTime.current = Date.now();
-        markSystemHealthReported(currentUser.uid, lastReportTime.current);
-        markSystemHealthSignature(currentUser.uid, signature);
+        markSystemHealthReported(activeUser.uid, lastReportTime.current);
+        markSystemHealthSignature(activeUser.uid, signature);
       } catch (error) {
         systemHealthReporterLogger.error('Failed to report status', error);
       }
@@ -165,5 +190,5 @@ export const useSystemHealthReporter = (enabled = true) => {
       active = false;
       clearInterval(interval);
     };
-  }, [auth, currentUser, enabled, role, isOutdated, mutatingCount, updateReason]);
+  }, [currentUid, enabled, isOutdated, remoteSyncStatus, role, updateReason]);
 };

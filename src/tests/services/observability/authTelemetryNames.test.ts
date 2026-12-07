@@ -17,12 +17,6 @@ vi.mock('@/services/auth/authRoleLookup', () => ({
   getDynamicRoleForEmail: (email: string) => mockGetDynamicRoleForEmail(email),
 }));
 
-vi.mock('@/services/auth/authRoleCache', () => ({
-  clearRoleCacheForEmail: vi.fn(),
-  getCachedRole: vi.fn().mockResolvedValue(null),
-  saveRoleToCache: vi.fn().mockResolvedValue(undefined),
-}));
-
 import {
   installBootstrapRuntimeErrorListeners,
   recordBootstrapRuntimeError,

@@ -7,14 +7,12 @@ const {
   mockFirebaseSignOut,
   mockResolveFirebaseUserRole,
   mockResolveFirebaseUserRoleForBootstrap,
-  mockClearRoleCacheForEmail,
   mockAuth,
 } = vi.hoisted(() => ({
   mockOnAuthStateChanged: vi.fn(),
   mockFirebaseSignOut: vi.fn().mockResolvedValue(undefined),
   mockResolveFirebaseUserRole: vi.fn(),
   mockResolveFirebaseUserRoleForBootstrap: vi.fn(),
-  mockClearRoleCacheForEmail: vi.fn().mockResolvedValue(undefined),
   mockAuth: { currentUser: null as null | { email: string | null } },
 }));
 let authStateCallback: ((firebaseUser: unknown) => Promise<void> | void) | null = null;
@@ -31,10 +29,6 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   auth: mockAuth,
   firebaseReady: Promise.resolve(),
   getFunctionsInstance: vi.fn().mockReturnValue({}),
-}));
-
-vi.mock('@/services/auth/authPolicy', () => ({
-  clearRoleCacheForEmail: (email: string) => mockClearRoleCacheForEmail(email),
 }));
 
 vi.mock('@/services/auth/authClaimSyncService', () => ({
@@ -283,7 +277,6 @@ describe('authSession', () => {
     });
 
     expect(mockFirebaseSignOut).toHaveBeenCalledWith(injectedAuth);
-    expect(mockClearRoleCacheForEmail).toHaveBeenCalledWith('injected@hospital.cl');
 
     expect(
       getCurrentAuthSessionState({

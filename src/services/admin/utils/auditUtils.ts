@@ -1,6 +1,6 @@
 /**
  * Audit Utilities
- * Handles user identification and IP address tracking for audit logs.
+ * Handles user identification for audit logs.
  */
 
 import { auditUtilsLogger } from '@/services/admin/adminLoggers';
@@ -17,14 +17,6 @@ const resolveCurrentUser = () => defaultAuthRuntime.getCurrentUser();
 const getLocalStorage = (): Storage | undefined => {
   try {
     return typeof localStorage === 'undefined' ? undefined : localStorage;
-  } catch {
-    return undefined;
-  }
-};
-
-const getSessionStorage = (): Storage | undefined => {
-  try {
-    return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
   } catch {
     return undefined;
   }
@@ -113,55 +105,4 @@ export const getCurrentUserUid = (): string | undefined => {
   } catch (_e) {
     return undefined;
   }
-};
-
-// ============================================================================
-// IP Address Tracking
-// ============================================================================
-
-const IP_CACHE_KEY = 'hhr_audit_user_ip';
-const IP_FETCH_TIMEOUT_MS = 5_000;
-let ipFetchInProgress = false;
-
-/**
- * Get user's IP address (cached in session)
- * Non-blocking - returns cached value or undefined
- */
-export const getCachedIpAddress = (): string | undefined => {
-  return safeStorageGet(getSessionStorage(), IP_CACHE_KEY) || undefined;
-};
-
-/**
- * Fetch and cache user's IP address (call once at login)
- */
-export const fetchAndCacheIpAddress = async (): Promise<string | undefined> => {
-  if (ipFetchInProgress) return undefined;
-
-  const cached = getCachedIpAddress();
-  if (cached) return cached;
-
-  ipFetchInProgress = true;
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), IP_FETCH_TIMEOUT_MS) : null;
-  try {
-    const response = await fetch(
-      'https://api.ipify.org?format=json',
-      controller ? { signal: controller.signal } : undefined
-    );
-    if (response.ok === false) {
-      return undefined;
-    }
-    const data = (await response.json()) as { ip?: unknown } | null;
-    if (typeof data?.ip === 'string' && data.ip.trim().length > 0) {
-      const resolvedIp = data.ip.trim();
-      safeStorageSet(getSessionStorage(), IP_CACHE_KEY, resolvedIp);
-      return resolvedIp;
-    }
-  } catch (e) {
-    auditUtilsLogger.warn('Failed to fetch IP address', e);
-  } finally {
-    if (timeoutId !== null) clearTimeout(timeoutId);
-    ipFetchInProgress = false;
-  }
-  return undefined;
 };

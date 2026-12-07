@@ -361,7 +361,7 @@ describe('index bootstrap entrypoint', () => {
     expect(mockMountFirebaseConfigWarning).toHaveBeenCalledWith(
       'No se pudo cargar una parte crítica de la interfaz.',
       expect.objectContaining({
-        title: 'No se pudo completar el arranque',
+        title: 'No se pudo cargar la aplicación',
       })
     );
     expect(mockDetachBootstrapRuntimeErrorListeners).toHaveBeenCalledTimes(1);

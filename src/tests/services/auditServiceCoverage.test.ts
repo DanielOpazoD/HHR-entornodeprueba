@@ -46,8 +46,6 @@ const { mockAuditUtils } = vi.hoisted(() => {
       getCurrentUserEmail,
       getCurrentUserUid: vi.fn(),
       getCurrentAuditSession: vi.fn(() => ({ uid: 'uid-tester', email: getCurrentUserEmail() })),
-      getCachedIpAddress: vi.fn(),
-      fetchAndCacheIpAddress: vi.fn(),
     },
   };
 });

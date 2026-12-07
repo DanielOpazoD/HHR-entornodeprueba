@@ -9,7 +9,6 @@ import {
   saveAuditLog,
 } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import {
-  getCachedIpAddress,
   getCurrentAuditSession,
   getCurrentUserEmail,
   isAuditSessionActor,
@@ -249,7 +248,6 @@ export const createAuditCoreService = (
       userId: session.email ?? session.uid,
       userDisplayName: session.displayName,
       userUid,
-      ipAddress: getCachedIpAddress(),
       action,
       entityType,
       entityId,

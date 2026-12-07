@@ -20,8 +20,6 @@ import {
 vi.unmock('@/services/admin/auditSession/auditConnectionRuntime');
 
 vi.mock('@/services/admin/utils/auditUtils', () => ({
-  fetchAndCacheIpAddress: vi.fn().mockResolvedValue('10.0.0.9'),
-  getCachedIpAddress: vi.fn(() => '10.0.0.9'),
   getCurrentUserUid: vi.fn(() => 'uid-nurse'),
 }));
 
@@ -41,21 +39,20 @@ describe('audit connection runtime', () => {
     vi.useRealTimers();
   });
 
-  it('opens the connection with where it was opened and delivers its start', async () => {
+  it('opens the connection immediately without external IP lookup and delivers its start', async () => {
     const runtime = await loadRuntime();
     await runtime.beginCurrentAuditConnection(NURSE);
 
     const record = readAuditConnection(localStorage);
-    expect(record).toMatchObject({ uid: NURSE.uid, ipAddress: '10.0.0.9' });
+    expect(record).toMatchObject({ uid: NURSE.uid });
     expect(readAuditConnectionOutbox(localStorage)[0].entry).toMatchObject({
       action: 'USER_LOGIN',
       sessionId: record?.id,
-      ipAddress: '10.0.0.9',
     });
     expect(flushAuditConnectionOutbox).toHaveBeenCalled();
   });
 
-  it('opens nothing when the person signed out while the IP was being looked up', async () => {
+  it('opens nothing when the person already signed out', async () => {
     vi.mocked(getCurrentUserUid).mockReturnValue(undefined);
     const runtime = await loadRuntime();
     await runtime.beginCurrentAuditConnection(NURSE);

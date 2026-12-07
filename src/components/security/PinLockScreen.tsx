@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
-import { Lock, AlertCircle } from 'lucide-react';
+import React, { useContext, useState } from 'react';
+import { Lock, AlertCircle, LogOut } from 'lucide-react';
+import { AuthContext } from '@/context/AuthContext';
 import { useSecurity } from '@/context/SecurityContext';
 import { useManagedTimeout } from '@/hooks/useManagedTimeout';
 
 export const PinLockScreen: React.FC = () => {
-  const { isLocked, unlock, config } = useSecurity();
+  const { isLocked, unlock, clearPin, config } = useSecurity();
+  const auth = useContext(AuthContext);
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
   const [shake, setShake] = useState(false);
@@ -133,6 +135,20 @@ export const PinLockScreen: React.FC = () => {
         {error && (
           <p className="mt-6 animate-pulse text-sm font-medium text-red-500">PIN incorrecto</p>
         )}
+
+        {auth?.signOut ? (
+          <button
+            type="button"
+            onClick={() => {
+              clearPin?.();
+              void auth.signOut();
+            }}
+            className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-700"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            ¿Olvidaste el PIN? Cerrar sesión
+          </button>
+        ) : null}
       </div>
 
       <style>{`

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { PinLockScreen } from '@/components/security/PinLockScreen';
 import { useSecurity } from '@/context/SecurityContext';
 
@@ -11,6 +12,7 @@ vi.mock('@/context/SecurityContext', () => ({
 
 describe('PinLockScreen component', () => {
   const mockUnlock = vi.fn();
+  const mockClearPin = vi.fn();
   const mockConfig = {
     pin: '1234',
     lockOnStartup: true,
@@ -22,6 +24,7 @@ describe('PinLockScreen component', () => {
     vi.mocked(useSecurity).mockReturnValue({
       isLocked: true,
       unlock: mockUnlock,
+      clearPin: mockClearPin,
       config: mockConfig,
       lock: vi.fn(),
       setPin: vi.fn(),
@@ -35,6 +38,7 @@ describe('PinLockScreen component', () => {
     vi.mocked(useSecurity).mockReturnValue({
       isLocked: false,
       unlock: mockUnlock,
+      clearPin: mockClearPin,
       config: mockConfig,
       lock: vi.fn(),
       setPin: vi.fn(),
@@ -64,6 +68,7 @@ describe('PinLockScreen component', () => {
     vi.mocked(useSecurity).mockReturnValue({
       isLocked: true,
       unlock: mockUnlock,
+      clearPin: mockClearPin,
       config: { ...mockConfig, lockOnStartup: false },
       lock: vi.fn(),
       setPin: vi.fn(),
@@ -161,5 +166,19 @@ describe('PinLockScreen component', () => {
     fireEvent.click(screen.getByText('5'));
 
     expect(mockUnlock).toHaveBeenCalledWith('2345');
+  });
+
+  it('offers a sign-out escape button inside AuthContext and clears the local PIN lock', () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AuthContext.Provider value={{ signOut } as unknown as AuthContextType}>
+        <PinLockScreen />
+      </AuthContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /cerrar sesión/i }));
+
+    expect(mockClearPin).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

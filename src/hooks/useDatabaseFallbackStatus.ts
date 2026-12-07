@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { isDatabaseInFallbackMode } from '@/services/storage/indexeddb/indexedDbCore';
+import {
+  isDatabaseInFallbackMode,
+  subscribeDatabaseFallbackMode,
+} from '@/services/storage/indexeddb/indexedDbCore';
 import {
   hasE2ERuntimeOverride,
   shouldExposeDatabaseFallbackToUi,
 } from '@/services/storage/indexeddb/indexedDbRuntimeModeController';
 
-export const DATABASE_FALLBACK_POLL_INTERVAL_MS = 5000;
-
 interface UseDatabaseFallbackStatusOptions {
   enabled?: boolean;
-  pollIntervalMs?: number;
 }
 
 const readDatabaseFallbackUiStatus = (): boolean =>
@@ -19,13 +19,13 @@ const readDatabaseFallbackUiStatus = (): boolean =>
   });
 
 /**
- * Shared polling hook for IndexedDB fallback state.
- * Keeps UI components aligned without duplicating interval logic.
+ * Event-driven subscription to IndexedDB fallback state.
+ * Reacts immediately to persistence fallback transitions without background polling.
  */
 export const useDatabaseFallbackStatus = (
   options: UseDatabaseFallbackStatusOptions = {}
 ): boolean => {
-  const { enabled = true, pollIntervalMs = DATABASE_FALLBACK_POLL_INTERVAL_MS } = options;
+  const { enabled = true } = options;
   const [isFallback, setIsFallback] = useState(readDatabaseFallbackUiStatus);
 
   useEffect(() => {
@@ -35,40 +35,22 @@ export const useDatabaseFallbackStatus = (
       setIsFallback(readDatabaseFallbackUiStatus());
     };
 
-    const isDocumentHidden = () =>
-      typeof document !== 'undefined' && document.visibilityState === 'hidden';
-
-    let intervalId: ReturnType<typeof setInterval> | null = null;
-    const startPolling = () => {
-      if (intervalId || isDocumentHidden()) return;
-      intervalId = setInterval(syncStatus, pollIntervalMs);
-    };
-
-    const stopPolling = () => {
-      if (!intervalId) return;
-      clearInterval(intervalId);
-      intervalId = null;
-    };
-
     const handleVisibilityChange = () => {
-      syncStatus();
-      if (isDocumentHidden()) {
-        stopPolling();
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
       }
-
-      startPolling();
+      syncStatus();
     };
 
     syncStatus();
-    startPolling();
+    const unsubscribe = subscribeDatabaseFallbackMode?.(syncStatus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
-      stopPolling();
+      unsubscribe?.();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [enabled, pollIntervalMs]);
+  }, [enabled]);
 
   return isFallback;
 };

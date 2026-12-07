@@ -43,16 +43,15 @@ const bootLogger = createScopedLogger('Bootstrap');
 const detachBootstrapRuntimeErrorListeners =
   typeof window !== 'undefined' ? installBootstrapRuntimeErrorListeners() : () => {};
 const APP_SHELL_LOAD_WARNING_COPY: FirebaseStartupWarningCopy = {
-  title: 'No se pudo completar el arranque',
-  summary:
-    'La app no logró cargar una parte crítica de la interfaz después de preparar el runtime inicial.',
+  title: 'No se pudo cargar la aplicación',
+  summary: 'Ocurrió un problema al cargar la pantalla principal del sistema.',
   steps: [
-    'Recarga la página para forzar la descarga del bundle actualizado.',
-    'Si el problema persiste, limpia la caché del sitio y vuelve a intentar.',
-    'Si falla en varios navegadores, revisa primero el smoke de preview y los chunks críticos del build.',
+    'Recarga la página para descargar la versión más reciente.',
+    'Si el problema persiste, verifica tu conexión a la red o cierra y vuelve a abrir la pestaña.',
+    'Si continúa fallando en más de un equipo, avisa a soporte informático.',
   ],
   footnote:
-    'Este aviso apunta al bundle de interfaz o a la caché del navegador, no a una falta confirmada de variables Firebase.',
+    'Los registros ya guardados permanecen respaldados en el servidor o en la cola local del equipo.',
 };
 
 const isAppShellLoadFailure = (error: unknown): boolean => {

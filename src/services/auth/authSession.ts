@@ -1,6 +1,5 @@
 import { onAuthStateChanged, signOut as firebaseSignOut, User } from 'firebase/auth';
 import type { AuthSessionState } from '@/types/authSessionTypes';
-import { clearRoleCacheForEmail } from '@/services/auth/authPolicy';
 import {
   resolveFirebaseUserRole,
   resolveFirebaseUserRoleForBootstrap,
@@ -45,26 +44,9 @@ export const signOut = async (options?: AuthRuntimeOptions): Promise<void> => {
   clearConfirmedAuthRole();
   const authRuntime = resolveAuthRuntime(options);
   await authRuntime.ready;
-  const userEmail = authRuntime.getCurrentUser()?.email;
   clearRecentAuthRoleLookups();
   resetAuthClaimSyncSnapshot();
   await firebaseSignOut(authRuntime.auth);
-
-  if (userEmail) {
-    try {
-      await clearRoleCacheForEmail(userEmail);
-    } catch (error) {
-      recordAuthOperationalError('sign_out_clear_role_cache', error, {
-        code: 'auth_role_cache_clear_failed',
-        message: 'Failed to clear role cache on sign out.',
-        severity: 'warning',
-        userSafeMessage: 'La sesión se cerró, pero no se pudo limpiar el cache de roles.',
-        context: {
-          email: userEmail,
-        },
-      });
-    }
-  }
 };
 
 export const onAuthSessionStateChange = (
@@ -155,13 +137,11 @@ export const onAuthSessionStateChange = (
           if (sessionState.status !== 'authorized') {
             resetAuthClaimSyncSnapshot();
           }
-          if (
-            !(
-              rememberedRole &&
-              sessionState.status === 'authorized' &&
-              sessionState.user.role === rememberedRole
-            )
-          ) {
+          if (!(
+            rememberedRole &&
+            sessionState.status === 'authorized' &&
+            sessionState.user.role === rememberedRole
+          )) {
             await callback(sessionState);
           }
           if (isCurrent() && sessionState.status === 'authorized' && sessionState.user.role) {

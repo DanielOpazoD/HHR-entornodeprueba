@@ -13,9 +13,11 @@ interface CensusActionModalsProps {
 
 const CensusActionModals: React.FC<CensusActionModalsProps> = ({ actionModalProps }) => (
   <>
-    <MoveCopyModal {...actionModalProps.moveCopyProps} />
-    <DischargeModal {...actionModalProps.dischargeProps} />
-    <TransferModal {...actionModalProps.transferProps} />
+    {actionModalProps.moveCopyProps.isOpen && <MoveCopyModal {...actionModalProps.moveCopyProps} />}
+    {actionModalProps.dischargeProps.isOpen && (
+      <DischargeModal {...actionModalProps.dischargeProps} />
+    )}
+    {actionModalProps.transferProps.isOpen && <TransferModal {...actionModalProps.transferProps} />}
   </>
 );
 
@@ -44,23 +46,29 @@ export const CensusModals: React.FC<CensusModalsProps> = ({
 
   return (
     <>
-      <StaffManagerModal
-        role="nurse"
-        isOpen={showNurseManager}
-        onClose={() => setShowNurseManager(false)}
-        staffList={nursesList}
-        saved={nursesSaved}
-      />
+      {showNurseManager && (
+        <StaffManagerModal
+          role="nurse"
+          isOpen={showNurseManager}
+          onClose={() => setShowNurseManager(false)}
+          staffList={nursesList}
+          saved={nursesSaved}
+        />
+      )}
 
-      <StaffManagerModal
-        role="tens"
-        isOpen={showTensManager}
-        onClose={() => setShowTensManager(false)}
-        staffList={tensList}
-        saved={tensSaved}
-      />
+      {showTensManager && (
+        <StaffManagerModal
+          role="tens"
+          isOpen={showTensManager}
+          onClose={() => setShowTensManager(false)}
+          staffList={tensList}
+          saved={tensSaved}
+        />
+      )}
 
-      <BedManagerModal isOpen={showBedManagerModal} onClose={onCloseBedManagerModal} />
+      {showBedManagerModal && (
+        <BedManagerModal isOpen={showBedManagerModal} onClose={onCloseBedManagerModal} />
+      )}
       <CensusActionModals actionModalProps={actionModalProps} />
     </>
   );
