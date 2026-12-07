@@ -6,9 +6,14 @@ import { clearRecentAuthRoleLookups, getDynamicRoleForEmail } from './authRoleLo
 export const watchNursingSession = (user: User, onRevoked: () => Promise<void>): (() => void) => {
   let active = true;
   let checking = false;
+  let pendingForceCheck = false;
   let expiresAt = 0;
   const check = async (forceFreshLookup = false) => {
-    if (!active || checking) return;
+    if (!active) return;
+    if (checking) {
+      if (forceFreshLookup) pendingForceCheck = true;
+      return;
+    }
     checking = true;
     try {
       if (!expiresAt) {
@@ -34,6 +39,10 @@ export const watchNursingSession = (user: User, onRevoked: () => Promise<void>):
       if (active && expiresAt && Date.now() >= expiresAt) await onRevoked();
     } finally {
       checking = false;
+      if (active && pendingForceCheck) {
+        pendingForceCheck = false;
+        void check(true);
+      }
     }
   };
   const timer = setInterval(() => void check(true), 60000);

@@ -22,6 +22,7 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     let adminContext: { uid: string; token: DecodedIdToken } | undefined;
     let createdNurseUid = '';
     let recoveryCode = '';
+    const revokedUids = new Set<string>();
     let successfulRoleChecks = 0;
     let holdRoleCheck = false;
     let pendingRoleChecks = 0;
@@ -38,6 +39,55 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       ...createAuthFunctions({ auth, helpers }),
       ...createAccountFunctions({ auth, firestore, helpers, sendMail }),
     };
+    // Firebase Auth Emulator's securetoken endpoint never enforces revokeRefreshTokens
+    // (validSince), so a revoked-but-active account could otherwise refresh a v+1 token
+    // during a permission-storm probe. Mirror production TOKEN_EXPIRED for revoked UIDs.
+    await page.route(/\/securetoken\.googleapis\.com\/v1\/token/, async route => {
+      if (route.request().method() === 'OPTIONS') {
+        await route.continue();
+        return;
+      }
+      const rawBody = route.request().postData() || '';
+      let refreshToken = '';
+      try {
+        const json = JSON.parse(rawBody) as { refreshToken?: string; refresh_token?: string };
+        refreshToken = json.refreshToken || json.refresh_token || '';
+      } catch {
+        const params = new URLSearchParams(rawBody);
+        refreshToken = params.get('refresh_token') || params.get('refreshToken') || '';
+      }
+      let localId = '';
+      if (refreshToken) {
+        try {
+          const decoded = JSON.parse(Buffer.from(refreshToken, 'base64').toString('utf8')) as {
+            localId?: string;
+          };
+          localId = decoded.localId || '';
+        } catch {
+          localId = '';
+        }
+      }
+      if (localId && revokedUids.has(localId)) {
+        await route.fulfill({
+          status: 400,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': '*',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          },
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 400,
+              message: 'TOKEN_EXPIRED',
+              status: 'INVALID_ARGUMENT',
+            },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
     // Real production handlers and real emulator identity verification. This is an in-process
     // callable transport, not a deployed Functions/CORS or real Google OAuth claim.
     await page.route(/https:\/\/[^/]+\.cloudfunctions\.net\/[^/?]+/, async route => {
@@ -86,13 +136,13 @@ test('initial RUT access, password visibility, mandatory setup and email recover
           api[name].__endpoint?.platform === 'gcfv2'
             ? await api[name].run({ data: callData, ...callContext })
             : await api[name].run(callData, callContext);
-        if (isCheckUserRole && result.role === 'nurse_hospital') successfulRoleChecks += 1;
         if (name === 'createNursingAccountSantiago') createdNurseUid = result.uid;
         await route.fulfill({
           headers,
           contentType: 'application/json',
           body: JSON.stringify({ result }),
         });
+        if (isCheckUserRole && result.role === 'nurse_hospital') successfulRoleChecks += 1;
         if (name === 'requestNursingPasswordRecoverySantiago') {
           // Explicit simulation of the Firestore Gen 2 onDocumentCreated delivery, after the public response.
           await api.deliverNursingPasswordRecoverySantiago.run({
@@ -230,6 +280,7 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       });
     }, nurse.uid);
     expect(adminContext).toBeDefined();
+    revokedUids.add(nurse.uid);
     await api.manageNursingAccountSantiago.run({
       data: { uid: nurse.uid, action: 'revoke' },
       auth: adminContext,

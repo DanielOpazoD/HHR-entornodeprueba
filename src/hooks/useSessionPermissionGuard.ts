@@ -9,6 +9,7 @@ import {
 } from '@/services/auth/sessionPermissionStormDetector';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { SESSION_PERMISSION_STORM_CAUSE } from '@/hooks/controllers/authBootstrapController';
+import { getLogoutRevision } from '@/services/auth/authLogoutState';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { SessionPermissionStormVerdict } from '@/services/auth/sessionPermissionStormVerdict';
 
@@ -41,8 +42,11 @@ export const resetSessionPermissionGuardForTests = (): void => {
 /** La segunda opinión vive en un módulo diferido: una tormenta es rara y el arranque no tiene espacio. */
 const decideStorm = (storm: SessionPermissionStorm): Promise<SessionPermissionStormVerdict> => {
   if (verdictForStorm?.detectedAt === storm.detectedAt) return verdictForStorm.verdict;
-  // La sesión que vio la tormenta: un cierre o un ingreso posterior cambia la época.
-  const isSameSession = sessionEpochGuard();
+  // La sesión que vio la tormenta: un cierre iniciado (logoutRevision) o un cambio de generación
+  // (sessionEpoch) invalida el veredicto antes de que pueda recargar sobre la pantalla de acceso.
+  const isSameEpoch = sessionEpochGuard();
+  const startLogoutRevision = getLogoutRevision();
+  const isSameSession = () => isSameEpoch() && getLogoutRevision() === startLogoutRevision;
   const verdict = import('@/services/auth/sessionPermissionStormVerdict')
     .then(module =>
       module.decideSessionPermissionStorm(storm, SESSION_PERMISSIONS_LOST_MESSAGE, isSameSession)
