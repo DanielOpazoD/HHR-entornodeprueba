@@ -14,7 +14,7 @@ import {
 describe('censusEmailRecipientRuntimeController', () => {
   it('builds the fallback bootstrap message', () => {
     expect(resolveBootstrapRecipientFallbackMessage({ status: 'error' })).toBe(
-      'No se pudo cargar la lista global en Firebase. Se usara la copia local.'
+      'No se pudo cargar la lista global compartida. Se usará la copia local.'
     );
   });
 

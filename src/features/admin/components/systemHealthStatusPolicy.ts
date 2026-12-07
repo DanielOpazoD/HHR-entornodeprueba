@@ -31,12 +31,12 @@ export const evaluateSystemHealthState = (
   if (retryingSyncTasks >= thresholds.warningRetryingSyncTasks)
     reasons.push('cola en modo reintento');
   if (oldestPendingAgeMs >= thresholds.warningOldestPendingAgeMs)
-    reasons.push('cola con antiguedad elevada');
+    reasons.push('cola con antigüedad elevada');
   if (oldestDirectQueueAgeMs >= thresholds.warningOldestPendingAgeMs)
     reasons.push(
       oldestDirectQueueAgeMs >= thresholds.criticalOldestPendingAgeMs
-        ? 'pre-outbox directo pendiente con antiguedad critica'
-        : 'pre-outbox directo pendiente con antiguedad elevada'
+        ? 'cola directa pendiente con antigüedad crítica'
+        : 'cola directa pendiente con antigüedad elevada'
     );
   if (status.pendingMutations >= thresholds.warningPendingMutations)
     reasons.push('mutaciones pendientes acumuladas');
@@ -46,7 +46,7 @@ export const evaluateSystemHealthState = (
   if (status.isOutdated) reasons.push('cliente desactualizado o incompatible');
   if (status.repositoryWarningCount > 0) reasons.push('operaciones lentas del repositorio');
   if (status.slowestRepositoryOperationMs >= thresholds.warningSlowRepositoryOperationMs)
-    reasons.push('operaciones criticas con latencia elevada');
+    reasons.push('operaciones críticas con latencia elevada');
 
   const hasCriticalSync =
     status.failedSyncTasks > 0 ||
@@ -69,12 +69,11 @@ export const evaluateSystemHealthState = (
       badgeLabel: 'CRITICO',
       badgeClassName: 'bg-red-500 text-white',
       cardClassName: 'from-red-50 to-red-100 border-red-200',
-      actionHint:
-        'Accion: revisar permisos/reglas y ejecutar limpieza dura si la cola no baja en 15 min.',
+      actionHint: 'Acción: revisar permisos y ejecutar limpieza dura si la cola no baja en 15 min.',
       reasons,
       recommendedActions: [
-        'Verificar permisos Firestore/Storage y rol del usuario.',
-        'Ejecutar Reintentar y observar si pending baja en 5 minutos.',
+        'Verificar permisos y rol del usuario.',
+        'Ejecutar Reintentar y observar si los pendientes bajan en 5 minutos.',
         'Si persiste, ejecutar Limpieza Dura y escalar con evidencia.',
       ],
     };
@@ -98,12 +97,12 @@ export const evaluateSystemHealthState = (
       badgeClassName: 'bg-amber-500 text-white',
       cardClassName: 'from-amber-50 to-amber-100 border-amber-200',
       actionHint:
-        'Accion: monitorear cola y reintentos. Si crece, validar conectividad del usuario.',
+        'Acción: monitorear cola y reintentos. Si crece, validar conectividad del usuario.',
       reasons,
       recommendedActions: [
-        'Monitorear que pending/retrying no crezcan por 10 minutos.',
+        'Monitorear que los pendientes y reintentos no crezcan por 10 minutos.',
         'Confirmar conectividad estable del usuario.',
-        'Reintentar sincronizacion si hay tareas pendientes.',
+        'Reintentar sincronización si hay tareas pendientes.',
       ],
     };
   }
@@ -113,9 +112,9 @@ export const evaluateSystemHealthState = (
     badgeLabel: 'SALUDABLE',
     badgeClassName: 'bg-emerald-500 text-white',
     cardClassName: 'from-emerald-50 to-white border-emerald-100',
-    actionHint: 'Accion: sin intervencion. Estado operativo estable.',
+    actionHint: 'Acción: sin intervención. Estado operativo estable.',
     reasons: ['estado operativo estable'],
-    recommendedActions: ['Sin accion correctiva requerida.'],
+    recommendedActions: ['Sin acción correctiva requerida.'],
   };
 };
 

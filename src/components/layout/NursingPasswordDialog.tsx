@@ -1,4 +1,6 @@
+import { useCallback } from 'react';
 import PasswordInput from '@/components/ui/PasswordInput';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import { NURSING_PASSWORD_HINT } from '@/services/auth/nursingPasswordPolicy';
 import { useNursingPasswordChange } from '@/hooks/useNursingPasswordChange';
 import { createPortal } from 'react-dom';
@@ -15,13 +17,30 @@ export default function NursingPasswordDialog({ onClose }: { onClose: () => void
     message,
     submit,
   } = useNursingPasswordChange();
+  const handleSafeClose = useCallback(() => {
+    if (!busy) onClose();
+  }, [busy, onClose]);
+  const { modalRef } = useBaseModalLifecycle({ isOpen: true, onClose: handleSafeClose });
+
   // The navbar's transform would make `fixed` relative to the bar, cutting the dialog off.
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4"
+      ref={modalRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="private-password-title"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget) handleSafeClose();
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          handleSafeClose();
+        }
+      }}
     >
       <form
         onSubmit={submit}

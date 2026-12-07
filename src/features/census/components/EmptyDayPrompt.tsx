@@ -62,7 +62,10 @@ export const EmptyDayPrompt: React.FC<EmptyDayPromptProps> = ({
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const refresh = () => setNow(new Date());
-    const interval = window.setInterval(refresh, 60_000);
+    const onInterval = () => {
+      if (document.visibilityState !== 'hidden') refresh();
+    };
+    const interval = window.setInterval(onInterval, 60_000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') refresh();
     };

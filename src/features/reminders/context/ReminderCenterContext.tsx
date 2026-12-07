@@ -31,7 +31,13 @@ export const ReminderCenterProvider: React.FC<{ children: React.ReactNode }> = (
   const [loading, setLoading] = React.useState(true);
   const [isAvailable, setIsAvailable] = React.useState(true);
   const [canResolveReadStates, setCanResolveReadStates] = React.useState(true);
-  const [now, setNow] = React.useState(() => new Date());
+  const [clinicalWindow, setClinicalWindow] = React.useState(() => {
+    const now = new Date();
+    return {
+      currentDate: getClinicalCalendarDateISO(now),
+      currentShift: getCurrentShift(now),
+    };
+  });
   const readReminderIdsRef = React.useRef<string[]>([]);
 
   React.useEffect(() => {
@@ -39,13 +45,33 @@ export const ReminderCenterProvider: React.FC<{ children: React.ReactNode }> = (
   }, [readReminderIds]);
 
   React.useEffect(() => {
-    const timeoutId = window.setInterval(() => setNow(new Date()), 60000);
-    return () => window.clearInterval(timeoutId);
+    const refreshWindow = () => {
+      const now = new Date();
+      const nextDate = getClinicalCalendarDateISO(now);
+      const nextShift = getCurrentShift(now);
+      setClinicalWindow(previous =>
+        previous.currentDate === nextDate && previous.currentShift === nextShift
+          ? previous
+          : { currentDate: nextDate, currentShift: nextShift }
+      );
+    };
+    const onInterval = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      refreshWindow();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshWindow();
+    };
+    const timeoutId = window.setInterval(onInterval, 60000);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timeoutId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   // The reminder window and its read receipts follow the hospital day, like the shift (TIME-02).
-  const currentDate = React.useMemo(() => getClinicalCalendarDateISO(now), [now]);
-  const currentShift = React.useMemo(() => getCurrentShift(now), [now]);
+  const { currentDate, currentShift } = clinicalWindow;
   const visibleReminders = React.useMemo(
     () =>
       sortRemindersByPriority(

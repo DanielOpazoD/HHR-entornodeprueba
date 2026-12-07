@@ -138,22 +138,26 @@ export const ReminderAdminView: React.FC = () => {
         </div>
       )}
 
-      <ReminderFormModal
-        isOpen={isFormOpen}
-        reminder={formReminder}
-        processing={processing}
-        onClose={closeForm}
-        onSubmit={saveReminder}
-      />
+      {isFormOpen && (
+        <ReminderFormModal
+          isOpen
+          reminder={formReminder}
+          processing={processing}
+          onClose={closeForm}
+          onSubmit={saveReminder}
+        />
+      )}
 
-      <ReminderReadStatusTable
-        reminder={receiptsReminder}
-        receipts={readReceipts}
-        loading={receiptsLoading}
-        error={receiptsError}
-        onRetry={retryReadStatus}
-        onClose={closeReadStatus}
-      />
+      {receiptsReminder && (
+        <ReminderReadStatusTable
+          reminder={receiptsReminder}
+          receipts={readReceipts}
+          loading={receiptsLoading}
+          error={receiptsError}
+          onRetry={retryReadStatus}
+          onClose={closeReadStatus}
+        />
+      )}
     </div>
   );
 };

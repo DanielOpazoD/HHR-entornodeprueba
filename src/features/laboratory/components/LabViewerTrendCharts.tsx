@@ -43,7 +43,7 @@ export const LabViewerTrendCharts: React.FC<{
       <div className="py-8 text-center">
         <TrendingUp size={28} className="mx-auto mb-2 text-slate-200" />
         <p className="text-[12px] text-slate-400">
-          Se necesitan al menos 2 examenes con la misma variable para generar tendencias.
+          Se necesitan al menos 2 exámenes con la misma variable para generar tendencias.
         </p>
       </div>
     );

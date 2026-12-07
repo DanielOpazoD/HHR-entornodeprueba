@@ -148,7 +148,7 @@ describe('SystemHealthDashboard', () => {
     render(<SystemHealthDashboard />);
 
     expect(
-      await screen.findByPlaceholderText('Buscar usuario, modulo, cama o campo...')
+      await screen.findByPlaceholderText('Buscar usuario, módulo, cama o campo...')
     ).toBeInTheDocument();
     expect(screen.queryByText('Causas agrupadas')).not.toBeInTheDocument();
     expect(screen.queryByText('Linea temporal')).not.toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('SystemHealthDashboard', () => {
     expect(screen.queryByText('Usuarios afectados')).not.toBeInTheDocument();
     expect(screen.queryByText('Incidentes')).not.toBeInTheDocument();
     expect(screen.queryByText('Resueltos')).not.toBeInTheDocument();
-    expect(screen.getByText('Ultimas 24 h')).toBeInTheDocument();
+    expect(screen.getByText('Últimas 24 h')).toBeInTheDocument();
     expect(screen.getByText('Detalle operativo')).toBeInTheDocument();
     expect(screen.getAllByText('Escritura remota bloqueada').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Censo diario / daily_record_remote_write').length).toBeGreaterThan(
@@ -228,7 +228,7 @@ describe('SystemHealthDashboard', () => {
     render(<SystemHealthDashboard />);
 
     expect(
-      await screen.findByPlaceholderText('Buscar usuario, modulo, cama o campo...')
+      await screen.findByPlaceholderText('Buscar usuario, módulo, cama o campo...')
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Marcar visibles resueltos/i }));
@@ -251,7 +251,7 @@ describe('SystemHealthDashboard', () => {
     render(<SystemHealthDashboard />);
 
     expect(
-      await screen.findByPlaceholderText('Buscar usuario, modulo, cama o campo...')
+      await screen.findByPlaceholderText('Buscar usuario, módulo, cama o campo...')
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Marcar visibles resueltos/i }));
@@ -259,7 +259,7 @@ describe('SystemHealthDashboard', () => {
     await waitFor(() =>
       expect(mocks.error).toHaveBeenCalledWith(
         'No se pudieron resolver los incidentes visibles',
-        'Error: permission-denied'
+        'permission-denied'
       )
     );
     expect(screen.getAllByRole('button', { name: /Marcar resuelto/i }).length).toBeGreaterThan(0);
@@ -271,7 +271,7 @@ describe('SystemHealthDashboard', () => {
     render(<SystemHealthDashboard />);
 
     expect(
-      await screen.findByPlaceholderText('Buscar usuario, modulo, cama o campo...')
+      await screen.findByPlaceholderText('Buscar usuario, módulo, cama o campo...')
     ).toBeInTheDocument();
     expect(screen.getByText('Incidencias activas')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Exportar CSV/i })).toBeInTheDocument();
@@ -291,7 +291,7 @@ describe('SystemHealthDashboard', () => {
     render(<SystemHealthDashboard />);
 
     await userEvent.type(
-      await screen.findByPlaceholderText('Buscar usuario, modulo, cama o campo...'),
+      await screen.findByPlaceholderText('Buscar usuario, módulo, cama o campo...'),
       'Diagnostico'
     );
 

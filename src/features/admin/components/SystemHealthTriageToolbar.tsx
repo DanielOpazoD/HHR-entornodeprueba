@@ -36,7 +36,7 @@ export const SystemHealthTriageToolbar = ({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
         <input
           type="text"
-          placeholder="Buscar usuario, modulo, cama o campo..."
+          placeholder="Buscar usuario, módulo, cama o campo..."
           value={searchTerm}
           onChange={event => onSearchTermChange(event.target.value)}
           className="w-full rounded-md border border-slate-200 bg-white py-2 pr-4 pl-9 text-xs outline-none transition-all focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
@@ -51,7 +51,7 @@ export const SystemHealthTriageToolbar = ({
           className="w-full appearance-none rounded-md border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
         >
           <option value="all">Toda severidad</option>
-          <option value="critical">Criticos</option>
+          <option value="critical">Críticos</option>
           <option value="warning">Advertencias</option>
           <option value="healthy">Saludables</option>
         </select>
@@ -63,7 +63,7 @@ export const SystemHealthTriageToolbar = ({
         className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
       >
         <option value="all">Todo tipo</option>
-        <option value="sync">Sync</option>
+        <option value="sync">Sincronización</option>
         <option value="local_error">Errores locales</option>
         <option value="sync_conflict">Conflictos</option>
         <option value="operational">Operacional</option>
@@ -79,9 +79,9 @@ export const SystemHealthTriageToolbar = ({
           onChange={event => onDateRangeChange(event.target.value as SystemHealthDateRange)}
           className="w-full appearance-none rounded-md border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
         >
-          <option value="last24h">Ultimas 24 h</option>
+          <option value="last24h">Últimas 24 h</option>
           <option value="day">Fecha</option>
-          <option value="last7d">Ultimos 7 dias</option>
+          <option value="last7d">Últimos 7 días</option>
           <option value="all">Todo</option>
         </select>
       </label>

@@ -105,7 +105,7 @@ export const compressClinicalAttachmentImage = async (
       }
     }
 
-    return { status: 'failed', reason: 'No se pudo comprimir la imagen a un tamano seguro.' };
+    return { status: 'failed', reason: 'No se pudo comprimir la imagen a un tamaño seguro.' };
   } catch {
     return { status: 'failed', reason: 'No se pudo leer la imagen para comprimirla.' };
   }

@@ -110,7 +110,7 @@ export const parseClinicalDocumentAiImportJson = (
     return {
       status: 'failed',
       data: null,
-      error: 'La respuesta IA no pudo leerse como JSON valido.',
+      error: 'La respuesta de IA no tiene un formato válido.',
     };
   }
 };
@@ -121,7 +121,7 @@ export const validateClinicalDocumentAiImportFile = (
   if (file.size > CLINICAL_DOCUMENT_AI_IMPORT_MAX_FILE_BYTES) {
     return {
       ok: false,
-      message: 'El archivo supera el maximo permitido de 8 MB.',
+      message: 'El archivo supera el máximo permitido de 8 MB.',
     };
   }
 

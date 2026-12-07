@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import NursingPasswordDialog from '@/components/layout/NursingPasswordDialog';
 
 describe('NursingPasswordDialog', () => {
@@ -14,5 +14,13 @@ describe('NursingPasswordDialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.parentElement).toBe(document.body);
     expect(screen.getByTestId('navbar')).not.toContainElement(dialog);
+  });
+
+  it('closes when pressing Escape', () => {
+    const onClose = vi.fn();
+    render(<NursingPasswordDialog onClose={onClose} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

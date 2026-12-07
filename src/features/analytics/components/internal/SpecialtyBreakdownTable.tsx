@@ -405,14 +405,16 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
         </table>
       </div>
 
-      <TraceabilityModal
-        isOpen={modalConfig.isOpen}
-        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
-        title={modalConfig.title}
-        patients={modalConfig.patients}
-        type={modalConfig.type}
-        onOpenCensusDate={onOpenCensusDate}
-      />
+      {modalConfig.isOpen && (
+        <TraceabilityModal
+          isOpen
+          onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
+          title={modalConfig.title}
+          patients={modalConfig.patients}
+          type={modalConfig.type}
+          onOpenCensusDate={onOpenCensusDate}
+        />
+      )}
     </div>
   );
 };

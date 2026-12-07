@@ -134,7 +134,7 @@ describe('clinicalAttachmentUseCases', () => {
         repository,
         compressImage: vi.fn(async () => ({
           status: 'failed' as const,
-          reason: 'No se pudo comprimir la imagen a un tamano seguro.',
+          reason: 'No se pudo comprimir la imagen a un tamaño seguro.',
         })),
       }
     );

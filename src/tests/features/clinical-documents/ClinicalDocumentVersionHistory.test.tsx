@@ -23,10 +23,32 @@ describe('ClinicalDocumentVersionHistory', () => {
   it('exposes the close icon button by its Spanish name', () => {
     const onClose = vi.fn();
     render(<ClinicalDocumentVersionHistory versions={[]} currentVersion={1} onClose={onClose} />);
+    const dialog = screen.getByRole('dialog', { name: /Historial de versiones/i });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
     const button = screen.getByRole('button', { name: 'Cerrar' });
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(button);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes only itself when Escape is pressed inside a parent dialog', () => {
+    const onParentEscape = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <div
+        role="dialog"
+        aria-modal="true"
+        onKeyDown={event => {
+          if (event.key === 'Escape') onParentEscape();
+        }}
+      >
+        <ClinicalDocumentVersionHistory versions={[]} currentVersion={1} onClose={onClose} />
+      </div>
+    );
+    const historyDialog = screen.getByRole('dialog', { name: /Historial de versiones/i });
+    fireEvent.keyDown(document.activeElement ?? historyDialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onParentEscape).not.toHaveBeenCalled();
   });
 
   it('gives focus back to what opened it when closed from its button', () => {

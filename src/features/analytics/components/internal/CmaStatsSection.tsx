@@ -138,14 +138,16 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
         </div>
       )}
 
-      <TraceabilityModal
-        isOpen={modalConfig !== null}
-        onClose={() => setModalConfig(null)}
-        title={modalConfig?.title ?? ''}
-        patients={modalConfig?.patients ?? []}
-        type="cma"
-        onOpenCensusDate={onOpenCensusDate}
-      />
+      {modalConfig !== null && (
+        <TraceabilityModal
+          isOpen
+          onClose={() => setModalConfig(null)}
+          title={modalConfig.title}
+          patients={modalConfig.patients}
+          type="cma"
+          onOpenCensusDate={onOpenCensusDate}
+        />
+      )}
     </section>
   );
 };

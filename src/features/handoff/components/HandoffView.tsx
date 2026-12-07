@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { MessageSquare } from 'lucide-react';
 import './nursingHandoff.css';
 import { HandoffChecklistSection } from './HandoffChecklistSection';
@@ -44,6 +45,53 @@ const HandoffNoRecordState: React.FC = () => {
   }
 
   return <CensusLoadingState />;
+};
+
+/**
+ * Mounts print-only DOM (such as the night CUDYR annex) strictly while printing
+ * or under print media emulation so routine typing in HandoffView does not
+ * render hidden print tables on every keystroke.
+ */
+const useIsPrinting = (): boolean => {
+  const [isPrinting, setIsPrinting] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('print').matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleBeforePrint = () => {
+      flushSync(() => setIsPrinting(true));
+    };
+    const handleAfterPrint = () => setIsPrinting(false);
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+
+    const mediaQuery = typeof window.matchMedia === 'function' ? window.matchMedia('print') : null;
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setIsPrinting(event.matches);
+    };
+    mediaQuery?.addEventListener?.('change', handleMediaChange);
+
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+      mediaQuery?.removeEventListener?.('change', handleMediaChange);
+    };
+  }, []);
+
+  return isPrinting;
+};
+
+const NightCudyrPrintGate: React.FC = () => {
+  const isPrinting = useIsPrinting();
+  if (!isPrinting) return null;
+  return (
+    <div className="print:break-before-page">
+      <HandoffCudyrPrint />
+    </div>
+  );
 };
 
 interface HandoffViewProps {
@@ -124,11 +172,7 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
         selectedShift={selectedShift}
         updateHandoffNovedades={updateHandoffNovedades}
       />
-      {shouldShowNightCudyrActions(selectedShift) && (
-        <div className="print:break-before-page">
-          <HandoffCudyrPrint />
-        </div>
-      )}
+      {shouldShowNightCudyrActions(selectedShift) && <NightCudyrPrintGate />}
     </div>
   );
 };

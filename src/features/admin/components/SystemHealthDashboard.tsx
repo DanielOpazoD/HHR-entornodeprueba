@@ -87,8 +87,13 @@ export const SystemHealthDashboard = () => {
   );
   const canManageSystemHealthOperations = canUseAdminMaintenanceActions(role);
 
+  const formatOperationError = (operationError: unknown): string =>
+    operationError instanceof Error && operationError.message.trim()
+      ? operationError.message
+      : 'Intenta nuevamente en unos instantes.';
+
   const notifyAdminOnlyAction = () => {
-    error('Accion restringida', 'Requiere rol admin');
+    error('Acción restringida', 'Requiere perfil administrador.');
   };
 
   const orderedSelectedIncidents = useMemo(() => {
@@ -131,7 +136,7 @@ export const SystemHealthDashboard = () => {
 
     const confirmed = await confirm({
       title: 'Borrar registro de salud',
-      message: `Se eliminara el snapshot operativo de ${user.displayName}. Si el usuario sigue activo, volvera a reportar en el proximo ciclo.`,
+      message: `Se eliminará el registro operativo de ${user.displayName}. Si el usuario sigue activo, volverá a reportar en el próximo ciclo.`,
       confirmText: 'Borrar',
       cancelText: 'Cancelar',
       variant: 'danger',
@@ -148,7 +153,7 @@ export const SystemHealthDashboard = () => {
         setSelectedResolutionKey(null);
       }
     } catch (deleteError) {
-      error('No se pudo borrar el registro de salud', String(deleteError));
+      error('No se pudo borrar el registro de salud', formatOperationError(deleteError));
     } finally {
       setDeletingUid(null);
     }
@@ -179,7 +184,8 @@ export const SystemHealthDashboard = () => {
         }
       },
       onSuccess: clearedUser => success('Usuario limpiado desde ahora', clearedUser.email),
-      onError: clearError => error('No se pudo limpiar el usuario', String(clearError)),
+      onError: clearError =>
+        error('No se pudo limpiar el usuario', formatOperationError(clearError)),
     });
   };
 
@@ -224,7 +230,7 @@ export const SystemHealthDashboard = () => {
       if (previousResolutionState) {
         setResolutionState(previousResolutionState);
       }
-      error('No se pudo resolver el incidente', String(resolveError));
+      error('No se pudo resolver el incidente', formatOperationError(resolveError));
     }
   };
 
@@ -261,7 +267,7 @@ export const SystemHealthDashboard = () => {
       if (previousResolutionState) {
         setResolutionState(previousResolutionState);
       }
-      error('No se pudo reabrir el incidente', String(reopenError));
+      error('No se pudo reabrir el incidente', formatOperationError(reopenError));
     }
   };
 
@@ -278,7 +284,10 @@ export const SystemHealthDashboard = () => {
       setResolutionState,
       onSuccess: count => success('Incidentes visibles marcados como resueltos', String(count)),
       onError: resolveError =>
-        error('No se pudieron resolver los incidentes visibles', String(resolveError)),
+        error(
+          'No se pudieron resolver los incidentes visibles',
+          formatOperationError(resolveError)
+        ),
     });
   };
 

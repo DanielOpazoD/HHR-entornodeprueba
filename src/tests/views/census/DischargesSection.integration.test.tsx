@@ -4,12 +4,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { UIProvider } from '@/context/UIContext';
 import { DischargesSection } from '@/features/census/components/DischargesSection';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { useDailyRecordStaff, useDailyRecordMovements } from '@/context/DailyRecordContext';
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
 import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStaff: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordMovements: vi.fn(),
 }));
 
@@ -56,8 +56,8 @@ describe('DischargesSection integration', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordStaff>>({
+    vi.mocked(useDailyRecordMeta).mockReturnValue(
+      asHookValue<ReturnType<typeof useDailyRecordMeta>>({
         date: '2026-02-14',
       })
     );

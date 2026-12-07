@@ -455,8 +455,8 @@ describe('ClinicalPanelDrawer', () => {
     });
     fireEvent.click(documentsButton);
     const dialog = await screen.findByRole('dialog', { name: 'Documentos de Paciente de prueba' });
-    expect(dialog).toHaveFocus();
-    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Documentos de Paciente de prueba' })).toBeNull();
     expect(closeDrawer).not.toHaveBeenCalled();
   });

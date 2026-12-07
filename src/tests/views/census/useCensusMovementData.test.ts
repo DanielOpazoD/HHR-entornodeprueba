@@ -3,11 +3,11 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCensusMovementData } from '@/features/census/hooks/useCensusMovementData';
-import { useDailyRecordStaff, useDailyRecordMovements } from '@/context/DailyRecordContext';
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStaff: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordMovements: vi.fn(),
 }));
 
@@ -19,8 +19,8 @@ describe('useCensusMovementData', () => {
   });
 
   it('returns record date and movement buckets from fragmented context hooks', () => {
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordStaff>>({
+    vi.mocked(useDailyRecordMeta).mockReturnValue(
+      asHookValue<ReturnType<typeof useDailyRecordMeta>>({
         date: '2026-02-15',
       })
     );
@@ -47,8 +47,8 @@ describe('useCensusMovementData', () => {
   });
 
   it('returns safe defaults when record and movements are absent', () => {
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordStaff>>({
+    vi.mocked(useDailyRecordMeta).mockReturnValue(
+      asHookValue<ReturnType<typeof useDailyRecordMeta>>({
         date: undefined,
       })
     );

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CMASection } from '@/features/census/components/CMASection';
-import { useDailyRecordStaff, useDailyRecordMovements } from '@/context/DailyRecordContext';
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -10,13 +10,12 @@ import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFac
 import {
   buildMockBedActions,
   buildMockDailyRecordMovements,
-  buildMockDailyRecordStaff,
   buildMockMovementActions,
   buildMockUIContext,
 } from '@/tests/factories/censusContextMocks';
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStaff: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordMovements: vi.fn(),
 }));
 
@@ -72,9 +71,12 @@ describe('CMASection', () => {
     );
 
     vi.mocked(useDailyRecordMovements).mockReturnValue(buildMockDailyRecordMovements());
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      buildMockDailyRecordStaff({ date: '2024-12-11' })
-    );
+    vi.mocked(useDailyRecordMeta).mockReturnValue({
+      date: '2024-12-11',
+      rayenCoverageCompletedAt: '',
+      activeExtraBeds: [],
+      bedTypeOverrides: {},
+    });
 
     const uiContext = buildMockUIContext({ confirm, error: notifyError });
     vi.mocked(useConfirmDialog).mockReturnValue(uiContext);

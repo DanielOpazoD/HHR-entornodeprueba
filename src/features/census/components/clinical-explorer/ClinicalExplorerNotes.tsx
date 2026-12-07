@@ -132,10 +132,13 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
 
   useEffect(() => {
     const refresh = (): void => setToday(getClinicalCalendarDateISO());
+    const onInterval = (): void => {
+      if (document.visibilityState !== 'hidden') refresh();
+    };
     const onVisible = (): void => {
       if (document.visibilityState === 'visible') refresh();
     };
-    const interval = window.setInterval(refresh, 60_000);
+    const interval = window.setInterval(onInterval, 60_000);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(interval);
