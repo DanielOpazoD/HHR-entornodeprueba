@@ -15,8 +15,8 @@ el retorno de foco; la impresión no muestra Moa.
 - Versión de contenido: `dd97fe7f109874e6137da40b105af4a3810aef9287e7630dad1378beaddfea5c`.
 - 222 animaciones, 2634 poses; 70 KB de catálogo y 40.10 MB de atlas en el servidor.
   El cliente NO descarga los 40 MB: únicamente el catálogo y el atlas seleccionado.
-- Verificación HTTP, CORS, SHA-256, dimensiones y decodificación de las 222 imágenes:
-  [evidencia de publicación](catalog-publication-2026-10-14.json).
+- Verificación HTTP, CORS, SHA-256, dimensiones y decodificación de las 222 imágenes
+  ejecutable en cualquier momento con `node scripts/moa/verify-published.mjs`.
 
 La rama de distribución no contiene workflows ni código ejecutable. Una publicación
 normal de datos no dispara CI de HHR ni la suite de autoría de Moa. No se han cambiado

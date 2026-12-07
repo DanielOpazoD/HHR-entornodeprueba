@@ -71,7 +71,7 @@ Todos los callables de usuario (Olas 1–4) se ejecutan exclusivamente en Cloud 
 - **Documentos clínicos, pautas, entrega médica y restauración (`Ola 2/3`):** `renderClinicalDocumentPdfFromHtmlSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 120`), `openMedicalHandoffSpreadsheetSantiago` (`256 MiB`, secretos `MEDICAL_HANDOFF_APPS_SCRIPT_URL` y `MEDICAL_HANDOFF_SHARED_SECRET`), `clinicalChecklistsSantiago` (`256 MiB`), `previewDailyRecordRestoreSantiago` y `restoreDailyRecordSantiago` (`1 GiB`, `cpu: 1`, `timeoutSeconds: 540`), `setUserRoleSantiago` (`256 MiB`), `validatePrescriptionAccessPinSantiago`, `listPrescriptionUploadPatientOptionsSantiago`, `listPrescriptionUploadReadonlyRecordsSantiago`, `submitPrescriptionPhotoSantiago` (`512 MiB`), `setPrescriptionAccessPinSantiago`, `submitScannedDocumentSantiago` (`512 MiB`, `timeoutSeconds: 120`), `listScannedDocumentsSantiago` y `confirmScannedDocumentUploadedSantiago`.
 - **Cuentas individuales de enfermería (`Ola 4`, `256 MiB`, `gcf_gen1`, `timeoutSeconds: 60`):** `signInWithRutSantiago`, `createNursingAccountSantiago`, `listNursingAccountsSantiago`, `manageNursingAccountSantiago`, `enableIndividualAccountsSantiago`, `activateNursingAccountSantiago`, `requestNursingPasswordRecoverySantiago`, `resetNursingPasswordSantiago` y `changeNursingPasswordSantiago`.
 
-El 100 % de los clientes web y Netlify Functions invocan directamente sus endpoints Gen 2 `*Santiago` en `southamerica-west1`, sin copias Gen 1 activas ni fallback Strangler (ver [FUNCTIONS_V2_MIGRATION_PLAN.md](./architecture/FUNCTIONS_V2_MIGRATION_PLAN.md)). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
+El 100 % de los clientes web y Netlify Functions invocan directamente sus endpoints Gen 2 `*Santiago` en `southamerica-west1`, sin copias Gen 1 activas ni fallback Strangler (`functions/` corre 46 funciones Gen 2 en Santiago + 1 tarea programada `pruneDailyRecordHistoryV2` en `southamerica-east1`). Pruebas: `santiagoGen2Callables.test.ts` y `santiagoCallableRouter.test.ts`.
 
 `setAdminCudyrResultSantiago` acepta únicamente las categorías CUDYR `A1` a `D3` o `null`
 para eliminar el resultado. Exige administrador, coincidencia exacta del episodio clínico y
@@ -278,3 +278,11 @@ programado. No acreditan exposición pública ni rechazo HTTP en el runtime desp
 
 - `firebase-config`: configuración pública del cliente Firebase, incluida su API key
   pública. No lee pacientes ni expone credenciales de servidor.
+
+## Activación gradual de Firebase App Check
+
+El cliente (`src/services/firebase-runtime/appCheckRuntime.ts`), la entrega de configuración (`netlify/functions/firebase-config.js`) y la CSP (`netlify.toml`) operan en modo **lazy + fail-open** (0 KB cargados mientras no haya `siteKey`).
+
+1. Registrar proveedor en Firebase Console (`hhr-pruebas`, reCAPTCHA v3 o Enterprise) y autorizar `hhr-hospitalizados.app` y previews Netlify.
+2. Publicar `FIREBASE_APP_CHECK_SITE_KEY` en Netlify sin enforcement durante 2–4 semanas para confirmar métricas limpias del hospital.
+3. Activar enforcement progresivamente en superficies web desde Firebase Console. **Nunca activar enforcement** sobre `checkUserRoleSantiago` (invocación server-to-server desde Netlify) ni sobre endpoints de extensiones Chrome (`nursingHandoff*`, `clinicalChecklistsSantiago`) sin proveedor de atestación compatible.

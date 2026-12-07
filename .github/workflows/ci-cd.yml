@@ -14,9 +14,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: ci-scope
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+      run_dicom: ${{ steps.classify.outputs.run_dicom }}
+      run_perf: ${{ steps.classify.outputs.run_perf }}
+    steps:
+      - name: Checkout scope classifier
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/resolve-ci-scope.mjs
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Classify CI job scope
+        id: classify
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/resolve-ci-scope.mjs
+
   quality-static:
     name: quality-static (${{ matrix.check }})
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +88,8 @@ jobs:
   unit:
     name: unit-shard-${{ matrix.shard }}
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -76,6 +109,8 @@ jobs:
   clinical-sync:
     name: clinical-sync-simulator
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -91,6 +126,8 @@ jobs:
   rules-emulator:
     name: rules-emulator
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -127,6 +164,8 @@ jobs:
   emulator-ui:
     name: emulator-ui
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -152,6 +191,8 @@ jobs:
   accounts-emulator:
     name: accounts-emulator
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -178,6 +219,8 @@ jobs:
   e2e-critical:
     name: e2e-critical lane ${{ matrix.lane }}
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -261,6 +304,8 @@ jobs:
   build:
     name: build-budget
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -294,11 +339,54 @@ jobs:
   preview-smoke:
     name: preview-smoke (${{ matrix.lane }})
     runs-on: ubuntu-24.04
-    needs: [build]
+    needs: [scope, build]
+    if: needs.scope.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
-        lane: [app, dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
+        lane: [app]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup CI dependencies
+        uses: ./.github/actions/setup-ci-dependencies
+
+      - name: Download production bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - name: Install Playwright browsers for preview smoke
+        uses: ./.github/actions/setup-ci-chromium
+        timeout-minutes: 15
+
+      - name: Run preview smoke lane
+        run: node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}
+        env:
+          CI: true
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-smoke-diagnostics-${{ matrix.lane }}
+          path: |
+            reports/e2e/**
+            test-results/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  preview-smoke-dicom:
+    name: preview-smoke (${{ matrix.lane }})
+    runs-on: ubuntu-24.04
+    needs: [scope, build]
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.run_dicom == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -335,6 +423,8 @@ jobs:
   census-startup-performance:
     name: census-startup-performance (production)
     runs-on: ubuntu-24.04
+    needs: [scope]
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.run_perf == 'true'
     timeout-minutes: 30
     steps:
       - name: Checkout code
@@ -374,6 +464,7 @@ jobs:
     if: always()
     permissions: {}
     needs:
+      - scope
       - quality-static
       - quality-checks
       - unit
@@ -384,18 +475,42 @@ jobs:
       - e2e-critical
       - build
       - preview-smoke
+      - preview-smoke-dicom
       - census-startup-performance
     steps:
       - name: Verify all required CI gates passed
         shell: bash
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
+          DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+          RUN_DICOM: ${{ needs.scope.outputs.run_dicom }}
+          RUN_PERF: ${{ needs.scope.outputs.run_perf }}
         run: |
           node -e '
             const needs = JSON.parse(process.env.NEEDS_JSON);
-            const failed = Object.entries(needs).filter(([, info]) => info.result !== "success");
+            const docsOnly = process.env.DOCS_ONLY === "true";
+            const runDicom = process.env.RUN_DICOM !== "false";
+            const runPerf = process.env.RUN_PERF !== "false";
+            const allowedSkipped = new Set();
+            if (docsOnly) {
+              for (const job of Object.keys(needs)) {
+                if (job !== "scope" && job !== "quality-checks") allowedSkipped.add(job);
+              }
+            } else {
+              if (!runDicom) allowedSkipped.add("preview-smoke-dicom");
+              if (!runPerf) allowedSkipped.add("census-startup-performance");
+            }
+            const failed = [];
             for (const [job, info] of Object.entries(needs)) {
               console.log(`${job}: ${info.result}`);
+              if (info.result === "success") continue;
+              if (info.result === "skipped" && allowedSkipped.has(job)) continue;
+              failed.push([job, info]);
+            }
+            if (needs.scope?.result !== "success" || needs["quality-checks"]?.result !== "success") {
+              if (!failed.some(([job]) => job === "scope" || job === "quality-checks")) {
+                failed.push(["mandatory-gate", { result: "missing" }]);
+              }
             }
             if (failed.length > 0) {
               console.error(`::error::Failed CI gate(s): ${failed.map(([job, info]) => `${job}=${info.result}`).join(", ")}`);

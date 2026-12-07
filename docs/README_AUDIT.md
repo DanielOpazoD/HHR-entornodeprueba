@@ -8,11 +8,11 @@ Este documento detalla el enfoque técnico y clínico del sistema de auditoría 
 
 Los reportes generados en `reports/` (ignorados por Git) son snapshots de una corrida local o de CI y no reemplazan la verificación del estado actual del repo.
 
-Antes de usar `reports/operational-health.md` como evidencia de una auditoría técnica, regenerarlo sobre un árbol limpio y contrastarlo con la corrida verde de `ci-summary`:
+Antes de usar evidencia técnica de auditoría, verificar un árbol limpio, correr los checks operativos y contrastarlo con la corrida verde de `ci-summary`:
 
 ```bash
 git status --short
-npm run report:operational-health
+npm run check:quality
 npm run check:operational-runbooks
 ```
 

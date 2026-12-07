@@ -126,7 +126,7 @@ The most fragile boundary in the app is the intersection of TanStack Query cache
 
 - `npm run typecheck`
 - `npm run check:quality`
-- `npm run test:release-confidence`
+- `npm run test:clinical-sync-simulator` (y `ci-summary` verde en CI)
 - At least the suites covering:
   - `src/tests/services/repositories/dailyRecordRepositorySyncService.test.ts`
   - `src/tests/hooks/controllers/dailyRecordQueryController.test.ts`

@@ -76,4 +76,22 @@ describe('check-operational-runbooks.mjs', () => {
     expect(result.stderr).toContain('npm run report:does-not-exist');
     expect(result.stderr).toContain('package.json');
   });
+
+  it('fails when any nested markdown file under docs/ references a nonexistent npm command', () => {
+    const root = writeFixtureWorkspace();
+    fs.mkdirSync(path.join(root, 'docs/architecture'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'docs/architecture/GUIDE.md'),
+      'Run `npm run check:ghost-command` before merging.'
+    );
+    const result = spawnSync(
+      process.execPath,
+      [path.resolve('scripts/check-operational-runbooks.mjs')],
+      { cwd: root, encoding: 'utf8' }
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('docs/architecture/GUIDE.md');
+    expect(result.stderr).toContain('npm run check:ghost-command');
+  });
 });

@@ -85,24 +85,19 @@ if (docDriftIssues.length > 0) {
   fail(`Documentation index/link drift:\n- ${docDriftIssues.join('\n- ')}`);
 }
 
-const collectRunbookFiles = () => {
-  const files = new Set();
-  if (fs.existsSync(docsDirectory)) {
-    for (const entry of fs.readdirSync(docsDirectory, { withFileTypes: true })) {
-      if (entry.isFile() && /^RUNBOOK.*\.md$/i.test(entry.name)) {
-        files.add(`docs/${entry.name}`);
-      }
-    }
-    const nestedRunbooksDir = path.join(docsDirectory, 'runbooks');
-    if (fs.existsSync(nestedRunbooksDir)) {
-      for (const entry of fs.readdirSync(nestedRunbooksDir, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.md')) {
-          files.add(`docs/runbooks/${entry.name}`);
-        }
-      }
+const collectDocsMarkdownFiles = (dirPath, relativePrefix = 'docs') => {
+  const files = [];
+  if (!fs.existsSync(dirPath)) return files;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const nextRelative = `${relativePrefix}/${entry.name}`;
+    const nextAbsolute = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectDocsMarkdownFiles(nextAbsolute, nextRelative));
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      files.push(nextRelative);
     }
   }
-  return [...files].sort();
+  return files.sort();
 };
 
 const rootScripts = readJson('package.json').scripts || {};
@@ -114,7 +109,7 @@ const functionsScripts = fs.existsSync(functionsPkgPath)
 const brokenCommands = [];
 const NPM_RUN_PATTERN = /(?:cd\s+functions\s*&&\s*)?npm\s+run(?:\s+-s)?\s+([a-zA-Z0-9:_-]+)/g;
 
-for (const relativeFile of collectRunbookFiles()) {
+for (const relativeFile of collectDocsMarkdownFiles(docsDirectory)) {
   const content = read(relativeFile);
   for (const match of content.matchAll(NPM_RUN_PATTERN)) {
     const fullMatch = match[0];
@@ -130,7 +125,7 @@ for (const relativeFile of collectRunbookFiles()) {
 
 if (brokenCommands.length > 0) {
   fail(
-    `Unexecutable npm commands found in operational runbooks:\n  - ${[...new Set(brokenCommands)].join('\n  - ')}`
+    `Unexecutable npm commands found in docs:\n  - ${[...new Set(brokenCommands)].join('\n  - ')}`
   );
 }
 
