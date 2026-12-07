@@ -1,4 +1,3 @@
-import '@/styles/online-features.css';
 // Public API for code outside the prescriptions feature.
 // Internal consumers should import from `./internal` or local modules directly.
 export {

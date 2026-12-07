@@ -1,4 +1,3 @@
-import '@/styles/online-features.css';
 // Public API for code outside the clinical-documents feature. Internal consumers should import local modules directly.
 export { ClinicalDocumentsModal } from './components/ClinicalDocumentsModal';
 export { ClinicalDocumentsPanel } from './components/ClinicalDocumentsPanel';
