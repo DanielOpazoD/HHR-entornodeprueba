@@ -267,7 +267,7 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
         });
         expect(unauth.status).toBe(401);
 
-        resolveRoleForEmail.mockResolvedValueOnce('doctor_specialist');
+        resolveRoleForEmail.mockResolvedValueOnce('unauthorized_role');
         const forbidden = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -278,6 +278,18 @@ describe('prescriptionImageProxySantiago: optimized prescription image proxy in 
           body: JSON.stringify({ storagePath: 'prescriptions/hhr/rx-1/full.jpg' }),
         });
         expect(forbidden.status).toBe(403);
+
+        resolveRoleForEmail.mockResolvedValueOnce('doctor_specialist');
+        const specialistOk = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            Authorization: 'Bearer valid-token',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ storagePath: 'prescriptions/hhr/rx-1/full.jpg' }),
+        });
+        expect(specialistOk.status).toBe(200);
 
         const badPath = await fetch(endpoint, {
           method: 'POST',

@@ -116,6 +116,19 @@ service firebase.storage {
       return hasClinicalReadRole();
     }
 
+    // Mirrors Firestore canReadClinicalData() for /prescriptions/* blobs while
+    // keeping backups, exports, templates and wound-care on canReadClinicalStorage().
+    function canReadPrescriptions() {
+      return hasNormalizedRole([
+        'admin',
+        'nurse_hospital',
+        'doctor_urgency',
+        'doctor_specialist',
+        'viewer',
+        'editor'
+      ]);
+    }
+
     function canReadClinicalAttachments() {
       return hasNormalizedRole([
         'admin',
@@ -194,9 +207,10 @@ service firebase.storage {
     }
 
     // Prescription-photo backup blobs are written and cleaned up only by
-    // server-side Cloud Functions. Clinical clients only resolve thumbnails/full images.
+    // server-side Cloud Functions. Clinical clients (including specialists)
+    // only resolve thumbnails/full images in read-only mode.
     match /prescriptions/{allPaths=**} {
-      allow read: if canReadClinicalStorage();
+      allow read: if canReadPrescriptions();
       allow write: if false;
     }
 

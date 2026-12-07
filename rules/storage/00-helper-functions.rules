@@ -116,6 +116,19 @@ service firebase.storage {
       return hasClinicalReadRole();
     }
 
+    // Mirrors Firestore canReadClinicalData() for /prescriptions/* blobs while
+    // keeping backups, exports, templates and wound-care on canReadClinicalStorage().
+    function canReadPrescriptions() {
+      return hasNormalizedRole([
+        'admin',
+        'nurse_hospital',
+        'doctor_urgency',
+        'doctor_specialist',
+        'viewer',
+        'editor'
+      ]);
+    }
+
     function canReadClinicalAttachments() {
       return hasNormalizedRole([
         'admin',

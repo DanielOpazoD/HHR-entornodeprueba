@@ -407,11 +407,15 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     await assertFails(uploadClinicalAttachment(unauth, target, new Uint8Array(64), 'image/png'));
   });
 
-  it('keeps prescription Storage blobs readable by clinical staff and never client-writable', async () => {
+  it('keeps prescription Storage blobs readable by clinical staff (including specialists) and never client-writable', async () => {
     const target = 'prescriptions/hhr/rx-1/full.jpg';
+    const backupTarget = 'censo-diario/hhr/export.pdf';
     const admin = testEnv.authenticatedContext('rx_admin', { role: 'admin' }).storage();
     const nurse = testEnv.authenticatedContext('rx_nurse', { role: 'nurse_hospital' }).storage();
     const doctor = testEnv.authenticatedContext('rx_doctor', { role: 'doctor_urgency' }).storage();
+    const specialist = testEnv
+      .authenticatedContext('rx_specialist', { role: 'doctor_specialist' })
+      .storage();
     const unauth = testEnv.unauthenticatedContext().storage();
 
     await testEnv.withSecurityRulesDisabled(async bypass => {
@@ -420,13 +424,23 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
         new Blob([new Uint8Array(64)], { type: 'image/jpeg' }),
         { contentType: 'image/jpeg' }
       );
+      await uploadBytes(
+        ref(bypass.storage(), backupTarget),
+        new Blob([new Uint8Array(64)], { type: 'application/pdf' }),
+        { contentType: 'application/pdf' }
+      );
     });
 
     await assertSucceeds(getBytes(ref(nurse, target)));
     await assertSucceeds(getBytes(ref(doctor, target)));
+    await assertSucceeds(getBytes(ref(specialist, target)));
+    await assertFails(getBytes(ref(specialist, backupTarget)));
     await assertFails(getBytes(ref(unauth, target)));
     await assertFails(uploadClinicalAttachment(admin, target, new Uint8Array(64), 'image/jpeg'));
     await assertFails(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/jpeg'));
+    await assertFails(
+      uploadClinicalAttachment(specialist, target, new Uint8Array(64), 'image/jpeg')
+    );
     await assertFails(deleteObject(ref(admin, target)));
   });
 });

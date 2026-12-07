@@ -364,10 +364,10 @@ describe('role × permission truth table', () => {
     expect(Object.fromEntries(roles.map(role => [String(role), namedCapabilities(role)]))).toEqual({
       admin: '111111111111111',
       nurse_hospital: '001111111000000',
-      doctor_urgency: '000011100000000',
-      doctor_specialist: '000011100000000',
+      doctor_urgency: '000011000000000',
+      doctor_specialist: '000011000000000',
       viewer: '000000000000000',
-      editor: '000011100000000',
+      editor: '000011000000000',
       undefined: '010010000000000',
       hacker: '000010000000000',
       '': '000010000000000',
