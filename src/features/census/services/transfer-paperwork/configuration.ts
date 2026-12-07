@@ -1,4 +1,4 @@
-import { isRecord } from '@/utils/recordGuards';
+import { isRecord } from '../../../../utils/recordGuards';
 import {
   getTransferPaperworkFieldValue,
   transferPaperworkPacks,

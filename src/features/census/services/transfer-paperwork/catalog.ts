@@ -1,7 +1,7 @@
 import { salvador } from './salvador';
 import { torax, calvoMackenna, neurocirugia, asistenciaPublica } from './hospitalPacks';
 import type { TransferPaperworkPack } from './model';
-import { removeAccents } from '@/utils/stringUtils';
+import { removeAccents } from '../../../../utils/stringUtils';
 export * from './model';
 
 export const transferPaperworkPacks: readonly TransferPaperworkPack[] = [
