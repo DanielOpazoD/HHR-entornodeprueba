@@ -352,6 +352,11 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
     glob: '**/assets/audit-documents-*.js',
     reason: 'Audit downloads of official Eloísa reports work only with Eloísa and the extension.',
   },
+  {
+    glob: '**/assets/audit-documents-*.css',
+    reason:
+      'Lazy Tailwind utility layer shared by online-only features excluded from initial render-blocking index.css.',
+  },
   { glob: '**/assets/ClinicalPanelDrawer-*.js', reason: 'Same policy as the entry above.' },
   {
     glob: '**/assets/ClinicalPanelAntecedents-*.js',

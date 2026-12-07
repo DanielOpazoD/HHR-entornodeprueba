@@ -1,3 +1,4 @@
+import '@/styles/online-features.css';
 /**
  * @module laboratory (public API)
  * @description Public entry point for the laboratory feature module.

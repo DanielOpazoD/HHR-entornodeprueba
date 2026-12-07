@@ -1,3 +1,4 @@
+import '@/styles/online-features.css';
 /**
  * @module admin (public API)
  * @description Public entry point for the admin feature module.

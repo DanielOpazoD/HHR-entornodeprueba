@@ -4,9 +4,9 @@
     background: white;
   }
 
-  /* 
-   * RESET NUCLEAR DE VARIABLES TAILWIND 
-   * Las variables CSS en cada nodo suelen inflar el peso de los PDFs 
+  /*
+   * RESET NUCLEAR DE VARIABLES TAILWIND
+   * Las variables CSS en cada nodo suelen inflar el peso de los PDFs
    * generados por el navegador porque el motor intenta preservarlas.
    */
   *,
@@ -21,9 +21,6 @@
     --tw-skew-y: 0 !important;
     --tw-scale-x: 1 !important;
     --tw-scale-y: 1 !important;
-    --tw-pan-x:   !important;
-    --tw-pan-y:   !important;
-    --tw-pinch-zoom:   !important;
     --tw-scroll-snap-strictness: proximity !important;
     --tw-gradient-from-position:   !important;
     --tw-gradient-via-position:   !important;
@@ -40,7 +37,6 @@
     --tw-ring-offset-shadow: 0 0 #0000 !important;
     --tw-ring-shadow: 0 0 #0000 !important;
     --tw-shadow: 0 0 #0000 !important;
-    --tw-shadow-colored: 0 0 #0000 !important;
     --tw-blur:   !important;
     --tw-brightness:   !important;
     --tw-contrast:   !important;

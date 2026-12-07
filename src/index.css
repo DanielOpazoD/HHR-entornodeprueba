@@ -50,9 +50,25 @@
 @source "./index.tsx";
 @source "./components/**/*.{js,ts,jsx,tsx}";
 @source "./features/**/*.{js,ts,jsx,tsx}";
-/* Los servicios y modelos de dominio de features no contienen clases de UI Tailwind. */
+/* Los servicios, dominio y vistas estrictamente online-only se excluyen del CSS inicial bloqueante. */
 @source not "./features/**/services/**";
 @source not "./features/**/domain/**";
+@source not "./features/admin/**";
+@source not "./features/analytics/**";
+@source not "./features/audit-documents/**";
+@source not "./features/backup/**";
+@source not "./features/bookmarks/**";
+@source not "./features/clinical-conflicts/**";
+@source not "./features/clinical-documents/**";
+@source not "./features/document-scanner/**";
+@source not "./features/laboratory/**";
+@source not "./features/prescriptions/**";
+@source not "./features/radiology/**";
+@source not "./features/rayen-import/components/**";
+@source not "./features/reminders/**";
+@source not "./features/wound-care/components/**";
+/* RayenDayBootstrapButton se importa estáticamente en EmptyDayPrompt (arranque offline). */
+@source "./features/rayen-import/components/RayenDayBootstrapButton.tsx";
 /* Button conserva la exclusión del escaneo que tenía en core/ui. */
 @source not "./components/ui/base/Button.tsx";
 @source "./context/**/*.{js,ts,jsx,tsx}";
@@ -418,5 +434,3 @@
     display: block !important;
   }
 }
-
-@import './styles/print.css';

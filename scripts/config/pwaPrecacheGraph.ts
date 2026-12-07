@@ -47,6 +47,7 @@ export const OFFLINE_STATIC_ASSETS: readonly string[] = [
   'registerSW.js',
   'startup-surface.js',
   'app-chrome.css',
+  'print.css',
   'images/logos/logo_HHR.png',
 ];
 

@@ -1,0 +1,24 @@
+/*
+ * Lazy Tailwind utility layer for online-only features excluded from initial render-blocking index.css.
+ * Imported by online-only feature entrypoints so their exclusive utilities load on demand without
+ * delaying login or census first paint on high-RTT links (Rapa Nui).
+ */
+@reference '../index.css';
+@import 'tailwindcss/utilities' source(none);
+
+@source '../features/admin/**/*.{js,ts,jsx,tsx}';
+@source '../features/analytics/**/*.{js,ts,jsx,tsx}';
+@source '../features/audit-documents/**/*.{js,ts,jsx,tsx}';
+@source '../features/backup/**/*.{js,ts,jsx,tsx}';
+@source '../features/bookmarks/**/*.{js,ts,jsx,tsx}';
+@source '../features/clinical-conflicts/**/*.{js,ts,jsx,tsx}';
+@source '../features/clinical-documents/**/*.{js,ts,jsx,tsx}';
+@source '../features/document-scanner/**/*.{js,ts,jsx,tsx}';
+@source '../features/laboratory/**/*.{js,ts,jsx,tsx}';
+@source '../features/prescriptions/**/*.{js,ts,jsx,tsx}';
+@source '../features/radiology/**/*.{js,ts,jsx,tsx}';
+@source '../features/rayen-import/components/**/*.{js,ts,jsx,tsx}';
+@source '../features/reminders/**/*.{js,ts,jsx,tsx}';
+@source '../features/wound-care/components/**/*.{js,ts,jsx,tsx}';
+@source not '../features/**/services/**';
+@source not '../features/**/domain/**';

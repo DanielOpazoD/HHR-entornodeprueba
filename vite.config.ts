@@ -16,6 +16,7 @@ import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
 import { startupPublicAssetsPlugin } from './scripts/config/startupPublicAssetsPlugin';
 import { preloadAppChunkPlugin } from './scripts/config/preloadAppChunkPlugin';
 import { lucideDirectImportPlugin } from './scripts/config/lucideDirectImportPlugin';
+import { stripRedundantColorMixSupportsPlugin } from './scripts/config/stripRedundantColorMixSupportsPlugin';
 
 function stubUnusedJsPdfRenderersPlugin(): Plugin {
   // jsPDF dynamically imports canvg (SVG), dompurify (HTML) and html2canvas only for
@@ -134,6 +135,7 @@ export default defineConfig(({ mode }) => {
         fastRefresh: !isNetlifyLocalDev,
       } as unknown as Parameters<typeof react>[0]),
       tailwindcss(),
+      stripRedundantColorMixSupportsPlugin(),
       precacheGraph.plugin,
       // PWA plugin configuration
       VitePWA({
