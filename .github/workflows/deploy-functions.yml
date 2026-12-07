@@ -169,9 +169,17 @@ jobs:
           set -euo pipefail
           # Deploy only touches exported targets, so a function removed from
           # functions/index.js keeps running until it is listed here.
-          # All historical Gen 1 callables were retired and verified absent in #2398;
-          # keep pruneDailyRecordHistory as the active guard against Gen 1 regression.
+          # Fase C Gen 1 callables were retired and verified absent in #2398;
+          # keep retired mirror/legacy handoff guards plus pruneDailyRecordHistory.
           RETIRED_FUNCTIONS=(
+            mirrorDailyRecords
+            mirrorAuditLogs
+            mirrorSettings
+            mirrorTransferRequests
+            mirrorClinicalDocuments
+            updateSpecialistMedicalHandoff
+            getMedicalHandoffSignaturePayload
+            submitMedicalHandoffSignature
             pruneDailyRecordHistory
           )
 
