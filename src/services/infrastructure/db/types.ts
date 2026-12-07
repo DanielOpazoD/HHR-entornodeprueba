@@ -48,7 +48,8 @@ export interface IDatabaseProvider {
   subscribeDoc<T>(
     collectionName: string,
     id: string,
-    callback: (data: T | null) => void
+    callback: (data: T | null) => void,
+    onError?: (error: Error) => void
   ): () => void;
 
   /** Subscribe to real-time updates for a query */

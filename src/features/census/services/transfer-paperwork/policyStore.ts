@@ -202,8 +202,21 @@ export const subscribeTransferPaperworkPolicy = (
         ref,
         { includeMetadataChanges: true },
         snapshot => {
-          if (!canPublish() || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)
+          if (!canPublish() || snapshot.metadata.hasPendingWrites) return;
+          if (snapshot.metadata.fromCache) {
+            if (snapshot.exists()) {
+              try {
+                next(decodeTransferPaperworkPolicy(snapshot.data()));
+              } catch (cause) {
+                reportError(cause);
+              }
+              return;
+            }
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              reportError(new Error('Sin conexión para cargar la configuración de traslados.'));
+            }
             return;
+          }
           try {
             next(decodeTransferPaperworkPolicy(snapshot.data()));
           } catch (cause) {

@@ -39,9 +39,24 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
   onAlignmentChange,
   onCustomOffsetChange,
 }) => {
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   return (
     <div className="relative">
       <button
+        type="button"
+        aria-label="Configuración de marcadores"
+        aria-expanded={isOpen}
         onClick={event => {
           event.preventDefault();
           event.stopPropagation();
@@ -67,6 +82,7 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
           />
           <div className="absolute right-0 mt-2 w-44 bg-white rounded-lg shadow-xl border border-slate-100 py-1 z-[70] animate-in fade-in slide-in-from-top-1 duration-150">
             <button
+              type="button"
               onClick={event => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -81,6 +97,7 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
             <div className="h-px bg-slate-100 my-1" />
 
             <button
+              type="button"
               onClick={event => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -92,6 +109,7 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
               <span>Importar JSON</span>
             </button>
             <button
+              type="button"
               onClick={event => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -111,6 +129,8 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
               </p>
               <div className="flex items-center gap-1 mb-2">
                 <button
+                  type="button"
+                  aria-label="Alinear izquierda"
                   onClick={event => {
                     event.stopPropagation();
                     onAlignmentChange('left');
@@ -126,6 +146,8 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
                   <AlignLeft size={14} />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Alinear centro"
                   onClick={event => {
                     event.stopPropagation();
                     onAlignmentChange('center');
@@ -141,6 +163,8 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
                   <AlignCenter size={14} />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Alinear derecha"
                   onClick={event => {
                     event.stopPropagation();
                     onAlignmentChange('right');
@@ -156,6 +180,8 @@ export const BookmarkBarActionsMenu: React.FC<BookmarkBarActionsMenuProps> = ({
                   <AlignRight size={14} />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Posición personalizada"
                   onClick={event => {
                     event.stopPropagation();
                     onAlignmentChange('custom');

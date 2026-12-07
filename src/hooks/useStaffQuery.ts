@@ -7,7 +7,7 @@ import {
   type SavedStaffCatalog,
 } from '@/services/repositories/contracts/catalogChanges';
 import { replaceEqualDeep, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { queryKeys } from '../config/queryClient';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import { useAuth } from '@/context/AuthContext';
@@ -149,10 +149,53 @@ const PROFESSIONALS_CATALOG: CatalogSource<ProfessionalCatalogItem> = {
 
 const catalogQueryKey = (key: CatalogSource<unknown>['key']) => [...queryKeys.staff.all, key];
 
-/** Reads a catalog, reads it again when sync becomes ready and then follows it live. */
+interface SharedCatalogSubscription {
+  count: number;
+  unsubscribe: () => void;
+}
+
+const sharedCatalogSubscriptions = new WeakMap<
+  ReturnType<typeof useQueryClient>,
+  Map<CatalogSource<unknown>['key'], SharedCatalogSubscription>
+>();
+
+const retainCatalogSubscription = <T>(
+  queryClient: ReturnType<typeof useQueryClient>,
+  source: CatalogSource<T>
+): (() => void) => {
+  let byKey = sharedCatalogSubscriptions.get(queryClient);
+  if (!byKey) {
+    byKey = new Map();
+    sharedCatalogSubscriptions.set(queryClient, byKey);
+  }
+
+  let entry = byKey.get(source.key);
+  if (!entry) {
+    const unsubscribe = source.follow(list => {
+      queryClient.setQueryData(catalogQueryKey(source.key), list);
+    });
+    entry = { count: 0, unsubscribe };
+    byKey.set(source.key, entry);
+  }
+  entry.count += 1;
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const current = byKey?.get(source.key);
+    if (!current) return;
+    current.count -= 1;
+    if (current.count <= 0) {
+      byKey?.delete(source.key);
+      current.unsubscribe();
+    }
+  };
+};
+
+/** Reads a catalog locally and shares one live subscription per catalog when sync is ready. */
 const useCatalogQuery = <T>(source: CatalogSource<T>, isCatalogRealtimeReady: boolean) => {
   const queryClient = useQueryClient();
-  const previousRealtimeReadyRef = useRef(isCatalogRealtimeReady);
 
   const query = useQuery({
     queryKey: catalogQueryKey(source.key),
@@ -165,24 +208,8 @@ const useCatalogQuery = <T>(source: CatalogSource<T>, isCatalogRealtimeReady: bo
   });
 
   useEffect(() => {
-    const didBecomeRealtimeReady = !previousRealtimeReadyRef.current && isCatalogRealtimeReady;
-    previousRealtimeReadyRef.current = isCatalogRealtimeReady;
-
-    if (!didBecomeRealtimeReady) {
-      return;
-    }
-
-    void query.refetch();
-  }, [isCatalogRealtimeReady, query]);
-
-  useEffect(() => {
     if (!isCatalogRealtimeReady) return;
-
-    const unsubscribe = source.follow(list => {
-      queryClient.setQueryData(catalogQueryKey(source.key), list);
-    });
-
-    return () => unsubscribe();
+    return retainCatalogSubscription(queryClient, source);
   }, [isCatalogRealtimeReady, queryClient, source]);
 
   return query;

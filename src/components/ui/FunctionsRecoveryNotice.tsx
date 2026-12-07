@@ -27,9 +27,16 @@ function FunctionsRecoveryBanner({ warmFunctions }: { warmFunctions: () => Promi
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     let active = true;
+    let isConnected = false;
+    const updateConnected = (next: boolean) => {
+      isConnected = next;
+      if (active) setConnected(next);
+    };
     const confirmConnection = async () => {
+      if (isConnected) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (!navigator.onLine) {
-        if (active) setConnected(false);
+        updateConnected(false);
         return;
       }
       try {
@@ -38,27 +45,41 @@ function FunctionsRecoveryBanner({ warmFunctions }: { warmFunctions: () => Promi
           signal: AbortSignal.timeout(4000),
         });
         if (!response.ok) {
-          if (active) setConnected(false);
+          updateConnected(false);
           return;
         }
         await warmFunctions().catch(() => {});
-        if (active) setConnected(getModuleReloadReason() !== null);
+        updateConnected(getModuleReloadReason() !== null);
       } catch {
-        if (active) setConnected(false);
+        updateConnected(false);
       }
     };
     void confirmConnection();
     const timer = window.setInterval(() => {
       void confirmConnection();
     }, 5000);
-    window.addEventListener('online', confirmConnection);
-    const offline = () => setConnected(false);
+    const onOnline = () => {
+      void confirmConnection();
+    };
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void confirmConnection();
+      }
+    };
+    const offline = () => updateConnected(false);
+    window.addEventListener('online', onOnline);
     window.addEventListener('offline', offline);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
     return () => {
       active = false;
       window.clearInterval(timer);
-      window.removeEventListener('online', confirmConnection);
+      window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', offline);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
   }, [warmFunctions]);
   if (!connected) return null;

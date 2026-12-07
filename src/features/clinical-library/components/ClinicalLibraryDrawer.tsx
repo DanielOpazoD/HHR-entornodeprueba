@@ -10,6 +10,7 @@ import clsx from 'clsx';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { FolderOpen, Search, X } from 'lucide-react';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
+import { useScrollLock } from '@/hooks/useScrollLock';
 import { CLINICAL_LIBRARY_ENTRIES, LIBRARY_CATEGORIES } from '../domain/libraryCatalog';
 import type {
   LibraryDocumentEntry,
@@ -70,6 +71,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const [medifDirty, setMedifDirty] = useState(false);
   const [pendingExit, setPendingExit] = useState<'back' | 'close' | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const openerFocusRef = useRef<HTMLElement | null>(null);
   const [category, setCategory] = useState<LibraryCategoryFilter>('all');
   const [activeToolId, setActiveToolId] = useState<LibraryToolId | null>(initialToolId);
   const [activeFormId, setActiveFormId] = useState<ClinicalFormId | null>(null);
@@ -139,6 +141,15 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
       first.focus();
     }
   };
+
+  useScrollLock(true);
+
+  useEffect(() => {
+    openerFocusRef.current = document.activeElement as HTMLElement | null;
+    return () => {
+      openerFocusRef.current?.focus?.();
+    };
+  }, []);
 
   useEffect(() => {
     (activeToolId || activeFormId ? drawerRef.current : searchRef.current)?.focus();

@@ -44,7 +44,10 @@ export const useAuthClaimRefreshScheduler = ({
       void ensureUserRoleClaim(firebaseUser, role);
     };
 
-    const timerId = window.setInterval(refresh, intervalMs);
+    const timerId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      refresh();
+    }, intervalMs);
 
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {

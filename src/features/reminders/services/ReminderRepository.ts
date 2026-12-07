@@ -144,10 +144,11 @@ export const createReminderRepository = ({
         }
 
         const nextIds = new Set(reminders.map(item => item.id));
-        // The first verification establishes a baseline. Firestore may leave out a
-        // pending local deletion without marking the remaining documents as pending.
+        // Only force a server re-read when a previously confirmed document disappears
+        // (pending local deletions can omit an item without flagging remaining docs),
+        // when the snapshot is empty, or when writes are still pending.
         const mayHaveRemovedId =
-          !lastConfirmedIds || [...lastConfirmedIds].some(id => !nextIds.has(id));
+          Boolean(lastConfirmedIds) && [...(lastConfirmedIds ?? [])].some(id => !nextIds.has(id));
         const verifyAgainstServer =
           hasMetadata &&
           isLiveFirestoreInstance(runtime.firestore) &&

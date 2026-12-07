@@ -6,7 +6,7 @@
  * section editor.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Minus, Plus, Table2 } from 'lucide-react';
 
 import {
@@ -90,6 +90,17 @@ export const ClinicalDocumentTableDialog: React.FC<ClinicalDocumentTableDialogPr
   const [cols, setCols] = useState(DEFAULT_COLS);
   const [rows, setRows] = useState(DEFAULT_ROWS);
   const [hasHeader, setHasHeader] = useState(DEFAULT_HAS_HEADER);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const validationError = validateTableConfig({ cols, rows, hasHeader });
 

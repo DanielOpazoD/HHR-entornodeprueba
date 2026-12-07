@@ -331,10 +331,41 @@ export const useClinicalDocumentsWorkspaceModel = ({
     );
   }, [canEdit, confirm, draft, info, restoreTemplateContent]);
 
-  return {
-    canRead,
-    episodeKey: episode.episodeKey,
-    sidebarProps: {
+  const handleCreateDocument = useCallback(() => void createDocument(), [createDocument]);
+  const handleDuplicateDocumentCallback = useCallback(
+    (document: ClinicalDocumentRecord) => void handleDuplicateDocument(document),
+    [handleDuplicateDocument]
+  );
+  const handleDeleteDocumentCallback = useCallback(
+    (document: ClinicalDocumentRecord) => void handleDeleteDocument(document),
+    [handleDeleteDocument]
+  );
+  const handleImportJsonCallback = useCallback(
+    (file: File) => void handleImportJson(file),
+    [handleImportJson]
+  );
+  const handleImportWithAiCallback = useCallback(
+    (file: File) => void handleImportWithAiProgress(file),
+    [handleImportWithAiProgress]
+  );
+  const handleRestoreTemplateCallback = useCallback(
+    () => void handleRestoreTemplate(),
+    [handleRestoreTemplate]
+  );
+  const handleImagePasteRejected = useCallback(
+    (message: string) => info('Imagen no insertada', message),
+    [info]
+  );
+  const handleRestoreVersionSection = useCallback(
+    (section: { sectionId: string; title: string; content: string }) => {
+      patchSectionTitle(section.sectionId, section.title);
+      patchSection(section.sectionId, section.content);
+    },
+    [patchSection, patchSectionTitle]
+  );
+
+  const sidebarProps = useMemo(
+    () => ({
       canEdit,
       canDelete,
       canDeleteDocument,
@@ -344,30 +375,54 @@ export const useClinicalDocumentsWorkspaceModel = ({
       templates,
       selectedTemplateId,
       onSelectTemplate: setSelectedTemplateId,
-      onCreateDocument: () => void createDocument(),
+      onCreateDocument: handleCreateDocument,
       documents: sidebarDocuments,
       readStatus,
       retryDocuments,
       selectedDocumentId,
       onSelectDocument: guardedSetSelectedDocumentId,
-      onDuplicateDocument: document => void handleDuplicateDocument(document),
-      onDeleteDocument: document => void handleDeleteDocument(document),
+      onDuplicateDocument: handleDuplicateDocumentCallback,
+      onDeleteDocument: handleDeleteDocumentCallback,
       onExportJson: handleExportJson,
-      onImportJson: file => void handleImportJson(file),
-      onImportWithAi: file => void handleImportWithAiProgress(file),
+      onImportJson: handleImportJsonCallback,
+      onImportWithAi: handleImportWithAiCallback,
       isImportingWithAi,
       onAddClinicalUpdate: canEdit ? addClinicalUpdate : undefined,
       onToggleAnnex: canEdit ? handleToggleAnnex : undefined,
       hasAnnex: draft?.annexContent != null,
-      onRestoreVersionSection:
-        canEdit && draft
-          ? section => {
-              patchSectionTitle(section.sectionId, section.title);
-              patchSection(section.sectionId, section.content);
-            }
-          : undefined,
-    },
-    sheetModel: {
+      onRestoreVersionSection: canEdit && draft ? handleRestoreVersionSection : undefined,
+    }),
+    [
+      addClinicalUpdate,
+      canDelete,
+      canDeleteDocument,
+      canEdit,
+      draft,
+      guardedSetSelectedDocumentId,
+      handleCreateDocument,
+      handleDeleteDocumentCallback,
+      handleDuplicateDocumentCallback,
+      handleExportJson,
+      handleImportJsonCallback,
+      handleImportWithAiCallback,
+      handleRestoreVersionSection,
+      handleToggleAnnex,
+      isImportingWithAi,
+      patient.patientName,
+      patient.rut,
+      readOnlyMessage,
+      readStatus,
+      retryDocuments,
+      selectedDocumentId,
+      selectedTemplateId,
+      setSelectedTemplateId,
+      sidebarDocuments,
+      templates,
+    ]
+  );
+
+  const sheetModel = useMemo(
+    () => ({
       selectedDocument,
       canEdit,
       chrome: {
@@ -376,7 +431,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
         hasLocalDraftChanges,
         flushPendingAutosave,
         onPrint: handlePrint,
-        onRestoreTemplate: () => void handleRestoreTemplate(),
+        onRestoreTemplate: handleRestoreTemplateCallback,
       },
       documentActions: {
         patchDocumentTitle,
@@ -440,7 +495,75 @@ export const useClinicalDocumentsWorkspaceModel = ({
         onApply: handleApplySignatureProfile,
       },
       onUploadPastedImage: uploadPastedImage,
-      onImagePasteRejected: message => info('Imagen no insertada', message),
-    },
+      onImagePasteRejected: handleImagePasteRejected,
+    }),
+    [
+      addCustomIndication,
+      addSection,
+      attachments,
+      canEdit,
+      clearAnnexContent,
+      clearIeehDraft,
+      createTab,
+      customIndicationError,
+      deleteAttachment,
+      deleteIndication,
+      deleteTab,
+      episodeReadFailure,
+      flushPendingAutosave,
+      handleApplySignatureProfile,
+      handleImagePasteRejected,
+      handlePrint,
+      handlePrintAnnex,
+      handleRestoreTemplateCallback,
+      handleSaveSignatureProfile,
+      hasLocalDraftChanges,
+      importCatalog,
+      indicationsCatalog,
+      isLoadingAttachments,
+      isLoadingPatientAttachments,
+      isSaving,
+      isSavingCustomIndication,
+      isUploadingAttachment,
+      lastSavedAt,
+      moveSection,
+      patchAnnexContent,
+      patchDocumentMeta,
+      patchDocumentTitle,
+      patchFooterLabel,
+      patchIeehDraft,
+      patchPatientField,
+      patchPatientFieldLabel,
+      patchPatientInfoTitle,
+      patchSection,
+      patchSectionTitle,
+      patchUpdateDate,
+      patchUpdateTime,
+      patient,
+      patientAttachments,
+      patientReadFailure,
+      regenerateAttachmentAccess,
+      renameAttachment,
+      renameTab,
+      reorderSection,
+      selectedDocument,
+      setAnnexIncludedInPrint,
+      setPatientFieldVisibility,
+      setSectionLayout,
+      setSectionVisibility,
+      signatureProfile,
+      suggestAttachmentName,
+      updateIndication,
+      uploadAttachment,
+      uploadPastedImage,
+      uploadStatusMessage,
+    ]
+  );
+
+  return {
+    canRead,
+    episodeKey: episode.episodeKey,
+    sidebarProps,
+    sheetModel,
   };
 };

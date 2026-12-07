@@ -149,7 +149,7 @@ export const useLabViewerAnalysis = ({
               pct: total ? Math.round((completed / total) * 80) : 0,
               text:
                 status === 'queued'
-                  ? `En cola del Mac mini: ${total} informes`
+                  ? `En cola del servidor de laboratorio: ${total} informes`
                   : `Informes leídos: ${completed} de ${total}`,
             });
         },

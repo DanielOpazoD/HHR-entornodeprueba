@@ -37,7 +37,6 @@ interface UserSettingsDocument {
 interface UserAvatarRepository {
   getDoc: IDatabaseProvider['getDoc'];
   setDoc: IDatabaseProvider['setDoc'];
-  subscribeDoc?: IDatabaseProvider['subscribeDoc'];
 }
 
 interface UserAvatarProfileServiceDependencies {
@@ -151,35 +150,6 @@ export const createUserAvatarProfileService = ({
 
   return {
     getProfile,
-
-    subscribeProfile(
-      uid: string,
-      onProfile: (profile: UserAvatarProfile | null) => void,
-      onError?: (error: unknown) => void
-    ): () => void {
-      const normalizedUid = normalizeUserAvatarUid(uid);
-      if (!normalizedUid || !isFirestoreEnabled() || !repository.subscribeDoc) {
-        void getProfile(normalizedUid)
-          .then(onProfile)
-          .catch(error => onError?.(error));
-        return () => {};
-      }
-
-      try {
-        return repository.subscribeDoc<UserSettingsDocument>(
-          USER_SETTINGS_COLLECTION,
-          normalizedUid,
-          settings => {
-            const profile = parseProfile(normalizedUid, settings?.userAvatarProfile);
-            writeCachedUserAvatarProfile(profile, normalizedUid);
-            onProfile(profile);
-          }
-        );
-      } catch (error) {
-        onError?.(error);
-        return () => {};
-      }
-    },
 
     async uploadAvatar(input: UserAvatarUploadInput): Promise<UserAvatarProfile> {
       const uid = normalizeUserAvatarUid(input.uid);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 import type { AuthUser } from '@/types/authRoleTypes';
 import {
   readCachedUserAvatarProfile,
@@ -18,7 +19,7 @@ export interface UseUserAvatarProfileResult {
 }
 
 const resolveErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : 'No se pudo actualizar la foto de perfil.';
+  resolveClinicalErrorMessage(error, 'No se pudo actualizar la foto de perfil.');
 
 const loadUserAvatarProfileService = () =>
   import('@/services/user-profile/userAvatarProfileService').then(

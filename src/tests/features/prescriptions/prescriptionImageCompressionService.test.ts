@@ -94,11 +94,9 @@ describe('compressPrescriptionImage', () => {
     expect(revokeObjectURL).not.toHaveBeenCalledWith('blob:prescription-preview');
   });
 
-  it('converts HEIC gallery photos to JPEG before browser decoding and compression', async () => {
-    const convertedJpeg = new Blob([new Uint8Array(3072)], { type: 'image/jpeg' });
-    heic2anyMock.mockResolvedValueOnce(convertedJpeg);
+  it('decodes HEIC photos natively when supported without loading heic2any', async () => {
     const revokeObjectURL = vi.fn();
-    const objectUrls = ['blob:converted-upload', 'blob:prescription-preview'];
+    const objectUrls = ['blob:native-heic', 'blob:prescription-preview'];
     vi.stubGlobal('URL', {
       createObjectURL: vi.fn(() => objectUrls.shift() ?? 'blob:fallback'),
       revokeObjectURL,
@@ -119,6 +117,54 @@ describe('compressPrescriptionImage', () => {
     installCanvasMocks();
     installFileReaderMock();
 
+    const original = new File([new Uint8Array(4096)], 'receta-iphone.heic', {
+      type: 'image/heic',
+    });
+    const result = await compressPrescriptionImage(original);
+
+    expect(heic2anyMock).not.toHaveBeenCalled();
+    expect(result.full).toMatchObject({ width: 1200, height: 600, byteSize: 2048 });
+    expect(result.previewObjectUrl).toBe('blob:prescription-preview');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:native-heic');
+  });
+
+  it('falls back to heic2any when browser native decoding rejects a HEIC photo', async () => {
+    const convertedJpeg = new Blob([new Uint8Array(3072)], { type: 'image/jpeg' });
+    heic2anyMock.mockResolvedValueOnce(convertedJpeg);
+    const revokeObjectURL = vi.fn();
+    const objectUrls = ['blob:raw-heic', 'blob:converted-upload', 'blob:prescription-preview'];
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn(() => objectUrls.shift() ?? 'blob:fallback'),
+      revokeObjectURL,
+    });
+    let attempts = 0;
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        naturalWidth = 2000;
+        naturalHeight = 1000;
+
+        set src(_value: string) {
+          attempts += 1;
+          if (attempts === 1) {
+            this.onerror?.();
+            return;
+          }
+          this.onload?.();
+        }
+      }
+    );
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new Error('Unsupported HEIC');
+      })
+    );
+    installCanvasMocks();
+    installFileReaderMock();
+
     const original = new File([new Uint8Array(4096)], 'receta-flip7.heic', {
       type: 'image/heic',
     });
@@ -131,6 +177,7 @@ describe('compressPrescriptionImage', () => {
     });
     expect(result.full).toMatchObject({ width: 1200, height: 600, byteSize: 2048 });
     expect(result.previewObjectUrl).toBe('blob:prescription-preview');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:raw-heic');
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:converted-upload');
   });
 });

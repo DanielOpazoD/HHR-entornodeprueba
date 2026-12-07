@@ -58,7 +58,6 @@ const createMockConsentPort = (
   listByPatientRut: vi.fn().mockResolvedValue([]),
   create: vi.fn().mockImplementation(async c => c),
   revoke: vi.fn().mockResolvedValue(undefined),
-  subscribeByEpisode: vi.fn().mockReturnValue(() => {}),
   ...overrides,
 });
 
@@ -68,7 +67,6 @@ const createMockPhotoPort = (overrides?: Partial<WoundCarePhotoPort>): WoundCare
   create: vi.fn().mockImplementation(async p => p),
   updateDescription: vi.fn().mockResolvedValue(undefined),
   softDelete: vi.fn().mockResolvedValue(undefined),
-  subscribeByEpisode: vi.fn().mockReturnValue(() => {}),
   ...overrides,
 });
 

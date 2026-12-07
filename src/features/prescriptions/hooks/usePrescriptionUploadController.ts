@@ -23,14 +23,10 @@ import {
   type SubmitPrescriptionResult,
 } from '@/features/prescriptions/services/prescriptionAccessService';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 export type PrescriptionUploadPhase =
-  | 'awaiting-pin'
-  | 'ready'
-  | 'compressing'
-  | 'uploading'
-  | 'success'
-  | 'error';
+  'awaiting-pin' | 'ready' | 'compressing' | 'uploading' | 'success' | 'error';
 
 export interface PrescriptionUploadFormValues {
   prescriptionType: PrescriptionType;
@@ -115,6 +111,8 @@ export const usePrescriptionUploadController = ({
   const [lastResult, setLastResult] = useState<SubmitPrescriptionResult | null>(null);
   const [readonlyViewerAccessPin, setReadonlyViewerAccessPin] = useState<string | null>(null);
   const compressedRef = useRef<CompressedPrescriptionImageBundle | null>(null);
+  const mountedRef = useRef(true);
+  const compressionRequestIdRef = useRef(0);
   const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
   const [hasCompressedImage, setHasCompressedImage] = useState(false);
   const pinRef = useRef<string | null>(null);
@@ -136,7 +134,7 @@ export const usePrescriptionUploadController = ({
       setPatientOptionsSourceDate(null);
       setIsPatientOptionsFallbackFromPreviousDay(false);
       setPatientOptionsError(
-        error instanceof Error ? error.message : 'No se pudo cargar el censo diario.'
+        resolveClinicalErrorMessage(error, 'No se pudo cargar el censo diario.')
       );
       setPatientOptionsPhase('error');
     }
@@ -154,7 +152,10 @@ export const usePrescriptionUploadController = ({
   }, [loadPatientOptions, phase]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      compressionRequestIdRef.current += 1;
       if (compressedRef.current) {
         releaseCompressedPrescriptionImagePreview(compressedRef.current.previewObjectUrl);
         compressedRef.current = null;
@@ -191,13 +192,12 @@ export const usePrescriptionUploadController = ({
       setReadonlyViewerAccessPin(pin);
       setPhase('ready');
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'No se pudo validar el PIN. Reintenta.'
-      );
+      setErrorMessage(resolveClinicalErrorMessage(error, 'No se pudo validar el PIN. Reintenta.'));
     }
   }, []);
 
   const clearCompressedImage = useCallback(() => {
+    compressionRequestIdRef.current += 1;
     if (compressedRef.current) {
       releaseCompressedPrescriptionImagePreview(compressedRef.current.previewObjectUrl);
       compressedRef.current = null;
@@ -210,16 +210,22 @@ export const usePrescriptionUploadController = ({
     async (file: File) => {
       setErrorMessage(null);
       clearCompressedImage();
+      const requestId = ++compressionRequestIdRef.current;
       setPhase('compressing');
       try {
         const bundle = await compressPrescriptionImage(file);
+        if (!mountedRef.current || compressionRequestIdRef.current !== requestId) {
+          releaseCompressedPrescriptionImagePreview(bundle.previewObjectUrl);
+          return;
+        }
         compressedRef.current = bundle;
         setPreviewObjectUrl(bundle.previewObjectUrl);
         setHasCompressedImage(true);
         setPhase('ready');
       } catch (error) {
+        if (!mountedRef.current || compressionRequestIdRef.current !== requestId) return;
         setErrorMessage(
-          error instanceof Error ? error.message : 'No se pudo procesar la imagen. Reintenta.'
+          resolveClinicalErrorMessage(error, 'No se pudo procesar la imagen. Reintenta.')
         );
         setPhase('error');
       }
@@ -266,9 +272,7 @@ export const usePrescriptionUploadController = ({
       setLastResult(result);
       setPhase('success');
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'No se pudo subir la receta. Reintenta.'
-      );
+      setErrorMessage(resolveClinicalErrorMessage(error, 'No se pudo subir la receta. Reintenta.'));
       setPhase('error');
     }
   }, [patientOptions, values]);
