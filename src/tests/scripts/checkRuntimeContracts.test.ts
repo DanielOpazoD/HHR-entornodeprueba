@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkRuntimeContracts } from '../../../scripts/check-runtime-contracts.mjs';
 
 const GUARD = path.resolve('scripts/check-runtime-contracts.mjs');
 const roots: string[] = [];
@@ -37,15 +38,19 @@ const consistentFiles = (): Record<string, string> => ({
     'schemaEvolutionPolicy.ts, migrationLedger.ts y dataMigration.ts.\n',
 });
 
-const runGuard = (overrides: Record<string, string> = {}) => {
+const createGuardFixture = (overrides: Record<string, string> = {}) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-runtime-contracts-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries({ ...consistentFiles(), ...overrides })) {
     mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
     writeFileSync(path.join(root, relativePath), content);
   }
-  const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
-  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  return root;
+};
+
+const runGuard = (overrides: Record<string, string> = {}) => {
+  const result = checkRuntimeContracts(createGuardFixture(overrides));
+  return { status: result.status, output: result.output };
 };
 
 afterEach(() => {
@@ -130,5 +135,13 @@ describe('check-runtime-contracts', () => {
     expect(status).toBe(0);
     expect(output).toContain('[runtime-contracts] OK');
     expect(output).toContain('migrators=[0, 1]');
+  });
+
+  it('exposes the same result through the CLI entrypoint', () => {
+    const root = createGuardFixture();
+    const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
+
+    expect(result.status).toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain('[runtime-contracts] OK');
   });
 });

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkRayenExtensionRelease } from '../../../scripts/check-rayen-extension-release.mjs';
 import { extensionDirectory } from './extensionSourcePath';
 
 const repositoryRoot = process.cwd();
@@ -26,11 +27,7 @@ const createPackageFixture = () => {
   return root;
 };
 
-const runChecker = (root: string) =>
-  spawnSync(process.execPath, [checkerPath], {
-    cwd: root,
-    encoding: 'utf8',
-  });
+const runChecker = (root: string) => checkRayenExtensionRelease(root);
 
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
@@ -408,5 +405,15 @@ describe('Rayen extension release dependency graph', () => {
     expect(result.stderr).toContain(
       'background.js no declara EXTENSION_PROTOCOL_VERSION como entero literal.'
     );
+  });
+
+  it('exposes the same result through the CLI entrypoint', () => {
+    const result = spawnSync(process.execPath, [checkerPath], {
+      cwd: createPackageFixture(),
+      encoding: 'utf8',
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('dependencias verificadas');
   });
 });

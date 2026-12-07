@@ -2,10 +2,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const workspaceRoot = process.cwd();
-const parseSourceFile = relativePath => {
+const parseSourceFile = (workspaceRoot, relativePath) => {
   const fullPath = path.join(workspaceRoot, relativePath);
   return ts.createSourceFile(
     relativePath,
@@ -134,158 +134,170 @@ const parseSchemaMigratorKeys = sourceFile => {
   return keys.sort((a, b) => a - b);
 };
 
-const constantsSource = parseSourceFile('src/constants/runtimeContracts.ts');
-const versionSource = parseSourceFile('src/constants/version.ts');
-const backendRuntimeSource = parseSourceFile('functions/lib/runtime/runtimeContract.js');
-const migrationLedgerSource = parseSourceFile('src/services/repositories/migrationLedger.ts');
-const schemaGovernanceSource = parseSourceFile('src/services/repositories/schemaGovernance.ts');
+export const checkRuntimeContracts = (workspaceRoot = process.cwd()) => {
+  const fail = message => ({
+    status: 1,
+    output: `${message}\n`,
+    stdout: '',
+    stderr: `${message}\n`,
+  });
 
-const clientVersion = parseConstant(constantsSource, 'CLIENT_RUNTIME_CONTRACT_VERSION');
-const backendVersion = parseConstant(constantsSource, 'BACKEND_RUNTIME_CONTRACT_VERSION');
-const minBackendVersion = parseConstant(
-  constantsSource,
-  'MIN_SUPPORTED_BACKEND_RUNTIME_CONTRACT_VERSION'
-);
-const minClientVersion = parseConstant(
-  constantsSource,
-  'MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION'
-);
-const currentSchemaVersion = parseConstant(versionSource, 'CURRENT_SCHEMA_VERSION');
-const legacySchemaVersion = parseConstant(versionSource, 'LEGACY_SCHEMA_VERSION');
-const backendRuntimeVersionFromFunctions = parseConstant(
-  backendRuntimeSource,
-  'BACKEND_RUNTIME_CONTRACT_VERSION'
-);
-const minClientVersionFromFunctions = parseConstant(
-  backendRuntimeSource,
-  'MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION'
-);
-const backendSupportedSchemaVersion = parseConstant(
-  backendRuntimeSource,
-  'SUPPORTED_SCHEMA_VERSION'
-);
-const backendLegacyFloorVersion = parseConstant(
-  backendRuntimeSource,
-  'LEGACY_SCHEMA_FLOOR_VERSION'
-);
-const ledgerSteps = parseMigrationLedgerSteps(migrationLedgerSource);
-const firstLedgerFromVersion = ledgerSteps[0]?.fromVersion ?? null;
-const lastLedgerToVersion = ledgerSteps.at(-1)?.toVersion ?? null;
-
-if (
-  ![
-    clientVersion,
-    backendVersion,
-    minBackendVersion,
-    minClientVersion,
-    currentSchemaVersion,
-    legacySchemaVersion,
-    backendRuntimeVersionFromFunctions,
-    minClientVersionFromFunctions,
-    backendSupportedSchemaVersion,
-    backendLegacyFloorVersion,
-  ].every(Number.isInteger)
-) {
-  console.error('[runtime-contracts] Missing runtime contract constants.');
-  process.exit(1);
-}
-
-if (backendVersion < minBackendVersion) {
-  console.error(
-    `[runtime-contracts] BACKEND_RUNTIME_CONTRACT_VERSION (${backendVersion}) cannot be lower than MIN_SUPPORTED_BACKEND_RUNTIME_CONTRACT_VERSION (${minBackendVersion}).`
+  const constantsSource = parseSourceFile(workspaceRoot, 'src/constants/runtimeContracts.ts');
+  const versionSource = parseSourceFile(workspaceRoot, 'src/constants/version.ts');
+  const backendRuntimeSource = parseSourceFile(
+    workspaceRoot,
+    'functions/lib/runtime/runtimeContract.js'
   );
-  process.exit(1);
-}
-
-if (clientVersion < minClientVersion) {
-  console.error(
-    `[runtime-contracts] CLIENT_RUNTIME_CONTRACT_VERSION (${clientVersion}) cannot be lower than MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION (${minClientVersion}).`
+  const migrationLedgerSource = parseSourceFile(
+    workspaceRoot,
+    'src/services/repositories/migrationLedger.ts'
   );
-  process.exit(1);
-}
-
-if (backendRuntimeVersionFromFunctions !== backendVersion) {
-  console.error(
-    `[runtime-contracts] functions runtime backend contract (${backendRuntimeVersionFromFunctions}) must match src/constants/runtimeContracts.ts (${backendVersion}).`
+  const schemaGovernanceSource = parseSourceFile(
+    workspaceRoot,
+    'src/services/repositories/schemaGovernance.ts'
   );
-  process.exit(1);
-}
 
-if (minClientVersionFromFunctions !== minClientVersion) {
-  console.error(
-    `[runtime-contracts] functions runtime min client contract (${minClientVersionFromFunctions}) must match src/constants/runtimeContracts.ts (${minClientVersion}).`
+  const clientVersion = parseConstant(constantsSource, 'CLIENT_RUNTIME_CONTRACT_VERSION');
+  const backendVersion = parseConstant(constantsSource, 'BACKEND_RUNTIME_CONTRACT_VERSION');
+  const minBackendVersion = parseConstant(
+    constantsSource,
+    'MIN_SUPPORTED_BACKEND_RUNTIME_CONTRACT_VERSION'
   );
-  process.exit(1);
-}
+  const minClientVersion = parseConstant(
+    constantsSource,
+    'MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION'
+  );
+  const currentSchemaVersion = parseConstant(versionSource, 'CURRENT_SCHEMA_VERSION');
+  const legacySchemaVersion = parseConstant(versionSource, 'LEGACY_SCHEMA_VERSION');
+  const backendRuntimeVersionFromFunctions = parseConstant(
+    backendRuntimeSource,
+    'BACKEND_RUNTIME_CONTRACT_VERSION'
+  );
+  const minClientVersionFromFunctions = parseConstant(
+    backendRuntimeSource,
+    'MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION'
+  );
+  const backendSupportedSchemaVersion = parseConstant(
+    backendRuntimeSource,
+    'SUPPORTED_SCHEMA_VERSION'
+  );
+  const backendLegacyFloorVersion = parseConstant(
+    backendRuntimeSource,
+    'LEGACY_SCHEMA_FLOOR_VERSION'
+  );
+  const ledgerSteps = parseMigrationLedgerSteps(migrationLedgerSource);
+  const firstLedgerFromVersion = ledgerSteps[0]?.fromVersion ?? null;
+  const lastLedgerToVersion = ledgerSteps.at(-1)?.toVersion ?? null;
 
-if (backendSupportedSchemaVersion !== currentSchemaVersion) {
-  console.error(
-    `[runtime-contracts] functions supported schema (${backendSupportedSchemaVersion}) must match CURRENT_SCHEMA_VERSION (${currentSchemaVersion}).`
-  );
-  process.exit(1);
-}
+  if (
+    ![
+      clientVersion,
+      backendVersion,
+      minBackendVersion,
+      minClientVersion,
+      currentSchemaVersion,
+      legacySchemaVersion,
+      backendRuntimeVersionFromFunctions,
+      minClientVersionFromFunctions,
+      backendSupportedSchemaVersion,
+      backendLegacyFloorVersion,
+    ].every(Number.isInteger)
+  ) {
+    return fail('[runtime-contracts] Missing runtime contract constants.');
+  }
 
-if (backendLegacyFloorVersion !== legacySchemaVersion) {
-  console.error(
-    `[runtime-contracts] functions legacy schema floor (${backendLegacyFloorVersion}) must match LEGACY_SCHEMA_VERSION (${legacySchemaVersion}).`
-  );
-  process.exit(1);
-}
+  if (backendVersion < minBackendVersion) {
+    return fail(
+      `[runtime-contracts] BACKEND_RUNTIME_CONTRACT_VERSION (${backendVersion}) cannot be lower than MIN_SUPPORTED_BACKEND_RUNTIME_CONTRACT_VERSION (${minBackendVersion}).`
+    );
+  }
 
-if (
-  firstLedgerFromVersion !== legacySchemaVersion ||
-  lastLedgerToVersion !== currentSchemaVersion
-) {
-  console.error(
-    `[runtime-contracts] migration ledger must span legacy v${legacySchemaVersion} to current v${currentSchemaVersion}.`
-  );
-  process.exit(1);
-}
+  if (clientVersion < minClientVersion) {
+    return fail(
+      `[runtime-contracts] CLIENT_RUNTIME_CONTRACT_VERSION (${clientVersion}) cannot be lower than MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION (${minClientVersion}).`
+    );
+  }
 
-// Schema migrators: exactly one per step from LEGACY_SCHEMA_VERSION to CURRENT_SCHEMA_VERSION.
-if (legacySchemaVersion > currentSchemaVersion) {
-  console.error(
-    `[runtime-contracts] LEGACY_SCHEMA_VERSION (${legacySchemaVersion}) cannot be greater than CURRENT_SCHEMA_VERSION (${currentSchemaVersion}).`
-  );
-  process.exit(1);
-}
+  if (backendRuntimeVersionFromFunctions !== backendVersion) {
+    return fail(
+      `[runtime-contracts] functions runtime backend contract (${backendRuntimeVersionFromFunctions}) must match src/constants/runtimeContracts.ts (${backendVersion}).`
+    );
+  }
 
-const configuredKeys = parseSchemaMigratorKeys(schemaGovernanceSource);
-if (configuredKeys === null) {
-  console.error(
-    '[runtime-contracts] schemaMigrators registry not found in src/services/repositories/schemaGovernance.ts.'
-  );
-  process.exit(1);
-}
-const expectedKeys = Array.from(
-  { length: currentSchemaVersion - legacySchemaVersion },
-  (_, index) => legacySchemaVersion + index
-);
-const missingKeys = expectedKeys.filter(key => !configuredKeys.includes(key));
-const extraKeys = configuredKeys.filter(key => !expectedKeys.includes(key));
-if (missingKeys.length > 0 || extraKeys.length > 0) {
-  console.error(
-    `[runtime-contracts] Invalid schemaMigrators registry: add a migrator for each version in [${expectedKeys.join(', ')}] (missing [${missingKeys.join(', ')}], extra [${extraKeys.join(', ')}]).`
-  );
-  process.exit(1);
-}
+  if (minClientVersionFromFunctions !== minClientVersion) {
+    return fail(
+      `[runtime-contracts] functions runtime min client contract (${minClientVersionFromFunctions}) must match src/constants/runtimeContracts.ts (${minClientVersion}).`
+    );
+  }
 
-const repositoryReadme = fs.readFileSync(
-  path.join(workspaceRoot, 'src/services/repositories/README.md'),
-  'utf8'
-);
-const missingReadmeTerms = [
-  'schemaEvolutionPolicy.ts',
-  'migrationLedger.ts',
-  'dataMigration.ts',
-].filter(term => !repositoryReadme.includes(term));
-if (missingReadmeTerms.length > 0) {
-  console.error(
-    `[runtime-contracts] src/services/repositories/README.md must still name ${missingReadmeTerms.join(', ')}.`
-  );
-  process.exit(1);
-}
+  if (backendSupportedSchemaVersion !== currentSchemaVersion) {
+    return fail(
+      `[runtime-contracts] functions supported schema (${backendSupportedSchemaVersion}) must match CURRENT_SCHEMA_VERSION (${currentSchemaVersion}).`
+    );
+  }
 
-console.log(
-  `[runtime-contracts] OK (client=${clientVersion}, backend=${backendVersion}, min-backend=${minBackendVersion}, min-client=${minClientVersion}, schema=v${currentSchemaVersion}, migrators=[${configuredKeys.join(', ')}])`
-);
+  if (backendLegacyFloorVersion !== legacySchemaVersion) {
+    return fail(
+      `[runtime-contracts] functions legacy schema floor (${backendLegacyFloorVersion}) must match LEGACY_SCHEMA_VERSION (${legacySchemaVersion}).`
+    );
+  }
+
+  if (
+    firstLedgerFromVersion !== legacySchemaVersion ||
+    lastLedgerToVersion !== currentSchemaVersion
+  ) {
+    return fail(
+      `[runtime-contracts] migration ledger must span legacy v${legacySchemaVersion} to current v${currentSchemaVersion}.`
+    );
+  }
+
+  // Schema migrators: exactly one per step from LEGACY_SCHEMA_VERSION to CURRENT_SCHEMA_VERSION.
+  if (legacySchemaVersion > currentSchemaVersion) {
+    return fail(
+      `[runtime-contracts] LEGACY_SCHEMA_VERSION (${legacySchemaVersion}) cannot be greater than CURRENT_SCHEMA_VERSION (${currentSchemaVersion}).`
+    );
+  }
+
+  const configuredKeys = parseSchemaMigratorKeys(schemaGovernanceSource);
+  if (configuredKeys === null) {
+    return fail(
+      '[runtime-contracts] schemaMigrators registry not found in src/services/repositories/schemaGovernance.ts.'
+    );
+  }
+  const expectedKeys = Array.from(
+    { length: currentSchemaVersion - legacySchemaVersion },
+    (_, index) => legacySchemaVersion + index
+  );
+  const missingKeys = expectedKeys.filter(key => !configuredKeys.includes(key));
+  const extraKeys = configuredKeys.filter(key => !expectedKeys.includes(key));
+  if (missingKeys.length > 0 || extraKeys.length > 0) {
+    return fail(
+      `[runtime-contracts] Invalid schemaMigrators registry: add a migrator for each version in [${expectedKeys.join(', ')}] (missing [${missingKeys.join(', ')}], extra [${extraKeys.join(', ')}]).`
+    );
+  }
+
+  const repositoryReadme = fs.readFileSync(
+    path.join(workspaceRoot, 'src/services/repositories/README.md'),
+    'utf8'
+  );
+  const missingReadmeTerms = [
+    'schemaEvolutionPolicy.ts',
+    'migrationLedger.ts',
+    'dataMigration.ts',
+  ].filter(term => !repositoryReadme.includes(term));
+  if (missingReadmeTerms.length > 0) {
+    return fail(
+      `[runtime-contracts] src/services/repositories/README.md must still name ${missingReadmeTerms.join(', ')}.`
+    );
+  }
+
+  const line = `[runtime-contracts] OK (client=${clientVersion}, backend=${backendVersion}, min-backend=${minBackendVersion}, min-client=${minClientVersion}, schema=v${currentSchemaVersion}, migrators=[${configuredKeys.join(', ')}])\n`;
+  return { status: 0, output: line, stdout: line, stderr: '' };
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const result = checkRuntimeContracts(process.cwd());
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  process.exit(result.status);
+}

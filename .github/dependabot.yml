@@ -24,7 +24,21 @@ updates:
       - root
     reviewers:
       - d-opazo
+    ignore:
+      # Cornerstone v5 requires an explicit DICOM viewer migration across core, tools & loader.
+      - dependency-name: '@cornerstonejs/*'
+        update-types:
+          - version-update:semver-major
     groups:
+      radiology-dicom-minor:
+        patterns:
+          - '@cornerstonejs/*'
+          - '@kitware/vtk.js'
+          - dicom-parser
+          - mediabunny
+        update-types:
+          - patch
+          - minor
       react-runtime-minor:
         patterns:
           - react
@@ -114,6 +128,7 @@ updates:
         patterns:
           - '@playwright/test'
           - playwright
+          - playwright-core
           - '@testing-library/*'
           - fake-indexeddb
           - fast-check
@@ -124,8 +139,12 @@ updates:
       firebase-toolchain-minor:
         patterns:
           - '@firebase/rules-unit-testing'
+          - '@firebase/util'
+          - '@google-cloud/firestore'
+          - firebase-admin
           - firebase-functions
           - firebase-tools
+          - google-auth-library
         update-types:
           - patch
           - minor
@@ -146,8 +165,12 @@ updates:
           - minor
       repository-tooling-minor:
         patterns:
+          - esbuild
+          - fflate
           - lint-staged
+          - markdown-it
           - prettier
+          - yaml
         update-types:
           - patch
           - minor

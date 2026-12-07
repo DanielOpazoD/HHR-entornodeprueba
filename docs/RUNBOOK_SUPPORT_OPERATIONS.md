@@ -295,11 +295,10 @@ usan US. Los valores válidos son `us-central1`, `southamerica-east1` y
 `southamerica-west1`; un valor inválido usa US y nunca se interpreta como URL.
 
 Verificar disponibilidad y configuración de `signInWithRutSantiago` en
-`southamerica-west1`: Gen2, cuenta de servicio Appspot del proyecto explícita,
-256 MiB, CPU equivalente Gen1, concurrencia 1, mínimo 0, máximo 10 instancias y
-60 segundos. El endpoint conserva el protocolo del callable Gen1, incluidos
-CORS/preflight, autorización, rechazo de input y errores públicos. Un error de
-invocación del transporte no se arregla omitiendo la validación de cuenta ni
+`southamerica-west1`: Gen 2, cuenta de servicio Appspot del proyecto explícita,
+256 MiB, concurrencia 1, mínimo 0, máximo 10 instancias y 60 segundos. El
+endpoint conserva el protocolo callable estándar, incluidos CORS/preflight,
+autorización, rechazo de input y errores públicos. Un error de invocación del transporte no se arregla omitiendo la validación de cuenta ni
 ampliando IAM de proyecto. Conservar `signInWithRut` US/São Paulo y las rutas de
 administración, activación y recuperación.
 

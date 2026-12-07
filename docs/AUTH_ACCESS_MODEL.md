@@ -662,13 +662,12 @@ Un valor explícito `us-central1`, `southamerica-east1` o `southamerica-west1`
 selecciona esa ruta; cualquier otro valor vuelve a US. No se aceptan regiones
 arbitrarias ni URLs como configuración de acceso.
 
-US y São Paulo conservan el nombre `signInWithRut` de Gen1. Santiago usa
-`signInWithRutSantiago`: un adaptador HTTP Gen2 que envuelve el callable Gen1 ya
-construido. Conserva su envelope, validación de entrada, contexto, CORS y errores;
-no introduce otro verificador de credenciales. La cuenta de servicio se declara
-como `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`, conservando la
-identidad de ejecución de Gen1 en vez de heredar la cuenta por defecto de Gen2.
-Santiago mantiene 256 MiB, CPU equivalente Gen1 (`gcf_gen1`), concurrencia 1,
+US y São Paulo conservan el nombre `signInWithRut` (ya migrado a Gen 2). Santiago usa
+`signInWithRutSantiago`: un adaptador HTTP Gen 2 en `southamerica-west1` que envuelve el
+mismo núcleo de validación de ingreso por RUT. Conserva su envelope, validación de entrada,
+contexto, CORS y errores; no introduce otro verificador de credenciales. La cuenta de servicio
+se declara explícitamente como `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`
+en vez de heredar la cuenta por defecto de Compute. Santiago mantiene 256 MiB, concurrencia 1,
 mínimo 0, máximo 10 instancias y 60 segundos de timeout.
 
 Si la ruta regional no entrega una respuesta utilizable, el cliente repite el

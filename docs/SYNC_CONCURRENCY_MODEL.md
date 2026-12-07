@@ -38,12 +38,12 @@ its write). Tests that use the emulator without Functions stand in for the calla
 
 ## Write paths
 
-| Path                     | Entry                                           | Writer                                                                                                                            |
-| ------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Full save**            | `saveDetailed` → `saveRecordToFirestore`        | `saveDailyRecordWithClinicalAuthority`: server transaction ✅                                                                     |
-| **Partial update**       | `updatePartialDetailed` → `updateRecordPartial` | bed tree: `patchDailyRecordWithClinicalAuthority` ✅; otherwise `updateRecordPartiallyAtomically` or the per-field transaction ✅ |
-| **Sync queue**           | `syncDailyRecord` (`firestoreSyncTransport.ts`) | `saveDailyRecordWithClinicalAuthority` with the task's `syncContract` ✅; plain day fields: their per-field transaction ✅        |
-| **Rayen clinical batch** | `applyRayenClinicalEnrichmentBatch` callable    | Server transaction, allowlisted clinical fields ✅                                                                                |
+| Path                     | Entry                                           | Writer                                                                                                                                    |
+| ------------------------ | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Full save**            | `saveDetailed` → `saveRecordToFirestore`        | `saveDailyRecordWithClinicalAuthoritySantiago`: server transaction ✅                                                                     |
+| **Partial update**       | `updatePartialDetailed` → `updateRecordPartial` | bed tree: `patchDailyRecordWithClinicalAuthoritySantiago` ✅; otherwise `updateRecordPartiallyAtomically` or the per-field transaction ✅ |
+| **Sync queue**           | `syncDailyRecord` (`firestoreSyncTransport.ts`) | `saveDailyRecordWithClinicalAuthoritySantiago` with the task's `syncContract` ✅; plain day fields: their per-field transaction ✅        |
+| **Rayen clinical batch** | `applyRayenClinicalEnrichmentBatchSantiago`     | Server transaction, allowlisted clinical fields ✅                                                                                        |
 
 Other server writers (CUDYR admin adjustments, specialty policy application) also stamp `meta.lastChangedPaths`. Client direct writes never do.
 

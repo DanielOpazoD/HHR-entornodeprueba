@@ -42,10 +42,17 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
     : [];
 
   if (eventName === 'push') {
-    const docsOnly =
-      !truncated &&
-      normalized.length > 0 &&
-      normalized.every(file => DOCS_ONLY_PATTERNS.some(pattern => pattern.test(file)));
+    if (truncated || normalized.length === 0) {
+      return {
+        docsOnly: false,
+        runDicom: true,
+        runPerf: true,
+        reason: truncated ? 'push-files-truncated' : 'push-files-unavailable',
+      };
+    }
+    const docsOnly = normalized.every(file =>
+      DOCS_ONLY_PATTERNS.some(pattern => pattern.test(file))
+    );
     if (docsOnly) {
       return {
         docsOnly: true,
@@ -54,11 +61,17 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
         reason: 'docs-only-push',
       };
     }
+    const runDicom = normalized.some(file =>
+      DICOM_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
+    );
+    const runPerf = normalized.some(file =>
+      PERF_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
+    );
     return {
       docsOnly: false,
-      runDicom: true,
-      runPerf: true,
-      reason: truncated ? 'push-files-truncated' : 'event:push',
+      runDicom,
+      runPerf,
+      reason: 'scoped-push',
     };
   }
 

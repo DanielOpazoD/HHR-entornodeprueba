@@ -164,8 +164,8 @@ El contexto solicitado se contrasta con `PatientID` de **cada original DICOM**,
 además de los tres UID, antes de decodificar o mostrar cualquier corte. No se usa
 la coincidencia de nombres como sustituto de un documento diferente.
 
-`mmrad-dicom` reutiliza la sesión RIS y la autorización Firebase/rol canónica de
-`mmrad-search`; no añade credenciales al frontend. El servidor valida el iframe
+`mmradDicomSantiago` reutiliza la sesión RIS y la autorización Firebase/rol canónica de
+`mmradSearchSantiago` (Cloud Functions Gen 2 en `southamerica-west1`); no añade credenciales al frontend. El servidor valida el iframe
 del visor y cada URL WADO contra destinos institucionales exactos. El destino PACS
 anidado sólo se transmite como parámetro al proxy HTTPS del proveedor, nunca se
 consulta directamente desde el navegador o la Function. Las cookies RIS sólo
@@ -213,16 +213,14 @@ respuestas de hasta 32 MiB y Santiago llega a `visorammym.mmrad.cl`.
   (`https://*.cloudfunctions.net`). Cuenta de servicio Appspot explícita, 1 GiB, 1 CPU, 4 solicitudes
   a la vez, 0 a 10 instancias y 180 s.
 - **Qué recibe:** `POST {ticket}` con el Bearer Firebase de la sesión. Verifica el token con el Admin
-  SDK y exige los mismos roles que `mmrad-search`, resueltos con la misma lógica que `checkUserRoleSantiago`.
+  SDK y exige los mismos roles que `mmradSearchSantiago`, resueltos con la misma lógica que `checkUserRoleSantiago`.
   Solo admite orígenes de HHR (`hhr-hospitalizados.app`, `testinghhr.netlify.app`,
   `hhr-entorno-prueba.netlify.app` y sus deploy previews). Cuota por usuario: 60 originales por
   minuto en cada instancia.
-- **Qué acepta:** solo la capacidad de instancia que emitió `mmrad-dicom` para Universitas, del mismo
-  usuario y vigente. Firma y sesión sellada usan las mismas claves derivadas de `MMRAD_PASSWORD`
-  (`functions/lib/mmrad/mmradInstanceAccess.js`); `mmradDicomTicketParity.test.ts` comprueba que lo
-  que emite Netlify se verifica y se abre igual en Firebase, y que lo alterado, vencido, ajeno o del
-  visor anterior se rechaza. Una capacidad vencida y auténtica responde `403` con
-  `code: 'ticket-expired'`, como en Netlify, y el visor la renueva en silencio.
+- **Qué acepta:** solo la capacidad de instancia que emitió `mmradDicomSantiago` para Universitas, del mismo
+  usuario y vigente. Firma y sesión sellada usan claves derivadas de `MMRAD_PASSWORD` en GCP Secret Manager
+  (`functions/lib/mmrad/mmradInstanceAccess.js`); una capacidad vencida y auténtica responde `403` con
+  `code: 'ticket-expired'` y el visor la renueva en silencio.
 - **Qué trae:** solo la URL WADO fija del original en `visorammym.mmrad.cl`, con su cookie de sesión,
   sin redirecciones y con 60 s de plazo. Lee como máximo 30 MB, exige la marca `DICM` y responde
   `application/dicom` con `no-store`. No registra capacidades, cookies, sesiones, UID ni excepciones.
@@ -232,16 +230,16 @@ respuestas de hasta 32 MiB y Santiago llega a `visorammym.mmrad.cl`.
   CORS o sin permiso de invocación), se muestra el mensaje de siempre que remite al botón «MMRAD». La
   precarga no descarga un original que no cabe en su espacio. La verificación de `PatientID` y los
   tres UID de cada original sigue igual.
-- **Configuración que exige:** el secreto `MMRAD_PASSWORD` en Secret Manager del proyecto, con el
-  mismo valor exacto que en Netlify (sin salto de línea final), acceso de lectura para la cuenta de
-  servicio Appspot y permiso de metadatos para la cuenta que despliega. Sin el secreto, el despliegue
-  de Functions falla. Al crear la función, el permiso público de invocación lo configura un
-  administrador, como en otros endpoints nuevos (ver el encabezado de `deploy-functions.yml`).
+- **Configuración que exige:** el secreto `MMRAD_PASSWORD` (y `MMRAD_USERNAME`) en GCP Secret Manager del
+  proyecto (`hhr-pruebas`), acceso de lectura para la cuenta de servicio Appspot y permiso de metadatos para
+  la cuenta que despliega. Sin el secreto, el despliegue de Functions falla. Al crear la función, el permiso
+  público de invocación lo configura un administrador, como en otros endpoints nuevos (ver el encabezado de
+  `deploy-functions.yml`).
 
 ### Sesión RIS reutilizada (desde 2026-11-03)
 
 Iniciar sesión en el RIS toma 1,4–2,2 s, y una búsqueda, 0,4–0,6 s. Una sesión sigue siendo válida
-para pedidos posteriores. Por eso, cada instancia activa de `mmrad-search` y de `mmrad-dicom` reutiliza
+para pedidos posteriores. Por eso, cada instancia activa de `mmradSearchSantiago` y de `mmradDicomSantiago` reutiliza
 su sesión de la cuenta de servicio hasta 10 minutos (`withMMRADSession`).
 
 - Una página de resultados solo cuenta como sesión viva si trae el formulario de búsqueda
@@ -263,16 +261,17 @@ MMRAD a veces registra exámenes de un paciente con el mismo número de RUT pero
 mal digitado. El 2026-11-03 se encontraron así dos TC validados de un paciente. Las imágenes también
 llevan ese RUT, y el RIS solo encuentra un ID exacto. Por decisión del responsable:
 
-- El visor pide dos cosas a la vez. La búsqueda exacta (`?rut=`) responde en unos 1,5 s. La de los
-  otros 10 dígitos verificadores (`?action=check-digit&rut=&name=`) corre en paralelo, en su propia
-  instancia de la función y su propia sesión RIS, y sus exámenes se suman a la lista cuando llegan.
-  Dentro de esa consulta se buscan **de a uno** (unos 4–5 s en total): varias búsquedas simultáneas en
-  una misma sesión del RIS vuelven vacías al azar. En paralelo, hasta el RUT exacto respondió 0 de sus
-  2 filas; de a una, todas fueron correctas (medido el 2026-11-03). Una fila se conserva solo si su ID
-  tiene ese mismo número, con otro dígito, y si cada palabra del nombre más corto aparece en el otro.
-  Ese nombre debe tener al menos dos palabras sin contar partículas como «de», «la» o «del». Un
+- El visor pide dos cosas a la vez vía `POST` JSON (sin RUT ni nombre en la URL ni logs HTTP; `GET` se
+  conserva temporalmente sólo para compatibilidad con bundles previos). La búsqueda exacta (`{ rut }`)
+  responde en unos 1,5 s. La de los otros 10 dígitos verificadores (`{ action: 'check-digit', rut, name }`)
+  corre en paralelo, en su propia instancia de la función y su propia sesión RIS, y sus exámenes se suman a
+  la lista cuando llegan. Dentro de esa consulta se buscan **de a uno** (unos 4–5 s en total): varias
+  búsquedas simultáneas en una misma sesión del RIS vuelven vacías al azar. En paralelo, hasta el RUT exacto
+  respondió 0 de sus 2 filas; de a una, todas fueron correctas (medido el 2026-11-03). Una fila se conserva
+  solo si su ID tiene ese mismo número, con otro dígito, y si cada palabra del nombre más corto aparece en
+  el otro. Ese nombre debe tener al menos dos palabras sin contar partículas como «de», «la» o «del». Un
   pasaporte nunca se lee como RUT, y una fila repetida se muestra una vez. La cuota por IP de
-  `mmrad-search` subió de 10 a 20 por minuto porque cada búsqueda ahora son dos pedidos.
+  `mmradSearchSantiago` subió de 10 a 20 por minuto porque cada búsqueda ahora son dos pedidos.
 - Cada examen así marcado lleva `registered_patient_id` y `registered_patient_name`. La tarjeta y
   el visor muestran el RUT y el nombre con que lo registró MMRAD, para que una persona confirme que
   es el mismo paciente. Si falla

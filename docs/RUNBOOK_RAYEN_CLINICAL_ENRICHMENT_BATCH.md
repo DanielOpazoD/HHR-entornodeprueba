@@ -5,7 +5,7 @@
 Reducir las K hidrataciones, verificaciones y escrituras clínicas por paciente a un lote acotado
 por sincronización, sin cambiar la captura de Eloísa ni relajar la autoridad del censo.
 
-El callable `applyRayenClinicalEnrichmentBatch` admite exclusivamente dispositivos, escalas,
+El callable `applyRayenClinicalEnrichmentBatchSantiago` (`southamerica-west1`) admite exclusivamente dispositivos, escalas,
 signos vitales, sus historiales, las alertas de la ficha (`clinicalAlerts`), `clinicalSyncCheckpoint` y
 `clinicalCarryover`. Los cambios clínicos y los avances del
 checkpoint viajan separados: un lote que solo avanza el checkpoint no crea una versión clínica
@@ -70,7 +70,7 @@ no puede introducir esos campos desde el navegador.
 1. Desplegar primero Firebase Functions y confirmar que el workflow `Deploy Firebase Functions`
    termina correctamente. Requiere el secreto
    de repositorio `FIREBASE_SERVICE_ACCOUNT_HHR`, usa Node 22 y verifica después del despliegue que
-   `applyRayenClinicalEnrichmentBatch` exista realmente en `hhr-pruebas`.
+   `applyRayenClinicalEnrichmentBatchSantiago` exista realmente en `hhr-pruebas`.
 2. Desplegar después la aplicación web con contrato runtime v2. Durante esta ventana el backend v2
    todavía acepta clientes runtime v1 para permitir el orden Functions → web sin indisponibilidad;
    la web v2, en cambio, exige backend v2 y por eso nunca debe publicarse primero.
@@ -98,7 +98,7 @@ Desde `DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md`, `clinicalSyncCheckpoint`
   solo una fecha estricta la enciende; por defecto está apagada. Un día con fecha igual o posterior
   queda marcado (`clinicalDerivedLayout`) en su primera escritura de un campo movido, según la
   fecha objetivo del lote o del parche, nunca la de autoridad, o al crearlo el guardado completo
-  (`saveDailyRecordWithClinicalAuthority`). Un día marcado lo gobierna su marcador aunque la
+  (`saveDailyRecordWithClinicalAuthoritySantiago`). Un día marcado lo gobierna su marcador aunque la
   variable se apague; los días anteriores nunca se migran.
 - En un día marcado, o que la escritura marca, el lote lee los documentos de sus objetivos justo
   después del día y antes de cualquier escritura. La detección de no-op, la aplicación y la

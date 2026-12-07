@@ -6,7 +6,7 @@ import {
   fetchPushCompareFiles,
 } from '../resolve-ci-scope.mjs';
 
-test('marks pure docs/markdown push events as docsOnly while keeping full CI for code pushes', () => {
+test('scopes push events by changed paths and fails open when file list is truncated or empty', () => {
   assert.deepEqual(classifyCiScope({ eventName: 'push', changedFiles: ['docs/README.md'] }), {
     docsOnly: true,
     runDicom: false,
@@ -20,9 +20,33 @@ test('marks pure docs/markdown push events as docsOnly while keeping full CI for
     }),
     {
       docsOnly: false,
+      runDicom: false,
+      runPerf: false,
+      reason: 'scoped-push',
+    }
+  );
+  assert.deepEqual(
+    classifyCiScope({
+      eventName: 'push',
+      changedFiles: ['src/features/radiology/components/DicomViewer.tsx'],
+    }),
+    {
+      docsOnly: false,
       runDicom: true,
+      runPerf: false,
+      reason: 'scoped-push',
+    }
+  );
+  assert.deepEqual(
+    classifyCiScope({
+      eventName: 'push',
+      changedFiles: ['src/features/census/components/PatientRow.tsx'],
+    }),
+    {
+      docsOnly: false,
+      runDicom: false,
       runPerf: true,
-      reason: 'event:push',
+      reason: 'scoped-push',
     }
   );
   assert.deepEqual(
@@ -38,7 +62,7 @@ test('marks pure docs/markdown push events as docsOnly while keeping full CI for
     docsOnly: false,
     runDicom: true,
     runPerf: true,
-    reason: 'event:push',
+    reason: 'push-files-unavailable',
   });
 });
 
