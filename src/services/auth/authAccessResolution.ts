@@ -3,7 +3,11 @@ import type { AuthUser, UserRole } from '@/types/authRoleTypes';
 import { resolveGeneralLoginAccessForEmail } from '@/services/auth/authPolicy';
 import { createAuthError, toAuthUser } from '@/services/auth/authShared';
 import { recordAuthOperationalError } from '@/services/auth/authOperationalTelemetry';
-import { type AuthRuntime, defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import {
+  type AuthRuntime,
+  type AuthRuntimeOptions as BaseAuthRuntimeOptions,
+  defaultAuthRuntime,
+} from '@/services/firebase-runtime/authRuntime';
 import {
   clearConfirmedAuthRole,
   getCredentialSignInRole,
@@ -16,13 +20,9 @@ const STANDARD_UNAUTHORIZED_MESSAGE =
 const ROLE_VALIDATION_UNAVAILABLE_MESSAGE =
   'No se pudo validar tu acceso en este momento. Intenta nuevamente en unos segundos.';
 
-interface AuthRuntimeOptions {
-  authRuntime?: AuthRuntime;
+interface AuthRuntimeOptions extends BaseAuthRuntimeOptions {
   isCurrent?: () => boolean;
 }
-
-const resolveAuthRuntime = ({ authRuntime }: AuthRuntimeOptions = {}): AuthRuntime =>
-  authRuntime ?? defaultAuthRuntime;
 
 const rejectUnauthorizedUser = async (
   message: string,
@@ -42,7 +42,7 @@ export const authorizeFirebaseUser = async (
   user: User,
   options?: AuthRuntimeOptions
 ): Promise<AuthUser> => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   const { allowed, role, resolution } = await resolveGeneralLoginAccessForEmail(user.email || '');
   if (options?.isCurrent && !options.isCurrent()) {
     throw createAuthError('auth/cancelled-popup-request', 'Inicio cancelado.');
@@ -77,7 +77,7 @@ export const authorizeFirebaseUser = async (
 export const authorizeCurrentFirebaseUser = async (
   options?: AuthRuntimeOptions
 ): Promise<AuthUser | null> => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   await authRuntime.ready;
   const existingUser = authRuntime.getCurrentUser();
   if (!existingUser || existingUser.isAnonymous) {

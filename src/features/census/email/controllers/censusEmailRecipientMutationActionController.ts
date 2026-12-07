@@ -1,11 +1,14 @@
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
-import { resolveRecipientListForSelection } from '@/features/census/email/controllers/censusEmailRecipientMutationController';
 import {
-  resolveRecipientRuntimeAfterCreate,
-  resolveRecipientRuntimeAfterDeleteOutcome,
-  resolveRecipientRuntimeAfterRename,
-} from '@/features/census/email/controllers/censusEmailRecipientMutationRuntimeController';
-import type { RecipientRuntimeState } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+  resolveRecipientListForSelection,
+  resolveRecipientListsAfterCreate,
+  resolveRecipientListsAfterRename,
+  resolveRecipientSelectionAfterDelete,
+} from '@/features/census/email/controllers/censusEmailRecipientMutationController';
+import {
+  resolveActiveRecipientRuntimeState,
+  type RecipientRuntimeState,
+} from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import type {
   CensusRecipientListUseCasesModule,
   RecipientUseCaseResult,
@@ -44,7 +47,13 @@ export const buildCreateRecipientListMutationSpec = (
       recipientLists: input.recipientLists,
       actor: input.actor,
     }),
-  resolveRuntimeState: result => resolveRecipientRuntimeAfterCreate(input.recipientLists, result),
+  resolveRuntimeState: result => {
+    const nextState = resolveRecipientListsAfterCreate(input.recipientLists, result);
+    return resolveActiveRecipientRuntimeState(
+      nextState.recipientLists,
+      nextState.activeRecipientList
+    );
+  },
   fallbackMessage: 'No se pudo crear la nueva lista global.',
 });
 
@@ -68,7 +77,10 @@ export const buildRenameRecipientListMutationSpec = (
       recipients: input.recipients,
       actor: input.actor,
     }),
-  resolveRuntimeState: result => resolveRecipientRuntimeAfterRename(input.recipientLists, result),
+  resolveRuntimeState: result => {
+    const nextRecipientLists = resolveRecipientListsAfterRename(input.recipientLists, result);
+    return resolveActiveRecipientRuntimeState(nextRecipientLists, result);
+  },
   fallbackMessage: 'No se pudo actualizar el nombre de la lista global.',
 });
 
@@ -87,11 +99,16 @@ export const buildDeleteRecipientListMutationSpec = (
       recipientLists: input.recipientLists,
       listId: input.listId,
     }),
-  resolveRuntimeState: result =>
-    resolveRecipientRuntimeAfterDeleteOutcome({
+  resolveRuntimeState: result => {
+    if (!result.fallbackList) {
+      return null;
+    }
+    const nextState = resolveRecipientSelectionAfterDelete({
       recipientLists: input.recipientLists,
       listId: input.listId,
       fallbackList: result.fallbackList,
-    }),
+    });
+    return resolveActiveRecipientRuntimeState(nextState.recipientLists, result.fallbackList);
+  },
   fallbackMessage: 'No se pudo eliminar la lista global seleccionada.',
 });

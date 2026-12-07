@@ -30,8 +30,6 @@ describe('censusEmailRecipientsBootstrapController', () => {
   const browserRuntime = {
     getLegacyRecipients: vi.fn(),
     clearLegacyRecipients: vi.fn(),
-    getOrigin: vi.fn(() => 'http://localhost:3000'),
-    writeClipboard: vi.fn(),
   };
 
   beforeEach(() => {

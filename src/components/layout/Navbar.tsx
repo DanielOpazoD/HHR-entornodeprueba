@@ -17,10 +17,6 @@ import { getVisibleAppModules } from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
 import { useNotification } from '@/context/UIContext';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import {
-  buildUserAvatarFeedback,
-  resolveVisibleUserAvatarUrl,
-} from '@/components/layout/userAvatarPresentationController';
 
 import { ModuleType } from '@/constants/navigationConfig';
 type ViewMode = 'REGISTER' | 'ANALYTICS';
@@ -83,7 +79,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   const { success, error: notifyError } = useNotification();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const avatarUrl = resolveVisibleUserAvatarUrl(userAvatar.profile?.photoURL);
+  const avatarUrl = userAvatar.profile?.photoURL || null;
   const runtimeIndicatorSlot = hideRuntimeIndicators ? (
     <div className="hidden sm:flex items-center gap-3 invisible" aria-hidden="true">
       <div className="h-8 w-[88px] rounded-full" />
@@ -230,8 +226,10 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
             onUpload={async file => {
               try {
                 await userAvatar.uploadAvatar(file);
-                const feedback = buildUserAvatarFeedback('saved');
-                success(feedback.title, feedback.message);
+                success(
+                  'Foto de perfil actualizada',
+                  'Tu foto quedó sincronizada para este usuario.'
+                );
               } catch (error) {
                 const message =
                   error instanceof Error ? error.message : 'No se pudo guardar la foto de perfil.';
@@ -242,8 +240,10 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
             onSelectPreset={async presetId => {
               try {
                 await userAvatar.selectPresetAvatar(presetId);
-                const feedback = buildUserAvatarFeedback('saved');
-                success(feedback.title, feedback.message);
+                success(
+                  'Foto de perfil actualizada',
+                  'Tu foto quedó sincronizada para este usuario.'
+                );
               } catch (error) {
                 const message =
                   error instanceof Error ? error.message : 'No se pudo guardar el ícono.';
@@ -254,8 +254,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
             onRemove={async () => {
               try {
                 await userAvatar.removeAvatar();
-                const feedback = buildUserAvatarFeedback('removed');
-                success(feedback.title, feedback.message);
+                success('Foto de perfil eliminada', 'Se restauró la visualización por defecto.');
               } catch (error) {
                 const message =
                   error instanceof Error ? error.message : 'No se pudo eliminar la foto de perfil.';

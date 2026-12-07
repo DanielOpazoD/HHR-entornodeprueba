@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, type SetStateAction } from 'react';
 import { useConfirmDialog } from '@/context/UIContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailBrowserRuntimeController';
@@ -7,10 +7,19 @@ import {
   canManageGlobalCensusEmailRecipients,
   canUseAdminMaintenanceActions,
 } from '@/shared/access/operationalAccessPolicy';
-import { useCensusEmailDeliveryActions } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
+import {
+  useCensusEmailDeliveryActions,
+  type CensusEmailSendStatus,
+} from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
 import { useCensusEmailRecipientLists } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
-import { useCensusEmailMessageState } from '@/features/census/email/hooks/useCensusEmailMessageState';
-import { useCensusEmailSendState } from '@/features/census/email/hooks/useCensusEmailSendState';
+import {
+  createInitialCensusMessageState,
+  createInitialCensusSendState,
+  resolveCensusEmailMessage,
+  resolveDateBoundSendState,
+  updateDateBoundErrorState,
+  updateDateBoundStatusState,
+} from '@/features/census/email/controllers/censusEmailStateController';
 import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
 
 export interface UseCensusEmailParams {
@@ -114,18 +123,67 @@ export const useCensusEmail = ({
   // ========== MESSAGE STATE ==========
   // Message is always generated dynamically based on date and nurses
   // No localStorage persistence to ensure it always reflects current data
-  const { message, onMessageChange, onResetMessage } = useCensusEmailMessageState(
-    currentDateString,
-    nurseSignature
+  const [messageState, setMessageState] = useState(() =>
+    createInitialCensusMessageState(currentDateString, nurseSignature)
   );
+  const message = useMemo(
+    () => resolveCensusEmailMessage(messageState, currentDateString, nurseSignature),
+    [currentDateString, nurseSignature, messageState]
+  );
+  const onMessageChange = useCallback(
+    (value: string) => {
+      setMessageState({ key: currentDateString, value, edited: true });
+    },
+    [currentDateString]
+  );
+  const onResetMessage = useCallback(() => {
+    setMessageState(createInitialCensusMessageState(currentDateString, nurseSignature));
+  }, [currentDateString, nurseSignature]);
 
   // ========== TEST MODE (ADMIN) ==========
   const [testModeEnabled, setTestModeEnabled] = useAdminGuardedState(false, isAdminUser);
   const [testRecipient, setTestRecipient] = useAdminGuardedState('', isAdminUser);
 
   // ========== UI STATE ==========
-  const { status, error, setStatus, setError, resetStatus } =
-    useCensusEmailSendState(currentDateString);
+  const [sendState, setSendState] = useState<{
+    key: string;
+    status: CensusEmailSendStatus;
+    error: string | null;
+  }>(() => createInitialCensusSendState(currentDateString));
+  const { status, error } = useMemo(
+    () => resolveDateBoundSendState(sendState, currentDateString),
+    [currentDateString, sendState]
+  );
+  const setStatus = useCallback(
+    (next: SetStateAction<CensusEmailSendStatus>) => {
+      setSendState(previous => {
+        const previousStatus = previous.key === currentDateString ? previous.status : 'idle';
+        const nextStatus =
+          typeof next === 'function'
+            ? (next as (prev: CensusEmailSendStatus) => CensusEmailSendStatus)(previousStatus)
+            : next;
+        return updateDateBoundStatusState(previous, currentDateString, nextStatus);
+      });
+    },
+    [currentDateString]
+  );
+  const setError = useCallback(
+    (next: SetStateAction<string | null>) => {
+      setSendState(previous => {
+        const previousError = previous.key === currentDateString ? previous.error : null;
+        const nextError =
+          typeof next === 'function'
+            ? (next as (prev: string | null) => string | null)(previousError)
+            : next;
+        return updateDateBoundErrorState(previous, currentDateString, nextError);
+      });
+    },
+    [currentDateString]
+  );
+  const resetStatus = useCallback(() => {
+    setStatus('idle');
+    setError(null);
+  }, [setError, setStatus]);
 
   // ========== HANDLERS ==========
   const { sendEmail } = useCensusEmailDeliveryActions({

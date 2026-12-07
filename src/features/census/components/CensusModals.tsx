@@ -1,11 +1,13 @@
 import React from 'react';
 import { StaffManagerModal } from '@/features/census/components/staff-catalog/StaffManagerModal';
 import { BedManagerModal } from '@/features/census/components/bed-manager/BedManagerModal';
-import { useCensusModalsModel } from '@/features/census/hooks/useCensusModalsModel';
+import {
+  useCensusModalsModel,
+  type CensusActionModalPropsModel,
+} from '@/features/census/hooks/useCensusModalsModel';
 import { MoveCopyModal } from '@/features/census/components/movements/MoveCopyModal';
 import { DischargeModal } from '@/features/census/components/movements/DischargeModal';
 import { TransferModal } from '@/features/census/components/movements/TransferModal';
-import type { CensusActionModalPropsModel } from '@/features/census/hooks/useCensusActionModalProps';
 
 interface CensusActionModalsProps {
   actionModalProps: CensusActionModalPropsModel;

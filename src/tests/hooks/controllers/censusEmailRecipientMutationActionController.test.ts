@@ -139,5 +139,6 @@ describe('censusEmailRecipientMutationActionController', () => {
     expect(spec.resolveRuntimeState(result.data!)?.activeRecipientListId).toBe(
       CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id
     );
+    expect(spec.resolveRuntimeState({ fallbackList: null })).toBeNull();
   });
 });

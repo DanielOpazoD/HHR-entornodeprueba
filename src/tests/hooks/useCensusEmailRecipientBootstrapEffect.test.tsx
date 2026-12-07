@@ -40,7 +40,6 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
-          writeClipboard: vi.fn(),
         },
         bootstrapEnabled: true,
         enabled: true,
@@ -82,7 +81,6 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
-          writeClipboard: vi.fn(),
         },
         bootstrapEnabled: true,
         enabled: false,
@@ -119,7 +117,6 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
-          writeClipboard: vi.fn(),
         },
         bootstrapEnabled: true,
         enabled: true,
@@ -149,7 +146,6 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
-          writeClipboard: vi.fn(),
         },
         bootstrapEnabled: false,
         enabled: false,

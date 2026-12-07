@@ -25,18 +25,14 @@ import {
   createAuthErrorSessionState,
   toResolvedAuthSessionState,
 } from '@/services/auth/authSessionState';
-import { type AuthRuntime, defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
-
-interface AuthRuntimeOptions {
-  authRuntime?: AuthRuntime;
-}
+import {
+  type AuthRuntimeOptions,
+  defaultAuthRuntime,
+} from '@/services/firebase-runtime/authRuntime';
 
 interface GoogleRedirectOptions extends AuthRuntimeOptions {
   allowLocalhostFallback?: boolean;
 }
-
-const resolveAuthRuntime = ({ authRuntime }: AuthRuntimeOptions = {}): AuthRuntime =>
-  authRuntime ?? defaultAuthRuntime;
 
 const runE2ERedirectMode = async (mode: 'success' | 'error' | 'timeout'): Promise<void> => {
   if (mode === 'error') {
@@ -65,10 +61,10 @@ const runE2ERedirectMode = async (mode: 'success' | 'error' | 'timeout'): Promis
 };
 
 export const hasActiveFirebaseSession = (options?: AuthRuntimeOptions): boolean =>
-  resolveAuthRuntime(options).getCurrentUser() !== null;
+  (options?.authRuntime ?? defaultAuthRuntime).getCurrentUser() !== null;
 
 export const signInWithGoogleRedirect = async (options?: GoogleRedirectOptions): Promise<void> => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   try {
     const e2eRedirectMode = readE2ERedirectMode();
     if (e2eRedirectMode) {
@@ -122,7 +118,7 @@ export const signInWithGoogleRedirect = async (options?: GoogleRedirectOptions):
 export const handleSignInRedirectResult = async (
   options?: AuthRuntimeOptions
 ): Promise<AuthSessionState | null> => {
-  const authRuntime = resolveAuthRuntime(options);
+  const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   try {
     await authRuntime.ready;
     const e2eRedirectUser = consumeE2ERedirectPendingUser();

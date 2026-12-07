@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { scheduleDeferredRecipientSync } from '@/features/census/email/controllers/censusEmailRecipientDeferredSyncController';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
 import { resolveRecipientSyncState } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import { resolveDeferredRecipientSyncInput } from '@/features/census/email/controllers/censusEmailRecipientSyncController';
 import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientUseCaseLoader';
+
+const DEFERRED_SYNC_DELAY_MS = 250;
 
 interface UseCensusEmailRecipientDeferredSyncEffectParams {
   enabled: boolean;
@@ -50,17 +51,29 @@ export const useCensusEmailRecipientDeferredSyncEffect = ({
       return;
     }
 
-    return scheduleDeferredRecipientSync({
-      syncInput,
-      recipients,
-      executeSync: input =>
-        withRecipientListUseCases(({ executeSyncCensusRecipientList }) =>
-          executeSyncCensusRecipientList(input)
-        ),
-      onSyncStart,
-      onSyncState,
-      onSyncComplete,
-    });
+    let cancelled = false;
+    const timeoutId = window.setTimeout(() => {
+      onSyncStart();
+
+      void withRecipientListUseCases(({ executeSyncCensusRecipientList }) =>
+        executeSyncCensusRecipientList(syncInput)
+      )
+        .then(result => {
+          if (cancelled) return;
+          onSyncState(resolveRecipientSyncState(result, recipients));
+        })
+        .finally(() => {
+          if (!cancelled) {
+            onSyncComplete();
+          }
+        });
+    }, DEFERRED_SYNC_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      onSyncComplete();
+    };
   }, [
     activeRecipientListId,
     canManageGlobalRecipientLists,
