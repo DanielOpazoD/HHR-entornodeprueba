@@ -146,8 +146,17 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
 
   useEffect(() => {
     openerFocusRef.current = document.activeElement as HTMLElement | null;
+    const drawerNode = drawerRef.current;
     return () => {
-      openerFocusRef.current?.focus?.();
+      const opener = openerFocusRef.current;
+      const active = document.activeElement;
+      const focusWasMovedExternally =
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        (!drawerNode || !drawerNode.contains(active));
+      if (!focusWasMovedExternally && opener?.isConnected) {
+        opener.focus();
+      }
     };
   }, []);
 

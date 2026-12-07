@@ -17,8 +17,10 @@ export const resolveClinicalDocumentOutcomeError = <T>(
   );
 };
 
-export const resolveClinicalDocumentExceptionMessage = (error: unknown, fallback: string): string =>
-  resolveClinicalErrorMessage(error, fallback);
+export const resolveClinicalDocumentExceptionMessage = (
+  error: unknown,
+  fallback: string
+): string => (error instanceof Error ? resolveClinicalErrorMessage(error, fallback) : fallback);
 
 export const shouldClearSelectedClinicalDocument = (
   selectedDocumentId: string | null,
