@@ -7,9 +7,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkEmptyOnFailureReads } from './lib/emptyOnFailureReads.mjs';
 
-const ROOT = process.cwd();
 const SOURCE_FILE = /\.(?:[jt]sx?)$/;
 
 const under =
@@ -195,53 +195,76 @@ const RULES = [
   },
 ];
 
-const walk = directory =>
+const walk = (root, directory) =>
   fs.existsSync(directory)
     ? fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
         const absolute = path.join(directory, entry.name);
-        if (entry.isDirectory()) return walk(absolute);
+        if (entry.isDirectory()) return walk(root, absolute);
         return entry.isFile() && SOURCE_FILE.test(entry.name) && !entry.name.endsWith('.d.ts')
-          ? [path.relative(ROOT, absolute).split(path.sep).join('/')]
+          ? [path.relative(root, absolute).split(path.sep).join('/')]
           : [];
       })
     : [];
 
-const files = walk(path.join(ROOT, 'src')).sort();
-const violations = [];
-for (const file of files) {
-  const rules = RULES.filter(rule => rule.files(file));
-  if (rules.length === 0) continue;
-  const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  for (const rule of rules) {
-    for (const pattern of rule.patterns) {
-      for (const match of source.matchAll(pattern)) {
-        if (rule.allowMatch?.(match[0])) continue;
-        const line = source.slice(0, match.index).split('\n').length;
-        violations.push({ rule, at: `${file}:${line}`, text: match[0].trim() });
+export const checkSourcePatterns = (root = process.cwd()) => {
+  const files = walk(root, path.join(root, 'src')).sort();
+  const violations = [];
+  for (const file of files) {
+    const rules = RULES.filter(rule => rule.files(file));
+    if (rules.length === 0) continue;
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const rule of rules) {
+      for (const pattern of rule.patterns) {
+        for (const match of source.matchAll(pattern)) {
+          if (rule.allowMatch?.(match[0])) continue;
+          const line = source.slice(0, match.index).split('\n').length;
+          violations.push({ rule, at: `${file}:${line}`, text: match[0].trim() });
+        }
       }
     }
   }
-}
 
-const emptyReads = checkEmptyOnFailureReads(ROOT);
+  const emptyReads = checkEmptyOnFailureReads(root);
 
-if (violations.length === 0 && emptyReads.status === 0) {
-  console.log(
-    `Source pattern checks passed (${RULES.length} rules + empty-on-failure-reads, ${files.length} files).`
-  );
-  process.exit(0);
-}
-
-if (violations.length > 0) {
-  console.error('\nSource pattern violations:');
-  for (const rule of RULES) {
-    const found = violations.filter(violation => violation.rule === rule);
-    if (found.length === 0) continue;
-    console.error(`\n[${rule.id}] ${rule.fix}`);
-    for (const violation of found) console.error(`- ${violation.at} → ${violation.text}`);
+  if (violations.length === 0 && emptyReads.status === 0) {
+    return {
+      status: 0,
+      stdout: `Source pattern checks passed (${RULES.length} rules + empty-on-failure-reads, ${files.length} files).\n`,
+      stderr: '',
+      violations,
+      fileCount: files.length,
+    };
   }
+
+  const stderrLines = [];
+  if (violations.length > 0) {
+    stderrLines.push('', 'Source pattern violations:');
+    for (const rule of RULES) {
+      const found = violations.filter(violation => violation.rule === rule);
+      if (found.length === 0) continue;
+      stderrLines.push('', `[${rule.id}] ${rule.fix}`);
+      for (const violation of found) stderrLines.push(`- ${violation.at} → ${violation.text}`);
+    }
+  }
+  const stderr =
+    (stderrLines.length > 0 ? `${stderrLines.join('\n')}\n` : '') +
+    (emptyReads.status !== 0 ? emptyReads.stderr : '');
+
+  return {
+    status: 1,
+    stdout: '',
+    stderr,
+    violations,
+    fileCount: files.length,
+  };
+};
+
+const isDirectCliEntry =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectCliEntry) {
+  const result = checkSourcePatterns(process.cwd());
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  process.exit(result.status);
 }
-if (emptyReads.status !== 0) {
-  process.stderr.write(emptyReads.stderr);
-}
-process.exit(1);

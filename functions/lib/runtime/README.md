@@ -25,4 +25,4 @@
 - Si cambia el contrato runtime, debe mantenerse alineado con:
   - `src/constants/runtimeContracts.ts`
   - `src/constants/version.ts`
-  - `src/services/repositories/runtimeContractGovernance.ts`
+  - `scripts/check-runtime-contracts.mjs`

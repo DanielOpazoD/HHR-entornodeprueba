@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { runDependencyAudit } from '../../../scripts/check-dependency-vulnerabilities.mjs';
 
 type Workspace = 'root' | 'functions';
 type AuditOutput = { stdout: string; exitCode: number };
@@ -32,6 +33,42 @@ const auditReport = (severity?: 'moderate' | 'high' | 'critical', name = 'fixtur
 
 const runAudit = (outputs: Partial<Record<Workspace, AuditOutput>> = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-audit-gate-'));
+  try {
+    fs.mkdirSync(path.join(root, 'functions'));
+    for (const workspace of ['root', 'functions'] as const) {
+      const directory = workspace === 'root' ? root : path.join(root, 'functions');
+      fs.writeFileSync(path.join(directory, 'package.json'), '{}');
+      fs.writeFileSync(path.join(directory, 'package-lock.json'), '{"packages":{}}');
+    }
+    const result = runDependencyAudit({
+      root,
+      env: { ...process.env, NODE_OPTIONS: '' },
+      runWorkspaceAudit: workspace => {
+        const output = outputs[workspace.id as Workspace] ?? {
+          stdout: JSON.stringify(auditReport()),
+          exitCode: 0,
+        };
+        return {
+          status: output.exitCode,
+          stdout: output.stdout,
+          stderr: '',
+        };
+      },
+    });
+    return {
+      ...result,
+      summary: JSON.parse(
+        fs.readFileSync(path.join(root, 'reports/security/dependency-audit.json'), 'utf8')
+      ),
+      markdown: fs.readFileSync(path.join(root, 'reports/security/dependency-audit.md'), 'utf8'),
+    };
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const runAuditCli = (outputs: Partial<Record<Workspace, AuditOutput>> = {}) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-audit-gate-cli-'));
   try {
     fs.mkdirSync(path.join(root, 'functions'));
     fs.mkdirSync(path.join(root, 'bin'));
@@ -135,5 +172,13 @@ describe('dependency audit gate after retiring the withdrawn braces advisory exc
     const result = runAudit({ functions: { stdout: 'not JSON', exitCode: 0 } });
     expect(result.status).toBe(1);
     expect(result.summary.workspaces[1].status).toBe('invalid_output');
+  });
+
+  it('invokes npm audit with exact expected flags when executed as CLI', () => {
+    const report = auditReport('moderate');
+    const result = runAuditCli({ root: { stdout: JSON.stringify(report), exitCode: 0 } });
+    expect(result.status).toBe(0);
+    expect(result.summary.overallStatus).toBe('ok');
+    expect(result.markdown).toContain('fixture-package [moderate]');
   });
 });

@@ -2,7 +2,18 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const hasGitRepository = root => {
+  let current = path.resolve(root);
+  for (;;) {
+    if (fs.existsSync(path.join(current, '.git'))) return true;
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+};
+
 const git = (root, args) => {
+  if (!hasGitRepository(root)) return null;
   try {
     return execFileSync('git', ['-C', root, ...args], {
       encoding: 'utf8',

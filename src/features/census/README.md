@@ -216,7 +216,7 @@ de ser visible, Confirmar se deshabilita; las protecciones de persistencia se co
 ### Formularios de alta y traslado
 
 Las pantallas `DischargeModal` y `TransferModal` usan los hooks colocados en
-`src/features/census/components/movements/`, que comparten `src/hooks/useModalFormFlow.ts`.
+`src/features/census/components/movements/`, que comparten `src/features/census/hooks/useModalFormFlow.ts`.
 Las reglas de validación y payload siguen en los controllers existentes, a través de sus
 superficies actuales. Se conserva la inicialización al abrir, limpieza de errores por
 campo, callbacks actualizados y validación de fecha/turno antes de confirmar.

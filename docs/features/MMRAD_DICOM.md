@@ -108,7 +108,7 @@ ClearCanvas PACS»), una aplicación sobre Cornerstone3D en `https://visorammym.
 búsqueda prefiere su enlace del menú de la fila (`…_spage=/portlet_action/examen/abrirestudio
 …_idexamen=N`); si no aparece, conserva el enlace del visor anterior y `mmrad-dicom` reconoce ambos.
 
-Recorrido observado el 2026-11-02 y reproducido por `functions/lib/mmrad/mmradUniversitas.js`:
+Recorrido observado el 2026-11-02 y reproducido por `functions/lib/mmrad/mmradDicomMetadata.js` y `functions/lib/mmrad/mmradInstanceAccess.js`:
 
 1. Con la sesión RIS, la página `abrirestudio` responde un HTML que solo redirige a un enlace
    corto `https://visorammym.mmrad.cl/s/<código>`. Se exige un único código.
@@ -285,9 +285,9 @@ llevan ese RUT, y el RIS solo encuentra un ID exacto. Por decisión del responsa
 
 ## Verificación y continuidad
 
-Pruebas: `src/tests/netlify/mmradDicom.test.ts`,
-`src/tests/functions/mmradDicomSantiagoFunction.test.ts`,
-`src/tests/functions/mmradDicomTicketParity.test.ts`,
+Pruebas: `src/tests/functions/mmradDicomSantiagoFunction.test.ts`,
+`src/tests/functions/mmradSearchSantiagoFunction.test.ts`,
+`src/tests/netlify/mmradDicomViewerPolicy.test.ts`,
 `src/tests/services/radiology/mmradDicomLargeOriginal.test.ts`,
 `src/tests/services/radiology/dicomGeometry.test.ts`,
 `src/tests/services/radiology/dicomResampling.test.ts`,

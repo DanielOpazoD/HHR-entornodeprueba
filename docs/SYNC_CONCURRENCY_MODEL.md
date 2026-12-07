@@ -313,7 +313,8 @@ that the records never contained. Correcting a name during a move requires a sta
 - Rayen batch: `rayenClinicalEnrichmentFunctions.test.ts` covers one-read atomic persistence,
   allowlist, episode/cuna identity, revisions, idempotency and shadow; the client writer choice and
   retries are covered by `applyClinicalEnrichmentBatch.test.ts`.
-- Real engine: `src/tests/emulator/atomic-write-guards.emulator.test.ts` runs against the Firestore
+- Real engine: `src/tests/emulator/sync-concurrency.emulator.test.ts` and
+  `src/tests/emulator/daily-record-write-base.emulator.test.ts` run against the Firestore
   emulator — two concurrent saves on the same base (one wins, one `ConcurrencyError`) and the
   in-transaction erasure backstop. Run via `npm run test:emulator:sync:ci`.
 

@@ -55,6 +55,9 @@ const runtimeExportsOf = (root, home) => {
  * the same facade. Derived shapes (Partial<X>, Pick<X, …>, X['field']) are not facades, and a
  * runtime value re-exported from its home is left to the module graph controls.
  */
+const POTENTIAL_TYPE_FACADE_PATTERN =
+  /\b(?:interface\s+(?:PatientData|DailyRecord)\b|type\s+[A-Za-z_$][\w$]*\s*(?:<|=)|export\s+(?:type\s+)?(?:\*|\{))/;
+
 export const isDomainTypeFacade = (file, source, root = process.cwd()) => {
   if (!file.startsWith('src/') || file.startsWith('src/types/')) return false;
   if (
@@ -62,6 +65,9 @@ export const isDomainTypeFacade = (file, source, root = process.cwd()) => {
     !source.includes('PatientData') &&
     !source.includes('DailyRecord')
   ) {
+    return false;
+  }
+  if (!POTENTIAL_TYPE_FACADE_PATTERN.test(source)) {
     return false;
   }
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);

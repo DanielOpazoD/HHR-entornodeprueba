@@ -4,20 +4,26 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkSourcePatterns } from '../../../scripts/check-source-patterns.mjs';
 
 const GUARD = path.resolve('scripts/check-source-patterns.mjs');
 const roots: string[] = [];
 const CONTROLLERS = 'src/features/census/controllers/';
 
-/** Runs the guard on a synthetic repository made of `files`. */
-const runGuard = (files: Record<string, string>) => {
+const createFixtureRoot = (files: Record<string, string>) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-source-patterns-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries({ 'src/keep.ts': '', ...files })) {
     mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
     writeFileSync(path.join(root, relativePath), content);
   }
-  const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
+  return root;
+};
+
+/** Runs the guard in-process on a synthetic repository made of `files`. */
+const runGuard = (files: Record<string, string>) => {
+  const root = createFixtureRoot(files);
+  const result = checkSourcePatterns(root);
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
 
@@ -193,5 +199,13 @@ describe('check-source-patterns', () => {
     expect(output).toContain('- src/a.ts:3 → window.open(');
     expect(output).toContain('[native-dialogs] Usa useConfirmDialog');
     expect(output).toContain("- src/a.ts:4 → alert('");
+  });
+
+  it('preserves CLI exit code and output formatting when invoked directly', () => {
+    const root = createFixtureRoot({ 'src/a.ts': 'window.open(url);' });
+    const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('[browser-runtime-adapter]');
+    expect(result.stderr).toContain('- src/a.ts:1 → window.open(');
   });
 });

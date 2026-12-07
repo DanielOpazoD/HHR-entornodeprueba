@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   buildAuditAttemptEnv,
   buildAuditReproducibilityMetadata,
@@ -11,14 +12,9 @@ import {
   shouldRetryAuditWithSystemCa,
 } from './lib/dependencyAuditSupport.mjs';
 
-const root = process.cwd();
-const reportsDir = path.join(root, 'reports', 'security');
-const outputJsonPath = path.join(reportsDir, 'dependency-audit.json');
-const outputMarkdownPath = path.join(reportsDir, 'dependency-audit.md');
+const auditArgs = ['audit', '--audit-level=high', '--json'];
 
-fs.mkdirSync(reportsDir, { recursive: true });
-
-const workspaceConfigs = [
+const createWorkspaceConfigs = root => [
   {
     id: 'root',
     label: 'Root app',
@@ -34,8 +30,6 @@ const workspaceConfigs = [
     lockfilePath: 'functions/package-lock.json',
   },
 ];
-
-const auditArgs = ['audit', '--audit-level=high', '--json'];
 
 const extractCounts = report => {
   const vulnerabilities = report?.metadata?.vulnerabilities;
@@ -106,7 +100,18 @@ const summarizeVulnerablePackages = report => {
     });
 };
 
-const runAuditForWorkspace = workspace => {
+const defaultRunWorkspaceAudit = (workspace, env) =>
+  spawnSync('npm', auditArgs, {
+    cwd: workspace.cwd,
+    encoding: 'utf8',
+    env,
+    shell: process.platform === 'win32',
+  });
+
+const runAuditForWorkspace = (
+  workspace,
+  { root, env = process.env, runWorkspaceAudit = defaultRunWorkspaceAudit }
+) => {
   const manifestExists = fs.existsSync(path.join(root, workspace.manifestPath));
   const lockfileExists = fs.existsSync(path.join(root, workspace.lockfilePath));
 
@@ -124,15 +129,7 @@ const runAuditForWorkspace = workspace => {
     };
   }
 
-  const runAudit = env =>
-    spawnSync('npm', auditArgs, {
-      cwd: workspace.cwd,
-      encoding: 'utf8',
-      env,
-      shell: process.platform === 'win32',
-    });
-
-  let result = runAudit(process.env);
+  let result = runWorkspaceAudit(workspace, env);
   let retriedWithSystemCa = false;
 
   const firstFailureCategory =
@@ -143,10 +140,10 @@ const runAuditForWorkspace = workspace => {
   if (
     shouldRetryAuditWithSystemCa({
       failureCategory: firstFailureCategory,
-      nodeOptions: process.env.NODE_OPTIONS,
+      nodeOptions: env.NODE_OPTIONS,
     })
   ) {
-    result = runAudit(buildAuditAttemptEnv(process.env));
+    result = runWorkspaceAudit(workspace, buildAuditAttemptEnv(env));
     retriedWithSystemCa = true;
   }
 
@@ -211,99 +208,143 @@ const runAuditForWorkspace = workspace => {
   };
 };
 
-const workspaceResults = workspaceConfigs.map(runAuditForWorkspace);
-const gatePassed = workspaceResults.every(result => result.status === 'ok');
-const overallStatus = gatePassed ? 'ok' : 'failed';
-const reproducibility = buildAuditReproducibilityMetadata({
-  failureCategories: workspaceResults.flatMap(result =>
-    [result.firstFailureCategory, result.failureCategory].filter(Boolean)
-  ),
-});
+/**
+ * @param {{
+ *   root?: string,
+ *   env?: NodeJS.ProcessEnv,
+ *   runWorkspaceAudit?: (
+ *     workspace: { id: string; label: string; cwd: string; manifestPath: string; lockfilePath: string },
+ *     env: NodeJS.ProcessEnv
+ *   ) => { status: number | null; stdout?: string | null; stderr?: string | null },
+ * }} [options]
+ */
+export const runDependencyAudit = ({
+  root = process.cwd(),
+  env = process.env,
+  runWorkspaceAudit = defaultRunWorkspaceAudit,
+} = {}) => {
+  const reportsDir = path.join(root, 'reports', 'security');
+  const outputJsonPath = path.join(reportsDir, 'dependency-audit.json');
+  const outputMarkdownPath = path.join(reportsDir, 'dependency-audit.md');
+  fs.mkdirSync(reportsDir, { recursive: true });
 
-const summary = {
-  generatedAt: new Date().toISOString(),
-  command: `npm ${auditArgs.join(' ')}`,
-  overallStatus,
-  policy: {
-    scope: 'all dependencies',
-    blockingSeverities: ['high', 'critical'],
-    workspaces: workspaceConfigs.map(workspace => workspace.id),
-  },
-  reproducibility,
-  workspaces: workspaceResults,
+  const workspaceConfigs = createWorkspaceConfigs(root);
+  const workspaceResults = workspaceConfigs.map(workspace =>
+    runAuditForWorkspace(workspace, { root, env, runWorkspaceAudit })
+  );
+  const gatePassed = workspaceResults.every(result => result.status === 'ok');
+  const overallStatus = gatePassed ? 'ok' : 'failed';
+  const reproducibility = buildAuditReproducibilityMetadata({
+    failureCategories: workspaceResults.flatMap(result =>
+      [result.firstFailureCategory, result.failureCategory].filter(Boolean)
+    ),
+  });
+
+  const summary = {
+    generatedAt: new Date().toISOString(),
+    command: `npm ${auditArgs.join(' ')}`,
+    overallStatus,
+    policy: {
+      scope: 'all dependencies',
+      blockingSeverities: ['high', 'critical'],
+      workspaces: workspaceConfigs.map(workspace => workspace.id),
+    },
+    reproducibility,
+    workspaces: workspaceResults,
+  };
+
+  const markdown = [
+    '# Dependency Audit',
+    '',
+    `- Overall status: \`${overallStatus}\``,
+    '- Scope: `all dependencies`',
+    '- Blocking severities: `high`, `critical`',
+    '',
+    '| Workspace | Status | High | Critical | Total | Notes |',
+    '| --- | --- | ---: | ---: | ---: | --- |',
+    ...workspaceResults.map(result => {
+      const notes = result.failureCategory || 'ok';
+      return `| ${result.label} | \`${result.status}\` | ${result.counts.high} | ${result.counts.critical} | ${result.counts.total} | ${notes} |`;
+    }),
+    '',
+    '## Details',
+    '',
+    ...workspaceResults.flatMap(result => [
+      `### ${result.label}`,
+      '',
+      `- Working directory: \`${result.cwd}\``,
+      `- Status: \`${result.status}\``,
+      `- First failure category: \`${result.firstFailureCategory || 'none'}\``,
+      `- Failure category: \`${result.failureCategory || 'none'}\``,
+      `- Retried with system CA: \`${result.retriedWithSystemCa ? 'yes' : 'no'}\``,
+      `- Guidance: ${result.guidance || 'none'}`,
+      `- Exit code: \`${String(result.exitCode ?? 'n/a')}\``,
+      `- Counts: high=\`${result.counts.high}\`, critical=\`${result.counts.critical}\`, total=\`${result.counts.total}\``,
+      ...(result.vulnerablePackages.length > 0
+        ? [
+            '- Top vulnerable packages:',
+            ...result.vulnerablePackages
+              .slice(0, 6)
+              .map(
+                pkg =>
+                  `  - ${pkg.name} [${pkg.severity}] direct=${pkg.isDirect ? 'yes' : 'no'} fix=${pkg.fixAvailable}`
+              ),
+          ]
+        : ['- Top vulnerable packages: none']),
+      ...(result.issues.length > 0
+        ? ['- Notes:', ...result.issues.map(issue => `  - ${issue}`)]
+        : ['- Notes: none']),
+      '',
+    ]),
+    '## Reproducibility',
+    '',
+    `- Status: \`${reproducibility.status}\``,
+    `- Failure categories: \`${reproducibility.failureCategories.join(', ') || 'none'}\``,
+    `- CI evidence: ${reproducibility.ciEvidence}`,
+    '- Local repro commands:',
+    ...reproducibility.localCommands.map(command => `  - \`${command}\``),
+    '- Do not use:',
+    ...reproducibility.mustNotDo.map(command => `  - \`${command}\``),
+    '',
+  ].join('\n');
+
+  fs.writeFileSync(outputJsonPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(outputMarkdownPath, `${markdown}\n`, 'utf8');
+
+  if (env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${markdown}\n`, 'utf8');
+  }
+
+  const relativeJsonPath = path.relative(root, outputJsonPath);
+  if (!gatePassed) {
+    return {
+      status: 1,
+      stdout: '',
+      stderr:
+        '[dependency-vulnerabilities] Dependency audit failed.\n' +
+        `[dependency-vulnerabilities] Summary written to ${relativeJsonPath}\n`,
+      summary,
+      markdown: `${markdown}\n`,
+    };
+  }
+
+  return {
+    status: 0,
+    stdout:
+      `[dependency-vulnerabilities] ${overallStatus}\n` +
+      `[dependency-vulnerabilities] Report generated at ${relativeJsonPath}\n`,
+    stderr: '',
+    summary,
+    markdown: `${markdown}\n`,
+  };
 };
 
-const markdown = [
-  '# Dependency Audit',
-  '',
-  `- Overall status: \`${overallStatus}\``,
-  '- Scope: `all dependencies`',
-  '- Blocking severities: `high`, `critical`',
-  '',
-  '| Workspace | Status | High | Critical | Total | Notes |',
-  '| --- | --- | ---: | ---: | ---: | --- |',
-  ...workspaceResults.map(result => {
-    const notes = result.failureCategory || 'ok';
-    return `| ${result.label} | \`${result.status}\` | ${result.counts.high} | ${result.counts.critical} | ${result.counts.total} | ${notes} |`;
-  }),
-  '',
-  '## Details',
-  '',
-  ...workspaceResults.flatMap(result => [
-    `### ${result.label}`,
-    '',
-    `- Working directory: \`${result.cwd}\``,
-    `- Status: \`${result.status}\``,
-    `- First failure category: \`${result.firstFailureCategory || 'none'}\``,
-    `- Failure category: \`${result.failureCategory || 'none'}\``,
-    `- Retried with system CA: \`${result.retriedWithSystemCa ? 'yes' : 'no'}\``,
-    `- Guidance: ${result.guidance || 'none'}`,
-    `- Exit code: \`${String(result.exitCode ?? 'n/a')}\``,
-    `- Counts: high=\`${result.counts.high}\`, critical=\`${result.counts.critical}\`, total=\`${result.counts.total}\``,
-    ...(result.vulnerablePackages.length > 0
-      ? [
-          '- Top vulnerable packages:',
-          ...result.vulnerablePackages
-            .slice(0, 6)
-            .map(
-              pkg =>
-                `  - ${pkg.name} [${pkg.severity}] direct=${pkg.isDirect ? 'yes' : 'no'} fix=${pkg.fixAvailable}`
-            ),
-        ]
-      : ['- Top vulnerable packages: none']),
-    ...(result.issues.length > 0
-      ? ['- Notes:', ...result.issues.map(issue => `  - ${issue}`)]
-      : ['- Notes: none']),
-    '',
-  ]),
-  '## Reproducibility',
-  '',
-  `- Status: \`${reproducibility.status}\``,
-  `- Failure categories: \`${reproducibility.failureCategories.join(', ') || 'none'}\``,
-  `- CI evidence: ${reproducibility.ciEvidence}`,
-  '- Local repro commands:',
-  ...reproducibility.localCommands.map(command => `  - \`${command}\``),
-  '- Do not use:',
-  ...reproducibility.mustNotDo.map(command => `  - \`${command}\``),
-  '',
-].join('\n');
+const isDirectCliEntry =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-fs.writeFileSync(outputJsonPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
-fs.writeFileSync(outputMarkdownPath, `${markdown}\n`, 'utf8');
-
-if (process.env.GITHUB_STEP_SUMMARY) {
-  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`, 'utf8');
+if (isDirectCliEntry) {
+  const result = runDependencyAudit({ root: process.cwd(), env: process.env });
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  process.exit(result.status);
 }
-
-if (!gatePassed) {
-  console.error('[dependency-vulnerabilities] Dependency audit failed.');
-  console.error(
-    `[dependency-vulnerabilities] Summary written to ${path.relative(root, outputJsonPath)}`
-  );
-  process.exit(1);
-}
-
-console.log(`[dependency-vulnerabilities] ${overallStatus}`);
-console.log(
-  `[dependency-vulnerabilities] Report generated at ${path.relative(root, outputJsonPath)}`
-);
