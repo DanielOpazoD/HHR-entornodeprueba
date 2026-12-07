@@ -50,9 +50,12 @@
 @source "./index.tsx";
 @source "./components/**/*.{js,ts,jsx,tsx}";
 @source "./features/**/*.{js,ts,jsx,tsx}";
-/* Los servicios y modelos de dominio de features no contienen clases de UI Tailwind. */
+/* Los servicios, modelos de dominio, contratos, tipos y casos de uso no contienen clases de UI Tailwind. */
 @source not "./features/**/services/**";
 @source not "./features/**/domain/**";
+@source not "./features/**/contracts/**";
+@source not "./features/**/types/**";
+@source not "./features/**/use-cases/**";
 /* Button conserva la exclusión del escaneo que tenía en core/ui. */
 @source not "./components/ui/base/Button.tsx";
 @source "./context/**/*.{js,ts,jsx,tsx}";
@@ -418,5 +421,3 @@
     display: block !important;
   }
 }
-
-@import './styles/print.css';
