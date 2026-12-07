@@ -5,7 +5,7 @@ import { resolvePatientRowModalMountState } from '@/features/census/controllers/
 // Sub-components
 import { PatientSubRowView } from './patient-row/PatientSubRowView';
 import { PatientMainRowView } from './patient-row/PatientMainRowView';
-import { usePatientRowBindingsModel } from './patient-row/usePatientRowBindingsModel';
+import { usePatientRowModel } from './patient-row/usePatientRowModel';
 import type { PatientRowProps } from './patient-row/patientRowContracts';
 
 const LazyPatientRowModals = lazyWithRetry(() =>
@@ -32,7 +32,7 @@ const PatientRowComponent: React.FC<PatientRowProps> = ({
   isPendingClear = false,
   clinicalDocumentCount,
 }) => {
-  const bindings = usePatientRowBindingsModel({
+  const bindings = usePatientRowModel({
     bed,
     bedType,
     data,

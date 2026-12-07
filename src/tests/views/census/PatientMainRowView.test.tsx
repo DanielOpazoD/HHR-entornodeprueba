@@ -76,6 +76,7 @@ describe('PatientMainRowView', () => {
     onUpdateClinicalCrib: vi.fn(),
     onChange: {
       text: vi.fn(),
+      textValue: vi.fn(),
       check: vi.fn(),
       devices: vi.fn(),
       deviceDetails: vi.fn(),

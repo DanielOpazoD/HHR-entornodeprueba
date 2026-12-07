@@ -2,7 +2,6 @@ import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import type { Statistics } from '@/features/census/types/statistics';
 import { StaffSelector } from './StaffSelector';
-import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 const StaffShiftDetailsModal = lazyWithRetry(() =>
   import('./StaffShiftDetailsModal').then(module => ({ default: module.StaffShiftDetailsModal }))
@@ -192,15 +191,34 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
         readModel.staffDetailsState && (
           <Suspense
             fallback={
-              <BaseModal
-                isOpen
-                onClose={closeDetail}
-                title={`Configuración detallada ${activeDetail.role === 'nurse' ? 'Enfermería' : 'TENS'}`}
-                size="3xl"
-                variant="white"
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Configuración detallada ${activeDetail.role === 'nurse' ? 'Enfermería' : 'TENS'}`}
+                onClick={event => {
+                  if (event.target === event.currentTarget) closeDetail();
+                }}
               >
-                <p role="status">Cargando dotación…</p>
-              </BaseModal>
+                <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-slate-800">
+                      {`Configuración detallada ${activeDetail.role === 'nurse' ? 'Enfermería' : 'TENS'}`}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={closeDetail}
+                      aria-label="Cerrar modal"
+                      className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <p role="status" className="text-xs text-slate-600">
+                    Cargando dotación…
+                  </p>
+                </div>
+              </div>
             }
           >
             <StaffShiftDetailsModal

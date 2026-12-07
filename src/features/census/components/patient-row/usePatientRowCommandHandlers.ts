@@ -1,4 +1,4 @@
-import type { PatientRowSaveResult } from './inputCellTypes';
+import type { DebouncedTextHandler, PatientRowSaveResult } from './inputCellTypes';
 import { ChangeEvent, useCallback } from 'react';
 import type { DeviceDetails, DeviceInstance } from '@/types/domain/devices';
 import type {
@@ -16,6 +16,7 @@ interface UsePatientRowCommandHandlersResult {
   handleTextChange: (
     field: PatientRowPatientField
   ) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+  handleTextValueChange: DebouncedTextHandler;
   handleCheckboxChange: (
     field: PatientRowPatientField
   ) => (e: ChangeEvent<HTMLInputElement>) => void;
@@ -29,6 +30,13 @@ export const usePatientRowCommandHandlers = ({
   updateField,
   updateMultiple,
 }: PatientRowUpdates): UsePatientRowCommandHandlersResult => {
+  const handleTextValueChange = useCallback<DebouncedTextHandler>(
+    (field: PatientRowPatientField) => (value: string) => {
+      updateField(field, value);
+    },
+    [updateField]
+  );
+
   const handleTextChange = useCallback(
     (field: PatientRowPatientField) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       updateField(field, e.target.value);
@@ -73,6 +81,7 @@ export const usePatientRowCommandHandlers = ({
 
   return {
     handleTextChange,
+    handleTextValueChange,
     handleCheckboxChange,
     handleDevicesChange,
     handleDeviceDetailsChange,

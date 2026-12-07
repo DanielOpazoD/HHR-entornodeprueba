@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import {
+  buildPatientActionSectionBinding,
+  buildPatientClinicalAccessBinding,
+} from '../../controllers/patientRowActionSectionBindingsController';
 import { PatientBedConfig } from './PatientBedConfig';
 import { PatientInputCells } from './PatientInputCells';
 import { PatientMainRowActionCell } from './PatientMainRowActionCell';
 import { PatientMainRowBlockedCell } from './PatientMainRowBlockedCell';
 import type { PatientMainRowViewProps } from './patientRowContracts';
-import { usePatientMainRowSectionsModel } from './usePatientMainRowSectionsModel';
 
 export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
   bed,
-  bedType,
   data,
   currentDateString,
   style,
@@ -32,43 +34,50 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
   onToggleMode,
   onToggleCompanion,
   onToggleClinicalCrib,
-  onToggleBedType,
   onUpdateClinicalCrib,
   onChange,
   isPendingClear = false,
   clinicalDocumentCount,
 }) => {
-  const sections = usePatientMainRowSectionsModel({
-    bed,
-    bedType,
-    data,
-    currentDateString,
-    style,
-    readOnly,
-    clinicalEditingDisabled,
-    actionMenuAlign,
-    isBlocked,
-    isEmpty,
-    hasCompanion,
-    hasClinicalCrib,
-    isCunaMode,
-    indicators,
-    mainRowViewState,
-    accessProfile,
-    onAction,
-    onOpenDemographics,
-    onOpenClinicalDocuments,
-    onOpenExamRequest,
-    onOpenImagingRequest,
-    onOpenHistory,
-    onToggleMode,
-    onToggleCompanion,
-    onToggleClinicalCrib,
-    onToggleBedType,
-    onUpdateClinicalCrib,
-    onChange,
-    clinicalDocumentCount,
-  });
+  const actionSectionBinding = useMemo(
+    () =>
+      buildPatientActionSectionBinding({
+        isBlocked,
+        readOnly,
+        clinicalEditingDisabled,
+        actionMenuAlign,
+        data,
+        currentDateString,
+        indicators,
+        mainRowViewState,
+        accessProfile,
+        onAction,
+        onOpenDemographics,
+        onOpenClinicalDocuments,
+        onOpenExamRequest,
+        onOpenImagingRequest,
+        onOpenHistory,
+        clinicalDocumentCount,
+      }),
+    [
+      accessProfile,
+      actionMenuAlign,
+      clinicalDocumentCount,
+      clinicalEditingDisabled,
+      currentDateString,
+      data,
+      indicators,
+      isBlocked,
+      mainRowViewState,
+      onAction,
+      onOpenClinicalDocuments,
+      onOpenDemographics,
+      onOpenExamRequest,
+      onOpenHistory,
+      onOpenImagingRequest,
+      readOnly,
+    ]
+  );
 
   return (
     <tr
@@ -79,17 +88,46 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
       data-clear-pending={isPendingClear || undefined}
       aria-busy={isPendingClear}
     >
-      <PatientMainRowActionCell {...sections.action} isPendingClear={isPendingClear} />
+      <PatientMainRowActionCell {...actionSectionBinding} isPendingClear={isPendingClear} />
 
-      <PatientBedConfig {...sections.bedConfig} />
+      <PatientBedConfig
+        bed={bed}
+        data={data}
+        currentDateString={currentDateString}
+        isBlocked={isBlocked}
+        hasCompanion={hasCompanion}
+        hasClinicalCrib={hasClinicalCrib}
+        isCunaMode={isCunaMode}
+        onToggleMode={onToggleMode}
+        onToggleCompanion={onToggleCompanion}
+        onToggleClinicalCrib={onToggleClinicalCrib}
+        onTextChange={onChange.text}
+        onUpdateClinicalCrib={onUpdateClinicalCrib}
+        readOnly={readOnly || clinicalEditingDisabled}
+        align={actionMenuAlign}
+      />
 
       {/* Columna "Tipo de cama" oculta (rediseño 2026): el estado clínico ocupa ahora este lugar,
           renderizado como primera celda de PatientInputCells. */}
 
       {mainRowViewState.showBlockedContent ? (
-        <PatientMainRowBlockedCell {...sections.blocked} />
+        <PatientMainRowBlockedCell
+          blockedReason={data.blockedReason}
+          accessProfile={accessProfile}
+        />
       ) : (
-        <PatientInputCells {...sections.inputCells} />
+        <PatientInputCells
+          data={data}
+          currentDateString={currentDateString}
+          isNewAdmission={indicators.isNewAdmission}
+          isEmpty={isEmpty}
+          onChange={onChange}
+          onDemo={onOpenDemographics}
+          readOnly={readOnly}
+          clinicalEditingDisabled={clinicalEditingDisabled}
+          accessProfile={accessProfile}
+          clinicalAccess={buildPatientClinicalAccessBinding(actionSectionBinding)}
+        />
       )}
     </tr>
   );

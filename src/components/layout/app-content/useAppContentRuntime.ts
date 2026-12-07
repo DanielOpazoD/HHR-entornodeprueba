@@ -10,7 +10,6 @@ import {
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { useExportManager, type UseExportManagerReturn } from '@/hooks/useExportManager';
 import { useCensusMasterExcelExport } from '@/hooks/useCensusMasterExcelExport';
-import { waitForExportReadiness } from '@/hooks/controllers/exportReadinessController';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import {
   resolveSpecialistCapabilities,
@@ -127,6 +126,8 @@ export const useAppContentRuntime = ({
       activeElement.blur();
     }
 
+    const { waitForExportReadiness } =
+      await import('@/hooks/controllers/exportReadinessController');
     return waitForExportReadiness({
       expectedDate: dateNav.currentDateString,
       readState: () => {

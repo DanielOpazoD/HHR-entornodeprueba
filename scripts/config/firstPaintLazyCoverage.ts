@@ -98,6 +98,16 @@ const OPTIONAL_TARGETS: Record<string, string> = {
     'Post-save demographics harmonization runs asynchronously after confirming the demographics dialog.',
   'src/features/census/email/controllers/censusEmailDeliveryRuntime':
     'Census email sending loads when a person presses send; a load failure shows in the send status.',
+  'src/hooks/controllers/censusMasterExcelExportAction':
+    'Master census Excel export orchestration loads on explicit export click.',
+  'src/hooks/controllers/dailyRecordCopyPatientAction':
+    'Cross-date patient copy orchestration loads on explicit copy confirmation.',
+  'src/hooks/controllers/exportManagerActions':
+    'PDF/Excel archive export actions load on explicit toolbar click.',
+  'src/hooks/controllers/exportReadinessController':
+    'Export readiness wait loads only when an operator starts an export.',
+  'src/hooks/controllers/fileOperationsActions':
+    'JSON/CSV import-export actions load on explicit toolbar click.',
   'src/features/census/email/controllers/censusEmailRecipientMutationActionController':
     'Recipient list create, rename and delete load on request; a load failure is reported.',
   'src/features/census/email/use-cases/censusRecipientListUseCases':

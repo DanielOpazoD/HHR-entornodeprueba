@@ -18,7 +18,7 @@ import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useAuth } from '@/context/AuthContext';
 import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
 import { CensusTable } from '@/features/census/components/CensusTable';
-import { usePatientRowBindingsModel } from '@/features/census/components/patient-row/usePatientRowBindingsModel';
+import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 // The real PatientRow, PatientMainRowView and EmptyBedRow render here; only the cell
@@ -50,8 +50,8 @@ vi.mock('@/features/census/hooks/usePendingBedClearIds', () => ({
   usePendingClinicalCribCreates: vi.fn(() => new Map<string, unknown>()),
 }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mock('@/features/census/components/patient-row/usePatientRowBindingsModel', () => ({
-  usePatientRowBindingsModel: vi.fn(),
+vi.mock('@/features/census/components/patient-row/usePatientRowModel', () => ({
+  usePatientRowModel: vi.fn(),
 }));
 vi.mock('@/features/census/components/patient-row/PatientMainRowActionCell', () => ({
   PatientMainRowActionCell: () => <td />,
@@ -150,7 +150,7 @@ describe('CensusTable rows', () => {
         updateColumnWidth: vi.fn(),
       })
     );
-    vi.mocked(usePatientRowBindingsModel).mockImplementation(
+    vi.mocked(usePatientRowModel).mockImplementation(
       ({ bed, bedType, data, currentDateString }) =>
         ({
           mainRowProps: {

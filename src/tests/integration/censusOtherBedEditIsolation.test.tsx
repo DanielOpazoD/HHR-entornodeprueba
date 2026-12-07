@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { PatientRow } from '@/features/census/components/PatientRow';
-import { usePatientRowRuntime } from '@/features/census/components/patient-row/usePatientRowRuntime';
+import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { BEDS } from '@/constants/beds';
@@ -43,12 +43,12 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
 }));
 
 // The real row, counted: each call is one render of that bed's row.
-vi.mock('@/features/census/components/patient-row/usePatientRowRuntime', async importOriginal => {
+vi.mock('@/features/census/components/patient-row/usePatientRowModel', async importOriginal => {
   const actual =
     await importOriginal<
-      typeof import('@/features/census/components/patient-row/usePatientRowRuntime')
+      typeof import('@/features/census/components/patient-row/usePatientRowModel')
     >();
-  return { usePatientRowRuntime: vi.fn(actual.usePatientRowRuntime) };
+  return { ...actual, usePatientRowModel: vi.fn(actual.usePatientRowModel) };
 });
 vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
@@ -98,7 +98,7 @@ const Census = () => {
 };
 
 const rendersOf = (bedId: string) =>
-  vi.mocked(usePatientRowRuntime).mock.calls.filter(([params]) => params.bed.id === bedId).length;
+  vi.mocked(usePatientRowModel).mock.calls.filter(([params]) => params.bed.id === bedId).length;
 
 describe('editing one census bed', () => {
   it('saves the change without drawing the other beds again', async () => {
