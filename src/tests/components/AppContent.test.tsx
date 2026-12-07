@@ -41,10 +41,6 @@ vi.mock('@/components/layout/StorageStatusBadge', () => ({
   default: () => <div data-testid="storage-badge">StorageStatusBadge</div>,
 }));
 
-vi.mock('@/components/security/PinLockScreen', () => ({
-  PinLockScreen: () => <div data-testid="pin-lock">PinLockScreen</div>,
-}));
-
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordRecord: () => null,
   useDailyRecordRecordReader: () => () => null,
@@ -246,6 +242,5 @@ describe('AppContent', () => {
 
     expect(screen.queryByTestId('reminder-modal')).not.toBeInTheDocument();
     expect(screen.getByTestId('storage-badge')).toBeInTheDocument();
-    expect(screen.getByTestId('pin-lock')).toBeInTheDocument();
   });
 });

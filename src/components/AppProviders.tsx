@@ -8,7 +8,6 @@ import React, { ReactNode } from 'react';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { DeferredStaffProvider } from '@/context/DeferredStaffProvider';
 import { DeferredTableConfigProvider } from '@/context/DeferredTableConfigProvider';
-import { SecurityProvider } from '@/context/SecurityContext';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 
 interface AppProvidersProps {
@@ -37,11 +36,9 @@ export const AppProviders: React.FC<AppProvidersProps> = ({
   return (
     <DailyRecordProvider value={dailyRecordHook}>
       <DeferredStaffProvider ready={secondaryStartupReady}>
-        <SecurityProvider>
-          <DeferredTableConfigProvider ready={secondaryStartupReady}>
-            {children}
-          </DeferredTableConfigProvider>
-        </SecurityProvider>
+        <DeferredTableConfigProvider ready={secondaryStartupReady}>
+          {children}
+        </DeferredTableConfigProvider>
       </DeferredStaffProvider>
     </DailyRecordProvider>
   );

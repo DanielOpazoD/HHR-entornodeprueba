@@ -92,7 +92,7 @@ export const DeliveryRoutePopover: React.FC<DeliveryRoutePopoverProps> = ({
         createPortal(
           <div
             ref={popoverRef}
-            className="fixed z-[10000]"
+            className="fixed z-[120]"
             style={{
               top: popoverPos.top,
               left: popoverPos.left,

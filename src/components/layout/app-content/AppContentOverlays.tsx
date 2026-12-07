@@ -1,6 +1,5 @@
 import React from 'react';
 import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
-import { PinLockScreen } from '@/components/security/PinLockScreen';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import { buildAppContentOverlayState } from '@/components/layout/app-content/appContentOverlaysController';
@@ -72,7 +71,6 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
         </React.Suspense>
       )}
 
-      <PinLockScreen />
       <StorageStatusBadge />
     </>
   );

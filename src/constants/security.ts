@@ -7,8 +7,6 @@
 // teclado, toque ni scroll durante este lapso). La guía MINSAL para sistemas
 // clínicos suele situarse en 10–20 minutos; aquí es 1 hora por decisión del
 // responsable (01-11-2026): varias personas se turnan en un mismo computador.
-// Independiente del bloqueo con PIN de SecurityContext, que es opcional y se
-// configura en Ajustes de seguridad.
 export const SESSION_TIMEOUT_MS = 60 * 60 * 1000;
 
 // Events that count as user activity for resetting the session timer

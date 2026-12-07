@@ -99,8 +99,17 @@ service firebase.storage {
       ]);
     }
 
-    function canWriteReminderAssets() {
+    function isAdmin() {
       return hasNormalizedRole(['admin']);
+    }
+
+    function canWriteReminderAssets() {
+      return isAdmin();
+    }
+
+    function isValidBackupUpload() {
+      return request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|application/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet|application/octet-stream');
     }
 
     function canReadClinicalStorage() {

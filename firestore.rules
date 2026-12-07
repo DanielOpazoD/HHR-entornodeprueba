@@ -234,6 +234,7 @@ service cloud.firestore {
     function isValidOwnReminderReceiptWrite() {
       let payload = request.resource.data;
       return isAuthenticated() &&
+             (!hasResourceData() || isCurrentUser(resource.data.userId)) &&
              hasOnlyReminderReceiptKeys(payload) &&
              payload.userId is string &&
              isCurrentUser(payload.userId) &&

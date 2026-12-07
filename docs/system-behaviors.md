@@ -449,29 +449,6 @@ El contrato ya no es “solo censo”; aplica al módulo origen desde el que el 
 - `src/tests/hooks/useAuthStateSupport.sessionResolution.test.tsx`
 - `src/tests/services/featureFlags.test.ts`
 
-## 4.2. Bloqueo rápido local (PIN)
-
-### Descripción
-
-El PIN local funciona como una barrera de privacidad visual del puesto de trabajo en el navegador actual.
-
-### Comportamiento Esperado
-
-1. La configuración se guarda solo en el navegador/dispositivo actual.
-2. Puede pedir el PIN local al abrir la app o tras un período de inactividad.
-3. El bloqueo solo oculta la pantalla hasta que el mismo PIN local sea ingresado.
-4. No reemplaza:
-   - autenticación Firebase;
-   - logout;
-   - permisos por rol;
-   - reglas de Firestore o controles server-side.
-
-### Archivos Relacionados
-
-- `src/context/SecurityContext.tsx`
-- `src/features/admin/components/SecuritySettings.tsx`
-- `src/components/security/PinLockScreen.tsx`
-
 ---
 
 ## 5. Respaldo Automático en la Nube
