@@ -122,12 +122,14 @@ export const BookmarkBar: React.FC = () => {
         className="hidden"
       />
 
-      <BookmarkEditorModal
-        isOpen={isEditorOpen}
-        onClose={() => setIsEditorOpen(false)}
-        onSave={handleSave}
-        initialData={editingBookmark}
-      />
+      {isEditorOpen && (
+        <BookmarkEditorModal
+          isOpen={isEditorOpen}
+          onClose={() => setIsEditorOpen(false)}
+          onSave={handleSave}
+          initialData={editingBookmark}
+        />
+      )}
       {isManagerOpen && (
         <BookmarkManagerModal
           isOpen={isManagerOpen}

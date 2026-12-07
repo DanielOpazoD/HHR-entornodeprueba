@@ -5,6 +5,7 @@ import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ChevronUp, ChevronDown, Trash2, Edit2, GripVertical, Save } from 'lucide-react';
 import { useBookmarkManagerActions } from '@/features/bookmarks/hooks/useBookmarkManagerActions';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { useOptionalUI } from '@/context/UIContext';
 import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
@@ -21,6 +22,7 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
   bookmarks: initialBookmarks,
   onEdit,
 }) => {
+  const ui = useOptionalUI();
   const { saveBookmarkOrder, removeBookmark } = useBookmarkManagerActions();
   const [localBookmarks, setLocalBookmarks] = useState<Bookmark[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -56,14 +58,27 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
       onClose();
     } catch (error) {
       bookmarkLogger.error('Error saving bookmark order', error);
-      defaultBrowserWindowRuntime.alert('Error al guardar el orden');
+      if (ui) {
+        ui.error('Error al guardar el orden');
+      } else {
+        defaultBrowserWindowRuntime.alert('Error al guardar el orden');
+      }
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (defaultBrowserWindowRuntime.confirm('¿Eliminar este marcador?')) {
+    const confirmed = ui
+      ? await ui.confirm({
+          title: 'Eliminar marcador',
+          message: '¿Eliminar este marcador?',
+          confirmText: 'Eliminar',
+          cancelText: 'Cancelar',
+          variant: 'danger',
+        })
+      : defaultBrowserWindowRuntime.confirm('¿Eliminar este marcador?');
+    if (confirmed) {
       await removeBookmark(id);
     }
   };

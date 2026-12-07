@@ -4,21 +4,24 @@
  */
 
 import React from 'react';
-import { Cloud, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 
-const SYNC_STATUS_SLOT_CLASS =
-  'flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-wider transition-colors duration-200';
+const SYNC_STATUS_IDLE_SLOT_CLASS =
+  'hidden sm:flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border border-transparent px-0 py-0 text-[10px] font-semibold uppercase tracking-wider invisible';
+
+const SYNC_STATUS_ACTIVE_SLOT_CLASS =
+  'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-wider transition-colors duration-200';
 
 export const SyncStatusIndicator: React.FC = () => {
   const { syncStatus, lastSyncTime } = useDailyRecordStatus();
 
-  if (syncStatus === 'idle' || syncStatus === 'saved' || syncStatus === 'local') {
+  if (syncStatus === 'idle' || syncStatus === 'saved') {
     return (
       <div
-        className={clsx(SYNC_STATUS_SLOT_CLASS, 'invisible border-transparent')}
+        className={SYNC_STATUS_IDLE_SLOT_CLASS}
         data-testid="sync-status-indicator-slot"
         aria-hidden="true"
       />
@@ -36,6 +39,16 @@ export const SyncStatusIndicator: React.FC = () => {
           textColor: 'text-blue-200',
           iconColor: 'text-blue-300',
           animate: true,
+        };
+      case 'local':
+        return {
+          icon: CloudOff,
+          text: 'Local',
+          bgColor: 'bg-amber-500/20',
+          borderColor: 'border-amber-400/50',
+          textColor: 'text-amber-100',
+          iconColor: 'text-amber-200',
+          animate: false,
         };
       case 'error':
         return {
@@ -63,14 +76,24 @@ export const SyncStatusIndicator: React.FC = () => {
   const config = getStatusConfig();
   const Icon = config.icon;
 
-  const timeString = lastSyncTime
-    ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
-    : 'Esperando conexión…';
+  const timeString =
+    syncStatus === 'local'
+      ? 'Guardado en este equipo; pendiente de sincronizar.'
+      : lastSyncTime
+        ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+        : 'Esperando conexión…';
 
   return (
     <div
-      className={clsx(SYNC_STATUS_SLOT_CLASS, config.bgColor, config.borderColor, config.textColor)}
+      className={clsx(
+        SYNC_STATUS_ACTIVE_SLOT_CLASS,
+        config.bgColor,
+        config.borderColor,
+        config.textColor
+      )}
       title={timeString}
+      role="status"
+      aria-label={`${config.text}: ${timeString}`}
       data-testid="sync-status-indicator-slot"
     >
       <Icon size={12} className={clsx(config.iconColor, config.animate && 'animate-spin')} />

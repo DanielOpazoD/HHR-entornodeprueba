@@ -11,7 +11,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
 }));
 
 describe('layout SyncStatusIndicator', () => {
-  it.each(['idle', 'saved', 'local'] as const)(
+  it.each(['idle', 'saved'] as const)(
     'keeps a reserved right-bar slot when sync status is %s',
     syncStatus => {
       mockUseDailyRecordStatus.mockReturnValue({ syncStatus, lastSyncTime: null });
@@ -25,6 +25,16 @@ describe('layout SyncStatusIndicator', () => {
     }
   );
 
+  it('shows a visible local-only status indicator when changes are pending sync', () => {
+    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'local', lastSyncTime: null });
+
+    render(<SyncStatusIndicator />);
+
+    const indicator = screen.getByTestId('sync-status-indicator-slot');
+    expect(indicator).not.toHaveClass('invisible');
+    expect(screen.getByText('Local')).toBeInTheDocument();
+  });
+
   it('uses the same reserved width while saving', () => {
     mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'saving', lastSyncTime: null });
 
@@ -32,7 +42,7 @@ describe('layout SyncStatusIndicator', () => {
 
     const indicator = screen.getByTestId('sync-status-indicator-slot');
     expect(indicator).toHaveClass('h-8');
-    expect(indicator).toHaveClass('w-[88px]');
+    expect(indicator).toHaveClass('sm:w-[88px]');
     expect(indicator).not.toHaveClass('invisible');
     expect(screen.getByText('Guardando')).toBeInTheDocument();
   });

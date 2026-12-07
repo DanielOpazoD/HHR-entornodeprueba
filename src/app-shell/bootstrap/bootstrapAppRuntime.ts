@@ -62,15 +62,14 @@ const isLocalStorageBootstrapFailure = (error: unknown): boolean => {
 const getLocalStorageBootstrapWarningCopy = (): FirebaseStartupWarningCopy => ({
   title: 'Problema local del navegador',
   summary:
-    'La app no pudo iniciar correctamente por un problema en el almacenamiento local de este navegador. La configuración de Firebase del entorno no parece ser la causa principal.',
+    'La aplicación no pudo abrir sus datos locales en este equipo. El servidor central del hospital sigue disponible.',
   steps: [
-    'Se recomienda limpiar los datos locales de este sitio y volver a cargar la aplicación.',
-    'Limpiar los datos del sitio borra también los cambios que aún no se sincronizaron desde este equipo. Si alguien trabajó sin conexión aquí, avisa antes al administrador.',
-    'Si el problema ocurre solo en una sesión antigua y en incógnito funciona, el origen es casi siempre almacenamiento local dañado o un estado viejo del navegador.',
-    'Si también falla en incógnito o en otros navegadores, recién ahí revisar variables y runtime en Netlify.',
+    'Intenta primero recargar la aplicación con el botón inferior.',
+    'Si continúa fallando, limpia los datos locales del sitio en este navegador y vuelve a abrir la aplicación (ten en cuenta que esto borra cambios aún no sincronizados desde este equipo; si alguien trabajó sin conexión aquí, avisa antes al administrador).',
+    'Si tampoco abre en otro equipo del servicio, avisa al administrador del sistema.',
   ],
   footnote:
-    'Este aviso apunta a recuperación local del navegador, no a una falta confirmada de variables Firebase.',
+    'Este aviso corresponde al almacenamiento local de este navegador y no a un corte general del sistema.',
 });
 
 type BootstrapFailureResolution =

@@ -4,6 +4,7 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { Bookmark as BookmarkIcon } from 'lucide-react';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { useOptionalUI } from '@/context/UIContext';
 import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import {
   buildBookmarkInput,
@@ -44,6 +45,7 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
   onSave,
   initialData,
 }) => {
+  const ui = useOptionalUI();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [icon, setIcon] = useState(DEFAULT_BOOKMARK_ICON);
@@ -66,7 +68,12 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
       onClose();
     } catch (error) {
       bookmarkLogger.error('Error saving bookmark from editor modal', error);
-      defaultBrowserWindowRuntime.alert('No se pudo guardar el marcador. Intente nuevamente.');
+      const message = 'No se pudo guardar el marcador. Intente nuevamente.';
+      if (ui) {
+        ui.error('Error al guardar marcador', message);
+      } else {
+        defaultBrowserWindowRuntime.alert(message);
+      }
     } finally {
       setIsSaving(false);
     }

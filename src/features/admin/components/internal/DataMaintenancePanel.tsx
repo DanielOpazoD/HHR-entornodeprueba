@@ -208,13 +208,15 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
       </div>
 
       {/* Modals */}
-      <DataImportModal
-        isOpen={showImportModal}
-        onClose={() => setShowImportModal(false)}
-        onSuccess={() => {
-          // Could trigger a global refresh if needed
-        }}
-      />
+      {showImportModal && (
+        <DataImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          onSuccess={() => {
+            // Could trigger a global refresh if needed
+          }}
+        />
+      )}
     </div>
   );
 };

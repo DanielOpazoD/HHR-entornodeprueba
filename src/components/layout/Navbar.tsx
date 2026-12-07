@@ -79,7 +79,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   const { currentUser, role, remoteSyncStatus } = useAuth();
   const visibleModules = getVisibleAppModules(role);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
-  const userAvatar = useUserAvatarProfile(currentUser);
+  const userAvatar = useUserAvatarProfile(currentUser, { enabled: !hideRuntimeIndicators });
   const { success, error: notifyError } = useNotification();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,10 +91,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
     </div>
   ) : (
     <div className="flex items-center gap-2 sm:gap-3">
-      {/* En teléfono el estado de sincronización sigue visible en la barra de fechas. */}
-      <div className="hidden sm:block">
-        <SyncStatusIndicator />
-      </div>
+      <SyncStatusIndicator />
       {renderReminderBadge && (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={<ReminderBadgeFallback />}>
@@ -103,7 +100,17 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
         </ErrorBoundary>
       )}
 
-      {!isFirebaseConnected && <WifiOff size={14} className="text-red-200/80" aria-hidden="true" />}
+      {!isFirebaseConnected && (
+        <span
+          role="status"
+          title="Sin conexión — los cambios se guardan en este equipo"
+          aria-label="Sin conexión — los cambios se guardan en este equipo"
+          className="inline-flex items-center gap-1 rounded-full border border-red-300/40 bg-red-500/20 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-red-100"
+        >
+          <WifiOff size={12} aria-hidden="true" />
+          <span className="hidden sm:inline">Sin red</span>
+        </span>
+      )}
     </div>
   );
 

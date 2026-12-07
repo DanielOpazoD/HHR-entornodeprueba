@@ -49,6 +49,8 @@ export interface UIContextType {
 
 const UIContext = createContext<UIContextType | undefined>(undefined);
 
+export const useOptionalUI = (): UIContextType | undefined => useContext(UIContext);
+
 export const useUI = (): UIContextType => {
   const context = useContext(UIContext);
   if (!context) {
