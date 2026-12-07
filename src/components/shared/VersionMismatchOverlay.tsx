@@ -16,7 +16,7 @@ export const VersionMismatchOverlay: React.FC = () => {
     ? '¡Actualización Requerida!'
     : '¡Actualización Obligatoria!';
   const bodyCopy = isRuntimeContractMismatch
-    ? 'Se detectó una incompatibilidad entre este frontend y el contrato runtime publicado. Para prevenir errores de autenticación o sincronización, la aplicación se bloqueó preventivamente.'
+    ? 'Hay una nueva versión del sistema disponible. Para prevenir errores de acceso o sincronización, recarga la aplicación para continuar.'
     : 'Se ha detectado una nueva versión de la base de datos en la nube. Para prevenir la pérdida o corrupción de datos clínicos, la aplicación se ha bloqueado preventivamente.';
 
   return (
@@ -36,10 +36,14 @@ export const VersionMismatchOverlay: React.FC = () => {
             <div className="px-3 py-1 bg-slate-100 rounded text-xs font-mono text-slate-500 border border-slate-200">
               App: v{appVersion}
             </div>
-            <AlertTriangle size={16} className="text-amber-500 mt-0.5" />
-            <div className="px-3 py-1 bg-amber-50 rounded text-xs font-mono text-amber-700 border border-amber-100 font-bold">
-              Nube: v{remoteVersion}
-            </div>
+            {remoteVersion !== null ? (
+              <>
+                <AlertTriangle size={16} className="text-amber-500 mt-0.5" />
+                <div className="px-3 py-1 bg-amber-50 rounded text-xs font-mono text-amber-700 border border-amber-100 font-bold">
+                  Nube: v{remoteVersion}
+                </div>
+              </>
+            ) : null}
           </div>
 
           <p className="text-slate-600 mb-6 leading-relaxed">{bodyCopy}</p>

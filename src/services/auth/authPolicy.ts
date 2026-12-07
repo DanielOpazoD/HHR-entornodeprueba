@@ -1,13 +1,10 @@
 import type { UserRole } from '@/types/authRoleTypes';
 import { normalizeEmail } from '@/services/auth/authShared';
 import { getDynamicRoleForEmail } from '@/services/auth/authRoleLookup';
-import { getCachedRole, saveRoleToCache } from '@/services/auth/authRoleCache';
 import {
   recordAuthOperationalError,
   emitAuthOperationalEvent,
 } from '@/services/auth/authOperationalTelemetry';
-import { isGeneralLoginRole } from '@/shared/access/roleAccessMatrix';
-export { clearRoleCacheForEmail } from '@/services/auth/authRoleCache';
 
 export interface GeneralLoginAccessResolution {
   allowed: boolean;
@@ -15,27 +12,14 @@ export interface GeneralLoginAccessResolution {
   resolution: 'authorized' | 'unauthorized' | 'unavailable';
 }
 
-export interface GeneralLoginAccessOptions {
-  allowCachedRole?: boolean;
-}
-
 export const resolveGeneralLoginAccessForEmail = async (
-  email: string,
-  options: GeneralLoginAccessOptions = {}
+  email: string
 ): Promise<GeneralLoginAccessResolution> => {
   try {
     const cleanEmail = normalizeEmail(email);
-    if (options.allowCachedRole) {
-      const cachedRole = (await getCachedRole(cleanEmail)) ?? undefined;
-      if (isGeneralLoginRole(cachedRole)) {
-        return { allowed: true, role: cachedRole, resolution: 'authorized' };
-      }
-    }
-
     const role = await getDynamicRoleForEmail(cleanEmail);
 
     if (role) {
-      void saveRoleToCache(cleanEmail, role);
       return { allowed: true, role, resolution: 'authorized' };
     }
 

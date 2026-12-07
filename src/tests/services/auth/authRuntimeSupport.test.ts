@@ -1,15 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockGetSetting, mockSaveSetting, mockLoggerWarn } = vi.hoisted(() => ({
-  mockGetSetting: vi.fn(),
-  mockSaveSetting: vi.fn(),
+const { mockLoggerWarn } = vi.hoisted(() => ({
   mockLoggerWarn: vi.fn(),
-}));
-
-vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
-  getSetting: (...args: unknown[]) => mockGetSetting(...args),
-  saveSetting: (...args: unknown[]) => mockSaveSetting(...args),
 }));
 
 vi.mock('@/services/utils/loggerService', () => ({
@@ -31,11 +24,6 @@ import {
 } from '@/services/auth/authBootstrapBudgets';
 import { mountFirebaseConfigWarning } from '@/services/auth/firebaseStartupWarningRenderer';
 import {
-  clearRoleCacheForEmail,
-  getCachedRole,
-  saveRoleToCache,
-} from '@/services/auth/authRoleCache';
-import {
   clearGoogleLoginAttemptHint,
   clearRecentAuthenticatedSessionHint,
   hasRecentGoogleLoginAttemptHint,
@@ -43,19 +31,14 @@ import {
   hasRecentAuthenticatedSessionHint,
   markGoogleLoginAttemptHint,
 } from '@/services/auth/authStorageHints';
-import { ROLE_CACHE_PREFIX, normalizeEmail } from '@/services/auth/authShared';
 
 describe('authRuntimeSupport', () => {
-  const fixedCacheTimestamp = Date.parse('2026-03-22T20:00:00.000Z');
-
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
     window.sessionStorage.clear();
     window.localStorage.clear();
     document.body.innerHTML = '<div id="root"></div>';
-    mockGetSetting.mockResolvedValue(null);
-    mockSaveSetting.mockResolvedValue(undefined);
   });
 
   it('tracks recent manual logout state and expires stale entries', () => {
@@ -103,6 +86,9 @@ describe('authRuntimeSupport', () => {
     expect(document.getElementById('root')?.innerHTML).toContain(
       '<code>VITE_FIREBASE_PROJECT_ID</code>'
     );
+    const reloadButton = document.querySelector<HTMLButtonElement>('[data-startup-reload="true"]');
+    expect(reloadButton?.textContent?.trim()).toBe('Recargar aplicación');
+    expect(document.getElementById('root')?.innerHTML).not.toContain('onclick=');
   });
 
   it('resolves bootstrap budgets with the intended precedence', () => {
@@ -149,60 +135,6 @@ describe('authRuntimeSupport', () => {
       profile: 'default',
       timeoutMs: AUTH_BOOTSTRAP_TIMEOUTS_MS.default,
     });
-  });
-
-  it('reads, writes and clears cached roles across IndexedDB and legacy localStorage', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(fixedCacheTimestamp));
-
-    const email = 'Doctor@Hospital.cl';
-    const cacheKey = `${ROLE_CACHE_PREFIX}${normalizeEmail(email)}`;
-
-    await saveRoleToCache(email, 'doctor');
-    expect(mockSaveSetting).toHaveBeenCalledWith(
-      cacheKey,
-      expect.objectContaining({
-        role: 'doctor',
-        timestamp: expect.any(Number),
-      })
-    );
-
-    mockGetSetting.mockResolvedValueOnce({
-      role: 'doctor',
-      timestamp: fixedCacheTimestamp,
-    });
-    await expect(getCachedRole(email)).resolves.toBe('doctor');
-
-    mockGetSetting.mockResolvedValueOnce(null);
-    window.localStorage.setItem(
-      cacheKey,
-      JSON.stringify({
-        role: 'viewer',
-        timestamp: fixedCacheTimestamp,
-      })
-    );
-    await expect(getCachedRole(email)).resolves.toBe('viewer');
-
-    mockGetSetting.mockResolvedValueOnce({
-      role: 'stale',
-      timestamp: fixedCacheTimestamp - 8 * 24 * 60 * 60 * 1000,
-    });
-    await expect(getCachedRole(email)).resolves.toBeNull();
-
-    await clearRoleCacheForEmail(email);
-    expect(mockSaveSetting).toHaveBeenLastCalledWith(cacheKey, null);
-
-    vi.useRealTimers();
-  });
-
-  it('degrades role cache failures without throwing', async () => {
-    mockSaveSetting.mockRejectedValueOnce(new Error('write failed'));
-    await expect(saveRoleToCache('user@hospital.cl', 'doctor')).resolves.toBeUndefined();
-
-    mockGetSetting.mockRejectedValueOnce(new Error('read failed'));
-    await expect(getCachedRole('user@hospital.cl')).resolves.toBeNull();
-
-    expect(mockLoggerWarn).toHaveBeenCalledTimes(2);
   });
 
   it('detects persisted Firebase auth hints only in sessionStorage (ignores legacy localStorage)', () => {

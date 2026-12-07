@@ -67,8 +67,6 @@ vi.mock('../../services/admin/utils/auditUtils', async importOriginal => {
       email: getCurrentUserEmail(),
       displayName: 'Tester Account',
     })),
-    getCachedIpAddress: vi.fn(() => '127.0.0.1'),
-    fetchAndCacheIpAddress: vi.fn().mockResolvedValue('127.0.0.1'),
   };
 });
 

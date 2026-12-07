@@ -18,6 +18,7 @@ interface SecurityContextType {
   isLocked: boolean;
   config: SecurityConfig;
   setPin: (pin: string) => void;
+  clearPin: () => void;
   setLockOnStartup: (enabled: boolean) => void;
   setInactivityTimeout: (minutes: number) => void;
   unlock: (pin: string) => boolean;
@@ -49,10 +50,36 @@ export const resolveSecurityIdleTimeoutMs = (inactivityTimeoutMinutes: number): 
 
 const SecurityContext = createContext<SecurityContextType | undefined>(undefined);
 
+const parseStoredSecurityConfig = (raw: string): SecurityConfig => {
+  const parsed = JSON.parse(raw) as Partial<SecurityConfig> | null;
+  if (!parsed || typeof parsed !== 'object') {
+    return DEFAULT_CONFIG;
+  }
+  return {
+    pin: typeof parsed.pin === 'string' && parsed.pin.length > 0 ? parsed.pin : null,
+    lockOnStartup: Boolean(parsed.lockOnStartup),
+    inactivityTimeoutMinutes:
+      typeof parsed.inactivityTimeoutMinutes === 'number' &&
+      Number.isFinite(parsed.inactivityTimeoutMinutes) &&
+      parsed.inactivityTimeoutMinutes >= 0
+        ? parsed.inactivityTimeoutMinutes
+        : 0,
+  };
+};
+
 const readInitialSecurityConfig = (): SecurityConfig => {
   if (typeof window === 'undefined') return DEFAULT_CONFIG;
-  const saved = localStorage.getItem(STORAGE_KEY);
-  return saved ? (JSON.parse(saved) as SecurityConfig) : DEFAULT_CONFIG;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? parseStoredSecurityConfig(saved) : DEFAULT_CONFIG;
+  } catch {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage may be blocked in hardened/private browsers.
+    }
+    return DEFAULT_CONFIG;
+  }
 };
 
 export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -71,7 +98,22 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const nextConfig: SecurityConfig = { ...configRef.current, ...patch };
     configRef.current = nextConfig;
     setConfig(nextConfig);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextConfig));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextConfig));
+    } catch {
+      // Storage may be full or restricted; keep in-memory state consistent.
+    }
+  }, []);
+
+  const clearPin = useCallback(() => {
+    configRef.current = DEFAULT_CONFIG;
+    setConfig(DEFAULT_CONFIG);
+    setIsLocked(false);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage may be restricted; local lock is still cleared in memory.
+    }
   }, []);
 
   const idleTimeoutMs = resolveSecurityIdleTimeoutMs(config.inactivityTimeoutMinutes);
@@ -167,13 +209,14 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       isLocked,
       config,
       setPin,
+      clearPin,
       setLockOnStartup,
       setInactivityTimeout,
       unlock,
       lock,
       hasPin: !!config.pin,
     }),
-    [config, isLocked, lock, setInactivityTimeout, setLockOnStartup, setPin, unlock]
+    [clearPin, config, isLocked, lock, setInactivityTimeout, setLockOnStartup, setPin, unlock]
   );
 
   return <SecurityContext.Provider value={contextValue}>{children}</SecurityContext.Provider>;

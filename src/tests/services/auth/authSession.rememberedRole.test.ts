@@ -31,10 +31,6 @@ vi.mock('@/services/firebase-runtime/authRuntime', () => ({
 vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
   defaultFunctionsRuntime: { getFunctions: async () => ({}) },
 }));
-vi.mock('@/services/auth/authRoleCache', () => ({
-  clearRoleCacheForEmail: vi.fn().mockResolvedValue(undefined),
-  saveRoleToCache: vi.fn().mockResolvedValue(undefined),
-}));
 vi.mock('@/services/auth/authClaimSyncService', () => ({
   ensureUserRoleClaim: vi.fn().mockResolvedValue(undefined),
   resetAuthClaimSyncSnapshot: vi.fn(),

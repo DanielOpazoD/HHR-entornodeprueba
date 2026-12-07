@@ -9,6 +9,8 @@ import {
 
 const mocks = vi.hoisted(() => ({
   write: vi.fn(),
+  getErrorLogs: vi.fn(async () => []),
+  mutatingCount: 0,
   auth: {
     currentUser: { uid: 'synthetic-a', email: 'a@example.invalid', displayName: 'Synthetic A' },
     role: 'admin',
@@ -23,10 +25,10 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
 }));
-vi.mock('@tanstack/react-query', () => ({ useIsMutating: () => 0 }));
+vi.mock('@tanstack/react-query', () => ({ useIsMutating: () => mocks.mutatingCount }));
 vi.mock('@/services/storage/firestore', () => ({ firestoreDb: { setDoc: mocks.write } }));
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
-  getErrorLogs: async () => [],
+  getErrorLogs: mocks.getErrorLogs,
   saveErrorLog: vi.fn(),
 }));
 vi.mock('@/services/storage/sync', () => ({
@@ -46,6 +48,8 @@ vi.mock('@/services/storage/sync', () => ({
 beforeEach(() => {
   localStorage.clear();
   mocks.write.mockReset().mockResolvedValue(undefined);
+  mocks.getErrorLogs.mockClear();
+  mocks.mutatingCount = 0;
   mocks.auth = {
     ...mocks.auth,
     currentUser: { uid: 'synthetic-a', email: 'a@example.invalid', displayName: 'Synthetic A' },
@@ -130,4 +134,27 @@ it('keeps the active user receipt when the prior user write finishes late', asyn
   expect(readLastSystemHealthSignature('synthetic-a')).toBeNull();
   expect(readLastSystemHealthReportAt('synthetic-b')).toBe(receiptB);
   expect(mocks.write.mock.calls.map(call => call[1])).toEqual(['synthetic-a', 'synthetic-b']);
+});
+
+it('does not reset the interval or re-read IndexedDB when mutations start and finish', async () => {
+  const timer = vi.spyOn(globalThis, 'setInterval');
+  const reporterIntervals = () =>
+    timer.mock.calls.filter(([, delay]) => delay === 2 * 60 * 1000).length;
+  const hook = renderHook(() => useSystemHealthReporter());
+  await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+  expect(reporterIntervals()).toBe(1);
+  expect(mocks.getErrorLogs).toHaveBeenCalledTimes(1);
+
+  mocks.mutatingCount = 1;
+  mocks.auth = { ...mocks.auth };
+  hook.rerender();
+
+  mocks.mutatingCount = 0;
+  mocks.auth = { ...mocks.auth };
+  hook.rerender();
+
+  await act(async () => {});
+  expect(reporterIntervals()).toBe(1);
+  expect(mocks.getErrorLogs).toHaveBeenCalledTimes(1);
+  hook.unmount();
 });

@@ -20,6 +20,7 @@ interface State {
   hasError: boolean;
   error: Error | null;
   errorInfo: React.ErrorInfo | null;
+  copyStatus: 'idle' | 'copied' | 'failed';
 }
 
 /**
@@ -33,11 +34,12 @@ export class GlobalErrorBoundary extends Component<Props, State> {
       hasError: false,
       error: null,
       errorInfo: null,
+      copyStatus: 'idle',
     };
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
-    return { hasError: true, error };
+    return { hasError: true, error, copyStatus: 'idle' };
   }
 
   override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
@@ -54,6 +56,7 @@ export class GlobalErrorBoundary extends Component<Props, State> {
       hasError: false,
       error: null,
       errorInfo: null,
+      copyStatus: 'idle',
     });
     defaultBrowserWindowRuntime.reload();
   };
@@ -69,18 +72,14 @@ export class GlobalErrorBoundary extends Component<Props, State> {
       url: defaultBrowserWindowRuntime.getLocationHref(),
     };
 
-    // Copy error to clipboard for easy reporting
+    // Copy error to clipboard for easy reporting without blocking native alert dialogs.
     void writeClipboardText(JSON.stringify(errorData, null, 2))
       .then(() => {
-        defaultBrowserWindowRuntime.alert(
-          'Información del error copiada al portapapeles. Por favor, envíe esto al administrador.'
-        );
+        this.setState({ copyStatus: 'copied' });
       })
       .catch(error => {
         logger.warn('Clipboard write failed during error reporting', error);
-        defaultBrowserWindowRuntime.alert(
-          'No se pudo copiar el error automáticamente. Por favor, contacte al administrador.'
-        );
+        this.setState({ copyStatus: 'failed' });
       });
   };
 
@@ -109,7 +108,9 @@ export class GlobalErrorBoundary extends Component<Props, State> {
 
             {/* Message */}
             <p className="text-center text-slate-600 mb-6">
-              La aplicación encontró un error inesperado. No se preocupe, sus datos están seguros.
+              La aplicación encontró un error inesperado al mostrar esta pantalla. Los cambios ya
+              guardados permanecen respaldados; recarga para continuar y verifica si estabas
+              editando algún campo.
             </p>
 
             {/* Error details (collapsible in production) */}
@@ -138,9 +139,30 @@ export class GlobalErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReportError}
                 className="bg-slate-200 text-slate-700 font-semibold px-6 py-3 rounded-lg hover:bg-slate-300 transition-colors"
               >
-                Copiar Error (para reportar)
+                {this.state.copyStatus === 'copied'
+                  ? 'Detalle copiado'
+                  : 'Copiar Error (para reportar)'}
               </button>
             </div>
+
+            {this.state.copyStatus === 'copied' ? (
+              <p
+                role="status"
+                className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-sm text-emerald-800"
+              >
+                Información del error copiada al portapapeles. Puedes compartirla con soporte.
+              </p>
+            ) : null}
+
+            {this.state.copyStatus === 'failed' ? (
+              <p
+                role="status"
+                className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-800"
+              >
+                No se pudo copiar el detalle automáticamente. Si persiste, avisa a soporte
+                informático.
+              </p>
+            ) : null}
 
             {/* Help text */}
             <p className="text-center text-sm text-slate-500 mt-6">

@@ -4,11 +4,7 @@ import {
 } from '@/services/admin/auditService';
 import { auditCoreLogger } from '@/services/admin/adminLoggers';
 import { flushPendingAuditEvents } from '@/services/admin/auditPendingEvents';
-import {
-  fetchAndCacheIpAddress,
-  getCachedIpAddress,
-  getCurrentUserUid,
-} from '@/services/admin/utils/auditUtils';
+import { getCurrentUserUid } from '@/services/admin/utils/auditUtils';
 import {
   beginAuditConnection,
   endAuditConnection,
@@ -27,8 +23,6 @@ import {
 import { resolveAuditDeviceLabel } from '@/services/admin/auditSession/auditDeviceLabel';
 
 const LOCK_NAME = 'hhr-audit-connection';
-/** The IP is a best-effort enrichment; the start is not held back longer than this. */
-const IP_LOOKUP_BUDGET_MS = 1_500;
 /** Longest wait before Firebase signs out; whatever is not delivered stays queued on the device. */
 const LOGOUT_DELIVERY_BUDGET_MS = 1_500;
 
@@ -62,7 +56,7 @@ const dependencies = (): AuditConnectionDependencies => ({
   emit: event => {
     // The stored record behind the event is device data too: only a well-formed event leaves.
     const entry = toAuditConnectionEntry(
-      buildAuditConnectionEntry(event, { ipAddress: getCachedIpAddress(), device: deviceLabel() })
+      buildAuditConnectionEntry(event, { device: deviceLabel() })
     );
     if (!entry) {
       auditCoreLogger.warn('Malformed connection event discarded', { kind: event.kind });
@@ -97,14 +91,9 @@ const deliver = (): Promise<void> => {
 export const beginCurrentAuditConnection = async (
   identity: AuditConnectionIdentity
 ): Promise<void> => {
-  await withinBudget(fetchAndCacheIpAddress(), IP_LOOKUP_BUDGET_MS);
-  // Signed out (or someone else signed in) during the wait: there is nothing to open.
+  // Signed out (or someone else signed in) before opening: there is nothing to record.
   if (getCurrentUserUid() !== identity.uid) return;
-  await beginAuditConnection(
-    { ...identity, ipAddress: getCachedIpAddress(), device: deviceLabel() },
-    dependencies(),
-    !isOffline()
-  );
+  await beginAuditConnection({ ...identity, device: deviceLabel() }, dependencies(), !isOffline());
   await deliver();
 };
 

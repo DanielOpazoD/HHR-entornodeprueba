@@ -409,21 +409,6 @@
   animation: bounceOnce 0.4s ease-out;
 }
 
-@keyframes storageStatusBadgeBounce {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-.storage-status-badge-bounce {
-  animation: storageStatusBadgeBounce 3s infinite ease-in-out;
-}
-
 .handoff-cudyr-print {
   display: none;
 }

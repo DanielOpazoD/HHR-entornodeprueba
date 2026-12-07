@@ -23,8 +23,6 @@ const auditUtilsMocks = vi.hoisted(() => ({
   getCurrentUserUid: vi.fn<() => string | undefined>(() => 'doctor-123'),
   getCurrentAuditSession:
     vi.fn<() => { uid: string; email?: string; displayName?: string } | null>(),
-  getCachedIpAddress: vi.fn(() => '127.0.0.1'),
-  fetchAndCacheIpAddress: vi.fn().mockResolvedValue('127.0.0.1'),
 }));
 
 vi.mock('@/services/admin/adminLoggers', () => ({

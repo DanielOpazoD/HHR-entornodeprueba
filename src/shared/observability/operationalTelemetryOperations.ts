@@ -221,7 +221,6 @@ export const OPERATIONAL_TELEMETRY_OPERATIONS = [
   'sign_in_google_popup_recovery',
   'sign_in_google_redirect',
   'sign_in_google_redirect_fallback',
-  'sign_out_clear_role_cache',
   'specialty_note_update',
   'subscribe_reminders',
   'subscribe_transfers_active',

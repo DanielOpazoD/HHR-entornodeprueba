@@ -25,6 +25,21 @@ let inFlightOpenPromise: Promise<void> | null = null;
 let lastVerifiedOpenAt = 0;
 let lastVerifiedDb: IndexedDbDatabaseLike | null = null;
 const emittedIndexedDbWarnings = new Set<string>();
+const fallbackModeListeners = new Set<(fallbackMode: boolean) => void>();
+
+const setUsingMock = (nextValue: boolean) => {
+  if (isUsingMock === nextValue) {
+    return;
+  }
+  isUsingMock = nextValue;
+  fallbackModeListeners.forEach(listener => {
+    try {
+      listener(isUsingMock);
+    } catch {
+      // Ignore subscriber errors so persistence recovery keeps running.
+    }
+  });
+};
 
 const invalidateVerifiedOpenHealth = () => {
   lastVerifiedOpenAt = 0;
@@ -51,7 +66,7 @@ const initializeDatabase = () => {
   });
 
   db = outcome.database;
-  isUsingMock = outcome.fallbackMode;
+  setUsingMock(outcome.fallbackMode);
 };
 
 const resetIndexedDbRecoveryTracking = () => {
@@ -79,7 +94,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
     });
 
     db = recoveryOutcome.database;
-    isUsingMock = recoveryOutcome.fallbackMode;
+    setUsingMock(recoveryOutcome.fallbackMode);
 
     if (recoveryOutcome.fallbackMode) {
       invalidateVerifiedOpenHealth();
@@ -128,7 +143,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
         { waitedMs: 5000, ...getIndexedDbRecoveryBudgetSnapshot() },
         'recoverable'
       );
-      isUsingMock = true;
+      setUsingMock(true);
       invalidateVerifiedOpenHealth();
     }
     return;
@@ -140,7 +155,7 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
       const openOutcome = await runFreshOpenAttempt({ database: db });
 
       db = openOutcome.database;
-      isUsingMock = openOutcome.fallbackMode;
+      setUsingMock(openOutcome.fallbackMode);
       if (isUsingMock) {
         invalidateVerifiedOpenHealth();
         backgroundRecoveryScheduler.schedule();
@@ -166,6 +181,15 @@ export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise
 export const isIndexedDBAvailable = (): boolean => typeof indexedDB !== 'undefined';
 
 export const isDatabaseInFallbackMode = (): boolean => isUsingMock;
+
+export const subscribeDatabaseFallbackMode = (
+  listener: (fallbackMode: boolean) => void
+): (() => void) => {
+  fallbackModeListeners.add(listener);
+  return () => {
+    fallbackModeListeners.delete(listener);
+  };
+};
 
 export const getLocalPersistenceRuntimeSnapshot = (): LocalPersistenceRuntimeSnapshot =>
   buildLocalPersistenceRuntimeSnapshot({

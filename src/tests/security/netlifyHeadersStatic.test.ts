@@ -48,15 +48,23 @@ describe('netlify security headers', () => {
     }
   });
 
-  it('keeps the SPA shell strict while only allowing the legacy offline page inline script', () => {
+  it('keeps the SPA shell and offline fallback strict without inline scripts or third-party IP lookup', () => {
     const content = readFileSync('netlify.toml', 'utf-8');
+    const offlineHtml = readFileSync('public/offline.html', 'utf-8');
+    const offlineHeaders = extractHeaderBlock(content, '/offline.html');
 
     expect(content).toContain(
       "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com/recaptcha/;"
     );
     expect(content).toContain('https://www.google.com/recaptcha/');
+    expect(content).not.toContain('api.ipify.org');
     expect(content).toContain('for = "/offline.html"');
-    expect(content).toContain("script-src 'self' 'unsafe-inline' https:;");
+    expect(offlineHeaders).toContain("script-src 'self';");
+    expect(offlineHeaders).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(offlineHeaders).not.toContain('https:;');
+    expect(offlineHtml).toContain('<script src="/offline-retry.js"></script>');
+    expect(offlineHtml).not.toContain('onclick=');
+    expect(offlineHtml).not.toContain('<script>');
   });
 
   it('isolates document scanner camera and WebAssembly permissions to its public route', () => {

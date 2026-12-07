@@ -2,23 +2,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
+const listeners = new Set<(fallbackMode: boolean) => void>();
+
 vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
   isDatabaseInFallbackMode: vi.fn(),
+  subscribeDatabaseFallbackMode: vi.fn((listener: (fallbackMode: boolean) => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }),
 }));
 
-import { isDatabaseInFallbackMode } from '@/services/storage/indexeddb/indexedDbCore';
+import {
+  isDatabaseInFallbackMode,
+  subscribeDatabaseFallbackMode,
+} from '@/services/storage/indexeddb/indexedDbCore';
 import { useDatabaseFallbackStatus } from '@/hooks/useDatabaseFallbackStatus';
 
 describe('useDatabaseFallbackStatus', () => {
   beforeEach(() => {
-    vi.useFakeTimers();
     vi.clearAllMocks();
+    listeners.clear();
     window.__HHR_E2E_OVERRIDE__ = undefined;
   });
 
   afterEach(() => {
     window.__HHR_E2E_OVERRIDE__ = undefined;
-    vi.useRealTimers();
   });
 
   it('returns current fallback state', () => {
@@ -29,72 +39,77 @@ describe('useDatabaseFallbackStatus', () => {
     expect(result.current).toBe(true);
   });
 
-  it('updates value on poll interval', () => {
+  it('updates immediately when IndexedDB notifies a fallback transition without interval polling', () => {
     let fallback = false;
     vi.mocked(isDatabaseInFallbackMode).mockImplementation(() => fallback);
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
 
-    const { result } = renderHook(() => useDatabaseFallbackStatus({ pollIntervalMs: 1000 }));
+    const { result, unmount } = renderHook(() => useDatabaseFallbackStatus());
     expect(result.current).toBe(false);
+    expect(setIntervalSpy).not.toHaveBeenCalled();
 
     act(() => {
       fallback = true;
-      vi.advanceTimersByTime(1000);
+      listeners.forEach(listener => listener(true));
     });
 
     expect(result.current).toBe(true);
+
+    unmount();
+    expect(listeners.size).toBe(0);
+    setIntervalSpy.mockRestore();
   });
 
   it('does not expose intentional E2E mock storage as degraded fallback', () => {
     vi.mocked(isDatabaseInFallbackMode).mockReturnValue(true);
     window.__HHR_E2E_OVERRIDE__ = {};
 
-    const { result } = renderHook(() => useDatabaseFallbackStatus({ pollIntervalMs: 1000 }));
+    const { result } = renderHook(() => useDatabaseFallbackStatus());
 
     expect(result.current).toBe(false);
 
     act(() => {
-      vi.advanceTimersByTime(1000);
+      listeners.forEach(listener => listener(true));
     });
 
     expect(result.current).toBe(false);
     expect(isDatabaseInFallbackMode).toHaveBeenCalled();
   });
 
-  it('exposes a real fallback after an E2E override is removed', () => {
+  it('exposes a real fallback after an E2E override is removed and tab becomes visible', () => {
     vi.mocked(isDatabaseInFallbackMode).mockReturnValue(true);
     window.__HHR_E2E_OVERRIDE__ = {};
 
-    const { result } = renderHook(() => useDatabaseFallbackStatus({ pollIntervalMs: 1000 }));
+    const { result } = renderHook(() => useDatabaseFallbackStatus());
     expect(result.current).toBe(false);
 
     act(() => {
       window.__HHR_E2E_OVERRIDE__ = undefined;
-      vi.advanceTimersByTime(1000);
+      document.dispatchEvent(new Event('visibilitychange'));
     });
 
     expect(result.current).toBe(true);
   });
 
-  it('does not start polling when disabled', () => {
+  it('does not subscribe when disabled', () => {
     let fallback = false;
     vi.mocked(isDatabaseInFallbackMode).mockImplementation(() => fallback);
 
-    const { result } = renderHook(() =>
-      useDatabaseFallbackStatus({ enabled: false, pollIntervalMs: 1000 })
-    );
+    const { result } = renderHook(() => useDatabaseFallbackStatus({ enabled: false }));
 
     expect(result.current).toBe(false);
+    expect(subscribeDatabaseFallbackMode).not.toHaveBeenCalled();
 
     act(() => {
       fallback = true;
-      vi.advanceTimersByTime(5000);
+      document.dispatchEvent(new Event('visibilitychange'));
     });
 
     expect(result.current).toBe(false);
     expect(isDatabaseInFallbackMode).toHaveBeenCalledTimes(1);
   });
 
-  it('pauses polling while the document is hidden and resumes on visibility change', () => {
+  it('re-checks fallback state when returning to a visible document', () => {
     let fallback = false;
     vi.mocked(isDatabaseInFallbackMode).mockImplementation(() => fallback);
 
@@ -104,12 +119,12 @@ describe('useDatabaseFallbackStatus', () => {
       get: () => 'hidden',
     });
 
-    const { result } = renderHook(() => useDatabaseFallbackStatus({ pollIntervalMs: 1000 }));
+    const { result } = renderHook(() => useDatabaseFallbackStatus());
     expect(result.current).toBe(false);
 
     act(() => {
       fallback = true;
-      vi.advanceTimersByTime(1000);
+      document.dispatchEvent(new Event('visibilitychange'));
     });
 
     expect(result.current).toBe(false);

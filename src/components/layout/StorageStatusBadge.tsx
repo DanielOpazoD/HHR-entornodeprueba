@@ -50,7 +50,7 @@ const StorageStatusBadge: React.FC = () => {
 
   return (
     <DelayedStorageStatusBadge>
-      <div className="fixed bottom-4 left-4 z-[9999] storage-status-badge-bounce">
+      <div className="fixed bottom-4 left-4 z-[9990]">
         <div className="bg-amber-50 border border-amber-200 shadow-lg rounded-xl p-3 max-w-sm flex items-start gap-3">
           <div className="bg-amber-100 p-2 rounded-full shrink-0">
             <AlertTriangle className="text-amber-600 w-5 h-5" />
