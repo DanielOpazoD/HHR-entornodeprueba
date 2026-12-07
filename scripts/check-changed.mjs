@@ -73,7 +73,7 @@ try {
     [
       'shared-functions-contracts',
       /^(src\/|functions\/)/,
-      'Los contratos compartidos del servidor quedaron distintos de su fuente: ejecuta node scripts/build-shared-functions-contracts.mjs y agrega functions/lib/generated/sharedDailyRecordContracts.cjs al commit.',
+      'Los contratos compartidos del servidor quedaron distintos de su fuente: ejecuta node scripts/build-shared-functions-contracts.mjs y node scripts/build-census-email-bundle.mjs y agrega los bundles generados en functions/lib/generated/ al commit.',
     ],
   ];
   const tasks = [];
