@@ -217,7 +217,7 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(authFunctions.checkUserRole).toBeUndefined();
       expect(authFunctions.setUserRole).toBeUndefined();
       expect(authFunctions.syncCurrentUserRoleClaim).toBeUndefined();
-      expect(authFunctions.onUserCreated).toBeDefined();
+      expect(authFunctions.onUserCreated).toBeUndefined();
 
       // Wave 2 / Wave 3 / Wave 4 Santiago Gen 2 callables.
       const pdfRender = createClinicalDocumentPdfRenderFunctions({

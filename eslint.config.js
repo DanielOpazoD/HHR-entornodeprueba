@@ -401,12 +401,16 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...FUNCTIONS_ROLE_RESTRICTIONS, FUNCTIONS_V1_RESTRICTION],
     },
   },
-  {
-    files: LEGACY_FUNCTIONS_V1_FILES,
-    rules: {
-      'no-restricted-syntax': ['error', ...FUNCTIONS_ROLE_RESTRICTIONS],
-    },
-  },
+  ...(LEGACY_FUNCTIONS_V1_FILES.length > 0
+    ? [
+        {
+          files: LEGACY_FUNCTIONS_V1_FILES,
+          rules: {
+            'no-restricted-syntax': ['error', ...FUNCTIONS_ROLE_RESTRICTIONS],
+          },
+        },
+      ]
+    : []),
   {
     files: ['**/*.test.{ts,tsx}'],
     rules: {

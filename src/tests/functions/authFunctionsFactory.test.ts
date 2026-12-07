@@ -1,25 +1,6 @@
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-
-      constructor(code: string, message: string) {
-        super(message);
-        this.code = code;
-      }
-    },
-  },
-  auth: {
-    user: () => ({
-      onCreate: (handler: (user: unknown) => unknown) => ({ run: handler }),
-    }),
-  },
-}));
-
 const require = createRequire(import.meta.url);
 const { createAuthFunctions } = require('../../../functions/lib/auth/authFunctionsFactory.js');
 const { createAuthHelpers } = require('../../../functions/lib/auth/authHelpersFactory.js');
@@ -47,24 +28,19 @@ describe('functions authFunctionsFactory', () => {
     });
   });
 
-  it('delegates user creation role assignment to helper', async () => {
-    const assignRole = vi.fn().mockResolvedValue('admin');
+  it('does not export the retired Gen 1 onUserCreated trigger', () => {
     const functionsApi = createAuthFunctions({
       auth: {
         getUserByEmail: vi.fn(),
         setCustomUserClaims: vi.fn(),
       },
       helpers: {
-        assignRole,
         normalizeEmail: (value: unknown) => String(value || '').toLowerCase(),
         resolveRoleForEmail: vi.fn(),
       },
     });
 
-    await expect(
-      functionsApi.onUserCreated.run({ uid: 'u1', email: 'user@example.com' })
-    ).resolves.toBe('admin');
-    expect(assignRole).toHaveBeenCalledWith({ uid: 'u1', email: 'user@example.com' });
+    expect(functionsApi.onUserCreated).toBeUndefined();
   });
 
   it.each(['viewer', 'unauthorized', 'error'])(
@@ -136,7 +112,6 @@ describe('functions authFunctionsFactory', () => {
         setCustomUserClaims,
       },
       helpers: {
-        assignRole: vi.fn(),
         normalizeEmail: (value: unknown) => String(value || '').toLowerCase(),
         resolveRoleForEmail,
       },

@@ -12,7 +12,8 @@ describe('Firebase Functions cold-start boundary', () => {
       "  googleapis: loaded.some(file => file.includes('/googleapis/')),",
       "  pdfLib: loaded.some(file => file.includes('/pdf-lib/')),",
       "  xlsx: loaded.some(file => file.includes('/node_modules/xlsx/')),",
-      "  cie10Catalog: loaded.some(file => file.endsWith('/clinicalCie10Catalog.json'))",
+      "  cie10Catalog: loaded.some(file => file.endsWith('/clinicalCie10Catalog.json')),",
+      "  firebaseFunctionsV1: loaded.some(file => file.includes('/firebase-functions/lib/v1/'))",
       '}));',
     ].join('\n');
 
@@ -26,6 +27,7 @@ describe('Firebase Functions cold-start boundary', () => {
       pdfLib: false,
       xlsx: false,
       cie10Catalog: false,
+      firebaseFunctionsV1: false,
     });
   });
 
@@ -130,7 +132,7 @@ describe('Firebase Functions cold-start boundary', () => {
     });
 
     const result = JSON.parse(output);
-    expect(result.count).toBeGreaterThanOrEqual(48);
+    expect(result.count).toBeGreaterThanOrEqual(47);
     expect(result.missing).toEqual([]);
   });
 });

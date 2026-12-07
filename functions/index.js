@@ -10,21 +10,9 @@ let cachedRoleHelpers = null;
 const getRoleHelpers = () => {
   if (!cachedRoleHelpers) {
     const { createAuthHelpers } = require('./lib/auth/authHelpersFactory');
-    cachedRoleHelpers = createAuthHelpers({ auth: undefined, firestore: appContext.firestore });
+    cachedRoleHelpers = createAuthHelpers({ firestore: appContext.firestore });
   }
   return cachedRoleHelpers;
-};
-
-let cachedFullAuthHelpers = null;
-const getFullAuthHelpers = () => {
-  if (!cachedFullAuthHelpers) {
-    const { createAuthHelpers } = require('./lib/auth/authHelpersFactory');
-    cachedFullAuthHelpers = createAuthHelpers({
-      auth: appContext.auth,
-      firestore: appContext.firestore,
-    });
-  }
-  return cachedFullAuthHelpers;
 };
 
 const verifyIdToken = token => appContext.auth.verifyIdToken(token);
@@ -34,17 +22,6 @@ const hasCallableClinicalAccess = context => getRoleHelpers().hasCallableClinica
 
 /** @type {Array<{ exports: string[], load: () => Record<string, unknown> }>} */
 const FUNCTION_GROUPS = [
-  {
-    exports: ['onUserCreated'],
-    load: () => {
-      const { createLegacyOnUserCreatedFunction } = require('./lib/auth/authFunctionsFactory');
-      return {
-        onUserCreated: createLegacyOnUserCreatedFunction({
-          assignRole: user => getFullAuthHelpers().assignRole(user),
-        }),
-      };
-    },
-  },
   {
     exports: ['checkUserRoleSantiago'],
     load: () => {
