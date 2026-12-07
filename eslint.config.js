@@ -21,7 +21,6 @@ import {
   FEATURES_WITHOUT_DIRECT_DATA_ACCESS,
   FUNCTIONS_ROLE_RESTRICTIONS,
   FUNCTIONS_V1_RESTRICTION,
-  LEGACY_FUNCTIONS_V1_FILES,
   NETLIFY_ROLE_RESTRICTIONS,
   REEXPORT_ONLY_RESTRICTION,
   ROLE_RESTRICTIONS,
@@ -381,10 +380,8 @@ export default tseslint.config(
     },
   },
   {
-    // New Cloud Functions modules must use firebase-functions/v2; existing Gen 1 trigger modules
-    // stay frozen in LEGACY_FUNCTIONS_V1_FILES and can only shrink.
+    // All Cloud Functions modules must use firebase-functions/v2.
     files: ['functions/**/*.js'],
-    ignores: LEGACY_FUNCTIONS_V1_FILES,
     rules: {
       'no-restricted-syntax': ['error', FUNCTIONS_V1_RESTRICTION],
     },
@@ -392,25 +389,11 @@ export default tseslint.config(
   {
     // Role decisions in Cloud Functions live in functions/lib/auth/rolePredicates.js.
     files: ['functions/lib/**/*.js'],
-    ignores: [
-      'functions/lib/auth/rolePredicates.js',
-      'functions/lib/auth/authConfig.js',
-      ...LEGACY_FUNCTIONS_V1_FILES,
-    ],
+    ignores: ['functions/lib/auth/rolePredicates.js', 'functions/lib/auth/authConfig.js'],
     rules: {
       'no-restricted-syntax': ['error', ...FUNCTIONS_ROLE_RESTRICTIONS, FUNCTIONS_V1_RESTRICTION],
     },
   },
-  ...(LEGACY_FUNCTIONS_V1_FILES.length > 0
-    ? [
-        {
-          files: LEGACY_FUNCTIONS_V1_FILES,
-          rules: {
-            'no-restricted-syntax': ['error', ...FUNCTIONS_ROLE_RESTRICTIONS],
-          },
-        },
-      ]
-    : []),
   {
     files: ['**/*.test.{ts,tsx}'],
     rules: {

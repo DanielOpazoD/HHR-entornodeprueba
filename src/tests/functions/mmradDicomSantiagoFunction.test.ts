@@ -9,7 +9,7 @@ import {
 } from '../fixtures/syntheticDicom';
 
 const require = createRequire(import.meta.url);
-const requireFromFunctions = createRequire(require.resolve('firebase-functions/v1'));
+const requireFromFunctions = createRequire(require.resolve('firebase-functions/v2/https'));
 const express = requireFromFunctions('express');
 const {
   issueInstanceTicket,

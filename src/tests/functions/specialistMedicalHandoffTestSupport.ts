@@ -1,19 +1,5 @@
 import { vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-
-      constructor(code: string, message: string) {
-        super(message);
-        this.code = code;
-      }
-    },
-  },
-}));
-
 export const occupant = {
   clinicalEpisodeId: 'synthetic-episode',
   patientName: 'Paciente Sintético',

@@ -1,30 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, vi } from 'vitest';
 
-vi.mock('firebase-functions/v1', () => ({
-  region: (...regions: string[]) => ({
-    https: {
-      onCall: (handler: (data: unknown, context: unknown) => unknown) => ({
-        run: handler,
-        regions,
-      }),
-    },
-  }),
-  https: {
-    onCall: (handler: (data: unknown, context: unknown) => unknown) => ({ run: handler }),
-    HttpsError: class HttpsError extends Error {
-      code: string;
-      details?: unknown;
-
-      constructor(code: string, message: string, details?: unknown) {
-        super(message);
-        this.code = code;
-        this.details = details;
-      }
-    },
-  },
-}));
-
 const require = createRequire(import.meta.url);
 export const {
   createRayenClinicalEnrichmentFunctions,

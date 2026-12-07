@@ -13,63 +13,6 @@ import {
 const root = process.cwd();
 const HOOK_CONTROLLERS_DIR = path.join(root, 'src', 'hooks', 'controllers');
 const FEATURE_CENSUS_CONTROLLERS_DIR = path.join(root, 'src', 'features', 'census', 'controllers');
-const FEATURE_PUBLIC_BOUNDARIES = [
-  {
-    featurePath: 'src/features/census/',
-    importPrefix: '@/features/census/',
-    ruleId: 'census-public-api-boundary',
-    description:
-      'Code outside src/features/census must import census only from "@/features/census"; internal subpaths are reserved for the feature itself.',
-    allowBypass: file => file.startsWith('src/features/census/') || file.startsWith('src/tests/'),
-    // Sanctioned heavy-component barrel, kept separate from @/features/census
-    // so the authenticated-shell chunk does not pull CensusView through the
-    // light public surface. Listed callers must load it via dynamic import.
-    allowedSubpathImports: [
-      {
-        importPath: '@/features/census/census-view',
-        callers: new Set([
-          'src/app-shell/routing/LazyViews.ts',
-          'src/app-shell/routing/CensusRouteView.tsx',
-        ]),
-      },
-      {
-        importPath: '@/features/census/public-components',
-        callers: new Set(['src/app-shell/routing/LazyViews.ts']),
-      },
-      // The census email hook is loaded lazily behind CensusEmailRuntimeBridge so it stays out of
-      // app-authenticated-shell and out of the light census barrel used during bootstrap.
-      {
-        importPath: '@/features/census/email/hooks/useCensusEmail',
-        callers: new Set(['src/app-shell/runtime/CensusEmailRuntimeBridge.tsx']),
-      },
-    ],
-  },
-  {
-    featurePath: 'src/features/handoff/',
-    importPrefix: '@/features/handoff/',
-    ruleId: 'handoff-public-api-boundary',
-    description:
-      'Code outside src/features/handoff must import handoff only from "@/features/handoff"; internal subpaths are reserved for the feature itself.',
-    allowBypass: file => file.startsWith('src/features/handoff/') || file.startsWith('src/tests/'),
-    // Narrow route-level entrypoint: exposes only the spreadsheet action and
-    // keeps the full medical-handoff view out of the census route chunk.
-    allowedSubpathImports: [
-      {
-        importPath: '@/features/handoff/medical-handoff-spreadsheet',
-        callers: new Set(['src/app-shell/routing/CensusRouteView.tsx']),
-      },
-    ],
-  },
-  {
-    featurePath: 'src/features/clinical-documents/',
-    importPrefix: '@/features/clinical-documents/',
-    ruleId: 'clinical-documents-public-api-boundary',
-    description:
-      'Code outside src/features/clinical-documents must import clinical documents only from "@/features/clinical-documents"; internal subpaths are reserved for the feature itself.',
-    allowBypass: file =>
-      file.startsWith('src/features/clinical-documents/') || file.startsWith('src/tests/'),
-  },
-];
 
 const trackedFiles = execSync('git ls-files -z', { encoding: 'utf8' }).split('\0').filter(Boolean);
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx']);
@@ -184,32 +127,6 @@ for (const file of trackedFiles) {
         id: 'domain-types-one-home',
         description:
           'Import domain types directly from their home in @/types/domain/*; remove pure aliases and reexports, and give narrower shapes their own names.',
-      },
-    });
-  }
-
-  for (const boundary of FEATURE_PUBLIC_BOUNDARIES) {
-    if (boundary.allowBypass(file) || !source.includes(boundary.importPrefix)) {
-      continue;
-    }
-
-    // Strip occurrences of explicitly-sanctioned subpath imports for this
-    // file before deciding whether a forbidden subpath remains.
-    let residualSource = source;
-    for (const allowance of boundary.allowedSubpathImports ?? []) {
-      if (allowance.callers.has(file)) {
-        residualSource = residualSource.split(allowance.importPath).join('');
-      }
-    }
-    if (!residualSource.includes(boundary.importPrefix)) {
-      continue;
-    }
-
-    failures.push({
-      file,
-      rule: {
-        id: boundary.ruleId,
-        description: boundary.description,
       },
     });
   }

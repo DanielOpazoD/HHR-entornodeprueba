@@ -117,10 +117,10 @@ describe('specialty reason across server and client boundaries', () => {
     const functionsRequire = createRequire(
       require.resolve('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js')
     );
-    const { https } = functionsRequire('firebase-functions/v1');
+    const { HttpsError } = functionsRequire('firebase-functions/v2/https');
     const admin = createClinicalAdminMock();
     admin.runTransaction.mockRejectedValueOnce(
-      new https.HttpsError('failed-precondition', 'Other failure', {
+      new HttpsError('failed-precondition', 'Other failure', {
         internalOnly: 'synthetic detail',
       })
     );

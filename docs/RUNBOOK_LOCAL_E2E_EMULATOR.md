@@ -117,7 +117,6 @@ Una vez exista `flow-performance-budget-summary.json` fresco, regenerar el resum
 
 ```bash
 node scripts/report-flow-performance-budget.mjs
-npm run report:operational-health
 npm run check:quality
 ```
 

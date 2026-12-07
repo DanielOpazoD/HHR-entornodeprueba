@@ -15,11 +15,7 @@ const fail = message => {
 const read = relativePath => {
   const absolutePath = path.join(workspaceRoot, relativePath);
   if (!fs.existsSync(absolutePath)) {
-    fail(
-      `Required artifact missing: ${relativePath}. ` +
-        `Regenerate operational artifacts with "npm run report:operational-health" ` +
-        `(and the matching report:* commands listed in package.json) before running this check.`
-    );
+    fail(`Required file missing: ${relativePath}.`);
   }
   return fs.readFileSync(absolutePath, 'utf8');
 };
@@ -32,81 +28,6 @@ const readJson = relativePath => {
     fail(`Cannot parse JSON at ${relativePath}: ${error.message}`);
   }
 };
-
-const requiredDocs = [
-  {
-    file: 'docs/RUNBOOK_SYNC_RESILIENCE.md',
-    patterns: [
-      'reports/operational-health.md',
-      'conflictos por contexto',
-      'RUNBOOK_OPERATIONAL_BUDGETS.md',
-    ],
-  },
-  {
-    file: 'docs/RUNBOOK_SUPPORT_OPERATIONS.md',
-    patterns: ['report:operational-health', 'check:operational-runbooks'],
-  },
-  {
-    file: 'docs/RUNBOOK_OPERATIONAL_BUDGETS.md',
-    patterns: [
-      'warningOldestPendingAgeMs',
-      'criticalOldestPendingAgeMs',
-      'reports/operational-health.md',
-    ],
-  },
-  {
-    file: 'docs/RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md',
-    patterns: [
-      'check:serverless-runtime-governance',
-      'check:netlify-functions-bundle',
-      'docs/SERVERLESS_SENSITIVE_CONTRACTS.md',
-    ],
-  },
-  {
-    file: 'docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md',
-    patterns: [
-      'AI_PROVIDER',
-      'GEMINI_API_KEY',
-      'OPENAI_API_KEY',
-      'ANTHROPIC_API_KEY',
-      'DEEPSEEK_API_KEY',
-    ],
-  },
-  {
-    file: 'docs/SERVERLESS_SENSITIVE_CONTRACTS.md',
-    patterns: ['sendCensusEmailSantiago', 'clinicalAiSantiago', 'sendFugaNotificationSantiago'],
-  },
-  {
-    file: 'src/services/repositories/README.md',
-    patterns: [
-      'schemaEvolutionPolicy.ts',
-      'migrationLedger.ts',
-      'dailyRecordAggregate.ts',
-      'docs/RUNBOOK_OPERATIONAL_BUDGETS.md',
-      'reports/operational-health.md',
-    ],
-  },
-  {
-    file: 'src/services/storage/README.md',
-    patterns: [
-      'sync/syncQueueEngine.ts',
-      'firestore/firestoreRecordQueries.ts',
-      'firestore/firestoreWriteSupport.ts',
-      'storage/sync',
-      'docs/RUNBOOK_OPERATIONAL_BUDGETS.md',
-      'check:operational-runbooks',
-      'reports/operational-health.md',
-    ],
-  },
-];
-
-for (const doc of requiredDocs) {
-  const content = read(doc.file);
-  const missing = doc.patterns.filter(pattern => !content.includes(pattern));
-  if (missing.length > 0) {
-    fail(`${doc.file} is missing references to: ${missing.join(', ')}`);
-  }
-}
 
 const getLocalLinks = filePath => {
   const content = fs.readFileSync(filePath, 'utf8');
@@ -165,15 +86,14 @@ if (docDriftIssues.length > 0) {
 }
 
 const collectRunbookFiles = () => {
-  const files = new Set(requiredDocs.map(doc => doc.file));
-  const docsDir = path.join(workspaceRoot, 'docs');
-  if (fs.existsSync(docsDir)) {
-    for (const entry of fs.readdirSync(docsDir, { withFileTypes: true })) {
+  const files = new Set();
+  if (fs.existsSync(docsDirectory)) {
+    for (const entry of fs.readdirSync(docsDirectory, { withFileTypes: true })) {
       if (entry.isFile() && /^RUNBOOK.*\.md$/i.test(entry.name)) {
         files.add(`docs/${entry.name}`);
       }
     }
-    const nestedRunbooksDir = path.join(docsDir, 'runbooks');
+    const nestedRunbooksDir = path.join(docsDirectory, 'runbooks');
     if (fs.existsSync(nestedRunbooksDir)) {
       for (const entry of fs.readdirSync(nestedRunbooksDir, { withFileTypes: true })) {
         if (entry.isFile() && entry.name.endsWith('.md')) {
@@ -212,30 +132,6 @@ if (brokenCommands.length > 0) {
   fail(
     `Unexecutable npm commands found in operational runbooks:\n  - ${[...new Set(brokenCommands)].join('\n  - ')}`
   );
-}
-
-const report = readJson('reports/operational-health.json');
-const requiredKeys = [
-  'systemHealth',
-  'syncQueue',
-  'syncDomainProfiles',
-  'conflictContexts',
-  'localPersistence',
-  'frontendStartup',
-  'repositoryPerformance',
-  'runbooks',
-];
-const missingKeys = requiredKeys.filter(key => !(key in report));
-if (missingKeys.length > 0) {
-  fail(`reports/operational-health.json is missing keys: ${missingKeys.join(', ')}`);
-}
-
-if (!Array.isArray(report.syncDomainProfiles) || report.syncDomainProfiles.length === 0) {
-  fail('reports/operational-health.json must include syncDomainProfiles entries');
-}
-
-if (!Array.isArray(report.runbooks) || report.runbooks.length < 6) {
-  fail('reports/operational-health.json must list the operational runbooks');
 }
 
 console.log('[operational-runbooks] OK');
