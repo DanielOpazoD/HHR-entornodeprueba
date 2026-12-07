@@ -193,12 +193,9 @@ describe('storage/sync cuarentena y recuperación', () => {
     // Tras descartar, el día queda libre para adoptar una lectura confirmada y recibir ediciones nuevas.
     const { listDailyRecordProjectionHolders } =
       await import('@/services/storage/sync/dexieSyncQueueQuarantine');
-    const { getPendingDailyRecordProjection } =
-      await import('@/services/storage/sync/dailyRecordSyncQueueReadService');
     const { createDexieSyncQueueStore } =
       await import('@/services/storage/sync/dexieSyncQueueStore');
     expect(await listDailyRecordProjectionHolders(date)).toEqual([]);
-    expect(await getPendingDailyRecordProjection(date)).toBeNull();
     const confirmed = makeRecord(date, 'v2-confirmed');
     const reconcile = vi.fn();
     expect(

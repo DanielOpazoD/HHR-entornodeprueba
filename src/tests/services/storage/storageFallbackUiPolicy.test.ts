@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  clearStorageAutoRecoveryAttempt,
   getStorageAutoRecoveryKey,
   getStorageFallbackNotice,
   hasAttemptedStorageAutoRecovery,
@@ -33,14 +32,6 @@ describe('storageFallbackUiPolicy', () => {
     markStoragePersistentFallbackObserved();
 
     expect(shouldShowStorageFallbackUi(true)).toBe(true);
-  });
-
-  it('clears the auto-recovery marker when requested', () => {
-    markStorageAutoRecoveryAttempted();
-
-    clearStorageAutoRecoveryAttempt();
-
-    expect(hasAttemptedStorageAutoRecovery()).toBe(false);
   });
 
   it('exposes a degraded operational notice for fallback mode', () => {

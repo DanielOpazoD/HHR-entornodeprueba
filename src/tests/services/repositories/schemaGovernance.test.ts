@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION } from '@/constants/version';
 import {
-  assertSchemaGovernanceIntegrity,
   getSchemaGovernanceIntegrity,
-  getSchemaMigratorRegistry,
-  isSchemaVersionAhead,
   migrateRecordSchemaToCurrent,
   resolveSchemaVersion,
 } from '@/services/repositories/schemaGovernance';
@@ -47,7 +44,6 @@ describe('schemaGovernance', () => {
     expect(result.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION + 1);
     expect(result.plan.skipped).toBe(true);
     expect(result.plan.appliedSteps).toEqual([]);
-    expect(isSchemaVersionAhead(result.record)).toBe(true);
     expect(result.plan.disposition).toBe('forward_incompatible');
   });
 
@@ -61,19 +57,10 @@ describe('schemaGovernance', () => {
 
   it('exposes a contiguous migrator registry compatible with current schema', () => {
     const integrity = getSchemaGovernanceIntegrity();
-    const registry = getSchemaMigratorRegistry();
 
     expect(integrity.ok).toBe(true);
     expect(integrity.missingMigrators).toEqual([]);
     expect(integrity.extraMigrators).toEqual([]);
-    expect(
-      Object.keys(registry)
-        .map(Number)
-        .sort((a, b) => a - b)
-    ).toEqual(integrity.expectedMigratorKeys);
-  });
-
-  it('asserts schema governance integrity without throwing for valid config', () => {
-    expect(() => assertSchemaGovernanceIntegrity()).not.toThrow();
+    expect(integrity.configuredMigratorKeys).toEqual(integrity.expectedMigratorKeys);
   });
 });

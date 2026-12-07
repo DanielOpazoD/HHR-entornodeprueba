@@ -2,13 +2,11 @@ import type { DailyRecordPartialWriteOptions } from '@/services/storage/firestor
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
+import { isPlainObject } from '@/utils/recordGuards';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 
 const CLINICAL_CRIB_ROOT_PATH = /^beds\.([^.]+)\.clinicalCrib$/;
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const collectCreatedClinicalCribPrefixes = (partialData: Record<string, unknown>): string[] => {
   const dottedPrefixes = Object.entries(partialData)

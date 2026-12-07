@@ -16,7 +16,6 @@ import type {
   JscanifyDocumentSession,
 } from './documentScannerTypes';
 
-export { mapScannerLuminance } from './documentFilterProfiles';
 export type { DocumentScanFilterMode } from './documentFilterProfiles';
 export { computeSha384Integrity, JSCANIFY_POC_METADATA } from './jscanifyWorkerRuntime';
 export type {

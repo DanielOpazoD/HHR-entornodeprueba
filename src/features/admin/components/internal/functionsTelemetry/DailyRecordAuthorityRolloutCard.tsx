@@ -4,7 +4,7 @@ import type {
   DailyRecordAuthorityRolloutRecommendation,
   DailyRecordAuthorityRolloutSummary,
 } from '@/features/admin/types/functionsTelemetry';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatTimestamp } from '@/utils/dateDisplayUtils';
 
 interface Props {
   summary: DailyRecordAuthorityRolloutSummary;
@@ -36,21 +36,15 @@ const recommendationCopy: Record<
   },
 };
 
-const formatDate = (iso?: string) => {
-  if (!iso) return '-';
-  try {
-    return new Date(iso).toLocaleString('es-CL', {
-      timeZone: CLINICAL_TIME_ZONE,
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
-  } catch {
-    return iso;
-  }
-};
+const formatDate = (iso?: string) =>
+  iso
+    ? (formatTimestamp(iso, {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }) ?? iso)
+    : '-';
 
 const Metric: React.FC<{ label: string; value: number }> = ({ label, value }) => (
   <div className="rounded-lg border border-current/10 bg-white/70 px-3 py-2">

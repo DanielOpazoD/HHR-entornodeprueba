@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildDefaultFugaAutomaticMessage,
-  buildFugaNotificationBody,
   normalizeRecipientList,
-  parseFugaRecipientConfig,
   resolveFugaRecipients,
   validateFugaNotificationRequest,
 } from '@/features/census/domain/fugaNotificationPolicy';
@@ -17,12 +15,14 @@ describe('criticalCoverageControllers', () => {
         'a@hospital.cl',
         'b@hospital.cl',
       ]);
-      expect(
-        parseFugaRecipientConfig('uno@hospital.cl; dos@hospital.cl\ntres@hospital.cl')
-      ).toEqual(['uno@hospital.cl', 'dos@hospital.cl', 'tres@hospital.cl']);
+      expect(normalizeRecipientList('uno@hospital.cl; dos@hospital.cl\ntres@hospital.cl')).toEqual([
+        'uno@hospital.cl',
+        'dos@hospital.cl',
+        'tres@hospital.cl',
+      ]);
     });
 
-    it('builds automatic and signed fuga messages', () => {
+    it('builds automatic fuga messages', () => {
       expect(
         buildDefaultFugaAutomaticMessage({
           patientName: 'Paciente Demo',
@@ -34,19 +34,6 @@ describe('criticalCoverageControllers', () => {
           recordDateLabel: '15/03/2026',
         })
       ).toContain('Especialidad: No especificada');
-
-      const withoutNote = buildFugaNotificationBody({
-        automaticMessage: 'Mensaje base',
-        nursesSignature: 'Enf. Uno / Enf. Dos',
-      });
-      const withNote = buildFugaNotificationBody({
-        automaticMessage: 'Mensaje base',
-        note: 'Detalle extra',
-      });
-
-      expect(withoutNote).not.toContain('Nota complementaria');
-      expect(withNote).toContain('Nota complementaria (ingresada por enfermería)');
-      expect(withNote).toContain('Hospital Hanga Roa');
     });
 
     it('resolves test, automatic psychiatry and manual recipients', () => {

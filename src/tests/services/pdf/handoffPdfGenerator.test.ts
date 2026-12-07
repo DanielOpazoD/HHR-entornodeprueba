@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateHandoffPdf } from '@/services/pdf/handoffPdfGenerator';
 import { openPdfPrintDialog } from '@/services/pdf/pdfBase';
-import { addNovedadesSection } from '@/services/pdf/handoffPdfSections';
+import { addNovedadesSection } from '@/services/pdf/handoffPdfLayoutSections';
 import { HANDOFF_PDF_PAGE_LAYOUT } from '@/services/pdf/handoffPdfPageLayout';
 
 const docMock = {
@@ -30,14 +30,23 @@ vi.mock('@/services/pdf/pdfBase', () => ({
   openPdfPrintDialog: vi.fn(),
 }));
 
-vi.mock('@/services/pdf/handoffPdfSections', () => ({
+vi.mock('@/services/pdf/handoffPdfLayoutSections', () => ({
   addHandoffHeader: vi.fn(async () => 20),
   addStaffAndChecklist: vi.fn(() => 40),
-  addPatientTable: vi.fn(() => 80),
-  addMovementsSummary: vi.fn(() => 120),
   addNovedadesSection: vi.fn(),
-  addCudyrTable: vi.fn(),
   addPageFooter: vi.fn(),
+}));
+
+vi.mock('@/services/pdf/handoffPdfPatientTableSection', () => ({
+  addPatientTable: vi.fn(() => 80),
+}));
+
+vi.mock('@/services/pdf/handoffPdfMovementsSummarySection', () => ({
+  addMovementsSummary: vi.fn(() => 120),
+}));
+
+vi.mock('@/services/pdf/handoffPdfCudyrSection', () => ({
+  addCudyrTable: vi.fn(),
 }));
 
 describe('handoffPdfGenerator', () => {

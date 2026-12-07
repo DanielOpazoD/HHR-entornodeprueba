@@ -5,7 +5,6 @@ import {
   escapeStyleText,
   sanitizeClinicalDocumentSheetClone,
   sanitizeCssValue,
-  waitForClinicalDocumentSheetAssets,
 } from '@/features/clinical-documents/services/clinicalDocumentPrintSupport';
 
 class MockFileReader {
@@ -88,27 +87,6 @@ describe('clinicalDocumentPrintSupport', () => {
     expect(printableSections).toHaveLength(1);
     expect(clone.textContent).toContain('Con contenido');
     expect(clone.textContent).not.toContain('Vacía');
-  });
-
-  it('waits for image load and font readiness before resolving', async () => {
-    vi.useFakeTimers();
-    const sheet = document.createElement('section');
-    const image = document.createElement('img');
-    Object.defineProperty(image, 'complete', { configurable: true, value: false });
-    Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 0 });
-    sheet.appendChild(image);
-
-    const ownerDocument = document;
-    Object.defineProperty(ownerDocument, 'fonts', {
-      configurable: true,
-      value: { ready: Promise.resolve({} as FontFaceSet) },
-    });
-
-    const waiting = waitForClinicalDocumentSheetAssets(sheet, ownerDocument, window);
-    image.dispatchEvent(new Event('load'));
-    await vi.runAllTimersAsync();
-    await waiting;
-    vi.useRealTimers();
   });
 
   it('escapes embedded </style> sequences for style tags', () => {

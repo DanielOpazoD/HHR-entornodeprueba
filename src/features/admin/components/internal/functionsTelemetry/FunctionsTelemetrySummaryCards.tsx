@@ -1,28 +1,22 @@
 import React from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Clock, Timer } from 'lucide-react';
 import type { FunctionsTelemetryServiceSummary } from '@/features/admin/types/functionsTelemetry';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatTimestamp } from '@/utils/dateDisplayUtils';
 
 interface Props {
   summaries: FunctionsTelemetryServiceSummary[];
 }
 
 const formatPct = (value: number) => `${Math.round(value * 100)}%`;
-const formatDate = (iso?: string) => {
-  if (!iso) return '—';
-  try {
-    return new Date(iso).toLocaleString('es-CL', {
-      timeZone: CLINICAL_TIME_ZONE,
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
-  } catch {
-    return iso;
-  }
-};
+const formatDate = (iso?: string) =>
+  iso
+    ? (formatTimestamp(iso, {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }) ?? iso)
+    : '—';
 
 const getErrorTone = (errorRate: number) => {
   if (errorRate >= 0.2) return 'bg-rose-50 border-rose-200 text-rose-700';

@@ -1,16 +1,11 @@
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { PatientData } from '@/types/domain/patient';
+import { removeAccents } from '@/utils/stringUtils';
 
 export const RESERVED_DIAGNOSIS = '[Diagnostico reservado]';
 
 const isPsychiatry = (value?: string): boolean =>
-  Boolean(
-    value
-      ?.normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .includes('psiquiatr')
-  );
+  Boolean(value && removeAccents(value).toLowerCase().includes('psiquiatr'));
 
 const hasPsychiatry = (patient?: Pick<PatientData, 'specialty' | 'secondarySpecialty'>): boolean =>
   isPsychiatry(patient?.specialty) || isPsychiatry(patient?.secondarySpecialty);

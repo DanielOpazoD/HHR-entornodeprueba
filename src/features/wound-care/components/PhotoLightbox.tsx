@@ -20,7 +20,7 @@ import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { formatFileSize, formatCompressionRatio } from '../controllers/photoUploadController';
 import { usePhotoLightboxZoom } from '../hooks/usePhotoLightboxZoom';
 import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCarePhotoTime';
-import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
+import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useScrollLock } from '@/hooks/useScrollLock';
 
@@ -35,10 +35,8 @@ interface PhotoLightboxProps {
   ) => Promise<{ success: boolean; error?: string }>;
 }
 
-const formatTakenDate = (photo: WoundCarePhoto): string => {
-  const [year, month, day] = resolvePhotoWallClock(photo).date.split('-');
-  return `${day}-${month}-${year}`;
-};
+const formatTakenDate = (photo: WoundCarePhoto): string =>
+  formatDateDDMMYYYY(resolvePhotoWallClock(photo).date);
 
 // ============================================================================
 // Component

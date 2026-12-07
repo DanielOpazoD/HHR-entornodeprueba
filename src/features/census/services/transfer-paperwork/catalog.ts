@@ -1,6 +1,7 @@
 import { salvador } from './salvador';
 import { torax, calvoMackenna, neurocirugia, asistenciaPublica } from './hospitalPacks';
 import type { TransferPaperworkPack } from './model';
+import { removeAccents } from '@/utils/stringUtils';
 export * from './model';
 
 export const transferPaperworkPacks: readonly TransferPaperworkPack[] = [
@@ -12,12 +13,7 @@ export const transferPaperworkPacks: readonly TransferPaperworkPack[] = [
 ];
 const aliases: Record<string, TransferPaperworkPack> = {};
 const normalize = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es-CL')
-    .trim()
-    .replace(/\s+/g, ' ');
+  removeAccents(value).toLocaleLowerCase('es-CL').trim().replace(/\s+/g, ' ');
 for (const [pack, names] of [
   [salvador, ['Hospital Salvador', 'Hospital del Salvador', 'HDS']],
   [torax, ['Instituto Nacional del Tórax', 'Instituto del Tórax', 'Hospital del Tórax', 'INT']],

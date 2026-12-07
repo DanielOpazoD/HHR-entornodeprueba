@@ -1,3 +1,5 @@
+import { removeAccents } from '@/utils/stringUtils';
+
 export interface TransferPaperworkPackSummary {
   id: string;
   label: string;
@@ -54,12 +56,7 @@ const summaries: readonly [TransferPaperworkPackSummary, readonly string[]][] = 
 ];
 
 const normalizeCenterName = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es-CL')
-    .trim()
-    .replace(/\s+/g, ' ');
+  removeAccents(value).toLocaleLowerCase('es-CL').trim().replace(/\s+/g, ' ');
 
 const summaryAliases: Record<string, TransferPaperworkPackSummary> = {};
 for (const [summary, names] of summaries) {
@@ -67,9 +64,6 @@ for (const [summary, names] of summaries) {
     summaryAliases[normalizeCenterName(name)] = summary;
   }
 }
-
-export const transferPaperworkPackSummaries: readonly TransferPaperworkPackSummary[] =
-  summaries.map(([summary]) => summary);
 
 export const resolveTransferPaperworkPackSummary = (
   center: string

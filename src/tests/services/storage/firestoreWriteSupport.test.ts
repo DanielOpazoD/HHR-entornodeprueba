@@ -61,110 +61,18 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
 }));
 
 import { collection, doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
-import { createMockDocRef, createMockDocSnapshot } from '@/tests/factories/firestoreSdkMocks';
+import { createMockDocSnapshot } from '@/tests/factories/firestoreSdkMocks';
 import {
   asFirestoreUpdatePayload,
-  assertFirestoreConcurrency,
-  ConcurrencyError,
   createDeletedRecordRef,
   saveHistorySnapshot,
 } from '@/services/storage/firestore/firestoreWriteSupport';
-
-const mockDocRef = createMockDocRef('hospitals/hospital-1/dailyRecords/2026-02-20');
 
 describe('firestoreWriteSupport', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // The hourly history cadence lives in localStorage; each test starts without prior copies.
     localStorage.clear();
-  });
-
-  it('throws concurrency error when remote version is newer than expected base', async () => {
-    vi.mocked(getDoc).mockResolvedValueOnce(
-      createMockDocSnapshot({ lastUpdated: '2026-02-20T10:00:00.000Z' })
-    );
-
-    await expect(
-      assertFirestoreConcurrency(mockDocRef, '2026-02-19T10:00:00.000Z', 'conflict message', 'save')
-    ).rejects.toBeInstanceOf(ConcurrencyError);
-  });
-
-  it('can enforce strict concurrency without the same-session tolerance window', async () => {
-    vi.mocked(getDoc).mockResolvedValueOnce(
-      createMockDocSnapshot({ lastUpdated: '2026-02-20T10:00:01.000Z' })
-    );
-
-    await expect(
-      assertFirestoreConcurrency(
-        mockDocRef,
-        '2026-02-20T10:00:00.000Z',
-        'conflict message',
-        'save',
-        { toleranceMs: 0 }
-      )
-    ).rejects.toBeInstanceOf(ConcurrencyError);
-  });
-
-  it('allows operation when the remote document is missing or older', async () => {
-    vi.mocked(getDoc)
-      .mockResolvedValueOnce(createMockDocSnapshot(undefined, { exists: false }))
-      .mockResolvedValueOnce(createMockDocSnapshot({ lastUpdated: Timestamp.now() }));
-
-    await expect(
-      assertFirestoreConcurrency(mockDocRef, '2026-02-20T10:00:00.000Z', 'conflict message', 'save')
-    ).resolves.toBeUndefined();
-
-    await expect(
-      assertFirestoreConcurrency(mockDocRef, '2026-02-20T10:00:00.000Z', 'conflict message', 'save')
-    ).resolves.toBeUndefined();
-  });
-
-  it('allows operation when expected base is missing', async () => {
-    await expect(
-      assertFirestoreConcurrency(mockDocRef, undefined, 'conflict message', 'save')
-    ).resolves.toBeUndefined();
-  });
-
-  it('records telemetry when concurrency verification fails for non-conflict reasons', async () => {
-    vi.mocked(getDoc).mockRejectedValueOnce(new Error('offline'));
-
-    await expect(
-      assertFirestoreConcurrency(mockDocRef, '2026-02-20T10:00:00.000Z', 'conflict message', 'save')
-    ).resolves.toBeUndefined();
-
-    expect(mockCreateOperationalError).not.toHaveBeenCalled();
-    expect(mockRecordOperationalErrorTelemetry).toHaveBeenCalledWith(
-      'firestore',
-      'verify_record_concurrency',
-      expect.any(Error),
-      expect.objectContaining({
-        code: 'firestore_concurrency_verification_failed',
-      })
-    );
-  });
-
-  it('fails closed and rethrows the verification error when failClosed is set', async () => {
-    const offline = new Error('offline');
-    vi.mocked(getDoc).mockRejectedValueOnce(offline);
-
-    await expect(
-      assertFirestoreConcurrency(
-        mockDocRef,
-        '2026-02-20T10:00:00.000Z',
-        'conflict message',
-        'partial update',
-        { failClosed: true }
-      )
-    ).rejects.toBe(offline);
-
-    expect(mockRecordOperationalErrorTelemetry).toHaveBeenCalledWith(
-      'firestore',
-      'verify_record_concurrency',
-      offline,
-      expect.objectContaining({
-        code: 'firestore_concurrency_verification_failed',
-      })
-    );
   });
 
   it('saves a history snapshot when the source record exists', async () => {

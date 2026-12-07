@@ -1,6 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { applyPatches } from '@/utils/patchUtils';
+import { isPlainObject } from '@/utils/recordGuards';
 import {
   PENDING_LOCAL_CENSUS_PATCH_FIELDS,
   isSameEpisodeForExplicitCensusPatch,
@@ -31,9 +32,6 @@ type PendingPatchStore = Record<string, PendingPatchEntry[]>;
 
 const pendingPatchRegistry = new Map<string, Map<string, PendingPatchEntry>>();
 let pendingPatchSequence = 0;
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const getNow = (): number => Date.now();
 

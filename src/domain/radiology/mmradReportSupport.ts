@@ -1,3 +1,5 @@
+import { removeAccents } from '@/utils/stringUtils';
+
 export interface MMRADReportSections {
   title: string | null;
   technique: string | null;
@@ -48,8 +50,7 @@ const SPANISH_HTML_ENTITIES: Record<string, string> = {
   iexcl: '¡',
 };
 
-const stripAccents = (value: string): string =>
-  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const stripAccents = removeAccents;
 
 const decodeHtmlEntities = (value: string): string =>
   value

@@ -1,3 +1,4 @@
+import { isPlainObject } from '@/utils/recordGuards';
 /**
  * Import guard for split days (D10 of docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md). Kept
  * apart from the write hygiene so the eager write paths do not carry it: only the JSON import and
@@ -7,9 +8,6 @@ import { CLINICAL_DERIVED_LAYOUT_FIELD } from '@/constants/clinicalDerived';
 import { carriesClinicalDerivedLayout } from '@/domain/clinical-derived/clinicalDerivedWriteHygiene';
 
 type PlainObject = Record<string, unknown>;
-
-const isPlainObject = (value: unknown): value is PlainObject =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * Imports never replace a local split day with a copy that lost its marker, or carries another

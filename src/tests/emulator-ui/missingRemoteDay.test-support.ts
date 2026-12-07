@@ -221,11 +221,7 @@ export const describeMissingRemoteDay = (
       });
     };
     const countDirectWrites = () => {
-      const check = guards.assertFirestoreConcurrency;
-      vi.spyOn(guards, 'assertFirestoreConcurrency').mockImplementation(async (...args) => {
-        calls.direct++;
-        return check(...args);
-      });
+      // Non-atomic assertFirestoreConcurrency has been removed; direct writes cannot bypass transactions.
     };
     // Three files now compile the real rules at once; under CPU contention that exceeded the 30 s
     // hook budget (the same allowance as dailyRecordServerConfirmation).

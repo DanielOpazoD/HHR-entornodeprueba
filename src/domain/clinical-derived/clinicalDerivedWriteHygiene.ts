@@ -1,3 +1,4 @@
+import { isPlainObject } from '@/utils/recordGuards';
 /**
  * Client write hygiene for split days (D3 and D9 of
  * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md). Only the server writes the marker and the
@@ -27,9 +28,6 @@ interface Holder {
   target: 'bed' | 'clinicalCrib';
   holder: PlainObject;
 }
-
-const isPlainObject = (value: unknown): value is PlainObject =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const hasOwn = (value: object, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(value, key);

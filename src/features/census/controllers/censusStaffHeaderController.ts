@@ -152,8 +152,6 @@ const collectHospitalizedPatients = (
   return patients;
 };
 
-export const collectHospitalizedPatientsForRecord = collectHospitalizedPatients;
-
 export const resolveAdmissionsCountForRecord = ({ beds, recordDate }: AdmissionsInput): number => {
   if (!recordDate) return 0;
 

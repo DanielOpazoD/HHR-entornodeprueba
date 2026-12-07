@@ -17,7 +17,6 @@
  *
  * FUNCIONES EXPORTADAS:
  *  - searchCIE10WithAI(query, signal?) → CIE10Entry[]
- *  - checkAIAvailability() → boolean
  *
  * SEGURIDAD:
  *  - En producción: SOLO usa endpoint serverless (key nunca en frontend)
@@ -67,104 +66,6 @@ describe('Búsqueda IA CIE-10 (cie10AISearch)', () => {
       const result = await cie10Module.searchCIE10WithAI('a');
       expect(result).toEqual([]);
       expect(aiRequestManager.enqueue).not.toHaveBeenCalled();
-    });
-  });
-
-  // ── checkAIAvailability: verificación de disponibilidad ──
-  describe('checkAIAvailability() — Verificar si IA está disponible', () => {
-    it('retorna true si el endpoint serverless responde available:true', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ available: true }),
-      } as Response);
-
-      const available = await cie10Module.checkAIAvailability();
-      expect(available).toBe(true);
-    });
-  });
-
-  describe('availability recovery', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-10-04T12:00:00Z'));
-      vi.stubEnv('DEV', false);
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    const response = (available: boolean) =>
-      ({ ok: true, json: async () => ({ available }) }) as Response;
-
-    it('shares one in-flight probe across concurrent callers', async () => {
-      let finish!: (value: Response) => void;
-      const pending = new Promise<Response>(resolve => {
-        finish = resolve;
-      });
-      mockFetch.mockReturnValue(pending);
-      const first = cie10Module.checkAIAvailability();
-      const second = cie10Module.checkAIAvailability();
-      await vi.advanceTimersByTimeAsync(0);
-      finish(response(true));
-      await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-    });
-
-    it.each(['network', 'unconfigured'])(
-      'recovers after a %s result without a page reload',
-      async failure => {
-        if (failure === 'network') mockFetch.mockRejectedValueOnce(new Error('offline'));
-        else mockFetch.mockResolvedValueOnce(response(false));
-        await expect(cie10Module.checkAIAvailability()).resolves.toBe(false);
-        await expect(cie10Module.checkAIAvailability()).resolves.toBe(false);
-        expect(mockFetch).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(30_000);
-        mockFetch.mockResolvedValueOnce(response(true));
-        await expect(cie10Module.checkAIAvailability()).resolves.toBe(true);
-        expect(mockFetch).toHaveBeenCalledTimes(2);
-      }
-    );
-
-    it('rechecks a successful probe after its bounded cache expires', async () => {
-      mockFetch.mockResolvedValueOnce(response(true));
-      await expect(cie10Module.checkAIAvailability()).resolves.toBe(true);
-      await vi.advanceTimersByTimeAsync(59_999);
-      await expect(cie10Module.checkAIAvailability()).resolves.toBe(true);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(1);
-      mockFetch.mockResolvedValueOnce(response(false));
-      await expect(cie10Module.checkAIAvailability()).resolves.toBe(false);
-    });
-
-    it('releases a stalled probe at the deadline and permits a later retry', async () => {
-      mockFetch.mockReturnValueOnce(new Promise<Response>(() => {}));
-      const pending = cie10Module.checkAIAvailability();
-      await vi.advanceTimersByTimeAsync(10_000);
-      await expect(pending).resolves.toBe(false);
-      const signal = mockFetch.mock.calls[0][1]?.signal;
-      expect(signal?.aborted).toBe(true);
-      expect(vi.getTimerCount()).toBe(0);
-      await vi.advanceTimersByTimeAsync(30_000);
-      mockFetch.mockResolvedValueOnce(response(true));
-      await expect(cie10Module.checkAIAvailability()).resolves.toBe(true);
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(vi.getTimerCount()).toBe(0);
-    });
-
-    it('does not let an older probe overwrite a newer successful search', async () => {
-      let finish!: (value: Response) => void;
-      mockFetch.mockReturnValueOnce(
-        new Promise<Response>(resolve => {
-          finish = resolve;
-        })
-      );
-      const probe = cie10Module.checkAIAvailability();
-      await vi.advanceTimersByTimeAsync(0);
-      mockFetch.mockResolvedValueOnce(response(true));
-      await cie10Module.searchCIE10WithAI('synthetic');
-      finish(response(false));
-      await expect(probe).resolves.toBe(true);
-      await expect(cie10Module.checkAIAvailability()).resolves.toBe(true);
     });
   });
 

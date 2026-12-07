@@ -54,6 +54,7 @@ const {
   buildAuthorityResponse,
   idempotentAuthority,
   recordAuthorityTelemetry,
+  writePostCommitHistorySnapshot,
 } = require('./dailyRecordAuthorityOutcome');
 
 /**
@@ -401,18 +402,7 @@ const createPatchHandler =
       });
       txnMs = Date.now() - txnStartedAt;
 
-      if (pendingHistoryData) {
-        const historyStartedAt = Date.now();
-        try {
-          await docRef.collection('history').doc(new Date().toISOString()).set(pendingHistoryData);
-        } catch (historyError) {
-          console.error(
-            'Daily record history snapshot failed after commit',
-            sanitizeLogValue({ date, error: historyError })
-          );
-        }
-        historyMs = Date.now() - historyStartedAt;
-      }
+      historyMs = await writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData });
 
       await recordAuthorityTelemetry({
         firestore,

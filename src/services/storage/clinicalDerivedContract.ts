@@ -1,3 +1,4 @@
+import { isPlainObject } from '@/utils/recordGuards';
 /**
  * Shared contract for the per-episode clinical data moved out of the daily record (phase 1a,
  * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md).
@@ -62,9 +63,6 @@ type PlainObject = Record<string, unknown>;
 const DOC_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
 // Firestore reserves ids shaped like `__x__`; the character class alone would accept them.
 const RESERVED_DOC_ID_PATTERN = /^__.*__$/;
-
-const isPlainObject = (value: unknown): value is PlainObject =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const hasOwn = (value: object, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(value, key);

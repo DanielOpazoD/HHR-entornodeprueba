@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/recordGuards';
 import {
   getTransferPaperworkFieldValue,
   transferPaperworkPacks,
@@ -31,9 +32,6 @@ export const getTransferPaperworkFieldModes = (
   }
   return ['visible', 'hidden'];
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const fixedText = (field: TransferPaperworkField, value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined;

@@ -18,15 +18,14 @@ describe('FeatureFlags', () => {
   });
 
   it('should return default values for flags', async () => {
-    const { featureFlags, isFeatureEnabled } =
-      await import('@/features/census/services/featureFlags');
+    const { featureFlags, FEATURE_FLAGS } = await import('@/features/census/services/featureFlags');
 
     // Check that defaults are respected
     expect(featureFlags.isEnabled('SPECIALTY_JEV_CONSULTATION')).toBe(
-      isFeatureEnabled('SPECIALTY_JEV_CONSULTATION')
+      FEATURE_FLAGS.SPECIALTY_JEV_CONSULTATION
     );
     expect(featureFlags.isEnabled('SPECIALTY_RULES_MEMORY')).toBe(
-      isFeatureEnabled('SPECIALTY_RULES_MEMORY')
+      FEATURE_FLAGS.SPECIALTY_RULES_MEMORY
     );
   });
 

@@ -6,6 +6,7 @@ const {
   authenticateSantiagoRequest,
   createRateLimiter,
   parseSantiagoJsonBody,
+  readResponseWithinLimit,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 
@@ -138,36 +139,6 @@ const isAllowedLocalFixtureUrl = (urlValue, env = process.env) => {
 
 const isAllowedPrescriptionImageSource = (urlValue, env = process.env) =>
   isAllowedFirebasePrescriptionUrl(urlValue, env) || isAllowedLocalFixtureUrl(urlValue, env);
-
-const readResponseWithinLimit = async (response, maxBytes) => {
-  const contentLength = Number(response.headers.get('content-length') || 0);
-  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    await response.body?.cancel().catch(() => undefined);
-    return null;
-  }
-  if (!response.body || typeof response.body.getReader !== 'function') {
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return buffer.length > maxBytes ? null : buffer;
-  }
-  const reader = response.body.getReader();
-  const chunks = [];
-  let totalBytes = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.length;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, totalBytes);
-};
 
 const defaultTransformImage = async (input, options) => {
   const sharpModule = require('sharp');

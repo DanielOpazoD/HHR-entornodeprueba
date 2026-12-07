@@ -22,8 +22,6 @@ vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getAllRecords: mocks.getAllRecords,
-  saveRecordsStrict: mocks.saveRecordsStrict,
-
   getRecordsRange: mocks.getRecordsRange,
   // The range readers admit every day: this suite is about the backup section, not admission.
   admitLocalRecords: vi.fn(async (candidates: { record: DailyRecord }[]) =>

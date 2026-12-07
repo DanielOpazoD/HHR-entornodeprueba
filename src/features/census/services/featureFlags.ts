@@ -100,5 +100,3 @@ const createFeatureFlagsService = () => {
 };
 
 export const featureFlags = createFeatureFlagsService();
-
-export const isFeatureEnabled = (flag: FeatureFlag): boolean => featureFlags.isEnabled(flag);

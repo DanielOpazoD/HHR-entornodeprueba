@@ -8,7 +8,7 @@
 
 import { CIE10Entry } from '@/services/terminology/cie10SpanishDatabase';
 import { aiRequestManager } from './aiRequestManager';
-import { callLocalAI, getLocalDevProviderConfig } from './aiProviderConfig';
+import { callLocalAI } from './aiProviderConfig';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
@@ -17,21 +17,6 @@ import {
   Cie10SearchResponseSchema,
   type Cie10SearchRequest,
 } from '@/shared/contracts/serverless';
-
-let aiIsAvailable = false;
-let availabilityExpiresAt = 0;
-let availabilityVersion = 0;
-let availabilityCheck: Promise<boolean> | null = null;
-const AVAILABLE_CACHE_MS = 60_000;
-const UNAVAILABLE_CACHE_MS = 30_000;
-const AVAILABILITY_TIMEOUT_MS = 10_000;
-
-function rememberAvailability(available: boolean): boolean {
-  aiIsAvailable = available;
-  availabilityExpiresAt = Date.now() + (available ? AVAILABLE_CACHE_MS : UNAVAILABLE_CACHE_MS);
-  availabilityVersion += 1;
-  return available;
-}
 
 const parseAIResults = (rawText: string): CIE10Entry[] => {
   const text = rawText.trim();
@@ -173,58 +158,17 @@ export async function searchCIE10WithAI(
       joinedSignal?.throwIfAborted();
 
       if (serverlessResult.available) {
-        rememberAvailability(true);
         return serverlessResult.results;
       }
 
       const localResults = await searchWithLocalDevAPI(query, joinedSignal);
       joinedSignal?.throwIfAborted();
       if (localResults.length > 0) {
-        rememberAvailability(true);
         return localResults;
       }
 
-      rememberAvailability(false);
       return [];
     },
     signal
   );
-}
-
-export async function checkAIAvailability(): Promise<boolean> {
-  if (Date.now() < availabilityExpiresAt) return aiIsAvailable;
-  if (availabilityCheck) return availabilityCheck;
-
-  const version = availabilityVersion;
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<{ available: boolean }>(resolve => {
-    timer = setTimeout(() => {
-      controller.abort();
-      resolve({ available: false });
-    }, AVAILABILITY_TIMEOUT_MS);
-  });
-
-  availabilityCheck = (async () => {
-    let available = false;
-    try {
-      const result = await Promise.race([
-        searchWithServerlessFunction('', controller.signal),
-        deadline,
-      ]);
-      available = result.available;
-    } catch {
-      // A deadline or unavailable endpoint must not disable AI for the whole session.
-    } finally {
-      clearTimeout(timer);
-    }
-
-    // A completed search is newer evidence than this probe.
-    if (version !== availabilityVersion) return aiIsAvailable;
-    return rememberAvailability(available || Boolean(getLocalDevProviderConfig()));
-  })().finally(() => {
-    availabilityCheck = null;
-  });
-
-  return availabilityCheck;
 }

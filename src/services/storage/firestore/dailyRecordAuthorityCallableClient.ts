@@ -94,12 +94,6 @@ export interface DailyRecordAuthorityPatchCallablePayload {
 }
 
 /**
- * Las callables de autoridad del censo se sirven en Cloud Functions Gen 2 Santiago
- * (`southamerica-west1`), colocalizadas con Firestore.
- */
-export const DAILY_RECORD_AUTHORITY_FUNCTIONS_REGION = 'southamerica-west1';
-
-/**
  * Techo explícito por llamada. El default del SDK (70 s) alargaba los cuelgues:
  * un patch caliente tarda 1,4–2,5 s y un guardado completo frío < 20 s, así que
  * 45 s ya es patológico y conviene fallar para que la recuperación actúe.

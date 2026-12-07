@@ -17,8 +17,7 @@ interface RunConfirmedMovementActionParams {
 }
 
 export type ConfirmedMovementActionResult =
-  | { ok: true; executed: boolean }
-  | { ok: false; error: Error };
+  { ok: true; executed: boolean } | { ok: false; error: Error };
 
 const resolveError = (error: unknown): Error => {
   if (error instanceof Error) {
@@ -52,18 +51,6 @@ export const DISCHARGE_UNDO_CONFIRM_DIALOG: MovementConfirmDialog = {
   cancelText: 'Cancelar',
   variant: 'warning',
 };
-
-export const buildDischargeWithActiveTransferConfirmDialog = (
-  patientName?: string
-): MovementConfirmDialog => ({
-  title: 'Traslado en curso',
-  message: patientName
-    ? `El paciente ${patientName} tiene una gestión de traslado activa. La acción más probable en este caso es usar el botón "Trasladar" para registrar el traslado efectivo. ¿Deseas darlo de alta de todas formas?`
-    : 'Este paciente tiene una gestión de traslado activa. La acción más probable en este caso es usar el botón "Trasladar" para registrar el traslado efectivo. ¿Deseas darlo de alta de todas formas?',
-  confirmText: 'Dar de alta igualmente',
-  cancelText: 'Cancelar',
-  variant: 'warning',
-});
 
 export const DISCHARGE_DELETE_CONFIRM_DIALOG: MovementConfirmDialog = {
   title: 'Eliminar alta',

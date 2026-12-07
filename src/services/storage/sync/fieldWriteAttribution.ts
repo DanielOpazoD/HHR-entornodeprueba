@@ -1,5 +1,6 @@
 import { getValueAtPath } from '@/services/repositories/conflictResolutionUtils';
 import { resolveOptionalBaseRevision } from './syncTaskContractPolicy';
+import { isRecord } from '@/utils/recordGuards';
 
 /**
  * Which edit wrote each field of a stored day, as the server records it in `meta.fieldWrites`
@@ -21,9 +22,6 @@ export interface FieldWrite {
    */
   credible: boolean;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value ? value : undefined;

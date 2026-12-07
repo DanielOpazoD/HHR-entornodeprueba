@@ -1,4 +1,5 @@
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
+import { removeAccents } from '@/utils/stringUtils';
 
 export interface DiscoveredTreatingPhysician {
   practitionerId: string;
@@ -6,9 +7,7 @@ export interface DiscoveredTreatingPhysician {
 }
 
 const normalizedName = (value?: string): string =>
-  (value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  removeAccents(value ?? '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLocaleLowerCase('es-CL');
@@ -87,9 +86,8 @@ const uniqueCatalogByName = (
     grouped.set(key, [...(grouped.get(key) ?? []), item]);
   }
   return new Map(
-    [...grouped.entries()].flatMap(
-      ([key, items]): Array<[string, ProfessionalCatalogItem]> =>
-        items.length === 1 && items[0] ? [[key, items[0]]] : []
+    [...grouped.entries()].flatMap(([key, items]): Array<[string, ProfessionalCatalogItem]> =>
+      items.length === 1 && items[0] ? [[key, items[0]]] : []
     )
   );
 };

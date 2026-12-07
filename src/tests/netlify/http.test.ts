@@ -10,11 +10,9 @@ import {
   buildCorsHeaders,
   buildCorsPreflightResponse,
   buildJsonResponse,
-  buildTextResponse,
   getClientIp,
   isRateLimited,
   buildTooManyRequestsResponse,
-  parseJsonBody,
 } from '../../../netlify/functions/lib/http';
 
 describe('http utilities', () => {
@@ -271,20 +269,6 @@ describe('http utilities', () => {
     });
   });
 
-  /* ── buildTextResponse ───────────────────────────────────────────────── */
-
-  describe('buildTextResponse', () => {
-    it('sets Content-Type to text/plain', () => {
-      const res = buildTextResponse(200, 'hello');
-      expect(res.headers['Content-Type']).toBe('text/plain; charset=utf-8');
-    });
-
-    it('returns the body as-is', () => {
-      const res = buildTextResponse(200, 'hello world');
-      expect(res.body).toBe('hello world');
-    });
-  });
-
   /* ── getClientIp ─────────────────────────────────────────────────────── */
 
   describe('getClientIp', () => {
@@ -384,33 +368,6 @@ describe('http utilities', () => {
       expect(res.statusCode).toBe(429);
       expect(headers['Retry-After']).toBe('60');
       expect(res.body).toContain('Demasiadas solicitudes');
-    });
-  });
-
-  /* ── parseJsonBody ───────────────────────────────────────────────────── */
-
-  describe('parseJsonBody', () => {
-    it('returns error for null body', () => {
-      const result = parseJsonBody(null);
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error).toContain('falta el cuerpo');
-    });
-
-    it('returns error for undefined body', () => {
-      const result = parseJsonBody(undefined);
-      expect(result.ok).toBe(false);
-    });
-
-    it('parses valid JSON', () => {
-      const result = parseJsonBody<{ name: string }>('{"name":"test"}');
-      expect(result.ok).toBe(true);
-      if (result.ok) expect(result.value).toEqual({ name: 'test' });
-    });
-
-    it('returns error for invalid JSON', () => {
-      const result = parseJsonBody('{not json}');
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error).toContain('no es JSON');
     });
   });
 });

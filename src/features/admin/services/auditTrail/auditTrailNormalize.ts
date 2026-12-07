@@ -1,4 +1,5 @@
 import type { AuditLogEntry } from '@/types/auditLogTypes';
+import { isPlainObject } from '@/utils/recordGuards';
 import type {
   AuditTrailChange,
   AuditTrailEvent,
@@ -40,9 +41,6 @@ export const parseAuditTrailTimestamp = (value: unknown): number | null => {
   }
   return null;
 };
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
