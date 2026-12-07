@@ -7,7 +7,7 @@ import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entitie
 import { useClinicalDocumentWorkspaceExportActions } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceExportActions';
 import { httpsCallable } from 'firebase/functions';
 import { generateClinicalDocumentPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfService';
-import * as printOpenUseCase from '@/features/clinical-documents/use-cases/clinicalDocumentPrintOpenUseCase';
+import * as browserPrintService from '@/features/clinical-documents/services/clinicalDocumentBrowserPrintService';
 
 vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
 vi.mock('@/features/clinical-documents/services/clinicalDocumentPdfService', () => ({
@@ -17,13 +17,13 @@ vi.mock('@/features/clinical-documents/services/clinicalDocumentPdfService', () 
 const recordCriticalClinicalAction = vi.hoisted(() => vi.fn());
 const logEvent = vi.hoisted(() => vi.fn());
 
-vi.mock('@/features/clinical-documents/use-cases/clinicalDocumentPrintOpenUseCase', async () => {
+vi.mock('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService', async () => {
   const actual = await vi.importActual<
-    typeof import('@/features/clinical-documents/use-cases/clinicalDocumentPrintOpenUseCase')
-  >('@/features/clinical-documents/use-cases/clinicalDocumentPrintOpenUseCase');
+    typeof import('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService')
+  >('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService');
   return {
     ...actual,
-    executeOpenClinicalDocumentPrint: vi.fn(),
+    openClinicalDocumentBrowserPrintPreview: vi.fn(),
   };
 });
 
@@ -77,11 +77,11 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(printOpenUseCase.executeOpenClinicalDocumentPrint).mockResolvedValue(true);
+    vi.mocked(browserPrintService.openClinicalDocumentBrowserPrintPreview).mockResolvedValue(true);
   });
 
   it('warns when print preview cannot be prepared', async () => {
-    vi.mocked(printOpenUseCase.executeOpenClinicalDocumentPrint).mockResolvedValue(false);
+    vi.mocked(browserPrintService.openClinicalDocumentBrowserPrintPreview).mockResolvedValue(false);
     const document = buildRecord();
 
     const { result } = renderHook(() =>
@@ -125,9 +125,15 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
       await result.current.handlePrint();
     });
 
-    expect(printOpenUseCase.executeOpenClinicalDocumentPrint).toHaveBeenCalledWith(document, {
-      annexMode: 'include',
-    });
+    expect(browserPrintService.openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
+      document.title,
+      document.documentType,
+      document.ieehDraft,
+      {
+        annexMode: 'include',
+        includePatientSignature: true,
+      }
+    );
     expect(recordCriticalClinicalAction).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'clinical_document_print_preview_opened',
@@ -169,9 +175,15 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
       await result.current.handlePrint();
     });
 
-    expect(printOpenUseCase.executeOpenClinicalDocumentPrint).toHaveBeenCalledWith(document, {
-      annexMode: 'exclude',
-    });
+    expect(browserPrintService.openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
+      document.title,
+      document.documentType,
+      document.ieehDraft,
+      {
+        annexMode: 'exclude',
+        includePatientSignature: true,
+      }
+    );
     expect(httpsCallable).not.toHaveBeenCalled();
     expect(generateClinicalDocumentPdfBlob).not.toHaveBeenCalled();
   });
@@ -191,12 +203,14 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
       await result.current.handlePrintAnnex();
     });
 
-    expect(printOpenUseCase.executeOpenClinicalDocumentPrint).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: document.id,
-        title: expect.stringContaining('Anexo del documento'),
-      }),
-      { annexMode: 'annex_only' }
+    expect(browserPrintService.openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
+      expect.stringContaining('Anexo del documento'),
+      document.documentType,
+      document.ieehDraft,
+      {
+        annexMode: 'annex_only',
+        includePatientSignature: true,
+      }
     );
     expect(httpsCallable).not.toHaveBeenCalled();
     expect(generateClinicalDocumentPdfBlob).not.toHaveBeenCalled();

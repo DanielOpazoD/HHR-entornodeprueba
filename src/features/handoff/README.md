@@ -21,8 +21,7 @@ WhatsApp) se retiro; un enlace viejo a `/medical-handoff` abre el censo.
 ## Contratos principales
 
 - La logica de negocio nueva entra en `domain/handoff`.
-- Los controllers de pantalla (`handoffViewController`, `clinicalEventsPanelController`)
-  concentran wiring puro,
+- El controller de pantalla (`handoffViewController`) concentra wiring puro,
   presentation policy y payload normalization; la UI no debe reabsorber esas decisiones.
 - El source productivo no debe importar el barrel `features/handoff/controllers`.
 
@@ -34,8 +33,6 @@ WhatsApp) se retiro; un enlace viejo a `/medical-handoff` abre el censo.
   de vista y `document.title`), que toma sus decisiones puras de `handoffViewController.ts`.
 - Quien puede abrir y editar la entrega lo decide el router con su predicado de acceso
   (`readOnly`); la pantalla no vuelve a decidir por rol.
-- `ClinicalEventsPanel.tsx` debe limitarse a estado local de UI; sorting, defaults y normalizacion
-  del formulario deben salir por `clinicalEventsPanelController.ts`.
 - Las filas de la entrega se identifican por paciente y episodio, no solo por cama: una nota escrita
   para un paciente nunca se guarda en el que ocupa la cama despues.
 - El permiso `MEDICAL_HANDOFF` ya no abre una pantalla: solo muestra el boton de la planilla en el censo.
@@ -58,8 +55,6 @@ protegiendo CUDYR y las correcciones de dias anteriores.
 
 - [handoffViewController.ts](controllers/handoffViewController.ts)
   para titulo, audit descriptor, camas y pacientes visibles, nota de enfermeria y bindings del shell.
-- [clinicalEventsPanelController.ts](controllers/clinicalEventsPanelController.ts)
-  para defaults, sorting y payload del panel de eventos clinicos.
 
 El consumo externo a la feature debe entrar por `@/features/handoff`. Los imports profundos a
 `components/`, `controllers/`, `hooks/` o bridges internos quedan reservados para implementación

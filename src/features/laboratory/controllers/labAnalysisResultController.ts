@@ -5,31 +5,12 @@ import type {
   LabTrendGroup,
   LabTrendPoint,
 } from '@/types/domain/labAnalyticsTypes';
-import { COMPARISON_ORDER } from '../constants/labComparisonCatalogConstants';
 import { TREND_GROUPS } from '../constants/labTrendConstants';
 import { parseDateDDMMYYYY } from './labFormattingController';
+import { comparisonSortIndex, findTrendGroup } from './labAnalyticsVariableController';
 import type { ProcessedFindings } from './labAnalyticsContracts';
 
 type BilirubinByColumn = Record<string, { total?: string; directa?: string; indirecta?: string }>;
-
-const findTrendGroup = (analysis: string): string | null => {
-  const lower = analysis.toLowerCase();
-  for (const group of TREND_GROUPS) {
-    if (group.patterns.some(p => lower.includes(p.toLowerCase()))) {
-      return group.label;
-    }
-  }
-  return null;
-};
-
-const comparisonSortIndex = (name: string): number => {
-  const lower = name.toLowerCase();
-  for (let i = 0; i < COMPARISON_ORDER.length; i++) {
-    const entry = COMPARISON_ORDER[i];
-    if (entry && lower.includes(entry.toLowerCase())) return i;
-  }
-  return COMPARISON_ORDER.length + 1;
-};
 
 /** Merge bilirrubina Total/Directa/Indirecta into a single comparison row. */
 export const mergeBilirrubinas = (

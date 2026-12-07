@@ -7,16 +7,30 @@ import type { ClinicalEvent } from '@/types/domain/patient';
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react';
 import clsx from 'clsx';
 import { formatHandoffDate } from '@/shared/handoff/handoffPresentation';
-import {
-  buildClinicalEventAddForm,
-  buildClinicalEventEditForm,
-  buildClinicalEventSubmission,
-  buildClinicalEventToday,
-  canSaveClinicalEventForm,
-  EMPTY_CLINICAL_EVENT_FORM,
-  type ClinicalEventFormData,
-  sortClinicalEventsByDateDesc,
-} from '@/features/handoff/controllers/clinicalEventsPanelController';
+import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+
+interface ClinicalEventFormData {
+  name: string;
+  date: string;
+  note: string;
+}
+
+const EMPTY_CLINICAL_EVENT_FORM: ClinicalEventFormData = {
+  name: '',
+  date: '',
+  note: '',
+};
+
+const canSaveClinicalEventForm = (formData: ClinicalEventFormData): boolean =>
+  formData.name.trim().length > 0 && formData.date.length > 0;
+
+const buildClinicalEventSubmission = (
+  formData: ClinicalEventFormData
+): Omit<ClinicalEvent, 'id' | 'createdAt'> => ({
+  name: formData.name.trim(),
+  date: formData.date,
+  note: formData.note.trim() || undefined,
+});
 
 interface ClinicalEventsPanelProps {
   events: ClinicalEvent[];
@@ -39,16 +53,16 @@ export const ClinicalEventsPanel: React.FC<ClinicalEventsPanelProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Get today's date in YYYY-MM-DD format
-  const today = buildClinicalEventToday(new Date().toISOString());
+  const today = getClinicalCalendarDateISO();
 
   const handleStartAdd = useCallback(() => {
-    setFormData(buildClinicalEventAddForm(today));
+    setFormData({ name: '', date: today, note: '' });
     setIsAddingNew(true);
     setEditingId(null);
   }, [today]);
 
   const handleStartEdit = useCallback((event: ClinicalEvent) => {
-    setFormData(buildClinicalEventEditForm(event));
+    setFormData({ name: event.name, date: event.date, note: event.note || '' });
     setEditingId(event.id);
     setIsAddingNew(false);
   }, []);
@@ -81,7 +95,9 @@ export const ClinicalEventsPanel: React.FC<ClinicalEventsPanelProps> = ({
   );
 
   // Sort events by date (newest first)
-  const sortedEvents = sortClinicalEventsByDateDesc(events);
+  const sortedEvents = [...events].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
 
   return (
     <div className="mt-2 border-t border-slate-200 pt-2 print:hidden">

@@ -1,4 +1,5 @@
 import { CLINICAL_ATTACHMENT_DIRECT_IMAGE_MAX_BYTES } from '@/features/clinical-documents/controllers/clinicalAttachmentFilePolicy';
+import { canvasToBlob } from '@/utils/canvasToBlob';
 
 export type ClinicalAttachmentImageCompressionResult =
   | { status: 'not_needed'; file: File }
@@ -29,15 +30,6 @@ const createCompressedFile = (blob: Blob, originalFile: File): File =>
   new File([blob], withImageExtension(originalFile.name, blob.type || originalFile.type), {
     type: blob.type || originalFile.type || 'image/jpeg',
     lastModified: Date.now(),
-  });
-
-const canvasToBlob = (
-  canvas: HTMLCanvasElement,
-  contentType: string,
-  quality: number
-): Promise<Blob | null> =>
-  new Promise(resolve => {
-    canvas.toBlob(resolve, contentType || 'image/jpeg', quality);
   });
 
 const buildQualityAttempts = (initialQuality: number): number[] => {

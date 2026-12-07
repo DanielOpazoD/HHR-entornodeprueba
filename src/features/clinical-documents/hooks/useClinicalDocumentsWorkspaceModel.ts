@@ -4,14 +4,17 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { useAuth } from '@/context/AuthContext';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
-
+import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
+import type {
+  ClinicalDocumentSheetAnnexBinding,
+  ClinicalDocumentSheetAttachmentsBinding,
+  ClinicalDocumentSheetDocumentActions,
+  ClinicalDocumentSheetIeehBinding,
+  ClinicalDocumentSheetIndicationsCatalogBinding,
+  ClinicalDocumentSheetSignatureBinding,
+  ClinicalDocumentUploadPastedImage,
+} from '@/features/clinical-documents/components/clinicalDocumentSheetShared';
 import type { ClinicalDocumentsSidebarProps } from '@/features/clinical-documents/contracts/clinicalDocumentsSidebarContracts';
-import {
-  buildClinicalDocumentsWorkspaceSheetModel,
-  buildClinicalDocumentsWorkspaceSidebarProps,
-  scrollToClinicalDocumentAnnex,
-  type ClinicalDocumentsWorkspaceSheetModel,
-} from '@/features/clinical-documents/controllers/clinicalDocumentsWorkspaceViewModel';
 import { useClinicalDocumentIndicationsCatalog } from '@/features/clinical-documents/hooks/useClinicalDocumentIndicationsCatalog';
 import { useClinicalAttachments } from '@/features/clinical-documents/hooks/useClinicalAttachments';
 import { useClinicalDocumentWorkspaceBootstrap } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceBootstrap';
@@ -21,27 +24,36 @@ import { useClinicalDocumentWorkspaceExportActions } from '@/features/clinical-d
 import { useClinicalDocumentSignatureProfile } from '@/features/clinical-documents/hooks/useClinicalDocumentSignatureProfile';
 import { buildClinicalDocumentSignatureProfileFromDraft } from '@/features/clinical-documents/services/clinicalDocumentSignatureProfileService';
 import {
+  buildRestoreClinicalDocumentTemplateConfirmOptions,
+  canApplyClinicalDocumentTemplateSelection,
   canDeleteClinicalDocumentFromWorkspace,
   mergeDraftIntoClinicalDocumentsSidebar,
   resolveClinicalDocumentsWorkspaceAccessState,
 } from './clinicalDocumentsWorkspaceModelSupport';
 import { useNotification } from '@/context/UIContext';
-import { buildClinicalDocumentWorkspaceNotifyPort } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
 
-const useClinicalDocumentsWorkspaceNotifyPort = () => {
-  const { success, warning, error: notifyError, info, confirm } = useNotification();
+export interface ClinicalDocumentsWorkspaceChromeModel {
+  isSaving: boolean;
+  lastSavedAt?: string;
+  hasLocalDraftChanges: boolean;
+  flushPendingAutosave: () => void;
+  onPrint: () => void;
+  onRestoreTemplate: () => void;
+}
 
-  const notifyPort = useMemo(
-    () => buildClinicalDocumentWorkspaceNotifyPort(success, warning, notifyError, info, confirm),
-    [confirm, info, notifyError, success, warning]
-  );
-
-  return {
-    notifyPort,
-    info,
-    confirm,
-  };
-};
+export interface ClinicalDocumentsWorkspaceSheetModel {
+  selectedDocument: ClinicalDocumentRecord | null;
+  canEdit: boolean;
+  chrome: ClinicalDocumentsWorkspaceChromeModel;
+  documentActions: ClinicalDocumentSheetDocumentActions;
+  indicationsCatalog: ClinicalDocumentSheetIndicationsCatalogBinding;
+  attachments: ClinicalDocumentSheetAttachmentsBinding;
+  annex: ClinicalDocumentSheetAnnexBinding;
+  ieeh: ClinicalDocumentSheetIeehBinding;
+  signature: ClinicalDocumentSheetSignatureBinding;
+  onUploadPastedImage: ClinicalDocumentUploadPastedImage;
+  onImagePasteRejected: (message: string) => void;
+}
 
 interface UseClinicalDocumentsWorkspaceModelParams {
   patient: ClinicalDocumentsWorkspacePatientContract;
@@ -64,7 +76,11 @@ export const useClinicalDocumentsWorkspaceModel = ({
   isActive,
 }: UseClinicalDocumentsWorkspaceModelParams): ClinicalDocumentsWorkspaceModel => {
   const { currentUser: user, role } = useAuth();
-  const { notifyPort, info, confirm } = useClinicalDocumentsWorkspaceNotifyPort();
+  const { success, warning, error: notifyError, info, confirm } = useNotification();
+  const notifyPort = useMemo(
+    () => ({ success, warning, error: notifyError, info, confirm }),
+    [confirm, info, notifyError, success, warning]
+  );
   const [isImportingWithAi, setIsImportingWithAi] = useState(false);
 
   const {
@@ -289,13 +305,36 @@ export const useClinicalDocumentsWorkspaceModel = ({
     });
 
   const scrollToAnnex = useCallback(() => {
-    scrollToClinicalDocumentAnnex();
+    window.setTimeout(() => {
+      document
+        .querySelector('.clinical-document-annex-page')
+        ?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
   }, []);
+
+  const handleToggleAnnex = useCallback(() => {
+    if (!canEdit || !draft) return;
+    if (draft.annexContent == null) {
+      patchAnnexContent('<br>');
+    }
+    scrollToAnnex();
+  }, [canEdit, draft, patchAnnexContent, scrollToAnnex]);
+
+  const handleRestoreTemplate = useCallback(async () => {
+    if (!canApplyClinicalDocumentTemplateSelection({ draft, canEdit })) return;
+    const confirmed = await confirm(buildRestoreClinicalDocumentTemplateConfirmOptions());
+    if (!confirmed) return;
+    restoreTemplateContent();
+    info(
+      'Plantilla reestablecida',
+      'El documento volvió a su estructura base y quedó listo para seguir editando.'
+    );
+  }, [canEdit, confirm, draft, info, restoreTemplateContent]);
 
   return {
     canRead,
     episodeKey: episode.episodeKey,
-    sidebarProps: buildClinicalDocumentsWorkspaceSidebarProps({
+    sidebarProps: {
       canEdit,
       canDelete,
       canDeleteDocument,
@@ -304,53 +343,41 @@ export const useClinicalDocumentsWorkspaceModel = ({
       patientRut: patient.rut,
       templates,
       selectedTemplateId,
-      selectedDocumentId,
+      onSelectTemplate: setSelectedTemplateId,
+      onCreateDocument: () => void createDocument(),
       documents: sidebarDocuments,
       readStatus,
       retryDocuments,
-      draft,
-      setSelectedTemplateId,
-      setSelectedDocumentId: guardedSetSelectedDocumentId,
-      createDocument,
-      handleDuplicateDocument,
-      handleDeleteDocument,
-      handleExportJson,
-      handleImportJson,
-      handleImportWithAi: handleImportWithAiProgress,
+      selectedDocumentId,
+      onSelectDocument: guardedSetSelectedDocumentId,
+      onDuplicateDocument: document => void handleDuplicateDocument(document),
+      onDeleteDocument: document => void handleDeleteDocument(document),
+      onExportJson: handleExportJson,
+      onImportJson: file => void handleImportJson(file),
+      onImportWithAi: file => void handleImportWithAiProgress(file),
       isImportingWithAi,
-      addClinicalUpdate,
-      patchAnnexContent,
-      patchSectionTitle,
-      patchSection,
-      scrollToAnnex,
-    }),
-    sheetModel: buildClinicalDocumentsWorkspaceSheetModel({
+      onAddClinicalUpdate: canEdit ? addClinicalUpdate : undefined,
+      onToggleAnnex: canEdit ? handleToggleAnnex : undefined,
+      hasAnnex: draft?.annexContent != null,
+      onRestoreVersionSection:
+        canEdit && draft
+          ? section => {
+              patchSectionTitle(section.sectionId, section.title);
+              patchSection(section.sectionId, section.content);
+            }
+          : undefined,
+    },
+    sheetModel: {
       selectedDocument,
       canEdit,
-      isSaving,
-      lastSavedAt,
-      hasLocalDraftChanges,
-      flushPendingAutosave,
-      attachments: {
-        items: attachments,
-        patientItems: patientAttachments,
-        isLoading: isLoadingAttachments,
-        isLoadingPatient: isLoadingPatientAttachments,
-        episodeReadFailure,
-        patientReadFailure,
-        isUploading: isUploadingAttachment,
-        uploadStatusMessage,
-        onUpload: uploadAttachment,
-        onDelete: deleteAttachment,
-        onRename: renameAttachment,
-        onRegenerateAccess: regenerateAttachmentAccess,
-        onSuggestName: suggestAttachmentName,
+      chrome: {
+        isSaving,
+        lastSavedAt,
+        hasLocalDraftChanges,
+        flushPendingAutosave,
+        onPrint: handlePrint,
+        onRestoreTemplate: () => void handleRestoreTemplate(),
       },
-      uploadPastedImage,
-      handlePrint,
-      draft,
-      restoreTemplateContent,
-      notifications: { info, confirm },
       documentActions: {
         patchDocumentTitle,
         patchPatientInfoTitle,
@@ -369,11 +396,6 @@ export const useClinicalDocumentsWorkspaceModel = ({
         patchUpdateDate,
         patchUpdateTime,
       },
-      signature: {
-        profile: signatureProfile,
-        onSave: handleSaveSignatureProfile,
-        onApply: handleApplySignatureProfile,
-      },
       indicationsCatalog: {
         catalog: indicationsCatalog,
         isSavingCustomIndication,
@@ -386,6 +408,21 @@ export const useClinicalDocumentsWorkspaceModel = ({
         onDeleteIndication: deleteIndication,
         onImportCatalog: importCatalog,
       },
+      attachments: {
+        items: attachments,
+        patientItems: patientAttachments,
+        isLoading: isLoadingAttachments,
+        isLoadingPatient: isLoadingPatientAttachments,
+        episodeReadFailure,
+        patientReadFailure,
+        isUploading: isUploadingAttachment,
+        uploadStatusMessage,
+        onUpload: uploadAttachment,
+        onDelete: deleteAttachment,
+        onRename: renameAttachment,
+        onRegenerateAccess: regenerateAttachmentAccess,
+        onSuggestName: suggestAttachmentName,
+      },
       annex: {
         onPatchContent: patchAnnexContent,
         onSetIncludedInPrint: setAnnexIncludedInPrint,
@@ -397,6 +434,13 @@ export const useClinicalDocumentsWorkspaceModel = ({
         onClearDraft: clearIeehDraft,
         workspacePatient: patient,
       },
-    }),
+      signature: {
+        profile: signatureProfile,
+        onSave: handleSaveSignatureProfile,
+        onApply: handleApplySignatureProfile,
+      },
+      onUploadPastedImage: uploadPastedImage,
+      onImagePasteRejected: message => info('Imagen no insertada', message),
+    },
   };
 };

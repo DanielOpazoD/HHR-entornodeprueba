@@ -1,3 +1,5 @@
+import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
+
 export interface AvatarSourceSize {
   width: number;
   height: number;
@@ -31,20 +33,8 @@ const loadImage = async (objectUrl: string): Promise<HTMLImageElement> =>
     image.src = objectUrl;
   });
 
-const canvasToBlob = async (canvas: HTMLCanvasElement, type: string): Promise<Blob> =>
-  new Promise((resolve, reject) => {
-    canvas.toBlob(
-      blob => {
-        if (blob) {
-          resolve(blob);
-          return;
-        }
-        reject(new Error('No se pudo recortar la imagen seleccionada.'));
-      },
-      type,
-      0.9
-    );
-  });
+const canvasToBlob = (canvas: HTMLCanvasElement, type: string): Promise<Blob> =>
+  canvasToBlobOrThrow(canvas, type, 0.9, 'No se pudo recortar la imagen seleccionada.');
 
 export const createCenteredAvatarFile = async (file: File): Promise<File> => {
   const objectUrl = URL.createObjectURL(file);
