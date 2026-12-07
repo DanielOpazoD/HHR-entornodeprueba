@@ -247,26 +247,20 @@ service cloud.firestore {
       return isAdmin() || isValidOwnReminderReceiptWrite();
     }
     function isOptionalString(payload, key) {
-      return !(key in payload) || payload[key] == null || payload[key] is string;
+      let v = payload.get(key, null);
+      return v == null || v is string;
     }
     function isOptionalBool(payload, key) {
-      return !(key in payload) || payload[key] == null || payload[key] is bool;
+      let v = payload.get(key, null);
+      return v == null || v is bool;
     }
     function isOptionalBoundedInt(payload, key, maxValue) {
-      return !(key in payload) ||
-             payload[key] == null ||
-             (payload[key] is int && payload[key] >= 0 && payload[key] <= maxValue);
+      let v = payload.get(key, null);
+      return v == null || (v is int && v >= 0 && v <= maxValue);
     }
     function isOptionalEnum(payload, key, allowedValues) {
-      return !(key in payload) ||
-             payload[key] == null ||
-             allowedValues.hasAny([payload[key]]);
-    }
-    function isSystemHealthCounter(payload, key) {
-      return isOptionalBoundedInt(payload, key, 10000);
-    }
-    function isSystemHealthAgeMs(payload, key) {
-      return isOptionalBoundedInt(payload, key, 864000000);
+      let v = payload.get(key, null);
+      return v == null || v in allowedValues;
     }
     function hasOnlySystemHealthKeys(payload) {
       return payload.keys().hasOnly(['uid', 'email', 'displayName', 'lastSeen', 'isOnline', 'isOutdated', 'pendingMutations', 'pendingSyncTasks', 'failedSyncTasks', 'conflictSyncTasks', 'retryingSyncTasks', 'syncOrphanedTasks', 'oldestPendingAgeMs', 'remoteSyncReason', 'versionUpdateReason', 'localErrorCount', 'degradedLocalPersistence', 'repositoryWarningCount', 'slowestRepositoryOperationMs', 'operationalObservedCount', 'operationalFailureCount', 'operationalRetryableCount', 'operationalRecoverableCount', 'operationalDegradedCount', 'operationalBlockedCount', 'operationalUnauthorizedCount', 'operationalLastHourObservedCount', 'operationalSyncObservedCount', 'operationalIndexedDbObservedCount', 'operationalClinicalDocumentObservedCount', 'operationalCreateDayObservedCount', 'operationalHandoffObservedCount', 'operationalExportBackupObservedCount', 'operationalDailyRecordRecoveredRealtimeNullCount', 'operationalDailyRecordConfirmedRealtimeNullCount', 'operationalSyncReadUnavailableCount', 'operationalIndexedDbFallbackModeCount', 'operationalAuthBootstrapTimeoutCount', 'operationalTopObservedCategory', 'operationalTopObservedOperation', 'latestOperationalOperation', 'latestOperationalRuntimeState', 'latestOperationalIssueAt', 'appVersion', 'platform', 'userAgent', 'recentEvents', 'oldestDirectQueueAgeMs']);
@@ -292,13 +286,9 @@ service cloud.firestore {
              isOptionalString(payload, 'note') &&
              (!('history' in payload) || payload.history is list);
     }
-    function hasValidSystemHealthCriticalOperationalCounters(payload) {
-      return isSystemHealthCounter(payload, 'operationalFailureCount') &&
-             isSystemHealthCounter(payload, 'operationalSyncReadUnavailableCount');
-    }
     function isValidSystemHealthWrite(userId) {
       let payload = request.resource.data;
-      return isAuthenticated() &&
+      return request.auth != null &&
              request.auth.uid == userId &&
              hasOnlySystemHealthKeys(payload) &&
              payload.uid == request.auth.uid &&
@@ -307,23 +297,24 @@ service cloud.firestore {
              isOptionalString(payload, 'lastSeen') &&
              isOptionalBool(payload, 'isOnline') &&
              isOptionalBool(payload, 'isOutdated') &&
-             isSystemHealthCounter(payload, 'pendingMutations') &&
-             isSystemHealthCounter(payload, 'pendingSyncTasks') &&
-             isSystemHealthCounter(payload, 'failedSyncTasks') &&
-             isSystemHealthCounter(payload, 'conflictSyncTasks') &&
-             isSystemHealthCounter(payload, 'retryingSyncTasks') &&
-             isSystemHealthCounter(payload, 'syncOrphanedTasks') &&
-             isSystemHealthAgeMs(payload, 'oldestPendingAgeMs') &&
-             isSystemHealthAgeMs(payload, 'oldestDirectQueueAgeMs') &&
+             isOptionalBoundedInt(payload, 'pendingMutations', 10000) &&
+             isOptionalBoundedInt(payload, 'pendingSyncTasks', 10000) &&
+             isOptionalBoundedInt(payload, 'failedSyncTasks', 10000) &&
+             isOptionalBoundedInt(payload, 'conflictSyncTasks', 10000) &&
+             isOptionalBoundedInt(payload, 'retryingSyncTasks', 10000) &&
+             isOptionalBoundedInt(payload, 'syncOrphanedTasks', 10000) &&
+             isOptionalBoundedInt(payload, 'oldestPendingAgeMs', 864000000) &&
+             isOptionalBoundedInt(payload, 'oldestDirectQueueAgeMs', 864000000) &&
              (!('recentEvents' in payload) ||
                (payload.recentEvents is list && payload.recentEvents.size() <= 50)) &&
              isOptionalEnum(payload, 'remoteSyncReason', ['ready', 'auth_loading', 'auth_connecting', 'auth_unavailable', 'manual_override', 'offline', 'runtime_unavailable']) &&
              isOptionalEnum(payload, 'versionUpdateReason', ['current', 'new_build_available', 'runtime_contract_mismatch', 'schema_ahead_of_client']) &&
-             isSystemHealthCounter(payload, 'localErrorCount') &&
+             isOptionalBoundedInt(payload, 'localErrorCount', 10000) &&
              isOptionalBool(payload, 'degradedLocalPersistence') &&
-             isSystemHealthCounter(payload, 'repositoryWarningCount') &&
-             isSystemHealthAgeMs(payload, 'slowestRepositoryOperationMs') &&
-             hasValidSystemHealthCriticalOperationalCounters(payload);
+             isOptionalBoundedInt(payload, 'repositoryWarningCount', 10000) &&
+             isOptionalBoundedInt(payload, 'slowestRepositoryOperationMs', 864000000) &&
+             isOptionalBoundedInt(payload, 'operationalFailureCount', 10000) &&
+             isOptionalBoundedInt(payload, 'operationalSyncReadUnavailableCount', 10000);
     }
     function isValidRayenImportPolicy() {
       let policy = request.resource.data;

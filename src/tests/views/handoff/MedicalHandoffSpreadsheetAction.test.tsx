@@ -63,7 +63,7 @@ describe('MedicalHandoffSpreadsheetAction', () => {
     expect(openWindow).toHaveBeenLastCalledWith(
       'https://docs.google.com/spreadsheets/d/sheet-id/edit',
       '_blank',
-      'noopener'
+      'noopener,noreferrer'
     );
 
     rerender(
