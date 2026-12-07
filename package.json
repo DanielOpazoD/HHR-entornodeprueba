@@ -146,7 +146,7 @@
     "fake-indexeddb": "^6.2.8",
     "fast-check": "4.11.0",
     "fflate": "0.8.3",
-    "firebase-admin": "14.4.0",
+    "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0",
     "firebase-tools": "15.37.0",
     "globals": "^17.15.0",
