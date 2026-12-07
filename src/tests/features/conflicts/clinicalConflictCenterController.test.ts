@@ -272,7 +272,7 @@ describe('clinicalConflictCenterController', () => {
     expect(model.hasReviewableConflicts).toBe(false);
     expect(model.emptyState).toMatchObject({
       kind: 'permission_denied',
-      title: 'Snapshots sin permiso de lectura',
+      title: 'Respaldos sin permiso de lectura',
     });
   });
 });

@@ -188,7 +188,7 @@ describe('ClinicalConflictCenterControl', () => {
     render(<ClinicalConflictCenterControl date="2026-07-01" scope="medical_handoff" />);
 
     expect(screen.getByTestId('clinical-conflict-center-modal')).toBeInTheDocument();
-    expect(screen.getByText('Snapshots sin permiso de lectura')).toBeInTheDocument();
+    expect(screen.getByText('Respaldos sin permiso de lectura')).toBeInTheDocument();
     expect(screen.getByText(/Entrega médica · 2026-07-01/)).toBeInTheDocument();
   });
 
@@ -206,8 +206,8 @@ describe('ClinicalConflictCenterControl', () => {
     render(<ClinicalConflictCenterControl date="2026-07-03" scope="census" />);
 
     expect(screen.getByTestId('clinical-conflict-center-modal')).toBeInTheDocument();
-    expect(screen.getByText('Consulta de snapshots no disponible')).toBeInTheDocument();
-    expect(screen.getByText(/falta un índice\/consulta de Firestore/i)).toBeInTheDocument();
+    expect(screen.getByText('Consulta de respaldos no disponible')).toBeInTheDocument();
+    expect(screen.getByText(/no está disponible en el servidor/i)).toBeInTheDocument();
   });
 
   it('shows truncation hints and audits total counts when the conflict summary is capped', () => {
