@@ -106,7 +106,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.556.0",
-    "mediabunny": "1.61.6",
+    "mediabunny": "1.66.5",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.5.207",
     "pizzip": "^3.3.0",
