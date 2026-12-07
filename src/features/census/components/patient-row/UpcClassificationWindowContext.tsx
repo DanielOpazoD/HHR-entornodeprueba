@@ -1,6 +1,5 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { BaseModal } from '@/components/shared/BaseModal';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ShieldCheck, X } from 'lucide-react';
 import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
 import { PanelModuleRetry, RecoverableClinicalPanelModule } from './RecoverableClinicalPanelModule';
 import {
@@ -48,40 +47,103 @@ export const useUpcClassificationWindowOpener = (): UpcClassificationWindowConte
   return context ?? { openUpcWindow: () => undefined };
 };
 
+const UpcFallbackDialog: React.FC<{
+  title: string;
+  onClose: () => void;
+  dataTestId?: string;
+  children: React.ReactNode;
+}> = ({ title, onClose, dataTestId, children }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const firstFocusable = dialog?.querySelector<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    firstFocusable?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key === 'Tab' && dialog) {
+        const focusables = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        event.preventDefault();
+        const currentIndex = focusables.indexOf(document.activeElement as HTMLElement);
+        const delta = event.shiftKey ? -1 : 1;
+        const nextIndex =
+          currentIndex === -1 ? 0 : (currentIndex + delta + focusables.length) % focusables.length;
+        focusables[nextIndex]?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      onClick={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-testid={dataTestId}
+        className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <span className="text-medical-700">
+              <ShieldCheck size={16} aria-hidden="true" />
+            </span>
+            <h2>{title}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar modal"
+            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="p-4">{children}</div>
+      </div>
+    </div>
+  );
+};
+
 const UpcClassificationWindowLoadingFallback: React.FC<{
   onClose: () => void;
 }> = ({ onClose }) => (
-  <BaseModal
-    isOpen
-    onClose={onClose}
+  <UpcFallbackDialog
     title="Abriendo ronda UPC…"
-    icon={<ShieldCheck aria-hidden="true" />}
-    headerIconColor="text-medical-700"
-    size="md"
-    closeOnBackdrop
+    onClose={onClose}
     dataTestId="upc-window-module-loading"
   >
     <div role="status" aria-busy="true" className="text-xs text-slate-600">
       Cargando clasificación UPC…
     </div>
-  </BaseModal>
+  </UpcFallbackDialog>
 );
 
 const UpcClassificationWindowErrorFallback: React.FC<{
   onClose: () => void;
   onRetry: () => void;
 }> = ({ onClose, onRetry }) => (
-  <BaseModal
-    isOpen
-    onClose={onClose}
-    title="Clasificación UPC"
-    icon={<ShieldCheck aria-hidden="true" />}
-    headerIconColor="text-medical-700"
-    size="md"
-    closeOnBackdrop
-  >
+  <UpcFallbackDialog title="Clasificación UPC" onClose={onClose}>
     <PanelModuleRetry onRetry={onRetry} />
-  </BaseModal>
+  </UpcFallbackDialog>
 );
 
 const UpcResolvedWindowBoundary: React.FC<{

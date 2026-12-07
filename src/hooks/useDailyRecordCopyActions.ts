@@ -1,20 +1,7 @@
 import { useCallback } from 'react';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { hasCriticalLegacyRepairSignal } from '@/hooks/controllers/persistenceFeedbackController';
-import { buildCopyPatientNotifications } from '@/hooks/controllers/persistenceFeedbackController';
-import { createScopedLogger } from '@/services/utils/loggerScope';
-
-type CopyPatientToDateResultLike = {
-  sourceDate: string;
-  targetDate: string;
-  sourceBedId: string;
-  targetBedId: string;
-  outcome: 'clean' | 'repaired';
-  sourceCompatibilityIntensity:
-    'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
-  sourceMigrationRulesApplied: string[];
-};
+import type { CopyPatientToDateResultLike } from '@/hooks/controllers/dailyRecordCopyPatientAction';
 
 interface UseDailyRecordCopyActionsOptions {
   record: DailyRecord | null;
@@ -30,8 +17,6 @@ interface UseDailyRecordCopyActionsOptions {
   warning: (title: string, message?: string) => void;
 }
 
-const dailyRecordCopyLogger = createScopedLogger('useDailyRecordCopyActions');
-
 export const useDailyRecordCopyActions = ({
   record,
   refresh,
@@ -45,25 +30,17 @@ export const useDailyRecordCopyActions = ({
       const currentRecord = recordRef.current;
       if (!currentRecord?.beds[bedId]?.patientName) return;
 
-      try {
-        const copyResult = await dailyRecord.copyPatientToDateDetailed(
-          currentRecord.date,
-          bedId,
-          targetDate,
-          targetBedId || bedId
-        );
-        const notifications = buildCopyPatientNotifications({
-          outcome: copyResult.outcome,
-          hasCriticalLegacyRepair: hasCriticalLegacyRepairSignal(copyResult),
-        });
-        for (const notification of notifications) {
-          warning(notification.title, notification.message);
-        }
-        await refresh();
-      } catch (error) {
-        dailyRecordCopyLogger.error('Failed to copy patient to date', error);
-        throw error;
-      }
+      const { runCopyPatientToDateAction } =
+        await import('@/hooks/controllers/dailyRecordCopyPatientAction');
+      await runCopyPatientToDateAction({
+        sourceDate: currentRecord.date,
+        bedId,
+        targetDate,
+        targetBedId,
+        dailyRecord,
+        refresh,
+        warning,
+      });
     },
     [dailyRecord, recordRef, refresh, warning]
   );

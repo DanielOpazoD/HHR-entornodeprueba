@@ -318,6 +318,7 @@ export const usePatientRowCribInputHandlers = ({
 
   return {
     handleCribTextChange: commandHandlers.handleTextChange,
+    handleCribTextValueChange: commandHandlers.handleTextValueChange,
     handleCribCheckboxChange: commandHandlers.handleCheckboxChange,
     handleCribDevicesChange: commandHandlers.handleDevicesChange,
     handleCribDeviceDetailsChange: commandHandlers.handleDeviceDetailsChange,

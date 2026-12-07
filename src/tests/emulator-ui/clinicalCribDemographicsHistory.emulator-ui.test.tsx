@@ -54,8 +54,7 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 }));
 
 import { defaultDailyRecordWritePort } from '@/application/ports/dailyRecordPort';
-import { usePatientRowHandlersModel } from '@/features/census/components/patient-row/usePatientRowHandlersModel';
-import { buildPatientRowRuntimeHookParams } from '@/features/census/controllers/patientRowRuntimeModelController';
+import { usePatientRowEditingHandlers } from '@/features/census/components/patient-row/usePatientRowModel';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
@@ -172,26 +171,17 @@ it.each([
     const saved = vi.fn();
     const savedMany = vi.fn(async () => true);
     const { result, unmount } = renderHook(() =>
-      usePatientRowHandlersModel(
-        buildPatientRowRuntimeHookParams({
-          bed: { id: 'R2' },
-          data: source,
-          isSubRow: true,
-          currentDateString: today,
-          rowState: { isCunaMode: false, hasCompanion: false, hasClinicalCrib: false },
-          onAction: vi.fn(),
-          dependencies: {
-            updatePatient: saved,
-            updatePatientMultiple: savedMany,
-            clearPatient: vi.fn(),
-            updateClinicalCrib: saved,
-            updateClinicalCribMultiple: savedMany,
-            toggleBedType: vi.fn(),
-            confirm: vi.fn(),
-            alert: vi.fn(),
-          },
-        }).editingRuntimeParams
-      )
+      usePatientRowEditingHandlers({
+        bedId: 'R2',
+        data: source,
+        isSubRow: true,
+        currentDateString: today,
+        updatePatient: saved,
+        updatePatientMultiple: savedMany,
+        clearPatient: vi.fn(),
+        updateClinicalCrib: saved,
+        updateClinicalCribMultiple: savedMany,
+      })
     );
     try {
       act(() => {

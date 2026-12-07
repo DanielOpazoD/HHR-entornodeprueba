@@ -60,8 +60,7 @@ import {
   defaultDailyRecordReadPort,
   defaultDailyRecordWritePort,
 } from '@/application/ports/dailyRecordPort';
-import { usePatientRowHandlersModel } from '@/features/census/components/patient-row/usePatientRowHandlersModel';
-import { buildPatientRowRuntimeHookParams } from '@/features/census/controllers/patientRowRuntimeModelController';
+import { usePatientRowEditingHandlers } from '@/features/census/components/patient-row/usePatientRowModel';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
@@ -631,30 +630,17 @@ for (const role of ['adult', 'mother'] as const) {
       const savedToday = vi.fn(async () => true);
       const edited = makePatient('R4', scenario.source, true);
       const { result, unmount } = renderHook(() =>
-        usePatientRowHandlersModel(
-          buildPatientRowRuntimeHookParams({
-            bed: { id: 'R4' },
-            data: edited,
-            isSubRow: false,
-            currentDateString: today,
-            rowState: {
-              isCunaMode: false,
-              hasCompanion: false,
-              hasClinicalCrib: role === 'mother',
-            },
-            onAction: vi.fn(),
-            dependencies: {
-              updatePatient: vi.fn(),
-              updatePatientMultiple: savedToday,
-              clearPatient: vi.fn(),
-              updateClinicalCrib: vi.fn(),
-              updateClinicalCribMultiple: vi.fn(),
-              toggleBedType: vi.fn(),
-              confirm: vi.fn(),
-              alert: vi.fn(),
-            },
-          }).editingRuntimeParams
-        )
+        usePatientRowEditingHandlers({
+          bedId: 'R4',
+          data: edited,
+          isSubRow: false,
+          currentDateString: today,
+          updatePatient: vi.fn(),
+          updatePatientMultiple: savedToday,
+          clearPatient: vi.fn(),
+          updateClinicalCrib: vi.fn(),
+          updateClinicalCribMultiple: vi.fn(),
+        })
       );
       try {
         act(() => {

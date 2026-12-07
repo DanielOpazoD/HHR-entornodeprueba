@@ -1,31 +1,8 @@
 import React, { useState, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useNotification } from '@/context/UIContext';
-import {
-  buildExportCsvNotification,
-  buildExportJsonNotification,
-  buildExportJsonPartialNotification,
-  buildImportFileErrorNotification,
-} from '@/hooks/controllers/fileOperationsFeedbackController';
-import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import { createScopedLogger } from '@/services/utils/loggerScope';
 
-const logger = createScopedLogger('useFileOperations');
-const loadExportService = () => import('@/services/exporters/exportService');
-// The import and its feedback load together, so a completed import never lacks its notices.
-const loadJsonImport = () =>
-  Promise.all([
-    import('@/application/backup-export/backupExportMaintenanceUseCases'),
-    import('@/hooks/controllers/fileImportFeedbackController'),
-  ]).then(([useCases, feedback]) => ({
-    executeImportJsonBackup: useCases.executeImportJsonBackup,
-    buildJsonImportNotifications: feedback.buildJsonImportNotifications,
-  }));
-const loadBackupExportOutcomePresenter = () =>
-  import('@/hooks/controllers/backupExportOutcomeController').then(
-    module => module.presentBackupExportOutcome
-  );
+const loadFileOperationsActions = () => import('@/hooks/controllers/fileOperationsActions');
 
 export interface UseFileOperationsReturn {
   handleExportJSON: () => void;
@@ -66,23 +43,9 @@ export const useFileOperations = (
   );
 
   const handleExportJSON = useCallback(() => {
-    void loadExportService()
-      .then(exportService => exportService.exportDataJSONWithResult())
-      .then(outcome => {
-        if (outcome.status === 'success') {
-          dispatchNotification(buildExportJsonNotification('success'));
-          return;
-        }
-        if (outcome.status === 'partial') {
-          dispatchNotification(buildExportJsonPartialNotification(outcome.userSafeMessage));
-          return;
-        }
-        dispatchNotification(buildExportJsonNotification('error'));
-      })
-      .catch(error => {
-        logger.error('JSON export failed', error);
-        dispatchNotification(buildExportJsonNotification('error'));
-      });
+    void loadFileOperationsActions().then(({ runExportJsonAction }) =>
+      runExportJsonAction(dispatchNotification)
+    );
   }, [dispatchNotification]);
 
   const recordRef = useRef(record);
@@ -91,67 +54,20 @@ export const useFileOperations = (
   }, [record]);
 
   const handleExportCSV = useCallback(() => {
-    void loadExportService()
-      .then(exportService => {
-        const outcome = exportService.exportDataCSVWithResult(recordRef.current);
-        if (outcome.status === 'success') {
-          dispatchNotification(buildExportCsvNotification('success'));
-          return;
-        }
-
-        dispatchNotification(buildExportCsvNotification('error'));
-      })
-      .catch(error => {
-        logger.error('CSV export failed', error);
-        dispatchNotification(buildExportCsvNotification('error'));
-      });
+    void loadFileOperationsActions().then(({ runExportCsvAction }) =>
+      runExportCsvAction(recordRef.current, dispatchNotification)
+    );
   }, [dispatchNotification]);
 
   const handleImportFile = useCallback(
     async (file: File) => {
-      setError(null);
-      if (file.name.endsWith('.json')) {
-        const { executeImportJsonBackup, buildJsonImportNotifications } = await loadJsonImport();
-        const outcome = await executeImportJsonBackup(file);
-        recordOperationalOutcome('backup', 'import_json_backup', outcome, {
-          context: { fileName: file.name },
-          allowSuccess: true,
-        });
-        if (outcome.status === 'success' || outcome.status === 'partial') {
-          for (const notification of buildJsonImportNotifications(outcome.data)) {
-            dispatchNotification(notification);
-          }
-          if (outcome.data.success) {
-            onRefresh();
-          }
-        } else {
-          const presentBackupExportOutcome = await loadBackupExportOutcomePresenter();
-          const notice = presentBackupExportOutcome(outcome, {
-            successTitle: 'Importación completada',
-            partialTitle: 'Importación completada con observaciones',
-            failedTitle: 'Error al importar',
-            fallbackErrorMessage: 'No se pudo importar el archivo JSON.',
-          });
-          const message = notice.message ? `${notice.title}: ${notice.message}` : notice.title;
-          setError(message);
-          dispatchNotification({
-            channel: notice.channel === 'info' ? 'warning' : notice.channel,
-            title: notice.title,
-            message: notice.message,
-          });
-        }
-      } else {
-        recordOperationalTelemetry({
-          category: 'backup',
-          status: 'failed',
-          operation: 'import_json_backup',
-          issues: ['Se intentó importar un formato no compatible.'],
-          context: { fileName: file.name, mimeType: file.type || 'unknown' },
-        });
-        const notification = buildImportFileErrorNotification('invalid_format');
-        setError(notification.message ?? notification.title);
-        dispatchNotification(notification);
-      }
+      const { runImportFileAction } = await loadFileOperationsActions();
+      await runImportFileAction({
+        file,
+        dispatchNotification,
+        setError,
+        onRefresh,
+      });
     },
     [dispatchNotification, onRefresh]
   );

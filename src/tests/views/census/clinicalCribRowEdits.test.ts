@@ -2,8 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ChangeEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { usePatientRowHandlersModel } from '@/features/census/components/patient-row/usePatientRowHandlersModel';
-import { buildPatientRowRuntimeHookParams } from '@/features/census/controllers/patientRowRuntimeModelController';
+import { usePatientRowEditingHandlers } from '@/features/census/components/patient-row/usePatientRowModel';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import { Specialty } from '@/types/domain/patientClassification';
@@ -47,17 +46,17 @@ const renderCribRow = (crib: PatientData) => {
   };
   const hook = renderHook(
     ({ data }: { data: PatientData }) =>
-      usePatientRowHandlersModel(
-        buildPatientRowRuntimeHookParams({
-          bed: { id: 'R1' },
-          data,
-          currentDateString: today,
-          isSubRow: true,
-          onAction: vi.fn(),
-          rowState: { isCunaMode: false, hasCompanion: false, hasClinicalCrib: false },
-          dependencies,
-        }).editingRuntimeParams
-      ),
+      usePatientRowEditingHandlers({
+        bedId: 'R1',
+        data,
+        currentDateString: today,
+        isSubRow: true,
+        updatePatient: dependencies.updatePatient,
+        updatePatientMultiple: dependencies.updatePatientMultiple,
+        clearPatient: dependencies.clearPatient,
+        updateClinicalCrib: dependencies.updateClinicalCrib,
+        updateClinicalCribMultiple: dependencies.updateClinicalCribMultiple,
+      }),
     { initialProps: { data: crib } }
   );
   return { ...hook, dependencies };
@@ -184,42 +183,33 @@ it.each([
       record = applyPatches(record, bedManagementReducer(record, action)!);
     };
     const { result } = renderHook(() =>
-      usePatientRowHandlersModel(
-        buildPatientRowRuntimeHookParams({
-          bed: { id: 'R1' },
-          data: isSubRow ? crib : mother,
-          currentDateString: today,
-          isSubRow,
-          onAction: vi.fn(),
-          rowState: { isCunaMode: false, hasCompanion: false, hasClinicalCrib: !isSubRow },
-          dependencies: {
-            updatePatient: (bedId, field, value) => {
-              dispatch({ type: 'UPDATE_PATIENT', bedId, field, value });
-            },
-            updatePatientMultiple: async (bedId, fields) => {
-              dispatch({ type: 'UPDATE_PATIENT_MULTIPLE', bedId, fields });
-              return true;
-            },
-            // The row's handlers only send patient fields; crib create/remove are other commands.
-            updateClinicalCrib: (bedId, field, value) => {
-              dispatch({
-                type: 'UPDATE_CLINICAL_CRIB',
-                bedId,
-                field: field as keyof PatientData,
-                value,
-              });
-            },
-            updateClinicalCribMultiple: async (bedId, fields) => {
-              dispatch({ type: 'UPDATE_CLINICAL_CRIB_MULTIPLE', bedId, fields });
-              return true;
-            },
-            clearPatient: vi.fn(),
-            toggleBedType: vi.fn(),
-            confirm: vi.fn(),
-            alert: vi.fn(),
-          },
-        }).editingRuntimeParams
-      )
+      usePatientRowEditingHandlers({
+        bedId: 'R1',
+        data: isSubRow ? crib : mother,
+        currentDateString: today,
+        isSubRow,
+        updatePatient: (bedId, field, value) => {
+          dispatch({ type: 'UPDATE_PATIENT', bedId, field, value });
+        },
+        updatePatientMultiple: async (bedId, fields) => {
+          dispatch({ type: 'UPDATE_PATIENT_MULTIPLE', bedId, fields });
+          return true;
+        },
+        // The row's handlers only send patient fields; crib create/remove are other commands.
+        updateClinicalCrib: (bedId, field, value) => {
+          dispatch({
+            type: 'UPDATE_CLINICAL_CRIB',
+            bedId,
+            field: field as keyof PatientData,
+            value,
+          });
+        },
+        updateClinicalCribMultiple: async (bedId, fields) => {
+          dispatch({ type: 'UPDATE_CLINICAL_CRIB_MULTIPLE', bedId, fields });
+          return true;
+        },
+        clearPatient: vi.fn(),
+      })
     );
     const handlers = isSubRow
       ? result.current.handlers.cribInputChangeHandlers

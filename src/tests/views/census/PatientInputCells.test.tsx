@@ -36,6 +36,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),
@@ -73,6 +74,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),
@@ -114,6 +116,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),
@@ -174,6 +177,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),
@@ -221,6 +225,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),
@@ -274,6 +279,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),
@@ -328,6 +334,7 @@ describe('PatientInputCells', () => {
     const textHandler = vi.fn();
     const onChange = {
       text: vi.fn().mockReturnValue(textHandler),
+      textValue: vi.fn().mockReturnValue(vi.fn()),
       check: vi.fn().mockReturnValue(vi.fn()),
       devices: vi.fn(),
       deviceDetails: vi.fn(),

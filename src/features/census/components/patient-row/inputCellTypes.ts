@@ -57,6 +57,7 @@ export type DeviceHandlers = PatientDeviceCallbacks;
 
 export interface PatientInputChangeHandlers {
   text: EventTextHandler;
+  textValue: DebouncedTextHandler;
   check: CheckHandler;
   devices: (newDevices: string[]) => void;
   deviceDetails: (details: DeviceDetails) => void;

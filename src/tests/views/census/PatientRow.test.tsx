@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BEDS } from '@/constants/beds';
 import { PatientRow } from '@/features/census/components/PatientRow';
-import { usePatientRowBindingsModel } from '@/features/census/components/patient-row/usePatientRowBindingsModel';
+import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-vi.mock('@/features/census/components/patient-row/usePatientRowBindingsModel', () => ({
-  usePatientRowBindingsModel: vi.fn(),
+vi.mock('@/features/census/components/patient-row/usePatientRowModel', () => ({
+  usePatientRowModel: vi.fn(),
 }));
 
 vi.mock('@/features/census/components/patient-row/PatientMainRowView', () => ({
@@ -41,7 +41,7 @@ describe('PatientRow', () => {
   };
 
   it('renders main row view and modals for primary patient rows', async () => {
-    vi.mocked(usePatientRowBindingsModel).mockReturnValue(bindings);
+    vi.mocked(usePatientRowModel).mockReturnValue(bindings);
 
     render(
       <table>
@@ -66,7 +66,7 @@ describe('PatientRow', () => {
   });
 
   it('renders sub row view and modals for clinical crib rows', async () => {
-    vi.mocked(usePatientRowBindingsModel).mockReturnValue(bindings);
+    vi.mocked(usePatientRowModel).mockReturnValue(bindings);
 
     render(
       <table>

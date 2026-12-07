@@ -8,6 +8,7 @@ import { BedType } from '@/types/domain/beds';
 const createInputHandlers = (): PatientRowRuntime['handlers'] => ({
   mainInputChangeHandlers: {
     text: vi.fn(() => vi.fn()),
+    textValue: vi.fn(() => vi.fn()),
     check: vi.fn(() => vi.fn()),
     devices: vi.fn(),
     deviceDetails: vi.fn(),
@@ -18,6 +19,7 @@ const createInputHandlers = (): PatientRowRuntime['handlers'] => ({
   },
   cribInputChangeHandlers: {
     text: vi.fn(() => vi.fn()),
+    textValue: vi.fn(() => vi.fn()),
     check: vi.fn(() => vi.fn()),
     devices: vi.fn(),
     deviceDetails: vi.fn(),
