@@ -101,7 +101,7 @@ Qué impone hoy un control y qué queda como objetivo:
    (`npm run check:source-patterns`). En el resto, criterio.
 5. **Controladores y hooks no importan implementaciones de componentes**, y fuera de
    `DailyRecordContext` se usan las acciones acotadas del registro diario. **Hoy:**
-   `npm run check:architecture`.
+   `npm run check:folder-dependencies`.
 6. **Los tipos del dominio viven en `src/types/domain/*`**, se importan desde ahí y las formas
    estrechas llevan nombre propio, sin alias ni reexportaciones. **Hoy:**
    `npm run check:repo-hygiene`.

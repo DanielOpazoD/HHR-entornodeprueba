@@ -212,11 +212,13 @@ it('publishes and reuses the exact ubuntu-24.04 dependency cache across nightly 
   }
 });
 
-it('runs independent validation jobs directly in parallel without a producer barrier', () => {
+it('runs independent validation jobs directly in parallel without a dependency-install barrier', () => {
   const { jobs } = parseWorkflow(workflow);
-  const independent = [
+  expect(setupDependencySteps(jobs.scope)).toHaveLength(0);
+  expect(jobs.scope.steps.some(step => runsNpmCi(step.run))).toBe(false);
+  expect(jobs['quality-checks'].needs).toBeUndefined();
+  const scopedParallel = [
     'quality-static',
-    'quality-checks',
     'unit',
     'clinical-sync',
     'rules-emulator',
@@ -226,8 +228,8 @@ it('runs independent validation jobs directly in parallel without a producer bar
     'build',
     'census-startup-performance',
   ];
-  for (const name of independent) {
-    expect(jobs[name].needs, name).toBeUndefined();
+  for (const name of scopedParallel) {
+    expect(jobs[name].needs, name).toEqual(['scope']);
   }
   expect(steps.find(step => step.id === 'node')?.with?.['node-version']).toBe('22');
 });

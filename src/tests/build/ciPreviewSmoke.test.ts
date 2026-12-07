@@ -30,20 +30,31 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
   });
 
   const previewJob = jobs['preview-smoke'];
-  expect(previewJob.needs).toEqual(['build']);
+  const previewDicomJob = jobs['preview-smoke-dicom'];
+  expect(previewJob.needs).toEqual(['scope', 'build']);
+  expect(previewDicomJob.needs).toEqual(['scope', 'build']);
   expect(previewJob.strategy?.['fail-fast']).toBe(false);
-  expect(previewJob.strategy?.matrix.lane).toEqual(PREVIEW_SMOKE_LANE_NAMES);
+  expect(previewDicomJob.strategy?.['fail-fast']).toBe(false);
+  const combinedLanes = [
+    ...(previewJob.strategy?.matrix.lane ?? []),
+    ...(previewDicomJob.strategy?.matrix.lane ?? []),
+  ];
+  expect(combinedLanes).toEqual(PREVIEW_SMOKE_LANE_NAMES);
+  expect(previewJob.strategy?.matrix.lane).toEqual(['app']);
+  expect(previewDicomJob.if).toContain("needs.scope.outputs.run_dicom == 'true'");
 
-  const laneRuns = previewJob.steps.map(step => step.run ?? '');
-  expect(laneRuns).not.toContain('npm run build');
-  const bundleDownload = previewJob.steps.findIndex(step => step.with?.name === 'dist');
-  expect(previewJob.steps[bundleDownload]).toMatchObject({
-    uses: 'actions/download-artifact@v7',
-    with: { path: 'dist' },
-  });
-  expect(bundleDownload).toBeLessThan(
-    laneRuns.indexOf('node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}')
-  );
+  for (const job of [previewJob, previewDicomJob]) {
+    const laneRuns = job.steps.map(step => step.run ?? '');
+    expect(laneRuns).not.toContain('npm run build');
+    const bundleDownload = job.steps.findIndex(step => step.with?.name === 'dist');
+    expect(job.steps[bundleDownload]).toMatchObject({
+      uses: 'actions/download-artifact@v7',
+      with: { path: 'dist' },
+    });
+    expect(bundleDownload).toBeLessThan(
+      laneRuns.indexOf('node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}')
+    );
+  }
 });
 
 it('splits the canonical preview pack into lanes that cover every spec', () => {

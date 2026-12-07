@@ -2,12 +2,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 
 const script = path.resolve('.github/actions/setup-ci-chromium/install-chromium.sh');
-const roots: string[] = [];
+const roots = [];
 
-afterEach(() => {
+test.afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -21,9 +22,9 @@ const currentDeb = 'libfake_1%3a2_amd64.deb';
  * `libgone` removed).
  */
 const runInstall = (
-  failures: number,
+  failures,
   {
-    cachedDebs = [] as string[],
+    cachedDebs = [],
     debCacheExists = true,
     installed = ['ii |libfake_1:2_amd64.deb', 'rc |libgone_1_amd64.deb'],
     cachedChromiumBinary = false,
@@ -140,114 +141,115 @@ const runInstall = (
   };
 };
 
-it('installs once and leaves apt sources alone when the first attempt succeeds', () => {
+test('installs once and leaves apt sources alone when the first attempt succeeds', () => {
   const result = runInstall(0);
-  expect(result.status).toBe(0);
-  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
-  expect(result.remaining).toEqual(['microsoft-prod.list', 'ubuntu.sources']);
-  expect(result.disabled).toEqual([]);
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.calls, ['playwright install --with-deps chromium']);
+  assert.deepEqual(result.remaining, ['microsoft-prod.list', 'ubuntu.sources']);
+  assert.deepEqual(result.disabled, []);
 });
 
-it('limits how long apt waits on a mirror that stops answering', () => {
+test('limits how long apt waits on a mirror that stops answering', () => {
   const { aptStallLimit, status } = runInstall(0);
-  expect(status).toBe(0);
-  expect(aptStallLimit).toContain('Acquire::https::Timeout "30";');
-  expect(aptStallLimit).toContain('Acquire::http::Timeout "30";');
+  assert.equal(status, 0);
+  assert.match(aptStallLimit, /Acquire::https::Timeout "30";/);
+  assert.match(aptStallLimit, /Acquire::http::Timeout "30";/);
 });
 
-it('retries once with only the Ubuntu archive when a third-party repository breaks apt', () => {
+test('retries once with only the Ubuntu archive when a third-party repository breaks apt', () => {
   const result = runInstall(1);
-  expect(result.status).toBe(0);
-  expect(result.calls).toHaveLength(2);
-  expect(result.remaining).toEqual(['ubuntu.sources']);
-  expect(result.disabled).toEqual(['microsoft-prod.list']);
-  expect(result.output).toContain('::warning::Chromium install failed');
+  assert.equal(result.status, 0);
+  assert.equal(result.calls.length, 2);
+  assert.deepEqual(result.remaining, ['ubuntu.sources']);
+  assert.deepEqual(result.disabled, ['microsoft-prod.list']);
+  assert.match(result.output, /::warning::Chromium install failed/);
 });
 
-it('fails after the single retry instead of looping', () => {
+test('fails after the single retry instead of looping', () => {
   const result = runInstall(2);
-  expect(result.status).not.toBe(0);
-  expect(result.calls).toHaveLength(2);
+  assert.notEqual(result.status, 0);
+  assert.equal(result.calls.length, 2);
 });
 
-it('keeps the downloaded packages so the next run installs them from disk', () => {
+test('keeps the downloaded packages so the next run installs them from disk', () => {
   const first = runInstall(0);
-  expect(first.downloads).toEqual(['downloaded']);
-  expect(first.cachedAfter).toEqual([currentDeb]);
+  assert.deepEqual(first.downloads, ['downloaded']);
+  assert.deepEqual(first.cachedAfter, [currentDeb]);
 
   const next = runInstall(0, { cachedDebs: [currentDeb] });
-  expect(next.downloads).toEqual(['reused']);
-  expect(next.output).toContain('Reusing 1 cached Chromium dependency packages.');
+  assert.deepEqual(next.downloads, ['reused']);
+  assert.match(next.output, /Reusing 1 cached Chromium dependency packages\./);
 });
 
-it('keeps exactly the package versions apt installed, so a newer Ubuntu package is cached once', () => {
+test('keeps exactly the package versions apt installed, so a newer Ubuntu package is cached once', () => {
   const stale = runInstall(0, {
     cachedDebs: ['libfake_1%3a1_amd64.deb', 'libgone_1_amd64.deb', 'libnever_1_all.deb'],
   });
-  expect(stale.downloads).toEqual(['downloaded']);
-  expect(stale.cachedAfter).toEqual([currentDeb]);
+  assert.deepEqual(stale.downloads, ['downloaded']);
+  assert.deepEqual(stale.cachedAfter, [currentDeb]);
 
   const next = runInstall(0, { cachedDebs: stale.cachedAfter });
-  expect(next.downloads).toEqual(['reused']);
-  expect(next.cachedAfter).toEqual([currentDeb]);
+  assert.deepEqual(next.downloads, ['reused']);
+  assert.deepEqual(next.cachedAfter, [currentDeb]);
 });
 
-it('fingerprints the installed package set for the cache key', () => {
-  const fingerprint = (stepOutput: string) => /^debs=(\d+)$/m.exec(stepOutput)?.[1];
+test('fingerprints the installed package set for the cache key', () => {
+  const fingerprint = stepOutput => /^debs=(\d+)$/m.exec(stepOutput)?.[1];
   const installed = runInstall(0).stepOutput;
-  expect(fingerprint(installed)).toBeDefined();
+  assert.ok(fingerprint(installed) !== undefined);
   // Same set, same entry: the action does not save the cache again.
-  expect(
-    fingerprint(runInstall(0, { cachedDebs: [currentDeb, 'libgone_1_amd64.deb'] }).stepOutput)
-  ).toBe(fingerprint(installed));
+  assert.equal(
+    fingerprint(runInstall(0, { cachedDebs: [currentDeb, 'libgone_1_amd64.deb'] }).stepOutput),
+    fingerprint(installed)
+  );
   // A package apt added is a different set and gets its own entry.
   const grown = runInstall(0, {
     cachedDebs: ['libextra_3_all.deb'],
     installed: ['ii |libfake_1:2_amd64.deb', 'ii |libextra_3_all.deb'],
   });
-  expect(grown.cachedAfter).toEqual(['libextra_3_all.deb', currentDeb]);
-  expect(fingerprint(grown.stepOutput)).toBeDefined();
-  expect(fingerprint(grown.stepOutput)).not.toBe(fingerprint(installed));
+  assert.deepEqual(grown.cachedAfter, ['libextra_3_all.deb', currentDeb]);
+  assert.ok(fingerprint(grown.stepOutput) !== undefined);
+  assert.notEqual(fingerprint(grown.stepOutput), fingerprint(installed));
 });
 
-it('installs on a cache miss, before the package folder exists', () => {
+test('installs on a cache miss, before the package folder exists', () => {
   const result = runInstall(0, { debCacheExists: false });
-  expect(result.status).toBe(0);
-  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
-  expect(result.cachedAfter).toEqual([currentDeb]);
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.calls, ['playwright install --with-deps chromium']);
+  assert.deepEqual(result.cachedAfter, [currentDeb]);
 });
 
-it('installs cached debs offline via dpkg without calling apt-get when browser and debs are cached', () => {
+test('installs cached debs offline via dpkg without calling apt-get when browser and debs are cached', () => {
   const baseline = runInstall(0);
   const offline = runInstall(0, {
     cachedDebs: [currentDeb],
     cachedChromiumBinary: true,
   });
 
-  expect(offline.status).toBe(0);
-  expect(offline.calls).toEqual([]);
-  expect(offline.dpkgCalls[0]).toContain('-i --auto-deconfigure --skip-same-version');
-  expect(offline.dpkgCalls[1]).toBe('--audit');
-  expect(offline.aptGetCalls).toEqual([]);
-  expect(offline.output).toContain('offline (skipped apt-get update)');
-  expect(offline.stepOutput).toBe(baseline.stepOutput);
+  assert.equal(offline.status, 0);
+  assert.deepEqual(offline.calls, []);
+  assert.match(offline.dpkgCalls[0], /-i --auto-deconfigure --skip-same-version/);
+  assert.equal(offline.dpkgCalls[1], '--audit');
+  assert.deepEqual(offline.aptGetCalls, []);
+  assert.match(offline.output, /offline \(skipped apt-get update\)/);
+  assert.equal(offline.stepOutput, baseline.stepOutput);
 });
 
-it('falls back to playwright apt-get install when offline cached dpkg install fails', () => {
+test('falls back to playwright apt-get install when offline cached dpkg install fails', () => {
   const result = runInstall(0, {
     cachedDebs: [currentDeb],
     cachedChromiumBinary: true,
     dpkgExitCode: 1,
   });
 
-  expect(result.status).toBe(0);
-  expect(result.output).toContain('Offline cached Chromium dependency install failed');
-  expect(result.aptGetCalls).toEqual([]);
-  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
-  expect(result.downloads).toEqual(['reused']);
+  assert.equal(result.status, 0);
+  assert.match(result.output, /Offline cached Chromium dependency install failed/);
+  assert.deepEqual(result.aptGetCalls, []);
+  assert.deepEqual(result.calls, ['playwright install --with-deps chromium']);
+  assert.deepEqual(result.downloads, ['reused']);
 });
 
-it('repairs interrupted dpkg state via apt-get -f install before falling back to playwright', () => {
+test('repairs interrupted dpkg state via apt-get -f install before falling back to playwright', () => {
   const result = runInstall(0, {
     cachedDebs: [currentDeb],
     cachedChromiumBinary: true,
@@ -255,10 +257,10 @@ it('repairs interrupted dpkg state via apt-get -f install before falling back to
     dpkgAuditOutput: 'libasound2t64 unpacked but not configured',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.output).toContain('Repairing interrupted dpkg state');
-  expect(result.dpkgCalls).toContain('--configure -a');
-  expect(result.aptGetCalls).toEqual(['update -qq', '-y -f install']);
-  expect(result.calls).toEqual(['playwright install --with-deps chromium']);
-  expect(result.downloads).toEqual(['reused']);
+  assert.equal(result.status, 0);
+  assert.match(result.output, /Repairing interrupted dpkg state/);
+  assert.ok(result.dpkgCalls.includes('--configure -a'));
+  assert.deepEqual(result.aptGetCalls, ['update -qq', '-y -f install']);
+  assert.deepEqual(result.calls, ['playwright install --with-deps chromium']);
+  assert.deepEqual(result.downloads, ['reused']);
 });

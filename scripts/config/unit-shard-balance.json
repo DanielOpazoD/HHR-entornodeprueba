@@ -41,10 +41,6 @@
   ],
   "durationHints": [
     {
-      "globs": ["src/tests/build/ciChromiumInstallScript.test.ts"],
-      "estimatedDurationMs": 17000
-    },
-    {
       "globs": ["src/tests/features/clinical-library/ClinicalFormEditor.test.tsx"],
       "estimatedDurationMs": 16000
     },

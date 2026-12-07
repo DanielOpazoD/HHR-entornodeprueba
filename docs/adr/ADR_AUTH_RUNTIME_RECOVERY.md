@@ -51,7 +51,7 @@ Auth problems in this app are rarely pure login failures. They usually happen at
 
 - `npm run typecheck`
 - `npm run check:quality`
-- `npm run test:release-confidence`
+- `npm run test:rules:ci` y `npm run test:accounts:emulator:ci` (o `ci-summary` verde en CI)
 - At least the suites covering:
   - `src/tests/services/auth/authRuntimeSnapshot.test.ts`
   - `src/tests/services/auth/authRuntimeSupport.test.ts`

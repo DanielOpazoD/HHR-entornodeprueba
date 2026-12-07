@@ -34,11 +34,10 @@ Documentos que gobiernan decisiones activas y estructura actual del repo.
 - [README.md](../README.md)
 - [ARCHITECTURE.md](../ARCHITECTURE.md) — punto de entrada a la guía canónica
 - [docs/architecture.md](architecture.md) — la única página de arquitectura: capas, reglas, dueños y dónde va cada cosa
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — entorno, selección de pruebas y publicación
+- [CONTRIBUTING.md](../CONTRIBUTING.md) — entorno, selección de pruebas, política de dependencias mayores y publicación
 - [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 - [docs/DOMAIN_RULES.md](DOMAIN_RULES.md) — intención, invariantes y políticas operativas; leer antes de modificar un flujo
 - [docs/GLOSSARY.md](GLOSSARY.md) — vocabulario canónico del dominio (paciente/cama/alta/traslado/CUDYR/CMA/MINSAL…)
-- [docs/ENGINEERING_CHANGE_DECISION_POLICY.md](ENGINEERING_CHANGE_DECISION_POLICY.md) — política de decisiones, deuda, cero `TODO`/`FIXME` y adopción de dependencias
 - [docs/README_AUDIT.md](README_AUDIT.md) — auditoría v2: qué se registra, conexiones por equipo y pantalla Auditoría (agrupaciones, filtros, exportación)
 - [docs/CLINICAL_MUTATION_AUDIT_POLICY.md](CLINICAL_MUTATION_AUDIT_POLICY.md) — postura de auditoría declarada por `AuditAction` (gate `check:clinical-mutation-audit-policy`)
 - [docs/SYNC_CONCURRENCY_MODEL.md](SYNC_CONCURRENCY_MODEL.md) — rutas de escritura del censo diario, enrutamiento a la autoridad, guardas y límites conocidos
@@ -103,7 +102,6 @@ Documentos que ayudan a ejecutar trabajo, validar cambios o entender un área co
 - README por módulo en `src/`
 - [rules/README.md](../rules/README.md)
 - [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
-- [docs/architecture/FUNCTIONS_V2_MIGRATION_PLAN.md](architecture/FUNCTIONS_V2_MIGRATION_PLAN.md) — plan gradual Gen 1 → Gen 2 (Olas 0–4) y activación controlada de App Check
 
 ### Generada
 

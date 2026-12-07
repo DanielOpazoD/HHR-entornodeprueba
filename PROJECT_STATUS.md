@@ -18,9 +18,7 @@ No atribuir sus cifras al código actual sin verificar el commit evaluado.
 
 ## Deuda y decisiones
 
-- [Política de cambios](docs/ENGINEERING_CHANGE_DECISION_POLICY.md): priorizar por
-  riesgo, testabilidad y acoplamiento; no por número de archivos o PR.
 - [Arquitectura vigente](docs/architecture.md) y
-  [contribución](CONTRIBUTING.md): límites y controles aplicables.
+  [contribución](CONTRIBUTING.md): límites, adopción de dependencias mayores y controles aplicables.
 - [Mapa documental](docs/DOCUMENTATION_MAP.md): distinguir guías, ADRs, runbooks y
   evidencia generada.

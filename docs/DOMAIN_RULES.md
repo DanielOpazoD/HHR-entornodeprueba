@@ -23,9 +23,8 @@ decisión clínica u operativa explícita. Los identificadores siguientes son es
 
 Actualización documental: **18-10-2026, Pacific/Easter**. Daniel confirmó que el
 simple desfase cuna–madre no requiere otra pregunta cuando el vínculo es inequívoco,
-y que la ventana CUDYR incluye las 00:00. La guía v7 aportada se incorpora como
-[guía operativa navegable](guia-operativa.html), conciliada con estas reglas.
-Este archivo es la referencia canónica; el HTML explica los mismos criterios.
+y que la ventana CUDYR incluye las 00:00. Este archivo es la referencia canónica
+de los criterios operativos vigentes.
 El [glosario](GLOSSARY.md) define términos y la
 [matriz de regresión](testing/SYNC_LIFECYCLE_REGRESSION.md) enlaza pruebas del producto.
 

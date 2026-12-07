@@ -98,7 +98,7 @@ Esta deuda se puede cerrar cuando ocurra al menos una de estas dos condiciones:
 - RollbackPlan: revertir este PR completo, incluidos ambos manifests y lockfiles.
   Eso reabre la vulnerabilidad y debe bloquear nuevos merges hasta remediarla.
 - VerificationGate: `npm run check:dependency-vulnerabilities` en ambos árboles,
-  `npm run ci:merge-gate` y el control remoto de functions. Los umbrales de seguridad
+  `ci-summary` verde y el control remoto de functions. Los umbrales de seguridad
   permanecen intactos. Cierre: cero high/critical y controles de compatibilidad verdes.
 - Clasificación: `dependency_upgrade` de una dependencia transitiva utilizada por
   tooling y functions; se conservan las protecciones de los runtimes consumidores.

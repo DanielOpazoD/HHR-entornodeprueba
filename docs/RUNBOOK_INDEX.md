@@ -138,7 +138,7 @@ Abrir en este orden:
 - Para orientarte en el repo completo: [DOCUMENTATION_MAP.md](./DOCUMENTATION_MAP.md)
 - Para comandos del repo: `package.json` y [CONTRIBUTING.md](../CONTRIBUTING.md)
 - Para decidir dónde va cada cosa: [architecture.md](./architecture.md)
-- Para el estado actual y política de mantenimiento: [PROJECT_STATUS.md](../PROJECT_STATUS.md) y [ENGINEERING_CHANGE_DECISION_POLICY.md](./ENGINEERING_CHANGE_DECISION_POLICY.md)
+- Para el estado actual y política de mantenimiento: [PROJECT_STATUS.md](../PROJECT_STATUS.md) y [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 ## Regla de mantenimiento
 

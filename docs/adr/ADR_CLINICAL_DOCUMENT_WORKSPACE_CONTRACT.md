@@ -70,7 +70,7 @@ keeps its original destination; invalidating its response does not abort the rem
 
 - `npm run typecheck`
 - `npm run check:quality`
-- `npm run test:clinical-documents`
+- `npx vitest run src/tests/features/clinical-documents/`
 - boundary checks for clinical-documents feature
 
 ## Persisted content hash
