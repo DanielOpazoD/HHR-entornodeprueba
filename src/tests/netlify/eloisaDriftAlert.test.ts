@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEloisaDriftAlertHandler } from '../../../netlify/functions/eloisa-drift-alert';
 import {
-  analyzeDriftWithAI,
+  buildDeterministicDriftSummary,
   createBlobDriftDedupeStore,
   driftDedupeStoreName,
   formatDriftAlertEmail,
@@ -143,7 +143,6 @@ describe('eloisa-drift-alert Netlify function', () => {
       env: () => makeBaseEnv(),
       dedupeStore: () => dedupe,
       fetchMap: vi.fn().mockResolvedValue(''),
-      analyzeDrift: vi.fn(),
       sendMail: vi.fn(),
       now: () => Date.parse('2026-12-05T18:00:00.000Z'),
       log: vi.fn(),
@@ -194,13 +193,9 @@ describe('eloisa-drift-alert Netlify function', () => {
     expect(JSON.parse(phiBody.body)).toEqual({ ok: false, error: 'potential_phi_detected' });
   });
 
-  it('analyzes drift, sends self-addressed email once, and deduplicates repeat reports', async () => {
+  it('formats drift deterministically, sends self-addressed email once, and deduplicates repeat reports', async () => {
     const dedupe = makeMemoryDedupeStore();
     const fetchMap = vi.fn().mockResolvedValue('const ELOISA_MAP = { tabs: {} };');
-    const analyzeDrift = vi.fn().mockResolvedValue({
-      text: '1. Diagnóstico probable: cambió clase MuiTable.',
-      providerLabel: 'gemini/gemini-3-flash-preview',
-    });
     const sendMail = vi.fn().mockResolvedValue({ gmailId: 'msg-001' });
     const log = vi.fn();
 
@@ -208,7 +203,6 @@ describe('eloisa-drift-alert Netlify function', () => {
       env: () => makeBaseEnv(),
       dedupeStore: () => dedupe,
       fetchMap,
-      analyzeDrift,
       sendMail,
       now: () => Date.parse('2026-12-05T18:00:00.000Z'),
       log,
@@ -231,7 +225,6 @@ describe('eloisa-drift-alert Netlify function', () => {
       fingerprint: 'build-abc123|webpack_drift|worklist-medical|/dashboard/encounter-list',
     });
     expect(fetchMap).toHaveBeenCalledTimes(1);
-    expect(analyzeDrift).toHaveBeenCalledTimes(1);
     expect(sendMail).toHaveBeenCalledTimes(1);
     expect(sendMail.mock.calls[0]?.[0].mailbox.sender.email).toBe('maintainer@example.org');
     expect(sendMail.mock.calls[0]?.[0].mailbox.recipients).toEqual(['maintainer@example.org']);
@@ -266,7 +259,6 @@ describe('eloisa-drift-alert Netlify function', () => {
       env: () => makeBaseEnv(),
       dedupeStore: () => dedupe,
       fetchMap: vi.fn().mockResolvedValue(''),
-      analyzeDrift: vi.fn().mockResolvedValue({ text: 'ok', providerLabel: 'gemini/test' }),
       sendMail,
       now: () => Date.parse('2026-12-05T18:00:00.000Z'),
       log: vi.fn(),
@@ -294,31 +286,23 @@ describe('eloisa-drift-alert Netlify function', () => {
     expect(JSON.parse(retried.body).status).toBe('analyzed_and_notified');
   });
 
-  it('falls back cleanly when AI provider throws and formats a zero-execution alert email', async () => {
+  it('builds a deterministic summary and formats a zero-execution alert email without AI secrets', () => {
     const validated = validateEloisaDriftPayload(makeValidPayload());
     expect(validated.ok).toBe(true);
     if (!validated.ok) return;
 
-    const analysis = await analyzeDriftWithAI(validated.report, '// map', {
-      env: { GEMINI_API_KEY: 'fake-key' },
-      resolveConfig: () => ({
-        provider: 'gemini',
-        apiKey: 'fake-key',
-        model: 'gemini-3-flash-preview',
-      }),
-      generateText: vi.fn().mockRejectedValue(new Error('upstream_500')),
-    });
-
-    expect(analysis.providerLabel).toBe('gemini/gemini-3-flash-preview (fallback)');
-    expect(analysis.text).toContain('Análisis IA no disponible temporalmente');
+    const summary = buildDeterministicDriftSummary(validated.report, '// map');
+    expect(summary).toContain('webpack_drift');
+    expect(summary).toContain('eloisa-map.js');
 
     const mail = formatDriftAlertEmail(
       validated.report,
       buildDriftFingerprint(validated.report),
-      analysis.text,
-      analysis.providerLabel
+      summary,
+      'deterministic'
     );
     expect(mail.subject).toContain('webpack_drift');
+    expect(mail.body).toContain('Proveedor análisis: deterministic');
     expect(mail.body).toContain('nunca evalúa ni ejecuta respuestas remotas');
   });
 });

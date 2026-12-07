@@ -28,6 +28,13 @@ const withFunction = async (
   verify: (endpoint: string) => Promise<void>
 ) => {
   const app = express();
+  app.use(
+    express.json({
+      verify: (req: { rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
+        req.rawBody = buf;
+      },
+    })
+  );
   app.use(createMmradSearchSantiagoFunction(deps));
   const server = createServer(app);
   try {
@@ -108,25 +115,40 @@ describe('mmradSearchSantiago: RIS search, PDF and portal receipt in Santiago Ge
     });
   });
 
-  it('enforces CORS allowlist, GET-only method, Firebase auth, role check and rate limit', async () => {
+  it('enforces CORS allowlist, GET/POST methods, Firebase auth, role check and rate limit', async () => {
     const deps = createDeps();
     await withFunction(deps, async endpoint => {
       const preflight = await fetch(endpoint, {
         method: 'OPTIONS',
-        headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'GET' },
+        headers: {
+          Origin: ORIGIN,
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'Authorization, Content-Type',
+        },
       });
       expect(preflight.status).toBe(204);
       expect(preflight.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+      expect(preflight.headers.get('access-control-allow-methods')).toContain('POST');
 
       expect(
         (await get(endpoint, 'rut=11111111-1', { origin: 'https://evil.example' })).status
       ).toBe(403);
-      expect((await get(endpoint, 'rut=11111111-1', { method: 'POST' })).status).toBe(405);
+      expect((await get(endpoint, 'rut=11111111-1', { method: 'PUT' })).status).toBe(405);
       expect((await get(endpoint, 'rut=11111111-1', { authorization: '' })).status).toBe(401);
       expect((await get(endpoint, 'rut=11111111-1', { authorization: 'Bearer bad' })).status).toBe(
         401
       );
       expect((await get(endpoint, '')).status).toBe(400);
+      const postMissingRut = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Origin: ORIGIN,
+          Authorization: 'Bearer synthetic-id-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      });
+      expect(postMissingRut.status).toBe(400);
     });
 
     await withFunction(

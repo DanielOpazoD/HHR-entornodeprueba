@@ -192,17 +192,22 @@ export const searchMMRADExams = async (
   signal?.throwIfAborted();
   if (!isSessionShown()) throw new DOMException('Consulta cancelada.', 'AbortError');
 
-  let url = buildMMRADProxyUrl(
-    `?${action ? `action=${action}&` : ''}rut=${encodeURIComponent(cleanRut)}`
-  );
-  if (dateFrom) url += `&from=${encodeURIComponent(dateFrom)}`;
-  if (dateTo) url += `&to=${encodeURIComponent(dateTo)}`;
-  if (patientName?.trim()) url += `&name=${encodeURIComponent(patientName.trim())}`;
+  const url = buildMMRADProxyUrl('');
+  const bodyPayload: Record<string, string> = { rut: cleanRut };
+  if (action) bodyPayload.action = action;
+  if (dateFrom) bodyPayload.from = dateFrom;
+  if (dateTo) bodyPayload.to = dateTo;
+  if (patientName?.trim()) bodyPayload.name = patientName.trim();
 
   const timed = createTimedAbortSignal(MMRAD_SEARCH_TIMEOUT_MS, signal);
   try {
     const response = await fetch(url, {
-      headers: authHeaders,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+      },
+      body: JSON.stringify(bodyPayload),
       signal: timed.signal,
     });
 

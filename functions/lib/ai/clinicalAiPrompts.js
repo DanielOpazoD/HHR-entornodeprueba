@@ -10,6 +10,8 @@ const ADMINISTRATIVE_IDENTIFIER_PATTERNS = [
   /\b(?:nombre(?:\s+completo)?|paciente)\s*:\s*[^.;\n]+[.;]?/gi,
   /\b(?:rut|run|r\.?\s*u\.?\s*t\.?)\s*:?\s*[0-9.\-kK]+[.;]?/gi,
   /\b(?:ficha|identificaci[oó]n)\s*:?\s*[A-Z0-9.\-_/]+[.;]?/gi,
+  /\b\d{1,2}(?:\.\d{3}){2}-[\dkK]\b/g,
+  /\b\d{7,8}-[\dkK]\b/g,
 ];
 
 const stripCodeFence = value => {

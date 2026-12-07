@@ -28,7 +28,10 @@
 
     match /reminders/{allPaths=**} {
       allow read: if canReadClinicalStorage();
-      allow write: if canWriteReminderAssets();
+      allow create, update: if canWriteReminderAssets()
+                      && request.resource.size < 5 * 1024 * 1024
+                      && request.resource.contentType.matches('image/(png|jpeg|webp|gif)');
+      allow delete: if canWriteReminderAssets();
     }
 
     match /user-avatars/{userId}/{fileName} {

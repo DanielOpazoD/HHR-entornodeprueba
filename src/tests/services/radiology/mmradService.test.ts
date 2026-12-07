@@ -50,7 +50,7 @@ describe('mmradService', () => {
   it('can read MMRAD through Santiago while the laboratory tunnel is unavailable', async () => {
     vi.stubEnv('VITE_SYSLAB_TRANSPORT', 'remote');
     mockFetch.mockImplementation(async (url: string) => {
-      if (!url.startsWith(`${MMRAD_SANTIAGO}?`)) throw new Error('Laboratory tunnel unavailable');
+      if (!url.startsWith(MMRAD_SANTIAGO)) throw new Error('Laboratory tunnel unavailable');
       return {
         ok: true,
         headers: new Headers({ 'content-type': 'application/json' }),
@@ -83,7 +83,7 @@ describe('mmradService', () => {
     expect(receiptUrl).toContain(encodeURIComponent('&prestacion=2'));
   });
 
-  it('sends auth headers when searching MMRAD exams', async () => {
+  it('sends auth headers and JSON POST body without PHI in URL query string when searching MMRAD exams', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
       headers: new Headers({ 'content-type': 'application/json' }),
@@ -94,14 +94,25 @@ describe('mmradService', () => {
         }),
     });
 
-    const result = await searchMMRADExams({ rut: '12.345.678-9', dateFrom: '2026-01-01' });
+    const result = await searchMMRADExams({
+      rut: '12.345.678-9',
+      patientName: 'Paciente Prueba',
+      dateFrom: '2026-01-01',
+    });
 
     expect(result.examenes).toEqual([]);
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('rut=12345678-9'),
+      MMRAD_SANTIAGO,
       expect.objectContaining({
+        method: 'POST',
         headers: expect.objectContaining({
           Authorization: 'Bearer token-123',
+          'Content-Type': 'application/json',
+        }),
+        body: JSON.stringify({
+          rut: '12345678-9',
+          from: '2026-01-01',
+          name: 'Paciente Prueba',
         }),
       })
     );

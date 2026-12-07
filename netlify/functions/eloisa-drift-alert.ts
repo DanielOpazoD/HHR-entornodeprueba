@@ -12,7 +12,7 @@ import {
   type NetlifyEventLike,
 } from './lib/http';
 import {
-  analyzeDriftWithAI,
+  buildDeterministicDriftSummary,
   fetchEloisaMapSnippet,
   formatDriftAlertEmail,
   getRuntimeDriftDedupeStore,
@@ -36,11 +36,6 @@ export interface EloisaDriftAlertHandlerDeps {
   env: () => NodeJS.ProcessEnv;
   dedupeStore: () => DriftDedupeStore;
   fetchMap: (env: NodeJS.ProcessEnv) => Promise<string>;
-  analyzeDrift: (
-    report: Parameters<typeof analyzeDriftWithAI>[0],
-    mapSnippet: string,
-    env: NodeJS.ProcessEnv
-  ) => Promise<{ text: string; providerLabel: string }>;
   sendMail: (params: Parameters<typeof sendDriftAlertEmail>[0]) => Promise<{ gmailId?: string }>;
   now: () => number;
   log: (line: string) => void;
@@ -146,12 +141,12 @@ export const createEloisaDriftAlertHandler =
 
     try {
       const mapSnippet = await deps.fetchMap(env);
-      const analysis = await deps.analyzeDrift(report, mapSnippet, env);
+      const summaryText = buildDeterministicDriftSummary(report, mapSnippet);
       const { subject, body } = formatDriftAlertEmail(
         report,
         fingerprint,
-        analysis.text,
-        analysis.providerLabel
+        summaryText,
+        'deterministic'
       );
       const delivery = await deps.sendMail({
         mailbox,
@@ -172,7 +167,7 @@ export const createEloisaDriftAlertHandler =
           source: 'eloisa-drift-alert',
           status: 'analyzed_and_notified',
           fingerprint,
-          provider: analysis.providerLabel,
+          provider: 'deterministic',
           hasGmailId: Boolean(delivery.gmailId),
         })
       );
@@ -222,7 +217,6 @@ export default async (request: Request, context: TelemetryRuntimeContext): Promi
     env: () => process.env,
     dedupeStore: () => getRuntimeDriftDedupeStore(context),
     fetchMap: env => fetchEloisaMapSnippet(env),
-    analyzeDrift: (report, mapSnippet, env) => analyzeDriftWithAI(report, mapSnippet, { env }),
     sendMail: params => sendDriftAlertEmail(params),
     now: Date.now,
     log: logAlertDelivery,
