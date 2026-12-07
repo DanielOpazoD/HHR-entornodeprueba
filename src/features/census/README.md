@@ -76,8 +76,8 @@ egreso tipo Fuga
   -> DischargeRowView
   -> FugaNotificationModal
   -> useFugaNotificationModalModel
-  -> fugaNotificationPolicy (src/domain/census/fugaNotificationPolicy.ts)
-  -> send-fuga-notification
+  -> fugaNotificationPolicy (src/features/census/domain/fugaNotificationPolicy.ts)
+  -> sendFugaNotificationSantiago
   -> Gmail
 ```
 
