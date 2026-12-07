@@ -148,12 +148,14 @@ const RoleManagementPanel: React.FC = () => {
           </div>
 
           {/* Confirmation Modal */}
-          <DeleteRoleModal
-            email={deleteConfirm}
-            processing={processing}
-            onClose={() => setDeleteConfirm(null)}
-            onConfirm={confirmDelete}
-          />
+          {Boolean(deleteConfirm) && (
+            <DeleteRoleModal
+              email={deleteConfirm}
+              processing={processing}
+              onClose={() => setDeleteConfirm(null)}
+              onConfirm={confirmDelete}
+            />
+          )}
         </details>
       )}
     </div>

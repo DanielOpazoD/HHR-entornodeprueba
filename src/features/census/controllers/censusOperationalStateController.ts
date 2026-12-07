@@ -40,9 +40,9 @@ export const resolveCensusOperationalState = ({
       phase: 'error',
       isSettled: false,
       shouldShowBanner: true,
-      label: 'Error de sincronizacion',
+      label: 'Error de sincronización',
       message:
-        'El censo local sigue visible, pero la ultima sincronizacion reporto un error. Reintenta o recarga antes de tomar el estado como definitivo.',
+        'El censo local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de tomar el estado como definitivo.',
       severity: 'error',
     };
   }
@@ -53,7 +53,7 @@ export const resolveCensusOperationalState = ({
         phase: 'confirmed_empty',
         isSettled: true,
         shouldShowBanner: false,
-        label: 'Dia vacio confirmado',
+        label: 'Día vacío confirmado',
         message: 'Ya se confirmó que no existe registro para esta fecha.',
         severity: 'info',
       };
@@ -65,7 +65,7 @@ export const resolveCensusOperationalState = ({
       shouldShowBanner: false,
       label: isAuthenticated ? 'Verificando censo' : 'Cargando censo',
       message:
-        'Aun no se debe interpretar este dia como vacio: la app esta verificando los últimos datos.',
+        'Aún no se debe interpretar este día como vacío: la app está verificando los últimos datos.',
       severity: 'warning',
     };
   }
@@ -76,7 +76,7 @@ export const resolveCensusOperationalState = ({
       isSettled: true,
       shouldShowBanner: false,
       label: 'Censo sincronizado',
-      message: 'El registro diario esta listo para operar.',
+      message: 'El registro diario está listo para operar.',
       severity: 'info',
     };
   }
@@ -109,7 +109,7 @@ export const resolveCensusOperationalState = ({
     shouldShowBanner: false,
     label: 'Cargando censo',
     message:
-      'La app esta cargando el registro diario antes de mostrar pacientes o confirmar vacio.',
+      'La app está cargando el registro diario antes de mostrar pacientes o confirmar vacío.',
     severity: 'info',
   };
 };

@@ -2,6 +2,11 @@ import React, { createContext, useContext, useMemo } from 'react';
 import type { DailyRecordMovementActions } from '@/context/dailyRecordContextContracts';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useDailyRecordPersistenceActions } from '@/context/useDailyRecordScopedActions';
+import { useOptionalUI } from '@/context/UIContext';
+import {
+  patientMovementBrowserRuntime,
+  type PatientMovementRuntime,
+} from '@/features/census/controllers/patientMovementRuntimeController';
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import { usePatientTransfers } from '@/features/census/hooks/usePatientTransfers';
 import { useCMA } from '@/features/census/hooks/useCMA';
@@ -20,8 +25,31 @@ export const CensusMovementActionsProvider: React.FC<{ children: React.ReactNode
 }) => {
   const record = useDailyRecordRecord();
   const { saveAndUpdate, patchRecord } = useDailyRecordPersistenceActions();
-  const dischargeManagement = usePatientDischarges(record, saveAndUpdate, undefined, patchRecord);
-  const transferManagement = usePatientTransfers(record, saveAndUpdate, undefined, patchRecord);
+  const ui = useOptionalUI();
+  const movementRuntime = useMemo<PatientMovementRuntime>(
+    () =>
+      ui
+        ? {
+            alert: message => {
+              ui.warning('No se pudo deshacer el movimiento', message);
+            },
+            warn: patientMovementBrowserRuntime.warn,
+          }
+        : patientMovementBrowserRuntime,
+    [ui]
+  );
+  const dischargeManagement = usePatientDischarges(
+    record,
+    saveAndUpdate,
+    movementRuntime,
+    patchRecord
+  );
+  const transferManagement = usePatientTransfers(
+    record,
+    saveAndUpdate,
+    movementRuntime,
+    patchRecord
+  );
   const cmaManagement = useCMA(record, patchRecord);
 
   const value = useMemo<DailyRecordMovementActions>(

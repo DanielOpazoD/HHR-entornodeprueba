@@ -131,7 +131,10 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
   useEffect(() => {
     mounted.current = true;
     void checkRuntimeContract();
-    const interval = window.setInterval(checkRuntimeContract, RUNTIME_CONTRACT_CHECK_INTERVAL_MS);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      void checkRuntimeContract();
+    }, RUNTIME_CONTRACT_CHECK_INTERVAL_MS);
 
     const checkRuntimeContractOnResume = () => {
       if (

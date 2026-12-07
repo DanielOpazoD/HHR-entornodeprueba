@@ -29,7 +29,7 @@ describe('explicit monthly documentary action', () => {
       expect(screen.getByText('Actualizar CUDYR')).toBeDisabled();
       clock.closed = true;
       act(() => {
-        vi.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(60_000);
       });
       expect(screen.getByText('Actualizar CUDYR')).toBeEnabled();
       expect(recover).not.toHaveBeenCalled();

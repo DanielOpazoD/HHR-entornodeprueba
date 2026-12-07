@@ -46,8 +46,15 @@ export const CudyrMonthlyRecovery = ({
     if (update()) return;
     const timer = setInterval(() => {
       if (update()) clearInterval(timer);
-    }, 1000);
-    return () => clearInterval(timer);
+    }, 60_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && update()) clearInterval(timer);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [month]);
   const start = async () => {
     if (active.current || !closed || disabled) return;
@@ -256,16 +263,18 @@ export const CudyrMonthlyRecovery = ({
         >
           {busy ? 'Ver progreso' : 'Actualizar CUDYR'}
         </button>
-        <BaseModal
-          isOpen={open}
-          onClose={() => setOpen(false)}
-          title={`Recuperación del mes · ${month}`}
-          size="lg"
-        >
-          <div className="text-sm" data-testid="cudyr-monthly-recovery">
-            {content}
-          </div>
-        </BaseModal>
+        {open && (
+          <BaseModal
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            title={`Recuperación del mes · ${month}`}
+            size="lg"
+          >
+            <div className="text-sm" data-testid="cudyr-monthly-recovery">
+              {content}
+            </div>
+          </BaseModal>
+        )}
       </>
     );
   return (

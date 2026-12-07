@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSyncQueueTelemetry, listRecentSyncQueueOperations } from '@/services/storage/sync';
+import { onSyncBroadcastMessage } from '@/services/storage/sync/syncBroadcastChannel';
 import { syncQueueMonitorLogger } from '@/hooks/hookLoggers';
 import {
   buildSyncQueueStats,
@@ -14,6 +15,43 @@ export const SYNC_QUEUE_POLL_INTERVAL_MS = 4000;
 
 const isDocumentVisible = () =>
   typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+const areSyncQueueStatsEqual = (a: SyncQueueStats, b: SyncQueueStats): boolean =>
+  a.pending === b.pending &&
+  a.failed === b.failed &&
+  a.retrying === b.retrying &&
+  a.acked === b.acked &&
+  a.conflict === b.conflict &&
+  a.oldestPendingAgeMs === b.oldestPendingAgeMs &&
+  a.batchSize === b.batchSize &&
+  a.runtimeState === b.runtimeState &&
+  a.readState === b.readState &&
+  a.recentOperationsReadState === b.recentOperationsReadState;
+
+const areSyncQueueOperationsEqual = (
+  a: readonly SyncQueueOperation[],
+  b: readonly SyncQueueOperation[]
+): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (!left || !right) return false;
+    if (
+      left.id !== right.id ||
+      left.status !== right.status ||
+      left.retryCount !== right.retryCount ||
+      left.timestamp !== right.timestamp ||
+      left.nextAttemptAt !== right.nextAttemptAt ||
+      left.error !== right.error ||
+      left.lastErrorCode !== right.lastErrorCode ||
+      left.lastErrorAt !== right.lastErrorAt
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
 
 interface UseSyncQueueMonitorOptions {
   enabled?: boolean;
@@ -82,12 +120,15 @@ export const useSyncQueueMonitor = (
         );
       }
 
-      setStats(
+      const nextStats =
         telemetryResult.status === 'fulfilled'
           ? buildSyncQueueStats(telemetryResult.value, recentOperationsReadState)
-          : buildUnavailableSyncQueueStats(recentOperationsReadState)
+          : buildUnavailableSyncQueueStats(recentOperationsReadState);
+      const nextOperations = operationsResult.status === 'fulfilled' ? operationsResult.value : [];
+      setStats(prev => (areSyncQueueStatsEqual(prev, nextStats) ? prev : nextStats));
+      setOperations(prev =>
+        areSyncQueueOperationsEqual(prev, nextOperations) ? prev : nextOperations
       );
-      setOperations(operationsResult.status === 'fulfilled' ? operationsResult.value : []);
     } catch (error) {
       if (!isMountedRef.current || requestId !== refreshRequestIdRef.current) {
         return;
@@ -119,12 +160,16 @@ export const useSyncQueueMonitor = (
     };
 
     void run();
+    const unsubscribeBroadcast = onSyncBroadcastMessage(() => {
+      void run();
+    });
     const intervalId = setInterval(() => {
       void run();
     }, pollIntervalMs);
 
     return () => {
       active = false;
+      unsubscribeBroadcast();
       refreshRequestIdRef.current += 1;
       pendingRefreshIdRef.current = null;
       clearInterval(intervalId);

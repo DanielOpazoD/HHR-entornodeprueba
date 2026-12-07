@@ -339,49 +339,53 @@ export const ClinicalConflictCenterControl: React.FC<ClinicalConflictCenterContr
         label={buttonLabel}
       />
 
-      <BaseModalContent
-        isOpen={recovery.isOpen}
-        onClose={recovery.close}
-        title="Centro de conflictos clínicos"
-        size="xl"
-        dataTestId="clinical-conflict-center-modal"
-      >
-        <div className="space-y-3">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            <p className="flex items-center gap-1.5 font-semibold text-slate-700">
-              <ShieldCheck size={14} />
-              {SCOPE_LABEL[scope]} · {date}
-            </p>
-            <p className="mt-1">
-              Los conflictos seguros se resuelven automáticamente. Este centro muestra versiones
-              revisables cuando existe evidencia recuperable.
-            </p>
-          </div>
-
-          {recovery.loading ? (
-            <p className="py-6 text-center text-sm text-slate-500">Cargando conflictos...</p>
-          ) : !centerModel.hasReviewableConflicts ? (
-            <div className="py-6 text-center">
-              <p className="text-sm font-semibold text-slate-700">{centerModel.emptyState.title}</p>
-              <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
-                {centerModel.emptyState.message}
+      {recovery.isOpen && (
+        <BaseModalContent
+          isOpen={recovery.isOpen}
+          onClose={recovery.close}
+          title="Centro de conflictos clínicos"
+          size="xl"
+          dataTestId="clinical-conflict-center-modal"
+        >
+          <div className="space-y-3">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <p className="flex items-center gap-1.5 font-semibold text-slate-700">
+                <ShieldCheck size={14} />
+                {SCOPE_LABEL[scope]} · {date}
+              </p>
+              <p className="mt-1">
+                Los conflictos seguros se resuelven automáticamente. Este centro muestra versiones
+                revisables cuando existe evidencia recuperable.
               </p>
             </div>
-          ) : (
-            <div className="space-y-3">
-              {centerModel.conflicts.map(conflict => (
-                <ConflictPackageCard
-                  key={conflict.id}
-                  conflict={conflict}
-                  restoringId={recovery.restoringId}
-                  restoreImpactBySnapshotId={restoreImpactBySnapshotId}
-                  onRestore={handleRestore}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </BaseModalContent>
+
+            {recovery.loading ? (
+              <p className="py-6 text-center text-sm text-slate-500">Cargando conflictos...</p>
+            ) : !centerModel.hasReviewableConflicts ? (
+              <div className="py-6 text-center">
+                <p className="text-sm font-semibold text-slate-700">
+                  {centerModel.emptyState.title}
+                </p>
+                <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
+                  {centerModel.emptyState.message}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {centerModel.conflicts.map(conflict => (
+                  <ConflictPackageCard
+                    key={conflict.id}
+                    conflict={conflict}
+                    restoringId={recovery.restoringId}
+                    restoreImpactBySnapshotId={restoreImpactBySnapshotId}
+                    onRestore={handleRestore}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </BaseModalContent>
+      )}
     </>
   );
 };

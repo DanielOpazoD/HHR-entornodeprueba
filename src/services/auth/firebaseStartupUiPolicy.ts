@@ -8,9 +8,9 @@ export type FirebaseStartupWarningCopy = {
 };
 
 const DEFAULT_WARNING_STEPS = [
-  'Revisa en Netlify la variable VITE_FIREBASE_API_KEY (o VITE_FIREBASE_API_KEY_B64).',
-  'Si usarás ingreso alternativo, confirma también VITE_FIREBASE_AUTH_DOMAIN.',
-  'Vuelve a desplegar el sitio para aplicar los cambios.',
+  'Recarga la aplicación con el botón inferior o ábrela en una pestaña nueva.',
+  'Verifica que este equipo tenga conexión a la red del hospital.',
+  'Si el problema persiste en varios equipos, avisa al administrador del sistema.',
 ];
 
 export const getFirebaseStartupWarningCopy = (

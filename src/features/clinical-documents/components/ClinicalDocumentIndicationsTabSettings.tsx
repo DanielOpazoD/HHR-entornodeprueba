@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 import type { ClinicalDocumentIndicationCatalogTab } from '@/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { useOptionalUI } from '@/context/UIContext';
 
 interface ClinicalDocumentIndicationsTabSettingsProps {
   tabs: ClinicalDocumentIndicationCatalogTab[];
@@ -37,10 +38,19 @@ export const ClinicalDocumentIndicationsTabSettings: React.FC<
   onCancelEditingTab,
   onDeleteTab,
 }) => {
-  const handleDeleteTab = (tab: ClinicalDocumentIndicationCatalogTab) => {
-    const confirmed = defaultBrowserWindowRuntime.confirm(
-      `¿Eliminar la pestaña "${tab.label}" y sus indicaciones guardadas? Esta acción no se puede deshacer.`
-    );
+  const ui = useOptionalUI();
+
+  const handleDeleteTab = async (tab: ClinicalDocumentIndicationCatalogTab) => {
+    const message = `¿Eliminar la pestaña "${tab.label}" y sus indicaciones guardadas? Esta acción no se puede deshacer.`;
+    const confirmed = ui
+      ? await ui.confirm({
+          title: 'Eliminar pestaña',
+          message,
+          confirmText: 'Eliminar',
+          cancelText: 'Cancelar',
+          variant: 'danger',
+        })
+      : defaultBrowserWindowRuntime.confirm(message);
     if (!confirmed) {
       return;
     }
@@ -130,7 +140,7 @@ export const ClinicalDocumentIndicationsTabSettings: React.FC<
                     <button
                       type="button"
                       className="clinical-document-inline-action clinical-document-inline-action--compact clinical-document-inline-action--danger"
-                      onClick={() => handleDeleteTab(tab)}
+                      onClick={() => void handleDeleteTab(tab)}
                       disabled={!canEdit || isSavingCustomIndication || tabs.length <= 1}
                       aria-label={`Eliminar pestaña ${tab.label}`}
                       title="Eliminar pestaña"

@@ -25,9 +25,15 @@ const loadUserAvatarProfileService = () =>
     module => module.userAvatarProfileService
   );
 
+export interface UseUserAvatarProfileOptions {
+  enabled?: boolean;
+}
+
 export const useUserAvatarProfile = (
-  user: AuthUser | null | undefined
+  user: AuthUser | null | undefined,
+  options: UseUserAvatarProfileOptions = {}
 ): UseUserAvatarProfileResult => {
+  const { enabled = true } = options;
   const [profile, setProfile] = useState<UserAvatarProfile | null>(() =>
     readCachedUserAvatarProfile(user?.uid)
   );
@@ -37,56 +43,40 @@ export const useUserAvatarProfile = (
   const userUid = user?.uid;
   const userEmail = user?.email;
 
-  if (useChangedOnRender([userUid])) {
+  if (useChangedOnRender([userUid, enabled])) {
     const uid = userUid?.trim();
     setProfile(uid ? readCachedUserAvatarProfile(uid) : null);
-    setIsLoading(Boolean(uid));
+    setIsLoading(Boolean(enabled && uid));
     if (uid) setError(null);
   }
 
   useEffect(() => {
     const uid = userUid?.trim();
-    if (!uid) return undefined;
+    if (!enabled || !uid) return undefined;
 
     let isDisposed = false;
-    let unsubscribe: (() => void) | undefined;
 
     void loadUserAvatarProfileService()
-      .then(service => {
+      .then(service => service.getProfile(uid))
+      .then(nextProfile => {
         if (isDisposed) {
           return;
         }
-        unsubscribe = service.subscribeProfile(
-          uid,
-          nextProfile => {
-            if (isDisposed) {
-              return;
-            }
-            setProfile(nextProfile);
-            setIsLoading(false);
-          },
-          subscriptionError => {
-            if (isDisposed) {
-              return;
-            }
-            setError(resolveErrorMessage(subscriptionError));
-            setIsLoading(false);
-          }
-        );
+        setProfile(nextProfile);
+        setIsLoading(false);
       })
-      .catch(subscriptionError => {
+      .catch(loadError => {
         if (isDisposed) {
           return;
         }
-        setError(resolveErrorMessage(subscriptionError));
+        setError(resolveErrorMessage(loadError));
         setIsLoading(false);
       });
 
     return () => {
       isDisposed = true;
-      unsubscribe?.();
     };
-  }, [userUid]);
+  }, [enabled, userUid]);
 
   const uploadAvatar = useCallback(
     async (file: File) => {
