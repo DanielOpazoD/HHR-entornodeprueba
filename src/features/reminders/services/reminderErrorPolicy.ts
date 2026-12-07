@@ -28,19 +28,19 @@ export const resolveReminderAdminErrorMessage = (
   options: { operation: 'firestore_write' | 'firestore_read' | 'image_upload' | 'image_delete' }
 ): string => {
   if (!isReminderPermissionDeniedError(error)) {
-    return 'No se pudo completar la operacion de avisos.';
+    return 'No se pudo completar la operación de avisos.';
   }
 
   if (options.operation === 'image_upload') {
-    return 'El aviso de texto puede guardarse, pero tu sesion no tiene permiso vigente para subir imagenes.';
+    return 'El aviso de texto puede guardarse, pero tu sesión no tiene permiso vigente para subir imágenes.';
   }
 
   if (options.operation === 'firestore_write') {
-    return 'Tu cuenta no tiene permiso vigente para crear o editar avisos. Revisa rules desplegadas o privilegios de jefatura.';
+    return 'Tu cuenta no tiene permiso vigente para crear o editar avisos. Verifica tus privilegios de jefatura o solicita habilitación.';
   }
 
   if (options.operation === 'firestore_read') {
-    return 'No fue posible cargar avisos. Revisa rules desplegadas o privilegios vigentes.';
+    return 'No fue posible cargar los avisos por falta de permisos vigentes.';
   }
 
   return 'No fue posible eliminar la imagen del aviso por falta de permisos vigentes.';

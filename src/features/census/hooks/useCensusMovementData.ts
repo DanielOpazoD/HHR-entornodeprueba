@@ -1,4 +1,4 @@
-import { useDailyRecordStaff, useDailyRecordMovements } from '@/context/DailyRecordContext';
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 
 type DailyMovements = NonNullable<ReturnType<typeof useDailyRecordMovements>>;
 
@@ -10,11 +10,11 @@ interface UseCensusMovementDataResult {
 }
 
 export const useCensusMovementData = (): UseCensusMovementDataResult => {
-  const staff = useDailyRecordStaff();
+  const meta = useDailyRecordMeta();
   const movements = useDailyRecordMovements();
 
   return {
-    recordDate: staff?.date || '',
+    recordDate: meta?.date || '',
     discharges: movements?.discharges,
     transfers: movements?.transfers,
     cma: movements?.cma,

@@ -42,7 +42,7 @@ export const LabViewerEmptyState: React.FC = () => (
     </span>
     <p className="text-[13px] font-medium text-slate-400">Selecciona un paciente y busca</p>
     <p className="mt-0.5 text-[11px] text-slate-300">
-      Los examenes de laboratorio Syslab se mostraran aqui
+      Los exámenes de laboratorio Syslab se mostrarán aquí
     </p>
   </div>
 );

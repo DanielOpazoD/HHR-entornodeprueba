@@ -30,7 +30,7 @@ export const resolveConflictSnapshotRecoveryState = ({
   if (snapshotCount > 0) {
     return {
       kind: 'recoverable',
-      title: 'Snapshots recuperables',
+      title: 'Respaldos recuperables',
       message: `${snapshotCount} versiones en conflicto siguen disponibles para ${day}.`,
     };
   }
@@ -39,40 +39,40 @@ export const resolveConflictSnapshotRecoveryState = ({
     if (snapshotRecovery.unavailableReason === 'permission_denied') {
       return {
         kind: 'permission_denied',
-        title: 'Sin permiso para consultar snapshots',
+        title: 'Sin permiso para consultar respaldos',
         message:
           `No fue posible consultar las versiones en conflicto para ${day}. ` +
-          'Reintenta con rol admin o Hospitalizados HHR vigente. ' +
-          'Si el rol ya es correcto, sincroniza claims o despliega las reglas Firestore vigentes.',
+          'Reintenta con perfil administrador o Hospitalizados HHR vigente. ' +
+          'Si tu perfil ya corresponde, solicita revisión de permisos de acceso.',
       };
     }
 
     if (snapshotRecovery.unavailableReason === 'query_index_missing') {
       return {
         kind: 'query_unavailable',
-        title: 'Consulta de snapshots no disponible',
+        title: 'Consulta de respaldos no disponible',
         message:
-          `No fue posible consultar las versiones en conflicto para ${day} porque falta un índice/consulta de Firestore. ` +
-          'El centro queda abierto para que el problema sea visible y accionable.',
+          `No fue posible consultar las versiones en conflicto para ${day} porque la consulta de respaldos no está disponible en el servidor. ` +
+          'El centro queda abierto para que el incidente siga visible y accionable.',
       };
     }
 
     return {
       kind: 'query_unavailable',
-      title: 'No se pudieron consultar snapshots',
+      title: 'No se pudieron consultar los respaldos',
       message:
         `No fue posible consultar las versiones en conflicto para ${day}. ` +
-        'Revisa conectividad, permisos o el estado de Firestore.',
+        'Revisa tu conexión o los permisos de tu cuenta.',
     };
   }
 
   if (snapshotRecovery?.status === 'failed') {
     return {
       kind: 'not_saved',
-      title: 'Snapshots no guardados',
+      title: 'Respaldos no guardados',
       message:
-        `Observabilidad registró un conflicto automático para ${day}, ` +
-        'pero los snapshots de recuperación no pudieron guardarse.',
+        `Se registró un conflicto automático para ${day}, ` +
+        'pero las copias de recuperación no pudieron guardarse.',
     };
   }
 
@@ -87,50 +87,50 @@ export const resolveConflictSnapshotRecoveryState = ({
     ) {
       return {
         kind: 'expired_ttl',
-        title: 'Snapshots expirados por TTL',
+        title: 'Respaldos vencidos',
         message:
-          `Observabilidad registró snapshots de conflicto para ${day}, ` +
-          'pero la ventana recuperable expiró por TTL. La auditoría permanente sigue disponible.',
+          `Se registraron copias de conflicto para ${day}, ` +
+          'pero el plazo de recuperación ya venció. La auditoría permanente sigue disponible.',
       };
     }
 
     if (snapshotRecovery.unavailableReason === 'permission_denied') {
       return {
         kind: 'permission_denied',
-        title: 'Snapshots sin permiso de lectura',
+        title: 'Respaldos sin permiso de lectura',
         message:
-          `Observabilidad registró snapshots de conflicto para ${day}, ` +
-          'pero el usuario actual no tiene permisos para leerlos. ' +
-          'Reintenta con rol admin o Hospitalizados HHR vigente; si el rol ya es correcto, sincroniza claims o despliega las reglas Firestore vigentes.',
+          `Se registraron copias de conflicto para ${day}, ` +
+          'pero la cuenta actual no tiene permisos para leerlas. ' +
+          'Reintenta con perfil administrador o Hospitalizados HHR vigente.',
       };
     }
 
     if (snapshotRecovery.unavailableReason === 'query_index_missing') {
       return {
         kind: 'query_unavailable',
-        title: 'Consulta de snapshots no disponible',
+        title: 'Consulta de respaldos no disponible',
         message:
-          `Observabilidad registró snapshots de conflicto para ${day}, ` +
-          'pero falta un índice/consulta de Firestore para recuperarlos. ' +
-          'El centro queda abierto para que el problema sea visible y accionable.',
+          `Se registraron copias de conflicto para ${day}, ` +
+          'pero la consulta de recuperación no está disponible en el servidor. ' +
+          'El centro queda abierto para que el incidente siga visible y accionable.',
       };
     }
 
     return {
       kind: 'saved_but_unavailable',
-      title: 'Snapshots no disponibles',
+      title: 'Respaldos no disponibles',
       message:
-        `Observabilidad registró snapshots de conflicto para ${day}, ` +
-        'pero ya expiraron, fueron purgados por TTL o no están disponibles para el usuario actual.',
+        `Se registraron copias de conflicto para ${day}, ` +
+        'pero ya vencieron o no están disponibles para la cuenta actual.',
     };
   }
 
   return {
     kind: 'unknown_empty',
-    title: 'Sin snapshots recuperables',
+    title: 'Sin respaldos recuperables',
     message:
-      `Para ${day} no hay snapshots recuperables de versiones en conflicto. ` +
-      'Si observabilidad registró un conflicto automático, los snapshots pudieron no guardarse, ' +
-      'haber expirado o no estar disponibles para el usuario actual.',
+      `Para ${day} no hay copias recuperables de versiones en conflicto. ` +
+      'Si se registró un conflicto automático, las copias pudieron no guardarse, ' +
+      'haber vencido o no estar disponibles para la cuenta actual.',
   };
 };

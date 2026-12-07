@@ -87,7 +87,7 @@ export const runClearSystemHealthUserWindowAction = async ({
   const openIncidents = incidents.filter(incident => incident.status !== 'resolved');
   const confirmed = await confirm({
     title: 'Limpiar usuario desde ahora',
-    message: `Se marcaran como resueltos los incidentes visibles de ${user.displayName} y se borrara su snapshot actual. Si vuelve a fallar, Salud registrara eventos nuevos desde el proximo ciclo.`,
+    message: `Se marcarán como resueltos los incidentes visibles de ${user.displayName} y se borrará su registro actual. Si vuelve a fallar, Salud registrará eventos nuevos desde el próximo ciclo.`,
     confirmText: 'Limpiar usuario',
     cancelText: 'Cancelar',
     variant: 'danger',

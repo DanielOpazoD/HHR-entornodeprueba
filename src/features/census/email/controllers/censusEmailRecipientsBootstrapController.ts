@@ -102,7 +102,7 @@ export const resolveCensusRecipientsBootstrap = async ({
   try {
     const listResult = await getGlobalEmailRecipientListsWithResult();
     const listResultError = resolveRecipientListOutcomeErrorMessage(
-      'No se pudo cargar la lista global en Firebase.',
+      'No se pudo cargar la lista global compartida.',
       listResult
     );
     if (listResultError) {
@@ -120,7 +120,7 @@ export const resolveCensusRecipientsBootstrap = async ({
       });
       const refreshResult = await getGlobalEmailRecipientListsWithResult();
       const refreshResultError = resolveRecipientListOutcomeErrorMessage(
-        'No se pudo cargar la lista global en Firebase.',
+        'No se pudo cargar la lista global compartida.',
         refreshResult
       );
       if (refreshResultError) {
@@ -146,7 +146,7 @@ export const resolveCensusRecipientsBootstrap = async ({
       recipientsSource: storedRecipients ? 'local' : 'default',
       recipientLists: [],
       activeRecipientList: null,
-      syncError: 'No se pudo cargar la lista global en Firebase. Se usara la copia local.',
+      syncError: 'No se pudo cargar la lista global compartida. Se usará la copia local.',
     };
   }
 

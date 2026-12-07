@@ -44,3 +44,21 @@ it('reevaluates connection/session on every wake and stops all callbacks on disp
   await vi.advanceTimersByTimeAsync(SYNC_QUEUE_WAKE_INTERVAL_MS);
   expect(wake).toHaveBeenCalledTimes(2);
 });
+
+it('skips periodic timer wakes while the tab is hidden and wakes when returning visible', async () => {
+  vi.useFakeTimers();
+  const wake = vi.fn();
+  let visibilityState: DocumentVisibilityState = 'hidden';
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibilityState);
+
+  stop = startBrowserSyncWakeup(wake, () => true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(wake).toHaveBeenCalledTimes(1);
+
+  await vi.advanceTimersByTimeAsync(SYNC_QUEUE_WAKE_INTERVAL_MS * 3);
+  expect(wake).toHaveBeenCalledTimes(1);
+
+  visibilityState = 'visible';
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(wake).toHaveBeenCalledTimes(2);
+});

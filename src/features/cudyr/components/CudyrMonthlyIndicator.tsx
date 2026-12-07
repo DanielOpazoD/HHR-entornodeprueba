@@ -28,11 +28,19 @@ export const CudyrMonthlyIndicator = ({ date }: { date: string }) => {
           ? previous
           : current;
       });
-    const timer = window.setInterval(refresh, 60_000);
+    const onInterval = () => {
+      if (document.visibilityState !== 'hidden') refresh();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    const timer = window.setInterval(onInterval, 60_000);
     window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
   const months = cudyrIndicatorMonths(now);

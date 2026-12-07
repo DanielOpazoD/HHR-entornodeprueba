@@ -231,7 +231,7 @@ describe('clinicalDocumentAiImportController', () => {
       })
     ).toMatchObject({
       ok: false,
-      message: 'El archivo supera el maximo permitido de 8 MB.',
+      message: 'El archivo supera el máximo permitido de 8 MB.',
     });
   });
 

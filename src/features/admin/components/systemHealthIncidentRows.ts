@@ -12,13 +12,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   firestore: 'Firestore',
   sync: 'Sync',
   indexeddb: 'IndexedDB',
-  integration: 'Integracion',
-  export: 'Exportacion',
-  backup: 'Backup',
+  integration: 'Integración',
+  export: 'Exportación',
+  backup: 'Respaldo',
   reminders: 'Recordatorios',
   transfers: 'Traslados',
-  clinical_document: 'Documento clinico',
-  create_day: 'Crear dia',
+  clinical_document: 'Documento clínico',
+  create_day: 'Crear día',
   handoff: 'Entrega turno',
   prescription: 'Recetas',
   local_error: 'Error local',
@@ -98,15 +98,15 @@ const buildSyntheticHealthEvents = (user: UserHealthStatus): UserHealthRecentEve
       buildSyntheticEvent(
         user,
         'sync-conflicts',
-        `${user.conflictSyncTasks} conflicto(s) de sincronizacion pendientes`,
+        `${user.conflictSyncTasks} conflicto(s) de sincronización pendientes`,
         'sync_conflict',
         'critical',
         syntheticTimestamp,
         {
-          module: 'Sincronizacion local',
+          module: 'Sincronización local',
           operation: 'outbox',
           action: 'Resolver conflicto pendiente',
-          route: 'Modulo donde se genero la cola local',
+          route: 'Módulo donde se generó la cola local',
         }
       )
     );
@@ -117,15 +117,15 @@ const buildSyntheticHealthEvents = (user: UserHealthStatus): UserHealthRecentEve
       buildSyntheticEvent(
         user,
         'failed-sync',
-        `${user.failedSyncTasks} sincronizacion(es) fallidas`,
+        `${user.failedSyncTasks} sincronización(es) fallidas`,
         'sync',
         'critical',
         syntheticTimestamp,
         {
-          module: 'Sincronizacion local',
+          module: 'Sincronización local',
           operation:
             user.latestOperationalOperation || user.operationalTopObservedOperation || 'outbox',
-          action: 'Reintentar sincronizacion',
+          action: 'Reintentar sincronización',
           route: 'Cola local del usuario',
         }
       )
@@ -173,14 +173,14 @@ export const buildSystemHealthIncidentRows = (user: UserHealthStatus): SystemHea
       status: event.status,
       statusLabel: labelFor(STATUS_LABELS, event.status, 'Abierto'),
       originLabel: buildOriginLabel(event),
-      actionLabel: event.action || 'Sin accion registrada',
+      actionLabel: event.action || 'Sin acción registrada',
       routeLabel: event.route || 'Sin ruta registrada',
       userLabel: user.displayName || user.email,
       userUid: user.uid,
       userEmail: user.email,
       details: [
-        event.runtimeState ? `runtime: ${event.runtimeState}` : '',
-        event.telemetryStatus ? `telemetria: ${event.telemetryStatus}` : '',
+        event.runtimeState ? `estado: ${event.runtimeState}` : '',
+        event.telemetryStatus ? `telemetría: ${event.telemetryStatus}` : '',
         ...(event.issues || []),
         ...(event.contextSummary || []),
       ].filter(Boolean),

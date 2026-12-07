@@ -6,14 +6,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { TransfersSection } from '@/features/census/components/TransfersSection';
 import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
-import { useDailyRecordStaff, useDailyRecordMovements } from '@/context/DailyRecordContext';
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { DataFactory, asStoredDailyRecordShape } from '../../factories/DataFactory';
 import {
   buildMockCensusActionCommands,
   buildMockDailyRecordMovements,
-  buildMockDailyRecordStaff,
   buildMockMovementActions,
   buildMockUIContext,
 } from '@/tests/factories/censusContextMocks';
@@ -23,7 +22,7 @@ vi.mock('@/features/census/context/censusActionContexts', () => ({
 }));
 
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStaff: vi.fn(),
+  useDailyRecordMeta: vi.fn(),
   useDailyRecordMovements: vi.fn(),
 }));
 
@@ -71,9 +70,12 @@ describe('TransfersSection', () => {
     vi.mocked(useConfirmDialog).mockReturnValue(uiContext);
     vi.mocked(useNotification).mockReturnValue(uiContext);
     mockConfirm.mockResolvedValue(true);
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      buildMockDailyRecordStaff({ date: '2024-12-11' })
-    );
+    vi.mocked(useDailyRecordMeta).mockReturnValue({
+      date: '2024-12-11',
+      rayenCoverageCompletedAt: '',
+      activeExtraBeds: [],
+      bedTypeOverrides: {},
+    });
     vi.mocked(useCensusMovementActions).mockReturnValue(
       buildMockMovementActions({
         undoTransfer: mockOnUndo,
@@ -86,9 +88,12 @@ describe('TransfersSection', () => {
   });
 
   it('renders empty message when no transfers', () => {
-    vi.mocked(useDailyRecordStaff).mockReturnValue(
-      buildMockDailyRecordStaff({ date: '2024-12-11' })
-    );
+    vi.mocked(useDailyRecordMeta).mockReturnValue({
+      date: '2024-12-11',
+      rayenCoverageCompletedAt: '',
+      activeExtraBeds: [],
+      bedTypeOverrides: {},
+    });
 
     render(<TransfersSection />);
     expect(screen.getByText('Sin registros para el día seleccionado.')).toBeInTheDocument();

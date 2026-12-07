@@ -54,7 +54,7 @@ describe('systemHealthStatusPolicy', () => {
     const result = evaluateSystemHealthState(baseStatus());
     expect(result.level).toBe('healthy');
     expect(result.badgeLabel).toBe('SALUDABLE');
-    expect(result.recommendedActions[0]).toContain('Sin accion');
+    expect(result.recommendedActions[0]).toContain('Sin acción');
   });
 
   it('returns warning for pending queue growth', () => {
@@ -91,7 +91,7 @@ describe('systemHealthStatusPolicy', () => {
 
     const result = evaluateSystemHealthState(status);
     expect(result.level).toBe('critical');
-    expect(result.reasons).toContain('pre-outbox directo pendiente con antiguedad critica');
+    expect(result.reasons).toContain('cola directa pendiente con antigüedad crítica');
   });
 
   it('returns critical when local persistence is degraded', () => {

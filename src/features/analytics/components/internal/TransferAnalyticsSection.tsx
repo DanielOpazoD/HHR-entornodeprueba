@@ -351,12 +351,14 @@ export const TransferAnalyticsSection: React.FC<TransferAnalyticsSectionProps> =
         </p>
       </div>
 
-      <TransferTraceabilityModal
-        isOpen={traceability !== null}
-        title={traceability?.title || 'Detalle de traslados'}
-        transfers={traceability?.transfers || []}
-        onClose={() => setTraceability(null)}
-      />
+      {traceability !== null && (
+        <TransferTraceabilityModal
+          isOpen
+          title={traceability.title || 'Detalle de traslados'}
+          transfers={traceability.transfers}
+          onClose={() => setTraceability(null)}
+        />
+      )}
     </section>
   );
 };

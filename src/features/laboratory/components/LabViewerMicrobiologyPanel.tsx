@@ -24,7 +24,7 @@ export const LabViewerMicrobiologyPanel: React.FC<{
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
           <FlaskConical size={12} />
-          {entries.length} examenes
+          {entries.length} {entries.length === 1 ? 'examen' : 'exámenes'}
         </span>
       </div>
 

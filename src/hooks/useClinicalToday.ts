@@ -25,7 +25,11 @@ export const useClinicalToday = (): string => {
   }, []);
 
   useEffect(() => {
-    const interval = setInterval(refresh, CLINICAL_TODAY_POLL_MS);
+    const onInterval = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      refresh();
+    };
+    const interval = setInterval(onInterval, CLINICAL_TODAY_POLL_MS);
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         refresh();

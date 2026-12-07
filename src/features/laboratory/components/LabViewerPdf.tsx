@@ -83,7 +83,7 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
           className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-600 hover:text-emerald-700"
         >
           <ArrowLeft size={14} />
-          Volver a lista de examenes
+          Volver a la lista de exámenes
         </button>
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-semibold text-slate-600">

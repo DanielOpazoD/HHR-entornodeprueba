@@ -59,12 +59,12 @@ describe('systemHealthIncidentUtils', () => {
     });
     expect(rows[1]).toMatchObject({
       id: 'u1:sync-conflicts',
-      title: '2 conflicto(s) de sincronizacion pendientes',
+      title: '2 conflicto(s) de sincronización pendientes',
       sourceLabel: 'Conflicto',
       statusLabel: 'Abierto',
-      originLabel: 'Sincronizacion local / outbox',
+      originLabel: 'Sincronización local / outbox',
       actionLabel: 'Resolver conflicto pendiente',
-      routeLabel: 'Modulo donde se genero la cola local',
+      routeLabel: 'Módulo donde se generó la cola local',
     });
   });
 

@@ -11,7 +11,7 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'not_saved',
-      title: 'Snapshots no guardados',
+      title: 'Respaldos no guardados',
     });
 
     expect(
@@ -27,7 +27,7 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'saved_but_unavailable',
-      title: 'Snapshots no disponibles',
+      title: 'Respaldos no disponibles',
     });
   });
 
@@ -47,8 +47,8 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'expired_ttl',
-      title: 'Snapshots expirados por TTL',
-      message: expect.stringContaining('TTL'),
+      title: 'Respaldos vencidos',
+      message: expect.stringContaining('venció'),
     });
 
     expect(
@@ -65,8 +65,8 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'permission_denied',
-      title: 'Snapshots sin permiso de lectura',
-      message: expect.stringContaining('sincroniza claims'),
+      title: 'Respaldos sin permiso de lectura',
+      message: expect.stringContaining('no tiene permisos'),
     });
   });
 
@@ -78,8 +78,8 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'unknown_empty',
-      title: 'Sin snapshots recuperables',
-      message: expect.stringContaining('observabilidad'),
+      title: 'Sin respaldos recuperables',
+      message: expect.stringContaining('conflicto automático'),
     });
   });
 
@@ -95,8 +95,8 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'query_unavailable',
-      title: 'Consulta de snapshots no disponible',
-      message: expect.stringContaining('índice'),
+      title: 'Consulta de respaldos no disponible',
+      message: expect.stringContaining('no está disponible en el servidor'),
     });
 
     expect(
@@ -113,8 +113,8 @@ describe('resolveConflictSnapshotRecoveryState', () => {
       })
     ).toMatchObject({
       kind: 'query_unavailable',
-      title: 'Consulta de snapshots no disponible',
-      message: expect.stringContaining('índice'),
+      title: 'Consulta de respaldos no disponible',
+      message: expect.stringContaining('no está disponible en el servidor'),
     });
   });
 });

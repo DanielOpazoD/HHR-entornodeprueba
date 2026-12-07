@@ -21,7 +21,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   epicrisis: 'Epicrisis',
   epicrisis_traslado: 'Epicrisis de traslado',
   informe: 'Informe',
-  informe_clinico: 'Informe clinico',
+  informe_clinico: 'Informe clínico',
 };
 
 const formatDocType = (type: string): string => {

@@ -210,7 +210,9 @@ test.describe('Auth login resilience matrix', () => {
       await expect(form.getByRole('alert')).toHaveText(/No se pudo validar el acceso/);
       await expect(status).toHaveCount(0);
       await expect(username).toBeEnabled();
+      await expect(password).toBeEnabled();
       await expect(password).toHaveValue('Synthetic example 1');
+      await password.focus();
       await password.press('Enter');
       await expect.poll(() => calls).toBe(2);
       await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeEnabled();
@@ -574,7 +576,9 @@ test.describe('Auth login resilience matrix', () => {
         auth: localStorage.getItem('firebase:authUser:synthetic:[DEFAULT]'),
         pending: JSON.parse(localStorage.getItem('offlineQueue') || 'null'),
         note: sessionStorage.getItem('hhr_reload_note'),
-        cache: await (await caches.open('hhr-reload-synthetic-cache'))
+        cache: await (
+          await caches.open('hhr-reload-synthetic-cache')
+        )
           .match('/hhr-reload-synthetic')
           .then(response => response?.text()),
       }))

@@ -6,7 +6,7 @@
  * save reason (autosave, manual, signature, etc.).
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -26,6 +26,7 @@ import {
   PANEL_ICON_CLASS,
   PANEL_TITLE_CLASS,
 } from '@/components/ui/base/panelStyles';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import { getClinicalDocumentVersionChangedSectionSnapshots } from '@/domain/clinical-documents/versionHistory';
 import { stripClinicalDocumentHtml } from '@/features/clinical-documents/controllers/clinicalDocumentRichTextController';
 import type {
@@ -85,19 +86,9 @@ export const ClinicalDocumentVersionHistory: React.FC<ClinicalDocumentVersionHis
   canRestoreSection = false,
   onRestoreSection,
 }) => {
-  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const { modalRef } = useBaseModalLifecycle({ isOpen: true, onClose });
   const [expandedSectionKey, setExpandedSectionKey] = useState<string | null>(null);
-  // However it closes, focus goes back to what opened it (Escape already leaves it there).
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  useEffect(() => () => opener?.focus(), [opener]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
 
   const sorted = [...versions].sort((a, b) => b.version - a.version);
   const versionByNumber = new Map(versions.map(version => [version.version, version]));
@@ -106,12 +97,23 @@ export const ClinicalDocumentVersionHistory: React.FC<ClinicalDocumentVersionHis
     <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
       <div className="fixed inset-0 bg-black/20 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        ref={ref}
-        className="relative bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[70vh] flex flex-col animate-scale-in"
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+        className="relative bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[70vh] flex flex-col animate-scale-in focus:outline-none"
       >
         {/* Header */}
         <div className={`${PANEL_HEADER_CLASS} border-slate-100 px-4`}>
-          <h3 className={`${PANEL_TITLE_CLASS} flex items-center gap-2`}>
+          <h3 id={titleId} className={`${PANEL_TITLE_CLASS} flex items-center gap-2`}>
             <span className={`${PANEL_ICON_CLASS} text-medical-700`} aria-hidden="true">
               <History />
             </span>

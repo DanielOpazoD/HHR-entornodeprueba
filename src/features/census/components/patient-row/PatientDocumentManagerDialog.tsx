@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { useNotification } from '@/context/UIContext';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import {
   requestPatientDocumentOpen,
   type RayenPatientDocument,
@@ -27,11 +28,7 @@ export const PatientDocumentManagerDialog: React.FC<PatientDocumentManagerDialog
 }) => {
   const [openingId, setOpeningId] = useState<string | null>(null);
   const { error: notifyError } = useNotification();
-  const dialogRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-  }, []);
+  const { modalRef } = useBaseModalLifecycle({ isOpen: true, onClose });
 
   const openDocument = async (document: RayenPatientDocument): Promise<void> => {
     if (openingId) return;
@@ -67,13 +64,13 @@ export const PatientDocumentManagerDialog: React.FC<PatientDocumentManagerDialog
         }
       }}
     >
-      <section
-        ref={dialogRef}
+      <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Documentos de ${patientName}`}
         tabIndex={-1}
-        className="flex max-h-[86vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+        className="flex max-h-[86vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl focus:outline-none"
       >
         <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
           <div className="min-w-0">
@@ -181,7 +178,7 @@ export const PatientDocumentManagerDialog: React.FC<PatientDocumentManagerDialog
             Cerrar
           </button>
         </footer>
-      </section>
+      </div>
     </div>
   );
 };

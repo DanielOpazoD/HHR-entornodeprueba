@@ -104,10 +104,13 @@ export const resolveMinsalDisplayError = (params: {
   reclassificationsError: string | null;
 }): string | null => {
   if (params.recordsError) {
-    return getMinsalErrorMessage(params.recordsError, 'Error loading records');
+    return getMinsalErrorMessage(params.recordsError, 'Error al cargar los registros.');
   }
   if (params.remoteStatsIsError && !params.hasLocalFallbackStats && !params.hasRemoteStats) {
-    return getMinsalErrorMessage(params.remoteStatsError, 'Error loading remote statistics');
+    return getMinsalErrorMessage(
+      params.remoteStatsError,
+      'Error al cargar las estadísticas remotas.'
+    );
   }
   if (
     params.shouldUseRemoteStats &&

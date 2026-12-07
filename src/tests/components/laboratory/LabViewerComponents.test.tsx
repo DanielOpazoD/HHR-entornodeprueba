@@ -274,7 +274,7 @@ describe('LabViewerPdf', () => {
 
   it('renders back button', async () => {
     render(<LabViewerPdf {...defaultProps} />);
-    expect(screen.getByText('Volver a lista de examenes')).toBeInTheDocument();
+    expect(screen.getByText('Volver a la lista de exámenes')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByTitle('PDF Examen 123')).toHaveAttribute(
         'src',
@@ -303,7 +303,7 @@ describe('LabViewerPdf', () => {
         'blob:syslab-test#navpanes=0&scrollbar=1&zoom=110'
       );
     });
-    await userEvent.click(screen.getByText('Volver a lista de examenes'));
+    await userEvent.click(screen.getByText('Volver a la lista de exámenes'));
     expect(defaultProps.onBack).toHaveBeenCalledTimes(1);
   });
 

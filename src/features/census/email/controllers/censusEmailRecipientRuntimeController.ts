@@ -91,7 +91,7 @@ export const resolveBootstrapRecipientRuntimeState = (
 export const resolveBootstrapRecipientFallbackMessage = (result: ApplicationOutcomeLike): string =>
   resolveApplicationOutcomeMessage(
     result,
-    'No se pudo cargar la lista global en Firebase. Se usara la copia local.'
+    'No se pudo cargar la lista global compartida. Se usará la copia local.'
   );
 
 export const resolveRecipientRuntimeMetadata = (
@@ -130,7 +130,7 @@ export const resolveRecipientSyncState = (
     recipientsSource: null,
     recipientsSyncError: resolveApplicationOutcomeMessage(
       result,
-      'No se pudo sincronizar la lista global en Firebase. Se mantiene la copia local.'
+      'No se pudo sincronizar la lista global compartida. Se mantiene la copia local.'
     ),
     lastRemoteRecipients: null,
   };
