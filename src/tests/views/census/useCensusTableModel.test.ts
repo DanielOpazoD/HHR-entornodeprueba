@@ -6,26 +6,8 @@ import { BedType } from '@/types/domain/beds';
 import { useCensusTableModel } from '@/features/census/hooks/useCensusTableModel';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-const TEST_COLUMNS = {
-  actions: 50,
-  bed: 80,
-  type: 60,
-  name: 200,
-  access: 64,
-  rut: 100,
-  age: 50,
-  diagnosis: 200,
-  specialty: 80,
-  status: 100,
-  admission: 100,
-  dmi: 60,
-  scores: 56,
-  cqx: 60,
-  upc: 60,
-};
-
 describe('useCensusTableModel', () => {
-  it('builds rows, bed types and width totals', () => {
+  it('builds rows and bed types', () => {
     const warning = vi.fn();
     const confirm = vi.fn();
     const resetDay = vi.fn();
@@ -57,7 +39,6 @@ describe('useCensusTableModel', () => {
         overrides: {
           R1: BedType.UCI,
         },
-        columns: TEST_COLUMNS,
         resetDay,
         confirm,
         warning,
@@ -75,9 +56,6 @@ describe('useCensusTableModel', () => {
       result.current.unifiedRows.filter(row => row.kind === 'empty').some(row => row.id === 'R2')
     ).toBe(true);
     expect(result.current.bedTypes.R1).toBe(BedType.UCI);
-    expect(result.current.totalWidth).toBe(
-      Object.values(TEST_COLUMNS).reduce((sum, width) => sum + width, 0)
-    );
   });
 
   it('warns and skips confirm flow when deletion is denied', async () => {
@@ -92,7 +70,6 @@ describe('useCensusTableModel', () => {
         beds: {},
         activeExtraBeds: [],
         overrides: {},
-        columns: TEST_COLUMNS,
         resetDay,
         confirm,
         warning,
@@ -123,7 +100,6 @@ describe('useCensusTableModel', () => {
         beds: {},
         activeExtraBeds: [],
         overrides: {},
-        columns: TEST_COLUMNS,
         resetDay,
         confirm,
         warning,
@@ -151,7 +127,6 @@ describe('useCensusTableModel', () => {
         beds: {},
         activeExtraBeds: [],
         overrides: {},
-        columns: TEST_COLUMNS,
         resetDay,
         confirm,
         warning,
@@ -179,7 +154,6 @@ describe('useCensusTableModel', () => {
         beds: {},
         activeExtraBeds: [],
         overrides: {},
-        columns: TEST_COLUMNS,
         resetDay,
         confirm,
         warning,

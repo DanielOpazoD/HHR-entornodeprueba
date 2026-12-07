@@ -1,6 +1,4 @@
 import React from 'react';
-import type { BedDefinition } from '@/types/domain/beds';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 import { CensusTable } from './CensusTable';
 import { UpcClassificationWindowProvider } from './patient-row/UpcClassificationWindowContext';
@@ -10,8 +8,6 @@ import type { CensusAttentionFilter } from '@/features/census/controllers/rowAcu
 interface CensusRegisterMainContentProps {
   currentDateString: string;
   readOnly: boolean;
-  visibleBeds: BedDefinition[];
-  beds: DailyRecord['beds'];
   accessProfile: CensusAccessProfile;
   attentionFilter?: CensusAttentionFilter;
   onClearAttentionFilter?: () => void;
@@ -21,8 +17,6 @@ interface CensusRegisterMainContentProps {
 export const CensusRegisterMainContent: React.FC<CensusRegisterMainContentProps> = ({
   currentDateString,
   readOnly,
-  visibleBeds: _visibleBeds,
-  beds: _beds,
   accessProfile,
   attentionFilter = 'all',
   onClearAttentionFilter,

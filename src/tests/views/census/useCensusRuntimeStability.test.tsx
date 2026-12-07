@@ -5,8 +5,30 @@ import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRun
 import { getDefaultConfig } from '@/services/storage/tableConfigService';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 
-vi.mock('@/features/census/hooks/useCensusTableDependencies', () => ({
-  useCensusTableDependencies: () => dependencies,
+vi.mock('@/context/DailyRecordContext', () => ({
+  useDailyRecordBeds: () => dependencies.beds,
+  useDailyRecordMeta: () => dependencies.meta,
+}));
+vi.mock('@/context/useDailyRecordScopedActions', () => ({
+  useDailyRecordDayActions: () => ({ resetDay: dependencies.resetDay }),
+}));
+vi.mock('@/features/census/context/censusActionContexts', () => ({
+  useCensusActionCommands: () => ({ handleRowAction: dependencies.handleRowAction }),
+}));
+vi.mock('@/context/UIContext', () => ({
+  useConfirmDialog: () => ({ confirm: dependencies.confirm }),
+  useNotification: () => ({ warning: dependencies.warning }),
+}));
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ role: dependencies.role }),
+}));
+vi.mock('@/context/TableConfigContext', () => ({
+  useTableConfig: () => ({
+    config: dependencies.config,
+    isLoading: false,
+    isEditMode: false,
+    updateColumnWidth: dependencies.updateColumnWidth,
+  }),
 }));
 vi.mock('@/features/census/controllers/censusTableViewController', async original => ({
   ...(await original<typeof import('@/features/census/controllers/censusTableViewController')>()),
@@ -18,10 +40,10 @@ vi.mock('@/features/census/controllers/censusTableViewController', async origina
 const dependencies = {
   beds: {},
   meta: undefined,
-  overrides: {},
   config: getDefaultConfig(),
   role: 'admin',
   resetDay: vi.fn(),
+  handleRowAction: vi.fn(),
   confirm: vi.fn(),
   warning: vi.fn(),
   updateColumnWidth: vi.fn(),

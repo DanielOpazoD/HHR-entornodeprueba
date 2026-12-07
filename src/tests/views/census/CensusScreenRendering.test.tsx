@@ -9,11 +9,15 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 vi.mock('@/context', () => ({
   useAuth: () => ({ isAuthenticated: true, remoteSyncStatus: 'ready' }),
 }));
-vi.mock('@/features/census/hooks/useCensusViewRouteModel', () => ({
-  useCensusViewRouteModel: () => ({
-    branch: 'register',
-    emptyDayPromptProps: null,
-    registerContentProps: {},
+vi.mock('@/features/census/hooks/useCensusViewModel', () => ({
+  useCensusViewModel: () => ({
+    beds: {},
+    visibleBeds: [],
+    marginStyle: {},
+    stats: null,
+    copySource: null,
+    createDay: vi.fn(),
+    activeExtraBeds: [],
   }),
 }));
 vi.mock('@/services/config/postDeployRecentRecordRefresh', () => ({

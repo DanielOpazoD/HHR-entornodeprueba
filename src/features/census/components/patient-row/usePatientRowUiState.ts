@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  buildPatientRowUiStateVisibility,
-  resolvePatientRowModalCloseState,
-  type PatientRowModalKind,
-} from '@/features/census/controllers/patientRowUiStateController';
+
+type PatientRowModalKind =
+  'demographics' | 'clinicalDocuments' | 'examRequest' | 'imagingRequest' | 'history' | null;
+
+type PatientRowModalName = Exclude<PatientRowModalKind, null>;
 
 export interface PatientRowUiState {
   showDemographics: boolean;
@@ -26,19 +26,21 @@ export interface PatientRowUiState {
 export const usePatientRowUiState = (): PatientRowUiState => {
   const [activeModal, setActiveModal] = useState<PatientRowModalKind>(null);
 
-  const openModal = useCallback((modal: Exclude<PatientRowModalKind, null>) => {
+  const openModal = useCallback((modal: PatientRowModalName) => {
     setActiveModal(modal);
   }, []);
 
-  const closeModal = useCallback((modal: Exclude<PatientRowModalKind, null>) => {
-    setActiveModal(current => resolvePatientRowModalCloseState(current, modal));
+  const closeModal = useCallback((modal: PatientRowModalName) => {
+    setActiveModal(current => (current === modal ? null : current));
   }, []);
-
-  const visibility = useMemo(() => buildPatientRowUiStateVisibility(activeModal), [activeModal]);
 
   return useMemo(
     () => ({
-      ...visibility,
+      showDemographics: activeModal === 'demographics',
+      showClinicalDocuments: activeModal === 'clinicalDocuments',
+      showExamRequest: activeModal === 'examRequest',
+      showImagingRequest: activeModal === 'imagingRequest',
+      showHistory: activeModal === 'history',
       openDemographics: () => openModal('demographics'),
       closeDemographics: () => closeModal('demographics'),
       openClinicalDocuments: () => openModal('clinicalDocuments'),
@@ -50,6 +52,6 @@ export const usePatientRowUiState = (): PatientRowUiState => {
       openHistory: () => openModal('history'),
       closeHistory: () => closeModal('history'),
     }),
-    [closeModal, openModal, visibility]
+    [activeModal, closeModal, openModal]
   );
 };
