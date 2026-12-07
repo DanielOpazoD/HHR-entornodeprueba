@@ -42,7 +42,7 @@ describe('layout SyncStatusIndicator', () => {
 
     const indicator = screen.getByTestId('sync-status-indicator-slot');
     expect(indicator).toHaveClass('h-8');
-    expect(indicator).toHaveClass('w-[88px]');
+    expect(indicator).toHaveClass('sm:w-[88px]');
     expect(indicator).not.toHaveClass('invisible');
     expect(screen.getByText('Guardando')).toBeInTheDocument();
   });

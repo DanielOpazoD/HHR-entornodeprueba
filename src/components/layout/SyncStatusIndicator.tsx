@@ -9,8 +9,11 @@ import clsx from 'clsx';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 
-const SYNC_STATUS_SLOT_CLASS =
-  'flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-wider transition-colors duration-200';
+const SYNC_STATUS_IDLE_SLOT_CLASS =
+  'hidden sm:flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border border-transparent px-0 py-0 text-[10px] font-semibold uppercase tracking-wider invisible';
+
+const SYNC_STATUS_ACTIVE_SLOT_CLASS =
+  'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-wider transition-colors duration-200';
 
 export const SyncStatusIndicator: React.FC = () => {
   const { syncStatus, lastSyncTime } = useDailyRecordStatus();
@@ -18,7 +21,7 @@ export const SyncStatusIndicator: React.FC = () => {
   if (syncStatus === 'idle' || syncStatus === 'saved') {
     return (
       <div
-        className={clsx(SYNC_STATUS_SLOT_CLASS, 'invisible border-transparent')}
+        className={SYNC_STATUS_IDLE_SLOT_CLASS}
         data-testid="sync-status-indicator-slot"
         aria-hidden="true"
       />
@@ -82,7 +85,12 @@ export const SyncStatusIndicator: React.FC = () => {
 
   return (
     <div
-      className={clsx(SYNC_STATUS_SLOT_CLASS, config.bgColor, config.borderColor, config.textColor)}
+      className={clsx(
+        SYNC_STATUS_ACTIVE_SLOT_CLASS,
+        config.bgColor,
+        config.borderColor,
+        config.textColor
+      )}
       title={timeString}
       role="status"
       aria-label={`${config.text}: ${timeString}`}
