@@ -18,7 +18,7 @@ Cada fila es **la fuente de verdad de rotación** para ese secreto. No duplicar 
 | `GMAIL-OAUTH`          | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`                                                             | GCP Secret Manager (`hhr-pruebas`) + Netlify env | `sendCensusEmailSantiago`, `sendFugaNotificationSantiago` (GCP); `operational-telemetry*`, `eloisa-drift-alert` (Netlify) | Alto — permite enviar correo en nombre de la cuenta institucional                    | Anual, o ante rotación de la cuenta Google                    |
 | `TELEMETRY-ALERTS`     | `OPERATIONAL_TELEMETRY_ALERT_RECIPIENTS`, `OPERATIONAL_TELEMETRY_ALERT_SENDER`, `OPERATIONAL_TELEMETRY_GMAIL_REFRESH_TOKEN` | Netlify env (prod)                               | `operational-telemetry`, `operational-telemetry-retry` (alertas independientes de caída Firestore)                        | Alto (refresh token del buzón de alertas)                                            | Anual o ante cambio de buzón de alertas                       |
 | `ELOISA-DRIFT`         | `DRIFT_WEBHOOK_TOKEN`, `ELOISA_DRIFT_ALERT_RECIPIENT`                                                                       | Netlify env (prod)                               | `eloisa-drift-alert` (webhook 0-PHI de drift estructural de la extensión)                                                 | Medio — permite disparar correos de diagnóstico al mantenedor                        | Semestral / ante incidente                                    |
-| `AI-GEMINI`            | `GEMINI_API_KEY`                                                                                                            | GCP Secret Manager (`hhr-pruebas`) + Netlify env | `clinicalAiSantiago` (GCP), `eloisa-drift-alert` (Netlify)                                                                | Medio — coste y rate limits                                                          | Trimestral / ante incidente                                   |
+| `AI-GEMINI`            | `GEMINI_API_KEY`                                                                                                            | GCP Secret Manager (`hhr-pruebas`)               | `clinicalAiSantiago` (GCP)                                                                                                | Medio — coste y rate limits                                                          | Trimestral / ante incidente                                   |
 | `AI-OPTIONAL`          | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`                                                                   | GCP Secret Manager (si se vinculan)              | `clinicalAiSantiago` (requiere agregarlos a `secrets` en `clinicalAiSantiagoFunction.js`)                                 | Medio                                                                                | Trimestral / ante incidente                                   |
 | `AI-LOCAL-*`           | `VITE_LOCAL_GEMINI_API_KEY`, `VITE_LOCAL_OPENAI_API_KEY`, `VITE_LOCAL_ANTHROPIC_API_KEY`                                    | **Sólo `.env.local` de desarrolladores**         | Fallback AI en `localhost`                                                                                                | Medio (usa cuota personal del dev)                                                   | Cada desarrollador lo gestiona; nunca subir a Netlify         |
 | `MMRAD-RIS`            | `MMRAD_USERNAME`, `MMRAD_PASSWORD`                                                                                          | GCP Secret Manager (`hhr-pruebas`)               | `mmradSearchSantiago`, `mmradDicomSantiago`                                                                               | Alto — acceso al RIS radiológico                                                     | Según política del proveedor MMRAD. Ante incidente: inmediato |
@@ -27,7 +27,7 @@ Cada fila es **la fuente de verdad de rotación** para ese secreto. No duplicar 
 | `GOOGLE-HANDOFF-SHEET` | `MEDICAL_HANDOFF_APPS_SCRIPT_URL`, `MEDICAL_HANDOFF_SHARED_SECRET` (Firebase) y `HHR_HANDOFF_SHARED_SECRET` (Apps Script)   | Firebase Secret Manager + Apps Script            | `openMedicalHandoffSpreadsheetSantiago`                                                                                   | Alto — permite solicitar la creación o actualización de planillas con datos clínicos | Anual, ante incidente o cambio de cuenta institucional        |
 
 > **Nota:** el secret-leak scan (`npm run check:secret-leaks`) bloquea accidentalmente commitear archivos prohibidos. No reemplaza la rotación — la complementa.
-> **Higiene de variables retiradas en Netlify (`testinghhr`):** tras la convergencia a Cloud Functions Gen 2 Santiago (`southamerica-west1`) y el retiro del pasaporte offline heredado, las siguientes variables ya **no tienen consumidores** en `netlify/functions/` y pueden retirarse de la UI de Netlify: `MMRAD_USERNAME`, `MMRAD_PASSWORD`, `SYSLAB_API_TOKEN`, `SYSLAB_PROXY_URL`, `PASSPORT_SECRET_KEY`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PROJECT_ID`.
+> **Higiene de variables retiradas en Netlify (`testinghhr`):** tras la convergencia a Cloud Functions Gen 2 Santiago (`southamerica-west1`), el retiro del pasaporte offline heredado y el retiro de `netlify/functions/lib/ai-provider.ts` (`eloisa-drift-alert` ahora usa resumen determinista), se retiraron de Netlify las 8 variables sin consumidores: `MMRAD_USERNAME`, `MMRAD_PASSWORD`, `SYSLAB_API_TOKEN`, `SYSLAB_PROXY_URL`, `PASSPORT_SECRET_KEY`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PROJECT_ID` y `GEMINI_API_KEY`.
 
 ---
 
@@ -36,7 +36,7 @@ Cada fila es **la fuente de verdad de rotación** para ese secreto. No duplicar 
 Aplicar para cualquier secreto del inventario. Pasos específicos por secreto en la siguiente sección.
 
 1. **Generar nuevo secreto** en el sistema de origen (Google Cloud, proveedor AI, etc.).
-2. **Publicar en Netlify** (o Railway, según destino) **sin borrar el anterior todavía**. Netlify soporta convivencia temporal sólo si el código tolera ambas claves; si no, planificar ventana.
+2. **Publicar en GCP Secret Manager o Netlify** (según destino) **sin borrar el anterior todavía**. Netlify soporta convivencia temporal sólo si el código tolera ambas claves; si no, planificar ventana.
 3. **Deploy y smoke test**:
    - Producción: verificar endpoint afectado (p. ej. envío de correo, búsqueda CIE-10).
    - Correr `npm run test:risk:platform` antes de promover.
@@ -50,7 +50,7 @@ Aplicar para cualquier secreto del inventario. Pasos específicos por secreto en
 ## YYYY-MM-DD — <ID del secreto>
 - Motivo: <rotación programada | sospecha de compromiso | cambio de mantenedor | …>
 - Operador: <nombre>
-- Sistemas afectados: <netlify, railway, firebase>
+- Sistemas afectados: <netlify, firebase/gcp>
 - Smoke test: <ok | detalles>
 - Revocación del anterior: <timestamp>
 ```
@@ -77,7 +77,7 @@ Aplicar para cualquier secreto del inventario. Pasos específicos por secreto en
 ### AI providers (`AI-GEMINI`, `AI-OPTIONAL`)
 
 1. Provider console → crear nueva key.
-2. Actualizar `GEMINI_API_KEY` en **GCP Secret Manager (`hhr-pruebas`)** (y en Netlify si sigue activo `eloisa-drift-alert`).
+2. Actualizar `GEMINI_API_KEY` en **GCP Secret Manager (`hhr-pruebas`)** y redesplegar `clinicalAiSantiago`.
 3. Smoke: probar `clinicalAiSantiago` desde Administración → Proveedores IA (`Probar`).
 4. Revocar key antigua.
 

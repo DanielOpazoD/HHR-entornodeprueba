@@ -11,6 +11,15 @@ vi.unmock('@/services/repositories/dailyRecordRepositoryReadService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryInitializationService');
 vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
 
+vi.mock('@/services/utils/networkUtils', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/services/utils/networkUtils')>();
+  return {
+    ...actual,
+    withRetry: <T>(fn: () => Promise<T>, options?: Parameters<typeof actual.withRetry>[1]) =>
+      actual.withRetry(fn, { ...options, initialDelay: 0, maxDelay: 0 }),
+  };
+});
+
 // Mock Firestore service
 vi.mock('@/services/storage/firestore', () => ({
   saveRecordToFirestore: vi.fn(),

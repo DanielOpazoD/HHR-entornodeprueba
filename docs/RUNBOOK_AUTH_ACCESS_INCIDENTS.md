@@ -38,7 +38,7 @@ No existe ya una allowlist hardcoded de bootstrap admin.
 Si se perdió acceso administrativo, la recuperación válida es:
 
 - restaurar el correo correcto en `config/roles` con rol `admin`
-- forzar re-login o `syncCurrentUserRoleClaim`
+- forzar re-login o `syncCurrentUserRoleClaimSantiago`
 - verificar que `checkUserRoleSantiago` y el claim resuelto converjan
 
 ## Caso 1: el correo está en Gestión de Roles pero no puede entrar

@@ -25,9 +25,10 @@ básicas denegadas puede revelar reglas antiguas, no una clave incorrecta.
 Comparar el ruleset activo con los archivos generados del SHA validado, sin
 ampliar permisos ni modificar datos para resolver el cierre de sesión.
 
-Funciones afectadas: `createNursingAccount`, `manageNursingAccount`, `activateNursingAccount`, `signInWithRut`,
-`changeNursingPassword` y nuevas `requestNursingPasswordRecovery`/`resetNursingPassword`,
-además del trigger privado `deliverNursingPasswordRecovery`.
+Funciones afectadas (Gen 2): `createNursingAccount`, `manageNursingAccount`, `activateNursingAccount`,
+`signInWithRut` / `signInWithRutSantiago`, `changeNursingPassword` y
+`requestNursingPasswordRecovery`/`resetNursingPassword`, además del trigger privado
+`deliverNursingPasswordRecovery`.
 El resto de controles administrativos, reglas y CUDYR mantienen su contrato.
 
 El trigger `deliverNursingPasswordRecovery` vincula secretos de Secret Manager

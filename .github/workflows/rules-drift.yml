@@ -11,6 +11,11 @@ env:
 # already grants firebaserules.releases.get and firebaserules.rulesets.get.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'firestore.rules'
+      - 'storage.rules'
   schedule:
     # 12:00 UTC is 07:00 in Rapa Nui during summer time and 06:00 in winter.
     - cron: '0 12 * * *'

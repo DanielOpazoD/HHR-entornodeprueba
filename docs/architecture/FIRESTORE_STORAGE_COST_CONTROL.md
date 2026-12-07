@@ -2,9 +2,9 @@
 
 ## Alcance
 
-Los proyectos en uso son `hhr-pruebas` (desarrollo) y
-`hhr-serviciohospitalizados` (sitio publicado). `hospital-hanga-roa` es histórico:
-su facturación se deshabilitó y este procedimiento lo rechaza.
+El proyecto clínico activo es `hhr-pruebas`. `hhr-serviciohospitalizados` se conserva
+solo como referencia histórica de mediciones previas, y `hospital-hanga-roa` está
+archivado (su facturación se deshabilitó y este procedimiento lo rechaza).
 
 La mejora conserva documentos, censos, CUDYR, archivos originales y auditoría.
 No cambia reglas, IAM, índices compuestos ni el formato de los registros.

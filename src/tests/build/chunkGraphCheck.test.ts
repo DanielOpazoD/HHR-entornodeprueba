@@ -8,6 +8,7 @@ import {
   extractDynamicRelativeJsImports,
   extractStaticRelativeJsImports,
 } from '../../../scripts/lib/staticChunkImports.mjs';
+import { checkChunkGraph } from '../../../scripts/check-chunk-graph.mjs';
 
 const roots: string[] = [];
 
@@ -15,7 +16,7 @@ afterEach(() => {
   roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
 });
 
-const runChunkGraph = (assets: Record<string, string>, entryChunk = 'entry.js') => {
+const createChunkGraphFixture = (assets: Record<string, string>, entryChunk = 'entry.js') => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chunk-graph-check-'));
   roots.push(root);
   fs.mkdirSync(path.join(root, 'dist', 'assets'), { recursive: true });
@@ -26,11 +27,11 @@ const runChunkGraph = (assets: Record<string, string>, entryChunk = 'entry.js') 
   for (const [name, content] of Object.entries(assets)) {
     fs.writeFileSync(path.join(root, 'dist', 'assets', name), content);
   }
-  return spawnSync(process.execPath, [path.resolve('scripts/check-chunk-graph.mjs')], {
-    cwd: root,
-    encoding: 'utf8',
-  });
+  return root;
 };
+
+const runChunkGraph = (assets: Record<string, string>, entryChunk = 'entry.js') =>
+  checkChunkGraph(createChunkGraphFixture(assets, entryChunk));
 
 describe('staticChunkImports extractor', () => {
   it('captures both from-imports and bare side-effect imports while excluding dynamic import()', () => {
@@ -159,5 +160,19 @@ describe('check-chunk-graph.mjs', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('app-authenticated-shell-1.js');
+  });
+
+  it('exposes the same result through the CLI entrypoint', () => {
+    const root = createChunkGraphFixture({
+      'entry.js': 'import"./vendor-a.js";',
+      'vendor-a.js': 'export const a=1;',
+    });
+    const result = spawnSync(process.execPath, [path.resolve('scripts/check-chunk-graph.mjs')], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('1 vendor chunks acyclic');
   });
 });

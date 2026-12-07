@@ -12,8 +12,8 @@ La política `settings/rayenImportPolicy` con `schemaVersion: 2` (la cerca, acti
 desde el 2026-11-07) hace que las reglas de Firestore rechacen escrituras directas que creen el día
 o toquen `beds` o `bedTypeOverrides`, y las reglas la tratan como irreversible. Por eso el cliente
 ya no la lee: desde el 2026-11-20 los guardados completos, el reenvío de la cola y los parches del
-árbol de camas pasan siempre por `saveDailyRecordWithClinicalAuthority` o
-`patchDailyRecordWithClinicalAuthority`, con `mode: 'enforced'`. Antes cada guardado de cama y
+árbol de camas pasan siempre por `saveDailyRecordWithClinicalAuthoritySantiago` o
+`patchDailyRecordWithClinicalAuthoritySantiago` (`southamerica-west1`), con `mode: 'enforced'`. Antes cada guardado de cama y
 cada reenvío leía la política una vez (dos si fallaba la primera lectura), y una escritura directa
 rechazada se reintentaba por la función.
 

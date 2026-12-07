@@ -57,7 +57,7 @@
       "estimatedDurationMs": 6500
     },
     {
-      "globs": ["src/tests/features/census/censusRowOccupantChangeEdit*.test.ts*"],
+      "globs": ["src/tests/integration/censusRowOccupantChangeEdit.test.tsx"],
       "estimatedDurationMs": 7000
     },
     {
@@ -69,7 +69,7 @@
       "estimatedDurationMs": 6000
     },
     {
-      "globs": ["src/tests/features/clinical-explorer/ClinicalExplorer*.test.tsx"],
+      "globs": ["src/tests/views/census/clinical-explorer/ClinicalExplorer*.test.tsx"],
       "estimatedDurationMs": 6000
     },
     {
