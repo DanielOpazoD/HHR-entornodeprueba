@@ -3,41 +3,65 @@
 // and register identically. In Cloud Run production (FUNCTION_TARGET=<name>), only the owning
 // domain group is required so unrelated domains stay out of the cold-start module graph.
 
-const {
-  auth,
-  firestore,
-  storage,
-  FieldValue,
-  Timestamp,
-  HOSPITAL_CAPACITY,
-} = require('./lib/appContext');
+const appContext = require('./lib/appContext');
+const { HOSPITAL_CAPACITY } = appContext;
 
-let cachedAuthHelpers = null;
-const getAuthHelpers = () => {
-  if (!cachedAuthHelpers) {
+let cachedRoleHelpers = null;
+const getRoleHelpers = () => {
+  if (!cachedRoleHelpers) {
     const { createAuthHelpers } = require('./lib/auth/authHelpersFactory');
-    cachedAuthHelpers = createAuthHelpers({ auth, firestore });
+    cachedRoleHelpers = createAuthHelpers({ auth: undefined, firestore: appContext.firestore });
   }
-  return cachedAuthHelpers;
+  return cachedRoleHelpers;
 };
 
-const verifyIdToken = token => auth.verifyIdToken(token);
+let cachedFullAuthHelpers = null;
+const getFullAuthHelpers = () => {
+  if (!cachedFullAuthHelpers) {
+    const { createAuthHelpers } = require('./lib/auth/authHelpersFactory');
+    cachedFullAuthHelpers = createAuthHelpers({
+      auth: appContext.auth,
+      firestore: appContext.firestore,
+    });
+  }
+  return cachedFullAuthHelpers;
+};
+
+const verifyIdToken = token => appContext.auth.verifyIdToken(token);
 const resolveRoleForEmail = (email, context) =>
-  getAuthHelpers().resolveRoleForEmail(email, context);
-const hasCallableClinicalAccess = context => getAuthHelpers().hasCallableClinicalAccess(context);
+  getRoleHelpers().resolveRoleForEmail(email, context);
+const hasCallableClinicalAccess = context => getRoleHelpers().hasCallableClinicalAccess(context);
 
 /** @type {Array<{ exports: string[], load: () => Record<string, unknown> }>} */
 const FUNCTION_GROUPS = [
   {
-    exports: [
-      'onUserCreated',
-      'setUserRoleSantiago',
-      'syncCurrentUserRoleClaimSantiago',
-      'checkUserRoleSantiago',
-    ],
+    exports: ['onUserCreated'],
     load: () => {
-      const { createAuthFunctions } = require('./lib/auth/authFunctionsFactory');
-      return createAuthFunctions({ auth, helpers: getAuthHelpers() });
+      const { createLegacyOnUserCreatedFunction } = require('./lib/auth/authFunctionsFactory');
+      return {
+        onUserCreated: createLegacyOnUserCreatedFunction({
+          assignRole: user => getFullAuthHelpers().assignRole(user),
+        }),
+      };
+    },
+  },
+  {
+    exports: ['checkUserRoleSantiago'],
+    load: () => {
+      const { createCheckUserRoleFunction } = require('./lib/auth/authFunctionsFactory');
+      return {
+        checkUserRoleSantiago: createCheckUserRoleFunction({ resolveRoleForEmail }),
+      };
+    },
+  },
+  {
+    exports: ['setUserRoleSantiago', 'syncCurrentUserRoleClaimSantiago'],
+    load: () => {
+      const { createAuthRoleMutationFunctions } = require('./lib/auth/authFunctionsFactory');
+      return createAuthRoleMutationFunctions({
+        auth: appContext.auth,
+        helpers: getRoleHelpers(),
+      });
     },
   },
   {
@@ -55,14 +79,21 @@ const FUNCTION_GROUPS = [
     ],
     load: () => {
       const { createAccountFunctions } = require('./lib/accounts/accountFunctions');
-      return createAccountFunctions({ auth, firestore, helpers: getAuthHelpers() });
+      return createAccountFunctions({
+        auth: appContext.auth,
+        firestore: appContext.firestore,
+        helpers: getRoleHelpers(),
+      });
     },
   },
   {
     exports: ['clinicalChecklistsSantiago'],
     load: () => {
       const { createClinicalChecklistFunctions } = require('./lib/checklists/checklistFunctions');
-      return createClinicalChecklistFunctions({ firestore, resolveRoleForEmail });
+      return createClinicalChecklistFunctions({
+        firestore: appContext.firestore,
+        resolveRoleForEmail,
+      });
     },
   },
   {
@@ -71,14 +102,23 @@ const FUNCTION_GROUPS = [
       const {
         createNursingHandoffDemoFunctions,
       } = require('./lib/handoff/nursingHandoffExtension');
-      return createNursingHandoffDemoFunctions({ firestore, Timestamp, FieldValue });
+      return createNursingHandoffDemoFunctions({
+        firestore: appContext.firestore,
+        Timestamp: appContext.Timestamp,
+        FieldValue: appContext.FieldValue,
+      });
     },
   },
   {
     exports: ['registerNursingHandoffDeviceSantiago', 'nursingHandoffDeviceSantiago'],
     load: () => {
       const { createNursingHandoffDeviceFunctions } = require('./lib/handoff/nursingHandoffDevice');
-      return createNursingHandoffDeviceFunctions({ firestore, auth, Timestamp, FieldValue });
+      return createNursingHandoffDeviceFunctions({
+        firestore: appContext.firestore,
+        auth: appContext.auth,
+        Timestamp: appContext.Timestamp,
+        FieldValue: appContext.FieldValue,
+      });
     },
   },
   {
@@ -87,10 +127,10 @@ const FUNCTION_GROUPS = [
       const { createHostedNursingHandoff } = require('./lib/handoff/nursingHandoffHosted');
       return {
         nursingHandoffHostedSantiago: createHostedNursingHandoff({
-          firestore,
-          auth,
-          Timestamp,
-          FieldValue,
+          firestore: appContext.firestore,
+          auth: appContext.auth,
+          Timestamp: appContext.Timestamp,
+          FieldValue: appContext.FieldValue,
           resolveRoleForEmail,
         }),
       };
@@ -115,9 +155,9 @@ const FUNCTION_GROUPS = [
         createDailyRecordWriteAuthorityFunctions,
       } = require('./lib/daily-record/dailyRecordWriteAuthorityFunctions');
       return createDailyRecordWriteAuthorityFunctions({
-        firestore,
-        Timestamp,
-        FieldValue,
+        firestore: appContext.firestore,
+        Timestamp: appContext.Timestamp,
+        FieldValue: appContext.FieldValue,
         resolveRoleForEmail,
       });
     },
@@ -128,7 +168,11 @@ const FUNCTION_GROUPS = [
       const {
         createDailyRecordRestoreFunctions,
       } = require('./lib/daily-record/dailyRecordRestoreFunctions');
-      return createDailyRecordRestoreFunctions({ firestore, Timestamp, resolveRoleForEmail });
+      return createDailyRecordRestoreFunctions({
+        firestore: appContext.firestore,
+        Timestamp: appContext.Timestamp,
+        resolveRoleForEmail,
+      });
     },
   },
   {
@@ -137,7 +181,7 @@ const FUNCTION_GROUPS = [
       const {
         createDailyRecordHistoryFunctions,
       } = require('./lib/daily-record/pruneDailyRecordHistory');
-      return createDailyRecordHistoryFunctions({ firestore });
+      return createDailyRecordHistoryFunctions({ firestore: appContext.firestore });
     },
   },
   {
@@ -145,7 +189,7 @@ const FUNCTION_GROUPS = [
     load: () => {
       const { createMinsalFunctions } = require('./lib/minsal/minsalFunctions');
       return createMinsalFunctions({
-        firestore,
+        firestore: appContext.firestore,
         hospitalCapacity: HOSPITAL_CAPACITY,
         hasCallableClinicalAccess,
         resolveRoleForEmail,
@@ -156,7 +200,11 @@ const FUNCTION_GROUPS = [
     exports: ['setAdminCudyrResultSantiago'],
     load: () => {
       const { createAdminCudyrResultFunctions } = require('./lib/cudyr/adminCudyrResultFunctions');
-      return createAdminCudyrResultFunctions({ firestore, Timestamp, resolveRoleForEmail });
+      return createAdminCudyrResultFunctions({
+        firestore: appContext.firestore,
+        Timestamp: appContext.Timestamp,
+        resolveRoleForEmail,
+      });
     },
   },
   {
@@ -164,7 +212,7 @@ const FUNCTION_GROUPS = [
     load: () => {
       const { createCudyrHistoryFunctions } = require('./lib/cudyr/cudyrHistoryFunctions');
       return createCudyrHistoryFunctions({
-        firestore,
+        firestore: appContext.firestore,
         resolveRoleForEmail,
         hasCallableClinicalAccess,
       });
@@ -177,9 +225,9 @@ const FUNCTION_GROUPS = [
         createRayenClinicalEnrichmentFunctions,
       } = require('./lib/rayen/rayenClinicalEnrichmentFunctions');
       return createRayenClinicalEnrichmentFunctions({
-        firestore,
-        Timestamp,
-        FieldValue,
+        firestore: appContext.firestore,
+        Timestamp: appContext.Timestamp,
+        FieldValue: appContext.FieldValue,
         resolveRoleForEmail,
       });
     },
@@ -190,14 +238,20 @@ const FUNCTION_GROUPS = [
       const {
         createSpecialtyPolicyFunctions,
       } = require('./lib/specialty/specialtyPolicyFunctions');
-      return createSpecialtyPolicyFunctions({ firestore, resolveRoleForEmail });
+      return createSpecialtyPolicyFunctions({
+        firestore: appContext.firestore,
+        resolveRoleForEmail,
+      });
     },
   },
   {
     exports: ['requestSpecialtyJevSuggestionSantiago'],
     load: () => {
       const { createSpecialtyJevFunctions } = require('./lib/specialty/specialtyJevFunctions');
-      return createSpecialtyJevFunctions({ firestore, resolveRoleForEmail });
+      return createSpecialtyJevFunctions({
+        firestore: appContext.firestore,
+        resolveRoleForEmail,
+      });
     },
   },
   {
@@ -221,7 +275,11 @@ const FUNCTION_GROUPS = [
       const {
         createPrescriptionAccessFunctions,
       } = require('./lib/prescriptions/prescriptionAccessFunctions');
-      return createPrescriptionAccessFunctions({ firestore, storage, resolveRoleForEmail });
+      return createPrescriptionAccessFunctions({
+        firestore: appContext.firestore,
+        storage: appContext.storage,
+        resolveRoleForEmail,
+      });
     },
   },
   {
@@ -250,8 +308,8 @@ const FUNCTION_GROUPS = [
         createDocumentScannerFunctions,
       } = require('./lib/document-scanner/documentScannerFunctions');
       return createDocumentScannerFunctions({
-        firestore,
-        storage,
+        firestore: appContext.firestore,
+        storage: appContext.storage,
         resolveRoleForEmail,
         validatePin: validatePinAgainstConfig,
         resolvePatientOption: resolveUploadPatientOptionForExactDate,
@@ -292,7 +350,7 @@ const FUNCTION_GROUPS = [
       const { createClinicalAiSantiagoFunction } = require('./lib/ai/clinicalAiSantiagoFunction');
       return {
         clinicalAiSantiago: createClinicalAiSantiagoFunction({
-          firestore,
+          firestore: appContext.firestore,
           verifyIdToken,
           resolveRoleForEmail,
         }),

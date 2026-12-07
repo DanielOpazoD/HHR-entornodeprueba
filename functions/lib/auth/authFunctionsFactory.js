@@ -1,4 +1,3 @@
-const functions = require('firebase-functions/v1');
 const { HttpsError } = require('firebase-functions/v2/https');
 const {
   assertAssignableRole,
@@ -22,7 +21,32 @@ const applyRoleClaim = async (adminAuth, uid, role) => {
   await adminAuth.setCustomUserClaims(uid, nextClaims);
 };
 
-const createAuthFunctions = ({ auth, helpers }) => {
+const createCheckUserRoleFunction = ({ resolveRoleForEmail }) => {
+  const checkUserRoleHandler = async (_data, context) => {
+    const email = requireAuthenticatedEmail(context);
+
+    try {
+      const role = await resolveRoleForEmail(email, context);
+      return { role };
+    } catch (error) {
+      console.error(
+        'Discovery error while resolving user role',
+        sanitizeLogValue({ email, error })
+      );
+      throw new HttpsError('internal', 'Error retrieving account permissions.');
+    }
+  };
+
+  return createSantiagoCallable(checkUserRoleHandler, {
+    memory: '512MiB',
+    cpu: 1,
+    concurrency: 20,
+    maxInstances: 10,
+    timeoutSeconds: 60,
+  });
+};
+
+const createAuthRoleMutationFunctions = ({ auth, helpers }) => {
   const syncCurrentUserRoleClaimHandler = async (_data, context) => {
     const email = requireAuthenticatedEmail(context);
     const authContext = context.auth;
@@ -47,21 +71,6 @@ const createAuthFunctions = ({ auth, helpers }) => {
     } catch (error) {
       console.error('Error syncing role claim for user', sanitizeLogValue({ email, error }));
       throw new HttpsError('internal', 'Failed to sync current user role claim');
-    }
-  };
-
-  const checkUserRoleHandler = async (_data, context) => {
-    const email = requireAuthenticatedEmail(context);
-
-    try {
-      const role = await helpers.resolveRoleForEmail(email, context);
-      return { role };
-    } catch (error) {
-      console.error(
-        'Discovery error while resolving user role',
-        sanitizeLogValue({ email, error })
-      );
-      throw new HttpsError('internal', 'Error retrieving account permissions.');
     }
   };
 
@@ -97,7 +106,6 @@ const createAuthFunctions = ({ auth, helpers }) => {
   };
 
   return {
-    onUserCreated: functions.auth.user().onCreate(async user => helpers.assignRole(user)),
     setUserRoleSantiago: createSantiagoCallable(setUserRoleHandler, {
       memory: '256MiB',
       concurrency: 1,
@@ -110,16 +118,26 @@ const createAuthFunctions = ({ auth, helpers }) => {
       maxInstances: 10,
       timeoutSeconds: 60,
     }),
-    checkUserRoleSantiago: createSantiagoCallable(checkUserRoleHandler, {
-      memory: '512MiB',
-      cpu: 1,
-      concurrency: 20,
-      maxInstances: 10,
-      timeoutSeconds: 60,
-    }),
   };
 };
 
+const createLegacyOnUserCreatedFunction = ({ assignRole }) => {
+  // Defer firebase-functions/v1 until the legacy Auth trigger is actually registered.
+  const functions = require('firebase-functions/v1');
+  return functions.auth.user().onCreate(async user => assignRole(user));
+};
+
+const createAuthFunctions = ({ auth, helpers }) => ({
+  onUserCreated: createLegacyOnUserCreatedFunction({ assignRole: helpers.assignRole }),
+  ...createAuthRoleMutationFunctions({ auth, helpers }),
+  checkUserRoleSantiago: createCheckUserRoleFunction({
+    resolveRoleForEmail: helpers.resolveRoleForEmail,
+  }),
+});
+
 module.exports = {
   createAuthFunctions,
+  createAuthRoleMutationFunctions,
+  createCheckUserRoleFunction,
+  createLegacyOnUserCreatedFunction,
 };
