@@ -7,6 +7,7 @@ import { extensionDirectory } from '@hhr/eloisa-extension/package';
 
 // Isolated Chromium and synthetic credentials only. The fixture worker composes the shipping
 // auth modules with a synthetic API, so no real login or clinical backend can be contacted.
+const root = process.cwd();
 const sourceExtension = path.resolve(extensionDirectory);
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'hhr-urgency-login-smoke-'));
 const extension = path.join(temporary, 'extension');
