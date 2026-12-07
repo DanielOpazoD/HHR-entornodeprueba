@@ -13,7 +13,6 @@ import {
   getRecordsForMonth,
   saveRecord,
   saveRecordStrict,
-  saveRecordsStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import {
   clearErrorLogs,
@@ -226,17 +225,6 @@ describe('indexedDBService', () => {
       await deleteRecord('2025-01-01');
       const retrieved = await getRecordForDateStrict('2025-01-01');
       expect(retrieved).toBeNull();
-    });
-
-    it('should bulk save all records', async () => {
-      await saveRecordsStrict([
-        { ...mockRecord, date: '2025-01-02' },
-        { ...mockRecord, date: '2025-01-03' },
-        { ...mockRecord, date: '2025-01-01' },
-      ]);
-
-      const stored = await getAllRecords();
-      expect(Object.keys(stored).sort()).toEqual(['2025-01-01', '2025-01-02', '2025-01-03']);
     });
   });
 

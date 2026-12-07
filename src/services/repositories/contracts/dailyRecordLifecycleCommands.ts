@@ -1,10 +1,5 @@
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-export interface InitializeDayCommand {
-  date: string;
-  copyFromDate?: string;
-}
-
 export interface DeleteDayCommand {
   date: string;
 }
@@ -26,21 +21,6 @@ const assertBedId = (bedId: string, field: string): void => {
   if (!bedId || typeof bedId !== 'string' || !bedId.trim()) {
     throw new Error(`[RepositoryContract] Invalid ${field}. A non-empty bed id is required`);
   }
-};
-
-export const createInitializeDayCommand = (
-  date: string,
-  copyFromDate?: string
-): InitializeDayCommand => {
-  assertDate(date, 'initializeDay');
-  if (copyFromDate !== undefined) {
-    assertDate(copyFromDate, 'initializeDay.copyFromDate');
-  }
-
-  return {
-    date,
-    copyFromDate,
-  };
 };
 
 export const createDeleteDayCommand = (date: string): DeleteDayCommand => {

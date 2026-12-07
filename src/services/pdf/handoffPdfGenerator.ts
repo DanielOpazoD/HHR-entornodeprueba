@@ -3,16 +3,16 @@ import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/dom
 import { Schedule } from './handoffPdfUtils';
 import { openPdfPrintDialog } from './pdfBase';
 import { resolveNursingHandoffNovedadesText } from '@/shared/handoff/handoffNovedades';
+import { addCudyrTable } from './handoffPdfCudyrSection';
 import {
-  addPatientTable,
-  addMovementsSummary,
-  addCudyrTable,
   addHandoffHeader,
-  addStaffAndChecklist,
   addNovedadesSection,
   addPageFooter,
-  AutoTableFunction,
-} from './handoffPdfSections';
+  addStaffAndChecklist,
+} from './handoffPdfLayoutSections';
+import { addMovementsSummary } from './handoffPdfMovementsSummarySection';
+import { addPatientTable } from './handoffPdfPatientTableSection';
+import type { AutoTableFunction } from './handoffPdfTypes';
 import { HANDOFF_PDF_PAGE_LAYOUT } from './handoffPdfPageLayout';
 
 const buildHandoffPdfFileName = (date: string, selectedShift: ShiftType): string => {

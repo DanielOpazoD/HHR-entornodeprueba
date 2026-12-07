@@ -33,13 +33,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
   subscribeToRecord: vi.fn(),
 }));
 
-vi.mock('@/services/storage/sync/dailyRecordSyncQueueReadService', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/services/storage/sync/dailyRecordSyncQueueReadService')
-  >()),
-  getPendingDailyRecordProjection: vi.fn(),
-}));
-
 vi.mock('@/services/repositories/dailyRecordRemoteLoader', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/repositories/dailyRecordRemoteLoader')>()),
   loadRemoteRecordWithFallback: vi.fn(),
@@ -52,7 +45,6 @@ import {
   saveRecordStrict,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { subscribeToRecord } from '@/services/storage/firestore/firestoreRecordQueries';
-import { getPendingDailyRecordProjection } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import { loadRemoteRecordWithFallback } from '@/services/repositories/dailyRecordRemoteLoader';
 import { dailyRecordSyncLogger } from '@/services/repositories/repositoryLoggers';
 
@@ -103,7 +95,6 @@ describe('daily record realtime subscription lifecycle', () => {
         store: 'indexeddb',
         dates: [record.date],
       }));
-    vi.mocked(getPendingDailyRecordProjection).mockReset().mockResolvedValue(null);
     vi.mocked(loadRemoteRecordWithFallback)
       .mockReset()
       .mockRejectedValue(new Error('Unexpected remote fallback IO'));
@@ -225,7 +216,6 @@ describe('daily record realtime subscription lifecycle', () => {
     expect(onFailure.mock.calls).toEqual([[expect.objectContaining(blockedFailure)]]);
     expect(getRecordForDateStrict).not.toHaveBeenCalled();
     expect(saveRecordStrict).not.toHaveBeenCalled();
-    expect(getPendingDailyRecordProjection).not.toHaveBeenCalled();
     expect(loadRemoteRecordWithFallback).not.toHaveBeenCalled();
   });
 
@@ -235,10 +225,8 @@ describe('daily record realtime subscription lifecycle', () => {
       const failure = deferred<never>();
       if (stage === 'local read') {
         vi.mocked(getRecordForDateStrict).mockReturnValueOnce(failure.promise);
-      } else if (stage === 'hydration') {
-        vi.mocked(saveRecordStrict).mockReturnValueOnce(failure.promise);
       } else {
-        vi.mocked(getPendingDailyRecordProjection).mockReturnValueOnce(failure.promise);
+        vi.mocked(saveRecordStrict).mockReturnValueOnce(failure.promise);
       }
       const { next, onResult, onFailure } = start();
       next(recordFor('A'), false, confirmedMetadata);
@@ -250,9 +238,6 @@ describe('daily record realtime subscription lifecycle', () => {
       expect(onFailure.mock.calls).toEqual([[expect.objectContaining(blockedFailure)]]);
       expect(getRecordForDateStrict).toHaveBeenCalledTimes(1);
       expect(saveRecordStrict).toHaveBeenCalledTimes(stage === 'local read' ? 0 : 1);
-      expect(getPendingDailyRecordProjection).toHaveBeenCalledTimes(
-        stage === 'pending projection' ? 1 : 0
-      );
       expect(loadRemoteRecordWithFallback).not.toHaveBeenCalled();
 
       next(recordFor('B'), false, confirmedMetadata);

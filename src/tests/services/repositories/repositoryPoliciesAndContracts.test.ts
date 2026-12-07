@@ -12,7 +12,6 @@ import {
 import {
   createCopyPatientToDateCommand,
   createDeleteDayCommand,
-  createInitializeDayCommand,
 } from '@/services/repositories/contracts/dailyRecordLifecycleCommands';
 import {
   buildFieldShrinkageBlockedPartialUpdateResult,
@@ -28,10 +27,7 @@ import {
   resolveEffectiveChangedPaths,
   resolveRetryOrigin,
 } from '@/services/repositories/dailyRecordWriteRecoveryController';
-import {
-  buildSchemaEvolutionLedgerSummary,
-  getSchemaEvolutionLedger,
-} from '@/services/repositories/migrationLedger';
+import { getSchemaEvolutionLedger } from '@/services/repositories/migrationLedger';
 import { assessSchemaCompatibility } from '@/services/repositories/schemaEvolutionPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
@@ -121,18 +117,6 @@ describe('dailyRecordDeleteOutboxPolicy', () => {
 });
 
 describe('dailyRecordLifecycleCommands contracts', () => {
-  it('creates initializeDay command with valid dates', () => {
-    const command = createInitializeDayCommand('2026-02-19', '2026-02-18');
-    expect(command.date).toBe('2026-02-19');
-    expect(command.copyFromDate).toBe('2026-02-18');
-  });
-
-  it('rejects initializeDay command with invalid copyFromDate', () => {
-    expect(() => createInitializeDayCommand('2026-02-19', '19-02-2026')).toThrow(
-      /Invalid date format/
-    );
-  });
-
   it('creates deleteDay command for valid date', () => {
     const command = createDeleteDayCommand('2026-02-19');
     expect(command.date).toBe('2026-02-19');
@@ -227,14 +211,13 @@ describe('dailyRecordWriteRecoveryController', () => {
 });
 
 describe('migrationLedger', () => {
-  it('builds a stable summary from the schema evolution ledger', () => {
+  it('exposes the governed schema evolution ledger steps', () => {
     const ledger = getSchemaEvolutionLedger();
-    const summary = buildSchemaEvolutionLedgerSummary();
 
-    expect(summary.totalSteps).toBe(ledger.length);
-    expect(summary.firstVersion).toBe(ledger[0]?.fromVersion ?? 0);
-    expect(summary.currentVersion).toBe(ledger.at(-1)?.toVersion ?? 0);
-    expect(summary.labels).toEqual(ledger.map(step => step.label));
+    expect(ledger.length).toBeGreaterThan(0);
+    expect(ledger[0]?.fromVersion).toBe(0);
+    expect(ledger.at(-1)?.toVersion).toBe(1);
+    expect(ledger.map(step => step.label)).toEqual(['v0->v1']);
   });
 });
 

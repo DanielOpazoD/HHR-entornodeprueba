@@ -1,4 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { isPlainObject } from '@/utils/recordGuards';
+
+export { isPlainObject };
 
 export const getValueAtPath = (source: unknown, path: string): unknown => {
   const parts = path.split('.');
@@ -59,9 +62,6 @@ export const toMillis = (value: string | undefined): number => {
 };
 
 export const toIso = (value: number): string => new Date(value || Date.now()).toISOString();
-
-export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 export const isPrimitive = (value: unknown): value is string | number | boolean =>
   ['string', 'number', 'boolean'].includes(typeof value);

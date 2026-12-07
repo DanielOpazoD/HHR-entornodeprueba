@@ -1,6 +1,7 @@
 import { CUDYR_REPORT_ITEM_LABELS } from '@/services/cudyr/cudyrReportItemLabels';
 import { truncateText } from '@/services/admin/auditTextExcerpt';
 import { formatClinicalClock, formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
+import { foldSearchText } from '@/utils/stringUtils';
 
 /** Longest before/after text shown in a line; the rest stays in the technical detail. */
 export const MAX_VALUE_LENGTH = 280;
@@ -105,4 +106,4 @@ export const formatAuditTrailDuration = (milliseconds: number): string => {
 
 /** Normalized text for case- and accent-insensitive search and grouping keys. */
 export const normalizeAuditTrailText = (value: string): string =>
-  value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+  foldSearchText(value).replace(/\s+/g, ' ');

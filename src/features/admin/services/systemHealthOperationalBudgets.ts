@@ -29,5 +29,3 @@ export const DEFAULT_SYSTEM_HEALTH_THRESHOLDS: SystemHealthThresholds = {
   warningSlowRepositoryOperationMs: 350,
   criticalSlowRepositoryOperationMs: 800,
 };
-
-export const PROLONGED_OFFLINE_USER_AGE_MS = 900000;

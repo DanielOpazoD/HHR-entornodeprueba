@@ -458,10 +458,6 @@ export const buildUpdateClinicalCribPatches = (
 
 const hasMeaningfulIdentityValue = (value?: string): boolean => Boolean(value?.trim());
 
-export const hasDisplayablePatientName = (
-  patient: Pick<PatientData, 'patientName'> | null | undefined
-): boolean => hasMeaningfulIdentityValue(patient?.patientName);
-
 export const shouldAnchorFirstSeenDate = ({
   currentPatientName,
   currentRut,

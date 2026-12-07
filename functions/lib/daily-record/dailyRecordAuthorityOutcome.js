@@ -152,9 +152,24 @@ const recordAuthorityTelemetry = async ({
   }
 };
 
+const writePostCommitHistorySnapshot = async ({ docRef, date, pendingHistoryData }) => {
+  if (!pendingHistoryData) return 0;
+  const historyStartedAt = Date.now();
+  try {
+    await docRef.collection('history').doc(new Date().toISOString()).set(pendingHistoryData);
+  } catch (historyError) {
+    console.error(
+      'Daily record history snapshot failed after commit',
+      sanitizeLogValue({ date, error: historyError })
+    );
+  }
+  return Date.now() - historyStartedAt;
+};
+
 module.exports = {
   asSpecialtyHttpsError,
   buildAuthorityResponse,
   idempotentAuthority,
   recordAuthorityTelemetry,
+  writePostCommitHistorySnapshot,
 };

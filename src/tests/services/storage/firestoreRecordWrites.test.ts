@@ -20,7 +20,6 @@ import {
   updateRecordPartial,
 } from '@/services/storage/firestore/firestoreRecordWrites';
 import {
-  assertFirestoreConcurrency,
   createDeletedRecordRef,
   saveHistorySnapshot,
   updateRecordPartiallyAtomically,
@@ -115,7 +114,6 @@ describe('firestoreRecordWrites', () => {
   it('updates existing records but never creates a day from a missing-target patch', async () => {
     await updateRecordPartial('2026-03-14', { status: 'ok' }, '2026-03-14T10:00:00.000Z');
     // The version is checked when committing, not by a read before the write.
-    expect(assertFirestoreConcurrency).not.toHaveBeenCalled();
     expect(updateRecordPartiallyAtomically).toHaveBeenCalledWith(
       { date: '2026-03-14' },
       expect.objectContaining({ status: 'ok' }),
@@ -156,7 +154,6 @@ describe('firestoreRecordWrites', () => {
       'staffing update',
       { historyPolicy: undefined }
     );
-    expect(assertFirestoreConcurrency).not.toHaveBeenCalled();
     expect(updateDoc).not.toHaveBeenCalled();
     expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
@@ -175,7 +172,6 @@ describe('firestoreRecordWrites', () => {
       '2026-03-14T10:00:00.000Z',
       { requireAtomicCas: true, historyPolicy: 'skip' }
     );
-    expect(assertFirestoreConcurrency).not.toHaveBeenCalled();
     expect(updateRecordPartiallyAtomically).toHaveBeenCalledWith(
       { date: '2026-03-14' },
       expect.objectContaining({

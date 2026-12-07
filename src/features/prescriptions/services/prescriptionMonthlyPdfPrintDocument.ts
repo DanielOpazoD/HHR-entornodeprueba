@@ -4,7 +4,7 @@ import {
   resolvePrescriptionAssignmentScope,
   type PrescriptionRecord,
 } from '@/features/prescriptions/types/prescriptionTypes';
-import { formatDateDDMMYYYY, readClinicalTimestamp } from '@/utils/dateDisplayUtils';
+import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 
 export type PrescriptionsPerPageOption = 1 | 2 | 4 | 6;
@@ -40,10 +40,7 @@ interface CreatePrescriptionMonthlyPrintDocumentParams {
   scope: MonthlyPrescriptionPdfScope;
 }
 
-const formatDateTime = (iso: string): string => {
-  const stamp = readClinicalTimestamp(iso);
-  return stamp ? `${formatDateDDMMYYYY(stamp.iso)} ${stamp.hhmm}` : iso;
-};
+const formatDateTime = formatDateTimeCL;
 
 const describeRecord = (record: PrescriptionRecord): string => {
   const assignmentScope = resolvePrescriptionAssignmentScope(record);

@@ -150,6 +150,36 @@ const resolveRequestClientKey = (req, uid) => {
   return `ip:${firstIp || 'unknown'}`;
 };
 
+const readResponseWithinLimit = async (response, maxBytes) => {
+  const declared = Number(response.headers?.get?.('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel?.().catch(() => undefined);
+    return null;
+  }
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return buffer.length > maxBytes ? null : buffer;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, length);
+};
+
 module.exports = {
   ALLOWED_ORIGINS,
   applySantiagoCors,
@@ -157,5 +187,6 @@ module.exports = {
   createRateLimiter,
   isOriginAllowed,
   parseSantiagoJsonBody,
+  readResponseWithinLimit,
   resolveRequestClientKey,
 };

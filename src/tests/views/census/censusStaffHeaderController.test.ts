@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  collectHospitalizedPatientsForRecord,
   resolveAdmissionsCountForRecord,
   resolveMovementSummaryState,
   resolveStaffSelectorsClassName,
@@ -107,37 +106,6 @@ describe('censusStaffHeaderController', () => {
         recordDate: '2026-03-05',
       })
     ).toBe(2);
-  });
-
-  it('collects hospitalized patients including valid clinical crib and excluding blocked entries', () => {
-    const beds = {
-      R1: DataFactory.createMockPatient('R1', {
-        patientName: 'Main',
-        isBlocked: false,
-        clinicalCrib: DataFactory.createMockPatient('R1-crib', {
-          patientName: 'Baby',
-          isBlocked: false,
-        }),
-      }),
-      R2: DataFactory.createMockPatient('R2', {
-        patientName: 'Blocked main',
-        isBlocked: true,
-      }),
-      R3: DataFactory.createMockPatient('R3', {
-        patientName: 'Main only',
-        isBlocked: false,
-        clinicalCrib: DataFactory.createMockPatient('R3-crib', {
-          patientName: 'Blocked crib',
-          isBlocked: true,
-        }),
-      }),
-    };
-
-    expect(collectHospitalizedPatientsForRecord(beds).map(patient => patient.patientName)).toEqual([
-      'Main',
-      'Baby',
-      'Main only',
-    ]);
   });
 
   it('counts admissions consistently for main beds and clinical crib patients', () => {

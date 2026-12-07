@@ -4,7 +4,6 @@ export const CLINICAL_DOCUMENT_SHEET_ID = 'clinical-document-sheet';
 export const CLINICAL_DOCUMENT_INLINE_PRINT_ROOT_ID = 'clinical-document-inline-print-root';
 export const CLINICAL_DOCUMENT_INLINE_PRINT_STYLE_ID = 'clinical-document-inline-print-style';
 export type ClinicalDocumentAnnexPrintMode = 'include' | 'exclude' | 'annex_only';
-const ASSET_LOAD_TIMEOUT_MS = 4_000;
 const CLINICAL_DOCUMENT_ANNEX_SELECTOR = '.clinical-document-annex-page';
 
 const readBlobAsDataUrl = (blob: Blob): Promise<string> =>
@@ -173,47 +172,6 @@ export const applyClinicalDocumentAnnexPrintMode = (
   }
 
   return annexNode;
-};
-
-const waitForImageReady = async (image: HTMLImageElement, ownerWindow: Window): Promise<void> => {
-  if (image.complete && image.naturalWidth > 0) {
-    return;
-  }
-
-  await new Promise<void>(resolve => {
-    const onDone = () => {
-      image.removeEventListener('load', onDone);
-      image.removeEventListener('error', onDone);
-      resolve();
-    };
-
-    image.addEventListener('load', onDone);
-    image.addEventListener('error', onDone);
-    ownerWindow.setTimeout(onDone, ASSET_LOAD_TIMEOUT_MS);
-  });
-};
-
-export const waitForClinicalDocumentSheetAssets = async (
-  sheet: HTMLElement,
-  ownerDocument: Document,
-  ownerWindow: Window
-): Promise<void> => {
-  const images = Array.from(sheet.querySelectorAll('img'));
-  await Promise.all(images.map(image => waitForImageReady(image, ownerWindow)));
-
-  if ('fonts' in ownerDocument) {
-    try {
-      const fontReady = (ownerDocument as Document & { fonts?: FontFaceSet }).fonts?.ready;
-      if (fontReady) {
-        await Promise.race([
-          fontReady,
-          new Promise(resolve => ownerWindow.setTimeout(resolve, ASSET_LOAD_TIMEOUT_MS)),
-        ]);
-      }
-    } catch {
-      // Best effort.
-    }
-  }
 };
 
 export const escapeStyleText = (value: string): string => value.replace(/<\/style/gi, '<\\/style');

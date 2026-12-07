@@ -2,7 +2,7 @@ import { useState } from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, CheckCircle2, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { SystemHealthSyncConvergencePanelModel } from './systemHealthSyncConvergenceModel';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatTimestamp } from '@/utils/dateDisplayUtils';
 
 const statusClassName: Record<SystemHealthSyncConvergencePanelModel['status'], string> = {
   healthy: 'border-emerald-100 bg-emerald-50 text-emerald-700',
@@ -20,14 +20,9 @@ const StatusIcon = ({ status }: { status: SystemHealthSyncConvergencePanelModel[
 
 const formatDateTime = (timestamp: string | undefined): string => {
   if (!timestamp) return 'Sin convergencia registrada';
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return 'Fecha no disponible';
-  return new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    dateStyle: 'short',
-    timeStyle: 'short',
-    hourCycle: 'h23',
-  }).format(date);
+  return (
+    formatTimestamp(timestamp, { dateStyle: 'short', timeStyle: 'short' }) ?? 'Fecha no disponible'
+  );
 };
 
 export const SystemHealthSyncConvergencePanel = ({

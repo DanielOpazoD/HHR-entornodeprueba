@@ -1,6 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { DischargeData, TransferData, CMAData } from '@/types/domain/movements';
+import { removeAccents } from '@/utils/stringUtils';
 
 type AnyMovement = DischargeData | TransferData | CMAData;
 
@@ -46,11 +47,7 @@ const documentIdentity = (patient: PatientData): string =>
     .toUpperCase();
 
 const patientNameIdentity = (patient: PatientData): string =>
-  scalar(patient.patientName)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .toUpperCase();
+  removeAccents(scalar(patient.patientName)).replace(/\s+/g, ' ').toUpperCase();
 
 /**
  * Persisted episode ids identify an admission, not just a person. Legacy ids are derived from

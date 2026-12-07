@@ -1,12 +1,5 @@
-import {
-  ensureDbReady,
-  hospitalDB,
-  isDatabaseInFallbackMode,
-} from '@/services/storage/indexeddb/indexedDbCore';
-import {
-  holdsDailyRecordProjection,
-  listDailyRecordProjectionHolders,
-} from '@/services/storage/sync/dexieSyncQueueQuarantine';
+import { ensureDbReady, hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
+import { holdsDailyRecordProjection } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordQueuedWriteState, SyncTask } from '@/services/storage/syncQueueTypes';
 
@@ -24,20 +17,6 @@ const isDailyRecordWriteForDate = (task: SyncTask, date: string): boolean =>
 /** Tasks keyed to the census date, through the queue's key index. */
 const listDayTasks = (date: string): Promise<SyncTask[]> =>
   hospitalDB.syncQueue.where('key').equals(`daily:${date}`).toArray();
-
-/** Read the pending projection after remote work finishes, even if its timestamp did not change. */
-export const getPendingDailyRecordProjection = async (
-  date: string
-): Promise<DailyRecord | null> => {
-  await ensureDbReady();
-  if (isDatabaseInFallbackMode()) return null;
-  return hospitalDB.transaction('rw', hospitalDB.dailyRecords, hospitalDB.syncQueue, async () => {
-    if (!(await listDailyRecordProjectionHolders(date)).length) return null;
-    const record = await hospitalDB.dailyRecords.get(date);
-    if (!record) throw new Error('No existe la copia local de una escritura pendiente.');
-    return record;
-  });
-};
 
 /**
  * Detects any write for the census date that can still reach Firestore, regardless of which

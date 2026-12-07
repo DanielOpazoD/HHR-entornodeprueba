@@ -1,10 +1,9 @@
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { buildUpdatePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
-import { describe, expect, it } from 'vitest';
 import {
-  hasDisplayablePatientName,
+  buildUpdatePatientPatches,
   shouldAnchorFirstSeenDate,
 } from '@/hooks/controllers/bedManagementPatchController';
+import { describe, expect, it } from 'vitest';
 import { editsPatientDocumentIdentity } from '@/utils/patientDocumentIdentity';
 
 describe('bedManagementPatientIdentityPatchController', () => {
@@ -115,11 +114,5 @@ describe('bedManagementPatientIdentityPatchController', () => {
         currentFirstSeenDate: '2026-04-30',
       })
     ).toBe(true);
-  });
-
-  it('treats blank names as not displayable for CUDYR writes', () => {
-    expect(hasDisplayablePatientName({ patientName: ' Paciente ' })).toBe(true);
-    expect(hasDisplayablePatientName({ patientName: '   ' })).toBe(false);
-    expect(hasDisplayablePatientName(null)).toBe(false);
   });
 });

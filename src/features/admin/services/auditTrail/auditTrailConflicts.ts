@@ -1,3 +1,4 @@
+import { asRecord } from '@/utils/recordGuards';
 import {
   asAuditText,
   resolveAuditTrailFieldLabel,
@@ -20,11 +21,6 @@ const texts = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.map(asAuditText).filter(Boolean).slice(0, MAX_PATHS).map(humanizeAuditTrailPath)
     : [];
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 
 const RISK_LABELS: Record<string, string> = { low: 'bajo', medium: 'medio', high: 'alto' };
 

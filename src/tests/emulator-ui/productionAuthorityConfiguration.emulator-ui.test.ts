@@ -273,13 +273,6 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
    */
   const holdWritesTogether = () => {
     transactionGate = arriveTogether();
-    const passed = arriveTogether();
-    const check = guards.assertFirestoreConcurrency;
-    vi.spyOn(guards, 'assertFirestoreConcurrency').mockImplementation(async (...args) => {
-      calls.direct++;
-      await check(...args);
-      await passed();
-    });
   };
   const race = (a: DailyRecordPatch, b: DailyRecordPatch) => {
     holdWritesTogether();

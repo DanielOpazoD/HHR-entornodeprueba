@@ -4,18 +4,6 @@ type Vec2 = readonly [number, number];
 type Vec3 = readonly [number, number, number];
 type Orientation6 = readonly [number, number, number, number, number, number];
 
-export const dot = (a: readonly number[], b: readonly number[]): number => {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) {
-    const av = a[i];
-    const bv = b[i];
-    if (av !== undefined && bv !== undefined) {
-      sum += av * bv;
-    }
-  }
-  return sum;
-};
-
 const dot3 = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 const cross3 = (a: Vec3, b: Vec3): Vec3 => [

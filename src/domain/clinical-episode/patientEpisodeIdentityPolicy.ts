@@ -1,9 +1,8 @@
 import type { PatientEpisodeContract } from '@/domain/clinical-episode/clinicalEpisodeContracts';
+import { removeAccents } from '@/utils/stringUtils';
 
 const normalizeText = (value: unknown): string =>
-  String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  removeAccents(String(value ?? ''))
     .replace(/[^a-zA-Z0-9]/g, '')
     .toLowerCase();
 

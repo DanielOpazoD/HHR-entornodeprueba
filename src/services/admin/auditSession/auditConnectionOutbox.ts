@@ -1,5 +1,6 @@
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 import { AUDIT_SCHEMA_VERSION } from '@/services/admin/auditSession/auditConnectionEntries';
+import { isRecord } from '@/utils/recordGuards';
 
 /**
  * Connection events wait here until Firestore confirms them. Each event has its own key (this
@@ -45,9 +46,6 @@ const ACTION_ORDER: Record<ConnectionAction, number> = {
 };
 const STARTS = new Set(['sign_in', 'resume']);
 const END_REASONS = new Set(['manual', 'automatic', 'closed']);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 const text = (value: unknown, maxLength = 256): string | undefined =>
   typeof value === 'string' && value.length > 0 && value.length <= maxLength ? value : undefined;

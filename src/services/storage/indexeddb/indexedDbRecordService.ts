@@ -221,54 +221,6 @@ export const saveRecord = async (record: DailyRecord): Promise<void> => {
   await saveRecordStrict(record);
 };
 
-export const saveRecordsStrict = async (
-  records: DailyRecord[]
-): Promise<LocalRecordWriteResult> => {
-  const dates = records.map(record => record.date);
-  try {
-    await ensureDbReady();
-    if (records.length === 0) {
-      return { ok: true, operation: 'save_many', store: resolveActiveWriteStore(), dates, records };
-    }
-
-    const store = resolveActiveWriteStore();
-    if (isDatabaseInFallbackMode()) {
-      records.forEach(record => {
-        localPersistence.records.save(record);
-        syncE2ERuntimeRecordMirror(record);
-      });
-      dispatchDailyRecordStoreChanged({
-        operation: 'save',
-        dates: records.map(record => record.date),
-      });
-      return { ok: true, operation: 'save_many', store, dates, records };
-    }
-
-    await db.dailyRecords.bulkPut(records);
-    const admittedRecords = records;
-    admittedRecords.forEach(syncE2ERuntimeRecordMirror);
-    dispatchDailyRecordStoreChanged({
-      operation: 'save',
-      dates: records.map(record => record.date),
-    });
-    return { ok: true, operation: 'save_many', store, dates, records: admittedRecords };
-  } catch (error) {
-    recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_records', error, {
-      code: 'indexeddb_save_records_failed',
-      message: 'No fue posible guardar registros locales en bloque.',
-      severity: 'error',
-      userSafeMessage: 'No fue posible guardar registros locales.',
-      context: { count: records.length },
-    });
-    return buildLocalWriteFailure(
-      'save_many',
-      dates,
-      error,
-      'No fue posible guardar registros locales.'
-    );
-  }
-};
-
 export const deleteRecordStrict = async (date: string): Promise<LocalRecordWriteResult> => {
   try {
     await ensureDbReady();

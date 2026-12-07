@@ -117,6 +117,9 @@ var isBedTypeOverridePath = (path) => {
 };
 var isClinicalAuthorityCallablePatchPath = (path) => isClinicalAuthorityBedScalarPath(path) || isBedTypeOverridePath(path);
 
+// src/utils/recordGuards.ts
+var isPlainObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
 // src/constants/clinicalDerived.ts
 var CLINICAL_DERIVED_COLLECTION = "clinicalDerived";
 var CLINICAL_DERIVED_MOVED_FIELDS = Object.freeze([
@@ -133,7 +136,6 @@ var CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION = 3;
 // src/services/storage/clinicalDerivedContract.ts
 var DOC_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
 var RESERVED_DOC_ID_PATTERN = /^__.*__$/;
-var isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 var hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 var isPlainPrototype = (value) => {
   if (!isPlainObject(value)) return false;
@@ -249,6 +251,11 @@ var findStaleClinicalDerivedEpisodeIds = (record, docs) => {
   return [...currentDocsByEpisode(record, docs).values()].filter((doc) => Number(doc.dayRevision) > dayRevision).map((doc) => doc.clinicalEpisodeId).sort();
 };
 
+// src/utils/stringUtils.ts
+var removeAccents = (str) => {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
+
 // src/services/repositories/dailyRecordErasureGuard.ts
 var scalar = (value) => String(value ?? "").trim();
 var trimmedName = (patient) => scalar(patient?.patientName);
@@ -262,7 +269,7 @@ var movementAccountsForBed = (movements, bedId, patientName) => movements.some((
   return false;
 });
 var documentIdentity = (patient) => scalar(patient.rut).replace(/[.\s-]/g, "").toUpperCase();
-var patientNameIdentity = (patient) => scalar(patient.patientName).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").toUpperCase();
+var patientNameIdentity = (patient) => removeAccents(scalar(patient.patientName)).replace(/\s+/g, " ").toUpperCase();
 var sameRelocatedEpisode = (left, right) => {
   const leftEpisode = scalar(left.clinicalEpisodeId);
   const rightEpisode = scalar(right.clinicalEpisodeId);

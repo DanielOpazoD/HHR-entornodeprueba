@@ -1,4 +1,5 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { isPlainObject } from '@/utils/recordGuards';
 import type {
   ClinicalDerivedEpisodeDoc,
   ClinicalDerivedTarget,
@@ -36,9 +37,6 @@ type HolderLocation =
 
 /** Each episode's only holder in a day, or `ambiguous` when more than one carries its id. */
 type EpisodeHolders = Map<string, { location: HolderLocation; holder: unknown } | 'ambiguous'>;
-
-const isPlainObject = (value: unknown): value is PlainObject =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const episodeIdOf = (holder: unknown): string =>
   isPlainObject(holder) && typeof holder.clinicalEpisodeId === 'string'

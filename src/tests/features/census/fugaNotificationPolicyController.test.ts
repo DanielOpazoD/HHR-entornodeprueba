@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildFugaNotificationBody,
   isPsychiatrySpecialty,
   normalizeRecipientList,
-  parseFugaRecipientConfig,
   resolveFugaRecipients,
   validateFugaNotificationRequest,
 } from '@/features/census/domain/fugaNotificationPolicy';
@@ -43,7 +41,7 @@ describe('fugaNotificationPolicyController', () => {
   it('validates missing psychiatry config when automatic recipients are required', () => {
     const resolvedRecipients = resolveFugaRecipients({
       specialty: 'Psiquiatría',
-      psychiatryRecipients: parseFugaRecipientConfig(''),
+      psychiatryRecipients: normalizeRecipientList(''),
     });
 
     expect(
@@ -57,15 +55,5 @@ describe('fugaNotificationPolicyController', () => {
       error: 'No hay destinatarios automáticos configurados para Psiquiatría.',
       hasInvalidEmails: false,
     });
-  });
-
-  it('builds final body with note and signature', () => {
-    expect(
-      buildFugaNotificationBody({
-        automaticMessage: 'Mensaje base',
-        note: 'Detalle clínico',
-        nursesSignature: 'Enf Uno / Enf Dos',
-      })
-    ).toContain('Nota complementaria');
   });
 });

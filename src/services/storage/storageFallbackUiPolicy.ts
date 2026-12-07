@@ -37,15 +37,6 @@ export const markStorageAutoRecoveryAttempted = (): void => {
   window.sessionStorage.setItem(STORAGE_AUTO_RECOVERY_KEY, 'true');
 };
 
-export const clearStorageAutoRecoveryAttempt = (): void => {
-  if (typeof window === 'undefined' || !window.sessionStorage) {
-    return;
-  }
-
-  window.sessionStorage.removeItem(STORAGE_AUTO_RECOVERY_KEY);
-  window.sessionStorage.removeItem(STORAGE_PERSISTENT_FALLBACK_COUNT_KEY);
-};
-
 export const getStoragePersistentFallbackCount = (): number => {
   if (typeof window === 'undefined' || !window.sessionStorage) {
     return 0;

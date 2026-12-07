@@ -1,28 +1,21 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Timer } from 'lucide-react';
 import type { FunctionsTelemetryEntry } from '@/features/admin/types/functionsTelemetry';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatTimestamp } from '@/utils/dateDisplayUtils';
 
 interface Props {
   entries: FunctionsTelemetryEntry[];
 }
 
-const formatDate = (iso: string) => {
-  try {
-    return new Date(iso).toLocaleString('es-CL', {
-      timeZone: CLINICAL_TIME_ZONE,
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23',
-    });
-  } catch {
-    return iso;
-  }
-};
+const formatDate = (iso: string) =>
+  formatTimestamp(iso, {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }) ?? iso;
 
 const statusBadge = (status: FunctionsTelemetryEntry['status']) => {
   if (status === 'success') {

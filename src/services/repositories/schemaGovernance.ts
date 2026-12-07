@@ -42,9 +42,6 @@ export interface SchemaGovernanceIntegrity {
   extraMigrators: number[];
 }
 
-export const getSchemaMigratorRegistry = (): Readonly<Record<number, SchemaMigrator>> =>
-  schemaMigrators;
-
 export const getSchemaGovernanceIntegrity = (): SchemaGovernanceIntegrity => {
   const configuredMigratorKeys = Object.keys(schemaMigrators)
     .map(key => Number(key))
@@ -70,18 +67,6 @@ export const getSchemaGovernanceIntegrity = (): SchemaGovernanceIntegrity => {
     missingMigrators,
     extraMigrators,
   };
-};
-
-export const assertSchemaGovernanceIntegrity = (): void => {
-  const integrity = getSchemaGovernanceIntegrity();
-  if (integrity.ok) return;
-
-  throw new Error(
-    `[SchemaGovernance] Invalid migrator registry. ` +
-      `Missing: [${integrity.missingMigrators.join(', ')}]. ` +
-      `Extra: [${integrity.extraMigrators.join(', ')}]. ` +
-      `Expected keys for v${integrity.legacyVersion}..v${integrity.currentVersion - 1}.`
-  );
 };
 
 export const resolveSchemaVersion = (record: Partial<DailyRecord> | null | undefined): number => {
@@ -152,6 +137,3 @@ export const migrateRecordSchemaToCurrent = <TRecord extends SchemaMigrationInpu
     },
   };
 };
-
-export const isSchemaVersionAhead = (record: Partial<DailyRecord> | null | undefined): boolean =>
-  resolveSchemaVersion(record) > CURRENT_SCHEMA_VERSION;

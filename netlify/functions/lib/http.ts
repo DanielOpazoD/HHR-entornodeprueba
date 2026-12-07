@@ -15,13 +15,6 @@ export interface NetlifyEventLike {
 const DEFAULT_ALLOWED_HEADERS = 'Content-Type, Authorization, Accept, X-User-Role';
 const DEFAULT_ALLOWED_METHODS = 'GET,POST,OPTIONS';
 
-export const DEFAULT_HOSPITAL_ID = 'hanga_roa';
-export const NO_STORE_HEADERS: Readonly<Record<string, string>> = { 'Cache-Control': 'no-store' };
-
-export const resolveActiveHospitalId = (
-  env: Record<string, string | undefined> = process.env
-): string => env.ACTIVE_HOSPITAL_ID || DEFAULT_HOSPITAL_ID;
-
 const normalizeUrlOrigin = (value: string | undefined): string | null => {
   if (!value) return null;
 
@@ -146,22 +139,6 @@ export const buildCorsPreflightResponse = (
   body: '',
 });
 
-export const buildTextResponse = (
-  statusCode: number,
-  body: string,
-  options?: {
-    requestOrigin?: string;
-    headers?: Record<string, string>;
-  }
-) => ({
-  statusCode,
-  headers: {
-    ...buildCorsHeaders(options?.requestOrigin, { extraHeaders: options?.headers }),
-    'Content-Type': 'text/plain; charset=utf-8',
-  },
-  body,
-});
-
 /* ── Client IP extraction ─────────────────────────────────────────────── */
 
 export const getClientIp = (event: Pick<NetlifyEventLike, 'headers'>): string => {
@@ -205,17 +182,3 @@ export const buildTooManyRequestsResponse = (requestOrigin?: string) =>
     { error: 'Demasiadas solicitudes. Intente de nuevo en un minuto.' },
     { requestOrigin, headers: { 'Retry-After': '60' } }
   );
-
-/* ── JSON body parser ────────────────────────────────────────────────── */
-
-export const parseJsonBody = <T>(body: string | null | undefined) => {
-  if (!body) {
-    return { ok: false as const, error: 'Solicitud inválida: falta el cuerpo.' };
-  }
-
-  try {
-    return { ok: true as const, value: JSON.parse(body) as T };
-  } catch {
-    return { ok: false as const, error: 'Solicitud inválida: el cuerpo no es JSON válido.' };
-  }
-};

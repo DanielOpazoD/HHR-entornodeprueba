@@ -1,3 +1,5 @@
+const { readResponseWithinLimit } = require('../http/santiagoHttpBoundary');
+
 const MMRAD_BASE_URL = 'https://ris.mmrad.cl';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
 const MMRAD_FETCH_TIMEOUT_MS = 15_000;
@@ -9,36 +11,6 @@ class BoundedResponseTooLargeError extends Error {
     this.name = 'BoundedResponseTooLargeError';
   }
 }
-
-const readResponseWithinLimit = async (response, maxBytes) => {
-  const declared = Number(response.headers?.get?.('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    await response.body?.cancel?.().catch(() => undefined);
-    return null;
-  }
-  if (!response.body || typeof response.body.getReader !== 'function') {
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return buffer.length > maxBytes ? null : buffer;
-  }
-  const reader = response.body.getReader();
-  const chunks = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, length);
-};
 
 const readBoundedResponse = async (response, limit) => {
   if (!response.ok || !response.body) throw new Error('MMRAD no pudo entregar el estudio.');

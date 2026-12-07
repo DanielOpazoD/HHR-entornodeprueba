@@ -10,7 +10,6 @@ import {
   buildConfirmedBedOccupantIdentity,
   canRebaseIntentionalBedClear,
 } from '@/hooks/controllers/intentionalBedClearController';
-import { isFutureDate } from '@/utils/dateCoreUtils';
 
 export const resolveMotherLabel = (patient: PatientData): string => {
   const fullNameFromParts = [patient.firstName, patient.lastName, patient.secondLastName]
@@ -92,41 +91,4 @@ export const rebaseClinicalCribCreatePatch = (
       patientName: `RN de ${resolveMotherLabel(parent)}`,
     },
   } as DailyRecordPatch;
-};
-
-export const buildRemoveClinicalCribPatch = (bedId: string): DailyRecordPatch =>
-  ({
-    [`beds.${bedId}.clinicalCrib`]: null,
-  }) as DailyRecordPatch;
-
-export const isClinicalCribFieldUpdateAllowed = (
-  field: keyof PatientData,
-  value: unknown
-): boolean => !(field === 'admissionDate' && typeof value === 'string' && isFutureDate(value));
-
-export const sanitizeClinicalCribUpdates = (
-  updates: Partial<PatientData>
-): Partial<PatientData> => {
-  const nextUpdates = { ...updates };
-
-  if (
-    nextUpdates.admissionDate &&
-    typeof nextUpdates.admissionDate === 'string' &&
-    isFutureDate(nextUpdates.admissionDate)
-  ) {
-    delete nextUpdates.admissionDate;
-  }
-
-  return nextUpdates;
-};
-
-export const buildClinicalCribMultiplePatch = (
-  bedId: string,
-  updates: Partial<PatientData>
-): DailyRecordPatch => {
-  const patches: DailyRecordPatch = {};
-  Object.entries(updates).forEach(([key, value]) => {
-    (patches as Record<string, unknown>)[`beds.${bedId}.clinicalCrib.${key}`] = value;
-  });
-  return patches;
 };

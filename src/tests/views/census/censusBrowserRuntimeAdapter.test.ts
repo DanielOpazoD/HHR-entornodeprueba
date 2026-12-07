@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  createCensusDialogRuntime,
-  createCensusStorageRuntime,
-} from '@/features/census/controllers/censusBrowserRuntimeAdapter';
+import { createCensusDialogRuntime } from '@/features/census/controllers/censusBrowserRuntimeAdapter';
 import type { BrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 const createMockBrowserRuntime = (): BrowserWindowRuntime => ({
@@ -32,18 +29,5 @@ describe('censusBrowserRuntimeAdapter', () => {
     expect(runtime.confirm).toHaveBeenCalledWith('ok?');
     expect(confirmed).toBe(true);
     expect(runtime.open).toHaveBeenCalledWith('https://example.com', '_blank');
-  });
-
-  it('maps storage operations to browser runtime', () => {
-    const runtime = createMockBrowserRuntime();
-    const storage = createCensusStorageRuntime(runtime);
-
-    expect(storage.getItem('k')).toBe('v');
-    storage.setItem('k', 'x');
-    storage.removeItem('k');
-
-    expect(runtime.getLocalStorageItem).toHaveBeenCalledWith('k');
-    expect(runtime.setLocalStorageItem).toHaveBeenCalledWith('k', 'x');
-    expect(runtime.removeLocalStorageItem).toHaveBeenCalledWith('k');
   });
 });

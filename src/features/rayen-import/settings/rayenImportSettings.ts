@@ -1,4 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
+import { isRecord } from '@/utils/recordGuards';
 import type { ClinicalEnrichmentBatchMode } from '../domain/clinicalEnrichmentBatchMode';
 export type { ClinicalEnrichmentBatchMode } from '../domain/clinicalEnrichmentBatchMode';
 
@@ -20,9 +21,6 @@ export const DEFAULT_RAYEN_IMPORT_POLICY: Readonly<RayenImportPolicy> = Object.f
   clinicalBatchMode: DEFAULT_RAYEN_CLINICAL_BATCH_MODE,
   revision: 0,
 });
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const RAYEN_IMPORT_POLICY_V1_FIELDS = new Set([
   'schemaVersion',

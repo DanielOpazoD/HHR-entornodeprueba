@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/recordGuards';
 import type {
   AuditTrailCategory,
   AuditTrailGrouping,
@@ -33,9 +34,6 @@ export const DEFAULT_AUDIT_TRAIL_VIEW: AuditTrailViewPreferences = {
   columns: { document: true, bed: true, device: false },
   expandGroups: false,
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 const readBoolean = (value: unknown, fallback: boolean): boolean =>
   typeof value === 'boolean' ? value : fallback;

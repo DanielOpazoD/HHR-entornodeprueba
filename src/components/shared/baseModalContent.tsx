@@ -1,16 +1,43 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import clsx from 'clsx';
 import type { BaseModalProps } from '@/components/shared/baseModalContracts';
-import {
-  resolveBaseModalContainerClassName,
-  shouldCloseBaseModalFromBackdropClick,
-} from '@/components/shared/baseModalController';
+import { sizeClasses, type ModalSize } from '@/components/shared/baseModalStyles';
 import {
   BaseModalBackdrop,
   BaseModalBody,
   BaseModalHeader,
 } from '@/components/shared/baseModalLayout';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+
+export const shouldCloseBaseModalFromBackdropClick = ({
+  closeOnBackdrop,
+  target,
+  currentTarget,
+}: {
+  closeOnBackdrop: boolean;
+  target: EventTarget | null;
+  currentTarget: EventTarget | null;
+}): boolean => closeOnBackdrop && target === currentTarget;
+
+export const resolveBaseModalContainerClassName = ({
+  scrollableBody,
+  variant,
+  size,
+  className,
+}: {
+  scrollableBody: boolean;
+  variant: 'glass' | 'white';
+  size: ModalSize;
+  className?: string;
+}): string =>
+  clsx(
+    'rounded-2xl shadow-2xl w-full animate-scale-in overflow-hidden',
+    !scrollableBody && 'mx-auto my-4',
+    variant === 'white' ? 'bg-white border border-slate-200' : 'glass border border-white/40',
+    sizeClasses[size],
+    className
+  );
 
 export const BaseModalContent: React.FC<BaseModalProps> = ({
   isOpen,

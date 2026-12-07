@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { CensusMovementDateTimeCell } from '@/features/census/components/CensusMovementDateTimeCell';
+import { CensusMovementDateTimeCell } from '@/features/census/components/CensusMovementDateActionsCells';
 
 describe('CensusMovementDateTimeCell', () => {
   it('renders time and date label', () => {

@@ -45,8 +45,6 @@ export const normalizeRecipientList = (input?: string | string[]): string[] => {
     .filter(Boolean);
 };
 
-export const parseFugaRecipientConfig = (value?: string): string[] => normalizeRecipientList(value);
-
 export const buildDefaultFugaAutomaticMessage = (input: {
   patientName: string;
   rut: string;
@@ -68,32 +66,6 @@ export const buildDefaultFugaAutomaticMessage = (input: {
     '',
     'Este reporte es automático desde el sistema de censo diario.',
   ].join('\n');
-
-export const buildFugaNotificationBody = (input: {
-  automaticMessage: string;
-  nursesSignature?: string;
-  note?: string;
-}): string => {
-  const automaticBlock = input.automaticMessage.trim();
-  const trimmedNote = input.note?.trim();
-  const trimmedNursesSignature = input.nursesSignature?.trim();
-
-  const signatureBlock = [
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    trimmedNursesSignature || '',
-    'Enfermería - Servicio Hospitalizados',
-    'Hospital Hanga Roa',
-    'Anexo MINSAL 328388',
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  if (!trimmedNote) {
-    return `${automaticBlock}\n\n${signatureBlock}`;
-  }
-
-  return `${automaticBlock}\n\nNota complementaria (ingresada por enfermería):\n${trimmedNote}\n\n${signatureBlock}`;
-};
 
 export const resolveFugaRecipients = (
   input: FugaNotificationPolicyInput

@@ -1,3 +1,5 @@
+import { removeAccents } from '@/utils/stringUtils';
+
 interface PhysicianFields {
   clinicalEpisodeId?: string;
   treatingPhysicianId?: string;
@@ -11,9 +13,7 @@ interface PhysicianFields {
 }
 
 const normalizedName = (name?: string): string =>
-  (name ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  removeAccents(name ?? '')
     .trim()
     .replace(/\s+/g, ' ')
     .toLocaleLowerCase('es-CL');

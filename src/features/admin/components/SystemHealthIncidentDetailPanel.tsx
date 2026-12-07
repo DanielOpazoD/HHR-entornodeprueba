@@ -14,18 +14,10 @@ import {
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import type { UserHealthStatus } from '@/services/admin/healthService';
 import type { SystemHealthIncidentRow } from './systemHealthIncidentUtils';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatTimestamp } from '@/utils/dateDisplayUtils';
 
-const formatDateTime = (timestamp: string): string => {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return 'Fecha no disponible';
-  return new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    dateStyle: 'short',
-    timeStyle: 'short',
-    hourCycle: 'h23',
-  }).format(date);
-};
+const formatDateTime = (timestamp: string): string =>
+  formatTimestamp(timestamp, { dateStyle: 'short', timeStyle: 'short' }) ?? 'Fecha no disponible';
 
 const severityClassName = {
   critical: 'border-red-200 bg-red-50 text-red-800',
