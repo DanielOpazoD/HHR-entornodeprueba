@@ -5,6 +5,7 @@ const {
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 const { searchMistypedCheckDigitExams } = require('./mmradRutSupport');
@@ -33,6 +34,18 @@ const readQueryParams = req => {
   return params;
 };
 
+const MAX_POST_BODY_BYTES = 16_384;
+
+const readParamString = (source, key) => {
+  if (!source) return null;
+  if (typeof source.get === 'function') {
+    const val = source.get(key);
+    return typeof val === 'string' && val.length > 0 ? val : null;
+  }
+  const val = source[key];
+  return typeof val === 'string' && val.length > 0 ? val : null;
+};
+
 const createMmradSearchSantiagoHandler = ({
   verifyIdToken,
   resolveRoleForEmail,
@@ -40,10 +53,13 @@ const createMmradSearchSantiagoHandler = ({
   isRateLimited = createRateLimiter(20, 60_000),
 }) => {
   return async (req, res) => {
-    const cors = applySantiagoCors(req, res, { methods: 'GET, OPTIONS' });
+    const cors = applySantiagoCors(req, res, {
+      methods: 'GET, POST, OPTIONS',
+      headers: 'Authorization, Content-Type',
+    });
     if (cors.handled) return undefined;
 
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET' && req.method !== 'POST') {
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
@@ -66,11 +82,21 @@ const createMmradSearchSantiagoHandler = ({
       });
     }
 
-    const queryParams = readQueryParams(req);
-    const action = queryParams.get('action');
+    let paramSource;
+    if (req.method === 'POST') {
+      const parsedBody = parseSantiagoJsonBody(req, MAX_POST_BODY_BYTES);
+      if (!parsedBody.ok) {
+        return res.status(parsedBody.status).json({ error: parsedBody.error });
+      }
+      paramSource = parsedBody.value;
+    } else {
+      paramSource = readQueryParams(req);
+    }
+
+    const action = readParamString(paramSource, 'action');
 
     if (action === 'pdf') {
-      const pdfUrl = normalizeMmradUrl(queryParams.get('link'));
+      const pdfUrl = normalizeMmradUrl(readParamString(paramSource, 'link'));
       if (!pdfUrl) {
         return res.status(400).json({ error: 'link MMRAD es requerido o no permitido' });
       }
@@ -97,7 +123,7 @@ const createMmradSearchSantiagoHandler = ({
     }
 
     if (action === 'portalReceipt') {
-      const receiptUrl = normalizeMmradUrl(queryParams.get('link'));
+      const receiptUrl = normalizeMmradUrl(readParamString(paramSource, 'link'));
       if (!receiptUrl) {
         return res.status(400).json({ error: 'link MMRAD es requerido o no permitido' });
       }
@@ -121,14 +147,14 @@ const createMmradSearchSantiagoHandler = ({
       }
     }
 
-    const rut = queryParams.get('rut');
+    const rut = readParamString(paramSource, 'rut');
     if (!rut) {
       return res.status(400).json({ error: 'RUT es requerido' });
     }
 
     const cleanRut = rut.replace(/\./g, '').trim();
     const checkDigitOnly = action === 'check-digit';
-    const patientName = (queryParams.get('name') || '').slice(0, 200);
+    const patientName = (readParamString(paramSource, 'name') || '').slice(0, 200);
     if (checkDigitOnly && !patientName.trim()) {
       return res.status(400).json({ error: 'Nombre del paciente requerido' });
     }
@@ -136,8 +162,8 @@ const createMmradSearchSantiagoHandler = ({
     try {
       const payload = await withSession(async ({ cookies, searchActionUrl }) => {
         if (!searchActionUrl) throw new Error('No se pudo iniciar sesión en MMRAD.');
-        const from = queryParams.get('from') || undefined;
-        const to = queryParams.get('to') || undefined;
+        const from = readParamString(paramSource, 'from') || undefined;
+        const to = readParamString(paramSource, 'to') || undefined;
         const search = patientId => searchExamRows(patientId, cookies, searchActionUrl, from, to);
         const exact = checkDigitOnly ? [] : (await search(cleanRut)).map(row => row.exam);
         const mistyped = patientName

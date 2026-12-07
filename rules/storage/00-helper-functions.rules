@@ -13,12 +13,19 @@ service firebase.storage {
         request.auth.token.keys().hasAny(['hhrAccountVersion']));
     }
 
+    function hasManagedAccount() {
+      return firestore.exists(/databases/(default)/documents/hhr_account_access/$(request.auth.uid));
+    }
+
     function managedAccount() {
       return firestore.get(/databases/(default)/documents/hhr_account_access/$(request.auth.uid)).data;
     }
 
     function hasCurrentManagedSession() {
-      let account = managedAccount();
+      return hasManagedAccount() && hasCurrentManagedAccountSession(managedAccount());
+    }
+
+    function hasCurrentManagedAccountSession(account) {
       let authTime = request.auth.token.get('auth_time', 0);
       return account.status == 'active' && account.get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == account.version &&
@@ -58,7 +65,7 @@ service firebase.storage {
     }
 
     function normalizedRole() {
-      return !isAuthenticated() ? null : isManagedIdentity() ? managedAccount().role :
+      return !isAuthenticated() ? null : isManagedIdentity() ? (hasManagedAccount() ? managedAccount().role : null) :
         isIndividualAccessEnabled() ? protectedGoogleRole() : legacyNormalizedRole();
     }
 

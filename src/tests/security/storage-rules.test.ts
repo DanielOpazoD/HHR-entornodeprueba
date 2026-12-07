@@ -400,6 +400,22 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     const unauth = testEnv.unauthenticatedContext().storage();
 
     await assertSucceeds(uploadClinicalAttachment(admin, target, new Uint8Array(64), 'image/png'));
+    await assertFails(
+      uploadClinicalAttachment(
+        admin,
+        'reminders/rem-1/xss.svg',
+        new Uint8Array(64),
+        'image/svg+xml'
+      )
+    );
+    await assertFails(
+      uploadClinicalAttachment(
+        admin,
+        'reminders/rem-1/huge.png',
+        new Uint8Array(5 * 1024 * 1024),
+        'image/png'
+      )
+    );
     await assertSucceeds(getBytes(ref(doctor, target)));
     await assertFails(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/png'));
     await assertFails(uploadClinicalAttachment(doctor, target, new Uint8Array(64), 'image/png'));

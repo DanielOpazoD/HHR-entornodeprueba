@@ -1,10 +1,5 @@
 import { getStore, type Store } from '@netlify/blobs';
 import { getClinicalCalendarDateISO } from '../../../../src/utils/clinicalTimeZone';
-import {
-  generateClinicalAIText,
-  resolveClinicalAIProviderConfig,
-  type ClinicalAIProviderConfig,
-} from '../ai-provider';
 import { sendOperationalEmail } from '../gmailClient';
 import { createAlertBlobFetch, type TelemetryRuntimeContext } from '../telemetry-alerts/store';
 import { hashDriftFingerprint, type SanitizedEloisaDriftReport } from './schema';
@@ -14,7 +9,7 @@ const DEFAULT_ELOISA_MAP_RAW_URL =
   'https://raw.githubusercontent.com/DanielOpazoD/extensioneloisahhr/main/extension/contratos/eloisa-map.js';
 const MAP_FETCH_TIMEOUT_MS = 5_000;
 const MAP_MAX_CHARS = 12_000;
-const AI_ANALYSIS_TIMEOUT_MS = 14_000;
+const MAP_MAX_BYTES = 32_768;
 const MAIL_SEND_TIMEOUT_MS = 10_000;
 const CLAIM_STALE_MS = 120_000;
 
@@ -152,78 +147,50 @@ export const fetchEloisaMapSnippet = async (
     if (!response.ok) {
       return `(No se pudo descargar eloisa-map.js: HTTP ${response.status})`;
     }
-    const text = await response.text();
-    return text.slice(0, MAP_MAX_CHARS);
+    const reader = response.body?.getReader();
+    if (!reader) {
+      const text = await response.text();
+      return text.slice(0, MAP_MAX_CHARS);
+    }
+    const chunks: Uint8Array[] = [];
+    let receivedBytes = 0;
+    while (receivedBytes < MAP_MAX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const remaining = MAP_MAX_BYTES - receivedBytes;
+      const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+      chunks.push(slice);
+      receivedBytes += slice.byteLength;
+      if (receivedBytes >= MAP_MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        break;
+      }
+    }
+    return Buffer.concat(chunks).toString('utf8').slice(0, MAP_MAX_CHARS);
   } catch {
     return '(No se pudo descargar eloisa-map.js por timeout o red)';
   }
 };
 
-const DRIFT_SYSTEM_PROMPT = [
-  'Eres ingeniero mantenedor de la extensión Chrome "Rayen -> HHR · Puente de censo".',
-  'Recibes un reporte 100% libre de PHI sobre deriva estructural en la SPA Eloísa (Rayen Salud).',
-  'NO generes código para ejecutar en vivo en navegadores.',
-  'Responde en español claro y conciso con exactamente cuatro secciones:',
-  '1. Diagnóstico probable (qué cambió en Eloísa y qué contrato/selector falló).',
-  '2. Archivos probables a actualizar en extensioneloisahhr (rutas exactas).',
-  '3. Propuesta de parche (diff conceptual o snippet revisable para PR humano).',
-  '4. Verificación recomendada antes de fusionar el PR.',
-].join('\n');
-
-export const analyzeDriftWithAI = async (
+export const buildDeterministicDriftSummary = (
   report: SanitizedEloisaDriftReport,
-  eloisaMapSnippet: string,
-  deps: {
-    env: NodeJS.ProcessEnv;
-    resolveConfig?: (env: NodeJS.ProcessEnv) => ClinicalAIProviderConfig | null;
-    generateText?: typeof generateClinicalAIText;
-    timeoutMs?: number;
-  }
-): Promise<{ text: string; providerLabel: string }> => {
-  const config = (deps.resolveConfig ?? resolveClinicalAIProviderConfig)(deps.env);
-  if (!config) {
-    return {
-      text: 'Análisis IA no disponible: sin proveedor de IA configurado en el entorno.',
-      providerLabel: 'none',
-    };
-  }
-
-  const userPrompt = [
-    'Reporte de deriva estructural (0-PHI):',
-    JSON.stringify(report, null, 2),
+  eloisaMapSnippet: string
+): string => {
+  const signalLines = Object.entries(report.domSignals)
+    .map(([key, value]) => `- ${key}: ${JSON.stringify(value)}`)
+    .join('\n');
+  const mapPreview = eloisaMapSnippet.trim()
+    ? eloisaMapSnippet.trim().slice(0, 4_000)
+    : '(sin extracto de eloisa-map.js)';
+  return [
+    `1. Evento detectado: \`${report.failureCode}\` sobre \`${report.target}\` en \`${report.routePattern}\` (build Eloísa \`${report.eloisaBuildId}\`, extensión \`${report.extensionVersion}\`).`,
+    '2. Archivos probables a revisar en extensioneloisahhr: `extension/contratos/eloisa-map.js` y extractor asociado al target reportado.',
+    '3. Señales DOM capturadas:',
+    signalLines || '- (sin señales)',
     '',
-    'Extracto actual de extension/contratos/eloisa-map.js:',
-    eloisaMapSnippet,
+    '4. Referencia actual de `extension/contratos/eloisa-map.js` (extracto acotado):',
+    mapPreview,
   ].join('\n');
-
-  const timeoutMs = deps.timeoutMs ?? AI_ANALYSIS_TIMEOUT_MS;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const generated = await Promise.race([
-      (deps.generateText ?? generateClinicalAIText)({
-        config,
-        systemPrompt: DRIFT_SYSTEM_PROMPT,
-        userPrompt,
-        temperature: 0.1,
-        maxTokens: 1600,
-      }),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('ai_analysis_timeout')), timeoutMs);
-      }),
-    ]);
-    const trimmed = generated.trim();
-    return {
-      text: trimmed || 'El proveedor IA devolvió una respuesta vacía.',
-      providerLabel: `${config.provider}/${config.model}`,
-    };
-  } catch {
-    return {
-      text: `Análisis IA no disponible temporalmente (${config.provider}/${config.model}). Revisa el esqueleto estructural adjunto para diagnosticar manualmente.`,
-      providerLabel: `${config.provider}/${config.model} (fallback)`,
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 };
 
 export const formatDriftAlertEmail = (
