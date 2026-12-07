@@ -32,8 +32,15 @@ test('keeps the clinical explorer legible at 13-inch 100% and 125% and returns t
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedVisualCensus(page, { includeClinicalDetails: true, extraVitalReadings: true });
-  await page.route('**/mmradSearchSantiago?*', route =>
-    route.fulfill({
+  await page.route('**/mmradSearchSantiago*', route => {
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'authorization, content-type',
+    };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    return route.fulfill({
+      headers,
       json: {
         rut: '12345678-5',
         examenes: [
@@ -74,8 +81,8 @@ test('keeps the clinical explorer legible at 13-inch 100% and 125% and returns t
           },
         ],
       },
-    })
-  );
+    });
+  });
   await page.addInitScript(panel => {
     window.addEventListener('message', event => {
       const request = event.data;
@@ -415,9 +422,15 @@ test('compares compact original laboratory reports on desktop and opens the exac
             },
           })
   );
-  await page.route('**/mmradSearchSantiago?*', route =>
-    route.fulfill({ json: { rut: '12345678-5', examenes: [] } })
-  );
+  await page.route('**/mmradSearchSantiago*', route => {
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'authorization, content-type',
+    };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    return route.fulfill({ headers, json: { rut: '12345678-5', examenes: [] } });
+  });
   await page.addInitScript(panel => {
     const dates = [
       '29/03/2026',

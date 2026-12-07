@@ -28,12 +28,22 @@ for (const width of [1440, 390]) {
         },
       });
     });
-    await page.route('**/mmradSearchSantiago?*', route => {
-      const params = new URL(route.request().url()).searchParams;
+    await page.route('**/mmradSearchSantiago*', route => {
+      const headers = {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'authorization, content-type',
+      };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const payload =
+        route.request().method() === 'POST'
+          ? ((route.request().postDataJSON() as Record<string, string | undefined> | null) ?? {})
+          : Object.fromEntries(new URL(route.request().url()).searchParams.entries());
       return route.fulfill({
+        headers,
         json: {
-          rut: params.get('rut'),
-          examenes: params.get('from')
+          rut: payload.rut ?? null,
+          examenes: payload.from
             ? []
             : [
                 {
