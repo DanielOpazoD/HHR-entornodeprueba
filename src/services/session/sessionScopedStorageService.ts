@@ -64,9 +64,13 @@ const KEYS_SURVIVING_LOGOUT = new Set([
 
 /**
  * Key families that survive logout. Undelivered audit connection events (one key each, see
- * auditConnectionOutbox) must outlive the session that recorded them.
+ * auditConnectionOutbox) must outlive the session that recorded them, and retired medical
+ * handoff drafts remain untouched (never deleted, never read across sessions).
  */
-const KEY_PREFIXES_SURVIVING_LOGOUT = ['hhr_audit_connection_outbox_v1:'];
+const KEY_PREFIXES_SURVIVING_LOGOUT = [
+  'hhr_audit_connection_outbox_v1:',
+  'hhr.medicalHandoffDraft.',
+];
 
 const survivesLogout = (key: string): boolean =>
   KEYS_SURVIVING_LOGOUT.has(key) ||
