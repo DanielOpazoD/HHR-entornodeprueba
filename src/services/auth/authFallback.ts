@@ -17,7 +17,7 @@ import {
 } from '@/services/auth/authBootstrapState';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { authorizeFirebaseUser } from '@/services/auth/authAccessResolution';
-import { getAuthRedirectRuntimeSupport } from '@/services/auth/authRedirectRuntime';
+import { getAuthRedirectRuntimeSupport } from '@/services/auth/authRedirectSupportController';
 import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
 import { createOperationalError } from '@/services/observability/operationalError';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';

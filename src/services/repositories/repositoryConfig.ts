@@ -131,9 +131,6 @@ export const setFirestoreSyncState = (state: FirestoreSyncState): void => {
 export const getFirestoreSyncState = (): FirestoreSyncState =>
   repositorySyncRuntimeStore.getSnapshot().firestoreSyncState;
 
-export const getRepositorySyncRuntimeSnapshot = (): RepositorySyncRuntimeSnapshot =>
-  repositorySyncRuntimeStore.getSnapshot();
-
 export const subscribeToRepositorySyncRuntime = (listener: RepositorySyncRuntimeListener) =>
   repositorySyncRuntimeStore.subscribe(listener);
 
@@ -185,7 +182,3 @@ export const resolveRemoteSyncRuntimeState = ({
     reason: firestoreSyncState?.reason || 'auth_unavailable',
   };
 };
-
-export const resolveRemoteSyncRuntimeStatus = (
-  input: ResolveRemoteSyncRuntimeStatusInput
-): RemoteSyncRuntimeStatus => resolveRemoteSyncRuntimeState(input).status;

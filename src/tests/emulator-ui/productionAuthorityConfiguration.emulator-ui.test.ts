@@ -7,7 +7,6 @@ import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestor
 import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
@@ -638,11 +637,7 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(DefaultRepositoryProvider, null, children)
-      );
+      createElement(QueryClientProvider, { client }, children);
     await actor('B', async () => {
       // The census opens the local day and edits only the age through its mutation hook.
       const hook = renderHook(

@@ -86,7 +86,7 @@ describe('dailyRecordPort lazy facade', () => {
       },
       { authoringSession: captureAuthoringSession() }
     );
-    await defaultDailyRecordRepositoryPort.deleteDay('2026-04-10');
+    await defaultDailyRecordRepositoryPort.delete('2026-04-10');
 
     expect(readService.getForDate).toHaveBeenCalledWith('2026-04-10');
     expect(readService.getAuthoritativeForDate).toHaveBeenCalledWith('2026-04-10');

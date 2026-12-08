@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { createRepositoryFirestoreRuntime } from '@/services/repositories/repositoryFirestoreRuntime';
 import { createFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import {
   buildFirestoreMonthDateRange,
@@ -19,7 +18,6 @@ import {
   resolveSyncQueueRuntimeState,
   SYNC_QUEUE_RUNTIME_THRESHOLDS,
 } from '@/services/storage/sync/syncQueueOperationalBudgets';
-import type { FirestoreRuntime } from '@/services/firebase-runtime/firestoreRuntime';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 describe('firestoreQuerySupport', () => {
@@ -57,27 +55,15 @@ describe('firestoreQuerySupport', () => {
 });
 
 describe('firestore runtime adapters', () => {
-  it('creates a storage/firestore service runtime from an injected firestore runtime', async () => {
+  it('creates a storage/firestore service runtime from an injected config adapter', async () => {
     const db = { runtime: 'db' };
-    const runtime: FirestoreRuntime = {
-      db: db as never,
-      ready: Promise.resolve(),
-    };
-
-    const serviceRuntime = createFirestoreServiceRuntime(runtime);
+    const serviceRuntime = createFirestoreServiceRuntime({
+      getDb: () => db as never,
+      readyFirestore: Promise.resolve(),
+    });
 
     await expect(serviceRuntime.ready).resolves.toBeUndefined();
     expect(serviceRuntime.getDb()).toBe(db);
-  });
-
-  it('creates a repository firestore runtime from an injected firestore runtime', () => {
-    const db = { runtime: 'repository-db' };
-
-    const repositoryRuntime = createRepositoryFirestoreRuntime({
-      db: db as never,
-    });
-
-    expect(repositoryRuntime.getDb()).toBe(db);
   });
 });
 

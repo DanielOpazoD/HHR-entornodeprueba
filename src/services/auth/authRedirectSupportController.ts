@@ -1,5 +1,8 @@
 import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
-import type { AuthRedirectEnvironment } from '@/services/auth/authRedirectEnvironment';
+import {
+  getAuthRedirectEnvironment,
+  type AuthRedirectEnvironment,
+} from '@/services/auth/authRedirectEnvironment';
 
 export type AuthRedirectRuntimeSupport = {
   isLocalhostRuntime: boolean;
@@ -65,3 +68,6 @@ export const buildAuthRedirectRuntimeSupport = (
     usesFirebaseHostedAuthDomain: firebaseAuthConfig.usesFirebaseHostedAuthDomain,
   };
 };
+
+export const getAuthRedirectRuntimeSupport = (): AuthRedirectRuntimeSupport =>
+  buildAuthRedirectRuntimeSupport(getAuthRedirectEnvironment());

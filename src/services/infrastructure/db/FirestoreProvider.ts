@@ -13,7 +13,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
   type QuerySnapshot,
   type DocumentReference,
   type Firestore,
@@ -21,7 +20,7 @@ import {
   type UpdateData,
   type WithFieldValue,
 } from 'firebase/firestore';
-import { IDatabaseBatch, IDatabaseProvider, QueryOptions } from './types';
+import { IDatabaseProvider, QueryOptions } from './types';
 
 export interface FirestoreProviderApi {
   collection: typeof collection;
@@ -38,7 +37,6 @@ export interface FirestoreProviderApi {
   startAfter: typeof startAfter;
   updateDoc: typeof updateDoc;
   where: typeof where;
-  writeBatch: typeof writeBatch;
 }
 
 const defaultFirestoreProviderApi: FirestoreProviderApi = {
@@ -56,7 +54,6 @@ const defaultFirestoreProviderApi: FirestoreProviderApi = {
   startAfter,
   updateDoc,
   where,
-  writeBatch,
 };
 
 interface FirestoreProviderOptions {
@@ -184,32 +181,6 @@ export class FirestoreProvider implements IDatabaseProvider {
         ),
       onError
     );
-  }
-
-  async runBatch(operations: (batch: IDatabaseBatch) => void): Promise<void> {
-    const firestore = this.getFirestoreInstance();
-    const batch = this.api.writeBatch(firestore);
-    const dbBatch: IDatabaseBatch = {
-      set: (collectionName, id, data, options) => {
-        const docRef = this.api.doc(firestore, collectionName, id) as DocumentReference<
-          Record<string, unknown>
-        >;
-        if (options?.merge) {
-          batch.set(docRef, data as WithFieldValue<Record<string, unknown>>, { merge: true });
-          return;
-        }
-        batch.set(docRef, data as WithFieldValue<Record<string, unknown>>);
-      },
-      update: (collectionName, id, data) =>
-        batch.update(
-          this.api.doc(firestore, collectionName, id) as DocumentReference<Record<string, unknown>>,
-          data as UpdateData<Record<string, unknown>>
-        ),
-      delete: (collectionName, id) => batch.delete(this.api.doc(firestore, collectionName, id)),
-    };
-
-    operations(dbBatch);
-    await batch.commit();
   }
 
   private buildConstraints(options?: QueryOptions): FirebaseQueryConstraint[] {

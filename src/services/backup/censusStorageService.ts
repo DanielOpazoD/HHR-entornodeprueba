@@ -4,13 +4,15 @@
  */
 
 import { ref, uploadBytes, getDownloadURL, deleteObject, getMetadata } from 'firebase/storage';
-import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
-import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
+import {
+  defaultStorageRuntime,
+  type StorageRuntime,
+} from '@/services/firebase-runtime/storageRuntime';
 import {
   createListYears,
   createListMonths,
   createListFilesInMonthWithReport,
-} from './baseStorageService';
+} from './storageListFactories';
 import type { BaseStoredFile } from '@/types/backupArtifacts';
 import {
   isExpectedStorageLookupMiss,
@@ -20,15 +22,18 @@ import {
 } from './storageErrorPolicy';
 import { isBackupDateValidationError, parseBackupDateParts } from './storageContracts';
 import { measureStorageOperation } from './storageObservability';
-import { assertStorageAvailable } from './storageAvailability';
-import { createStorageLookupResult, type StorageLookupResult } from './storageLookupContracts';
+import {
+  createStorageLookupResult,
+  withStorageLookupTimeout,
+  type StorageLookupResult,
+} from './storageLookupContracts';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import {
   createBackupMutationResultFromError,
+  assertStorageAvailable,
   resolveBackupStorage,
   resolveDeleteMutationStatus,
-  runStorageLookupWithTimeout,
   type BackupStorageMutationResult,
 } from './backupStorageRuntimeSupport';
 
@@ -80,7 +85,7 @@ interface CensusStorageService {
  * Upload a Census Excel to Firebase Storage
  */
 export const createCensusStorageService = (
-  runtime: BackupStorageRuntime = defaultBackupStorageRuntime
+  runtime: StorageRuntime = defaultStorageRuntime
 ): CensusStorageService => {
   const uploadCensusWithResult = async (
     excelBlob: Blob,
@@ -154,7 +159,7 @@ export const createCensusStorageService = (
       { context: date }
     );
 
-    return runStorageLookupWithTimeout(checkPromise, TIMEOUT_MS, () => {
+    return withStorageLookupTimeout(checkPromise, TIMEOUT_MS, () => {
       recordOperationalTelemetry({
         category: 'backup',
         operation: 'census_exists_timeout',

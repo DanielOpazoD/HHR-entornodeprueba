@@ -19,8 +19,6 @@ export interface CensusEmailSendPayload {
 }
 
 export interface CensusEmailDeliveryPort {
-  sendEmail: (payload: CensusEmailSendPayload) => Promise<void>;
-  uploadBackup: (blob: Blob, date: string) => Promise<void>;
   sendEmailWithResult: (payload: CensusEmailSendPayload) => Promise<ApplicationOutcome<void>>;
   uploadBackupWithResult: (blob: Blob, date: string) => Promise<ApplicationOutcome<void>>;
 }
@@ -35,18 +33,6 @@ const toCensusEmailFailure = (fallbackMessage: string, message?: string | null) 
   ]);
 
 export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
-  sendEmail: async payload => {
-    const result = await defaultCensusEmailDeliveryPort.sendEmailWithResult(payload);
-    if (result.status !== 'success') {
-      throw new Error(result.issues[0]?.message || 'No se pudo enviar el correo de censo.');
-    }
-  },
-  uploadBackup: async (blob, date) => {
-    const result = await defaultCensusEmailDeliveryPort.uploadBackupWithResult(blob, date);
-    if (result.status !== 'success') {
-      throw new Error(result.issues[0]?.message || 'No se pudo respaldar el censo.');
-    }
-  },
   sendEmailWithResult: async payload => {
     const result = await triggerCensusEmail(payload);
     if (!result.success) {

@@ -50,12 +50,17 @@ vi.mock('@/services/auth/authAccessResolution', () => ({
   })),
 }));
 
-vi.mock('@/services/auth/authRedirectRuntime', () => ({
-  getAuthRedirectRuntimeSupport: vi.fn(() => ({
-    canUseRedirectAuth: true,
-    redirectDisabledReason: null,
-  })),
-}));
+vi.mock('@/services/auth/authRedirectSupportController', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/services/auth/authRedirectSupportController')>();
+  return {
+    ...actual,
+    getAuthRedirectRuntimeSupport: vi.fn(() => ({
+      canUseRedirectAuth: true,
+      redirectDisabledReason: null,
+    })),
+  };
+});
 
 vi.mock('@/services/auth/authE2ERedirectRuntime', () => ({
   consumeE2ERedirectPendingUser: vi.fn(() => null),

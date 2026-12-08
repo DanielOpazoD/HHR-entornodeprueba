@@ -10,13 +10,15 @@
  */
 
 import { ref, uploadBytes, getDownloadURL, getMetadata } from 'firebase/storage';
-import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
-import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
+import {
+  defaultStorageRuntime,
+  type StorageRuntime,
+} from '@/services/firebase-runtime/storageRuntime';
 import {
   createListYears,
   createListMonths,
   createListFilesInMonthWithReport,
-} from '@/services/backup/baseStorageService';
+} from '@/services/backup/storageListFactories';
 import type { BaseStoredFile } from '@/types/backupArtifacts';
 import {
   isExpectedStorageLookupMiss,
@@ -29,18 +31,18 @@ import {
   parseBackupDateParts,
 } from '@/services/backup/storageContracts';
 import { measureStorageOperation } from '@/services/backup/storageObservability';
-import { assertStorageAvailable } from '@/services/backup/storageAvailability';
 import {
   createStorageLookupResult,
+  withStorageLookupTimeout,
   type StorageLookupResult,
 } from '@/services/backup/storageLookupContracts';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import {
   createBackupMutationResultFromError,
+  assertStorageAvailable,
   resolveBackupStorage,
   resolveDeleteMutationStatus,
-  runStorageLookupWithTimeout,
   type BackupStorageMutationResult,
 } from '@/services/backup/backupStorageRuntimeSupport';
 
@@ -113,7 +115,7 @@ interface CudyrStorageService {
  * Upload a CUDYR Excel to Firebase Storage
  */
 export const createCudyrStorageService = (
-  runtime: BackupStorageRuntime = defaultBackupStorageRuntime
+  runtime: StorageRuntime = defaultStorageRuntime
 ): CudyrStorageService => {
   const uploadCudyrExcelWithResult = async (
     excelBlob: Blob,
@@ -230,7 +232,7 @@ export const createCudyrStorageService = (
       { context: date }
     );
 
-    return runStorageLookupWithTimeout(checkPromise, TIMEOUT_MS, () => {
+    return withStorageLookupTimeout(checkPromise, TIMEOUT_MS, () => {
       recordOperationalTelemetry({
         category: 'backup',
         operation: 'cudyr_exists_timeout',

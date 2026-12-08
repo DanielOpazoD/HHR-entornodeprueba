@@ -4,7 +4,6 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { BEDS } from '@/constants/beds';
 import { useDailyRecord } from '@/hooks/useDailyRecord';
 import {
@@ -31,7 +30,7 @@ const { ports } = vi.hoisted(() => ({
     updatePartial: vi.fn(),
     save: vi.fn(),
     subscribeDetailed: vi.fn(),
-    deleteDay: vi.fn(),
+    delete: vi.fn(),
     copyPatientToDateDetailed: vi.fn(),
   },
 }));
@@ -41,7 +40,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordWritePort: {
     updatePartial: ports.updatePartial,
     save: ports.save,
-    delete: ports.deleteDay,
+    delete: ports.delete,
   },
   defaultDailyRecordRepositoryPort: ports,
 }));
@@ -181,11 +180,7 @@ const renderCensusWithNewborn = async (
     remoteLastUpdated: stored.lastUpdated,
   });
 
-  render(
-    <DefaultRepositoryProvider>
-      <Census />
-    </DefaultRepositoryProvider>
-  );
+  render(<Census />);
   const newbornName = await screen.findByPlaceholderText('Nombre RN / Niño');
   await waitFor(() => expect(pushServerSnapshot).not.toBeNull());
 

@@ -3,7 +3,6 @@ import React from 'react';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  DefaultRepositoryProvider,
   RepositoryProvider,
   createRepositoryContainer,
   useRepositories,
@@ -11,10 +10,9 @@ import {
 import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 
 describe('RepositoryContext', () => {
-  it('requires RepositoryProvider at runtime', () => {
-    expect(() => renderHook(() => useRepositories())).toThrow(
-      'useRepositories must be used within a RepositoryProvider'
-    );
+  it('returns the default repository container without requiring a wrapper', () => {
+    const { result } = renderHook(() => useRepositories());
+    expect(result.current.dailyRecord).toBe(defaultDailyRecordRepositoryPort);
   });
 
   it('allows tests to inject explicit repository doubles', () => {
@@ -33,15 +31,5 @@ describe('RepositoryContext', () => {
     const { result } = renderHook(() => useRepositories(), { wrapper });
 
     expect(result.current.dailyRecord).toBe(customDailyRecordRepository);
-  });
-
-  it('provides the default repository container through DefaultRepositoryProvider', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
-    );
-
-    const { result } = renderHook(() => useRepositories(), { wrapper });
-
-    expect(result.current.dailyRecord).toBe(defaultDailyRecordRepositoryPort);
   });
 });

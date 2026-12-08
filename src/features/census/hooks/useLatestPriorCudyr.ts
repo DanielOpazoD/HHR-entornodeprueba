@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { useRepositories } from '@/context/RepositoryContext';
 import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ImportedCudyr } from '@/types/domain/evaluationScores';
@@ -40,7 +40,7 @@ export const useLatestPriorCudyr = ({
   censusDate?: string;
   clinicalEpisodeId?: string;
 }): LatestPriorCudyrState => {
-  const repositories = useOptionalRepositories();
+  const repositories = useRepositories();
   const dailyRecord = repositories?.dailyRecord;
   const requestKey =
     enabled && censusDate && clinicalEpisodeId && dailyRecord

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  getRepositorySyncRuntimeSnapshot,
+  getFirestoreSyncState,
   isFirestoreEnabled,
   resolveInitialRepositorySyncRuntimeSnapshot,
   resolveRemoteSyncRuntimeState,
-  resolveRemoteSyncRuntimeStatus,
   setFirestoreEnabled,
   setFirestoreSyncState,
   subscribeToRepositorySyncRuntime,
@@ -29,11 +28,11 @@ describe('repositoryConfig', () => {
     };
 
     expect(
-      resolveRemoteSyncRuntimeStatus({
+      resolveRemoteSyncRuntimeState({
         authLoading: false,
         isFirebaseConnected: true,
         firestoreSyncState: staleLocalOnlyState,
-      })
+      }).status
     ).toBe('ready');
   });
 
@@ -55,10 +54,10 @@ describe('repositoryConfig', () => {
 
   it('returns local_only when Firebase is not connected and auth already resolved', () => {
     expect(
-      resolveRemoteSyncRuntimeStatus({
+      resolveRemoteSyncRuntimeState({
         authLoading: false,
         isFirebaseConnected: false,
-      })
+      }).status
     ).toBe('local_only');
   });
 
@@ -101,12 +100,9 @@ describe('repositoryConfig', () => {
     });
 
     expect(isFirestoreEnabled()).toBe(false);
-    expect(getRepositorySyncRuntimeSnapshot()).toEqual({
-      firestoreEnabled: false,
-      firestoreSyncState: {
-        mode: 'local_only',
-        reason: 'offline',
-      },
+    expect(getFirestoreSyncState()).toEqual({
+      mode: 'local_only',
+      reason: 'offline',
     });
 
     setFirestoreEnabled(true);

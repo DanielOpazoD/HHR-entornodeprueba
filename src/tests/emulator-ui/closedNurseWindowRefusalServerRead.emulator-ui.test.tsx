@@ -10,7 +10,6 @@ import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestor
 import { disableNetwork } from 'firebase/firestore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import {
@@ -247,7 +246,7 @@ const census = async () => {
   setDailyRecordQueryData(client, closedDay, day);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
+      <>{children}</>
     </QueryClientProvider>
   );
   const hook = renderHook(
@@ -473,7 +472,7 @@ it.each(['offline', 'denied'] as const)(
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
-        <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
+        <>{children}</>
       </QueryClientProvider>
     );
     const query = renderHook(() => useDailyRecordQuery(closedDay, false, 'ready'), { wrapper });
@@ -695,7 +694,7 @@ it.each([
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
-        <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
+        <>{children}</>
       </QueryClientProvider>
     );
     const q = renderHook(() => useDailyRecordQuery(closedDay, false, 'ready'), { wrapper });

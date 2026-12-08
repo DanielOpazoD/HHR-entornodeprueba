@@ -36,6 +36,7 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS: () => RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS: () => SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   buildClinicalDerivedLayout: () => buildClinicalDerivedLayout,
+  buildRawGmailMimeMessage: () => buildRawGmailMimeMessage,
   calculateMinsalStats: () => calculateMinsalStats,
   collectClinicalDerivedEpisodes: () => collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage: () => collectClinicalEpisodeCoverage,
@@ -57,7 +58,10 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   normalizeSpecialty: () => normalizeSpecialty,
   overlayClinicalDerived: () => overlayClinicalDerived,
   readClinicalDerivedLayout: () => readClinicalDerivedLayout,
+  resolveGmailRestCredentials: () => resolveGmailRestCredentials,
+  sanitizeGmailHeaderValue: () => sanitizeGmailHeaderValue,
   seedClinicalCarryover: () => seedClinicalCarryover,
+  sendGmailRestMessage: () => sendGmailRestMessage,
   splitPatchPath: () => splitPatchPath
 });
 module.exports = __toCommonJS(sharedFunctionsContractsServerEntry_exports);
@@ -1705,6 +1709,137 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
     cma
   };
 }
+
+// src/shared/mail/gmailRestTransport.ts
+var GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
+var GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
+var sanitizeGmailHeaderValue = (value) => String(value || "").replace(/[\r\n]+/g, " ").trim();
+var encodeGmailMimeHeaderUtf8 = (value, alwaysEncode = false) => {
+  const clean = sanitizeGmailHeaderValue(value);
+  if (!alwaysEncode && /^[\x20-\x7e]*$/.test(clean)) return clean;
+  return `=?UTF-8?B?${Buffer.from(clean, "utf8").toString("base64")}?=`;
+};
+var createGmailHttpError = (message, status) => Object.assign(new Error(message), { status, response: { status } });
+var resolveGmailRestCredentials = (env = process.env, refreshTokenOverride) => {
+  const clientId = String(env.GMAIL_CLIENT_ID || "").trim();
+  const clientSecret = String(env.GMAIL_CLIENT_SECRET || "").trim();
+  const refreshToken = String(refreshTokenOverride || env.GMAIL_REFRESH_TOKEN || "").trim();
+  if (!clientId || !clientSecret || !refreshToken) return null;
+  return { clientId, clientSecret, refreshToken };
+};
+var buildRawGmailMimeMessage = ({
+  from,
+  recipients,
+  subject,
+  body,
+  attachment,
+  messageId,
+  alwaysEncodeSubject = false
+}) => {
+  const encodedBody = Buffer.from(String(body || ""), "utf8").toString("base64");
+  const subjectHeader = `Subject: ${encodeGmailMimeHeaderUtf8(subject, alwaysEncodeSubject)}`;
+  const messageIdLines = messageId ? [`Message-ID: ${messageId}`] : [];
+  if (!attachment?.buffer || !attachment?.filename) {
+    return Buffer.from(
+      [
+        `From: ${sanitizeGmailHeaderValue(from)}`,
+        `To: ${recipients.join(", ")}`,
+        subjectHeader,
+        ...messageIdLines,
+        "MIME-Version: 1.0",
+        "Content-Language: es-CL",
+        "Content-Type: text/plain; charset=UTF-8",
+        "Content-Transfer-Encoding: base64",
+        "Content-Disposition: inline",
+        "",
+        encodedBody
+      ].join("\r\n")
+    ).toString("base64url");
+  }
+  const boundary = "----=_Part_HHR_Santiago_0_123456789";
+  const safeFilename = sanitizeGmailHeaderValue(attachment.filename).replace(/"/g, "'");
+  const contentType = sanitizeGmailHeaderValue(
+    attachment.contentType || "application/octet-stream"
+  );
+  const attachmentBase64 = Buffer.isBuffer(attachment.buffer) ? attachment.buffer.toString("base64") : Buffer.from(attachment.buffer).toString("base64");
+  return Buffer.from(
+    [
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      "MIME-Version: 1.0",
+      "Content-Language: es-CL",
+      `From: ${sanitizeGmailHeaderValue(from)}`,
+      `To: ${recipients.join(", ")}`,
+      subjectHeader,
+      ...messageIdLines,
+      "",
+      `--${boundary}`,
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Language: es-CL",
+      "Content-Transfer-Encoding: base64",
+      "Content-Disposition: inline",
+      "",
+      encodedBody,
+      "",
+      `--${boundary}`,
+      `Content-Type: ${contentType}; name="${safeFilename}"`,
+      "MIME-Version: 1.0",
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; filename="${safeFilename}"`,
+      "",
+      attachmentBase64,
+      `--${boundary}--`
+    ].join("\r\n")
+  ).toString("base64url");
+};
+var sendGmailRestMessage = async ({
+  credentials,
+  raw,
+  timeoutMs,
+  fetchImpl = (url, init) => fetch(url, init)
+}) => {
+  const signal = typeof timeoutMs === "number" ? AbortSignal.timeout(timeoutMs) : void 0;
+  const tokenResponse = await fetchImpl(GOOGLE_OAUTH_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: credentials.clientId,
+      client_secret: credentials.clientSecret,
+      refresh_token: credentials.refreshToken,
+      grant_type: "refresh_token"
+    }),
+    ...signal ? { signal } : {}
+  });
+  if (!tokenResponse.ok) {
+    throw createGmailHttpError(
+      `Gmail OAuth2 token exchange failed (HTTP ${tokenResponse.status}).`,
+      tokenResponse.status
+    );
+  }
+  const tokenPayload = await tokenResponse.json();
+  if (typeof tokenPayload?.access_token !== "string" || !tokenPayload.access_token) {
+    throw new Error("Gmail OAuth2 token response omitted access_token.");
+  }
+  const sendResponse = await fetchImpl(GMAIL_SEND_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${tokenPayload.access_token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ raw }),
+    ...signal ? { signal } : {}
+  });
+  if (!sendResponse.ok) {
+    throw createGmailHttpError(
+      `Gmail API send failed (HTTP ${sendResponse.status}).`,
+      sendResponse.status
+    );
+  }
+  const payload = await sendResponse.json().catch(() => ({}));
+  return {
+    id: typeof payload.id === "string" ? payload.id : "",
+    ...typeof payload.threadId === "string" ? { threadId: payload.threadId } : {}
+  };
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CLIENT_RUNTIME_CONTRACT_VERSION_FIELD,
@@ -1721,6 +1856,7 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   buildClinicalDerivedLayout,
+  buildRawGmailMimeMessage,
   calculateMinsalStats,
   collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage,
@@ -1742,6 +1878,9 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   normalizeSpecialty,
   overlayClinicalDerived,
   readClinicalDerivedLayout,
+  resolveGmailRestCredentials,
+  sanitizeGmailHeaderValue,
   seedClinicalCarryover,
+  sendGmailRestMessage,
   splitPatchPath
 });

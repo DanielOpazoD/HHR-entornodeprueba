@@ -26,12 +26,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-
-/**
- * Convenience hook to check if user can edit.
- * @returns true if user has edit permissions
- */
-export const useCanEdit = (): boolean => {
-  const { isEditor } = useAuth();
-  return isEditor;
-};

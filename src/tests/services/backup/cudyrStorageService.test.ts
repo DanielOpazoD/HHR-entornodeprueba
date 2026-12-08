@@ -27,8 +27,8 @@ vi.mock('firebase/storage', () => ({
   getMetadata: vi.fn(),
 }));
 
-// Mock baseStorageService helpers
-vi.mock('@/services/backup/baseStorageService', () => ({
+// Mock storageListFactories helpers
+vi.mock('@/services/backup/storageListFactories', () => ({
   createListYears: vi.fn(() => vi.fn()),
   createListMonths: vi.fn(() => vi.fn()),
   createListFilesInMonthWithReport: vi.fn(() => vi.fn()),

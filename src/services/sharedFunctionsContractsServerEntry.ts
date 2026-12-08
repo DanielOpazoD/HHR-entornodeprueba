@@ -51,3 +51,10 @@ export { calculateMinsalStats } from './calculations/minsal/calculator';
 export { createEpisodeAdmissionTracker } from './calculations/minsal/episodeTracker';
 export { normalizeMovementReportingSnapshot } from './calculations/minsal/movementCompatibility';
 export { normalizeSpecialty } from './calculations/minsal/normalization';
+
+export {
+  buildRawGmailMimeMessage,
+  resolveGmailRestCredentials,
+  sanitizeGmailHeaderValue,
+  sendGmailRestMessage,
+} from '../shared/mail/gmailRestTransport';

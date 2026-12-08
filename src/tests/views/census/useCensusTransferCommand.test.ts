@@ -22,7 +22,7 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: mockUseAuth,
 }));
 vi.mock('@/context/RepositoryContext', () => ({
-  useOptionalRepositories: mockRepositories,
+  useRepositories: mockRepositories,
 }));
 
 vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({

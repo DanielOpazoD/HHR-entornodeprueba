@@ -13,6 +13,7 @@ vi.mock('firebase/storage', () => ({
 }));
 
 vi.mock('@/services/backup/backupStorageRuntimeSupport', () => ({
+  assertStorageAvailable: vi.fn(),
   resolveBackupStorage: vi.fn().mockResolvedValue({}),
   createBackupMutationResultFromError: vi.fn().mockImplementation(error => ({
     status: 'unknown',
@@ -21,12 +22,8 @@ vi.mock('@/services/backup/backupStorageRuntimeSupport', () => ({
   })),
 }));
 
-vi.mock('@/services/backup/storageAvailability', () => ({
-  assertStorageAvailable: vi.fn(),
-}));
-
-vi.mock('@/services/firebase-runtime/backupRuntime', () => ({
-  defaultBackupStorageRuntime: {
+vi.mock('@/services/firebase-runtime/storageRuntime', () => ({
+  defaultStorageRuntime: {
     auth: { currentUser: { email: 'test@test.cl' } },
     ready: Promise.resolve(),
     getStorage: vi.fn().mockResolvedValue({}),

@@ -5,11 +5,9 @@ const auditServiceMocks = vi.hoisted(() => ({
   getAuditLogsByIds: vi.fn(),
   getAuditLogsInRange: vi.fn(),
   logAuditEvent: vi.fn(),
-  logThrottledViewEvent: vi.fn(),
 }));
 
 const auditUtilsMocks = vi.hoisted(() => ({
-  getCurrentUserEmail: vi.fn(() => 'doctor@hospital.cl'),
   getCurrentUserUid: vi.fn(() => 'doctor-123'),
 }));
 
@@ -24,7 +22,6 @@ describe('defaultAuditPort', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auditServiceMocks.logAuditEvent.mockResolvedValue(undefined);
-    auditServiceMocks.logThrottledViewEvent.mockResolvedValue(undefined);
   });
 
   it('ends the connection of the person leaving even if someone else signed in meanwhile', async () => {
@@ -57,96 +54,6 @@ describe('defaultAuditPort', () => {
     await expect(write()).rejects.toThrow('No se pudo guardar el evento de auditoría.');
     auditServiceMocks.logAuditEvent.mockResolvedValueOnce('stored');
     await expect(write()).resolves.toBeUndefined();
-  });
-
-  it('routes patient admission audit through the core event logger with the legacy payload', async () => {
-    await defaultAuditPort.logPatientAdmission(
-      'R1',
-      'Paciente Test',
-      '11.111.111-1',
-      'Neumonia',
-      '2026-05-01'
-    );
-
-    expect(auditServiceMocks.logAuditEvent).toHaveBeenCalledWith(
-      'doctor@hospital.cl',
-      'PATIENT_ADMITTED',
-      'patient',
-      'R1',
-      {
-        patientName: 'Paciente Test',
-        bedId: 'R1',
-        pathology: 'Neumonia',
-        rut: '11.111.111-1',
-      },
-      '11.111.111-1',
-      '2026-05-01'
-    );
-  });
-
-  it('routes patient discharge audit through the core event logger with the legacy payload', async () => {
-    await defaultAuditPort.logPatientDischarge(
-      'R1',
-      'Paciente Test',
-      '11.111.111-1',
-      'ALTA_DOMICILIO',
-      '2026-05-01'
-    );
-
-    expect(auditServiceMocks.logAuditEvent).toHaveBeenCalledWith(
-      'doctor@hospital.cl',
-      'PATIENT_DISCHARGED',
-      'discharge',
-      'R1',
-      {
-        patientName: 'Paciente Test',
-        status: 'ALTA_DOMICILIO',
-        bedId: 'R1',
-        rut: '11.111.111-1',
-      },
-      '11.111.111-1',
-      '2026-05-01'
-    );
-  });
-
-  it('routes patient transfer audit through the core event logger with the legacy payload', async () => {
-    await defaultAuditPort.logPatientTransfer(
-      'R1',
-      'Paciente Test',
-      '11.111.111-1',
-      'OTRO_HOSPITAL',
-      '2026-05-01'
-    );
-
-    expect(auditServiceMocks.logAuditEvent).toHaveBeenCalledWith(
-      'doctor@hospital.cl',
-      'PATIENT_TRANSFERRED',
-      'transfer',
-      'R1',
-      {
-        patientName: 'Paciente Test',
-        destination: 'OTRO_HOSPITAL',
-        bedId: 'R1',
-        rut: '11.111.111-1',
-      },
-      '11.111.111-1',
-      '2026-05-01'
-    );
-  });
-
-  it('routes patient view audit through the throttled core view logger', async () => {
-    await defaultAuditPort.logPatientView('R1', 'Paciente Test', '11.111.111-1', '2026-05-01');
-
-    expect(auditServiceMocks.logThrottledViewEvent).toHaveBeenCalledWith(
-      'VIEW_PATIENT',
-      'R1',
-      {
-        patientName: 'Paciente Test',
-        bedId: 'R1',
-        rut: '11.111.111-1',
-      },
-      '2026-05-01'
-    );
   });
 
   it('closes the device connection on logout and reads periods by range', async () => {

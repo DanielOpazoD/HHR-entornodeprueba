@@ -93,11 +93,13 @@ describe('AuditService', () => {
 
   describe('Logging Helpers', () => {
     it('should log patient admission with masked RUT', async () => {
-      await defaultAuditPort.logPatientAdmission(
+      await defaultAuditPort.writeEvent(
+        'tester@hospital.cl',
+        'PATIENT_ADMITTED',
+        'patient',
         'R1',
-        'Patient A',
+        { patientName: 'Patient A', bedId: 'R1', pathology: 'Diag', rut: mockPatientRut },
         mockPatientRut,
-        'Diag',
         mockDate
       );
       const entry = vi.mocked(firestore.setDoc).mock.calls[0][1] as AuditLogEntry;
@@ -108,11 +110,13 @@ describe('AuditService', () => {
     });
 
     it('should log patient discharge', async () => {
-      await defaultAuditPort.logPatientDischarge(
+      await defaultAuditPort.writeEvent(
+        'tester@hospital.cl',
+        'PATIENT_DISCHARGED',
+        'discharge',
         'R1',
-        'Patient A',
+        { patientName: 'Patient A', status: 'ALTA_DOMICILIO', bedId: 'R1', rut: mockPatientRut },
         mockPatientRut,
-        'ALTA_DOMICILIO',
         mockDate
       );
       expect((vi.mocked(firestore.setDoc).mock.calls[0][1] as AuditLogEntry).action).toBe(
@@ -121,11 +125,18 @@ describe('AuditService', () => {
     });
 
     it('should log patient transfer', async () => {
-      await defaultAuditPort.logPatientTransfer(
+      await defaultAuditPort.writeEvent(
+        'tester@hospital.cl',
+        'PATIENT_TRANSFERRED',
+        'transfer',
         'R1',
-        'Patient A',
+        {
+          patientName: 'Patient A',
+          destination: 'OTRO_HOSPITAL',
+          bedId: 'R1',
+          rut: mockPatientRut,
+        },
         mockPatientRut,
-        'OTRO_HOSPITAL',
         mockDate
       );
       expect((vi.mocked(firestore.setDoc).mock.calls[0][1] as AuditLogEntry).action).toBe(

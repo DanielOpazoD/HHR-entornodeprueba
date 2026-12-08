@@ -37,7 +37,6 @@ import { AuditProvider } from '@/context/AuditContext';
 import { AuthSessionOverlays } from '@/components/layout/AuthSessionOverlays';
 import { AuthProvider } from '@/context/AuthProvider';
 import { UIProvider } from '@/context/UIContext';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { useAppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -271,13 +270,11 @@ const AppWithErrorBoundary = ({ openingDay }: { openingDay: string }) => {
 export default function ProvidedApp({ openingDay }: { openingDay: string }) {
   return (
     <AuthProvider>
-      <DefaultRepositoryProvider>
-        <UIProvider>
-          <AuditProvider>
-            <AppWithErrorBoundary openingDay={openingDay} />
-          </AuditProvider>
-        </UIProvider>
-      </DefaultRepositoryProvider>
+      <UIProvider>
+        <AuditProvider>
+          <AppWithErrorBoundary openingDay={openingDay} />
+        </AuditProvider>
+      </UIProvider>
       <AuthSessionOverlays />
     </AuthProvider>
   );

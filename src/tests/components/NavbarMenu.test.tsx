@@ -12,12 +12,10 @@ let mockRole = 'admin';
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ role: mockRole }),
-  useCanEdit: () => true,
 }));
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ role: mockRole }),
-  useCanEdit: () => true,
 }));
 
 describe('NavbarMenu', () => {

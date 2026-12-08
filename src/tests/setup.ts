@@ -270,7 +270,6 @@ const globalDailyRecordRepositoryPortMock = {
   }),
   subscribeDetailed: vi.fn(() => () => {}),
   initializeDay: vi.fn(),
-  deleteDay: vi.fn(),
   getAvailableDates: vi.fn().mockResolvedValue([]),
   getMonthRecords: vi.fn().mockResolvedValue([]),
   copyPatientToDateDetailed: vi.fn().mockResolvedValue({
@@ -295,7 +294,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordWritePort: {
     updatePartial: globalDailyRecordRepositoryPortMock.updatePartial,
     save: globalDailyRecordRepositoryPortMock.save,
-    delete: globalDailyRecordRepositoryPortMock.deleteDay,
+    delete: globalDailyRecordRepositoryPortMock.delete,
   },
   defaultDailyRecordRepositoryPort: globalDailyRecordRepositoryPortMock,
 }));
@@ -357,7 +356,6 @@ vi.mock('@/context/AuthContext', async () => ({
   AuthContext: (await import('react')).createContext(undefined),
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => mockAuthContextValue,
-  useCanEdit: () => mockAuthContextValue.isEditor,
 }));
 
 const mockAuditContextValue = {

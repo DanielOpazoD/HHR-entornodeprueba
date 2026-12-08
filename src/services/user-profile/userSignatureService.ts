@@ -8,8 +8,6 @@ import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntim
  * in the browser: the computer is shared, and the next person must never see them.
  */
 export type UserSignatureAssetKind = 'signature' | 'stamp';
-
-export const USER_SIGNATURE_ASSET_KINDS: readonly UserSignatureAssetKind[] = ['signature', 'stamp'];
 export const USER_SIGNATURE_MAX_BYTES = 500 * 1024;
 export const USER_SIGNATURE_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 

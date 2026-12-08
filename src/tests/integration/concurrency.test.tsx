@@ -17,7 +17,7 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     subscribeDetailed: vi.fn(() => () => {}),
     updatePartial: vi.fn(),
     initializeDay: vi.fn(),
-    deleteDay: vi.fn(),
+    delete: vi.fn(),
     getPreviousDay: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
     getAvailableDates: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordWritePort: {
     updatePartial: mockDailyRecordRepositoryPort.updatePartial,
     save: mockDailyRecordRepositoryPort.save,
-    delete: mockDailyRecordRepositoryPort.deleteDay,
+    delete: mockDailyRecordRepositoryPort.delete,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
 }));

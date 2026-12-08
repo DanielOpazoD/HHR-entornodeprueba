@@ -30,15 +30,12 @@ describe('application port boundary ESLint rule', () => {
         'src/components/Probe.ts',
         'src/application/Probe.ts',
       ]) {
-        for (const module of [
-          'repositories/ClinicalDocumentRepository',
-          'integrations/censusEmailService',
-        ]) {
+        for (const module of ['integrations/censusEmailService']) {
           const relative = path.posix.relative(path.posix.dirname(file), `src/services/${module}`);
           for (const target of [`@/services/${module}`, `${relative}.ts`])
             expect(await messages(file, form(target))).toHaveLength(1);
         }
-        expect(await messages(file, form('@/application/ports/clinicalDocumentPort'))).toEqual([]);
+        expect(await messages(file, form('@/application/ports/censusEmailPort'))).toEqual([]);
       }
       for (const file of [
         'src/application/ports/Probe.ts',
@@ -50,9 +47,9 @@ describe('application port boundary ESLint rule', () => {
         'src/features/census/Probe.stories.ts',
         'src/features/census/Probe.d.ts',
       ])
-        expect(
-          await messages(file, form('@/services/repositories/ClinicalDocumentRepository'))
-        ).toEqual([]);
+        expect(await messages(file, form('@/services/integrations/censusEmailService'))).toEqual(
+          []
+        );
     });
   }
 });

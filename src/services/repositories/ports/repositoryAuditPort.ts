@@ -52,14 +52,6 @@ export type ConflictAuditDetails = {
   };
 };
 
-type ConflictLoggerFn = (date: string, details: ConflictAuditDetails) => Promise<void>;
-
-let customConflictLogger: ConflictLoggerFn | null = null;
-
-export const setRepositoryConflictLogger = (logger: ConflictLoggerFn | null): void => {
-  customConflictLogger = logger;
-};
-
 const writeRepositoryAuditEvent = async (
   action: AuditAction,
   entityType: AuditLogEntry['entityType'],
@@ -85,11 +77,6 @@ export const logRepositoryConflictAutoMerged = async (
   date: string,
   details: ConflictAuditDetails
 ): Promise<void> => {
-  if (customConflictLogger) {
-    await customConflictLogger(date, details);
-    return;
-  }
-
   // Surface a failed audit outcome. The caller decides the posture: auto-merge is
   // best-effort-observable (see CLINICAL_MUTATION_AUDIT_POLICY), so it telemeters
   // rather than aborting — but the failure must not be silently dropped.

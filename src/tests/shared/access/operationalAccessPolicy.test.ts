@@ -14,7 +14,6 @@ import {
   canPublishSpecialtyDecision,
   canReadAllLocalDiagnostics,
   canReportSystemHealth,
-  canSetAdminCudyrResult,
   canSetArbitraryAdmissionDate,
   canUseBookmarks,
   canUseDayActions,
@@ -353,7 +352,6 @@ describe('role × permission truth table', () => {
       canPublishSpecialtyDecision(role),
       canSetArbitraryAdmissionDate(role),
       canManageFugaNotification(role),
-      canSetAdminCudyrResult(role),
       canReadAllLocalDiagnostics(role),
       canEditClosedEpisodeDocuments(role as UserRole | undefined),
     ]
@@ -362,17 +360,17 @@ describe('role × permission truth table', () => {
 
   it('keeps every named capability for known, missing and free-text roles', () => {
     expect(Object.fromEntries(roles.map(role => [String(role), namedCapabilities(role)]))).toEqual({
-      admin: '111111111111111',
-      nurse_hospital: '001111111000000',
-      doctor_urgency: '000011000000000',
-      doctor_specialist: '000011000000000',
-      viewer: '000000000000000',
-      editor: '000011000000000',
-      undefined: '010010000000000',
-      hacker: '000010000000000',
-      '': '000010000000000',
-      ADMIN: '000010000000000',
-      ' admin': '000010000000000',
+      admin: '11111111111111',
+      nurse_hospital: '00111111100000',
+      doctor_urgency: '00001100000000',
+      doctor_specialist: '00001100000000',
+      viewer: '00000000000000',
+      editor: '00001100000000',
+      undefined: '01001000000000',
+      hacker: '00001000000000',
+      '': '00001000000000',
+      ADMIN: '00001000000000',
+      ' admin': '00001000000000',
     });
   });
 

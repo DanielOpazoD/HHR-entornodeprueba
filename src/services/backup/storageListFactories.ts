@@ -1,6 +1,8 @@
 import { getMetadata, listAll, ref, type StorageReference } from 'firebase/storage';
-import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
-import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
+import {
+  defaultStorageRuntime,
+  type StorageRuntime,
+} from '@/services/firebase-runtime/storageRuntime';
 import {
   classifyStorageError,
   isExpectedStorageLookupMiss,
@@ -29,7 +31,7 @@ const folderListTimedOut = (): never => {
 
 export const createListYears = (storageRoot: string) => {
   return async (
-    runtime: Pick<BackupStorageRuntime, 'ready' | 'getStorage'> = defaultBackupStorageRuntime
+    runtime: Pick<StorageRuntime, 'ready' | 'getStorage'> = defaultStorageRuntime
   ): Promise<string[]> => {
     try {
       const listPromise = measureStorageOperation(
@@ -73,7 +75,7 @@ export const createListYears = (storageRoot: string) => {
 export const createListMonths = (storageRoot: string) => {
   return async (
     year: string,
-    runtime: Pick<BackupStorageRuntime, 'ready' | 'getStorage'> = defaultBackupStorageRuntime
+    runtime: Pick<StorageRuntime, 'ready' | 'getStorage'> = defaultStorageRuntime
   ): Promise<MonthInfo[]> => {
     try {
       const listPromise = measureStorageOperation(
@@ -179,7 +181,7 @@ export const createListFilesInMonthWithReport = <
   return async (
     year: string,
     month: string,
-    runtime: Pick<BackupStorageRuntime, 'ready' | 'getStorage'> = defaultBackupStorageRuntime
+    runtime: Pick<StorageRuntime, 'ready' | 'getStorage'> = defaultStorageRuntime
   ): Promise<StorageListResult<T>> => {
     const fullStoragePath = `${config.storageRoot}/${year}/${month}`;
     const report = createStorageListReport();

@@ -59,13 +59,4 @@ export interface IDatabaseProvider {
     callback: (data: T[], confirmed?: boolean) => void,
     onError?: (error: Error) => void
   ): () => void;
-
-  /** Execute multiple writes as an atomic unit */
-  runBatch(operations: (batch: IDatabaseBatch) => void): Promise<void>;
-}
-
-export interface IDatabaseBatch {
-  set<T>(collectionName: string, id: string, data: T, options?: { merge?: boolean }): void;
-  update(collectionName: string, id: string, data: Record<string, unknown>): void;
-  delete(collectionName: string, id: string): void;
 }

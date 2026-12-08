@@ -9,7 +9,6 @@ import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import {
@@ -206,7 +205,7 @@ const censusHere = async (seed?: (day: DailyRecord) => void) => {
   setDailyRecordQueryData(client, date, day);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
+      <>{children}</>
     </QueryClientProvider>
   );
   const hook = renderHook(

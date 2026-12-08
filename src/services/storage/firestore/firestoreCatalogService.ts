@@ -9,7 +9,6 @@ import { doc, runTransaction } from 'firebase/firestore';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
 import { reportBasicReadPermissionDenied } from '@/services/auth/sessionPermissionStormDetector';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
-import { ensureFirestoreRuntimeReady } from './firestoreRuntimeSupport';
 import {
   applyCatalogChanges,
   diffCatalog,
@@ -59,7 +58,7 @@ const saveStringCatalog = async (
   base: string[],
   runtime: FirestoreServiceRuntimePort
 ): Promise<string[]> => {
-  await ensureFirestoreRuntimeReady(runtime);
+  if (runtime.ready) await runtime.ready;
   const ref = getSettingsDocRef(docId, runtime);
   const eloisaRef = getSettingsDocRef(SETTINGS_DOCS.ELOISA_STAFF, runtime);
   return runTransaction(runtime.getDb(), async transaction => {
@@ -191,7 +190,7 @@ const saveProfessionalsCatalog = async (
     normalizeProfessionalCatalog(professionals),
     professionalCatalogIdentity
   );
-  await ensureFirestoreRuntimeReady(runtime);
+  if (runtime.ready) await runtime.ready;
   const ref = getProfessionalsCatalogDocRef(runtime);
   return runTransaction(runtime.getDb(), async transaction => {
     const snapshot = await transaction.get(ref);

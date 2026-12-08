@@ -4,7 +4,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { PatientRow } from '@/features/census/components/PatientRow';
 import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { BEDS } from '@/constants/beds';
 import { useDailyRecord } from '@/hooks/useDailyRecord';
 import {
@@ -27,7 +26,7 @@ const { ports } = vi.hoisted(() => ({
     updatePartial: vi.fn(),
     save: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
-    deleteDay: vi.fn(),
+    delete: vi.fn(),
     copyPatientToDateDetailed: vi.fn(),
   },
 }));
@@ -37,7 +36,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordWritePort: {
     updatePartial: ports.updatePartial,
     save: ports.save,
-    delete: ports.deleteDay,
+    delete: ports.delete,
   },
   defaultDailyRecordRepositoryPort: ports,
 }));
@@ -131,11 +130,7 @@ describe('editing one census bed', () => {
       remoteLastUpdated: stored.lastUpdated,
     });
 
-    render(
-      <DefaultRepositoryProvider>
-        <Census />
-      </DefaultRepositoryProvider>
-    );
+    render(<Census />);
     const rowOf = async (bedId: string) =>
       (await screen.findAllByTestId('patient-row')).find(row => row.dataset.bedId === bedId)!;
     const r1 = await rowOf('R1');

@@ -5,14 +5,16 @@
  */
 
 import { ref, uploadBytes, getBlob, deleteObject } from 'firebase/storage';
-import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
-import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import {
+  defaultStorageRuntime,
+  type StorageRuntime,
+} from '@/services/firebase-runtime/storageRuntime';
+import {
+  assertStorageAvailable,
   resolveBackupStorage,
   createBackupMutationResultFromError,
   type BackupStorageMutationResult,
 } from '@/services/backup/backupStorageRuntimeSupport';
-import { assertStorageAvailable } from '@/services/backup/storageAvailability';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 // ============================================================================
@@ -49,7 +51,7 @@ const woundCareStorageLogger = createScopedLogger('WoundCareStorage');
 // ============================================================================
 
 export const createWoundCareStorageService = (
-  runtime: BackupStorageRuntime = defaultBackupStorageRuntime
+  runtime: StorageRuntime = defaultStorageRuntime
 ): WoundCareStorageService => {
   const uploadBlob = async (
     blob: Blob,

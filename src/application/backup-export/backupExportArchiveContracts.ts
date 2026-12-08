@@ -131,6 +131,25 @@ export const validateBackupCensusExcelInput = (
   return issues;
 };
 
+const validateHandoffPdfInput = (
+  record: { date?: unknown } | null,
+  prefix: 'handoff-export' | 'handoff-backup',
+  missingMessage: string,
+  invalidDateMessage: string
+): ApplicationIssue[] => {
+  if (!record) {
+    return [
+      { kind: 'validation', code: `backup/${prefix}-missing-record`, message: missingMessage },
+    ];
+  }
+  if (!hasIsoDateFormat(toSafeString(record.date))) {
+    return [
+      { kind: 'validation', code: `backup/${prefix}-invalid-date`, message: invalidDateMessage },
+    ];
+  }
+  return [];
+};
+
 export const normalizeExportHandoffPdfInput = (
   input: ExportHandoffPdfInput
 ): ExportHandoffPdfInput => ({
@@ -140,29 +159,13 @@ export const normalizeExportHandoffPdfInput = (
   record: input.record ? normalizeRecordDate(input.record) : null,
 });
 
-export const validateExportHandoffPdfInput = (input: ExportHandoffPdfInput): ApplicationIssue[] => {
-  if (!input.record) {
-    return [
-      {
-        kind: 'validation',
-        code: 'backup/handoff-export-missing-record',
-        message: 'No handoff record is available for PDF export.',
-      },
-    ];
-  }
-
-  if (!hasIsoDateFormat(toSafeString(input.record.date))) {
-    return [
-      {
-        kind: 'validation',
-        code: 'backup/handoff-export-invalid-date',
-        message: 'Handoff record date must follow ISO format YYYY-MM-DD.',
-      },
-    ];
-  }
-
-  return [];
-};
+export const validateExportHandoffPdfInput = (input: ExportHandoffPdfInput): ApplicationIssue[] =>
+  validateHandoffPdfInput(
+    input.record,
+    'handoff-export',
+    'No handoff record is available for PDF export.',
+    'Handoff record date must follow ISO format YYYY-MM-DD.'
+  );
 
 export const normalizeBackupHandoffPdfInput = (
   input: BackupHandoffPdfInput
@@ -172,26 +175,10 @@ export const normalizeBackupHandoffPdfInput = (
   record: input.record ? normalizeRecordDate(input.record) : null,
 });
 
-export const validateBackupHandoffPdfInput = (input: BackupHandoffPdfInput): ApplicationIssue[] => {
-  if (!input.record) {
-    return [
-      {
-        kind: 'validation',
-        code: 'backup/handoff-backup-missing-record',
-        message: 'No handoff record is available for backup.',
-      },
-    ];
-  }
-
-  if (!hasIsoDateFormat(toSafeString(input.record.date))) {
-    return [
-      {
-        kind: 'validation',
-        code: 'backup/handoff-backup-invalid-date',
-        message: 'Handoff backup record date must follow ISO format YYYY-MM-DD.',
-      },
-    ];
-  }
-
-  return [];
-};
+export const validateBackupHandoffPdfInput = (input: BackupHandoffPdfInput): ApplicationIssue[] =>
+  validateHandoffPdfInput(
+    input.record,
+    'handoff-backup',
+    'No handoff record is available for backup.',
+    'Handoff backup record date must follow ISO format YYYY-MM-DD.'
+  );

@@ -1,8 +1,9 @@
-const GOOGLE_OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const GMAIL_SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
-
-const createGmailHttpError = (message: string, status: number): Error =>
-  Object.assign(new Error(message), { status, response: { status } });
+import {
+  buildRawGmailMimeMessage,
+  encodeGmailMimeHeaderUtf8,
+  resolveGmailRestCredentials,
+  sendGmailRestMessage,
+} from '../../../src/shared/mail/gmailRestTransport';
 
 export interface SendOperationalEmailParams {
   /** Hospital calendar date (YYYY-MM-DD) associated with the operational alert. */
@@ -26,59 +27,15 @@ export const DEFAULT_GMAIL_SENDER = Object.freeze({
   email: 'hospitalizados@hospitalhangaroa.cl',
 });
 
-const resolveGmailCredentials = (refreshTokenOverride?: string) => {
-  const clientId = process.env.GMAIL_CLIENT_ID;
-  const clientSecret = process.env.GMAIL_CLIENT_SECRET;
-  const refreshToken = refreshTokenOverride || process.env.GMAIL_REFRESH_TOKEN;
-
-  if (!clientId || !clientSecret || !refreshToken) {
+export const sendOperationalEmail = async (params: SendOperationalEmailParams) => {
+  const credentials = resolveGmailRestCredentials(process.env, params.refreshToken);
+  if (!credentials) {
     throw new Error(
       'Faltan credenciales de Gmail. Configura GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET y GMAIL_REFRESH_TOKEN.'
     );
   }
 
-  return { clientId, clientSecret, refreshToken };
-};
-
-const fetchGmailAccessToken = async (
-  credentials: { clientId: string; clientSecret: string; refreshToken: string },
-  signal?: AbortSignal
-): Promise<string> => {
-  const tokenResponse = await fetch(GOOGLE_OAUTH_TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: credentials.clientId,
-      client_secret: credentials.clientSecret,
-      refresh_token: credentials.refreshToken,
-      grant_type: 'refresh_token',
-    }),
-    ...(signal ? { signal } : {}),
-  });
-
-  if (!tokenResponse.ok) {
-    throw createGmailHttpError(
-      `Gmail OAuth2 token exchange failed (HTTP ${tokenResponse.status}).`,
-      tokenResponse.status
-    );
-  }
-
-  const payload = (await tokenResponse.json()) as { access_token?: unknown };
-  if (typeof payload.access_token !== 'string' || !payload.access_token) {
-    throw new Error('Gmail OAuth2 token response omitted access_token.');
-  }
-  return payload.access_token;
-};
-
-const base64UrlEncode = (value: Buffer) =>
-  value.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-const encodeHeaderUtf8 = (value: string) =>
-  `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
-
-const buildMimeMessage = (params: SendOperationalEmailParams) => {
-  const { recipients, subject, body, sender = DEFAULT_GMAIL_SENDER } = params;
-
+  const sender = params.sender ?? DEFAULT_GMAIL_SENDER;
   if (
     /[\r\n]/.test(sender.name) ||
     !/^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/.test(sender.email)
@@ -92,46 +49,18 @@ const buildMimeMessage = (params: SendOperationalEmailParams) => {
     throw new Error('Referencia de correo inválida.');
   }
 
-  const mailBodyBase64 = Buffer.from(body, 'utf8').toString('base64');
-  const headers = [
-    'Content-Type: text/plain; charset=UTF-8',
-    'MIME-Version: 1.0',
-    'Content-Language: es-CL',
-    'Content-Transfer-Encoding: base64',
-    'Content-Disposition: inline',
-    `From: ${encodeHeaderUtf8(sender.name)} <${sender.email}>`,
-    'To: ' + recipients.join(', '),
-    'Subject: ' + encodeHeaderUtf8(subject),
-    ...(params.deliveryOptions ? ['Message-ID: ' + params.deliveryOptions.messageId] : []),
-    '',
-    mailBodyBase64,
-  ];
-
-  return headers.join('\r\n');
-};
-
-export const sendOperationalEmail = async (params: SendOperationalEmailParams) => {
-  const credentials = resolveGmailCredentials(params.refreshToken);
-  const mimeMessage = buildMimeMessage(params);
-  const raw = base64UrlEncode(Buffer.from(mimeMessage));
-  const signal = params.deliveryOptions
-    ? AbortSignal.timeout(params.deliveryOptions.timeoutMs)
-    : undefined;
-
-  const accessToken = await fetchGmailAccessToken(credentials, signal);
-  const response = await fetch(GMAIL_SEND_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ raw }),
-    ...(signal ? { signal } : {}),
+  const raw = buildRawGmailMimeMessage({
+    from: `${encodeGmailMimeHeaderUtf8(sender.name, true)} <${sender.email}>`,
+    recipients: params.recipients,
+    subject: params.subject,
+    body: params.body,
+    messageId: params.deliveryOptions?.messageId,
+    alwaysEncodeSubject: true,
   });
 
-  if (!response.ok) {
-    throw createGmailHttpError(`Gmail API send failed (HTTP ${response.status}).`, response.status);
-  }
-
-  return (await response.json()) as { id?: string; threadId?: string };
+  return sendGmailRestMessage({
+    credentials,
+    raw,
+    timeoutMs: params.deliveryOptions?.timeoutMs,
+  });
 };

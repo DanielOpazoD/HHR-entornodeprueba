@@ -10,7 +10,6 @@ import {
   type DocumentSnapshot,
   type WithFieldValue,
 } from 'firebase/firestore';
-import { ensureFirestoreRuntimeReady } from './firestoreRuntimeSupport';
 
 export interface FirestoreDocumentRuntimePort {
   getDb: () => Firestore;
@@ -28,7 +27,7 @@ export const readFirestoreDocument = async <
   runtime: TRuntime,
   resolveRef: FirestoreDocumentRefResolver<TRuntime>
 ): Promise<TDocument | null> => {
-  await ensureFirestoreRuntimeReady(runtime);
+  if (runtime.ready) await runtime.ready;
   const snapshot = await getDoc(resolveRef(runtime));
   return snapshot.exists() ? (snapshot.data() as TDocument) : null;
 };
@@ -42,7 +41,7 @@ export const saveFirestoreDocument = async <
   value: TDocument,
   options?: SetOptions
 ): Promise<void> => {
-  await ensureFirestoreRuntimeReady(runtime);
+  if (runtime.ready) await runtime.ready;
   if (options) {
     await setDoc(resolveRef(runtime), value, options);
     return;
@@ -76,7 +75,7 @@ export const subscribeToFirestoreDocument = <
   let active = true;
   let unsubscribeSnapshot = () => {};
 
-  void ensureFirestoreRuntimeReady(runtime)
+  void Promise.resolve(runtime.ready)
     .then(() => {
       if (!active) {
         return;

@@ -41,8 +41,10 @@ import {
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { persistLocalAndAttemptRemoteSync } from '@/services/repositories/dailyRecordRemotePersistenceController';
 import { buildGranularPatchStaleVersionRetryHooks } from '@/services/repositories/dailyRecordStaleVersionRebase';
-import { buildPreOutboxRemoteAckOptions } from '@/services/repositories/dailyRecordPreOutboxRemoteAckPolicy';
-import { buildPreOutboxRemoteAckCallbacks } from '@/services/repositories/dailyRecordPreOutboxRemoteAckCallbacks';
+import {
+  buildPreOutboxRemoteAckCallbacks,
+  buildPreOutboxRemoteAckOptions,
+} from '@/services/repositories/dailyRecordPreOutboxRemoteAckPolicy';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 import { DataRegressionError, VersionMismatchError } from '@/utils/integrityGuard';
 import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/admissionDatePolicy';

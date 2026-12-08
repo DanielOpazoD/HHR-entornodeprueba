@@ -19,7 +19,6 @@ export const createFirestoreDatabaseProvider = (
 export const firestoreDb: IDatabaseProvider = createFirestoreDatabaseProvider();
 
 export type {
-  IDatabaseBatch,
   IDatabaseProvider,
   OrderByConstraint,
   QueryConstraint,

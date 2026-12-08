@@ -27,8 +27,11 @@ import {
   resolveEffectiveChangedPaths,
   resolveRetryOrigin,
 } from '@/services/repositories/dailyRecordWriteRecoveryController';
-import { getSchemaEvolutionLedger } from '@/services/repositories/migrationLedger';
-import { assessSchemaCompatibility } from '@/services/repositories/schemaEvolutionPolicy';
+import {
+  assessSchemaCompatibility,
+  migrateRecordSchemaToCurrent,
+} from '@/services/repositories/dataMigration';
+import { CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION } from '@/constants/version';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const buildRecord = (overrides: Partial<DailyRecord> = {}): DailyRecord =>
@@ -210,34 +213,43 @@ describe('dailyRecordWriteRecoveryController', () => {
   });
 });
 
-describe('migrationLedger', () => {
-  it('exposes the governed schema evolution ledger steps', () => {
-    const ledger = getSchemaEvolutionLedger();
-
-    expect(ledger.length).toBeGreaterThan(0);
-    expect(ledger[0]?.fromVersion).toBe(0);
-    expect(ledger.at(-1)?.toVersion).toBe(1);
-    expect(ledger.map(step => step.label)).toEqual(['v0->v1']);
-  });
-});
-
-describe('schemaEvolutionPolicy', () => {
-  it('marks missing versions as legacy bridge candidates', () => {
+describe('schema compatibility & v0->v1 migration', () => {
+  it('marks missing or negative versions as legacy bridge and migrates to current schema', () => {
     const assessment = assessSchemaCompatibility({});
     expect(assessment.disposition).toBe('legacy_bridge');
     expect(assessment.requiresMigration).toBe(true);
     expect(assessment.legacyBridgeCandidate).toBe(true);
+
+    const migrated = migrateRecordSchemaToCurrent(buildRecord({ schemaVersion: undefined }));
+    expect(migrated.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migrated.plan).toEqual({
+      sourceVersion: LEGACY_SCHEMA_VERSION,
+      targetVersion: CURRENT_SCHEMA_VERSION,
+      appliedSteps: ['v0->v1'],
+      skipped: false,
+      disposition: 'legacy_bridge',
+    });
+
+    const negative = migrateRecordSchemaToCurrent(buildRecord({ schemaVersion: -3 }));
+    expect(negative.plan.sourceVersion).toBe(LEGACY_SCHEMA_VERSION);
+    expect(negative.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
   });
 
-  it('marks current records as current', () => {
-    const assessment = assessSchemaCompatibility({ schemaVersion: 1 });
+  it('marks current records as current without migrating', () => {
+    const assessment = assessSchemaCompatibility({ schemaVersion: CURRENT_SCHEMA_VERSION });
     expect(assessment.disposition).toBe('current');
     expect(assessment.requiresMigration).toBe(false);
   });
 
-  it('marks ahead-of-runtime records as forward incompatible', () => {
-    const assessment = assessSchemaCompatibility({ schemaVersion: 2 });
+  it('marks ahead-of-runtime records as forward incompatible and skips migration', () => {
+    const future = buildRecord({ schemaVersion: CURRENT_SCHEMA_VERSION + 1 });
+    const assessment = assessSchemaCompatibility(future);
     expect(assessment.disposition).toBe('forward_incompatible');
     expect(assessment.aheadOfRuntime).toBe(true);
+
+    const result = migrateRecordSchemaToCurrent(future);
+    expect(result.record.schemaVersion).toBe(CURRENT_SCHEMA_VERSION + 1);
+    expect(result.plan.skipped).toBe(true);
+    expect(result.plan.appliedSteps).toEqual([]);
   });
 });

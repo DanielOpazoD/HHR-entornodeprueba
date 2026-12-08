@@ -34,7 +34,7 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
     save: vi.fn(),
     updatePartial: vi.fn(),
     subscribeDetailed: vi.fn(() => vi.fn()),
-    deleteDay: vi.fn(),
+    delete: vi.fn(),
     copyPatientToDateDetailed: vi.fn(),
   },
 }));
@@ -44,7 +44,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordWritePort: {
     updatePartial: mockDailyRecordPorts.updatePartial,
     save: mockDailyRecordPorts.save,
-    delete: mockDailyRecordPorts.deleteDay,
+    delete: mockDailyRecordPorts.delete,
   },
   defaultDailyRecordRepositoryPort: mockDailyRecordPorts,
 }));
@@ -464,7 +464,7 @@ describe('useDailyRecord census action matrix', () => {
     mockDailyRecordPorts.getAvailableDates.mockResolvedValue([date]);
     mockDailyRecordPorts.getMonthRecords.mockResolvedValue([]);
     mockDailyRecordPorts.initializeDay.mockResolvedValue(null);
-    mockDailyRecordPorts.deleteDay.mockResolvedValue(undefined);
+    mockDailyRecordPorts.delete.mockResolvedValue(undefined);
     mockDailyRecordPorts.copyPatientToDateDetailed.mockResolvedValue({
       sourceDate: date,
       targetDate: '2026-05-18',
