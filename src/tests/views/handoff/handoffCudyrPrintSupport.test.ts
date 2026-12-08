@@ -100,4 +100,39 @@ describe('handoffCudyrPrintSupport', () => {
       expect(display.categorization.isCategorized).toBe(false);
     }
   );
+
+  it('marks clinical cribs, cuna-mode beds, CMA, and UEA placements as excluded while keeping valid imported results visible', () => {
+    const base = {
+      patientName: 'Paciente Excluido',
+      admissionDate: '2026-04-11',
+      admissionTime: '10:00',
+      cudyr: DataFactory.createMockCudyr({ changeClothes: 2 }),
+    };
+
+    const crib = resolveHandoffCudyrPrintDisplay('2026-04-12', base, {
+      bedId: 'R1',
+      isClinicalCrib: true,
+    });
+    const cunaMode = resolveHandoffCudyrPrintDisplay('2026-04-12', {
+      ...base,
+      bedMode: 'Cuna',
+    });
+    const cma = resolveHandoffCudyrPrintDisplay('2026-04-12', {
+      ...base,
+      location: 'CMA',
+    });
+    const uea = resolveHandoffCudyrPrintDisplay('2026-04-12', {
+      ...base,
+      location: 'BOX1',
+      evaluationScores: { cudyr: { category: 'B2', recordedDate: '2026-04-12' } },
+    });
+
+    expect(crib.isEligible).toBe(false);
+    expect(crib.visibleScores).toBeUndefined();
+    expect(cunaMode.isEligible).toBe(false);
+    expect(cma.isEligible).toBe(false);
+    expect(uea.isEligible).toBe(false);
+    expect(uea.hasValidImportedCudyr).toBe(true);
+    expect(uea.categorization.finalCat).toBe('B2');
+  });
 });

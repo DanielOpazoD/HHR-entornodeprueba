@@ -200,4 +200,20 @@ describe('useHandoffManagement', () => {
       expect(patchRecord).toHaveBeenCalledTimes(2);
     }
   );
+
+  it('ignores a stale novedades callback captured before navigating to a different date', () => {
+    const patchRecord = vi.fn().mockResolvedValue(undefined);
+    let activeRecord = createRecord();
+    const { result, rerender } = renderHook(() => useHandoffManagement(activeRecord, patchRecord));
+    const staleUpdateNovedades = result.current.updateHandoffNovedades;
+
+    activeRecord = DataFactory.createMockDailyRecord('2026-11-21', {
+      handoffNovedadesDayShift: 'Día 21',
+    });
+    rerender();
+
+    staleUpdateNovedades('day', 'Texto viejo del día 20');
+
+    expect(patchRecord).not.toHaveBeenCalled();
+  });
 });

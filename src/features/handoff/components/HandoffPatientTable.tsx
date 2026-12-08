@@ -146,6 +146,10 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
       capturedScopeKey: string,
       value: string
     ) => {
+      const [capturedDate] = capturedScopeKey.split('::');
+      if (capturedDate && currentRecord.current.date !== capturedDate) {
+        return;
+      }
       const bed = currentRecord.current.beds[bedId];
       const current = isNested ? bed?.clinicalCrib : bed;
       if (current && handoffPatientKey(current) === handoffPatientKey(patient)) {
@@ -211,7 +215,7 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
     options: { isNested: boolean; forcedExpand?: boolean }
   ) => (
     <HandoffTableBedRow
-      key={`${bed.id}-${options.isNested ? 'crib' : 'main'}:${handoffPatientKey(patient)}`}
+      key={`${record.date}:${noteField}:${bed.id}-${options.isNested ? 'crib' : 'main'}:${handoffPatientKey(patient)}`}
       bedId={bed.id}
       bedName={bed.name}
       bedType={options.isNested ? 'Cuna' : bed.type}

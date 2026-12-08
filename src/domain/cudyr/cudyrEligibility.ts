@@ -1,4 +1,7 @@
 import { getNextDay, normalizeDateOnly, parseTimeMinutes } from '@/utils/clinicalDayUtils';
+import { cudyrModality } from './cudyrModality';
+
+const EXCLUDED_CUDYR_MODALITIES = new Set(['cuna', 'cma', 'uea']);
 
 export const CUDYR_NIGHT_REFERENCE_TIME = '01:00';
 export const CUDYR_NIGHT_REFERENCE_TIME_LABEL = '01:00';
@@ -89,6 +92,31 @@ export const isCudyrPatientEligible = (
     admissionDate: patient.admissionDate,
     admissionTime: patient.admissionTime,
   }).isEligible;
+};
+
+export interface CudyrBedEligibilityPatientRef extends CudyrEligibilityPatientRef {
+  bedId?: string;
+  bedMode?: string;
+  location?: string;
+}
+
+export const isCudyrBedPatientEligible = (
+  recordDate: string,
+  patient?: CudyrBedEligibilityPatientRef | null,
+  options: { bedId?: string; isClinicalCrib?: boolean } = {}
+): boolean => {
+  if (!patient || !isCudyrPatientEligible(recordDate, patient)) {
+    return false;
+  }
+
+  const modality = cudyrModality({
+    bedId: options.bedId ?? patient.bedId ?? '',
+    bedMode: patient.bedMode,
+    location: patient.location,
+    isClinicalCrib: options.isClinicalCrib,
+  });
+
+  return !EXCLUDED_CUDYR_MODALITIES.has(modality);
 };
 
 export const resolveCudyrNightApplicationDate = (recordDate: string): string =>

@@ -281,6 +281,126 @@ describe('HandoffRow', () => {
     }
   });
 
+  it('never writes a pending debounced note into the next day when record.date changes and remounts with the new day text', () => {
+    vi.useFakeTimers();
+    try {
+      const beds: BedDefinition[] = [{ id: 'R1', name: 'R1', type: BedType.UTI, isCuna: false }];
+      const buildDayRecord = (date: string, note: string) => {
+        const record = createMockRecord(date);
+        record.beds = {
+          R1: createMockPatient({
+            bedId: 'R1',
+            patientName: 'Paciente Uno',
+            rut: '11.111.111-1',
+            admissionDate: '2026-11-20',
+            handoffNoteDayShift: note,
+          }),
+        };
+        return record;
+      };
+      const dayOneRecord = buildDayRecord('2026-11-22', 'Nota día 22');
+      const dayTwoRecord = buildDayRecord('2026-11-23', 'Nota día 23');
+      const onDayOneChange = vi.fn();
+      const onDayTwoChange = vi.fn();
+      const shouldShowPatient = () => true;
+
+      const renderDay = (
+        record: typeof dayOneRecord,
+        onNoteChange: (bedId: string, value: string, isNested: boolean) => void
+      ) => (
+        <DailyRecordProvider
+          value={{
+            ...createMockDailyRecordContext(record),
+            stabilityRules: buildStabilityRules(
+              { date: record.date },
+              { isAdmin: false, isEditor: true, todayISO: record.date }
+            ),
+          }}
+        >
+          <HandoffPatientTable
+            visibleBeds={beds}
+            record={record}
+            noteField="handoffNoteDayShift"
+            onNoteChange={onNoteChange}
+            tableHeaderClass="bg-slate-50"
+            readOnly={false}
+            hasAnyPatients={true}
+            shouldShowPatient={shouldShowPatient}
+          />
+        </DailyRecordProvider>
+      );
+
+      const { rerender } = render(renderDay(dayOneRecord, onDayOneChange));
+      const textarea = screen.getByLabelText('Observaciones del paciente');
+      fireEvent.focus(textarea);
+      fireEvent.change(textarea, { target: { value: 'Edición sin guardar del 22' } });
+
+      // Date switches while the same patient occupies R1 and the debounce timer is still pending.
+      rerender(renderDay(dayTwoRecord, onDayTwoChange));
+
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+
+      expect(onDayOneChange).not.toHaveBeenCalled();
+      expect(onDayTwoChange).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Observaciones del paciente')).toHaveValue('Nota día 23');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes a pending debounced note once when unmounting while staying on the same day', () => {
+    vi.useFakeTimers();
+    try {
+      const beds: BedDefinition[] = [{ id: 'R1', name: 'R1', type: BedType.UTI, isCuna: false }];
+      const record = createMockRecord('2026-11-22');
+      record.beds = {
+        R1: createMockPatient({
+          bedId: 'R1',
+          patientName: 'Paciente Uno',
+          rut: '11.111.111-1',
+          handoffNoteDayShift: 'Nota inicial',
+        }),
+      };
+      const onNoteChange = vi.fn();
+
+      const { unmount } = render(
+        <DailyRecordProvider
+          value={{
+            ...createMockDailyRecordContext(record),
+            stabilityRules: buildStabilityRules(
+              { date: record.date },
+              { isAdmin: false, isEditor: true, todayISO: record.date }
+            ),
+          }}
+        >
+          <HandoffPatientTable
+            visibleBeds={beds}
+            record={record}
+            noteField="handoffNoteDayShift"
+            onNoteChange={onNoteChange}
+            tableHeaderClass="bg-slate-50"
+            readOnly={false}
+            hasAnyPatients={true}
+            shouldShowPatient={() => true}
+          />
+        </DailyRecordProvider>
+      );
+
+      const textarea = screen.getByLabelText('Observaciones del paciente');
+      fireEvent.focus(textarea);
+      fireEvent.change(textarea, { target: { value: 'Nota antes de cambiar de vista' } });
+
+      unmount();
+
+      expect(onNoteChange).toHaveBeenCalledTimes(1);
+      expect(onNoteChange).toHaveBeenCalledWith('R1', 'Nota antes de cambiar de vista', false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('batches wound-care photo counts across occupied handoff beds into a single repository read', async () => {
     const countSpy = vi.spyOn(WoundCarePhotoRepository, 'countByEpisodeKeys').mockResolvedValue({});
     const listSpy = vi.spyOn(WoundCarePhotoRepository, 'listByEpisode').mockResolvedValue([]);

@@ -1,8 +1,9 @@
 import { BEDS } from '@/constants/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordCudyrState } from '@/types/domain/dailyRecordSlices';
-import { isCudyrPatientEligible } from './cudyrEligibility';
+import { isCudyrBedPatientEligible } from './cudyrEligibility';
 import { CUDYR_SCORE_FIELDS, isCudyrScoreComplete } from './cudyrScoreCompletion';
+import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 
 export { CUDYR_SCORE_FIELDS, isCudyrScoreComplete };
 
@@ -28,17 +29,28 @@ export const resolveCudyrRecordCompletion = (
   let completedCount = 0;
   const activeExtraBeds = new Set(record.activeExtraBeds || []);
 
-  const countPatient = (patient: (typeof record.beds)[string] | undefined) => {
-    if (!patient || !isCudyrPatientEligible(record.date, patient)) return;
+  const countPatient = (
+    bedId: string,
+    patient: (typeof record.beds)[string] | undefined,
+    isClinicalCrib = false
+  ) => {
+    if (!patient || !isCudyrBedPatientEligible(record.date, patient, { bedId, isClinicalCrib })) {
+      return;
+    }
     eligibleCount += 1;
-    if (isCudyrScoreComplete(patient.cudyr)) completedCount += 1;
+    if (
+      isCudyrScoreComplete(patient.cudyr) ||
+      Boolean(resolveValidImportedCudyrCategory(patient.evaluationScores?.cudyr, record.date))
+    ) {
+      completedCount += 1;
+    }
   };
 
   BEDS.forEach(bed => {
     if (bed.isExtra && !activeExtraBeds.has(bed.id)) return;
     const patient = record.beds[bed.id];
-    countPatient(patient);
-    countPatient(patient?.clinicalCrib);
+    countPatient(bed.id, patient);
+    countPatient(bed.id, patient?.clinicalCrib, true);
   });
 
   return {

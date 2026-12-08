@@ -40,6 +40,21 @@ export const importedCudyrBelongsToCensus = (
   return (cudyr.recordedDate ?? null) === censusIsoDay;
 };
 
+const CUDYR_CATEGORY_PATTERN = /^[A-D][1-3]$/;
+
+/** Returns the normalized category (`A1`–`D3`) when an imported CUDYR belongs to `censusIsoDay`. */
+export const resolveValidImportedCudyrCategory = (
+  cudyr:
+    Partial<Pick<ImportedCudyr, 'category' | 'recordedDate' | 'recordedAt'>> | null | undefined,
+  censusIsoDay: string
+): string | null => {
+  if (!importedCudyrBelongsToCensus(cudyr, censusIsoDay)) return null;
+  const normalized = String(cudyr?.category || '')
+    .trim()
+    .toUpperCase();
+  return CUDYR_CATEGORY_PATTERN.test(normalized) ? normalized : null;
+};
+
 /** Provenance label shown for the preferred official source. */
 export const CUDYR_IMPORT_SOURCE = 'Eloísa · Gestión de Camas';
 export const CUDYR_FALLBACK_SOURCE = 'Eloísa · Ficha Médico';

@@ -144,8 +144,9 @@ export const resolveNursingNoteField = (selectedShift: ShiftType): NursingNoteFi
   selectedShift === 'day' ? 'handoffNoteDayShift' : 'handoffNoteNightShift';
 
 /**
- * The fields one nursing note edit writes. A day note is also the night's starting note, so it
- * fills both shifts; a night note only its own. `oldNote` is the edited shift's note before it.
+ * The fields one nursing note edit writes. A day note seeds the night shift only while the night
+ * note is still empty or identical to the day note; once night has its own text, day edits never
+ * overwrite it. `oldNote` is the edited shift's note before the change.
  */
 export const buildNursingNoteChange = ({
   selectedShift,
@@ -157,11 +158,16 @@ export const buildNursingNoteChange = ({
   value: string;
 }): { noteKey: NursingNoteField; fields: Partial<PatientData>; oldNote: string } => {
   const noteKey = resolveNursingNoteField(selectedShift);
+  const prevDay = patient?.handoffNoteDayShift || '';
+  const prevNight = patient?.handoffNoteNightShift || '';
+  const shouldSeedNight = selectedShift === 'day' && (!prevNight.trim() || prevNight === prevDay);
   return {
     noteKey,
     fields:
       selectedShift === 'day'
-        ? { handoffNoteDayShift: value, handoffNoteNightShift: value }
+        ? shouldSeedNight
+          ? { handoffNoteDayShift: value, handoffNoteNightShift: value }
+          : { handoffNoteDayShift: value }
         : { handoffNoteNightShift: value },
     oldNote: patient?.[noteKey] || '',
   };

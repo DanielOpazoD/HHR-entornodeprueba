@@ -198,4 +198,43 @@ describe('census master workbook builder', () => {
     expect(workbookXml).toContain('activeTab="3"');
     expect(workbookXml).toContain('firstSheet="3"');
   });
+
+  it('exports UPC-UTI for a NEO1 clinical crib in the daily table and UPC summary sheets', async () => {
+    const record = buildRecord('2024-05-04', 'Paciente Base');
+    record.beds.NEO1 = {
+      ...buildPatient('NEO1', 'Madre Neo'),
+      rut: '12.345.678-9',
+      clinicalCrib: {
+        ...buildPatient('NEO1-crib', 'RN UPC Neo'),
+        bedMode: 'Cuna',
+        rut: 'RN-1',
+        isUPC: true,
+        upcChecklist: {
+          classification: 'UPC_UTI',
+          uciCriteria: [],
+          utiCriteria: ['uti_mon_cont'],
+          evaluatedAt: '2024-05-04T10:00:00Z',
+        },
+      },
+    };
+
+    const workbook = await buildCensusMasterWorkbook([record]);
+    const daySheet = getVisibleDaySheets(workbook)[0];
+    let cribUpcValue: unknown;
+    daySheet?.eachRow(row => {
+      if (row.getCell(2).value === 'NEO1-C') {
+        cribUpcValue = row.getCell(13).value;
+      }
+    });
+    expect(cribUpcValue).toBe('UPC-UTI');
+
+    const upcPacSheet = workbook.getWorksheet('UPC PAC MAYO 2024');
+    let foundInUpcPac = false;
+    upcPacSheet?.eachRow(row => {
+      row.eachCell(cell => {
+        if (cell.value === 'RN UPC Neo') foundInUpcPac = true;
+      });
+    });
+    expect(foundInUpcPac).toBe(true);
+  });
 });

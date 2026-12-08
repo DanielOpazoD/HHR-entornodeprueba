@@ -29,6 +29,7 @@ export const useHandoffManagement = (
   const { error: notifyError } = useNotification();
   const { logHandoffNovedadesModified, userId } = useAuditContext();
   const recordRef = useLatestRef(record);
+  const recordDate = record?.date;
 
   const updateHandoffChecklist = useCallback(
     (shift: 'day' | 'night' | 'shared', field: string, value: boolean | string) => {
@@ -49,6 +50,7 @@ export const useHandoffManagement = (
     (shift: 'day' | 'night', value: string) => {
       const currentRecord = recordRef.current;
       if (!currentRecord) return;
+      if (recordDate && currentRecord.date !== recordDate) return;
       void settleHandoffWrite(patchRecord(buildNovedadesPatch(shift, value))).then(saved => {
         if (!saved) return;
         const previous =
@@ -64,7 +66,7 @@ export const useHandoffManagement = (
         );
       });
     },
-    [logHandoffNovedadesModified, patchRecord, recordRef, userId]
+    [logHandoffNovedadesModified, patchRecord, recordDate, recordRef, userId]
   );
 
   const updateHandoffReceives = useCallback(

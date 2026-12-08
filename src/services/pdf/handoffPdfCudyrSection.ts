@@ -1,17 +1,16 @@
 import type { jsPDF } from 'jspdf';
-import { BEDS } from '@/constants/beds';
 import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/domain/dailyRecordSlices';
 import { resolvePresentedNightShiftNurses } from '@/services/staff/dailyRecordStaffingPresentation';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { AutoTableFunction, CellHookData, JsPDFWithAutoTable } from './handoffPdfTypes';
 import { getCategorization } from '@/services/cudyr/CudyrScoreUtils';
-import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
+import { buildDailyCudyrSummary, resolveVisibleCudyrBeds } from '@/services/cudyr/cudyrSummary';
 import {
   CUDYR_NIGHT_REFERENCE_TIME_LABEL,
-  isCudyrPatientEligible,
+  isCudyrBedPatientEligible,
   resolveCudyrNightApplicationDate,
 } from '@/domain/cudyr/cudyrEligibility';
-import { importedCudyrBelongsToCensus } from '@/domain/evaluationScales/importedCudyr';
+import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 import {
   HANDOFF_PDF_PAGE_LAYOUT,
   getHandoffPdfTableMargin,
@@ -53,10 +52,11 @@ export const addCudyrTable = (
   doc.text(`Enfermeros/as (Noche): ${nursesStr}`, margin, currentY);
   currentY += 8;
 
+  const activeExtraBeds = record.activeExtraBeds || [];
   const summary = buildDailyCudyrSummary({
     date: record.date,
     beds: record.beds,
-    activeExtraBeds: [],
+    activeExtraBeds,
   });
   const categorizationIndex =
     summary.occupiedCount > 0
@@ -97,23 +97,25 @@ export const addCudyrTable = (
 
   const body: (string | number)[][] = [];
 
-  BEDS.forEach(bedDef => {
+  resolveVisibleCudyrBeds({ activeExtraBeds }).forEach(bedDef => {
     const patient = record.beds[bedDef.id];
-    const appendRow = (bedName: string, rowPatient?: typeof patient) => {
+    const appendRow = (bedName: string, rowPatient?: typeof patient, isClinicalCrib = false) => {
       if (!rowPatient?.patientName) return;
 
-      const isEligible = isCudyrPatientEligible(record.date, rowPatient);
+      const isEligible = isCudyrBedPatientEligible(record.date, rowPatient, {
+        bedId: bedDef.id,
+        isClinicalCrib,
+      });
       const score = isEligible ? rowPatient.cudyr : undefined;
       const calculated = getCategorization(score);
       const candidateImported = isEligible ? rowPatient.evaluationScores?.cudyr : undefined;
-      const normalizedImportedCategory = String(candidateImported?.category || '')
-        .trim()
-        .toUpperCase();
-      const imported =
-        importedCudyrBelongsToCensus(candidateImported, record.date) &&
-        /^[A-D][1-3]$/.test(normalizedImportedCategory)
-          ? { ...candidateImported, category: normalizedImportedCategory }
-          : undefined;
+      const normalizedImportedCategory = resolveValidImportedCudyrCategory(
+        candidateImported,
+        record.date
+      );
+      const imported = normalizedImportedCategory
+        ? { ...candidateImported, category: normalizedImportedCategory }
+        : undefined;
       const displayedScore = imported ? undefined : score;
       const depScore = imported ? (imported.dependencyScore ?? '-') : calculated.depScore;
       const riskScore = imported ? (imported.riskScore ?? '-') : calculated.riskScore;
@@ -148,7 +150,7 @@ export const addCudyrTable = (
     };
 
     appendRow(bedDef.name, patient);
-    appendRow(`${bedDef.name} (CC)`, patient?.clinicalCrib);
+    appendRow(`${bedDef.name} (CC)`, patient?.clinicalCrib, true);
   });
 
   autoTable(doc, {

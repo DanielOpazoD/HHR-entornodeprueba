@@ -56,14 +56,14 @@ describe('SummaryCard Components', () => {
       expect(zeros.length).toBeGreaterThanOrEqual(4);
     });
 
-    it('excludes nested discharges from statistical discharge and death totals', () => {
+    it('excludes nested discharges and separates live Altas from Fallecidos consistently with Excel', () => {
       const discharges = [
         asDischarge({ status: 'Vivo' }),
         asDischarge({ status: 'Fallecido' }),
         asDischarge({ status: 'Vivo', isNested: true }),
       ];
       render(<CombinedSummaryCard stats={mockStats} discharges={discharges} />);
-      expect(screen.getByText('Altas').nextElementSibling).toHaveTextContent('2');
+      expect(screen.getByText('Altas').nextElementSibling).toHaveTextContent('1');
       expect(screen.getByText('Fall.').nextElementSibling).toHaveTextContent('1');
     });
   });

@@ -29,42 +29,82 @@ describe('CUDYR night-shift completion policy', () => {
     expect(isCudyrScoreComplete({ changeClothes: 1 })).toBe(false);
   });
 
-  it('closes only when every eligible patient and clinical crib is complete', () => {
+  it('excludes clinical cribs, cuna-mode beds, CMA, and UEA beds from CUDYR closure eligibility', () => {
     const record: DailyRecordCudyrState = {
       date: '2026-07-16',
       activeExtraBeds: [],
       beds: {
         R1: createEligiblePatient({
+          bedId: 'R1',
           cudyr: completeScore,
           clinicalCrib: createEligiblePatient({
-            patientName: 'Recién nacido pendiente',
+            bedId: 'R1-crib',
+            patientName: 'Recién nacido en cuna',
             cudyr: undefined,
           }),
         }),
-        R2: createEligiblePatient({ patientName: 'Paciente pendiente', cudyr: undefined }),
+        R2: createEligiblePatient({
+          bedId: 'R2',
+          patientName: 'Paciente pendiente',
+          cudyr: undefined,
+        }),
+        H1C1: createEligiblePatient({
+          bedId: 'H1C1',
+          bedMode: 'Cuna',
+          patientName: 'RN en modo cuna',
+          cudyr: undefined,
+        }),
+        H1C2: createEligiblePatient({
+          bedId: 'H1C2',
+          location: 'CMA',
+          patientName: 'Paciente CMA',
+          cudyr: undefined,
+        }),
+        H2C1: createEligiblePatient({
+          bedId: 'H2C1',
+          location: 'BOX1',
+          patientName: 'Paciente UEA',
+          cudyr: undefined,
+        }),
       },
     };
 
     expect(resolveCudyrRecordCompletion(record)).toEqual({
-      eligibleCount: 3,
+      eligibleCount: 2,
       completedCount: 1,
       isComplete: false,
     });
 
     record.beds.R2 = { ...record.beds.R2, cudyr: completeScore };
     expect(resolveCudyrRecordCompletion(record)).toEqual({
-      eligibleCount: 3,
+      eligibleCount: 2,
       completedCount: 2,
-      isComplete: false,
+      isComplete: true,
     });
+  });
 
-    record.beds.R1 = {
-      ...record.beds.R1,
-      clinicalCrib: { ...record.beds.R1.clinicalCrib!, cudyr: completeScore },
+  it('counts an eligible patient with a valid imported Eloísa CUDYR for the shift as complete', () => {
+    const record: DailyRecordCudyrState = {
+      date: '2026-07-16',
+      activeExtraBeds: [],
+      beds: {
+        R1: createEligiblePatient({
+          bedId: 'R1',
+          cudyr: undefined,
+          evaluationScores: {
+            cudyr: {
+              category: 'B2',
+              recordedDate: '2026-07-16',
+              source: 'Eloísa · Gestión de Camas',
+            },
+          },
+        }),
+      },
     };
+
     expect(resolveCudyrRecordCompletion(record)).toEqual({
-      eligibleCount: 3,
-      completedCount: 3,
+      eligibleCount: 1,
+      completedCount: 1,
       isComplete: true,
     });
   });

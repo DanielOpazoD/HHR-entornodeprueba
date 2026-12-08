@@ -15,10 +15,9 @@ import { ClinicalDetailLoadBoundary } from './ClinicalDetailLoadBoundary';
 import { ScaleChip } from './ScaleChip';
 import { buildScoresCellModel } from '@/features/census/controllers/evaluationScoresCellController';
 import { useNursingScalesVisible } from '@/features/census/hooks/useNursingScalesVisible';
-import { isCudyrPatientEligible } from '@/domain/cudyr/cudyrEligibility';
+import { isCudyrBedPatientEligible } from '@/domain/cudyr/cudyrEligibility';
 import { isCudyrScoreComplete } from '@/domain/cudyr/cudyrScoreCompletion';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
-import { cudyrModality } from '@/domain/cudyr/cudyrModality';
 
 const ScoresDetailModal = lazy(() =>
   import('./ScoresDetailModal').then(module => ({ default: module.ScoresDetailModal }))
@@ -60,12 +59,9 @@ export const ScoresCell: React.FC<ScoresCellProps> = ({
   const model = buildScoresCellModel(data, currentDateString, nursingScalesVisible);
   const hasCompleteManualCudyr = isCudyrScoreComplete(data.cudyr);
   const cudyrPending =
-    !isSubRow &&
-    data.bedMode !== 'Cuna' &&
-    !['cma', 'uea'].includes(cudyrModality(data)) &&
     !model.cudyr &&
     !hasCompleteManualCudyr &&
-    isCudyrPatientEligible(currentDateString, data)
+    isCudyrBedPatientEligible(currentDateString, data, { isClinicalCrib: isSubRow })
       ? resolveCudyrPendingStatus(currentDateString)
       : null;
   const hasCellContent = model.hasAny || cudyrPending != null;

@@ -9900,13 +9900,14 @@ function addCensusTable(sheet, record, startRow) {
         `${bed.id}-C`,
         "Cuna",
         patient.clinicalCrib,
-        patient.location
+        patient.location,
+        bed.id
       );
     }
   });
   return currentRow;
 }
-function addCensusRow(sheet, rowNumber, index, bedId, bedType, patient, locationOverride) {
+function addCensusRow(sheet, rowNumber, index, bedId, bedType, patient, locationOverride, physicalBedId = bedId) {
   const row = sheet.getRow(rowNumber);
   const patientName = patient?.patientName?.trim();
   const isBlocked = Boolean(patient?.isBlocked);
@@ -9926,7 +9927,7 @@ function addCensusRow(sheet, rowNumber, index, bedId, bedType, patient, location
     patient ? patient.hasWristband ? "S\xED" : "No" : "No",
     patient ? patient.surgicalComplication ? "S\xED" : "No" : "No",
     patient ? resolveUpcExportLabel({
-      bedId,
+      bedId: physicalBedId,
       isUPC: patient.isUPC,
       checklist: patient.upcChecklist
     }) : "No UPC",
@@ -10189,11 +10190,11 @@ var collectRealPatients = (record) => {
     if (!bedData) return;
     const mainBedCode = bedData.location ? `${bedId} (${bedData.location})` : bedId;
     if (isRealPatient(bedData)) {
-      patients.push({ patient: bedData, bedCode: mainBedCode });
+      patients.push({ patient: bedData, bedCode: mainBedCode, physicalBedId: bedId });
     }
     if (isRealPatient(bedData.clinicalCrib)) {
       const cribBedCode = bedData.location ? `${bedId}-C (${bedData.location})` : `${bedId}-C`;
-      patients.push({ patient: bedData.clinicalCrib, bedCode: cribBedCode });
+      patients.push({ patient: bedData.clinicalCrib, bedCode: cribBedCode, physicalBedId: bedId });
     }
   });
   return patients;
@@ -10249,9 +10250,9 @@ var buildSummaryRows = (sheets) => sheets.map((sheet) => {
 var buildUpcPatients = (sheets) => {
   const patients = /* @__PURE__ */ new Map();
   sheets.forEach((sheet) => {
-    collectRealPatients(sheet.record).forEach(({ patient, bedCode }) => {
+    collectRealPatients(sheet.record).forEach(({ patient, bedCode, physicalBedId }) => {
       const effectiveUpcState = resolveEffectiveUpcState({
-        bedId: patient.bedId,
+        bedId: physicalBedId || patient.bedId,
         isUPC: patient.isUPC,
         checklist: patient.upcChecklist
       });

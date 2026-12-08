@@ -23,7 +23,8 @@ const generatePatientRow = (
   bedName: string,
   bedType: string,
   patient: PatientData,
-  locationOverride?: string
+  locationOverride?: string,
+  physicalBedId: string = bedId
 ): string => {
   return [
     escapeCsvValue(bedId),
@@ -61,7 +62,7 @@ const generatePatientRow = (
     escapeCsvValue(patient.surgicalComplication ? 'SI' : 'NO'),
     escapeCsvValue(
       resolveEffectiveUpcState({
-        bedId,
+        bedId: physicalBedId,
         isUPC: patient.isUPC,
         checklist: patient.upcChecklist,
       }).isUpc
@@ -154,7 +155,8 @@ export const buildDailyRecordCsv = (record: DailyRecordCsvExportState): string =
           `${bed.name} (Cuna RN)`,
           'Cuna',
           patient.clinicalCrib,
-          patient.location
+          patient.location,
+          bed.id
         )
       );
     }

@@ -19,6 +19,7 @@ export const CudyrMonthlyIndicator = (props: ComponentProps<typeof LazyMonthlyIn
 export { getCategorization, getCategoryColor } from '@/services/cudyr/CudyrScoreUtils';
 export {
   CUDYR_NIGHT_REFERENCE_TIME_LABEL,
+  isCudyrBedPatientEligible,
   isCudyrPatientEligible,
   resolveCudyrNightApplicationDate,
 } from '@/domain/cudyr/cudyrEligibility';

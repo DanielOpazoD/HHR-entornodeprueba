@@ -228,21 +228,51 @@ describe('handoff visibility', () => {
 // One nursing note edit (formerly handoffNursingNoteController.test.ts)
 // ---------------------------------------------------------------------------
 describe('buildNursingNoteChange', () => {
-  const patient = {
+  const divergentPatient = {
     handoffNoteDayShift: 'Dia actual',
     handoffNoteNightShift: 'Noche actual',
   };
 
-  it('writes a day note to both shifts and keeps the day note as the previous text', () => {
-    expect(buildNursingNoteChange({ selectedShift: 'day', patient, value: 'Nueva' })).toEqual({
+  it('seeds the night shift when editing a day note and night is empty or still identical to day', () => {
+    expect(
+      buildNursingNoteChange({
+        selectedShift: 'day',
+        patient: { handoffNoteDayShift: 'Dia actual', handoffNoteNightShift: '' },
+        value: 'Nueva',
+      })
+    ).toEqual({
       noteKey: 'handoffNoteDayShift',
       fields: { handoffNoteDayShift: 'Nueva', handoffNoteNightShift: 'Nueva' },
+      oldNote: 'Dia actual',
+    });
+
+    expect(
+      buildNursingNoteChange({
+        selectedShift: 'day',
+        patient: { handoffNoteDayShift: 'Dia actual', handoffNoteNightShift: 'Dia actual' },
+        value: 'Editada',
+      })
+    ).toEqual({
+      noteKey: 'handoffNoteDayShift',
+      fields: { handoffNoteDayShift: 'Editada', handoffNoteNightShift: 'Editada' },
+      oldNote: 'Dia actual',
+    });
+  });
+
+  it('preserves an already divergent night note when editing the day shift', () => {
+    expect(
+      buildNursingNoteChange({ selectedShift: 'day', patient: divergentPatient, value: 'Nueva' })
+    ).toEqual({
+      noteKey: 'handoffNoteDayShift',
+      fields: { handoffNoteDayShift: 'Nueva' },
       oldNote: 'Dia actual',
     });
   });
 
   it('writes a night note to the night shift only', () => {
-    expect(buildNursingNoteChange({ selectedShift: 'night', patient, value: 'Nueva' })).toEqual({
+    expect(
+      buildNursingNoteChange({ selectedShift: 'night', patient: divergentPatient, value: 'Nueva' })
+    ).toEqual({
       noteKey: 'handoffNoteNightShift',
       fields: { handoffNoteNightShift: 'Nueva' },
       oldNote: 'Noche actual',
