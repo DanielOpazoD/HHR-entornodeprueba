@@ -196,10 +196,7 @@ export const drawSignatureAndStampOnPdfPage = async (
     page.drawImage(signatureImage, fitImageInsideRect(signatureImage, effectiveSignatureRect));
   }
   if (stampImage) {
-    page.drawImage(
-      stampImage,
-      fitImageInsideRect(stampImage, effectiveStampRect ?? effectiveSignatureRect)
-    );
+    page.drawImage(stampImage, fitImageInsideRect(stampImage, effectiveStampRect ?? rect));
   }
   return Boolean(signatureImage || stampImage);
 };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import {
   computeSignatureAndStampPlacements,
@@ -74,6 +74,30 @@ describe('pdfSignatureOverlay & signatureImageUtils', () => {
     expect(drew).toBe(true);
     const saved = await pdf.save();
     expect(saved.byteLength).toBeGreaterThan(500);
+  });
+
+  it('keeps an unpositioned stamp inside the default rect when only signatureRect was customized', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([612, 792]);
+    const drawImageSpy = vi.spyOn(page, 'drawImage');
+    const defaultRect = { x: 90, y: 85, width: 176, height: 45 };
+    const customSignatureRect = { x: 380, y: 400, width: 140, height: 40 };
+
+    await drawSignatureAndStampOnPdfPage(pdf, page, defaultRect, {
+      signaturePng: SAMPLE_PNG,
+      stampPng: SAMPLE_PNG,
+      signatureRect: customSignatureRect,
+      stampRect: undefined,
+    });
+
+    expect(drawImageSpy).toHaveBeenCalledTimes(2);
+    const sigDrawOptions = drawImageSpy.mock.calls[0]?.[1];
+    const stampDrawOptions = drawImageSpy.mock.calls[1]?.[1];
+    expect(sigDrawOptions?.x).toBeGreaterThanOrEqual(customSignatureRect.x);
+    expect(stampDrawOptions?.x).toBeGreaterThanOrEqual(defaultRect.x);
+    expect(stampDrawOptions?.x).toBeLessThanOrEqual(defaultRect.x + defaultRect.width);
+    expect(stampDrawOptions?.y).toBeGreaterThanOrEqual(defaultRect.y);
+    expect(stampDrawOptions?.y).toBeLessThanOrEqual(defaultRect.y + defaultRect.height);
   });
 
   it('removes near-white neutral background pixels while preserving colored ink and finds tight bounds', () => {

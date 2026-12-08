@@ -2,8 +2,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { ClinicalDocumentFooterSection } from '@/features/clinical-documents/components/ClinicalDocumentFooterSection';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
+
+const loadUserSignature = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+vi.mock('@/services/user-profile/userSignatureService', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/user-profile/userSignatureService')>()),
+  userSignatureService: { load: loadUserSignature, save: vi.fn(), remove: vi.fn() },
+}));
 
 const buildDocument = (templateId = 'epicrisis') =>
   createClinicalDocumentDraft({
@@ -209,5 +216,69 @@ describe('ClinicalDocumentFooterSection', () => {
     screen.getAllByRole('textbox').forEach(input => {
       expect(input).toHaveAttribute('readonly');
     });
+  });
+
+  it('never stamps the viewing clinician signature onto locked or colleague-authored documents', async () => {
+    const createObjectURL = vi.fn(() => 'blob:viewer-signature');
+    const revokeObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+    loadUserSignature.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+
+    const lockedByColleague = {
+      ...buildDocument(),
+      isLocked: true,
+    };
+
+    const { rerender } = render(
+      <AuthContext.Provider
+        value={{ currentUser: { uid: 'viewer-dr-b' } } as unknown as AuthContextType}
+      >
+        <ClinicalDocumentFooterSection
+          document={lockedByColleague}
+          canEdit={true}
+          onPatchFooterLabel={vi.fn()}
+          onPatchDocumentMeta={vi.fn()}
+          onClearActiveTitleTarget={vi.fn()}
+        />
+      </AuthContext.Provider>
+    );
+
+    expect(screen.queryByTestId('clinical-document-visual-signature')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Incluir firma/i)).not.toBeInTheDocument();
+
+    // Editable draft authored by Dr. A ('u1'), opened by Dr. B ('viewer-dr-b'): must start unchecked.
+    rerender(
+      <AuthContext.Provider
+        value={{ currentUser: { uid: 'viewer-dr-b' } } as unknown as AuthContextType}
+      >
+        <ClinicalDocumentFooterSection
+          document={buildDocument()}
+          canEdit={true}
+          onPatchFooterLabel={vi.fn()}
+          onPatchDocumentMeta={vi.fn()}
+          onClearActiveTitleTarget={vi.fn()}
+        />
+      </AuthContext.Provider>
+    );
+
+    expect(screen.getByLabelText(/Incluir firma/i)).not.toBeChecked();
+    expect(screen.queryByTestId('clinical-document-visual-signature')).not.toBeInTheDocument();
+
+    // Editable draft authored by the signed-in clinician ('u1'): starts checked and shows signature.
+    rerender(
+      <AuthContext.Provider value={{ currentUser: { uid: 'u1' } } as unknown as AuthContextType}>
+        <ClinicalDocumentFooterSection
+          document={buildDocument()}
+          canEdit={true}
+          onPatchFooterLabel={vi.fn()}
+          onPatchDocumentMeta={vi.fn()}
+          onClearActiveTitleTarget={vi.fn()}
+        />
+      </AuthContext.Provider>
+    );
+
+    expect(screen.getByLabelText(/Incluir firma/i)).toBeChecked();
+    expect(await screen.findByTestId('clinical-document-visual-signature')).toBeInTheDocument();
   });
 });

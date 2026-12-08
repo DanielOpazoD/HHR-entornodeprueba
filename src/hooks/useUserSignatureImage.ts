@@ -126,32 +126,6 @@ export const useCurrentSignatureUid = (): string | null => {
   return uid && uid !== BOOTSTRAP_PLACEHOLDER_UID ? uid : null;
 };
 
-/** The signed-in person's own signature; nobody else's is ever read. */
-export const useCurrentUserSignatureImage = (): UserSignatureImage =>
-  useUserSignatureImage(useCurrentSignatureUid());
-
-/** Both signature and professional stamp for a specific uid. */
-export const useUserSignatureAssets = (
-  uid: string | null | undefined,
-  reloadToken = 0,
-  service: UserSignatureService = userSignatureService
-): { signature: UserSignatureImage; stamp: UserSignatureImage } => {
-  const signature = useUserSignatureImage(uid, reloadToken, service, 'signature');
-  const stamp = useUserSignatureImage(uid, reloadToken, service, 'stamp');
-  return { signature, stamp };
-};
-
-/** The signed-in person's own signature and professional stamp; nobody else's is ever read. */
-export const useCurrentUserSignatureAssets = (): {
-  uid: string | null;
-  signature: UserSignatureImage;
-  stamp: UserSignatureImage;
-} => {
-  const uid = useCurrentSignatureUid();
-  const { signature, stamp } = useUserSignatureAssets(uid);
-  return { uid, signature, stamp };
-};
-
 export const useUserSignatureEditor = (
   uid: string,
   service: UserSignatureService = userSignatureService
@@ -212,12 +186,10 @@ export const useUserSignatureEditor = (
     [run, service, uid]
   );
 
-  const saveFile = useCallback(
-    (file: File | undefined) => saveAsset('signature', file),
-    [saveAsset]
-  );
-
-  const removeSignature = useCallback(() => removeAsset('signature'), [removeAsset]);
+  const retryAsset = useCallback((kind: UserSignatureAssetKind) => {
+    setMessages(prev => ({ ...prev, [kind]: null }));
+    setReloadTokens(prev => ({ ...prev, [kind]: prev[kind] + 1 }));
+  }, []);
 
   return {
     signature,
@@ -227,9 +199,8 @@ export const useUserSignatureEditor = (
     message: messages.signature ?? messages.stamp,
     signatureMessage: messages.signature,
     stampMessage: messages.stamp,
-    saveFile,
-    removeSignature,
     saveAsset,
     removeAsset,
+    retryAsset,
   };
 };

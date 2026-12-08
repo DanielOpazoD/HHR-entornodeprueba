@@ -43,11 +43,13 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
   bounds,
 }) => {
   const [active, setActive] = useState(false);
+  const groupRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<InlineDragSession | null>(null);
 
   const begin = (event: React.PointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
     event.stopPropagation();
     event.preventDefault();
+    groupRef.current?.focus({ preventScroll: true });
     sessionRef.current = {
       mode,
       startClientX: event.clientX,
@@ -100,23 +102,56 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
     }
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 12 : 4;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      onChange(clampInlineSignatureTransform({ ...transform, x: transform.x - step }, bounds));
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      onChange(clampInlineSignatureTransform({ ...transform, x: transform.x + step }, bounds));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      onChange(clampInlineSignatureTransform({ ...transform, y: transform.y - step }, bounds));
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      onChange(clampInlineSignatureTransform({ ...transform, y: transform.y + step }, bounds));
+    } else if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      onChange(
+        clampInlineSignatureTransform({ ...transform, height: transform.height + step }, bounds)
+      );
+    } else if (event.key === '-') {
+      event.preventDefault();
+      onChange(
+        clampInlineSignatureTransform({ ...transform, height: transform.height - step }, bounds)
+      );
+    }
+  };
+
   const badgeBg = kind === 'stamp' ? 'bg-sky-600' : 'bg-emerald-600';
   const handleBorder = kind === 'stamp' ? 'border-sky-600' : 'border-emerald-600';
+  const revealClass = active
+    ? 'opacity-100'
+    : 'opacity-0 group-hover/inline-sig:opacity-100 group-focus/inline-sig:opacity-100 [@media(pointer:coarse)]:opacity-100';
 
   return (
     <div
+      ref={groupRef}
       role="group"
-      aria-label={`${label}: arrastra para mover o usa la esquina para cambiar tamaño`}
+      tabIndex={0}
+      aria-label={`${label}: arrastra o usa las flechas para mover y + / - para cambiar tamaño`}
       onPointerDown={event => begin(event, 'move')}
       onPointerMove={handleMove}
       onPointerUp={finish}
       onPointerCancel={finish}
+      onKeyDown={handleKeyDown}
       style={{
         transform: `translate(${transform.x}px, ${transform.y}px)`,
         height: `${transform.height}px`,
         touchAction: 'none',
       }}
-      className={`group/inline-sig relative inline-flex shrink-0 select-none items-end ${
+      className={`group/inline-sig relative inline-flex shrink-0 select-none items-end focus:outline-none focus:ring-2 focus:ring-sky-500/50 ${
         active ? 'z-30 cursor-grabbing' : 'z-10 cursor-grab'
       }`}
     >
@@ -130,26 +165,20 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
       <span
         className={`clinical-document-print-control pointer-events-none absolute -inset-0.5 rounded border border-dashed transition-opacity print:hidden ${
           kind === 'stamp' ? 'border-sky-500/80' : 'border-emerald-500/80'
-        } ${active ? 'opacity-100' : 'opacity-0 group-hover/inline-sig:opacity-100'}`}
+        } ${revealClass}`}
       />
       <span
-        className={`clinical-document-print-control pointer-events-none absolute -top-4 left-0 rounded px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-white shadow-sm transition-opacity print:hidden ${badgeBg} ${
-          active ? 'opacity-100' : 'opacity-0 group-hover/inline-sig:opacity-100'
-        }`}
+        className={`clinical-document-print-control pointer-events-none absolute -top-4 left-0 rounded px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-white shadow-sm transition-opacity print:hidden ${badgeBg} ${revealClass}`}
       >
         {label}
       </span>
       <span
-        role="slider"
         aria-label={`Cambiar tamaño de ${label}`}
-        aria-valuenow={transform.height}
         onPointerDown={event => begin(event, 'resize')}
         onPointerMove={handleMove}
         onPointerUp={finish}
         onPointerCancel={finish}
-        className={`clinical-document-print-control absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border-2 bg-white shadow transition-opacity print:hidden ${handleBorder} ${
-          active ? 'opacity-100' : 'opacity-0 group-hover/inline-sig:opacity-100'
-        }`}
+        className={`clinical-document-print-control absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-full border-2 bg-white shadow transition-opacity after:absolute after:-inset-2 after:content-[''] print:hidden ${handleBorder} ${revealClass}`}
       />
     </div>
   );

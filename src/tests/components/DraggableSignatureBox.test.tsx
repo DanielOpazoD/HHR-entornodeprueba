@@ -104,4 +104,34 @@ describe('DraggableSignatureBox & DraggableInlineSignatureItem', () => {
     fireEvent.pointerUp(resizeHandle, { pointerId: 2, clientX: 140, clientY: 144 });
     expect(group).toHaveStyle({ height: '56px' });
   });
+
+  it('supports keyboard move/resize on DraggableInlineSignatureItem and focuses DraggableSignatureBox on tap', () => {
+    render(<InlineHarness />);
+    const group = screen.getByRole('group', { name: /Timbre/i });
+    expect(group).toHaveAttribute('tabindex', '0');
+
+    fireEvent.keyDown(group, { key: 'ArrowRight' });
+    fireEvent.keyDown(group, { key: 'ArrowUp', shiftKey: true });
+    fireEvent.keyDown(group, { key: '+' });
+    expect(group).toHaveStyle({ transform: 'translate(4px, -12px)', height: '36px' });
+
+    cleanup();
+    render(<CanvasHarness />);
+    const box = screen.getByTestId('drag-box');
+    const stage = screen.getByTestId('stage');
+    stage.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 500,
+        height: 500,
+        right: 500,
+        bottom: 500,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+    fireEvent.pointerDown(box, { pointerId: 3, clientX: 100, clientY: 100 });
+    expect(document.activeElement).toBe(box);
+  });
 });

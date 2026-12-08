@@ -87,12 +87,37 @@ describe('Lab request signature and stamp', () => {
     expect(loadSignature).toHaveBeenCalledTimes(callsBeforeLogout);
   });
 
-  it('says so when signature or stamp cannot be read, and prints the line blank', async () => {
-    loadSignature.mockRejectedValue({ code: 'storage/unknown' });
+  it('says so when signature or stamp cannot be read, lets the clinician retry, and disables Print while loading', async () => {
+    const resolvers: Array<(value: Blob | null) => void> = [];
+    loadSignature.mockImplementation(
+      () =>
+        new Promise<Blob | null>(resolve => {
+          resolvers.push(resolve);
+        })
+    );
+    renderAs('firmante-1');
+
+    const printBtn = screen.getByRole('button', { name: /Cargando firma/i });
+    expect(printBtn).toBeDisabled();
+    act(() => {
+      resolvers.forEach(resolve => resolve(null));
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Imprimir' })).not.toBeDisabled()
+    );
+    cleanup();
+
+    loadSignature
+      .mockRejectedValueOnce({ code: 'storage/unknown' })
+      .mockRejectedValueOnce({ code: 'storage/unknown' })
+      .mockResolvedValue(new Blob(['sig'], { type: 'image/png' }));
     renderAs('firmante-1');
 
     expect(await screen.findByRole('status')).toHaveTextContent('No se pudo cargar su firma');
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await within(signatureRow()).findByRole('img', { name: 'Firma' })).toBeInTheDocument();
   });
 
   it('forgets signature and stamp as soon as the session changes, and revokes both URLs', async () => {
