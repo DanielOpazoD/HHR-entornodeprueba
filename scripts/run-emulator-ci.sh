@@ -74,7 +74,7 @@ for (const [name, port] of Object.entries(ports)) emulators[name] = { host: '127
 fs.writeFileSync(process.argv[2], JSON.stringify({ firestore: { rules: path.resolve('firestore.rules') }, storage: { rules: path.resolve('storage.rules') }, emulators }));
 NODE
     "$firebase_bin" emulators:exec --config "$config" --project demo-hhr-nursing-accounts --only auth,firestore,storage \
-      'npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-handoff-device.emulator.test.ts src/tests/emulator/nursing-accounts.emulator.test.ts --maxWorkers=1 && npx playwright test -c playwright.accounts.config.ts'
+      'npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-handoff-device.emulator.test.ts --maxWorkers=1 && npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-accounts.emulator.test.ts --maxWorkers=1 && npx playwright test -c playwright.accounts.config.ts'
     ;;
   census-remote-performance)
     firebase_bin="$(resolve_local_firebasetools)"
