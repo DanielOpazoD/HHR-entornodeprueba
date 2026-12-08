@@ -26,7 +26,6 @@ const buildDb = () => ({
   deleteDoc: vi.fn(),
   subscribeDoc: vi.fn(),
   subscribeQuery: vi.fn(),
-  runBatch: vi.fn(),
 });
 
 const buildRuntime = (): ClinicalAttachmentStorageRuntime =>

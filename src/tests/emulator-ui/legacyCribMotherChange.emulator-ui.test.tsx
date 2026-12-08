@@ -162,7 +162,6 @@ import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinic
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { DEFAULT_COLUMN_WIDTHS } from '@/services/storage/tableConfigService';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import { UIProvider } from '@/context/UIContext';
 import { AuditProvider } from '@/context/AuditContext';
@@ -172,7 +171,6 @@ vi.mock('@/context/StaffContext', () => ({
   useStaffContext: () => ({ professionalsCatalog: [] }),
 }));
 vi.mock('@/context/AuthContext', () => ({
-  useCanEdit: () => true,
   useAuth: () => ({
     role: 'nurse_hospital',
     isEditor: true,
@@ -279,9 +277,7 @@ const renderBed = async (newbornEpisodes: { first?: string; second?: string } = 
     <QueryClientProvider client={client}>
       <UIProvider>
         <AuditProvider>
-          <DefaultRepositoryProvider>
-            <Census />
-          </DefaultRepositoryProvider>
+          <Census />
         </AuditProvider>
       </UIProvider>
     </QueryClientProvider>

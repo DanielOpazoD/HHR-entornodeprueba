@@ -18,7 +18,7 @@ import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { CensusEmailConfigModal, GlobalPatientSearchModal } from '@/app-shell/routing/LazyViews';
 import { preloadModuleRoute } from '@/app-shell/routing/moduleRoutePreloader';
 import { CensusProvider } from '@/context/CensusContext';
-import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { useRepositories } from '@/context/RepositoryContext';
 import { queryClient } from '@/config/queryClient';
 import { prefetchLocalDailyRecord } from '@/hooks/controllers/dailyRecordQueryController';
 import type { AuthContextType } from '@/context/AuthContext';
@@ -223,7 +223,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
 
   const renderReminderBadge = React.useCallback(() => <ReminderBadge />, []);
 
-  const repositories = useOptionalRepositories();
+  const repositories = useRepositories();
   const handlePrefetchDay = React.useCallback(
     (date: string) => {
       const dailyRecord = repositories?.dailyRecord;

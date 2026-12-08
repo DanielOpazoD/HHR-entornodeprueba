@@ -143,7 +143,7 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
     const outcome = await executeDeleteDailyRecord({
       date: currentDateString,
       deletedBy: getCurrentUserEmail(),
-      deleteRecord: date => dailyRecord.deleteDay(date),
+      deleteRecord: date => dailyRecord.delete(date),
     });
     if (outcome.status === 'failed') {
       // The outcome is 'failed' for both an audit-write failure (abort) and a delete failure, so the

@@ -13,8 +13,8 @@ vi.mock('@/features/census/services/patientHistoryService', () => ({
   getPatientMovementHistoryDetailed: (...args: unknown[]) => mockGetPatientMovementHistory(...args),
 }));
 
-vi.mock('@/application/ports/clinicalDocumentPort', () => ({
-  defaultClinicalDocumentPort: {
+vi.mock('@/services/repositories/ClinicalDocumentRepository', () => ({
+  ClinicalDocumentRepository: {
     listByEpisode: (...args: unknown[]) => mockListClinicalDocumentsByEpisode(...args),
     get: (...args: unknown[]) => mockGetClinicalDocument(...args),
   },

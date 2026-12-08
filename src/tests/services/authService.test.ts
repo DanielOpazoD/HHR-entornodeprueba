@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { signInWithGoogleRedirect, handleSignInRedirectResult } from '@/services/auth/authFallback';
 import { signOut } from '@/services/auth/authSession';
-import * as authRedirectRuntime from '@/services/auth/authRedirectRuntime';
+import * as authRedirectRuntime from '@/services/auth/authRedirectSupportController';
 import * as firebaseAuth from 'firebase/auth';
 import { signInWithGoogle, warmGoogleSignInRuntime } from '@/services/auth/authGoogleFlow';
 import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';

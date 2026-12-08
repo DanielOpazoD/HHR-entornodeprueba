@@ -18,7 +18,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import {
@@ -261,7 +260,7 @@ const census = async () => {
   setDailyRecordQueryData(client, closedDay, day);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
+      <>{children}</>
     </QueryClientProvider>
   );
   const hook = renderHook(

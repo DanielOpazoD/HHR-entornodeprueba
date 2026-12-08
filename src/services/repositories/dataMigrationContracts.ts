@@ -1,6 +1,24 @@
 import { DailyRecord } from '@/types/domain/dailyRecord';
-import type { SchemaMigrationPlan } from '@/services/repositories/schemaGovernance';
-import type { SchemaCompatibilityDisposition } from '@/services/repositories/schemaEvolutionPolicy';
+
+export type SchemaCompatibilityDisposition =
+  'current' | 'migrate' | 'forward_incompatible' | 'legacy_bridge';
+
+export interface SchemaCompatibilityAssessment {
+  sourceVersion: number;
+  targetVersion: number;
+  disposition: SchemaCompatibilityDisposition;
+  requiresMigration: boolean;
+  aheadOfRuntime: boolean;
+  legacyBridgeCandidate: boolean;
+}
+
+export interface SchemaMigrationPlan {
+  sourceVersion: number;
+  targetVersion: number;
+  appliedSteps: string[];
+  skipped: boolean;
+  disposition: SchemaCompatibilityDisposition;
+}
 
 export type LegacyMigrationRule =
   | 'schema_defaults_applied'
@@ -13,10 +31,7 @@ export type LegacyMigrationRule =
   | 'schema_version_floor_enforced';
 
 export type MigrationCompatibilityIntensity =
-  | 'none'
-  | 'normalized_only'
-  | 'legacy_staff_promoted'
-  | 'legacy_schema_bridge';
+  'none' | 'normalized_only' | 'legacy_staff_promoted' | 'legacy_schema_bridge';
 
 export interface DailyRecordMigrationResult {
   record: DailyRecord;

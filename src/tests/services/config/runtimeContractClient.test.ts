@@ -10,8 +10,6 @@ import {
   MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION,
 } from '@/constants/runtimeContracts';
 import { CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION } from '@/constants/version';
-import { DAILY_RECORD_SCHEMA_LEDGER } from '@/services/repositories/migrationLedger';
-import { getSchemaGovernanceIntegrity } from '@/services/repositories/schemaGovernance';
 
 describe('runtimeContractClient', () => {
   afterEach(() => {
@@ -198,7 +196,7 @@ describe('runtimeContractClient', () => {
     expect(receivedSignal?.aborted).toBe(true);
   });
 
-  it('keeps local runtime contract constants and schema migrators mutually consistent', () => {
+  it('keeps local runtime contract constants and schema bounds mutually consistent', () => {
     expect(BACKEND_RUNTIME_CONTRACT_VERSION).toBeGreaterThanOrEqual(
       MIN_SUPPORTED_BACKEND_RUNTIME_CONTRACT_VERSION
     );
@@ -206,8 +204,5 @@ describe('runtimeContractClient', () => {
       MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION
     );
     expect(LEGACY_SCHEMA_VERSION).toBeLessThanOrEqual(CURRENT_SCHEMA_VERSION);
-    expect(DAILY_RECORD_SCHEMA_LEDGER[0]?.fromVersion).toBe(LEGACY_SCHEMA_VERSION);
-    expect(DAILY_RECORD_SCHEMA_LEDGER.at(-1)?.toVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(getSchemaGovernanceIntegrity().ok).toBe(true);
   });
 });

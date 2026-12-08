@@ -16,7 +16,7 @@ import type { TransferExecutionInput } from '@/features/census/domain/movements/
 import type { TransferState } from '@/domain/censusActionContracts';
 import { useAuth } from '@/context/AuthContext';
 import { recordCriticalClinicalAction } from '@/services/observability/criticalClinicalActionRecorder';
-import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { useRepositories } from '@/context/RepositoryContext';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { getTransferPaperworkSubject } from '@/features/census/controllers/transferPaperworkSubject';
 import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
@@ -61,7 +61,7 @@ export const useCensusTransferCommand = ({
   notifyError,
 }: UseCensusTransferCommandParams) => {
   const { currentUser } = useAuth();
-  const dailyRecord = useOptionalRepositories()?.dailyRecord;
+  const dailyRecord = useRepositories()?.dailyRecord;
   const createdByEmail = currentUser?.email ?? 'census-auto@local';
 
   return useCensusModalCommand<TransferExecutionInput>(async data => {

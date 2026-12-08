@@ -27,7 +27,6 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
       localCopy: 'current',
     }),
     initializeDay: vi.fn().mockResolvedValue(null),
-    deleteDay: vi.fn().mockResolvedValue(undefined),
     getPreviousDay: vi.fn().mockResolvedValue(null),
     getAvailableDates: vi.fn().mockResolvedValue([]),
     getMonthRecords: vi.fn().mockResolvedValue([]),
@@ -69,7 +68,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
     save: mockDailyRecordPorts.save,
     updatePartial: mockDailyRecordPorts.updatePartial,
     subscribeDetailed: vi.fn(() => vi.fn()),
-    deleteDay: mockDailyRecordPorts.delete,
     copyPatientToDateDetailed: mockDailyRecordPorts.copyPatientToDateDetailed,
   },
 }));

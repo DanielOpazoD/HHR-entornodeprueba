@@ -21,6 +21,5 @@ export const buildMockDailyRecordRepository = (): DailyRecordRepositoryPort => (
   adoptAuthoritativeRecord: vi.fn(async record => record),
   subscribeDetailed: vi.fn(() => vi.fn()),
   delete: vi.fn(),
-  deleteDay: vi.fn(),
   copyPatientToDateDetailed: vi.fn(),
 });

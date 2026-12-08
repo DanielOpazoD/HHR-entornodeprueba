@@ -6,9 +6,9 @@ import {
   executeCreateClinicalDocumentDraft,
   executeDeleteClinicalDocument,
   executePersistClinicalDocumentDraft,
+  type ClinicalDocumentPort,
 } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
-import type { ClinicalDocumentPort } from '@/application/ports/clinicalDocumentPort';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 
 const actor = {

@@ -262,9 +262,6 @@ export const canSetArbitraryAdmissionDate = (role: SupportedRole): boolean =>
 
 export const canManageFugaNotification = (role: SupportedRole): boolean => isAdmin(knownRole(role));
 
-/** setAdminCudyrResult stays admin-only; nursing syncs CUDYR like the admin but does not set it. */
-export const canSetAdminCudyrResult = (role: SupportedRole): boolean => isAdmin(knownRole(role));
-
 /** The local error log of every person on this browser, not only one's own. */
 export const canReadAllLocalDiagnostics = (role: SupportedRole): boolean =>
   isAdmin(knownRole(role));

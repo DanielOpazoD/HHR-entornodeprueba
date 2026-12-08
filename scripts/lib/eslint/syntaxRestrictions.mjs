@@ -149,12 +149,6 @@ export const CUDYR_FUNCTIONS_DOOR_RESTRICTION = {
     'Un llamado CUDYR a Functions sale por callCudyrFunction() de src/services/cudyr/cudyrFunctionsCall.ts, con el guard que la operación capturó al empezar (AGENTS.md: cambio de propietario).',
 };
 
-export const FIRESTORE_RUNTIME_IMPORT_RESTRICTION = {
-  selector:
-    ":matches(ImportDeclaration, ImportExpression)[source.value='@/services/firebase-runtime/firestoreRuntime']",
-  message: 'Accede a Firestore por firestoreServiceRuntime.ts o repositoryFirestoreRuntime.ts.',
-};
-
 export const ROLE_PERMISSIONS_DOOR_RESTRICTION = {
   selector:
     ":matches(ImportDeclaration, ImportExpression)[source.value='@/shared/access/rolePermissions']",
@@ -220,7 +214,6 @@ const SOURCE_SYNTAX_RESTRICTIONS = [
   NATIVE_DIALOG_RESTRICTION,
   INLINE_CODE_IMPORT_RESTRICTION,
   STAFF_NAME_FOLD_RESTRICTION,
-  FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
   ROLE_PERMISSIONS_DOOR_RESTRICTION,
 ];
 

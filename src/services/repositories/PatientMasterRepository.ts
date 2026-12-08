@@ -26,8 +26,10 @@ import {
   sanitizePatientQueryLimit,
   tokenizePatientSearchTerm,
 } from '@/services/repositories/contracts/patientMasterContracts';
-import { defaultRepositoryFirestoreRuntime } from '@/services/repositories/repositoryFirestoreRuntime';
-import type { RepositoryFirestoreRuntimePort } from '@/services/repositories/repositoryFirestoreRuntime';
+import {
+  defaultFirestoreServiceRuntime,
+  type FirestoreServiceRuntimePort,
+} from '@/services/storage/firestore/firestoreServiceRuntime';
 import { patientMasterRepositoryLogger } from '@/services/repositories/repositoryLoggers';
 
 const COLLECTION_NAME = HOSPITAL_COLLECTIONS.PATIENTS;
@@ -43,7 +45,7 @@ const getCollectionPath = (): string => {
 };
 
 export const createPatientMasterRepository = (
-  runtime: RepositoryFirestoreRuntimePort = defaultRepositoryFirestoreRuntime
+  runtime: Pick<FirestoreServiceRuntimePort, 'getDb'> = defaultFirestoreServiceRuntime
 ) => {
   const getDb = () => runtime.getDb();
 

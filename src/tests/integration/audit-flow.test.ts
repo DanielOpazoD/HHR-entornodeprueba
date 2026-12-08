@@ -76,11 +76,18 @@ describe('Audit Flow Integration', () => {
   });
 
   it('should log patient admission to Firestore only, with the masked and full document', async () => {
-    await defaultAuditPort.logPatientAdmission(
+    await defaultAuditPort.writeEvent(
+      'doctor@hospital.cl',
+      'PATIENT_ADMITTED',
+      'patient',
       'BED_01',
-      'Juan Pérez',
+      {
+        patientName: 'Juan Pérez',
+        bedId: 'BED_01',
+        pathology: 'Test Pathology',
+        rut: '12345678-9',
+      },
       '12345678-9',
-      'Test Pathology',
       '2024-12-25'
     );
 
@@ -94,11 +101,13 @@ describe('Audit Flow Integration', () => {
   });
 
   it('should log patient discharge with correct details', async () => {
-    await defaultAuditPort.logPatientDischarge(
+    await defaultAuditPort.writeEvent(
+      'doctor@hospital.cl',
+      'PATIENT_DISCHARGED',
+      'discharge',
       'BED_02',
-      'Maria Jara',
+      { patientName: 'Maria Jara', status: 'Vivo', bedId: 'BED_02', rut: '98765432-1' },
       '98765432-1',
-      'Vivo',
       '2024-12-25'
     );
 

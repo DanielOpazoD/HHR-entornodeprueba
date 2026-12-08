@@ -8,7 +8,7 @@ const {
   parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
-const { sendPlainTextGmail } = require('../mail/gmailRestClient');
+const { sendGmailMessage } = require('../mail/gmailRestClient');
 const {
   DEFAULT_FUGA_EMAIL_DOMAINS,
   EMAIL_ADDRESS_REGEX,
@@ -135,7 +135,7 @@ const createSendFugaNotificationSantiagoHandler = ({
   firestore = null,
   getFirestore = null,
   env = process.env,
-  sendMailImpl = sendPlainTextGmail,
+  sendMailImpl = sendGmailMessage,
   isRateLimited = createRateLimiter(5, 60_000),
 }) => {
   const loadConfiguredListEmails = createConfiguredRecipientListLoader({ firestore, getFirestore });

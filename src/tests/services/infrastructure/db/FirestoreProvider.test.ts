@@ -5,12 +5,6 @@ import {
 } from '@/services/infrastructure/db/FirestoreProvider';
 
 const buildApi = () => {
-  const batch = {
-    set: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    commit: vi.fn().mockResolvedValue(undefined),
-  };
   const collectionMock = vi.fn(() => 'collection-ref');
   const deleteDocMock = vi.fn().mockResolvedValue(undefined);
   const docMock = vi.fn((_firestore: unknown, collectionName?: string, id?: string) => {
@@ -34,7 +28,6 @@ const buildApi = () => {
   const whereMock = vi.fn(
     (field, operator, value) => `where:${field}:${operator}:${String(value)}`
   );
-  const writeBatchMock = vi.fn(() => batch);
 
   const api = {
     collection: collectionMock,
@@ -51,12 +44,10 @@ const buildApi = () => {
     startAfter: startAfterMock,
     updateDoc: updateDocMock,
     where: whereMock,
-    writeBatch: writeBatchMock,
   } as unknown as FirestoreProviderApi;
 
   return {
     api,
-    batch,
     collectionMock,
     deleteDocMock,
     docMock,
@@ -71,7 +62,6 @@ const buildApi = () => {
     startAfterMock,
     updateDocMock,
     whereMock,
-    writeBatchMock,
   };
 };
 
@@ -110,25 +100,6 @@ describe('FirestoreProvider', () => {
     expect(limitMock).toHaveBeenCalledWith(10);
     expect(startAfterMock).toHaveBeenCalledWith('cursor');
     expect(queryMock).toHaveBeenCalled();
-  });
-
-  it('passes merge options through batch writes', async () => {
-    const { api, batch } = buildApi();
-    const provider = new FirestoreProvider({
-      firestore: {} as never,
-      api,
-    });
-
-    await provider.runBatch(dbBatch => {
-      dbBatch.set('config', 'roles', { admin: true }, { merge: true });
-      dbBatch.update('config', 'roles', { editor: false });
-      dbBatch.delete('config', 'legacy');
-    });
-
-    expect(batch.set).toHaveBeenCalledWith('config/roles', { admin: true }, { merge: true });
-    expect(batch.update).toHaveBeenCalledWith('config/roles', { editor: false });
-    expect(batch.delete).toHaveBeenCalledWith('config/legacy');
-    expect(batch.commit).toHaveBeenCalledTimes(1);
   });
 
   it('maps realtime query snapshots into typed records', () => {

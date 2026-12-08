@@ -13,7 +13,7 @@ import {
   listFilesInMonthWithReport,
 } from '@/services/backup/pdfStorageService';
 import { readBackupDownloadUrl } from '@/services/backup/backupStorageRuntimeSupport';
-import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
+import type { StorageRuntime as BackupStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
 
 vi.mock('firebase/storage', () => ({
   ref: vi.fn(),

@@ -22,7 +22,6 @@ import {
   EPISODE_KEY_BUILD_RESTRICTION,
   EPISODE_KEY_PARSE_RESTRICTION,
   FEATURES_WITHOUT_DIRECT_DATA_ACCESS,
-  FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
   FUNCTIONS_ROLE_RESTRICTIONS,
   FUNCTIONS_V1_RESTRICTION,
   INLINE_CODE_IMPORT_RESTRICTION,
@@ -151,7 +150,6 @@ export default tseslint.config(
           NATIVE_DIALOG_RESTRICTION,
           INLINE_CODE_IMPORT_RESTRICTION,
           STAFF_NAME_FOLD_RESTRICTION,
-          FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
           ROLE_PERMISSIONS_DOOR_RESTRICTION,
         ],
       }),
@@ -225,16 +223,6 @@ export default tseslint.config(
     },
   },
   {
-    // Firestore runtime door homes.
-    files: [
-      'src/services/storage/firestore/firestoreServiceRuntime.ts',
-      'src/services/repositories/repositoryFirestoreRuntime.ts',
-    ],
-    rules: {
-      'no-restricted-syntax': syntaxRestrictions({ omit: [FIRESTORE_RUNTIME_IMPORT_RESTRICTION] }),
-    },
-  },
-  {
     // Staff name folding homes.
     files: ['src/services/staff/nurseIdentity.ts', 'src/services/staff/eloisaStaffIdentity.ts'],
     rules: {
@@ -299,7 +287,6 @@ export default tseslint.config(
           NATIVE_DIALOG_RESTRICTION,
           INLINE_CODE_IMPORT_RESTRICTION,
           STAFF_NAME_FOLD_RESTRICTION,
-          FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
           ROLE_PERMISSIONS_DOOR_RESTRICTION,
         ],
         add: [TEST_DAILY_RECORD_DOUBLE_CAST_RESTRICTION],

@@ -11,14 +11,23 @@ import {
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-import {
-  defaultClinicalDocumentPort,
-  type ClinicalDocumentPort,
-} from '@/application/ports/clinicalDocumentPort';
+import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import {
   loadExecuteWriteAuditEvent,
   type WriteAuditEvent,
 } from '@/application/audit/writeAuditEventUseCaseLoader';
+
+export type ClinicalDocumentPort = Pick<
+  typeof ClinicalDocumentRepository,
+  | 'get'
+  | 'listByEpisode'
+  | 'listByEpisodeKeys'
+  | 'saveDraft'
+  | 'createDraft'
+  | 'delete'
+  | 'subscribeByEpisode'
+  | 'subscribeByEpisodeKeys'
+>;
 
 type PersistReason = 'autosave' | 'manual' | 'admin_fix';
 
@@ -79,7 +88,7 @@ export const executeCreateClinicalDocumentDraft = async (
   hospitalId: string,
   dependencies: ClinicalDocumentUseCaseDependencies = {}
 ): Promise<ApplicationOutcome<ClinicalDocumentRecord | null>> => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || defaultClinicalDocumentPort;
+  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   try {
     const saved = await clinicalDocumentPort.createDraft(record, hospitalId);
     void refreshPresenceForEpisode(saved.episodeKey);
@@ -99,7 +108,7 @@ export const executeListClinicalDocumentsByEpisodeKeys = async (
   hospitalId?: string,
   dependencies: ClinicalDocumentUseCaseDependencies = {}
 ): Promise<ApplicationOutcome<ClinicalDocumentRecord[]>> => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || defaultClinicalDocumentPort;
+  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   try {
     const documents = await clinicalDocumentPort.listByEpisodeKeys(episodeKeys, hospitalId);
     return createApplicationSuccess(documents);
@@ -123,7 +132,7 @@ export const subscribeClinicalDocumentsByEpisodeKeys = (
   hospitalId: string,
   dependencies: ClinicalDocumentUseCaseDependencies & { onError?: (error: Error) => void } = {}
 ): (() => void) => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || defaultClinicalDocumentPort;
+  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   return clinicalDocumentPort.subscribeByEpisodeKeys(
     episodeKeys,
     callback,
@@ -139,7 +148,7 @@ export const executePersistClinicalDocumentDraft = async (
   reason: PersistReason,
   dependencies: ClinicalDocumentUseCaseDependencies = {}
 ): Promise<ApplicationOutcome<ClinicalDocumentRecord | null>> => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || defaultClinicalDocumentPort;
+  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   try {
     const now = new Date().toISOString();
     const saved = await clinicalDocumentPort.saveDraft(
@@ -163,7 +172,7 @@ export const executeDeleteClinicalDocument = async (
   auditContext: DeleteClinicalDocumentAuditContext,
   dependencies: ClinicalDocumentUseCaseDependencies = {}
 ): Promise<ApplicationOutcome<null>> => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || defaultClinicalDocumentPort;
+  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   const writeAuditEvent = dependencies.writeAuditEvent || (await loadExecuteWriteAuditEvent());
 
   // Fail closed: audit BEFORE deleting, so a clinical document is never removed without a guaranteed

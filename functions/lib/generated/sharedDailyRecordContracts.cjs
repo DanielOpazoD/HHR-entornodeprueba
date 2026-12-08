@@ -36,7 +36,9 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS: () => RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS: () => SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   buildClinicalDerivedLayout: () => buildClinicalDerivedLayout,
+  buildRawGmailMimeMessage: () => buildRawGmailMimeMessage,
   calculateMinsalStats: () => calculateMinsalStats,
+  calculateRutVerifier: () => calculateRutVerifier,
   collectClinicalDerivedEpisodes: () => collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage: () => collectClinicalEpisodeCoverage,
   createEpisodeAdmissionTracker: () => createEpisodeAdmissionTracker,
@@ -51,13 +53,21 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   isClinicalAuthorityCallablePatchPath: () => isClinicalAuthorityCallablePatchPath,
   isClinicalCribDischarge: () => isClinicalCribDischarge,
   isClinicalDerivedDocId: () => isClinicalDerivedDocId,
+  isSameRutWithOtherVerifier: () => isSameRutWithOtherVerifier,
+  isValidRut: () => isValidRut,
   meetsClinicalDerivedClientVersion: () => meetsClinicalDerivedClientVersion,
   movementAccountsForBed: () => movementAccountsForBed,
   normalizeMovementReportingSnapshot: () => normalizeMovementReportingSnapshot,
+  normalizeRut: () => normalizeRut,
   normalizeSpecialty: () => normalizeSpecialty,
+  otherRutVerifierVariants: () => otherRutVerifierVariants,
   overlayClinicalDerived: () => overlayClinicalDerived,
   readClinicalDerivedLayout: () => readClinicalDerivedLayout,
+  removeAccents: () => removeAccents,
+  resolveGmailRestCredentials: () => resolveGmailRestCredentials,
+  sanitizeGmailHeaderValue: () => sanitizeGmailHeaderValue,
   seedClinicalCarryover: () => seedClinicalCarryover,
+  sendGmailRestMessage: () => sendGmailRestMessage,
   splitPatchPath: () => splitPatchPath
 });
 module.exports = __toCommonJS(sharedFunctionsContractsServerEntry_exports);
@@ -1705,6 +1715,179 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
     cma
   };
 }
+
+// src/utils/rutUtils.ts
+var normalizeRut = (rut) => (rut ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
+var calculateRutVerifier = (rutBody) => {
+  const cleaned = rutBody.replace(/\D/g, "");
+  let sum = 0;
+  let multiplier = 2;
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const digit = cleaned[i];
+    if (digit === void 0) continue;
+    sum += parseInt(digit, 10) * multiplier;
+    multiplier = multiplier === 7 ? 2 : multiplier + 1;
+  }
+  const remainder = 11 - sum % 11;
+  if (remainder === 11) return "0";
+  if (remainder === 10) return "K";
+  return remainder.toString();
+};
+var hasNonRutLetter = (value) => new RegExp("\\p{L}", "u").test(value.replace(/[kK](?=[^\p{L}\p{N}]*$)/u, ""));
+var isValidRut = (rut) => {
+  if (!rut) return false;
+  if (hasNonRutLetter(rut)) return false;
+  const cleaned = rut.replace(/[^0-9kK]/g, "").toUpperCase();
+  if (cleaned.length < 2 || cleaned.length > 9) return false;
+  const body = cleaned.slice(0, -1);
+  const verifier = cleaned.slice(-1);
+  if (!/^\d+$/.test(body)) return false;
+  const expectedVerifier = calculateRutVerifier(body);
+  return verifier === expectedVerifier;
+};
+var isSameRutWithOtherVerifier = (rut, other) => {
+  if (!isValidRut(rut) || !/^\s*[\d.]+-?[\dkK]\s*$/.test(other)) return false;
+  const expected = normalizeRut(rut);
+  const candidate = normalizeRut(other);
+  return candidate.length === expected.length && candidate.slice(0, -1) === expected.slice(0, -1) && candidate.slice(-1) !== expected.slice(-1);
+};
+var otherRutVerifierVariants = (rut) => {
+  if (!isValidRut(rut)) return [];
+  const body = normalizeRut(rut).slice(0, -1);
+  const valid = calculateRutVerifier(body);
+  return ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "K"].filter((verifier) => verifier !== valid).map((verifier) => `${body}-${verifier}`);
+};
+
+// src/shared/mail/gmailRestTransport.ts
+var GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
+var GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
+var sanitizeGmailHeaderValue = (value) => String(value || "").replace(/[\r\n]+/g, " ").trim();
+var encodeGmailMimeHeaderUtf8 = (value, alwaysEncode = false) => {
+  const clean = sanitizeGmailHeaderValue(value);
+  if (!alwaysEncode && /^[\x20-\x7e]*$/.test(clean)) return clean;
+  return `=?UTF-8?B?${Buffer.from(clean, "utf8").toString("base64")}?=`;
+};
+var createGmailHttpError = (message, status) => Object.assign(new Error(message), { status, response: { status } });
+var resolveGmailRestCredentials = (env = process.env, refreshTokenOverride) => {
+  const clientId = String(env.GMAIL_CLIENT_ID || "").trim();
+  const clientSecret = String(env.GMAIL_CLIENT_SECRET || "").trim();
+  const refreshToken = String(refreshTokenOverride || env.GMAIL_REFRESH_TOKEN || "").trim();
+  if (!clientId || !clientSecret || !refreshToken) return null;
+  return { clientId, clientSecret, refreshToken };
+};
+var buildRawGmailMimeMessage = ({
+  from,
+  recipients,
+  subject,
+  body,
+  attachment,
+  messageId,
+  alwaysEncodeSubject = false
+}) => {
+  const encodedBody = Buffer.from(String(body || ""), "utf8").toString("base64");
+  const subjectHeader = `Subject: ${encodeGmailMimeHeaderUtf8(subject, alwaysEncodeSubject)}`;
+  const messageIdLines = messageId ? [`Message-ID: ${messageId}`] : [];
+  if (!attachment?.buffer || !attachment?.filename) {
+    return Buffer.from(
+      [
+        `From: ${sanitizeGmailHeaderValue(from)}`,
+        `To: ${recipients.join(", ")}`,
+        subjectHeader,
+        ...messageIdLines,
+        "MIME-Version: 1.0",
+        "Content-Language: es-CL",
+        "Content-Type: text/plain; charset=UTF-8",
+        "Content-Transfer-Encoding: base64",
+        "Content-Disposition: inline",
+        "",
+        encodedBody
+      ].join("\r\n")
+    ).toString("base64url");
+  }
+  const boundary = "----=_Part_HHR_Santiago_0_123456789";
+  const safeFilename = sanitizeGmailHeaderValue(attachment.filename).replace(/"/g, "'");
+  const contentType = sanitizeGmailHeaderValue(
+    attachment.contentType || "application/octet-stream"
+  );
+  const attachmentBase64 = Buffer.isBuffer(attachment.buffer) ? attachment.buffer.toString("base64") : Buffer.from(attachment.buffer).toString("base64");
+  return Buffer.from(
+    [
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      "MIME-Version: 1.0",
+      "Content-Language: es-CL",
+      `From: ${sanitizeGmailHeaderValue(from)}`,
+      `To: ${recipients.join(", ")}`,
+      subjectHeader,
+      ...messageIdLines,
+      "",
+      `--${boundary}`,
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Language: es-CL",
+      "Content-Transfer-Encoding: base64",
+      "Content-Disposition: inline",
+      "",
+      encodedBody,
+      "",
+      `--${boundary}`,
+      `Content-Type: ${contentType}; name="${safeFilename}"`,
+      "MIME-Version: 1.0",
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; filename="${safeFilename}"`,
+      "",
+      attachmentBase64,
+      `--${boundary}--`
+    ].join("\r\n")
+  ).toString("base64url");
+};
+var sendGmailRestMessage = async ({
+  credentials,
+  raw,
+  timeoutMs,
+  fetchImpl = (url, init) => fetch(url, init)
+}) => {
+  const signal = typeof timeoutMs === "number" ? AbortSignal.timeout(timeoutMs) : void 0;
+  const tokenResponse = await fetchImpl(GOOGLE_OAUTH_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: credentials.clientId,
+      client_secret: credentials.clientSecret,
+      refresh_token: credentials.refreshToken,
+      grant_type: "refresh_token"
+    }),
+    ...signal ? { signal } : {}
+  });
+  if (!tokenResponse.ok) {
+    throw createGmailHttpError(
+      `Gmail OAuth2 token exchange failed (HTTP ${tokenResponse.status}).`,
+      tokenResponse.status
+    );
+  }
+  const tokenPayload = await tokenResponse.json();
+  if (typeof tokenPayload?.access_token !== "string" || !tokenPayload.access_token) {
+    throw new Error("Gmail OAuth2 token response omitted access_token.");
+  }
+  const sendResponse = await fetchImpl(GMAIL_SEND_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${tokenPayload.access_token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ raw }),
+    ...signal ? { signal } : {}
+  });
+  if (!sendResponse.ok) {
+    throw createGmailHttpError(
+      `Gmail API send failed (HTTP ${sendResponse.status}).`,
+      sendResponse.status
+    );
+  }
+  const payload = await sendResponse.json().catch(() => ({}));
+  return {
+    id: typeof payload.id === "string" ? payload.id : "",
+    ...typeof payload.threadId === "string" ? { threadId: payload.threadId } : {}
+  };
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CLIENT_RUNTIME_CONTRACT_VERSION_FIELD,
@@ -1721,7 +1904,9 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   buildClinicalDerivedLayout,
+  buildRawGmailMimeMessage,
   calculateMinsalStats,
+  calculateRutVerifier,
   collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage,
   createEpisodeAdmissionTracker,
@@ -1736,12 +1921,20 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   isClinicalAuthorityCallablePatchPath,
   isClinicalCribDischarge,
   isClinicalDerivedDocId,
+  isSameRutWithOtherVerifier,
+  isValidRut,
   meetsClinicalDerivedClientVersion,
   movementAccountsForBed,
   normalizeMovementReportingSnapshot,
+  normalizeRut,
   normalizeSpecialty,
+  otherRutVerifierVariants,
   overlayClinicalDerived,
   readClinicalDerivedLayout,
+  removeAccents,
+  resolveGmailRestCredentials,
+  sanitizeGmailHeaderValue,
   seedClinicalCarryover,
+  sendGmailRestMessage,
   splitPatchPath
 });

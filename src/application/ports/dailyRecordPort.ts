@@ -186,7 +186,6 @@ export interface DailyRecordRepositoryPort extends DailyRecordReadPort, DailyRec
     callback: (result: DailyRecordReadResult) => void,
     onFailure?: (result: DailyRecordReadResult) => void
   ) => () => void;
-  deleteDay: (date: string) => Promise<void>;
   copyPatientToDateDetailed: (
     sourceDate: string,
     sourceBedId: string,
@@ -234,7 +233,6 @@ export const defaultDailyRecordRepositoryPort: DailyRecordRepositoryPort = {
   adoptAuthoritativeRecord: adoptAuthoritativeDailyRecord,
   subscribeDetailed: (date, callback, onFailure) =>
     createLazySubscription(date, callback, onFailure),
-  deleteDay: deleteDailyRecord,
   copyPatientToDateDetailed: (sourceDate, sourceBedId, targetDate, targetBedId) =>
     withInitializationService(service =>
       service.copyPatientToDateDetailed(sourceDate, sourceBedId, targetDate, targetBedId)

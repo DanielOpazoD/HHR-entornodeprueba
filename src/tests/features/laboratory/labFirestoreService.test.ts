@@ -19,9 +19,10 @@ vi.mock('@/constants/firestorePaths', () => ({
   getLabResultsPath: () => 'hospitals/test/labResults',
 }));
 
-vi.mock('@/services/repositories/repositoryFirestoreRuntime', () => ({
-  defaultRepositoryFirestoreRuntime: {
+vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
+  defaultFirestoreServiceRuntime: {
     getDb: () => ({ id: 'db' }),
+    ready: Promise.resolve(),
   },
 }));
 

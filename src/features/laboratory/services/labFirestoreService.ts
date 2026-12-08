@@ -10,7 +10,7 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { getLabResultsPath } from '@/constants/firestorePaths';
 import { createScopedLogger } from '@/services/utils/loggerScope';
-import { defaultRepositoryFirestoreRuntime } from '@/services/repositories/repositoryFirestoreRuntime';
+import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { LabResultRow, SyslabExamItem, SyslabExamDetail } from '@/types/domain/labExamTypes';
 
 const logger = createScopedLogger('labFirestoreService');
@@ -50,7 +50,7 @@ export interface LabResultsDocument {
 /** Normalize RUT for use as Firestore document ID. */
 const normalizeRutForDocId = (rut: string): string => rut.replace(/\./g, '').trim();
 
-const getDb = () => defaultRepositoryFirestoreRuntime.getDb();
+const getDb = () => defaultFirestoreServiceRuntime.getDb();
 
 /**
  * Save parsed lab exam results to Firestore.

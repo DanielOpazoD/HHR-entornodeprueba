@@ -51,3 +51,18 @@ export { calculateMinsalStats } from './calculations/minsal/calculator';
 export { createEpisodeAdmissionTracker } from './calculations/minsal/episodeTracker';
 export { normalizeMovementReportingSnapshot } from './calculations/minsal/movementCompatibility';
 export { normalizeSpecialty } from './calculations/minsal/normalization';
+
+export {
+  calculateRutVerifier,
+  isSameRutWithOtherVerifier,
+  isValidRut,
+  normalizeRut,
+  otherRutVerifierVariants,
+} from '../utils/rutUtils';
+export { removeAccents } from '../utils/stringUtils';
+export {
+  buildRawGmailMimeMessage,
+  resolveGmailRestCredentials,
+  sanitizeGmailHeaderValue,
+  sendGmailRestMessage,
+} from '../shared/mail/gmailRestTransport';

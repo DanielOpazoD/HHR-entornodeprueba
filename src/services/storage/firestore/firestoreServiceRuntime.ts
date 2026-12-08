@@ -1,6 +1,12 @@
 import type { Firestore } from 'firebase/firestore';
-import { defaultFirestoreRuntime } from '@/services/firebase-runtime/firestoreRuntime';
-import type { FirestoreRuntime } from '@/services/firebase-runtime/firestoreRuntime';
+import {
+  defaultFirebaseConfigRuntimeAdapter,
+  type FirebaseConfigRuntimeAdapter,
+} from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
+
+export interface FirestoreReadyRuntimePort {
+  ready?: Promise<void>;
+}
 
 export interface FirestoreServiceRuntimePort {
   getDb: () => Firestore;
@@ -8,11 +14,32 @@ export interface FirestoreServiceRuntimePort {
 }
 
 export const createFirestoreServiceRuntime = (
-  runtime: FirestoreRuntime = defaultFirestoreRuntime
+  adapter: Pick<
+    FirebaseConfigRuntimeAdapter,
+    'getDb' | 'readyFirestore'
+  > = defaultFirebaseConfigRuntimeAdapter
 ): FirestoreServiceRuntimePort => ({
-  getDb: () => runtime.db,
-  ready: runtime.ready as Promise<void>,
+  getDb: () => adapter.getDb(),
+  get ready() {
+    return adapter.readyFirestore as Promise<void>;
+  },
 });
 
 export const defaultFirestoreServiceRuntime: FirestoreServiceRuntimePort =
   createFirestoreServiceRuntime();
+
+export const ensureFirestoreRuntimeReady = async (
+  runtime: FirestoreReadyRuntimePort
+): Promise<void> => {
+  if (runtime.ready) {
+    await runtime.ready;
+  }
+};
+
+export const runWithFirestoreRuntime = async <TRuntime extends FirestoreReadyRuntimePort, TResult>(
+  runtime: TRuntime,
+  operation: () => Promise<TResult>
+): Promise<TResult> => {
+  await ensureFirestoreRuntimeReady(runtime);
+  return operation();
+};

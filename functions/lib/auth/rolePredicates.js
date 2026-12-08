@@ -24,7 +24,7 @@ const CLINICAL_DOCUMENT_PDF_RENDER_ROLES = new Set([
   'editor',
 ]);
 
-// Same roles as Netlify's MMRAD_ALLOWED_ROLES (mmrad-session.ts); the parity test keeps them equal.
+// Aligned with roleAccessMatrix MMRAD read roles; the parity test keeps them equal.
 const MMRAD_ALLOWED_ROLES = new Set([
   'admin',
   'nurse_hospital',

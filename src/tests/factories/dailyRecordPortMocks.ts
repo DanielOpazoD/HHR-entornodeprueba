@@ -37,7 +37,6 @@ export const createMockDailyRecordRepositoryPort = (
   subscribeDetailed: vi
     .fn<DailyRecordRepositoryPort['subscribeDetailed']>()
     .mockReturnValue(() => undefined),
-  deleteDay: vi.fn<DailyRecordRepositoryPort['deleteDay']>().mockResolvedValue(undefined),
   copyPatientToDateDetailed: vi.fn<DailyRecordRepositoryPort['copyPatientToDateDetailed']>(),
   ...overrides,
 });

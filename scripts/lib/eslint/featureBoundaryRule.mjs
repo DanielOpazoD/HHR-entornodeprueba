@@ -65,10 +65,7 @@ export const featureBoundaryRule = {
       ).replace(/\.[cm]?[jt]sx?$/, '');
       if (
         context.options[0]?.checkPorts &&
-        [
-          'src/services/repositories/ClinicalDocumentRepository',
-          'src/services/integrations/censusEmailService',
-        ].includes(service)
+        ['src/services/integrations/censusEmailService'].includes(service)
       )
         context.report({ node: source, messageId: 'port', data: { target: raw } });
       if (!from || !target.startsWith('@/features/')) return;

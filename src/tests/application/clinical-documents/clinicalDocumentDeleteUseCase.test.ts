@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { executeDeleteClinicalDocument } from '@/application/clinical-documents/clinicalDocumentUseCases';
-import type { ClinicalDocumentPort } from '@/application/ports/clinicalDocumentPort';
+import {
+  executeDeleteClinicalDocument,
+  type ClinicalDocumentPort,
+} from '@/application/clinical-documents/clinicalDocumentUseCases';
 
 const buildPort = () =>
   ({ delete: vi.fn(async () => undefined) }) as unknown as ClinicalDocumentPort;

@@ -9,7 +9,6 @@ export {
   firestoreDb,
 } from '@/services/storage/firestore/firestoreDatabaseProvider';
 export type {
-  IDatabaseBatch,
   IDatabaseProvider,
   OrderByConstraint,
   QueryConstraint,
@@ -24,8 +23,8 @@ export type { FirestoreDocumentRuntimePort } from '@/services/storage/firestore/
 export {
   ensureFirestoreRuntimeReady,
   runWithFirestoreRuntime,
-} from '@/services/storage/firestore/firestoreRuntimeSupport';
-export type { FirestoreReadyRuntimePort } from '@/services/storage/firestore/firestoreRuntimeSupport';
+} from '@/services/storage/firestore/firestoreServiceRuntime';
+export type { FirestoreReadyRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 
 export {
   getAvailableDatesFromFirestore,

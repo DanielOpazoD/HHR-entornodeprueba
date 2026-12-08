@@ -93,7 +93,13 @@ export const executeBackupCensusExcel = async (
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
 
-    await defaultCensusEmailDeliveryPort.uploadBackup(blob, normalizedInput.currentDateString);
+    const uploadResult = await defaultCensusEmailDeliveryPort.uploadBackupWithResult(
+      blob,
+      normalizedInput.currentDateString
+    );
+    if (uploadResult.status !== 'success') {
+      return createApplicationFailed(null, uploadResult.issues);
+    }
 
     return createApplicationSuccess({
       archivedDate: normalizedInput.currentDateString,

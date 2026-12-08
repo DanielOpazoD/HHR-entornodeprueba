@@ -16,7 +16,6 @@ vi.mock('@/services/admin/utils/auditUtils', () => ({
 import {
   logRepositoryConflictAutoMerged,
   logRepositoryConflictVersionRestored,
-  setRepositoryConflictLogger,
 } from '@/services/repositories/ports/repositoryAuditPort';
 
 describe('repositoryAuditPort', () => {
@@ -24,32 +23,6 @@ describe('repositoryAuditPort', () => {
     vi.clearAllMocks();
     auditMocks.getCurrentUserEmail.mockReturnValue('doctor@hospital.cl');
     auditMocks.logAuditEvent.mockResolvedValue('queued');
-    setRepositoryConflictLogger(null);
-  });
-
-  it('uses injected logger when available', async () => {
-    const logger = vi.fn().mockResolvedValue(undefined);
-    setRepositoryConflictLogger(logger);
-
-    await logRepositoryConflictAutoMerged('2026-02-19', {
-      changedPaths: ['*'],
-      policyVersion: '2026-02-v2',
-      entryCount: 1,
-      strategyBreakdown: { scalar_policy: 1 },
-      winnerBreakdown: { local: 1 },
-      reasonBreakdown: { default_local_priority: 1 },
-      samplePaths: ['beds.R1.pathology'],
-      assessment: {
-        riskLevel: 'low',
-        reviewRecommended: false,
-        reviewReasons: [],
-        localDominantPaths: ['beds.R1.pathology'],
-        remoteProtectedPaths: [],
-      },
-    });
-
-    expect(logger).toHaveBeenCalledTimes(1);
-    expect(auditMocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
   it('writes conflict auto-merge events through the audit service', async () => {

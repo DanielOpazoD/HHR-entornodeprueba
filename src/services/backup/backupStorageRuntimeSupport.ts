@@ -1,30 +1,30 @@
 import { getDownloadURL, ref } from 'firebase/storage';
 import {
-  defaultBackupStorageRuntime,
-  type BackupStorageRuntime,
-} from '@/services/firebase-runtime/backupRuntime';
+  defaultStorageRuntime,
+  type StorageRuntime,
+} from '@/services/firebase-runtime/storageRuntime';
 import { classifyStorageError } from '@/services/backup/storageErrorPolicy';
-import type { StorageLookupResult } from '@/services/backup/storageLookupContracts';
-import {
-  withStorageDeadline,
-  withStorageLookupTimeout,
-} from '@/services/backup/storageLookupContracts';
+import { withStorageDeadline } from '@/services/backup/storageLookupContracts';
 import { DEFAULT_FILES_TIMEOUT_MS } from '@/services/backup/storageListSupport';
 
 export type BackupStorageMutationStatus =
-  | 'success'
-  | 'permission_denied'
-  | 'not_found'
-  | 'invalid_date'
-  | 'timeout'
-  | 'unknown';
+  'success' | 'permission_denied' | 'not_found' | 'invalid_date' | 'timeout' | 'unknown';
 
 export type BackupStorageMutationResult<T = null> =
   | { status: 'success'; data: T }
   | { status: BackupStorageMutationStatus; error: unknown; data: null };
 
+export const assertStorageAvailable = (
+  storageInstance: unknown,
+  serviceName: string,
+  operation: string
+): void => {
+  if (storageInstance) return;
+  throw new Error(`[${serviceName}] Firebase Storage not initialized for ${operation}`);
+};
+
 export const resolveBackupStorage = async (
-  runtime: Pick<BackupStorageRuntime, 'ready' | 'getStorage'>
+  runtime: Pick<StorageRuntime, 'ready' | 'getStorage'>
 ) => {
   await runtime.ready;
   return runtime.getStorage();
@@ -33,7 +33,7 @@ export const resolveBackupStorage = async (
 export const readBackupDownloadUrl = async (
   fullPath: string,
   isCurrent: () => boolean,
-  runtime: Pick<BackupStorageRuntime, 'ready' | 'getStorage'> = defaultBackupStorageRuntime
+  runtime: Pick<StorageRuntime, 'ready' | 'getStorage'> = defaultStorageRuntime
 ): Promise<string> => {
   const read = async () => {
     const storage = await resolveBackupStorage(runtime);
@@ -81,9 +81,3 @@ export const createBackupMutationResultFromError = <T = null>(
 
 export const resolveDeleteMutationStatus = (error: unknown): BackupStorageMutationStatus =>
   classifyStorageError(error) === 'permission_denied' ? 'permission_denied' : 'not_found';
-
-export const runStorageLookupWithTimeout = (
-  promise: Promise<StorageLookupResult>,
-  timeoutMs: number,
-  onTimeout?: () => void
-): Promise<StorageLookupResult> => withStorageLookupTimeout(promise, timeoutMs, onTimeout);

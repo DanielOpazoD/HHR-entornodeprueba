@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   repository: {
     getForDateWithMeta: vi.fn(),
     initializeDay: vi.fn(),
-    deleteDay: vi.fn(),
+    delete: vi.fn(),
   },
   defaultRead: vi.fn(),
   defaultDelete: vi.fn(),
@@ -81,9 +81,9 @@ it('deletes through the injected repository only after successful audit', async 
   await act(async () => {
     await result.current.resetDay();
   });
-  expect(mocks.repository.deleteDay).toHaveBeenCalledWith('2026-07-17');
+  expect(mocks.repository.delete).toHaveBeenCalledWith('2026-07-17');
   expect(mocks.audit.mock.invocationCallOrder[0]).toBeLessThan(
-    mocks.repository.deleteDay.mock.invocationCallOrder[0]
+    mocks.repository.delete.mock.invocationCallOrder[0]
   );
   expect(mocks.defaultDelete).not.toHaveBeenCalled();
 });
@@ -93,7 +93,7 @@ it('keeps the audit failure closed for the injected repository', async () => {
   await act(async () => {
     await result.current.resetDay();
   });
-  expect(mocks.repository.deleteDay).not.toHaveBeenCalled();
+  expect(mocks.repository.delete).not.toHaveBeenCalled();
   expect(mocks.defaultDelete).not.toHaveBeenCalled();
 });
 

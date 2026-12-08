@@ -9,7 +9,7 @@ import { doc, runTransaction } from 'firebase/firestore';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
 import { reportBasicReadPermissionDenied } from '@/services/auth/sessionPermissionStormDetector';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
-import { ensureFirestoreRuntimeReady } from './firestoreRuntimeSupport';
+import { ensureFirestoreRuntimeReady } from './firestoreServiceRuntime';
 import {
   applyCatalogChanges,
   diffCatalog,

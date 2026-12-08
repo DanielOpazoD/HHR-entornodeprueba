@@ -10,7 +10,7 @@ import { useTransferModalForm } from '@/features/census/components/movements/use
 import type { TransferModalProps } from '@/features/census/types/censusActionModalContracts';
 import { useOptionalDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useOptionalDailyRecordPatch } from '@/context/useDailyRecordScopedActions';
-import { useOptionalRepositories } from '@/context/RepositoryContext';
+import { useRepositories } from '@/context/RepositoryContext';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
 import {
@@ -60,7 +60,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
 }) => {
   const record = useOptionalDailyRecordRecord();
   const patchRecord = useOptionalDailyRecordPatch();
-  const repository = useOptionalRepositories()?.dailyRecord;
+  const repository = useRepositories()?.dailyRecord;
   const recordRef = useLatestRef(record);
   const patient =
     isOpen && !isEditing && bedId && record?.date === recordDate ? record.beds[bedId] : undefined;

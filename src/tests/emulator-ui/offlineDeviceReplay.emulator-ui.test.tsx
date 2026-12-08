@@ -10,7 +10,6 @@ import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
-import { DefaultRepositoryProvider } from '@/context/RepositoryContext';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import { useBedManagement } from '@/hooks/useBedManagement';
@@ -246,7 +245,7 @@ const censusHere = async (holder: Holder, fixture?: 'installed-cvc' | 'partial-d
   setDailyRecordQueryData(client, date, day);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <DefaultRepositoryProvider>{children}</DefaultRepositoryProvider>
+      <>{children}</>
     </QueryClientProvider>
   );
   let gesture: Promise<boolean> | undefined;

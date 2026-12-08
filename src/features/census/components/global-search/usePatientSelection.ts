@@ -33,8 +33,8 @@ import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRunti
 const loadPatientHistory = createCachedRuntimeLoader(
   () => import('@/features/census/services/patientHistoryService')
 );
-const loadClinicalDocPort = createCachedRuntimeLoader(
-  () => import('@/application/ports/clinicalDocumentPort')
+const loadClinicalDocRepo = createCachedRuntimeLoader(
+  () => import('@/services/repositories/ClinicalDocumentRepository')
 );
 const loadClinicalDocPdf = createCachedRuntimeLoader(() => import('@/features/clinical-documents'));
 
@@ -218,7 +218,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
       });
 
       try {
-        const docMod = await loadClinicalDocPort();
+        const docMod = await loadClinicalDocRepo();
         const candidateKeys = buildPatientSelectionDocumentLookupKeys(parsed);
 
         let foundDocs: ClinicalDocSummary[] = [];
@@ -227,7 +227,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
           const candidateDate = parsePatientSelectionEpisodeLookupKey(candidateKey)?.admissionDate;
           const exactDay = candidateDate === parsed.admissionDate;
           if (!candidateDate || (!exactDay && admissionDates.has(candidateDate))) continue;
-          const records = await docMod.defaultClinicalDocumentPort.listByEpisode(candidateKey);
+          const records = await docMod.ClinicalDocumentRepository.listByEpisode(candidateKey);
           // An adjacent key is only a lookup hint. The saved admission or originating census
           // must place a legacy document in the requested stay.
           const docs = records.filter(document => {
@@ -272,9 +272,9 @@ export function usePatientSelection(): UsePatientSelectionReturn {
   /** Generate a clinical document PDF and open it in a new browser tab for preview. */
   const downloadDocumentPdf = useCallback(async (docId: string, _docType: string) => {
     try {
-      const [docMod, pdfMod] = await Promise.all([loadClinicalDocPort(), loadClinicalDocPdf()]);
+      const [docMod, pdfMod] = await Promise.all([loadClinicalDocRepo(), loadClinicalDocPdf()]);
 
-      const record = await docMod.defaultClinicalDocumentPort.get(docId);
+      const record = await docMod.ClinicalDocumentRepository.get(docId);
       if (!record) {
         globalPatientSearchLogger.warn(`Document not found for PDF preview: ${docId}`);
         return;

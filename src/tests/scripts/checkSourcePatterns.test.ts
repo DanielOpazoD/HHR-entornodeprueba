@@ -101,14 +101,6 @@ describe('ESLint-migrated source rules', () => {
     ).toBe(true);
     expect(
       (
-        await lint(
-          'src/a.ts',
-          "import { db } from '@/services/firebase-runtime/firestoreRuntime'; void db;"
-        )
-      ).some(m => m.ruleId === 'no-restricted-syntax')
-    ).toBe(true);
-    expect(
-      (
         await lint('src/a.ts', "import { can } from '@/shared/access/rolePermissions'; void can;")
       ).some(m => m.ruleId === 'no-restricted-syntax')
     ).toBe(true);
