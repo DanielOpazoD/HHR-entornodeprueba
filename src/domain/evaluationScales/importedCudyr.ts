@@ -9,10 +9,7 @@
  */
 
 import type { ImportedCudyr } from '@/types/domain/evaluationScores';
-import {
-  calendarStampInClinicalTimeZone,
-  getClinicalCalendarDateISO,
-} from '@/utils/clinicalTimeZone';
+import { getClinicalCalendarDateISO, readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 
 export const previousCensusIsoDay = (isoDay: string): string => {
   const [year = NaN, month = NaN, day = NaN] = isoDay.split('-').map(Number);
@@ -22,10 +19,9 @@ export const previousCensusIsoDay = (isoDay: string): string => {
 
 /** Resolves the census/night-shift date that owns an official CUDYR application. */
 export const resolveCudyrOwningCensusDay = (recordedAt: string): string | null => {
-  const epoch = Date.parse(recordedAt);
-  if (Number.isNaN(epoch)) return null;
-  const { iso, hhmm } = calendarStampInClinicalTimeZone(new Date(epoch));
-  return hhmm < '12:00' ? previousCensusIsoDay(iso) : iso;
+  const stamp = readClinicalTimestamp(recordedAt);
+  if (!stamp) return null;
+  return stamp.hhmm < '12:00' ? previousCensusIsoDay(stamp.iso) : stamp.iso;
 };
 
 /**

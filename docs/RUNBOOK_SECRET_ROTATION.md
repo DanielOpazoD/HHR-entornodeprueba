@@ -103,8 +103,7 @@ Aplicar para cualquier secreto del inventario. Pasos específicos por secreto en
 3. Introducir el mismo valor mediante la entrada segura de Firebase CLI con
    `firebase functions:secrets:set MEDICAL_HANDOFF_SHARED_SECRET`.
 4. Si cambia el despliegue, actualizar también `MEDICAL_HANDOFF_APPS_SCRIPT_URL` con la URL `/exec`.
-5. Desplegar `openMedicalHandoffSpreadsheetSantiago` y ejecutar el smoke test descrito en
-   `docs/features/medical-handoff-google-sheet.md`.
+5. Desplegar `openMedicalHandoffSpreadsheetSantiago` y ejecutar un smoke test controlado de apertura/actualización de planilla médica (ver `functions/lib/handoff/` y pruebas asociadas).
 6. Si el smoke test falla, restaurar el valor anterior compatible tanto en
    `HHR_HANDOFF_SHARED_SECRET` como en `MEDICAL_HANDOFF_SHARED_SECRET`, volver a desplegar la
    función y repetir el smoke test. No eliminar ningún despliegue durante este rollback.

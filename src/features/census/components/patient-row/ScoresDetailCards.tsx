@@ -14,13 +14,10 @@ import type {
 } from '@/features/census/controllers/evaluationScoresCellController';
 import { CUDYR_BAND, NEUTRAL_TOKENS, tokensFor } from './scoresDetailTokens';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 
-const formatCudyrTime = (value?: string): string => {
-  const epoch = Date.parse(value ?? '');
-  if (Number.isNaN(epoch)) return '';
-  return calendarStampInClinicalTimeZone(new Date(epoch)).hhmm;
-};
+const formatCudyrTime = (value?: string): string =>
+  value ? (readClinicalTimestamp(value)?.hhmm ?? '') : '';
 
 /** Reapplication timing stays factual without an alarm color or icon. */
 const ReapplyPill: React.FC<{ label: string }> = ({ label }) => (

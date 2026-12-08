@@ -1,5 +1,5 @@
 import React from 'react';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 import type {
   NeonatalPlacementReview as Review,
   NeonatalPlacementResolution,
@@ -15,8 +15,8 @@ export const neonatalEffectiveInstants = (local: string): string[] => {
   const matches = ['-05:00', '-06:00']
     .map(offset => `${local}:00${offset}`)
     .filter(iso => {
-      const stamp = calendarStampInClinicalTimeZone(new Date(iso));
-      return `${stamp.iso}T${stamp.hhmm}` === local;
+      const stamp = readClinicalTimestamp(iso);
+      return Boolean(stamp && `${stamp.iso}T${stamp.hhmm}` === local);
     });
   return matches;
 };
@@ -59,7 +59,7 @@ export const NeonatalPlacementReview: React.FC<{
           );
         const choice = choices.find(c => c.episodeId === review.episodeId);
         const selectedTime = choice?.effectiveAt
-          ? calendarStampInClinicalTimeZone(new Date(choice.effectiveAt))
+          ? readClinicalTimestamp(choice.effectiveAt)
           : undefined;
         const localTime =
           localTimes[review.episodeId] ??
