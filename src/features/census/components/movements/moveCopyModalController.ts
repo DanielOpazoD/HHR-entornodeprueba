@@ -16,10 +16,11 @@ export interface MoveCopyBedOptionModel {
   id: string;
   name: string;
   isOccupied: boolean;
+  isBlocked: boolean;
   isUnverified: boolean;
   isDisabled: boolean;
   isSelected: boolean;
-  statusLabel: 'Ocupada' | 'Libre' | 'Sin verificar';
+  statusLabel: 'Ocupada' | 'Bloqueada' | 'Libre' | 'Sin verificar';
 }
 
 const MOVE_COPY_DATE_OPTIONS: readonly MoveCopyDateOption[] = [
@@ -130,19 +131,29 @@ export const resolveMoveCopyBedOptions = ({
     .filter(bed => (isCopyingToAnotherDate ? true : bed.id !== sourceBedId))
     .map(bed => {
       const isSameSourceBed = bed.id === sourceBedId;
-      const hasPatientName = Boolean(targetRecord?.beds?.[bed.id]?.patientName);
+      const targetBed = targetRecord?.beds?.[bed.id];
+      const hasPatientName = Boolean(targetBed?.patientName);
+      const isBlocked = Boolean(targetBed?.isBlocked);
       const isUnverified = availabilityUnverified && !targetRecord;
       const isSelected = targetBedId === bed.id;
-      const isDisabled = hasPatientName || (isSameSourceBed && !isCopyingToAnotherDate);
+      const isDisabled =
+        hasPatientName || isBlocked || (isSameSourceBed && !isCopyingToAnotherDate);
 
       return {
         id: bed.id,
         name: bed.name,
         isOccupied: hasPatientName,
+        isBlocked,
         isUnverified,
         isDisabled,
         isSelected,
-        statusLabel: hasPatientName ? 'Ocupada' : isUnverified ? 'Sin verificar' : 'Libre',
+        statusLabel: isBlocked
+          ? 'Bloqueada'
+          : hasPatientName
+            ? 'Ocupada'
+            : isUnverified
+              ? 'Sin verificar'
+              : 'Libre',
       };
     });
 };

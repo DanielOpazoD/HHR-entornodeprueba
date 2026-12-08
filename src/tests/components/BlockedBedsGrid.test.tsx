@@ -41,4 +41,28 @@ describe('BlockedBedsGrid', () => {
     fireEvent.click(button);
     expect(onBedClick).not.toHaveBeenCalled();
   });
+
+  it('marks occupied unblocked beds as Ocupada and disables blocking them', () => {
+    const onBedClick = vi.fn();
+    render(
+      <BlockedBedsGrid
+        beds={[
+          { id: 'R1', name: 'R1', isBlocked: false, isOccupied: true },
+          { id: 'R2', name: 'R2', isBlocked: true, isOccupied: true, blockedReason: 'Aislamiento' },
+        ]}
+        disabled={false}
+        onBedClick={onBedClick}
+      />
+    );
+
+    const occupiedBtn = screen.getByRole('button', { name: 'Gestionar cama R1: Ocupada' });
+    expect(occupiedBtn).toBeDisabled();
+    fireEvent.click(occupiedBtn);
+    expect(onBedClick).not.toHaveBeenCalled();
+
+    const blockedBtn = screen.getByRole('button', { name: 'Gestionar cama R2: Bloqueada' });
+    expect(blockedBtn).not.toBeDisabled();
+    fireEvent.click(blockedBtn);
+    expect(onBedClick).toHaveBeenCalledTimes(1);
+  });
 });

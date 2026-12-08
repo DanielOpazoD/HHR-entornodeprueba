@@ -25,6 +25,22 @@ describe('patientMovementUndoController', () => {
     }
   });
 
+  it('blocks restore when main bed is blocked', () => {
+    const bedId = 'R1';
+    const resolution = resolveUndoPatientMovement({
+      bedData: { ...createEmptyPatient(bedId), isBlocked: true, blockedReason: 'Aislamiento' },
+      bedId,
+      isNested: false,
+      originalData: { ...createEmptyPatient(bedId), patientName: 'Paciente A' },
+      createEmptyPatient,
+    });
+
+    expect(resolution.ok).toBe(false);
+    if (!resolution.ok) {
+      expect(resolution.error.code).toBe('MAIN_BED_BLOCKED');
+    }
+  });
+
   it('blocks restore when main bed is occupied', () => {
     const bedId = 'R1';
     const resolution = resolveUndoPatientMovement({

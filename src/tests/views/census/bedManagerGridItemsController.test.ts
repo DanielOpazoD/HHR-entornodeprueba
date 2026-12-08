@@ -26,9 +26,15 @@ describe('bedManagerGridItemsController', () => {
       id: 'R1',
       name: 'R1',
       isBlocked: true,
+      isOccupied: true,
       blockedReason: 'Aislamiento',
     });
-    expect(r2?.isBlocked).toBe(false);
+    expect(r2).toMatchObject({
+      id: 'R2',
+      isBlocked: false,
+      isOccupied: true,
+    });
+    expect(items.find(item => item.id === 'R3')?.isOccupied).toBe(false);
     expect(e1).toBeUndefined();
   });
 });

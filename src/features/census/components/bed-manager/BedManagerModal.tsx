@@ -65,6 +65,7 @@ export const BedManagerModal: React.FC<BedManagerModalProps> = ({ isOpen, onClos
                 handleBedClick({
                   bedId: bed.id,
                   isBlocked: bed.isBlocked,
+                  isOccupied: bed.isOccupied,
                   blockedReason: bed.blockedReason || '',
                 })
               }

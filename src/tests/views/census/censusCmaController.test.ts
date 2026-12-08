@@ -185,6 +185,42 @@ describe('censusCmaController', () => {
     });
   });
 
+  it('refuses to build a CMA undo patch when the original bed is occupied or blocked', () => {
+    const originalData = DataFactory.createMockPatient('R3', {
+      patientName: 'Paciente A',
+      clinicalEpisodeId: 'ep-a',
+    });
+    const item = DataFactory.createMockCMA({
+      id: 'cma-guard',
+      originalBedId: 'R3',
+      patientName: 'Paciente A',
+      originalData,
+    });
+
+    const occupiedRecord = DataFactory.createMockDailyRecord('2026-03-20', {
+      beds: {
+        R3: DataFactory.createMockPatient('R3', {
+          patientName: 'Paciente B',
+          clinicalEpisodeId: 'ep-b',
+        }),
+      },
+      cma: [item],
+    });
+    expect(buildUndoCmaPatch(occupiedRecord, item)).toBeNull();
+
+    const blockedRecord = DataFactory.createMockDailyRecord('2026-03-20', {
+      beds: {
+        R3: DataFactory.createMockPatient('R3', {
+          patientName: '',
+          isBlocked: true,
+          blockedReason: 'Aislamiento',
+        }),
+      },
+      cma: [item],
+    });
+    expect(buildUndoCmaPatch(blockedRecord, item)).toBeNull();
+  });
+
   it('returns explicit error when confirm dialog rejects', async () => {
     const item = DataFactory.createMockCMA({
       originalBedId: 'R1',

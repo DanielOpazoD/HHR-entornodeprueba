@@ -242,11 +242,13 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
                       <div
                         className={clsx(
                           'w-1.5 h-1.5 rounded-full shrink-0',
-                          bed.isOccupied
-                            ? 'bg-amber-400'
-                            : bed.isUnverified
-                              ? 'bg-slate-400'
-                              : 'bg-emerald-400'
+                          bed.isBlocked
+                            ? 'bg-red-400'
+                            : bed.isOccupied
+                              ? 'bg-amber-400'
+                              : bed.isUnverified
+                                ? 'bg-slate-400'
+                                : 'bg-emerald-400'
                         )}
                       />
                     </div>

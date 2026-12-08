@@ -69,12 +69,12 @@ const sanitizeTelemetryErrorMessage = errorMessage => {
   if (typeof errorMessage !== 'string') return null;
   const trimmed = errorMessage.trim();
   if (!trimmed) return null;
-  // Strip parenthesized patient names (e.g. "La cama R1 (Juan Pérez) tiene un paciente...")
+  // Strip parenthesized patient names (including multi-bed lists and nested "(cuna RN)" cribs)
   // so operational telemetry in Firestore never stores patient names.
-  return trimmed
-    .replace(/(La cama [^\n(]+?)\s*\([^)]+\)/g, '$1')
-    .replace(/\s{2,}/g, ' ')
-    .slice(0, 240);
+  const sanitized = trimmed.includes('La cama ')
+    ? trimmed.replace(/\s*\((?!cuna RN\))[^)]+\)/g, '')
+    : trimmed;
+  return sanitized.replace(/\s{2,}/g, ' ').slice(0, 240);
 };
 
 /**
@@ -183,5 +183,6 @@ module.exports = {
   buildAuthorityResponse,
   idempotentAuthority,
   recordAuthorityTelemetry,
+  sanitizeTelemetryErrorMessage,
   writePostCommitHistorySnapshot,
 };

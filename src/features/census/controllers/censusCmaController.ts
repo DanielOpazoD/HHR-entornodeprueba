@@ -20,6 +20,7 @@ export interface CmaUndoRuntimeActions {
   updatePatientMultiple: (bedId: string, fields: Partial<PatientData>) => void;
   deleteCMA: (id: string) => void;
   undoCMA?: (item: CMAData) => void;
+  beds?: Record<string, PatientData | undefined> | null;
 }
 
 export interface CmaDeleteRuntimeActions {
@@ -30,7 +31,7 @@ export interface CmaDeleteRuntimeActions {
 export type CmaUndoOutcome = 'not_restorable' | 'cancelled' | 'restored';
 export type CmaUndoRuntimeResult = ControllerResult<
   { outcome: CmaUndoOutcome },
-  'CONFIRMATION_FAILED'
+  'CONFIRMATION_FAILED' | 'MAIN_BED_OCCUPIED' | 'MAIN_BED_BLOCKED'
 >;
 export type CmaDeleteOutcome = 'cancelled' | 'deleted';
 export type CmaDeleteRuntimeResult = ControllerResult<
@@ -78,6 +79,20 @@ export const executeUndoCmaController = async (
     }
 
     return ok({ outcome: 'not_restorable' });
+  }
+
+  const targetBed = actions.beds?.[item.originalBedId];
+  if (targetBed?.isBlocked) {
+    return failWithCode(
+      'MAIN_BED_BLOCKED',
+      `No se puede deshacer el egreso CMA de ${item.patientName} porque la cama ${item.originalBedId} está bloqueada.`
+    );
+  }
+  if (targetBed?.patientName?.trim() || targetBed?.clinicalCrib?.patientName?.trim()) {
+    return failWithCode(
+      'MAIN_BED_OCCUPIED',
+      `No se puede deshacer el egreso CMA de ${item.patientName} porque la cama ${item.originalBedId} ya está ocupada por otro paciente.`
+    );
   }
 
   let confirmed = false;

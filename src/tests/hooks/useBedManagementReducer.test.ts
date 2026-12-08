@@ -340,4 +340,35 @@ describe('bedManagementReducer firstSeenDate anchoring', () => {
       }),
     });
   });
+
+  it('refuses to block an occupied bed while still allowing unblocking an already blocked bed', () => {
+    const record = DataFactory.createMockDailyRecord('2026-04-11');
+    record.beds.R1 = DataFactory.createMockPatient('R1', {
+      patientName: 'Paciente Activo',
+      isBlocked: false,
+    });
+    record.beds.R2 = DataFactory.createMockPatient('R2', {
+      patientName: '',
+      isBlocked: true,
+      blockedReason: 'Mantención',
+    });
+
+    expect(
+      bedManagementReducer(record, {
+        type: 'TOGGLE_BLOCK_BED',
+        bedId: 'R1',
+        reason: 'Error',
+      })
+    ).toEqual({});
+
+    expect(
+      bedManagementReducer(record, {
+        type: 'TOGGLE_BLOCK_BED',
+        bedId: 'R2',
+      })
+    ).toEqual({
+      'beds.R2.isBlocked': false,
+      'beds.R2.blockedReason': '',
+    });
+  });
 });

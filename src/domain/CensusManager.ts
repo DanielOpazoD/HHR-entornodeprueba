@@ -76,6 +76,9 @@ export class CensusManager {
 
     if (!sourcePatient?.patientName)
       return { isValid: false, error: 'No hay paciente en la cama de origen.' };
+    if (targetPatient?.isBlocked) {
+      return { isValid: false, error: 'La cama de destino está bloqueada.' };
+    }
     if (targetPatient?.patientName && state.sourceBedId !== state.targetBedId) {
       return { isValid: false, error: 'La cama de destino ya está ocupada.' };
     }

@@ -259,4 +259,29 @@ describe('useCMA', () => {
     );
     expect(patchRecord).not.toHaveBeenCalled();
   });
+
+  it('alerts and aborts undoCMA when the original bed is occupied or blocked', () => {
+    const alert = vi.fn();
+    mockRecord.beds.R1 = DataFactory.createMockPatient('R1', {
+      patientName: 'Paciente Nuevo',
+      clinicalEpisodeId: 'ep-b',
+    });
+    const cmaItem = DataFactory.createMockCMA({
+      id: 'cma-1',
+      originalBedId: 'R1',
+      patientName: 'Paciente Anterior',
+      originalData: DataFactory.createMockPatient('R1', {
+        patientName: 'Paciente Anterior',
+        clinicalEpisodeId: 'ep-a',
+      }),
+    });
+
+    const { result } = renderHook(() => useCMA(mockRecord, patchRecord, { alert }));
+    act(() => {
+      result.current.undoCMA(cmaItem);
+    });
+
+    expect(patchRecord).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('ya está ocupada'));
+  });
 });

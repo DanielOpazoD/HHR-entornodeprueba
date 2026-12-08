@@ -84,6 +84,21 @@ const collectPatients = (record: DailyRecord | null | undefined): PatientData[] 
     .flatMap(bed => [bed, bed?.clinicalCrib])
     .filter((patient): patient is PatientData => Boolean(trimmedName(patient)));
 
+const hasDistinctStrongEpisode = (
+  remotePatient: PatientData | null | undefined,
+  localPatient: PatientData | null | undefined
+): boolean => {
+  const remoteEpisode = scalar(remotePatient?.clinicalEpisodeId);
+  const localEpisode = scalar(localPatient?.clinicalEpisodeId);
+  return Boolean(
+    remoteEpisode &&
+    localEpisode &&
+    !remoteEpisode.startsWith('legacy_ep_') &&
+    !localEpisode.startsWith('legacy_ep_') &&
+    remoteEpisode !== localEpisode
+  );
+};
+
 /**
  * Returns the beds where the cloud copy holds a patient the incoming record dropped without a
  * movement accounting for it. Checks both the main bed occupant and the nested clinical-crib
@@ -123,14 +138,13 @@ export const findPatientErasures = (
   for (const [bedId, remoteBed] of Object.entries(remoteBeds)) {
     const localBed = localBeds[bedId];
 
-    // 1. Main bed occupant. If the cloud has a patient the local copy dropped and no movement on
-    //    THIS bed explains it, the local session never received the admission — block the save.
-    //    Exception: the patient still occupies another bed here (an internal relocation carries no
-    //    movement record), so the emptied bed is accounted for and it is NOT an erasure.
+    // 1. Main bed occupant. If the cloud has a patient the local copy dropped — or displaced with
+    //    a different strong clinical episode — and no movement on THIS bed explains it, block the
+    //    save unless the same patient still occupies another bed locally.
     const remotePatientName = trimmedName(remoteBed);
     if (
       remotePatientName &&
-      !trimmedName(localBed) &&
+      (!trimmedName(localBed) || hasDistinctStrongEpisode(remoteBed, localBed)) &&
       !movementAccountsForBed(allLocalMovements, bedId, remotePatientName) &&
       !stillPresentLocally(remoteBed)
     ) {
@@ -144,7 +158,8 @@ export const findPatientErasures = (
     const remoteCribName = trimmedName(remoteBed?.clinicalCrib);
     if (
       remoteCribName &&
-      !trimmedName(localBed?.clinicalCrib) &&
+      (!trimmedName(localBed?.clinicalCrib) ||
+        hasDistinctStrongEpisode(remoteBed?.clinicalCrib, localBed?.clinicalCrib)) &&
       !movementAccountsForBed(allLocalMovements, bedId, remoteCribName) &&
       !stillPresentLocally(remoteBed?.clinicalCrib)
     ) {

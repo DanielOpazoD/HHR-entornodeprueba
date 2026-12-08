@@ -11,6 +11,7 @@ export type UndoPatientMovementErrorCode =
   | 'BED_NOT_FOUND'
   | 'ORIGINAL_DATA_MISSING'
   | 'ORIGINAL_DATA_INVALID'
+  | 'MAIN_BED_BLOCKED'
   | 'MAIN_BED_OCCUPIED'
   | 'MAIN_BED_EMPTY'
   | 'CLINICAL_CRIB_OCCUPIED';
@@ -50,6 +51,10 @@ export const resolveUndoPatientMovement = ({
 
   if (!isPatientSnapshot(originalData)) {
     return failWithCode('ORIGINAL_DATA_INVALID', 'El snapshot original del paciente es inválido.');
+  }
+
+  if (bedData.isBlocked) {
+    return failWithCode('MAIN_BED_BLOCKED', 'La cama principal está bloqueada.');
   }
 
   if (!isNested) {
