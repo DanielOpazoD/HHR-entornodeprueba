@@ -11,17 +11,17 @@ export const DATA_ACCESS_RESTRICTION = {
 
 export const FEATURES_WITHOUT_DIRECT_DATA_ACCESS = new Set(['cudyr', 'handoff']);
 
-// Glossary enforcement — only terms with zero current usage are banned (see docs/GLOSSARY.md).
+// Domain vocabulary enforcement — only terms with zero current usage are banned.
 // Adding new ones requires first migrating all legitimate uses; otherwise the rule produces noise
 // instead of signal.
 const GLOSSARY_SYNTAX_RESTRICTIONS = [
   {
     selector: 'Identifier[name="intake"]',
-    message: 'Use "admission" / "admisión" instead of "intake" — see docs/GLOSSARY.md',
+    message: 'Use "admission" / "admisión" instead of "intake" (canonical domain vocabulary).',
   },
   {
     selector: 'Identifier[name="swap"]',
-    message: 'Use "moveOrCopy" / "bedMovement" instead of "swap" — see docs/GLOSSARY.md',
+    message: 'Use "moveOrCopy" / "bedMovement" instead of "swap" (canonical domain vocabulary).',
   },
 ];
 

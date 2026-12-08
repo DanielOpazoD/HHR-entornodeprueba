@@ -225,8 +225,20 @@ describe('documentIdentityKey', () => {
   });
 
   it('gives no key to a value without digits, so markers never group two people', () => {
-    for (const marker of [undefined, '', ' ', ' .- ', 'SIN RUT', 'S/R', 's/n', 'RN', 'K', 'k'])
+    for (const marker of [undefined, '', ' ', ' .- ', 'SIN RUT', 'S/R', 's/n', 'RN', 'K', 'k']) {
       expect({ marker, key: documentIdentityKey(marker) }).toEqual({ marker, key: '' });
+      expect({ marker, key: documentIdentityKey(marker, 'Pasaporte') }).toEqual({
+        marker,
+        key: '',
+      });
+    }
+  });
+
+  it('isolates declared numeric passports from identical RUT strings', () => {
+    expect(documentIdentityKey('12.345.678-9', 'Pasaporte')).toBe('passport:123456789');
+    expect(documentIdentityKey('12.345.678-9', 'RUT')).not.toBe(
+      documentIdentityKey('12.345.678-9', 'Pasaporte')
+    );
   });
 });
 

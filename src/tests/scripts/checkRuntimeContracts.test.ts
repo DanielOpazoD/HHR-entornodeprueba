@@ -34,8 +34,6 @@ const consistentFiles = (): Record<string, string> => ({
   'src/services/repositories/migrationLedger.ts':
     '[{ fromVersion: 0, toVersion: 1 }, { fromVersion: 1, toVersion: 2 }];\n',
   'src/services/repositories/schemaGovernance.ts': REGISTRY,
-  'src/services/repositories/README.md':
-    'schemaEvolutionPolicy.ts, migrationLedger.ts y dataMigration.ts.\n',
 });
 
 const createGuardFixture = (overrides: Record<string, string> = {}) => {
@@ -106,15 +104,6 @@ describe('check-runtime-contracts', () => {
     expect(output).toContain(
       'LEGACY_SCHEMA_VERSION (3) cannot be greater than CURRENT_SCHEMA_VERSION (2)'
     );
-  });
-
-  it('rejects a repository README that no longer names the migration files', () => {
-    const { status, output } = runGuard({
-      'src/services/repositories/README.md': 'schemaEvolutionPolicy.ts y dataMigration.ts.\n',
-    });
-
-    expect(status).toBe(1);
-    expect(output).toContain('README.md must still name migrationLedger.ts');
   });
 
   it('ignores commented values, handles reordered ledger fields, and supports single-line migrators', () => {

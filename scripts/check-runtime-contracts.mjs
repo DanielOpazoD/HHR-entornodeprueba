@@ -276,21 +276,6 @@ export const checkRuntimeContracts = (workspaceRoot = process.cwd()) => {
     );
   }
 
-  const repositoryReadme = fs.readFileSync(
-    path.join(workspaceRoot, 'src/services/repositories/README.md'),
-    'utf8'
-  );
-  const missingReadmeTerms = [
-    'schemaEvolutionPolicy.ts',
-    'migrationLedger.ts',
-    'dataMigration.ts',
-  ].filter(term => !repositoryReadme.includes(term));
-  if (missingReadmeTerms.length > 0) {
-    return fail(
-      `[runtime-contracts] src/services/repositories/README.md must still name ${missingReadmeTerms.join(', ')}.`
-    );
-  }
-
   const line = `[runtime-contracts] OK (client=${clientVersion}, backend=${backendVersion}, min-backend=${minBackendVersion}, min-client=${minClientVersion}, schema=v${currentSchemaVersion}, migrators=[${configuredKeys.join(', ')}])\n`;
   return { status: 0, output: line, stdout: line, stderr: '' };
 };

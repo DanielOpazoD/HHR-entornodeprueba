@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Enforces one wall clock for the hospital: Rapa Nui (`Pacific/Easter`), whatever the device
- * (docs/DOMAIN_RULES.md TIME-02).
+ * Enforces one wall clock for the hospital: Rapa Nui (`Pacific/Easter`), whatever the device.
  *
  *  1. zone-literal: the `'Pacific/Easter'` literal lives only in `src/utils/clinicalTimeZone.ts`.
  *  2. device-clock-today: nobody derives a `YYYY-MM-DD` "today" from `getTimezoneOffset()` + `toISOString()`.
@@ -16,6 +15,7 @@
  * 10. device-wall-clock-instant: a zone-less `…Thh:mm` cannot be used in instant arithmetic/comparisons.
  * 11. shift-start-literal: shift hours (08:00, 09:00, 20:00) live only in `src/utils/clinicalDayScheduleUtils.ts`.
  * 12. hand-date-pattern: `\d{4}-\d{2}-\d{2}` patterns outside calendar modules may only go down from base.
+ * 13. hand-timestamp-parse: timestamp strings parse through `readClinicalTimestamp()` instead of `calendarStampInClinicalTimeZone(new Date(Date.parse(...)))`.
  */
 
 import fs from 'node:fs';
@@ -155,6 +155,12 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
       files: [...productionFiles, ...netlifyFiles],
       find: instantCalendarSliceLines,
       hint: 'convert stored instants with readClinicalTimestamp() / getClinicalCalendarDateISO(); exempt only documented wall-clock fields',
+    },
+    {
+      rule: 'hand-timestamp-parse',
+      files: [...productionFiles, ...netlifyFiles].filter(file => file !== CLOCK_SOURCE),
+      find: regexRule(/calendarStampInClinicalTimeZone\s*\(\s*new Date\s*\(\s*Date\.parse\s*\(/),
+      hint: 'use readClinicalTimestamp() from src/utils/clinicalTimeZone.ts instead of Date.parse + calendarStampInClinicalTimeZone(new Date(...))',
     },
   ];
 

@@ -1,8 +1,10 @@
 import {
   CLINICAL_TIME_ZONE,
-  calendarStampInClinicalTimeZone,
-  type ClinicalCalendarStamp,
+  readClinicalTimestamp,
+  readClinicalTimestampParts,
 } from './clinicalTimeZone';
+
+export { readClinicalTimestamp };
 
 export const formatDateDDMMYYYY = (isoDate?: string): string => {
   if (!isoDate) return '-';
@@ -49,28 +51,13 @@ export const formatDateForDisplay = (value: Date | string): string =>
     ? (formatCalendarDate(value, LONG_DATE_OPTIONS) ?? value)
     : value.toLocaleDateString('es-CL', { ...LONG_DATE_OPTIONS, timeZone: CLINICAL_TIME_ZONE });
 
-const ZONE_LESS_DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
-
-/**
- * Reads a timestamp string the way the hospital does, whatever the device zone. An ISO
- * instant (`Z` or an offset) is read on the hospital clock. A zone-less
- * `YYYY-MM-DDTHH:mm[:ss]` (Rayen, `datetime-local` inputs) is already a hospital wall-clock
- * reading, so it is kept as written: it is anchored in UTC and must be shown in UTC.
- */
-const readTimestamp = (value: string): { date: Date; timeZone: string } | null => {
-  const isWallClock = ZONE_LESS_DATE_TIME.test(value);
-  const date = new Date(isWallClock ? `${value.replace(' ', 'T')}Z` : value);
-  if (Number.isNaN(date.getTime())) return null;
-  return { date, timeZone: isWallClock ? 'UTC' : CLINICAL_TIME_ZONE };
-};
-
 /** Formats a timestamp string with `Intl` options on the hospital clock (24 h); `null` if not a date. */
 export const formatTimestamp = (
   value: string,
   options: Intl.DateTimeFormatOptions,
   locale = 'es-CL'
 ): string | null => {
-  const timestamp = readTimestamp(value);
+  const timestamp = readClinicalTimestampParts(value);
   if (!timestamp) return null;
   const includesTime =
     Object.keys(options).length === 0 ||
@@ -83,21 +70,6 @@ export const formatTimestamp = (
     ...options,
     timeZone: timestamp.timeZone,
   });
-};
-
-/**
- * Hospital calendar day (`YYYY-MM-DD`) and wall-clock time (`HH:mm`) of a timestamp string,
- * for hand-built labels; `null` if not a date.
- */
-export const readClinicalTimestamp = (value: string): ClinicalCalendarStamp | null => {
-  const timestamp = readTimestamp(value);
-  if (!timestamp) return null;
-  if (timestamp.timeZone === CLINICAL_TIME_ZONE) {
-    return calendarStampInClinicalTimeZone(timestamp.date);
-  }
-  const wallClock = timestamp.date.toISOString();
-  // clinical-clock-allow instant-calendar-slice: readTimestamp already classified this value as unzoned hospital wall time, encoded in UTC.
-  return { iso: wallClock.slice(0, 10), hhmm: wallClock.slice(11, 16) };
 };
 
 /**

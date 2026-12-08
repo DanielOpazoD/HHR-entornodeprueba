@@ -101,6 +101,10 @@ const rejected: Array<[rule: string, file: string, source: string]> = [
     'export class NurseX extends React.Component { render(){return <div/>} }',
   ],
   ['staff-role-copies', 'src/A.tsx', 'export const NurseX = React.memo((props: P) => null);'],
+  ['code-markers', 'src/a.ts', '// TODO: fix later'],
+  ['code-markers', 'src/a.ts', '/* FIXME(owner): temporary */'],
+  ['no-inline-code-import', 'src/a.ts', "import x from './foo.ts?inline';"],
+  ['no-inline-code-import', 'src/a.ts', "const load = () => import('./bar.tsx?inline');"],
 ];
 
 const accepted: Array<[why: string, file: string, source: string]> = [
@@ -168,6 +172,8 @@ const accepted: Array<[why: string, file: string, source: string]> = [
     'src/services/staff/treatingPhysicianCatalog.ts',
     "x.normalize('NFD');",
   ],
+  ['Spanish word TODO in prose comment', 'src/a.ts', '// TODO rol tiene acceso'],
+  ['CSS ?inline import', 'src/a.ts', "import css from './styles.css?inline';"],
 ];
 
 describe('check-source-patterns', () => {

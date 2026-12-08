@@ -21,7 +21,7 @@ La dotación y los demás campos del día se escriben directo, con su transacci�
 antes. Un `permission-denied` por un rol vencido renueva el permiso y reintenta la misma escritura
 una vez.
 
-Ver [SYNC_CONCURRENCY_MODEL.md](SYNC_CONCURRENCY_MODEL.md).
+Ver `src/services/repositories/dailyRecordErasureGuard.ts` y `functions/lib/daily-record/`.
 
 ## Estado vigente
 

@@ -193,6 +193,21 @@ const RULES = [
     patterns: [/\.normalize\(\s*['"]NF[KD]{1,2}['"]\s*\)/g],
     fix: 'No pliegues nombres del personal a mano: compara con @/services/staff/eloisaStaffIdentity (staffPerson, listedStaffPerson, staffRowKey, sameStaffMember).',
   },
+  {
+    id: 'code-markers',
+    files: file => isProduction(file),
+    patterns: [/(?:\/\/|\/\*|\*)\s*(?:TODO|FIXME|HACK|XXX)\s*(?:[:(]|$)/gm],
+    fix: 'No dejes marcadores TODO/FIXME/HACK/XXX en código de producción; resuélvelo ahora o abre un issue/PR.',
+  },
+  {
+    id: 'no-inline-code-import',
+    files: file => isProduction(file),
+    patterns: [
+      /from\s+['"][^'"]+\.(?:[cm]?[jt]sx?)\?inline['"]/g,
+      /import\(\s*['"][^'"]+\.(?:[cm]?[jt]sx?)\?inline['"]\s*\)/g,
+    ],
+    fix: 'No importes módulos de código TypeScript/JavaScript con ?inline; usa import normal para que el grafo de capas lo verifique.',
+  },
 ];
 
 const walk = (root, directory) =>

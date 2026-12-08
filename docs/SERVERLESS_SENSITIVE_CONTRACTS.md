@@ -39,7 +39,7 @@ instancia, una capacidad firmada ligada al usuario y al estudio/serie/SOP, sella
 `MMRAD_PASSWORD` (Secret Manager). Sólo consulta destinos fijos institucionales sin reenviar
 cookies RIS al visor; responde `400`, `401`, `403` (`ticket-expired` si venció), `405`,
 `413`, `422`, `429`, `502` o `503`, siempre `no-store` y sin registrar capacidades,
-cookies, sesiones, UID ni excepciones. Protocolo, cotas y pruebas: [MMRAD_DICOM.md](features/MMRAD_DICOM.md).
+cookies, sesiones, UID ni excepciones. Protocolo, cotas y pruebas en `netlify/functions/mmrad-search.ts`, `netlify/functions/mmrad-dicom.ts` y `src/features/radiology/`.
 
 - Toda Function sensible debe validar `Origin`.
 - Toda Function sensible debe validar método HTTP.
@@ -151,7 +151,7 @@ La operación `correct-discharge` exige `admin` o `nurse_hospital`, confirmació
 identidad exacta del episodio y revisión optimista. Persiste alta real y auditoría atómicamente,
 sin modificar el egreso fuente ni el censo. Las lecturas `discharge-corrections` y
 `discharge-audit` conservan el guard clínico. No se añaden endpoints ni permisos IAM.
-Contrato, límites y validación: [CUDYR_HISTORY.md](./CUDYR_HISTORY.md).
+Contrato, límites y validación en `src/domain/cudyr/` y `functions/lib/cudyr/`.
 
 ## Convergencia obligatoria de rol
 
@@ -164,7 +164,7 @@ Para `syslabProxySantiago`, `exalabProxySantiago`, `mmradSearchSantiago` y `mmra
 
 Referencia:
 
-- [docs/architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md](./architecture/NETLIFY_AUTH_ROLE_CONVERGENCE.md)
+- Convergencia de roles Netlify/Auth: `netlify/functions/lib/firebase-auth.ts` y `src/shared/access/roleAccessMatrix.ts`
 
 ## Complemento mensual CUDYR (documental)
 
@@ -230,7 +230,7 @@ versión y lock transaccionalmente. No cambia el envelope, los endpoints ni CUDY
 Pruebas: ciclo de vida y transporte, Auth/Firestore/Storage emulados y Chromium
 con datos sintéticos. El puente del navegador ejecuta handlers de producción;
 no sustituye la validación de CORS o Functions desplegadas. Contrato operativo:
-[AUTH_ACCESS_MODEL.md](./AUTH_ACCESS_MODEL.md).
+`src/shared/access/roleAccessMatrix.ts` y `rules/firestore/`.
 
 ## Inventario completo de Netlify
 

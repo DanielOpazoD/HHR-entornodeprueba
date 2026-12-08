@@ -607,4 +607,15 @@ describe('check-clinical-clock', () => {
     expect(output).not.toContain('[shift-start-literal]');
     expect(output).not.toContain('[device-clock-time]');
   });
+
+  it('rejects ad-hoc Date.parse + calendarStampInClinicalTimeZone(new Date(...)) and points to readClinicalTimestamp()', () => {
+    const { status, output } = runGuard({
+      'src/domain/census/probe.ts':
+        'const stamp = calendarStampInClinicalTimeZone(new Date(Date.parse(rawValue)));\n',
+    });
+    expect(status).toBe(1);
+    expect(output).toContain(
+      '[hand-timestamp-parse] src/domain/census/probe.ts:1 — use readClinicalTimestamp() from src/utils/clinicalTimeZone.ts'
+    );
+  });
 });
