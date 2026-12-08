@@ -138,7 +138,7 @@ export const evaluateBundleBudget = (rootDir = process.cwd()) => {
 
     const jsAssets = fs
       .readdirSync(assetsDir, { withFileTypes: true })
-      .filter(entry => entry.isFile() && entry.name.endsWith('.js'))
+      .filter(entry => entry.isFile() && /\.m?js$/.test(entry.name))
       .map(entry => {
         const filePath = path.join(assetsDir, entry.name);
         return {

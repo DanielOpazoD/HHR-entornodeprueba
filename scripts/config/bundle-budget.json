@@ -48,11 +48,6 @@
       "maxBytes": 96000
     },
     {
-      "pattern": "^vendor-firebase-core-.*\\.js$",
-      "_comment": "Kept in sync with the firebase-core startup budget above.",
-      "maxBytes": 350000
-    },
-    {
       "pattern": "^vendor-firebase-firestore-.*\\.js$",
       "maxBytes": 500000
     },

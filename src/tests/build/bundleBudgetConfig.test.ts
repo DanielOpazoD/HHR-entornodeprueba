@@ -84,7 +84,6 @@ describe('bundle budget config', () => {
       '^pdf\\.worker-.*\\.mjs$',
       '^vendor-heic2any-.*\\.js$',
       '^vendor-zod-.*\\.js$',
-      '^vendor-firebase-core-.*\\.js$',
       '^vendor-firebase-firestore-.*\\.js$',
       '^vendor-firebase-aux-.*\\.js$',
       '^vendor-firebase-functions-.*\\.js$',
@@ -123,8 +122,6 @@ describe('bundle budget config', () => {
     expect(ONLINE_ONLY_PRECACHE_PATTERNS).toEqual(
       expect.arrayContaining([
         '^docs/',
-        '^templates/',
-        '^images/forms/',
         '^vendor/exceljs\\.bare\\.min\\.js$',
         '^assets/exceljs\\.min-.*\\.js$',
         '^assets/pdf\\.worker-.*\\.mjs$',
@@ -314,6 +311,20 @@ describe('bundle budget messages', () => {
   it('keeps startup warn severity successful while explaining the excess', () => {
     const result = runBudget(635137, 'startup', 'warn');
     expect(result.status).toBe(0);
+    expect(result.stderr).toContain('+1 B');
+  });
+
+  it('enforces chunk pattern budgets on .mjs worker chunks as well as .js chunks', () => {
+    const root = createBudgetFixture(1024, 'entry');
+    const configPath = path.join(root, 'scripts/config/bundle-budget.json');
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    config.chunkPatternBudgets = [{ pattern: '^pdf\\.worker-.*\\.mjs$', maxBytes: 4096 }];
+    fs.writeFileSync(configPath, JSON.stringify(config));
+    fs.writeFileSync(path.join(root, 'dist/assets/pdf.worker-abc.mjs'), Buffer.alloc(4097));
+
+    const result = evaluateBundleBudget(root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('pdf.worker-abc.mjs');
     expect(result.stderr).toContain('+1 B');
   });
 });

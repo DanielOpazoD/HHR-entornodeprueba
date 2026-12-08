@@ -22,8 +22,8 @@ describe('library document actions', () => {
   });
 
   it('encodes public paths with spaces and accents', () => {
-    expect(toLibraryDocumentHref('/templates/Solicitud examen imagenología .docx')).toBe(
-      '/templates/Solicitud%20examen%20imagenolog%C3%ADa%20.docx'
+    expect(toLibraryDocumentHref('/docs/biblioteca/Solicitud examen imagenología .docx')).toBe(
+      '/docs/biblioteca/Solicitud%20examen%20imagenolog%C3%ADa%20.docx'
     );
     expect(toLibraryDocumentHref('/docs/consentimiento.pdf')).toBe('/docs/consentimiento.pdf');
     expect(toLibraryDocumentHref('/docs/Informe #3 (a+b)?.pdf')).toBe(

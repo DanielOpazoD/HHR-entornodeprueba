@@ -39,7 +39,7 @@ describe('radiology feature home', () => {
 
     expect(
       strays,
-      'Mueve estos módulos de imágenes a src/features/radiology (o, si son puros y Netlify los compila, a src/domain/radiology) con node scripts/move-modules.mjs'
+      'Mueve estos módulos de imágenes a src/features/radiology (o, si son puros y Netlify los compila, a src/domain/radiology)'
     ).toEqual([]);
   });
 });

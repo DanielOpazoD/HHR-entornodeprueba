@@ -117,7 +117,6 @@ describe('PWA precache policy', () => {
       expect(isExcluded(`assets/MedifTool-fixture.${extension}`)).toBe(true);
     }
     expect(isExcluded('docs/biblioteca/medif-latam-rellenable.pdf')).toBe(true);
-    expect(isExcluded('images/forms/medif/page-1.png')).toBe(true);
     expect(isExcluded('assets/ClinicalLibraryDrawer-fixture.js')).toBe(false);
     expect(ONLINE_ONLY_ASSET_GLOBS).not.toContain('**/assets/ClinicalLibraryDrawer-*.js');
     for (const tool of ['TransferCoverTool', 'CriticalMedicationsTool', 'ScoresTool']) {
@@ -232,8 +231,6 @@ describe('PWA precache policy', () => {
 
     expect(readViteConfigSource()).toContain('globIgnores: [...ONLINE_ONLY_ASSET_GLOBS]');
     expect(viteConfig).toContain('**/docs/**');
-    expect(viteConfig).toContain('**/templates/**');
-    expect(viteConfig).toContain('**/images/forms/**');
     expect(viteConfig).toContain('**/vendor/exceljs.bare.min.js');
     expect(viteConfig).toContain('**/assets/exceljs.min-*.js');
     expect(viteConfig).toContain('**/assets/pdf.worker-*.mjs');

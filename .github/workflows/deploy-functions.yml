@@ -83,7 +83,7 @@ jobs:
     name: deploy-firebase-functions
     needs: [preflight]
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.preflight.outputs.eligible == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Usual deploys take 3-4 min; GCP retries stretched one to 947 s on
     # 2026-10-22. Cancelling the CLI mid-rollout would leave mixed versions.
     timeout-minutes: 30
@@ -106,16 +106,8 @@ jobs:
             exit 1
           fi
 
-      - name: Setup Node.js (functions runtime)
-        uses: actions/setup-node@v7
-        with:
-          # Matches `functions/package.json` engines.node — keep these in sync.
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: functions/package-lock.json
-
-      - name: Install source parser build dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Setup Node.js and root dependencies
+        uses: ./.github/actions/setup-ci-dependencies
 
       - name: Verify shared CUDYR parser
         run: node scripts/build-cudyr-source-parser.mjs --check
