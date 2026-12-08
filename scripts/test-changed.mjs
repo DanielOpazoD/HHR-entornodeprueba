@@ -20,8 +20,22 @@ const localImports = file =>
     .map(base => ['', '.ts', '.tsx', '.mts', '.js', '.mjs'].map(ext => base + ext))
     .map(candidates => candidates.find(candidate => fs.existsSync(candidate)) ?? candidates[0]);
 
-// Files every unit test loads: the Vitest config and what it imports, the TypeScript config
-// used to transform, the dependencies, and the setup files (with their own local imports).
+const transitiveLocalImports = roots => {
+  const seen = new Set();
+  const queue = [...roots];
+  while (queue.length) {
+    const current = queue.pop();
+    for (const imported of localImports(current)) {
+      if (seen.has(imported)) continue;
+      seen.add(imported);
+      queue.push(imported);
+    }
+  }
+  return [...seen];
+};
+
+// Files every unit test loads: the Vitest config and what it imports transitively, the TypeScript
+// config used to transform, the dependencies, and the setup files (with their local imports).
 function suiteWideFiles() {
   const setupFiles = [
     ...(read(CONFIG).match(/setupFiles:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/)?.[1] ?? '').matchAll(
@@ -33,9 +47,8 @@ function suiteWideFiles() {
     'tsconfig.json',
     'package.json',
     'package-lock.json',
-    ...localImports(CONFIG),
     ...setupFiles,
-    ...setupFiles.flatMap(localImports),
+    ...transitiveLocalImports([CONFIG, ...setupFiles]),
   ]);
 }
 
