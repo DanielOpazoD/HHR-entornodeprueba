@@ -64,12 +64,12 @@ describe('Lab request signature and stamp', () => {
     expect(loadSignature).toHaveBeenCalledWith('firmante-1', 'stamp');
 
     // Toggle stamp off while keeping signature
-    fireEvent.click(screen.getByLabelText(/Timbre/));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Timbre/ }));
     expect(within(signatureRow()).queryByRole('img', { name: 'Timbre' })).not.toBeInTheDocument();
     expect(within(signatureRow()).getByRole('img', { name: 'Firma' })).toBeInTheDocument();
 
     // Toggle signature off too
-    fireEvent.click(screen.getByLabelText(/Firma/));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Firma/ }));
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
   });
 

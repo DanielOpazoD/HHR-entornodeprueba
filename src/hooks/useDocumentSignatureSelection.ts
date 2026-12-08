@@ -5,7 +5,7 @@ import {
   describeUserSignatureFileProblem,
   type UserSignatureAssetKind,
 } from '@/services/user-profile/userSignatureService';
-import type { PdfSignatureAssets } from '@/services/pdf/pdfSignatureOverlay';
+import type { PdfBottomLeftRect, PdfSignatureAssets } from '@/services/pdf/pdfSignatureOverlay';
 import { normalizeSignatureImageToPngBytes } from '@/utils/signatureImageUtils';
 
 export interface DocumentSignatureAssetSlot {
@@ -31,7 +31,10 @@ export interface DocumentSignatureSelection {
   busy: boolean;
   failed: boolean;
   contextKey: string;
-  resolvePdfAssets: () => Promise<PdfSignatureAssets | undefined>;
+  resolvePdfAssets: (rectOverrides?: {
+    signatureRect?: PdfBottomLeftRect;
+    stampRect?: PdfBottomLeftRect;
+  }) => Promise<PdfSignatureAssets | undefined>;
 }
 
 const useAssetSlot = (
@@ -119,20 +122,31 @@ export const useDocumentSignatureSelection = (uid: string | null): DocumentSigna
   const signature = useAssetSlot(uid, 'signature');
   const stamp = useAssetSlot(uid, 'stamp');
 
-  const resolvePdfAssets = useCallback(async (): Promise<PdfSignatureAssets | undefined> => {
-    if (signature.busy || signature.failed) {
-      throw new Error('Revisa la firma antes de exportar.');
-    }
-    if (stamp.busy || stamp.failed) {
-      throw new Error('Revisa el timbre antes de exportar.');
-    }
-    const [signaturePng, stampPng] = await Promise.all([
-      signature.url ? normalizeSignatureImageToPngBytes(signature.url, 'la firma') : undefined,
-      stamp.url ? normalizeSignatureImageToPngBytes(stamp.url, 'el timbre') : undefined,
-    ]);
-    if (!signaturePng && !stampPng) return undefined;
-    return { signaturePng, stampPng };
-  }, [signature.busy, signature.failed, signature.url, stamp.busy, stamp.failed, stamp.url]);
+  const resolvePdfAssets = useCallback(
+    async (rectOverrides?: {
+      signatureRect?: PdfBottomLeftRect;
+      stampRect?: PdfBottomLeftRect;
+    }): Promise<PdfSignatureAssets | undefined> => {
+      if (signature.busy || signature.failed) {
+        throw new Error('Revisa la firma antes de exportar.');
+      }
+      if (stamp.busy || stamp.failed) {
+        throw new Error('Revisa el timbre antes de exportar.');
+      }
+      const [signaturePng, stampPng] = await Promise.all([
+        signature.url ? normalizeSignatureImageToPngBytes(signature.url, 'la firma') : undefined,
+        stamp.url ? normalizeSignatureImageToPngBytes(stamp.url, 'el timbre') : undefined,
+      ]);
+      if (!signaturePng && !stampPng) return undefined;
+      return {
+        signaturePng,
+        stampPng,
+        signatureRect: signaturePng ? rectOverrides?.signatureRect : undefined,
+        stampRect: stampPng ? rectOverrides?.stampRect : undefined,
+      };
+    },
+    [signature.busy, signature.failed, signature.url, stamp.busy, stamp.failed, stamp.url]
+  );
 
   const busy = signature.busy || stamp.busy;
   const failed = signature.failed || stamp.failed;

@@ -215,6 +215,7 @@ export default function UserSignatureDialog({ uid, onClose, service }: UserSigna
       title="Mi firma y timbre"
       icon={<PenLine size={18} />}
       size="lg"
+      backdropZIndex={80}
       variant="white"
       closeOnBackdrop={false}
       dataTestId="user-signature-dialog"

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { DocumentOption, ActiveTextMark } from './types';
 import type { CustomMark } from '@/features/census/components/imaging-request/imagingRequestPdfService';
 import type { PatientData } from '@/types/domain/patient';
+import { DraggableSignatureBox } from '@/components/shared/DraggableSignatureBox';
+import type { NormalizedSignatureBox } from '@/utils/signaturePlacementUtils';
 import { buildImagingViewerDocumentModel } from './imagingViewerController';
 import { FittedOverlayText } from './FittedOverlayText';
 import { useManagedTimeout } from '@/hooks/useManagedTimeout';
@@ -17,6 +19,10 @@ interface ImagingViewerProps {
   setActiveText: React.Dispatch<React.SetStateAction<ActiveTextMark | null>>;
   signatureUrl?: string | null;
   stampUrl?: string | null;
+  signatureBox?: NormalizedSignatureBox;
+  stampBox?: NormalizedSignatureBox;
+  onSignatureBoxChange?: (next: NormalizedSignatureBox) => void;
+  onStampBoxChange?: (next: NormalizedSignatureBox) => void;
 }
 
 export const ImagingViewer: React.FC<ImagingViewerProps> = ({
@@ -30,15 +36,21 @@ export const ImagingViewer: React.FC<ImagingViewerProps> = ({
   setActiveText,
   signatureUrl,
   stampUrl,
+  signatureBox,
+  stampBox,
+  onSignatureBoxChange,
+  onStampBoxChange,
 }) => {
   const viewerModel = buildImagingViewerDocumentModel(selectedDoc, patient, debouncedPhysician);
   const setManagedTimeout = useManagedTimeout();
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className="flex-1 bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex flex-col">
       <div className="flex-1 relative bg-slate-200/50 overflow-y-auto">
         <div className="min-h-full flex items-center justify-center p-4 py-6">
           <div
+            ref={canvasRef}
             className="relative w-full max-w-[720px] mx-auto bg-white shadow-xl rounded-sm overflow-hidden cursor-crosshair select-none"
             onClick={handleCanvasClick}
             style={{
@@ -106,35 +118,31 @@ export const ImagingViewer: React.FC<ImagingViewerProps> = ({
               />
             )}
 
-            {/* Live signature and stamp preview matching PDF coordinates */}
+            {/* Interactive draggable & resizable signature and stamp boxes matching PDF coordinates */}
             {(signatureUrl || stampUrl) && (
-              <div
-                data-testid="imaging-signature-preview"
-                className="absolute pointer-events-none flex items-center justify-center gap-1 z-10"
-                style={viewerModel.signatureBox}
-              >
-                {signatureUrl && (
-                  <img
-                    src={signatureUrl}
+              <div data-testid="imaging-signature-preview">
+                {signatureUrl && signatureBox && onSignatureBoxChange && (
+                  <DraggableSignatureBox
+                    kind="signature"
+                    imageUrl={signatureUrl}
                     alt="Vista previa de firma"
-                    className={
-                      stampUrl
-                        ? 'max-h-full max-w-[54%] object-contain'
-                        : 'max-h-full max-w-full object-contain'
-                    }
-                    draggable={false}
+                    label="Firma"
+                    box={signatureBox}
+                    containerRef={canvasRef}
+                    onChange={onSignatureBoxChange}
+                    testId="imaging-signature-box"
                   />
                 )}
-                {stampUrl && (
-                  <img
-                    src={stampUrl}
+                {stampUrl && stampBox && onStampBoxChange && (
+                  <DraggableSignatureBox
+                    kind="stamp"
+                    imageUrl={stampUrl}
                     alt="Vista previa de timbre"
-                    className={
-                      signatureUrl
-                        ? 'max-h-full max-w-[44%] object-contain'
-                        : 'max-h-full max-w-full object-contain'
-                    }
-                    draggable={false}
+                    label="Timbre"
+                    box={stampBox}
+                    containerRef={canvasRef}
+                    onChange={onStampBoxChange}
+                    testId="imaging-stamp-box"
                   />
                 )}
               </div>

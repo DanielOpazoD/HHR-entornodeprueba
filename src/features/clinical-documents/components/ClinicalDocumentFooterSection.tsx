@@ -1,9 +1,20 @@
 import React, { Suspense, useState } from 'react';
-import { EyeOff, FileSignature, PenLine, Save, Stamp, UserRoundCheck } from 'lucide-react';
+import {
+  EyeOff,
+  FileSignature,
+  Move,
+  PenLine,
+  RotateCcw,
+  Save,
+  Stamp,
+  UserRoundCheck,
+} from 'lucide-react';
 
+import { DraggableInlineSignatureItem } from '@/components/shared/DraggableInlineSignatureItem';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+import type { InlineSignatureTransform } from '@/utils/signaturePlacementUtils';
 import { InlineEditableTitle } from '@/features/clinical-documents/components/InlineEditableTitle';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import type { ClinicalDocumentSignatureProfile } from '@/features/clinical-documents/services/clinicalDocumentSignatureProfileService';
@@ -24,6 +35,9 @@ interface ClinicalDocumentFooterSectionProps {
   onApplySignatureProfile?: () => void;
   onClearActiveTitleTarget: () => void;
 }
+
+const DEFAULT_DOC_SIGNATURE_TRANSFORM: InlineSignatureTransform = { x: 0, y: 0, height: 48 };
+const DEFAULT_DOC_STAMP_TRANSFORM: InlineSignatureTransform = { x: 0, y: 0, height: 56 };
 
 const DOCUMENT_TYPES_WITH_PATIENT_SIGNATURE = new Set<ClinicalDocumentRecord['documentType']>([
   'epicrisis',
@@ -72,6 +86,19 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
   const signatureUid = useCurrentSignatureUid();
   const signing = useDocumentSignatureSelection(signatureUid);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
+  const [signatureTransform, setSignatureTransform] = useState<InlineSignatureTransform>(
+    DEFAULT_DOC_SIGNATURE_TRANSFORM
+  );
+  const [stampTransform, setStampTransform] = useState<InlineSignatureTransform>(
+    DEFAULT_DOC_STAMP_TRANSFORM
+  );
+  const hasCustomTransform =
+    signatureTransform.x !== DEFAULT_DOC_SIGNATURE_TRANSFORM.x ||
+    signatureTransform.y !== DEFAULT_DOC_SIGNATURE_TRANSFORM.y ||
+    signatureTransform.height !== DEFAULT_DOC_SIGNATURE_TRANSFORM.height ||
+    stampTransform.x !== DEFAULT_DOC_STAMP_TRANSFORM.x ||
+    stampTransform.y !== DEFAULT_DOC_STAMP_TRANSFORM.y ||
+    stampTransform.height !== DEFAULT_DOC_STAMP_TRANSFORM.height;
 
   return (
     <div className="clinical-document-footer">
@@ -83,19 +110,39 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
               className="flex min-h-[48px] items-end gap-4 pb-1"
             >
               {signing.signature.url && (
-                <img
-                  src={signing.signature.url}
+                <DraggableInlineSignatureItem
+                  kind="signature"
+                  imageUrl={signing.signature.url}
                   alt="Firma del profesional"
-                  className="max-h-14 max-w-[180px] object-contain object-left-bottom"
-                  draggable={false}
+                  label="Firma"
+                  transform={signatureTransform}
+                  onChange={setSignatureTransform}
+                  bounds={{
+                    minX: -40,
+                    maxX: 420,
+                    minY: -80,
+                    maxY: 80,
+                    minHeight: 20,
+                    maxHeight: 130,
+                  }}
                 />
               )}
               {signing.stamp.url && (
-                <img
-                  src={signing.stamp.url}
+                <DraggableInlineSignatureItem
+                  kind="stamp"
+                  imageUrl={signing.stamp.url}
                   alt="Timbre del profesional"
-                  className="max-h-16 max-w-[160px] object-contain object-left-bottom"
-                  draggable={false}
+                  label="Timbre"
+                  transform={stampTransform}
+                  onChange={setStampTransform}
+                  bounds={{
+                    minX: -140,
+                    maxX: 420,
+                    minY: -80,
+                    maxY: 80,
+                    minHeight: 24,
+                    maxHeight: 140,
+                  }}
                 />
               )}
             </div>
@@ -122,6 +169,25 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
                 <Stamp size={10} />
                 <span>Incluir timbre</span>
               </label>
+              {signing.hasAnyAsset && (
+                <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
+                  <Move size={10} />
+                  Arrastra para mover/redimensionar
+                </span>
+              )}
+              {hasCustomTransform && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignatureTransform(DEFAULT_DOC_SIGNATURE_TRANSFORM);
+                    setStampTransform(DEFAULT_DOC_STAMP_TRANSFORM);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-sky-300 hover:text-sky-700"
+                >
+                  <RotateCcw size={10} />
+                  Restablecer
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSignatureDialogOpen(true)}

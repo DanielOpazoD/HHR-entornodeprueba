@@ -57,14 +57,19 @@ describe('pdfSignatureOverlay & signatureImageUtils', () => {
     );
   });
 
-  it('embeds signature and stamp PNGs onto a PDF page cleanly', async () => {
+  it('embeds signature and stamp PNGs onto a PDF page cleanly, including custom per-asset rects', async () => {
     const pdf = await PDFDocument.create();
     const page = pdf.addPage([612, 792]);
     const drew = await drawSignatureAndStampOnPdfPage(
       pdf,
       page,
       { x: 90, y: 85, width: 176, height: 45 },
-      { signaturePng: SAMPLE_PNG, stampPng: SAMPLE_PNG }
+      {
+        signaturePng: SAMPLE_PNG,
+        stampPng: SAMPLE_PNG,
+        signatureRect: { x: 120, y: 200, width: 140, height: 40 },
+        stampRect: { x: 320, y: 180, width: 150, height: 60 },
+      }
     );
     expect(drew).toBe(true);
     const saved = await pdf.save();

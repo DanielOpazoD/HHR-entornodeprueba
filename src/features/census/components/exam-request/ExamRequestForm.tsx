@@ -7,6 +7,8 @@
 
 import React from 'react';
 import clsx from 'clsx';
+import { DraggableInlineSignatureItem } from '@/components/shared/DraggableInlineSignatureItem';
+import type { InlineSignatureTransform } from '@/utils/signaturePlacementUtils';
 import type { PatientData } from '@/types/domain/patient';
 import type {
   ExamRequestFreeText,
@@ -41,6 +43,10 @@ interface ExamRequestFormProps {
   signatureUrl?: string | null;
   /** The signed-in person's own professional stamp image, drawn next to the signature on FIRMA. */
   stampUrl?: string | null;
+  signatureTransform?: InlineSignatureTransform;
+  stampTransform?: InlineSignatureTransform;
+  onSignatureTransformChange?: (next: InlineSignatureTransform) => void;
+  onStampTransformChange?: (next: InlineSignatureTransform) => void;
 }
 
 const examRequestColumns = buildExamRequestFormColumns();
@@ -69,6 +75,10 @@ export const ExamRequestForm: React.FC<ExamRequestFormProps> = ({
   panel,
   signatureUrl,
   stampUrl,
+  signatureTransform = { x: 0, y: 0, height: 28 },
+  stampTransform = { x: 0, y: 0, height: 36 },
+  onSignatureTransformChange,
+  onStampTransformChange,
 }) => {
   const renderExamItem = (exam: string, categoryTitle: string) => (
     <ExamCheckbox
@@ -208,7 +218,7 @@ export const ExamRequestForm: React.FC<ExamRequestFormProps> = ({
       </div>
 
       {/* Footer Section */}
-      <div className="grid grid-cols-12 border-2 border-slate-900 rounded-lg mt-0.5 overflow-hidden">
+      <div className="grid grid-cols-12 border-2 border-slate-900 rounded-lg mt-0.5 overflow-visible">
         <div className="col-span-4 border-r-2 border-slate-900 flex flex-col">
           {renderSection(examRequestFooterSection.title, examRequestFooterSection.exams, {
             tube: examRequestFooterSection.tube,
@@ -231,22 +241,58 @@ export const ExamRequestForm: React.FC<ExamRequestFormProps> = ({
               ) : field.label === 'FIRMA' && (signatureUrl || stampUrl) ? (
                 <div className="relative flex-1 border-b border-slate-900 h-0.5 mt-1">
                   <div className="absolute -bottom-1.5 left-2 right-2 flex items-end gap-3">
-                    {signatureUrl && (
-                      <img
-                        src={signatureUrl}
-                        alt="Firma"
-                        className="h-7 max-w-[54%] object-contain object-left-bottom"
-                        draggable={false}
-                      />
-                    )}
-                    {stampUrl && (
-                      <img
-                        src={stampUrl}
-                        alt="Timbre"
-                        className="h-9 max-w-[42%] object-contain object-left-bottom"
-                        draggable={false}
-                      />
-                    )}
+                    {signatureUrl &&
+                      (onSignatureTransformChange ? (
+                        <DraggableInlineSignatureItem
+                          kind="signature"
+                          imageUrl={signatureUrl}
+                          alt="Firma"
+                          label="Firma"
+                          transform={signatureTransform}
+                          onChange={onSignatureTransformChange}
+                          bounds={{
+                            minX: -40,
+                            maxX: 320,
+                            minY: -90,
+                            maxY: 60,
+                            minHeight: 16,
+                            maxHeight: 110,
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={signatureUrl}
+                          alt="Firma"
+                          className="h-7 max-w-[54%] object-contain object-left-bottom"
+                          draggable={false}
+                        />
+                      ))}
+                    {stampUrl &&
+                      (onStampTransformChange ? (
+                        <DraggableInlineSignatureItem
+                          kind="stamp"
+                          imageUrl={stampUrl}
+                          alt="Timbre"
+                          label="Timbre"
+                          transform={stampTransform}
+                          onChange={onStampTransformChange}
+                          bounds={{
+                            minX: -120,
+                            maxX: 260,
+                            minY: -90,
+                            maxY: 60,
+                            minHeight: 18,
+                            maxHeight: 120,
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={stampUrl}
+                          alt="Timbre"
+                          className="h-9 max-w-[42%] object-contain object-left-bottom"
+                          draggable={false}
+                        />
+                      ))}
                   </div>
                 </div>
               ) : (
