@@ -7,7 +7,14 @@ import { capitalizeWords } from '@/utils/stringUtils';
 import { formatRut, hasNonRutLetter, isValidRut } from '@/utils/rutUtils';
 import { buildClearPatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
-import { buildUndoCmaPatch } from '@/features/census/controllers/cmaUndoPatchUseCase';
+import {
+  buildUndoCmaPatch,
+  resolveUndoCmaTargetError,
+} from '@/features/census/controllers/cmaUndoPatchUseCase';
+import {
+  patientMovementBrowserRuntime,
+  type PatientMovementRuntime,
+} from '@/features/census/controllers/patientMovementRuntimeController';
 import { tombstoneMovementById } from '@/domain/movements/movementTombstonePolicy';
 import {
   convertCmaToHomeDischargeRecord,
@@ -57,7 +64,11 @@ const normalizePatientData = (data: Partial<CMAData>): Partial<CMAData> => {
   return normalized;
 };
 
-export const useCMA = (record: DailyRecord | null, patchRecord: ApplyDailyRecordPatch) => {
+export const useCMA = (
+  record: DailyRecord | null,
+  patchRecord: ApplyDailyRecordPatch,
+  runtime: PatientMovementRuntime = patientMovementBrowserRuntime
+) => {
   const recordRef = useRef(record);
   const { logDischargeDiagnosisChange, logDischargeReclassification, actor } =
     usePatientMovementAudit();
@@ -188,6 +199,12 @@ export const useCMA = (record: DailyRecord | null, patchRecord: ApplyDailyRecord
       const currentRecord = recordRef.current;
       if (!currentRecord) return;
 
+      const targetError = resolveUndoCmaTargetError(currentRecord, item);
+      if (targetError) {
+        runtime.alert(targetError.message);
+        return;
+      }
+
       const patch = buildUndoCmaPatch(currentRecord, item);
       if (!patch) return;
 
@@ -195,7 +212,7 @@ export const useCMA = (record: DailyRecord | null, patchRecord: ApplyDailyRecord
         logCmaPersistenceFailure('undo', error);
       });
     },
-    [patchRecord]
+    [patchRecord, runtime]
   );
 
   const convertCmaToHomeDischarge = useCallback(

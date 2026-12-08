@@ -12,6 +12,8 @@ const dischargeErrorMessageByCode = (
   descriptor: UndoMovementDescriptor
 ): string => {
   switch (code) {
+    case 'MAIN_BED_BLOCKED':
+      return `No se puede deshacer el alta de ${descriptor.patientName} porque la cama ${descriptor.bedName} está bloqueada.`;
     case 'MAIN_BED_OCCUPIED':
       return `No se puede deshacer el alta de ${descriptor.patientName} porque la cama ${descriptor.bedName} ya está ocupada por otro paciente.`;
     case 'MAIN_BED_EMPTY':
@@ -33,6 +35,8 @@ const transferErrorMessageByCode = (
   descriptor: UndoMovementDescriptor
 ): string => {
   switch (code) {
+    case 'MAIN_BED_BLOCKED':
+      return `No se puede deshacer el traslado de ${descriptor.patientName} porque la cama ${descriptor.bedName} está bloqueada.`;
     case 'MAIN_BED_OCCUPIED':
       return `No se puede deshacer el traslado de ${descriptor.patientName} porque la cama ${descriptor.bedName} ya está ocupada.`;
     case 'MAIN_BED_EMPTY':

@@ -6,6 +6,7 @@ import {
   resolveMoveCopyBaseDate,
   resolveMoveCopySourceBedName,
 } from '@/features/census/components/movements/moveCopyModalController';
+import { CensusManager } from '@/domain/CensusManager';
 import { BEDS } from '@/constants/beds';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
@@ -139,5 +140,40 @@ describe('moveCopyModalController', () => {
     });
     expect(futureOptions.some(option => option.id === 'R1')).toBe(true);
     expect(futureOptions.find(option => option.id === 'R1')?.isDisabled).toBe(false);
+  });
+
+  it('marks blocked destination beds as Bloqueada and disables selecting them', () => {
+    const currentRecord = DataFactory.createMockDailyRecord('2026-02-13');
+    currentRecord.beds.R2 = DataFactory.createMockPatient('R2', {
+      patientName: '',
+      isBlocked: true,
+      blockedReason: 'Mantención',
+    });
+
+    const options = resolveMoveCopyBedOptions({
+      allBeds: BEDS,
+      currentRecord,
+      targetRecord: currentRecord,
+      selectedDate: '2026-02-13',
+      sourceBedId: 'R1',
+      targetBedId: null,
+    });
+
+    expect(options.find(option => option.id === 'R2')).toMatchObject({
+      isBlocked: true,
+      isDisabled: true,
+      statusLabel: 'Bloqueada',
+    });
+
+    currentRecord.beds.R1 = DataFactory.createMockPatient('R1', { patientName: 'Paciente Uno' });
+    expect(
+      CensusManager.validateMovement(
+        { type: 'move', sourceBedId: 'R1', targetBedId: 'R2' },
+        currentRecord
+      )
+    ).toEqual({
+      isValid: false,
+      error: 'La cama de destino está bloqueada.',
+    });
   });
 });

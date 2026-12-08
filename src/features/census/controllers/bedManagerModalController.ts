@@ -17,6 +17,7 @@ export interface BedManagerModalState {
 export interface BedManagerBedClickInput {
   bedId: string;
   isBlocked: boolean;
+  isOccupied?: boolean;
   blockedReason?: string | null;
 }
 
@@ -44,6 +45,10 @@ export const resolveBedManagerBedClick = (
       reason: input.blockedReason || '',
       error: null,
     };
+  }
+
+  if (input.isOccupied) {
+    return previousState;
   }
 
   return {
@@ -105,6 +110,7 @@ export interface BedManagerBlockedGridItem {
   id: string;
   name: string;
   isBlocked: boolean;
+  isOccupied: boolean;
   blockedReason?: string;
 }
 
@@ -114,9 +120,15 @@ export const resolveBlockedBedsGridItems = (
 ): BedManagerBlockedGridItem[] =>
   beds
     .filter(bed => !bed.isExtra)
-    .map(bed => ({
-      id: bed.id,
-      name: bed.name,
-      isBlocked: Boolean(recordBeds?.[bed.id]?.isBlocked),
-      blockedReason: recordBeds?.[bed.id]?.blockedReason || '',
-    }));
+    .map(bed => {
+      const patient = recordBeds?.[bed.id];
+      return {
+        id: bed.id,
+        name: bed.name,
+        isBlocked: Boolean(patient?.isBlocked),
+        isOccupied: Boolean(
+          patient?.patientName?.trim() || patient?.clinicalCrib?.patientName?.trim()
+        ),
+        blockedReason: patient?.blockedReason || '',
+      };
+    });

@@ -50,7 +50,7 @@ export const CensusMovementActionsProvider: React.FC<{ children: React.ReactNode
     movementRuntime,
     patchRecord
   );
-  const cmaManagement = useCMA(record, patchRecord);
+  const cmaManagement = useCMA(record, patchRecord, movementRuntime);
 
   const value = useMemo<DailyRecordMovementActions>(
     () => ({

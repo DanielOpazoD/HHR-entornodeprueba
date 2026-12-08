@@ -146,10 +146,23 @@ const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear =
           `Daily record patch target bed is not present: ${parsedPath.bedId}`
         );
       }
-      if (patient.isBlocked === true) {
+      const isBlockStateField =
+        parsedPath.field === 'isBlocked' || parsedPath.field === 'blockedReason';
+      if (patient.isBlocked === true && !isBlockStateField) {
         throw new HttpsError(
           'failed-precondition',
           `Daily record patch target bed is blocked: ${parsedPath.bedId}`
+        );
+      }
+      if (
+        parsedPath.field === 'isBlocked' &&
+        value === true &&
+        (String(patient.patientName ?? '').trim() ||
+          String(patient.clinicalCrib?.patientName ?? '').trim())
+      ) {
+        throw new HttpsError(
+          'failed-precondition',
+          `Cannot block an occupied bed: ${parsedPath.bedId}`
         );
       }
       requiresStructuralAuthority = true;

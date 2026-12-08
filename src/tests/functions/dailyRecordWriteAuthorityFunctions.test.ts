@@ -545,4 +545,148 @@ describe('dailyRecordWriteAuthorityFunctions', () => {
       })
     );
   });
+
+  it('strips patient names from multi-bed and clinical-crib erasure errorMessage in functionsTelemetry', async () => {
+    const remote = {
+      ...makeRecord(),
+      beds: {
+        R1: {
+          ...makeRecord().beds.R1,
+          patientName: 'Madre Uno',
+          clinicalCrib: {
+            bedId: 'R1',
+            patientName: 'RN Maria Gonzalez',
+            rut: '11.111.111-1',
+            admissionDate: '2026-05-13',
+            admissionTime: '08:00',
+            clinicalEpisodeId: 'ep-rn-uno',
+            isBlocked: false,
+          },
+        },
+        R2: {
+          bedId: 'R2',
+          patientName: 'Juan Perez',
+          rut: '22.222.222-2',
+          admissionDate: '2026-05-13',
+          admissionTime: '09:00',
+          clinicalEpisodeId: 'ep-dos',
+          isBlocked: false,
+        },
+      },
+    };
+    const incoming = {
+      ...makeRecord(),
+      beds: {
+        R1: { ...makeRecord().beds.R1, patientName: 'Madre Uno' },
+        R2: { bedId: 'R2', patientName: '', rut: '', isBlocked: false },
+      },
+    };
+    const { admin, telemetryAdd } = createAdminMock({ remoteData: remote });
+    const functionsApi = createDailyRecordWriteAuthorityFunctions({
+      firestore: admin.firestore(),
+      Timestamp: admin.firestore.Timestamp,
+      resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
+    });
+
+    await expect(
+      functionsApi.saveDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
+          expectedLastUpdated: remote.lastUpdated,
+          date: '2026-05-13',
+          mode: 'enforced',
+          origin: 'outbox',
+          record: incoming,
+        },
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    const recordedMessage = String(telemetryAdd.mock.calls[0]?.[0]?.errorMessage ?? '');
+    expect(recordedMessage).toContain('R1 (cuna RN)');
+    expect(recordedMessage).not.toContain('RN Maria Gonzalez');
+    expect(recordedMessage).not.toContain('Juan Perez');
+  });
+
+  it('allows unblocking and editing blockedReason on a blocked bed while rejecting blocking occupied beds', async () => {
+    const remote = {
+      ...makeRecord(),
+      dateTimestamp: Date.now(),
+      beds: {
+        R1: { ...makeRecord().beds.R1, patientName: 'Paciente Activo', isBlocked: false },
+        R3: {
+          bedId: 'R3',
+          patientName: '',
+          rut: '',
+          isBlocked: true,
+          blockedReason: 'Aislamiento',
+        },
+      },
+    };
+    const { admin, update } = createAdminMock({
+      remoteData: remote,
+      policyData: { schemaVersion: 2, clinicalBatchMode: 'enforced' },
+    });
+    const functionsApi = createDailyRecordWriteAuthorityFunctions({
+      firestore: admin.firestore(),
+      Timestamp: admin.firestore.Timestamp,
+      resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
+    });
+
+    const editReasonResult = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
+        expectedLastUpdated: remote.lastUpdated,
+        date: '2026-05-13',
+        mode: 'enforced',
+        origin: 'direct_partial_update',
+        patch: { 'beds.R3.blockedReason': 'Mantención eléctrica' },
+      },
+      ...makeContext(),
+    });
+    expect(editReasonResult.success).toBe(true);
+
+    const unblockResult = await functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
+        expectedLastUpdated: remote.lastUpdated,
+        date: '2026-05-13',
+        mode: 'enforced',
+        origin: 'direct_partial_update',
+        patch: { 'beds.R3.isBlocked': false, 'beds.R3.blockedReason': '' },
+      },
+      ...makeContext(),
+    });
+    expect(unblockResult.success).toBe(true);
+    expect(update).toHaveBeenCalled();
+
+    await expect(
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
+          expectedLastUpdated: remote.lastUpdated,
+          date: '2026-05-13',
+          mode: 'enforced',
+          origin: 'direct_partial_update',
+          patch: { 'beds.R1.isBlocked': true, 'beds.R1.blockedReason': 'Error' },
+        },
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringContaining('Cannot block an occupied bed: R1'),
+    });
+
+    await expect(
+      functionsApi.patchDailyRecordWithClinicalAuthoritySantiago.run({
+        data: {
+          expectedLastUpdated: remote.lastUpdated,
+          date: '2026-05-13',
+          mode: 'enforced',
+          origin: 'direct_partial_update',
+          patch: { 'beds.R3.patientName': 'Paciente Indebido' },
+        },
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringContaining('target bed is blocked: R3'),
+    });
+  });
 });
