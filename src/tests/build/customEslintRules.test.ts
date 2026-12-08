@@ -1,3 +1,4 @@
+import fs, { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
@@ -269,5 +270,250 @@ describe('SAVE-03: only the queue modules remove queue tasks or the local databa
         'src/hooks/controllers/dailyRecordPendingPatchController.ts'
       )
     ).toEqual([]);
+  });
+});
+
+describe('Cloud Functions Gen 2 enforcement', () => {
+  it('rejects firebase-functions/v1 in Cloud Functions modules', async () => {
+    const messages = await lintText(
+      "const functions = require('firebase-functions/v1');\nmodule.exports = { functions };\n",
+      'functions/lib/newCallableProbe.js'
+    );
+    expect(
+      messages.some(m => m.ruleId === 'no-restricted-syntax' && m.message.includes('v1'))
+    ).toBe(true);
+  });
+
+  it('allows firebase-functions/v2 while keeping Cloud Functions role restrictions active', async () => {
+    const cleanMessages = await lintText(
+      "const { HttpsError } = require('firebase-functions/v2/https');\nmodule.exports = { HttpsError };\n",
+      'functions/lib/newCallableProbe.js'
+    );
+    expect(cleanMessages).toEqual([]);
+
+    const roleMessages = await lintText(
+      "const isAllowed = role => role === 'admin';\nmodule.exports = { isAllowed };\n",
+      'functions/lib/newCallableProbe.js'
+    );
+    expect(
+      roleMessages.some(
+        m => m.ruleId === 'no-restricted-syntax' && m.message.includes('rolePredicates.js')
+      )
+    ).toBe(true);
+  });
+
+  it('guarantees 100% Gen 2 across functions/', () => {
+    const functionsFiles = [
+      path.join(ROOT, 'functions/index.js'),
+      ...fs
+        .readdirSync(path.join(ROOT, 'functions/lib'), { recursive: true, encoding: 'utf8' })
+        .filter(file => /\.c?js$/.test(file))
+        .map(file => path.join(ROOT, 'functions/lib', file)),
+    ];
+    const v1Offenders = functionsFiles
+      .filter(file => /firebase-functions\/v1(?:\/|['"])/.test(fs.readFileSync(file, 'utf8')))
+      .map(file => path.relative(ROOT, file));
+    expect(v1Offenders).toEqual([]);
+  });
+});
+
+describe('production files never add an `as unknown as`', () => {
+  const RULE = 'types/unknown-cast-ceiling';
+  const messages = async (code: string, filePath: string) =>
+    (await lintText(code, filePath)).filter(message => message.ruleId === RULE);
+
+  it.each([
+    'export const toNumber = (value: string) => value as unknown as number;',
+    'export const toNumber = (value: string) => <number>(<unknown>value);',
+  ])('rejects double cast in production code and names the fix: %s', async code => {
+    const [message] = await messages(code, 'src/services/storage/newProbe.ts');
+    expect(message?.message).toContain('«as unknown as» convierte cualquier valor');
+    expect(message?.message).toContain('un solo `as` si TypeScript lo acepta');
+  });
+
+  it('accepts a single checked cast and a cast to unknown alone', async () => {
+    expect(
+      await messages(
+        'export const read = (value: object) => [value as Record<string, unknown>, value as unknown];',
+        'src/services/storage/newProbe.ts'
+      )
+    ).toEqual([]);
+  });
+
+  it('applies to production source only', async () => {
+    const cast = 'export const toNumber = (value: string) => value as unknown as number;';
+    expect(await messages(cast, 'src/tests/probe.test.ts')).toEqual([]);
+    expect(await messages(cast, 'src/services/storage/probe.test.ts')).toEqual([]);
+  });
+});
+
+describe('production files never use `as never`', () => {
+  const NEVER_RULE = 'types/no-never-cast';
+  const neverMessages = async (code: string, filePath: string) =>
+    (await lintText(code, filePath)).filter(message => message.ruleId === NEVER_RULE);
+
+  it.each(['export const value = ({} as never);', 'export const value = <never>{};'])(
+    'rejects %s in production source and names the fix',
+    async code => {
+      const [srcMessage] = await neverMessages(code, 'src/services/storage/newProbe.ts');
+      expect(srcMessage?.message).toContain('«as never» evita la comprobación de tipos');
+      expect(srcMessage?.message).toContain('Modela el tipo real');
+
+      const [netlifyMessage] = await neverMessages(code, 'netlify/functions/newProbe.ts');
+      expect(netlifyMessage?.message).toContain('«as never» evita la comprobación de tipos');
+    }
+  );
+
+  it('allows normal types and `never` annotations that are not casts', async () => {
+    expect(
+      await neverMessages(
+        'export const fail = (): never => { throw new Error("boom"); };',
+        'src/services/storage/newProbe.ts'
+      )
+    ).toEqual([]);
+  });
+
+  it('applies to production source only', async () => {
+    const cast = 'export const value = ({} as never);';
+    expect(await neverMessages(cast, 'src/tests/probe.test.ts')).toEqual([]);
+    expect(await neverMessages(cast, 'src/services/storage/probe.test.ts')).toEqual([]);
+  });
+});
+
+describe('tests never build a day through `as unknown as`', () => {
+  const restricted = async (code: string) =>
+    (
+      await lintText(
+        `import type { DailyRecord } from '@/types/domain/dailyRecord';\n${code}`,
+        'src/tests/probe.test.ts'
+      )
+    ).filter(message => message.ruleId === 'no-restricted-syntax');
+
+  it.each([
+    'export const day = { date: "2026-01-01" } as unknown as DailyRecord;',
+    'export const days = [] as unknown as DailyRecord[];',
+    "export const bed = { bedId: 'R1' } as unknown as DailyRecord['beds'][string];",
+  ])('rejects %s and names the factory and the stored-shape helper', async code => {
+    const [message] = await restricted(code);
+    expect(message?.message).toContain('DataFactory.createMockDailyRecord');
+    expect(message?.message).toContain('asStoredDailyRecordShape');
+  });
+
+  it('accepts a checked day and other double casts', async () => {
+    expect(
+      await restricted(
+        'export const a = { date: "2026-01-01" } as Partial<DailyRecord>;\nexport const b = 1 as unknown as string;'
+      )
+    ).toEqual([]);
+  });
+});
+
+describe('a session decision goes through the session gate', () => {
+  const RULE = 'session/raw-read';
+  const LEDGER: { owners: Record<string, string> } = JSON.parse(
+    readFileSync('scripts/config/session-raw-read-ledger.json', 'utf8')
+  );
+  const messages = async (code: string, filePath: string) =>
+    (await lintText(code, filePath)).filter(message => message.ruleId === RULE);
+  const RAW_IMPORT = (name: string) =>
+    `import { ${name} } from '@/services/session/sessionStorageTransition';\nexport const read = ${name};`;
+
+  it.each(['getStoredSessionOwnerKey', 'getSessionGeneration', 'getSessionEpoch'])(
+    'rejects importing %s outside the gate and names the fix',
+    async name => {
+      const [message] = await messages(RAW_IMPORT(name), 'src/features/cudyr/newProbe.ts');
+      expect(message?.message).toContain(`No compares la sesión a mano con ${name}()`);
+      expect(message?.message).toContain('guardAuthoringSession()');
+      expect(message?.message).toContain('sessionEpochGuard()');
+    }
+  );
+
+  it('catches a renamed import and accepts the gate itself', async () => {
+    expect(
+      await messages(
+        "import { getSessionGeneration as generation } from '@/services/session/sessionStorageTransition';\nexport const g = generation;",
+        'src/services/staff/newProbe.ts'
+      )
+    ).toHaveLength(1);
+    expect(
+      await messages(
+        "import { guardAuthoringSession } from '@/services/session/authoringSession';\nexport const g = guardAuthoringSession;",
+        'src/services/staff/newProbe.ts'
+      )
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a namespace import',
+      "import * as session from '@/services/session/sessionStorageTransition';\nexport const e = () => session.getSessionEpoch();",
+    ],
+    [
+      'a namespace import read by a computed name',
+      "import * as owner from '@/services/session/sessionOwnerKey';\nexport const o = () => owner['getStoredSessionOwnerKey']();",
+    ],
+    [
+      'an awaited import()',
+      "export const g = async () => (await import('@/services/session/sessionStorageTransition')).getSessionGeneration();",
+    ],
+    [
+      'an import() kept in a variable',
+      "export const g = async () => { const session = await import('@/services/session/sessionStorageTransition'); return session.getSessionGeneration(); };",
+    ],
+    [
+      'an import() destructured',
+      "export const e = async () => { const { getSessionEpoch } = await import('@/services/session/sessionStorageTransition'); return getSessionEpoch(); };",
+    ],
+    [
+      'an import() read in then()',
+      "export const e = () => import('@/services/session/sessionStorageTransition').then(session => session.getSessionEpoch());",
+    ],
+    [
+      'a re-export',
+      "export { getSessionEpoch } from '@/services/session/sessionStorageTransition';",
+    ],
+  ])('rejects the same read through %s', async (_way, code) => {
+    const found = await messages(code, 'src/features/rayen-import/newProbe.ts');
+    expect(found).toHaveLength(1);
+    expect(found[0].message).toContain('guardAuthoringSession()');
+  });
+
+  it('does not count a port that only shares the name, like the queue’s injected runtime', async () => {
+    expect(
+      await messages(
+        'export const g = (runtime: { getSessionGeneration?: () => string | null }) => runtime.getSessionGeneration?.();',
+        'src/services/storage/sync/newProbe.ts'
+      )
+    ).toEqual([]);
+  });
+
+  it('lets the owners read the session', async () => {
+    for (const file of [
+      'src/services/session/authoringSession.ts',
+      'src/services/auth/authSession.ts',
+    ]) {
+      expect(await messages(RAW_IMPORT('getSessionGeneration'), file), file).toEqual([]);
+    }
+  });
+
+  it('rejects raw reads in non-owner persistence modules', async () => {
+    const found = await messages(
+      RAW_IMPORT('getSessionEpoch'),
+      'src/services/storage/indexeddb/indexedDbRecordService.ts'
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0].message).toContain('guardAuthoringSession()');
+  });
+
+  it('applies to production source only', async () => {
+    expect(await messages(RAW_IMPORT('getSessionGeneration'), 'src/tests/probe.test.ts')).toEqual(
+      []
+    );
+  });
+
+  it('lists only existing owner paths', () => {
+    for (const file of Object.keys(LEDGER.owners)) {
+      expect(existsSync(file), file).toBe(true);
+    }
   });
 });

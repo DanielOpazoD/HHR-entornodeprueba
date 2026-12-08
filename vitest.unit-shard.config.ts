@@ -6,7 +6,6 @@ export const UNIT_SHARD_EXCLUDED_GLOBS = [
   'src/tests/security/storage-rules.test.ts',
   'src/tests/services/storage/syncQueueLoad.test.ts',
   'src/tests/support/clinicalSyncSimulator/**',
-  'src/tests/build/migration*.test.ts',
   'src/tests/emulator/**',
   'src/tests/emulator-ui/**',
 ] as const;

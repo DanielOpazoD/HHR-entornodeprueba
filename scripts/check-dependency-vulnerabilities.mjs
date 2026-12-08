@@ -29,6 +29,13 @@ const createWorkspaceConfigs = root => [
     manifestPath: 'functions/package.json',
     lockfilePath: 'functions/package-lock.json',
   },
+  {
+    id: 'horas-extras',
+    label: 'Horas Extras sub-app',
+    cwd: path.join(root, 'apps', 'horas-extras'),
+    manifestPath: 'apps/horas-extras/package.json',
+    lockfilePath: 'apps/horas-extras/package-lock.json',
+  },
 ];
 
 const extractCounts = report => {

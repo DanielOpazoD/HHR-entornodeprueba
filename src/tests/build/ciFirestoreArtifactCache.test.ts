@@ -137,11 +137,21 @@ it('verifies artifacts before saving and keeps the full emulator suites', () => 
     );
     expect(cache).toBeLessThan(
       jobSteps.findIndex(step =>
-        /npm run test:(?:rules:ci|emulator:sync:ci|accounts:emulator:ci|e2e:critical:ci)/.test(
+        /npm run test:(?:rules(?::all)?:ci|emulator:sync:ci|accounts:emulator:ci|e2e:critical:ci)/.test(
           step.run || ''
         )
       )
     );
+  }
+  for (const [workflowPath, jobName] of [
+    ['.github/workflows/nightly-census-visual.yml', 'nightly-census-visual'],
+    ['.github/workflows/nightly-test-runtime.yml', 'nightly-runtime-governance'],
+  ] as const) {
+    const nightlySteps = parseWorkflow(fs.readFileSync(workflowPath, 'utf8')).jobs[jobName].steps;
+    expect(
+      nightlySteps.some(step => step.uses === './.github/actions/setup-ci-firestore-emulator'),
+      `${workflowPath}:${jobName}`
+    ).toBe(true);
   }
   // All emulator suites run in CI, each in its own job with its own emulator.
   expect(

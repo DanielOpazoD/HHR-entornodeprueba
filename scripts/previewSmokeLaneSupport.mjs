@@ -89,7 +89,6 @@ export const buildPreviewSmokeLanes = specs => {
   const explicitDicomTitles = Object.values(DICOM_BALANCED_LANE_TITLES).flat();
   const dicomExplicitLane = titles => [
     DICOM_PREVIEW_SPEC,
-    '--fully-parallel',
     '--grep-invert',
     GRAPHICS_STRESS_TAG,
     '--grep',
@@ -102,12 +101,7 @@ export const buildPreviewSmokeLanes = specs => {
     'dicom-graphics-stress': [DICOM_PREVIEW_SPEC, '--grep', GRAPHICS_STRESS_TAG],
     'dicom-1': dicomExplicitLane(DICOM_BALANCED_LANE_TITLES['dicom-1']),
     'dicom-2': dicomExplicitLane(DICOM_BALANCED_LANE_TITLES['dicom-2']),
-    'dicom-3': [
-      DICOM_PREVIEW_SPEC,
-      '--fully-parallel',
-      '--grep-invert',
-      dicomComplementInvertPattern,
-    ],
+    'dicom-3': [DICOM_PREVIEW_SPEC, '--grep-invert', dicomComplementInvertPattern],
   };
 };
 

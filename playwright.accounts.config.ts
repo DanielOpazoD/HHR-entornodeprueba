@@ -1,4 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { TEST_DEVICE_TIME_ZONE, pinTestTimeZone } from './scripts/config/testTimeZone';
+
+pinTestTimeZone();
 const project = 'demo-hhr-nursing-accounts';
 for (const key of ['FIREBASE_AUTH_EMULATOR_HOST', 'FIRESTORE_EMULATOR_HOST']) {
   if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env[key] || ''))
@@ -14,6 +17,7 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: 'reports/e2e/nursing-accounts/report.json' }]],
   use: {
     ...devices['Desktop Chrome'],
+    timezoneId: TEST_DEVICE_TIME_ZONE,
     baseURL: 'http://127.0.0.1:4184',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

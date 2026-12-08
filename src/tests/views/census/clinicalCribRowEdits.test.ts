@@ -220,18 +220,23 @@ it.each([
     const name = isSubRow ? 'RN SINTETICO CORREGIDO' : 'MADRE SINTETICA CORREGIDA';
     const typed = (value: string) => ({ target: { value } }) as ChangeEvent<HTMLInputElement>;
 
-    act(() => {
-      if (isSubRow) handlers.text('patientName')(typed(name));
-      else saveDemographics({ patientName: name });
-      handlers.text('pathology')(typed('BORRADOR'));
-      handlers.text('pathology')(typed('DIAGNOSTICO FINAL'));
-      handlers.text('specialty')(typed(Specialty.PEDIATRIA));
-      saveDemographics({ age: isSubRow ? '2d' : '31' });
-    });
-    // Past the clinical block's coalescing pause.
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 650));
-    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      act(() => {
+        if (isSubRow) handlers.text('patientName')(typed(name));
+        else saveDemographics({ patientName: name });
+        handlers.text('pathology')(typed('BORRADOR'));
+        handlers.text('pathology')(typed('DIAGNOSTICO FINAL'));
+        handlers.text('specialty')(typed(Specialty.PEDIATRIA));
+        saveDemographics({ age: isSubRow ? '2d' : '31' });
+      });
+      // Past the clinical block's coalescing pause.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(650);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     const edited = isSubRow ? record.beds.R1.clinicalCrib! : record.beds.R1;
     expect(edited).toMatchObject({

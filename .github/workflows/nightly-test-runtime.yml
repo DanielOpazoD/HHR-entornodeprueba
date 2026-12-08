@@ -27,6 +27,9 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Prepare verified Firestore emulator artifact
+        uses: ./.github/actions/setup-ci-firestore-emulator
+
       - name: Install Playwright browser for nightly clinical flows
         uses: ./.github/actions/setup-ci-chromium
         timeout-minutes: 15

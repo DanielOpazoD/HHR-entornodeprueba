@@ -5,7 +5,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runDependencyAudit } from '../../../scripts/check-dependency-vulnerabilities.mjs';
 
-type Workspace = 'root' | 'functions';
+type Workspace = 'root' | 'functions' | 'horas-extras';
+const WORKSPACES: readonly Workspace[] = ['root', 'functions', 'horas-extras'];
+const workspaceDir = (root: string, workspace: Workspace): string =>
+  workspace === 'root'
+    ? root
+    : workspace === 'functions'
+      ? path.join(root, 'functions')
+      : path.join(root, 'apps', 'horas-extras');
 type AuditOutput = { stdout: string; exitCode: number };
 const auditReport = (severity?: 'moderate' | 'high' | 'critical', name = 'fixture-package') => ({
   auditReportVersion: 2,
@@ -34,9 +41,9 @@ const auditReport = (severity?: 'moderate' | 'high' | 'critical', name = 'fixtur
 const runAudit = (outputs: Partial<Record<Workspace, AuditOutput>> = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-audit-gate-'));
   try {
-    fs.mkdirSync(path.join(root, 'functions'));
-    for (const workspace of ['root', 'functions'] as const) {
-      const directory = workspace === 'root' ? root : path.join(root, 'functions');
+    for (const workspace of WORKSPACES) {
+      const directory = workspaceDir(root, workspace);
+      fs.mkdirSync(directory, { recursive: true });
       fs.writeFileSync(path.join(directory, 'package.json'), '{}');
       fs.writeFileSync(path.join(directory, 'package-lock.json'), '{"packages":{}}');
     }
@@ -70,10 +77,10 @@ const runAudit = (outputs: Partial<Record<Workspace, AuditOutput>> = {}) => {
 const runAuditCli = (outputs: Partial<Record<Workspace, AuditOutput>> = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-audit-gate-cli-'));
   try {
-    fs.mkdirSync(path.join(root, 'functions'));
     fs.mkdirSync(path.join(root, 'bin'));
-    for (const workspace of ['root', 'functions'] as const) {
-      const directory = workspace === 'root' ? root : path.join(root, 'functions');
+    for (const workspace of WORKSPACES) {
+      const directory = workspaceDir(root, workspace);
+      fs.mkdirSync(directory, { recursive: true });
       fs.writeFileSync(path.join(directory, 'package.json'), '{}');
       fs.writeFileSync(path.join(directory, 'package-lock.json'), '{"packages":{}}');
       fs.writeFileSync(
@@ -120,7 +127,7 @@ const runAuditCli = (outputs: Partial<Record<Workspace, AuditOutput>> = {}) => {
 };
 
 describe('dependency audit gate after retiring the withdrawn braces advisory exception', () => {
-  it('accepts both workspaces without blocking findings and preserves moderate findings', () => {
+  it('accepts all workspaces without blocking findings and preserves moderate findings', () => {
     const report = auditReport('moderate');
     const result = runAudit({ root: { stdout: JSON.stringify(report), exitCode: 0 } });
     expect(result.status).toBe(0);
@@ -130,6 +137,7 @@ describe('dependency audit gate after retiring the withdrawn braces advisory exc
       workspaces: [
         { id: 'root', status: 'ok', counts: { moderate: 1 }, report },
         { id: 'functions', status: 'ok' },
+        { id: 'horas-extras', status: 'ok' },
       ],
     });
     expect(result.summary).not.toHaveProperty('exception');
@@ -141,6 +149,8 @@ describe('dependency audit gate after retiring the withdrawn braces advisory exc
     ['root', 'critical'],
     ['functions', 'high'],
     ['functions', 'critical'],
+    ['horas-extras', 'high'],
+    ['horas-extras', 'critical'],
   ] as const)('blocks %s %s findings while preserving raw evidence', (workspace, severity) => {
     const report = auditReport(severity);
     const result = runAudit({ [workspace]: { stdout: JSON.stringify(report), exitCode: 1 } });
