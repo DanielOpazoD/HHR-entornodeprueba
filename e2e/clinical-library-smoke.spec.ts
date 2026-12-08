@@ -679,7 +679,7 @@ test.describe('SIC export and saved signature isolation', () => {
         .getByLabel('Fundamentos del diagnóstico')
         .fill('Fundamento sintético para validar el formulario.');
       await expect(
-        editor.getByRole('img', { name: 'Firma seleccionada para esta SIC' })
+        editor.getByRole('img', { name: 'Firma seleccionada para el documento' })
       ).toBeVisible();
       await expect(editor.getByLabel('Adjuntar firma al documento')).toBeChecked();
       expect(
@@ -690,7 +690,7 @@ test.describe('SIC export and saved signature isolation', () => {
       if (!signed) {
         await editor.getByLabel('Adjuntar firma al documento').uncheck();
         await expect(
-          editor.getByRole('img', { name: 'Firma seleccionada para esta SIC' })
+          editor.getByRole('img', { name: 'Firma seleccionada para el documento' })
         ).toHaveCount(0);
       }
       const pdfDownload = page.waitForEvent(
@@ -745,12 +745,16 @@ test.describe('SIC export and saved signature isolation', () => {
         const nextEditor = nextPage.getByTestId('library-tool-clinical-form');
         await expect(nextEditor.getByLabel('Nombre completo')).toHaveValue('');
         await expect(
-          nextEditor.getByRole('img', { name: 'Firma seleccionada para esta SIC' })
+          nextEditor.getByRole('img', { name: 'Firma seleccionada para el documento' })
         ).toHaveCount(0);
         expect(nextReads.length).toBeGreaterThan(0);
-        expect(nextReads.every(url => url.includes(`/user-signatures/${nextUid}/signature`))).toBe(
-          true
-        );
+        expect(
+          nextReads.every(
+            url =>
+              url.includes(`/user-signatures/${nextUid}/signature`) ||
+              url.includes(`/user-signatures/${nextUid}/stamp`)
+          )
+        ).toBe(true);
         await nextPage.close();
       }
     });

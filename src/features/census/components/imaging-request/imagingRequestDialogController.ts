@@ -111,25 +111,16 @@ export const runImagingPrintAction = async (
   marks: CustomMark[],
   signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
-  if (selectedDoc === 'solicitud') {
-    await printService.printImagingRequestForm(
-      patient,
-      requestingPhysician,
-      marks,
-      signatureAssets
-    );
+  const run =
+    selectedDoc === 'solicitud'
+      ? printService.printImagingRequestForm
+      : selectedDoc === 'encuesta'
+        ? printService.printImagingEncuestaForm
+        : printService.printConsentimientoForm;
+
+  if (signatureAssets) {
+    await run(patient, requestingPhysician, marks, signatureAssets);
     return;
   }
-
-  if (selectedDoc === 'encuesta') {
-    await printService.printImagingEncuestaForm(
-      patient,
-      requestingPhysician,
-      marks,
-      signatureAssets
-    );
-    return;
-  }
-
-  await printService.printConsentimientoForm(patient, requestingPhysician, marks, signatureAssets);
+  await run(patient, requestingPhysician, marks);
 };

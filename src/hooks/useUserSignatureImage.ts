@@ -1,5 +1,14 @@
-import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
-import { AuthContext } from '@/context/AuthContext';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type Context,
+} from 'react';
+import * as AuthModule from '@/context/AuthContext';
+import type { AuthContextType } from '@/context/AuthContext';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import {
@@ -101,9 +110,19 @@ export const useUserSignatureImage = (
   return loaded.key === key ? loaded.image : LOADING;
 };
 
+const FALLBACK_AUTH_CONTEXT = createContext<AuthContextType | undefined>(undefined);
+
+const resolveAuthContext = (): Context<AuthContextType | undefined> => {
+  try {
+    return AuthModule.AuthContext ?? FALLBACK_AUTH_CONTEXT;
+  } catch {
+    return FALLBACK_AUTH_CONTEXT;
+  }
+};
+
 /** Resolve the authenticated real user uid (never placeholder uid). */
 export const useCurrentSignatureUid = (): string | null => {
-  const uid = useContext(AuthContext)?.currentUser?.uid;
+  const uid = useContext(resolveAuthContext())?.currentUser?.uid;
   return uid && uid !== BOOTSTRAP_PLACEHOLDER_UID ? uid : null;
 };
 
