@@ -39,11 +39,9 @@ const transitiveLocalImports = roots => {
 function suiteWideFiles() {
   const configGraph = [CONFIG, ...transitiveLocalImports([CONFIG])];
   const setupFiles = configGraph.flatMap(file =>
-    [
-      ...(read(file).match(/setupFiles:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/)?.[1] ?? '').matchAll(
-        /['"]([^'"]+)['"]/g
-      ),
-    ].map(([, entry]) => path.posix.normalize(entry))
+    [...read(file).matchAll(/setupFiles:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g)]
+      .flatMap(([, list]) => [...list.matchAll(/['"]([^'"]+)['"]/g)])
+      .map(([, entry]) => path.posix.normalize(entry))
   );
   return new Set([
     ...configGraph,

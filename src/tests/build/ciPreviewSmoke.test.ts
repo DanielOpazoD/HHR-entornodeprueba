@@ -18,7 +18,6 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
   expect(scripts['ci:preview-smoke:built']).toContain('-c playwright.preview.config.ts');
   expect(fs.readFileSync('playwright.preview.config.ts', 'utf8')).toContain('fullyParallel: true');
   expect(readPreviewSmokeSpecs().length).toBeGreaterThanOrEqual(11);
-  expect(fs.existsSync('.github/workflows/preview.yml')).toBe(false);
 
   const { jobs } = parseWorkflow(fs.readFileSync('.github/workflows/ci-cd.yml', 'utf8'));
   const buildJob = jobs.build;

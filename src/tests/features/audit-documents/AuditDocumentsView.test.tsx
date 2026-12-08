@@ -9,7 +9,7 @@ import {
   AUDIT_DOCUMENTS_CANCEL_TYPE,
   AUDIT_DOCUMENTS_REQUEST_TYPE,
 } from '@/features/audit-documents/services/auditDocumentsBridge';
-import { mockAuditContextValue } from '../../setup';
+import { mockAuditContextValue } from '../../setup.dom';
 
 type PostedMessage = Record<string, unknown>;
 

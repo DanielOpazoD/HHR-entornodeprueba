@@ -5,7 +5,7 @@ import { useBedManagement } from '@/hooks/useBedManagement';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { Specialty, PatientStatus } from '@/types/domain/patientClassification';
-import { mockAuditContextValue } from '../setup';
+import { mockAuditContextValue } from '../setup.dom';
 
 vi.mock('@/domain/patient/patientFactory', () => ({
   createEmptyPatient: vi.fn((bedId: string) => ({

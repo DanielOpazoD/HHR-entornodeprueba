@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '../../setup';
-import { mockAuthContextValue } from '../../setup';
+import { mockAuthContextValue } from '../../setup.dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 import React from 'react';
