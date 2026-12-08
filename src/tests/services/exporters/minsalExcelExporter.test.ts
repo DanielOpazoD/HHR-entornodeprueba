@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DailyStatsSnapshot, MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { DailyStatsSnapshot, MinsalStatistics } from '@/types/domain/minsal';
 import { exportMinsalToExcel } from '@/features/analytics/services/minsalExcelExporter';
 
 const mockDownloadWorkbookFile = vi.fn();

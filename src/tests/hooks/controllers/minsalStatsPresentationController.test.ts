@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveDisplayedMinsalStats } from '@/features/analytics/controllers/minsalAnalyticsPresentationController';
-import type { MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics } from '@/types/domain/minsal';
 
 const buildStats = (overrides: Partial<MinsalStatistics> = {}): MinsalStatistics => ({
   periodStart: '2026-03-01',

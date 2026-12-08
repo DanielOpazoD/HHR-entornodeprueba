@@ -36,9 +36,10 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS: () => RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS: () => SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   buildClinicalDerivedLayout: () => buildClinicalDerivedLayout,
+  calculateMinsalStats: () => calculateMinsalStats,
   collectClinicalDerivedEpisodes: () => collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage: () => collectClinicalEpisodeCoverage,
-  createMinsalEpisodeExitTracker: () => createMinsalEpisodeExitTracker,
+  createEpisodeAdmissionTracker: () => createEpisodeAdmissionTracker,
   evaluateDailyRecordClinicalAuthority: () => evaluateDailyRecordClinicalAuthorityCore,
   findPatientErasures: () => findPatientErasures,
   findPersistedEpisodeDowngrades: () => findPersistedEpisodeDowngrades,
@@ -52,9 +53,10 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   isClinicalDerivedDocId: () => isClinicalDerivedDocId,
   meetsClinicalDerivedClientVersion: () => meetsClinicalDerivedClientVersion,
   movementAccountsForBed: () => movementAccountsForBed,
+  normalizeMovementReportingSnapshot: () => normalizeMovementReportingSnapshot,
+  normalizeSpecialty: () => normalizeSpecialty,
   overlayClinicalDerived: () => overlayClinicalDerived,
   readClinicalDerivedLayout: () => readClinicalDerivedLayout,
-  resolveBedDayAdmissionDate: () => resolveBedDayAdmissionDate,
   seedClinicalCarryover: () => seedClinicalCarryover,
   splitPatchPath: () => splitPatchPath
 });
@@ -366,6 +368,30 @@ var deepClone = (value) => {
 };
 
 // src/utils/clinicalDateUtils.ts
+var normalizeCalendarDate = (value) => {
+  if (!value) return void 0;
+  const datePart = (value.split("T")[0] ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+    return datePart;
+  }
+  if (/^\d{2}-\d{2}-\d{4}$/.test(datePart)) {
+    const [day, month, year] = datePart.split("-");
+    return `${year}-${month}-${day}`;
+  }
+  return void 0;
+};
+var parseCalendarDateUtcNoon = (value) => {
+  const normalized = normalizeCalendarDate(value);
+  if (!normalized) return null;
+  const [year, month, day] = normalized.split("-").map(Number);
+  if (year === void 0 || month === void 0 || day === void 0 || [year, month, day].some((part) => Number.isNaN(part))) {
+    return null;
+  }
+  const anchor = /* @__PURE__ */ new Date(0);
+  anchor.setUTCFullYear(year, month - 1, day);
+  anchor.setUTCHours(12, 0, 0, 0);
+  return anchor.getTime();
+};
 var calendarDayAtUtcNoon = (dateString) => /* @__PURE__ */ new Date(`${dateString}T12:00:00Z`);
 var isCalendarDate = (value) => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -474,6 +500,20 @@ var clinicalStampFormatter = new Intl.DateTimeFormat("en-CA", {
   minute: "2-digit",
   hourCycle: "h23"
 });
+
+// src/utils/clinicalStayDayUtils.ts
+var calculateDischargeStayDays = (admissionDate, dischargeDate) => {
+  const start = parseCalendarDateUtcNoon(admissionDate);
+  const end = parseCalendarDateUtcNoon(dischargeDate);
+  if (start === null || end === null) {
+    return null;
+  }
+  const diffDays = Math.round((end - start) / (1e3 * 60 * 60 * 24));
+  if (diffDays < 0) {
+    return null;
+  }
+  return diffDays === 0 ? 1 : diffDays;
+};
 
 // src/domain/clinical-episode/clinicalEpisode.ts
 var normalizeClinicalEpisodeTime = (admissionTime) => String(admissionTime || "").trim();
@@ -727,6 +767,279 @@ var collectClinicalEpisodeCoverage = (record) => {
   return snapshot;
 };
 
+// src/constants/beds.ts
+var HOSPITAL_CAPACITY = 18;
+var INSTALLED_BEDS = [
+  // UTI (4 beds)
+  { id: "R1", name: "R1", type: "UTI" /* UTI */, isCuna: false },
+  { id: "R2", name: "R2", type: "UTI" /* UTI */, isCuna: false },
+  { id: "R3", name: "R3", type: "UTI" /* UTI */, isCuna: false },
+  { id: "R4", name: "R4", type: "UTI" /* UTI */, isCuna: false },
+  // Neonatology (2 beds)
+  { id: "NEO1", name: "NEO 1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "NEO2", name: "NEO 2", type: "MEDIA" /* MEDIA */, isCuna: false },
+  // General Hospitalization (12 beds)
+  { id: "H1C1", name: "H1C1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H1C2", name: "H1C2", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H2C1", name: "H2C1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H2C2", name: "H2C2", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H3C1", name: "H3C1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H3C2", name: "H3C2", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H4C1", name: "H4C1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H4C2", name: "H4C2", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H5C1", name: "H5C1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H5C2", name: "H5C2", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H6C1", name: "H6C1", type: "MEDIA" /* MEDIA */, isCuna: false },
+  { id: "H6C2", name: "H6C2", type: "MEDIA" /* MEDIA */, isCuna: false }
+];
+var BEDS = [
+  ...INSTALLED_BEDS.flatMap((bed) => [
+    bed,
+    // CMA and inpatient assignments can coexist operationally. Keep both episodes visible
+    // without treating the administrative CMA location as additional installed capacity.
+    {
+      ...bed,
+      id: `CMA_${bed.id}`,
+      name: `CMA ${bed.id}`,
+      isExtra: true,
+      activationMode: "occupied"
+    }
+  ]),
+  ...["E1", "E2", "E3", "E4", "E5"].map((id) => ({
+    id,
+    name: id,
+    type: "MEDIA" /* MEDIA */,
+    isCuna: false,
+    isExtra: true,
+    activationMode: "historical"
+  })),
+  // Virtual beds for hospitalized patients who remain physically in Urgencias.
+  // Visibility follows the occupied HHR census: synchronization adds/removes verified encounters,
+  // while day carryover keeps a patient visible until a safe reconciliation confirms a change.
+  {
+    id: "BOX1",
+    name: "B1UEA",
+    type: "MEDIA" /* MEDIA */,
+    isCuna: false,
+    isExtra: true,
+    activationMode: "occupied"
+  },
+  {
+    id: "BOX2",
+    name: "B2UEA",
+    type: "MEDIA" /* MEDIA */,
+    isCuna: false,
+    isExtra: true,
+    activationMode: "occupied"
+  },
+  {
+    id: "BOX3",
+    name: "B3UEA",
+    type: "MEDIA" /* MEDIA */,
+    isCuna: false,
+    isExtra: true,
+    activationMode: "occupied"
+  },
+  {
+    id: "BOX4",
+    name: "B4UEA",
+    type: "MEDIA" /* MEDIA */,
+    isCuna: false,
+    isExtra: true,
+    activationMode: "occupied"
+  }
+];
+var EXTRA_BEDS = BEDS.filter((b) => b.isExtra);
+var OCCUPANCY_ONLY_EXTRA_BEDS = EXTRA_BEDS.filter(
+  (bed) => bed.activationMode === "occupied"
+);
+var OCCUPANCY_ONLY_EXTRA_BED_IDS = new Set(OCCUPANCY_ONLY_EXTRA_BEDS.map((bed) => bed.id));
+var HISTORICAL_BED_IDS = new Set(
+  EXTRA_BEDS.filter((bed) => bed.activationMode === "historical").map((bed) => bed.id)
+);
+var REGULAR_BEDS = BEDS.filter((b) => !b.isExtra);
+
+// src/constants/clinicalMovementConstants.ts
+var EVACUATION_METHODS = ["Avi\xF3n comercial", "Aerocardal", "Avi\xF3n FACH", "Otro"];
+var DEFAULT_EVACUATION_METHOD = EVACUATION_METHODS[0];
+var EVACUATION_METHOD_AEROCARDAL = "Aerocardal";
+var RECEIVING_CENTERS = [
+  "Hospital Salvador",
+  "Instituto Nacional del T\xF3rax",
+  "Hospital Tisn\xE9",
+  "Hospital Dr. Luis Calvo Mackenna",
+  "Hospital Horwitz",
+  "Instituto de Neurocirug\xEDa",
+  "Hospital de Urgencia Asistencia P\xFAblica",
+  "Extrasistema",
+  "Otro"
+];
+var DEFAULT_RECEIVING_CENTER = RECEIVING_CENTERS[0];
+var DISCHARGE_STATUSES = ["Vivo", "Fallecido"];
+var DEFAULT_DISCHARGE_STATUS = DISCHARGE_STATUSES[0];
+var DISCHARGE_TYPES = [
+  "Domicilio (Habitual)",
+  "Voluntaria",
+  "Fuga",
+  "Otra"
+];
+var DEFAULT_DISCHARGE_TYPE = DISCHARGE_TYPES[0];
+var TRANSFER_ESCORT_OPTIONS = ["Enfermera", "TENS", "Matrona"];
+var DEFAULT_TRANSFER_ESCORT = TRANSFER_ESCORT_OPTIONS[0];
+
+// src/services/calculations/minsal/normalization.ts
+function normalizeSpecialty(specialty) {
+  if (!specialty) return "Sin Especialidad";
+  const normalized = specialty.trim();
+  const gynObstetricNames = [
+    "Obstetricia",
+    "Ginecolog\xEDa",
+    "Ginecologia",
+    "Obstetricia y Ginecolog\xEDa",
+    "Ginecolog\xEDa y Obstetricia"
+  ];
+  if (gynObstetricNames.some((name) => normalized.toLowerCase() === name.toLowerCase())) {
+    return "Ginecobstetricia";
+  }
+  return normalized || "Sin Especialidad";
+}
+var normalizeEvacuationMethodLabel = (value) => removeAccents((value || "").trim().toLowerCase());
+var isFachEvacuationMethod = (value) => {
+  const normalized = normalizeEvacuationMethodLabel(value);
+  return normalized === "fach" || normalized === "avion fach";
+};
+
+// src/services/calculations/minsal/snapshot.ts
+function countOccupiedBeds(beds) {
+  if (!beds) return 0;
+  let count = 0;
+  BEDS.forEach((bed) => {
+    const data = beds[bed.id];
+    if (data && !data.isBlocked && data.patientName?.trim()) {
+      count++;
+    }
+  });
+  return count;
+}
+function countBlockedBeds(beds) {
+  if (!beds) return 0;
+  let count = 0;
+  BEDS.forEach((bed) => {
+    const data = beds[bed.id];
+    if (data?.isBlocked) {
+      count++;
+    }
+  });
+  return count;
+}
+function calculateDailySnapshot(record, hospitalCapacity = HOSPITAL_CAPACITY) {
+  const ocupadas = countOccupiedBeds(record.beds);
+  const bloqueadas = countBlockedBeds(record.beds);
+  const disponibles = hospitalCapacity - bloqueadas;
+  const discharges = getStatisticalDischarges(record.discharges);
+  const transfers = getActiveTransfers(record.transfers);
+  const fallecidos = discharges.filter((d) => d.status === "Fallecido").length;
+  const egresos = discharges.length + transfers.length;
+  const tasaOcupacion = disponibles > 0 ? ocupadas / disponibles * 100 : 0;
+  return {
+    date: record.date,
+    ocupadas,
+    disponibles,
+    bloqueadas,
+    egresos,
+    fallecidos,
+    tasaOcupacion: Math.round(tasaOcupacion * 10) / 10
+  };
+}
+
+// src/services/calculations/minsal/episodeTracker.ts
+var normalizeDateOnly2 = (value) => {
+  if (!value || typeof value !== "string") return void 0;
+  const datePart = (value.split("T")[0] || "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : void 0;
+};
+var normalizeRutKey = (rut) => (rut || "").replace(/[.\-\s]/g, "").trim().toUpperCase();
+var normalizeEpisodeId2 = (value) => typeof value === "string" ? value.trim() : "";
+var isObservedPatient = (value) => Boolean(value) && typeof value === "object";
+var resolveRutFromSubject = (subject) => isObservedPatient(subject) ? subject.rut : subject;
+var resolveFallbackAdmissionDate = (subject, fallbackAdmissionDate) => normalizeDateOnly2(fallbackAdmissionDate) || normalizeDateOnly2(isObservedPatient(subject) ? subject.admissionDate : void 0);
+var resolveEpisodeStateKey = (subject) => {
+  if (isObservedPatient(subject)) {
+    const episodeId = normalizeEpisodeId2(subject.clinicalEpisodeId);
+    if (episodeId) return `episode:${episodeId}`;
+  }
+  const rutKey = normalizeRutKey(resolveRutFromSubject(subject));
+  return rutKey ? `rut:${rutKey}` : "";
+};
+var matchesRut = (state, rutKey) => state.rutKey === rutKey;
+var hasPatientIdentity = (patient) => Boolean(
+  patient && !patient.isBlocked && patient.patientName && patient.patientName.trim() && patient.rut && patient.rut.trim()
+);
+var resolveEpisodeAnchorDate = (recordDate, admissionDate) => normalizeDateOnly2(recordDate) || normalizeDateOnly2(admissionDate) || "";
+var createEpisodeAdmissionTracker = () => {
+  const statesByKey = /* @__PURE__ */ new Map();
+  const observePatient = (patient, recordDate) => {
+    if (!hasPatientIdentity(patient)) return;
+    const rutKey = normalizeRutKey(patient.rut);
+    const stateKey = resolveEpisodeStateKey(patient);
+    if (!rutKey || !stateKey) return;
+    const nextAdmissionDate = resolveEpisodeAnchorDate(recordDate, patient.admissionDate);
+    const currentState = statesByKey.get(stateKey);
+    if (!currentState || !currentState.open) {
+      statesByKey.set(stateKey, {
+        rutKey,
+        firstSeenDate: nextAdmissionDate,
+        admissionDate: nextAdmissionDate,
+        open: true
+      });
+    }
+  };
+  const observeBed = (bed, recordDate) => {
+    if (!bed) return;
+    observePatient(bed, recordDate);
+    observePatient(bed.clinicalCrib, recordDate);
+  };
+  const resolveAdmissionDate = (subject, fallbackAdmissionDate) => {
+    const stateKey = resolveEpisodeStateKey(subject);
+    if (stateKey) {
+      const admissionDate = statesByKey.get(stateKey)?.admissionDate;
+      if (admissionDate) return admissionDate;
+    }
+    return resolveFallbackAdmissionDate(subject, fallbackAdmissionDate);
+  };
+  const resolveEpisodeStartDate = (subject, fallbackAdmissionDate) => {
+    const stateKey = resolveEpisodeStateKey(subject);
+    if (stateKey) {
+      const admissionDate = statesByKey.get(stateKey)?.firstSeenDate;
+      if (admissionDate) return admissionDate;
+    }
+    return resolveFallbackAdmissionDate(subject, fallbackAdmissionDate);
+  };
+  const closeEpisode = (subject) => {
+    const stateKey = resolveEpisodeStateKey(subject);
+    if (stateKey) {
+      const existing = statesByKey.get(stateKey);
+      if (existing) {
+        existing.open = false;
+        return;
+      }
+    }
+    const rutKey = normalizeRutKey(resolveRutFromSubject(subject));
+    if (!rutKey) return;
+    for (const state of statesByKey.values()) {
+      if (matchesRut(state, rutKey)) {
+        state.open = false;
+      }
+    }
+  };
+  return {
+    observeBed,
+    resolveAdmissionDate,
+    resolveEpisodeStartDate,
+    closeEpisode
+  };
+};
+
 // src/domain/clinical-episode/clinicalEpisodeIdPolicy.ts
 var LEGACY_EPISODE_ID_PREFIX = "legacy_ep_";
 var resolveAccreditedClinicalEpisodeId = (patient) => {
@@ -945,6 +1258,453 @@ var createMinsalEpisodeExitTracker = () => {
     flushDayExits
   };
 };
+
+// src/services/calculations/minsal/movementCompatibility.ts
+var resolveTraceabilityDiagnosis = (value) => {
+  if (typeof value !== "string") return void 0;
+  const diagnosis = value.trim();
+  return diagnosis || void 0;
+};
+var normalizeMovementReportingSnapshot = (movement) => ({
+  ...movement,
+  specialty: movement?.specialty || movement?.originalData?.specialty,
+  admissionDate: movement?.admissionDate || movement?.originalData?.admissionDate,
+  diagnosis: resolveTraceabilityDiagnosis(movement?.diagnosis || movement?.originalData?.pathology)
+});
+
+// src/types/domain/patientClassification.ts
+var Specialty = /* @__PURE__ */ ((Specialty2) => {
+  Specialty2["MEDICINA"] = "Med Interna";
+  Specialty2["CIRUGIA"] = "Cirug\xEDa";
+  Specialty2["TRAUMATOLOGIA"] = "Traumatolog\xEDa";
+  Specialty2["GINECOBSTETRICIA"] = "Ginecobstetricia";
+  Specialty2["PSIQUIATRIA"] = "Psiquiatr\xEDa";
+  Specialty2["PEDIATRIA"] = "Pediatr\xEDa";
+  Specialty2["ODONTOLOGIA"] = "Odontolog\xEDa";
+  Specialty2["OTRO"] = "Otro";
+  Specialty2["EMPTY"] = "";
+  return Specialty2;
+})(Specialty || {});
+
+// src/services/calculations/minsal/specialtyReporting.ts
+var KNOWN_REPORTING_SPECIALTIES = new Set(
+  Object.values(Specialty).filter(Boolean).map((value) => String(value))
+);
+var findManualReclassification = ({
+  movementKind,
+  movementId,
+  date,
+  options
+}) => {
+  if (!movementKind || !movementId) {
+    return void 0;
+  }
+  return options?.specialtyReclassifications?.find((item) => {
+    if (item.movementKind !== movementKind || item.movementId !== movementId) {
+      return false;
+    }
+    return !item.date || !date || item.date === date;
+  });
+};
+var groupIfNeeded = (specialty, options) => {
+  if (options?.specialtyGroupingMode === "group-other" && specialty !== "Sin Especialidad" && !KNOWN_REPORTING_SPECIALTIES.has(specialty)) {
+    return {
+      reportingSpecialty: "Otro" /* OTRO */,
+      reportingSpecialtySource: "grouped"
+    };
+  }
+  return {
+    reportingSpecialty: specialty,
+    reportingSpecialtySource: "original"
+  };
+};
+var resolveReportingSpecialty = (input) => {
+  const originalSpecialty = normalizeSpecialty(input.specialty);
+  const manual = findManualReclassification(input);
+  if (manual) {
+    return {
+      originalSpecialty,
+      reportingSpecialty: normalizeSpecialty(String(manual.specialty)),
+      reportingSpecialtySource: "manual"
+    };
+  }
+  return {
+    originalSpecialty,
+    ...groupIfNeeded(originalSpecialty, input.options)
+  };
+};
+var buildReportingSpecialtyTraceFields = (resolution) => ({
+  originalSpecialty: resolution.originalSpecialty,
+  reportingSpecialty: resolution.reportingSpecialty,
+  reportingSpecialtySource: resolution.reportingSpecialtySource
+});
+
+// src/services/calculations/minsal/cmaStats.ts
+var createCmaBucket = () => ({
+  total: 0,
+  cirugiaMayorAmbulatoria: 0,
+  procedimientoMedicoAmbulatorio: 0,
+  pacientesList: []
+});
+var createCmaStatsAccumulator = () => ({
+  cmaData: /* @__PURE__ */ new Map(),
+  cmaPatientsList: []
+});
+var collectCmaStats = (record, options, accumulator) => {
+  getActiveCma(record.cma).forEach((item) => {
+    const specialtyResolution = resolveReportingSpecialty({
+      specialty: item.specialty,
+      movementKind: "cma",
+      movementId: item.id,
+      date: record.date,
+      options
+    });
+    const specialty = specialtyResolution.reportingSpecialty;
+    const existing = accumulator.cmaData.get(specialty) || createCmaBucket();
+    const isCma = item.interventionType === "Cirug\xEDa Mayor Ambulatoria";
+    const traceData = {
+      name: item.patientName,
+      rut: item.rut,
+      diagnosis: item.diagnosis?.trim() || void 0,
+      date: record.date,
+      bedName: item.bedName,
+      dischargeDate: record.date,
+      movementKind: "cma",
+      movementId: item.id,
+      interventionType: item.interventionType,
+      eventTime: item.dischargeTime,
+      ...buildReportingSpecialtyTraceFields(specialtyResolution)
+    };
+    existing.total++;
+    if (isCma) {
+      existing.cirugiaMayorAmbulatoria++;
+    } else {
+      existing.procedimientoMedicoAmbulatorio++;
+    }
+    existing.pacientesList.push(traceData);
+    accumulator.cmaPatientsList.push(traceData);
+    accumulator.cmaData.set(specialty, existing);
+  });
+};
+var buildCmaStatistics = (accumulator) => {
+  if (accumulator.cmaData.size === 0) {
+    return {
+      total: 0,
+      cirugiaMayorAmbulatoria: 0,
+      procedimientoMedicoAmbulatorio: 0,
+      porEspecialidad: [],
+      pacientesList: []
+    };
+  }
+  const buckets = Array.from(accumulator.cmaData.values());
+  return {
+    total: buckets.reduce((sum, item) => sum + item.total, 0),
+    cirugiaMayorAmbulatoria: buckets.reduce((sum, item) => sum + item.cirugiaMayorAmbulatoria, 0),
+    procedimientoMedicoAmbulatorio: buckets.reduce(
+      (sum, item) => sum + item.procedimientoMedicoAmbulatorio,
+      0
+    ),
+    porEspecialidad: Array.from(accumulator.cmaData.entries()).map(([specialty, data]) => ({
+      specialty,
+      total: data.total,
+      cirugiaMayorAmbulatoria: data.cirugiaMayorAmbulatoria,
+      procedimientoMedicoAmbulatorio: data.procedimientoMedicoAmbulatorio,
+      pacientesList: data.pacientesList
+    })).sort((a, b) => b.total - a.total || String(a.specialty).localeCompare(String(b.specialty))),
+    pacientesList: accumulator.cmaPatientsList
+  };
+};
+
+// src/services/calculations/minsal/calculator.ts
+function getPatientsBySpecialty(beds, options) {
+  const bySpecialty = /* @__PURE__ */ new Map();
+  if (!beds) return bySpecialty;
+  BEDS.forEach((bed) => {
+    const data = beds[bed.id];
+    if (data && !data.isBlocked && data.patientName?.trim()) {
+      const specialty = resolveReportingSpecialty({
+        specialty: data.specialty,
+        options
+      }).reportingSpecialty;
+      const existing = bySpecialty.get(specialty) || [];
+      existing.push(data);
+      bySpecialty.set(specialty, existing);
+    }
+  });
+  return bySpecialty;
+}
+var resolveTraceabilityDiagnosis2 = (value) => {
+  if (typeof value !== "string") return void 0;
+  const diagnosis = value.trim();
+  return diagnosis || void 0;
+};
+var resolveMovementAdmissionDate = (movement, episodeTracker) => episodeTracker.resolveAdmissionDate(movement, movement.admissionDate);
+var resolveMovementDiagnosis = (movement) => resolveTraceabilityDiagnosis2(movement.diagnosis);
+var buildStaySummary = (durations) => {
+  if (durations.length === 0) {
+    return { minimum: 0, maximum: 0 };
+  }
+  return {
+    minimum: Math.min(...durations),
+    maximum: Math.max(...durations)
+  };
+};
+var sumStayDurations = (durations) => durations.reduce((total, duration) => total + duration, 0);
+var resolveEffectiveHospitalCapacity = (options) => {
+  const capacity = options?.hospitalCapacity;
+  return typeof capacity === "number" && Number.isFinite(capacity) && capacity > 0 ? capacity : HOSPITAL_CAPACITY;
+};
+function filterRecordsByDateRange(records, startDate, endDate) {
+  return (records || []).filter((r) => r.date >= startDate && r.date <= endDate);
+}
+function calculateMinsalStats(records, startDate, endDate, options = {}) {
+  const hospitalCapacity = resolveEffectiveHospitalCapacity(options);
+  const filteredRecords = filterRecordsByDateRange(records, startDate, endDate);
+  const orderedRecords = [...filteredRecords].sort((a, b) => a.date.localeCompare(b.date));
+  const episodeTracker = createEpisodeAdmissionTracker();
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  const calendarDays = Math.max(
+    1,
+    Math.ceil((end.getTime() - start.getTime()) / (1e3 * 60 * 60 * 24)) + 1
+  );
+  const totalDays = filteredRecords.length;
+  let totalDiasCamaDisponibles = 0;
+  let totalDiasCamaOcupados = 0;
+  let totalEgresosVivos = 0;
+  let totalEgresosFallecidos = 0;
+  let totalEgresosTraslados = 0;
+  const totalStayDurations = [];
+  const createSpecialtyBucket = () => ({
+    pacientes: 0,
+    egresos: 0,
+    fallecidos: 0,
+    traslados: 0,
+    aerocardal: 0,
+    fach: 0,
+    diasOcupados: 0,
+    stayDurations: [],
+    diasOcupadosList: [],
+    egresosList: [],
+    trasladosList: [],
+    aerocardalList: [],
+    fachList: [],
+    fallecidosList: []
+  });
+  const specialtyData = /* @__PURE__ */ new Map();
+  const cmaAccumulator = createCmaStatsAccumulator();
+  const episodeExitTracker = createMinsalEpisodeExitTracker();
+  orderedRecords.forEach((record) => {
+    episodeExitTracker.beginDay(record.date);
+    Object.values(record.beds || {}).forEach((bed) => {
+      episodeTracker.observeBed(bed, record.date);
+    });
+    const closedEpisodes = [];
+    const bloqueadas = countBlockedBeds(record.beds);
+    const disponibles = hospitalCapacity - bloqueadas;
+    const ocupadas = countOccupiedBeds(record.beds);
+    totalDiasCamaDisponibles += disponibles;
+    totalDiasCamaOcupados += ocupadas;
+    const activeDischarges = getStatisticalDischarges(record.discharges);
+    const activeTransfers = getActiveTransfers(record.transfers);
+    activeDischarges.forEach((d) => {
+      if (d.status === "Fallecido") totalEgresosFallecidos++;
+      else totalEgresosVivos++;
+    });
+    totalEgresosTraslados += activeTransfers.length;
+    const sameDayExits = [...activeDischarges, ...activeTransfers];
+    const patientsBySpecialty = getPatientsBySpecialty(record.beds, options);
+    patientsBySpecialty.forEach((patients, specialty) => {
+      const existing = specialtyData.get(specialty) || createSpecialtyBucket();
+      existing.diasOcupados += patients.length;
+      patients.forEach((p) => {
+        const specialtyResolution = resolveReportingSpecialty({
+          specialty: p.specialty,
+          options
+        });
+        const bedDayRow = {
+          name: p.patientName,
+          rut: p.rut,
+          ...p.documentType ? { documentType: p.documentType } : {},
+          diagnosis: resolveTraceabilityDiagnosis2(p.pathology),
+          date: record.date,
+          bedName: p.bedName,
+          admissionDate: resolveBedDayAdmissionDate({
+            patient: p,
+            trackedAdmissionDate: episodeTracker.resolveAdmissionDate(p, p.admissionDate),
+            recordDate: record.date,
+            sameDayExits
+          }),
+          ...buildReportingSpecialtyTraceFields(specialtyResolution)
+        };
+        episodeExitTracker.observeOccupiedBedDay(bedDayRow, p, record.date);
+        existing.diasOcupadosList.push(bedDayRow);
+      });
+      specialtyData.set(specialty, existing);
+    });
+    activeDischarges.forEach((d) => {
+      const discharge = normalizeMovementReportingSnapshot(d);
+      const specialtyResolution = resolveReportingSpecialty({
+        specialty: discharge.specialty,
+        movementKind: "discharge",
+        movementId: d.id,
+        date: record.date,
+        options
+      });
+      const specialty = specialtyResolution.reportingSpecialty;
+      const existing = specialtyData.get(specialty) || createSpecialtyBucket();
+      existing.egresos++;
+      const resolvedAdmissionDate = resolveMovementAdmissionDate(discharge, episodeTracker);
+      const stayDays = calculateDischargeStayDays(resolvedAdmissionDate, record.date);
+      if (stayDays !== null) {
+        existing.stayDurations.push(stayDays);
+        totalStayDurations.push(stayDays);
+      }
+      const traceData = {
+        name: d.patientName,
+        rut: d.rut,
+        diagnosis: resolveMovementDiagnosis(discharge),
+        date: record.date,
+        bedName: d.bedName,
+        admissionDate: resolvedAdmissionDate,
+        dischargeDate: record.date,
+        movementKind: "discharge",
+        movementId: d.id,
+        eventTime: d.time,
+        ...buildReportingSpecialtyTraceFields(specialtyResolution)
+      };
+      existing.egresosList.push(traceData);
+      if (d.status === "Fallecido") {
+        existing.fallecidos++;
+        existing.fallecidosList.push(traceData);
+      }
+      episodeExitTracker.recordExit(d, record.date);
+      if (d.rut) {
+        closedEpisodes.push(d);
+      }
+      specialtyData.set(specialty, existing);
+    });
+    activeTransfers.forEach((t) => {
+      const transfer = normalizeMovementReportingSnapshot(t);
+      const specialtyResolution = resolveReportingSpecialty({
+        specialty: transfer.specialty,
+        movementKind: "transfer",
+        movementId: t.id,
+        date: record.date,
+        options
+      });
+      const specialty = specialtyResolution.reportingSpecialty;
+      const existing = specialtyData.get(specialty) || createSpecialtyBucket();
+      existing.traslados++;
+      const resolvedAdmissionDate = resolveMovementAdmissionDate(transfer, episodeTracker);
+      const stayDays = calculateDischargeStayDays(resolvedAdmissionDate, record.date);
+      if (stayDays !== null) {
+        existing.stayDurations.push(stayDays);
+        totalStayDurations.push(stayDays);
+      }
+      const traceData = {
+        name: t.patientName,
+        rut: t.rut,
+        diagnosis: resolveMovementDiagnosis(transfer),
+        date: record.date,
+        bedName: t.bedName,
+        admissionDate: resolvedAdmissionDate,
+        dischargeDate: record.date,
+        movementKind: "transfer",
+        movementId: t.id,
+        eventTime: t.time,
+        ...buildReportingSpecialtyTraceFields(specialtyResolution)
+      };
+      existing.egresosList.push(traceData);
+      existing.trasladosList.push(traceData);
+      if (t.evacuationMethod === EVACUATION_METHOD_AEROCARDAL) {
+        existing.aerocardal++;
+        existing.aerocardalList.push(traceData);
+      }
+      if (isFachEvacuationMethod(t.evacuationMethod)) {
+        existing.fach++;
+        existing.fachList.push(traceData);
+      }
+      episodeExitTracker.recordExit(t, record.date);
+      if (t.rut) {
+        closedEpisodes.push(t);
+      }
+      specialtyData.set(specialty, existing);
+    });
+    collectCmaStats(record, options, cmaAccumulator);
+    episodeExitTracker.flushDayExits();
+    closedEpisodes.forEach((episode) => episodeTracker.closeEpisode(episode));
+  });
+  const egresosTotal = totalEgresosVivos + totalEgresosFallecidos + totalEgresosTraslados;
+  const tasaOcupacion = totalDiasCamaDisponibles > 0 ? totalDiasCamaOcupados / totalDiasCamaDisponibles * 100 : 0;
+  const totalStayDays = sumStayDurations(totalStayDurations);
+  const promedioDiasEstada = totalStayDurations.length > 0 ? totalStayDays / totalStayDurations.length : 0;
+  const mortalidadHospitalaria = egresosTotal > 0 ? totalEgresosFallecidos / egresosTotal * 100 : 0;
+  const indiceRotacion = totalDiasCamaDisponibles > 0 ? egresosTotal * 30 / totalDiasCamaDisponibles : 0;
+  const recordsWithData = filteredRecords.filter((r) => countOccupiedBeds(r.beds) > 0);
+  const latestRecord = (recordsWithData.length > 0 ? recordsWithData : filteredRecords).sort(
+    (a, b) => b.date.localeCompare(a.date)
+  )[0];
+  const currentSnapshot = latestRecord ? calculateDailySnapshot(latestRecord, hospitalCapacity) : { ocupadas: 0, disponibles: hospitalCapacity, bloqueadas: 0, tasaOcupacion: 0 };
+  const totalPacientes = Array.from(specialtyData.values()).reduce(
+    (sum, s) => sum + s.diasOcupados,
+    0
+  );
+  const totalStaySummary = buildStaySummary(totalStayDurations);
+  const cma = buildCmaStatistics(cmaAccumulator);
+  const porEspecialidad = Array.from(specialtyData.entries()).map(([specialty, data]) => {
+    const egresosEspecialidad = data.egresos + data.traslados;
+    const specialtyStayDays = sumStayDurations(data.stayDurations);
+    const staySummary = buildStaySummary(data.stayDurations);
+    return {
+      specialty,
+      pacientesActuales: latestRecord ? getPatientsBySpecialty(latestRecord.beds, options).get(specialty)?.length || 0 : 0,
+      egresos: data.egresos,
+      fallecidos: data.fallecidos,
+      diasOcupados: data.diasOcupados,
+      contribucionRelativa: totalPacientes > 0 ? data.diasOcupados / totalPacientes * 100 : 0,
+      tasaMortalidad: egresosEspecialidad > 0 ? data.fallecidos / egresosEspecialidad * 100 : 0,
+      traslados: data.traslados || 0,
+      aerocardal: data.aerocardal || 0,
+      fach: data.fach || 0,
+      promedioDiasEstada: data.stayDurations.length > 0 ? specialtyStayDays / data.stayDurations.length : 0,
+      promedioDiasEstadaMinima: staySummary.minimum,
+      promedioDiasEstadaMaxima: staySummary.maximum,
+      diasOcupadosList: data.diasOcupadosList,
+      egresosList: data.egresosList,
+      trasladosList: data.trasladosList,
+      aerocardalList: data.aerocardalList,
+      fachList: data.fachList,
+      fallecidosList: data.fallecidosList
+    };
+  }).sort((a, b) => b.contribucionRelativa - a.contribucionRelativa);
+  return {
+    periodStart: startDate,
+    periodEnd: endDate,
+    totalDays,
+    calendarDays,
+    diasCamaDisponibles: totalDiasCamaDisponibles,
+    diasCamaOcupados: totalDiasCamaOcupados,
+    tasaOcupacion: Math.round(tasaOcupacion * 10) / 10,
+    promedioDiasEstada,
+    promedioDiasEstadaMinima: totalStaySummary.minimum,
+    promedioDiasEstadaMaxima: totalStaySummary.maximum,
+    egresosTotal,
+    egresosVivos: totalEgresosVivos,
+    egresosFallecidos: totalEgresosFallecidos,
+    egresosTraslados: totalEgresosTraslados,
+    mortalidadHospitalaria: Math.round(mortalidadHospitalaria * 10) / 10,
+    indiceRotacion: Math.round(indiceRotacion * 10) / 10,
+    pacientesActuales: currentSnapshot.ocupadas,
+    camasOcupadas: currentSnapshot.ocupadas,
+    camasBloqueadas: currentSnapshot.bloqueadas,
+    camasDisponibles: currentSnapshot.disponibles,
+    camasLibres: Math.max(0, currentSnapshot.disponibles - currentSnapshot.ocupadas),
+    tasaOcupacionActual: currentSnapshot.tasaOcupacion,
+    porEspecialidad,
+    cma
+  };
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CLIENT_RUNTIME_CONTRACT_VERSION_FIELD,
@@ -961,9 +1721,10 @@ var createMinsalEpisodeExitTracker = () => {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   buildClinicalDerivedLayout,
+  calculateMinsalStats,
   collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage,
-  createMinsalEpisodeExitTracker,
+  createEpisodeAdmissionTracker,
   evaluateDailyRecordClinicalAuthority,
   findPatientErasures,
   findPersistedEpisodeDowngrades,
@@ -977,9 +1738,10 @@ var createMinsalEpisodeExitTracker = () => {
   isClinicalDerivedDocId,
   meetsClinicalDerivedClientVersion,
   movementAccountsForBed,
+  normalizeMovementReportingSnapshot,
+  normalizeSpecialty,
   overlayClinicalDerived,
   readClinicalDerivedLayout,
-  resolveBedDayAdmissionDate,
   seedClinicalCarryover,
   splitPatchPath
 });

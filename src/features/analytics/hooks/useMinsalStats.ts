@@ -24,15 +24,17 @@ import {
   buildMinsalComparisonSummary,
 } from '@/features/analytics/services/minsal/minsalStatsInsights';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
-import {
-  AnalyticsDataQualityIssue,
+import type {
   DailyStatsSnapshot,
-  DateRangeConfig,
-  DateRangePreset,
   MinsalCalculationOptions,
-  MinsalComparisonSummary,
   MinsalStatistics,
   SpecialtyReclassification,
+} from '@/types/domain/minsal';
+import {
+  AnalyticsDataQualityIssue,
+  DateRangeConfig,
+  DateRangePreset,
+  MinsalComparisonSummary,
 } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import { useMinsalRangeRecords } from './useMinsalRangeRecords';

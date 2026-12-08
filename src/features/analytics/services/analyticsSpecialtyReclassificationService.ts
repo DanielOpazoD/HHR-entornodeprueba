@@ -5,11 +5,8 @@ import {
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { firestoreDb, type IDatabaseProvider } from '@/services/storage/firestore';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
-import type {
-  AnalyticsSpecialtyReclassificationRecord,
-  MinsalMovementKind,
-  SpecialtyReclassification,
-} from '@/features/analytics/types/minsalTypes';
+import type { MinsalMovementKind, SpecialtyReclassification } from '@/types/domain/minsal';
+import type { AnalyticsSpecialtyReclassificationRecord } from '@/features/analytics/types/minsalTypes';
 
 export interface SaveAnalyticsSpecialtyReclassificationRequest {
   date: string;

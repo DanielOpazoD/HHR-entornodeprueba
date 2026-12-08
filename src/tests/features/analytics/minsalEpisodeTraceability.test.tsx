@@ -11,8 +11,8 @@ import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
 const require = createRequire(import.meta.url);
 const {
-  calculateMinsalStatistics,
-} = require('../../../../functions/lib/minsal/minsalStatsCalculator.js');
+  calculateMinsalStats: calculateServerMinsalStats,
+} = require('../../../../functions/lib/generated/sharedDailyRecordContracts.cjs');
 
 const bed1 = BEDS[0];
 const bed2 = BEDS[1];
@@ -114,11 +114,8 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
     ];
 
     const clientStats = calculateMinsalStats(records, '2026-01-01', '2026-01-04');
-    const serverStats = calculateMinsalStatistics({
-      records,
+    const serverStats = calculateServerMinsalStats(records, '2026-01-01', '2026-01-04', {
       hospitalCapacity: HOSPITAL_CAPACITY,
-      startDate: '2026-01-01',
-      endDate: '2026-01-04',
     });
 
     const clientList = clientStats.porEspecialidad[0]?.diasOcupadosList ?? [];
@@ -281,11 +278,8 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
     ];
 
     const clientStats = calculateMinsalStats(records, '2026-01-10', '2026-01-11');
-    const serverStats = calculateMinsalStatistics({
-      records,
+    const serverStats = calculateServerMinsalStats(records, '2026-01-10', '2026-01-11', {
       hospitalCapacity: HOSPITAL_CAPACITY,
-      startDate: '2026-01-10',
-      endDate: '2026-01-11',
     });
 
     const clientRows = clientStats.porEspecialidad[0]?.diasOcupadosList ?? [];
@@ -718,11 +712,8 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
     ];
 
     const clientOfficial = calculateMinsalStats(officialRecords, '2026-01-02', '2026-01-02');
-    const serverOfficial = calculateMinsalStatistics({
-      records: officialRecords,
+    const serverOfficial = calculateServerMinsalStats(officialRecords, '2026-01-02', '2026-01-02', {
       hospitalCapacity: HOSPITAL_CAPACITY,
-      startDate: '2026-01-02',
-      endDate: '2026-01-02',
     });
 
     expect(clientOfficial.porEspecialidad[0]?.diasOcupadosList?.[0]?.dischargeDate).toBe(

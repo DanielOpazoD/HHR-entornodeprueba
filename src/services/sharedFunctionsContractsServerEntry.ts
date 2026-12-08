@@ -47,7 +47,7 @@ export {
   getStatisticalDischarges,
 } from '../domain/movements/movementTombstonePolicy';
 
-export {
-  createMinsalEpisodeExitTracker,
-  resolveBedDayAdmissionDate,
-} from './calculations/minsal/minsalEpisodeTraceability';
+export { calculateMinsalStats } from './calculations/minsal/calculator';
+export { createEpisodeAdmissionTracker } from './calculations/minsal/episodeTracker';
+export { normalizeMovementReportingSnapshot } from './calculations/minsal/movementCompatibility';
+export { normalizeSpecialty } from './calculations/minsal/normalization';

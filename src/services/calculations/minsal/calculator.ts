@@ -1,21 +1,21 @@
-import { Specialty } from '@/types/domain/patientClassification';
+import type { Specialty } from '@/types/domain/patientClassification';
 import type { PatientData } from '@/types/domain/patient';
 import { BEDS, HOSPITAL_CAPACITY } from '@/constants/beds';
 import { EVACUATION_METHOD_AEROCARDAL } from '@/constants/clinicalMovementConstants';
-import {
+import type {
   MinsalCalculationOptions,
   MinsalStatistics,
   PatientTraceability,
   SpecialtyStats,
-} from '@/features/analytics/types/minsalTypes';
+} from '@/types/domain/minsal';
 import { isFachEvacuationMethod } from './normalization';
 import { countOccupiedBeds, countBlockedBeds, calculateDailySnapshot } from './snapshot';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
-import { createEpisodeAdmissionTracker } from '@/services/calculations/minsal/episodeTracker';
+import { createEpisodeAdmissionTracker } from './episodeTracker';
 import {
   createMinsalEpisodeExitTracker,
   resolveBedDayAdmissionDate,
-} from '@/services/calculations/minsal/minsalEpisodeTraceability';
+} from './minsalEpisodeTraceability';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 import { normalizeMovementReportingSnapshot } from './movementCompatibility';
 import {
@@ -29,10 +29,11 @@ import {
 import { buildCmaStatistics, collectCmaStats, createCmaStatsAccumulator } from './cmaStats';
 
 function getPatientsBySpecialty(
-  beds: Record<string, PatientData>,
+  beds?: Record<string, PatientData>,
   options?: MinsalCalculationOptions
 ): Map<string, PatientData[]> {
   const bySpecialty = new Map<string, PatientData[]>();
+  if (!beds) return bySpecialty;
 
   BEDS.forEach(bed => {
     const data = beds[bed.id];
@@ -87,6 +88,13 @@ const buildStaySummary = (durations: number[]): StaySummary => {
 const sumStayDurations = (durations: number[]): number =>
   durations.reduce((total, duration) => total + duration, 0);
 
+const resolveEffectiveHospitalCapacity = (options?: MinsalCalculationOptions): number => {
+  const capacity = options?.hospitalCapacity;
+  return typeof capacity === 'number' && Number.isFinite(capacity) && capacity > 0
+    ? capacity
+    : HOSPITAL_CAPACITY;
+};
+
 /**
  * Filter records by date range
  */
@@ -95,11 +103,11 @@ export function filterRecordsByDateRange(
   startDate: string,
   endDate: string
 ): MinsalDailyRecord[] {
-  return records.filter(r => r.date >= startDate && r.date <= endDate);
+  return (records || []).filter(r => r.date >= startDate && r.date <= endDate);
 }
 
 /**
- * Main MINSAL statistics calculator
+ * Canonical MINSAL statistics calculator shared by UI and Cloud Functions.
  */
 export function calculateMinsalStats(
   records: MinsalDailyRecord[],
@@ -107,12 +115,11 @@ export function calculateMinsalStats(
   endDate: string,
   options: MinsalCalculationOptions = {}
 ): MinsalStatistics {
-  // Filter records in range
+  const hospitalCapacity = resolveEffectiveHospitalCapacity(options);
   const filteredRecords = filterRecordsByDateRange(records, startDate, endDate);
   const orderedRecords = [...filteredRecords].sort((a, b) => a.date.localeCompare(b.date));
   const episodeTracker = createEpisodeAdmissionTracker();
 
-  // Calculate period days
   const start = new Date(startDate);
   const end = new Date(endDate);
   const calendarDays = Math.max(
@@ -121,7 +128,6 @@ export function calculateMinsalStats(
   );
   const totalDays = filteredRecords.length;
 
-  // Aggregate statistics
   let totalDiasCamaDisponibles = 0;
   let totalDiasCamaOcupados = 0;
   let totalEgresosVivos = 0;
@@ -179,7 +185,7 @@ export function calculateMinsalStats(
     }> = [];
 
     const bloqueadas = countBlockedBeds(record.beds);
-    const disponibles = HOSPITAL_CAPACITY - bloqueadas;
+    const disponibles = hospitalCapacity - bloqueadas;
     const ocupadas = countOccupiedBeds(record.beds);
 
     totalDiasCamaDisponibles += disponibles;
@@ -348,8 +354,8 @@ export function calculateMinsalStats(
   )[0];
 
   const currentSnapshot = latestRecord
-    ? calculateDailySnapshot(latestRecord)
-    : { ocupadas: 0, disponibles: HOSPITAL_CAPACITY, bloqueadas: 0, tasaOcupacion: 0 };
+    ? calculateDailySnapshot(latestRecord, hospitalCapacity)
+    : { ocupadas: 0, disponibles: hospitalCapacity, bloqueadas: 0, tasaOcupacion: 0 };
 
   const totalPacientes = Array.from(specialtyData.values()).reduce(
     (sum, s) => sum + s.diasOcupados,

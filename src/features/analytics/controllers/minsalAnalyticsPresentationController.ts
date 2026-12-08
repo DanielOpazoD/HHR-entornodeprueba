@@ -1,4 +1,4 @@
-import type { MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics } from '@/types/domain/minsal';
 
 export interface AnalyticsPresentationCopy {
   periodOccupancyTitle: string;

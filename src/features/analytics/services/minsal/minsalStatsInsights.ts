@@ -1,13 +1,12 @@
+import type { MinsalCalculationOptions, MinsalStatistics } from '@/types/domain/minsal';
 import type {
   AnalyticsDataQualityIssue,
-  MinsalCalculationOptions,
   MinsalComparisonSummary,
-  MinsalStatistics,
 } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 import { Specialty } from '@/types/domain/patientClassification';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
-import { normalizeSpecialty } from '@/features/analytics/services/minsal/normalization';
+import { normalizeSpecialty } from '@/services/calculations/minsal/normalization';
 
 export const resolvePreviousMinsalPeriod = (
   startDate: string,

@@ -12,7 +12,7 @@ import type {
   MinsalCalculationOptions,
   MinsalStatistics,
   SpecialtyReclassification,
-} from '@/features/analytics/types/minsalTypes';
+} from '@/types/domain/minsal';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 

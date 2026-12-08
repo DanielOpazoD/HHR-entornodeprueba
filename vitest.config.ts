@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
 import {
   createVitestWorkspaceBase,
   VITEST_ELOISA_SERVER_CONFIG,
@@ -27,7 +26,7 @@ const workspace = createVitestWorkspaceBase(dirname, {
 });
 
 export default defineConfig({
-  plugins: [...workspace.plugins, minsalSharedInteropPlugin(dirname), react()],
+  plugins: [...workspace.plugins, react()],
   resolve: workspace.resolve,
   test: {
     ...VITEST_SHARED_TEST_DEFAULTS,

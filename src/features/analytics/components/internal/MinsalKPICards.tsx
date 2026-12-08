@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Bed, TrendingUp, Calendar, Users, Activity, RefreshCw } from 'lucide-react';
-import { MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics } from '@/types/domain/minsal';
 import { resolveAnalyticsPresentationCopy } from '@/features/analytics/controllers/minsalAnalyticsPresentationController';
 
 interface MinsalKPICardsProps {

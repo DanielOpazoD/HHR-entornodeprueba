@@ -28,7 +28,7 @@ import { resolveAnalyticsPresentationCopy } from '@/features/analytics/controlle
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { useNotification } from '@/context/UIContext';
 import { createScopedLogger } from '@/services/utils/loggerScope';
-import type { SpecialtyGroupingMode } from '@/features/analytics/types/minsalTypes';
+import type { SpecialtyGroupingMode } from '@/types/domain/minsal';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 
 interface AnalyticsViewProps {

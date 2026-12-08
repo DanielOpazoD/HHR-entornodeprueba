@@ -10,8 +10,8 @@ import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
 const require = createRequire(import.meta.url);
 const {
-  calculateMinsalStatistics,
-} = require('../../../../functions/lib/minsal/minsalStatsCalculator.js');
+  calculateMinsalStats: calculateServerMinsalStats,
+} = require('../../../../functions/lib/generated/sharedDailyRecordContracts.cjs');
 
 const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();
@@ -101,12 +101,12 @@ describe('AnalyticsView remote hospitalization snapshot', () => {
     mockFetchRecordsRangeSorted.mockResolvedValue([]);
     mockCallable.mockImplementation(
       async ({ startDate, endDate }: { startDate: string; endDate: string }) => ({
-        data: calculateMinsalStatistics({
-          records: remoteRecords,
-          hospitalCapacity: HOSPITAL_CAPACITY,
+        data: calculateServerMinsalStats(
+          remoteRecords.map(record => ({ ...record, date: endDate })),
           startDate,
           endDate,
-        }),
+          { hospitalCapacity: HOSPITAL_CAPACITY }
+        ),
       })
     );
 

@@ -3,7 +3,7 @@
  * Exports hospital statistics to Excel format compatible with DEIS reporting
  */
 
-import { MinsalStatistics, DailyStatsSnapshot } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics, DailyStatsSnapshot } from '@/types/domain/minsal';
 import { createWorkbook } from '@/services/exporters/excelUtils';
 import {
   downloadWorkbookFile,
