@@ -204,19 +204,23 @@ export function registerFirestoreRulesDomainGroups({
     });
 
     it('Delete is globally allowed only for admin and denied for non-author clinical roles', async () => {
-      await setupDoc(admin(), clinicalDocumentPath, clinicalDocumentPayload);
+      const otherAuthorPayload = buildClinicalDocumentPayload(
+        'other_author_uid',
+        'other.author@example.com'
+      );
+      await setupDoc(admin(), clinicalDocumentPath, otherAuthorPayload);
       await assertSucceeds(admin().doc(clinicalDocumentPath).delete());
 
-      await setupDoc(admin(), clinicalDocumentPath, clinicalDocumentPayload);
+      await setupDoc(admin(), clinicalDocumentPath, otherAuthorPayload);
       await assertFails(doctor().doc(clinicalDocumentPath).delete());
 
-      await setupDoc(admin(), clinicalDocumentPath, clinicalDocumentPayload);
+      await setupDoc(admin(), clinicalDocumentPath, otherAuthorPayload);
       await assertFails(nurse().doc(clinicalDocumentPath).delete());
 
-      await setupDoc(admin(), clinicalDocumentPath, clinicalDocumentPayload);
+      await setupDoc(admin(), clinicalDocumentPath, otherAuthorPayload);
       await assertFails(editor().doc(clinicalDocumentPath).delete());
 
-      await setupDoc(admin(), clinicalDocumentPath, clinicalDocumentPayload);
+      await setupDoc(admin(), clinicalDocumentPath, otherAuthorPayload);
       await assertFails(authed().doc(clinicalDocumentPath).delete());
     });
 

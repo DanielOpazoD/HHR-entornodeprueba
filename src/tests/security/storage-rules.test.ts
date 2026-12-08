@@ -104,8 +104,14 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
       .authenticatedContext('user_doctor', { role: 'doctor_urgency' })
       .storage();
 
+    const doctorAttachmentPath = storagePath.replace('att_1', 'att_doctor');
     await assertSucceeds(
-      uploadClinicalAttachment(doctorStorage, storagePath, new Uint8Array(1024), 'application/pdf')
+      uploadClinicalAttachment(
+        doctorStorage,
+        doctorAttachmentPath,
+        new Uint8Array(1024),
+        'application/pdf'
+      )
     );
     await assertFails(
       uploadClinicalAttachment(
@@ -152,7 +158,12 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     const viewerStorage = testEnv.authenticatedContext('user_viewer', { role: 'viewer' }).storage();
 
     await assertFails(
-      uploadClinicalAttachment(viewerStorage, storagePath, new Uint8Array(1024), 'application/pdf')
+      uploadClinicalAttachment(
+        viewerStorage,
+        storagePath.replace('att_1', 'att_viewer'),
+        new Uint8Array(1024),
+        'application/pdf'
+      )
     );
   });
 
