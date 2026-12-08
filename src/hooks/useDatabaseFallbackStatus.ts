@@ -6,7 +6,7 @@ import {
 import {
   hasE2ERuntimeOverride,
   shouldExposeDatabaseFallbackToUi,
-} from '@/services/storage/indexeddb/indexedDbRuntimeModeController';
+} from '@/services/storage/indexeddb/indexedDbCoreSupport';
 
 interface UseDatabaseFallbackStatusOptions {
   enabled?: boolean;

@@ -12,7 +12,7 @@ import {
   INDEXED_DB_OPEN_TIMEOUT_MS,
   INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
   MAX_BACKGROUND_RECOVERY_ATTEMPTS,
-} from '@/services/storage/indexeddb/indexedDbRecoveryBudgets';
+} from '@/services/storage/indexeddb/indexedDbRecovery';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
 import {
   resolveSyncQueueBudgetState,

@@ -1,10 +1,10 @@
-import { recordIndexedDbRecoveryNotice } from './indexedDbRecoveryController';
-import { resolveIndexedDbRecoveryDelay } from './indexedDbCoreSupport';
 import {
+  getIndexedDbRecoveryBudgetSnapshot,
   INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
   MAX_BACKGROUND_RECOVERY_ATTEMPTS,
-  getIndexedDbRecoveryBudgetSnapshot,
-} from './indexedDbRecoveryBudgets';
+  recordIndexedDbRecoveryNotice,
+} from './indexedDbRecovery';
+import { resolveIndexedDbRecoveryDelay } from './indexedDbCoreSupport';
 
 interface IndexedDbBackgroundRecoverySchedulerDependencies {
   onRetry: () => void;

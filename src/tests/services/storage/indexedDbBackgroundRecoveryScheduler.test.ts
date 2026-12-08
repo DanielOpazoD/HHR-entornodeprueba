@@ -7,9 +7,14 @@ const { recordIndexedDbRecoveryNotice } = vi.hoisted(() => ({
   recordIndexedDbRecoveryNotice: vi.fn(),
 }));
 
-vi.mock('@/services/storage/indexeddb/indexedDbRecoveryController', () => ({
-  recordIndexedDbRecoveryNotice,
-}));
+vi.mock('@/services/storage/indexeddb/indexedDbRecovery', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/services/storage/indexeddb/indexedDbRecovery')>();
+  return {
+    ...actual,
+    recordIndexedDbRecoveryNotice,
+  };
+});
 
 describe('indexedDbBackgroundRecoveryScheduler', () => {
   beforeEach(() => {

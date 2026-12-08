@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLocalPersistenceRuntimeSnapshot,
   shouldExposeDatabaseFallbackToUi,
-} from '@/services/storage/indexeddb/indexedDbRuntimeModeController';
+} from '@/services/storage/indexeddb/indexedDbCoreSupport';
 
 describe('indexedDbRuntimeModeController', () => {
   it('hides only intentional E2E mock fallback from recovery UI', () => {

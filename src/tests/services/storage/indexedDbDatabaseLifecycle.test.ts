@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   assignIndexedDbMockTables,
   createIndexedDbDatabaseOrFallback,
-} from '@/services/storage/indexeddb/indexedDbDatabaseLifecycle';
+} from '@/services/storage/indexeddb/indexedDbRecovery';
 import type {
   IndexedDbDatabaseLike,
   IndexedDbTableMap,

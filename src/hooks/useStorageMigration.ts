@@ -1,19 +1,10 @@
 /**
- * useStorageMigration Hook
- *
- * Handles migration from localStorage to IndexedDB on app startup.
- * Ensures data is preserved and backed up in IndexedDB.
+ * Runs the legacy one-time localStorage → IndexedDB migration once an authenticated session starts.
+ * Side-effect-only hook: avoids unnecessary root state updates and re-renders during app bootstrap.
  */
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { storageMigrationLogger } from '@/hooks/hookLoggers';
-
-interface MigrationState {
-  isComplete: boolean;
-  isMigrating: boolean;
-  didMigrate: boolean;
-  error: string | null;
-}
 
 interface UseStorageMigrationOptions {
   enabled?: boolean;
@@ -45,19 +36,8 @@ const runStorageMigrationOnce = async (): Promise<boolean> => {
   return migrateFromLocalStorage();
 };
 
-/**
- * Hook that runs storage migration on mount.
- * Returns migration status for UI feedback if needed.
- */
-export const useStorageMigration = (options: UseStorageMigrationOptions = {}): MigrationState => {
+export const useStorageMigration = (options: UseStorageMigrationOptions = {}): void => {
   const { enabled = true } = options;
-  const alreadyComplete = enabled && isLegacyStorageMigrationAlreadyComplete();
-  const [state, setState] = useState<MigrationState>(() => ({
-    isComplete: !enabled || alreadyComplete,
-    isMigrating: enabled && !alreadyComplete,
-    didMigrate: false,
-    error: null,
-  }));
   const pendingMigrationRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
@@ -66,64 +46,24 @@ export const useStorageMigration = (options: UseStorageMigrationOptions = {}): M
     }
 
     let cancelled = false;
+    // Assign synchronously so StrictMode replays and disable/re-enable share one in-flight run.
+    const migration = pendingMigrationRef.current ?? runStorageMigrationOnce();
+    pendingMigrationRef.current = migration;
 
-    const runMigration = async () => {
-      setState({
-        isComplete: false,
-        isMigrating: true,
-        didMigrate: false,
-        error: null,
+    void migration
+      .catch(error => {
+        if (!cancelled) {
+          storageMigrationLogger.error('Storage migration failed', error);
+        }
+      })
+      .finally(() => {
+        if (pendingMigrationRef.current === migration) {
+          pendingMigrationRef.current = null;
+        }
       });
-
-      // Assign synchronously so StrictMode replays and disable/re-enable share one in-flight run.
-      const migration = pendingMigrationRef.current ?? runStorageMigrationOnce();
-      pendingMigrationRef.current = migration;
-      try {
-        const didMigrate = await migration;
-
-        if (cancelled) {
-          return;
-        }
-
-        setState({
-          isComplete: true,
-          isMigrating: false,
-          didMigrate,
-          error: null,
-        });
-      } catch (error) {
-        if (cancelled) {
-          return;
-        }
-        storageMigrationLogger.error('Storage migration failed', error);
-        setState({
-          isComplete: true,
-          isMigrating: false,
-          didMigrate: false,
-          error: error instanceof Error ? error.message : 'Unknown error',
-        });
-      } finally {
-        if (pendingMigrationRef.current === migration) pendingMigrationRef.current = null;
-      }
-    };
-
-    void runMigration();
 
     return () => {
       cancelled = true;
     };
   }, [enabled]);
-
-  return useMemo(
-    () =>
-      enabled
-        ? state
-        : {
-            isComplete: true,
-            isMigrating: false,
-            didMigrate: false,
-            error: null,
-          },
-    [enabled, state]
-  );
 };
