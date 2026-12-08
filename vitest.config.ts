@@ -1,16 +1,15 @@
-import { extensionDirectory } from '@hhr/eloisa-extension/package';
-import { extensionDownloadPlugin } from './scripts/config/extensionDownloadPlugin';
 /// <reference types="vitest" />
 import fs from 'node:fs';
-import { defineConfig } from 'vitest/config';
-import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
 import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
-
-import { pinTestTimeZone } from './scripts/config/testTimeZone';
-
-pinTestTimeZone();
+import {
+  createVitestWorkspaceBase,
+  VITEST_ELOISA_SERVER_CONFIG,
+  VITEST_SHARED_TEST_DEFAULTS,
+} from './scripts/config/vitestSharedBase';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const unitCoverageThresholdsPath = path.join(
@@ -20,33 +19,22 @@ const unitCoverageThresholdsPath = path.join(
   'unit-coverage-thresholds.json'
 );
 const unitCoverageThresholds = JSON.parse(fs.readFileSync(unitCoverageThresholdsPath, 'utf8'));
+const workspace = createVitestWorkspaceBase(dirname, {
+  '@/services/exporters/excelJsModuleLoader': path.resolve(
+    dirname,
+    'src/services/exporters/excelJsModuleLoader.node.ts'
+  ),
+});
 
 export default defineConfig({
-  plugins: [extensionDownloadPlugin(dirname), minsalSharedInteropPlugin(dirname), react()],
-  resolve: {
-    alias: {
-      '@/services/exporters/excelJsModuleLoader': path.resolve(
-        dirname,
-        'src/services/exporters/excelJsModuleLoader.node.ts'
-      ),
-      '~/eloisa-extension': path.resolve(extensionDirectory),
-      '@': path.resolve(dirname, 'src'),
-    },
-  },
+  plugins: [...workspace.plugins, minsalSharedInteropPlugin(dirname), react()],
+  resolve: workspace.resolve,
   test: {
+    ...VITEST_SHARED_TEST_DEFAULTS,
     environment: 'node',
-    globals: true,
-    server: {
-      deps: {
-        inline: [/@hhr\/eloisa-extension\/extension\//],
-      },
-    },
+    server: VITEST_ELOISA_SERVER_CONFIG,
     setupFiles: ['./src/tests/setup.ts'],
     include: ['src/tests/**/*.test.ts', 'src/tests/**/*.test.tsx'],
-    exclude: ['node_modules/**/*'],
-    testTimeout: 30000,
-    hookTimeout: 30000,
-    teardownTimeout: 10000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

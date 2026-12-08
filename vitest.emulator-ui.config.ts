@@ -1,38 +1,25 @@
-import { extensionDirectory } from '@hhr/eloisa-extension/package';
-import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
-import { extensionDownloadPlugin } from './scripts/config/extensionDownloadPlugin';
 /// <reference types="vitest" />
-import { defineConfig } from 'vitest/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import { pinTestTimeZone } from './scripts/config/testTimeZone';
-
-pinTestTimeZone();
+import { defineConfig } from 'vitest/config';
+import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
+import {
+  createVitestWorkspaceBase,
+  VITEST_ELOISA_SERVER_CONFIG,
+  VITEST_SHARED_TEST_DEFAULTS,
+} from './scripts/config/vitestSharedBase';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
+const workspace = createVitestWorkspaceBase(dirname);
 
 export default defineConfig({
-  plugins: [extensionDownloadPlugin(dirname), minsalSharedInteropPlugin(dirname)],
-  resolve: {
-    alias: {
-      '~/eloisa-extension': path.resolve(extensionDirectory),
-      '@': path.resolve(dirname, 'src'),
-    },
-  },
+  plugins: [...workspace.plugins, minsalSharedInteropPlugin(dirname)],
+  resolve: workspace.resolve,
   test: {
+    ...VITEST_SHARED_TEST_DEFAULTS,
     environment: 'jsdom',
-    globals: true,
-    server: {
-      deps: {
-        inline: [/@hhr\/eloisa-extension\/extension\//],
-      },
-    },
+    server: VITEST_ELOISA_SERVER_CONFIG,
     include: ['src/tests/emulator-ui/**/*.test.ts', 'src/tests/emulator-ui/**/*.test.tsx'],
     setupFiles: ['./src/tests/emulator-ui/setup.ts'],
-    exclude: ['node_modules/**/*'],
-    testTimeout: 30000,
-    hookTimeout: 30000,
-    teardownTimeout: 10000,
   },
 });

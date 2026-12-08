@@ -1,17 +1,14 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vitest/config';
+import { VITEST_SHARED_TEST_DEFAULTS } from './scripts/config/vitestSharedBase';
 
 export default defineConfig({
   test: {
+    ...VITEST_SHARED_TEST_DEFAULTS,
     environment: 'node',
-    globals: true,
     include: [
       'src/tests/security/firestore-rules.test.ts',
       'src/tests/security/storage-rules.test.ts',
     ],
-    exclude: ['node_modules/**/*'],
-    testTimeout: 30000,
-    hookTimeout: 30000,
-    teardownTimeout: 10000,
   },
 });

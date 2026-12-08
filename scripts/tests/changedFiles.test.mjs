@@ -122,7 +122,11 @@ test('reports missing prerequisites with the existing messages', () => {
 function withRealConfig() {
   const repo = fixture();
   const { cwd, git, write } = repo;
-  for (const file of ['vitest.config.ts', 'src/tests/setup.ts']) {
+  for (const file of [
+    'vitest.config.ts',
+    'scripts/config/vitestSharedBase.ts',
+    'src/tests/setup.ts',
+  ]) {
     write(file, fs.readFileSync(path.join(root, file), 'utf8'));
   }
   for (const file of [
@@ -155,6 +159,7 @@ function withRealConfig() {
 
 for (const file of [
   'vitest.config.ts',
+  'scripts/config/vitestSharedBase.ts',
   'src/tests/setup.ts',
   'tsconfig.json',
   'package-lock.json',
