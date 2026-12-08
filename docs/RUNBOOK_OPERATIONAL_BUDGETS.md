@@ -101,7 +101,7 @@ Si una superficie cruza `near-limit`:
 
 ## Local Persistence
 
-Los budgets de degradación local se derivan desde `src/services/storage/indexeddb/indexedDbRecoveryBudgets.ts`:
+Los budgets de degradación local se derivan desde `src/services/storage/indexeddb/indexedDbRecovery.ts`:
 
 - open timeout
 - max background recovery attempts

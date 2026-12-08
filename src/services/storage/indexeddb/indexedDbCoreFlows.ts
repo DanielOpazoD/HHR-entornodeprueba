@@ -10,22 +10,18 @@
 import type { IndexedDbDatabaseLike } from './indexedDbContracts';
 import {
   createIndexedDbDatabaseOrFallback,
-  type IndexedDbDatabaseCreationOutcome,
-} from './indexedDbDatabaseLifecycle';
-import {
+  INDEXED_DB_OPEN_TIMEOUT_MS,
+  INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
+  recordIndexedDbRecoveryFailure,
   recoverIndexedDbInitialOpenRuntimeFailure,
   restoreIndexedDbFromMockFallback,
-} from './indexedDbCoreRecovery';
-import { recordIndexedDbRecoveryFailure } from './indexedDbRecoveryController';
+  type IndexedDbDatabaseCreationOutcome,
+} from './indexedDbRecovery';
 import {
   openIndexedDbWithRetries,
   runIndexedDbOperationWithTimeout,
   waitForIndexedDbOpenResolution,
 } from './indexedDbCoreSupport';
-import {
-  INDEXED_DB_OPEN_TIMEOUT_MS,
-  INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
-} from './indexedDbRecoveryBudgets';
 import { createMockDatabase } from './indexedDbMockFactory';
 
 export interface MockFallbackRecoveryInput {

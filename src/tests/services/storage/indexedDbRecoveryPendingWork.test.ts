@@ -10,7 +10,7 @@ import {
 import {
   INDEXED_DB_RECOVERY_RETRY_DELAYS_MS,
   MAX_BACKGROUND_RECOVERY_ATTEMPTS,
-} from '@/services/storage/indexeddb/indexedDbRecoveryBudgets';
+} from '@/services/storage/indexeddb/indexedDbRecovery';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({

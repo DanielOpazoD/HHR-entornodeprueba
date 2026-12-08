@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { recoverIndexedDbInitialOpenFailure } from '@/services/storage/indexeddb/indexedDbInitialOpenRecoveryController';
+import { recoverIndexedDbInitialOpenFailure } from '@/services/storage/indexeddb/indexedDbRecovery';
 
 interface FakeDatabase {
   id: string;

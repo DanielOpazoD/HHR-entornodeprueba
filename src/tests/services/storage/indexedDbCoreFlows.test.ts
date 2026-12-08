@@ -14,10 +14,18 @@ const {
   createIndexedDbDatabaseOrFallbackMock: vi.fn(),
 }));
 
-vi.mock('@/services/storage/indexeddb/indexedDbCoreRecovery', () => ({
-  restoreIndexedDbFromMockFallback: restoreIndexedDbFromMockFallbackMock,
-  recoverIndexedDbInitialOpenRuntimeFailure: recoverIndexedDbInitialOpenRuntimeFailureMock,
-}));
+vi.mock('@/services/storage/indexeddb/indexedDbRecovery', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/services/storage/indexeddb/indexedDbRecovery')>();
+  return {
+    ...actual,
+    assignIndexedDbMockTables: vi.fn(),
+    createIndexedDbDatabaseOrFallback: createIndexedDbDatabaseOrFallbackMock,
+    recordIndexedDbRecoveryFailure: vi.fn(),
+    restoreIndexedDbFromMockFallback: restoreIndexedDbFromMockFallbackMock,
+    recoverIndexedDbInitialOpenRuntimeFailure: recoverIndexedDbInitialOpenRuntimeFailureMock,
+  };
+});
 
 vi.mock('@/services/storage/indexeddb/indexedDbCoreSupport', () => ({
   openIndexedDbWithRetries: openIndexedDbWithRetriesMock,
@@ -25,17 +33,8 @@ vi.mock('@/services/storage/indexeddb/indexedDbCoreSupport', () => ({
   waitForIndexedDbOpenResolution: waitForIndexedDbOpenResolutionMock,
 }));
 
-vi.mock('@/services/storage/indexeddb/indexedDbDatabaseLifecycle', () => ({
-  assignIndexedDbMockTables: vi.fn(),
-  createIndexedDbDatabaseOrFallback: createIndexedDbDatabaseOrFallbackMock,
-}));
-
 vi.mock('@/services/storage/indexeddb/indexedDbMockFactory', () => ({
   createMockDatabase: vi.fn(),
-}));
-
-vi.mock('@/services/storage/indexeddb/indexedDbRecoveryController', () => ({
-  recordIndexedDbRecoveryFailure: vi.fn(),
 }));
 
 import {

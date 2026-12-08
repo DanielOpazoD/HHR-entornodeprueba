@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   recoverIndexedDbInitialOpenRuntimeFailure,
   restoreIndexedDbFromMockFallback,
-} from '@/services/storage/indexeddb/indexedDbCoreRecovery';
+} from '@/services/storage/indexeddb/indexedDbRecovery';
 import type { IndexedDbDatabaseLike } from '@/services/storage/indexeddb/indexedDbContracts';
 
 const createDatabase = (name: string): IndexedDbDatabaseLike =>

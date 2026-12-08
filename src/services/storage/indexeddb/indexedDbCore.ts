@@ -1,14 +1,17 @@
 import { createIndexedDbBackgroundRecoveryScheduler } from './indexedDbBackgroundRecoveryScheduler';
 import type { IndexedDbDatabaseLike } from './indexedDbContracts';
 import { HangaRoaDatabase } from './indexedDbDatabase';
-import { attachIndexedDbWarningBindings } from './indexedDbWarningBindings';
-import { recordIndexedDbRecoveryNotice } from './indexedDbRecoveryController';
-import { attachIndexedDbResumeWakeup, resolveIndexedDbOpenHealth } from './indexedDbCoreSupport';
-import { getIndexedDbRecoveryBudgetSnapshot } from './indexedDbRecoveryBudgets';
 import {
+  attachIndexedDbWarningBindings,
+  getIndexedDbRecoveryBudgetSnapshot,
+  recordIndexedDbRecoveryNotice,
+} from './indexedDbRecovery';
+import {
+  attachIndexedDbResumeWakeup,
   buildLocalPersistenceRuntimeSnapshot,
+  resolveIndexedDbOpenHealth,
   type LocalPersistenceRuntimeSnapshot,
-} from './indexedDbRuntimeModeController';
+} from './indexedDbCoreSupport';
 import {
   initializeIndexedDbDatabase,
   runFreshOpenAttempt,

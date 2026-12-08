@@ -3,7 +3,7 @@ import {
   recordIndexedDbFallbackMode,
   recordIndexedDbRecoveryFailure,
   recordIndexedDbRecoveryNotice,
-} from '@/services/storage/indexeddb/indexedDbRecoveryController';
+} from '@/services/storage/indexeddb/indexedDbRecovery';
 
 const mockRecordOperationalTelemetry = vi.fn();
 
@@ -21,6 +21,7 @@ describe('indexedDbRecoveryController', () => {
         operation: 'indexeddb_recovery',
         status: 'failed',
         runtimeState: 'blocked',
+        context: { errorName: 'Error' },
       })
     );
   });
