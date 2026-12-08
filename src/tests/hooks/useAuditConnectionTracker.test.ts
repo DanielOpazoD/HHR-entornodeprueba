@@ -58,4 +58,36 @@ describe('useAuditConnectionTracker', () => {
     expect(runtime.beginCurrentAuditConnection).not.toHaveBeenCalled();
     expect(runtime.touchCurrentAuditConnection).not.toHaveBeenCalled();
   });
+
+  it('pauses 60s heartbeats while document is hidden and touches immediately when visible again', async () => {
+    let visibilityState: DocumentVisibilityState = 'hidden';
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibilityState,
+    });
+    try {
+      renderHook(() => useAuditConnectionTracker(NURSE));
+      await vi.dynamicImportSettled();
+      await vi.advanceTimersByTimeAsync(0);
+      vi.mocked(runtime.touchCurrentAuditConnection).mockClear();
+
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      await vi.dynamicImportSettled();
+      expect(runtime.touchCurrentAuditConnection).not.toHaveBeenCalled();
+
+      visibilityState = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.dynamicImportSettled();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(runtime.touchCurrentAuditConnection).toHaveBeenCalledTimes(1);
+      expect(runtime.touchCurrentAuditConnection).toHaveBeenCalledWith(IDENTITY);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(document, 'visibilityState', descriptor);
+      } else {
+        delete (document as unknown as Record<string, unknown>).visibilityState;
+      }
+    }
+  });
 });

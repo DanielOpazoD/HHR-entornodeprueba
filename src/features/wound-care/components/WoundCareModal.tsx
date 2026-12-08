@@ -22,6 +22,7 @@ import { WoundCareErrorBoundary } from './WoundCareErrorBoundary';
 import { WoundCareEpisodeSection } from './WoundCareEpisodeSection';
 import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface WoundCareRetryAlertProps {
   message: string;
@@ -159,10 +160,7 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
         } catch (unknownError) {
           return {
             success: false,
-            error:
-              unknownError instanceof Error
-                ? unknownError.message
-                : 'No se pudo eliminar la fotografía.',
+            error: resolveClinicalErrorMessage(unknownError, 'No se pudo eliminar la fotografía.'),
           };
         } finally {
           inFlightPhotoDeletes.delete(photo.id);
@@ -199,16 +197,15 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
         success: false,
         error:
           outcome.issues[0]?.userSafeMessage ||
-          outcome.issues[0]?.message ||
-          'No se pudo actualizar la descripción.',
+          resolveClinicalErrorMessage(
+            outcome.issues[0]?.message,
+            'No se pudo actualizar la descripción.'
+          ),
       };
     } catch (unknownError) {
       return {
         success: false,
-        error:
-          unknownError instanceof Error
-            ? unknownError.message
-            : 'No se pudo actualizar la descripción.',
+        error: resolveClinicalErrorMessage(unknownError, 'No se pudo actualizar la descripción.'),
       };
     }
   };

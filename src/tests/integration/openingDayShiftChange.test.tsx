@@ -95,10 +95,12 @@ it.each([
     await act(async () => {
       await import('@/index');
     });
-    const header = document.querySelector<HTMLButtonElement>(
-      '.hhr-toolbar-day[aria-pressed="true"]'
-    );
-    expect(header?.title).toContain(`${day} de`);
+    await waitFor(() => {
+      const header = document.querySelector<HTMLButtonElement>(
+        '.hhr-toolbar-day[aria-pressed="true"]'
+      );
+      expect(header?.title).toContain(`${day} de`);
+    });
 
     vi.setSystemTime(new Date(startedAt));
     await act(async () => {

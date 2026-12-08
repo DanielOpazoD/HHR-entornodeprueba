@@ -17,6 +17,7 @@ import {
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { subscribeClinicalDocumentsByEpisodeKeys } from '@/services/repositories/clinicalDocumentRepositorySubscriptionSupport';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 
 const getClinicalDocumentsCollectionPath = (hospitalId: string = getActiveHospitalId()): string =>
   `hospitals/${hospitalId}/clinicalDocuments`;
@@ -35,6 +36,11 @@ const localClinicalDocumentSubscribers = new Map<
   string,
   Set<(documents: ClinicalDocumentRecord[]) => void>
 >();
+
+onSessionChange(() => {
+  localClinicalDocumentsMemoryStore = {};
+  pendingLocalClinicalDocumentWrites.clear();
+});
 
 const sortDocuments = (documents: ClinicalDocumentRecord[]): ClinicalDocumentRecord[] =>
   [...documents].sort((left, right) => right.audit.updatedAt.localeCompare(left.audit.updatedAt));

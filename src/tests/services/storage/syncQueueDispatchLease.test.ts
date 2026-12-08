@@ -76,4 +76,30 @@ describe('sync queue dispatch ownership', () => {
     expect(transportedB).toEqual(['dispatch-1', 'dispatch-2']);
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
+
+  it('produces zero unhandledrejection events when transport rejects after processQueue is aborted', async () => {
+    await seedTasks();
+    let rejectRun!: (reason?: unknown) => void;
+    const abort = new AbortController();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const engine = createEngine(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectRun = reject;
+            abort.abort();
+          })
+      );
+      await engine.processQueue({ signal: abort.signal });
+      rejectRun(new Error('La sesión del envío cambió.'));
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
 });

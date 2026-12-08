@@ -364,10 +364,18 @@ export const createSyncQueueEngine = ({
                 assertCanPublish();
                 let cancelWait: (() => void) | undefined;
                 let response: SyncTransportResult | void;
+                const runPromise = transport.run(task, assertCanPublish);
+                // Suppress unhandled rejections if the caller aborts while transport.run is pending;
+                // non-aborted rejections still propagate through Promise.race into the catch block.
+                void runPromise.catch(() => undefined);
                 try {
                   response = await Promise.race([
-                    transport.run(task, assertCanPublish),
+                    runPromise,
                     new Promise<void>(resolve => {
+                      if (options.signal?.aborted) {
+                        resolve();
+                        return;
+                      }
                       cancelWait = () => resolve();
                       options.signal?.addEventListener('abort', cancelWait, { once: true });
                     }),

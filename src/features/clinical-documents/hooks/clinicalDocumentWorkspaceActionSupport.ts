@@ -12,8 +12,7 @@ export const resolveClinicalDocumentOutcomeError = <T>(
   return (
     outcome.userSafeMessage ||
     outcome.issues[0]?.userSafeMessage ||
-    outcome.issues[0]?.message ||
-    fallback
+    resolveClinicalErrorMessage(outcome.issues[0]?.message, fallback)
   );
 };
 

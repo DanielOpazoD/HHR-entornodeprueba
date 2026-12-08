@@ -16,7 +16,6 @@ import {
   type FirebaseStartupWarningCopy,
 } from '@/services/auth/firebaseStartupUiPolicy';
 import { InitialLoadingScreen } from '@/components/ui/InitialLoadingScreen';
-import { BootstrapRouteChrome } from '@/app-shell/bootstrap/BootstrapCensusChrome';
 import { resolveOpeningCensusDay } from '@/app-shell/bootstrap/openingCensusDay';
 import { resolvePreMountLoadingScreenDecision } from '@/app-shell/bootstrap/appShellLoadingPolicy';
 import { preloadPostLoginRoute } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
@@ -85,6 +84,8 @@ const schedulePostLoginRoutePreload = () => {
     .then(runPreload);
 };
 
+let appMounted = false;
+
 const renderBootstrapLoadingScreen = () => {
   const pathname = window.location.pathname;
   const loadingScreenDecision = resolvePreMountLoadingScreenDecision({
@@ -92,11 +93,16 @@ const renderBootstrapLoadingScreen = () => {
   });
   if (loadingScreenDecision.renderBootstrapRouteChrome) {
     schedulePostLoginRoutePreload();
-    root.render(
-      <React.StrictMode>
-        <BootstrapRouteChrome day={openingDay} />
-      </React.StrictMode>
-    );
+    void import('@/app-shell/bootstrap/BootstrapCensusChrome')
+      .then(({ BootstrapRouteChrome }) => {
+        if (appMounted) return;
+        root.render(
+          <React.StrictMode>
+            <BootstrapRouteChrome day={openingDay} />
+          </React.StrictMode>
+        );
+      })
+      .catch(() => undefined);
     return;
   }
 
@@ -117,6 +123,7 @@ const renderBootstrapLoadingScreen = () => {
 const renderApp = async () => {
   bootLogger.info('Rendering application');
   const { default: App } = await appModulePromise;
+  appMounted = true;
   root.render(
     <React.StrictMode>
       <App openingDay={openingDay} />

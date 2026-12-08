@@ -10,6 +10,13 @@ import {
   setSessionGeneration,
 } from '@/services/session/sessionStorageTransition';
 import { AUDIT_CONNECTION_OUTBOX_PREFIX } from '@/services/admin/auditSession/auditConnectionOutbox';
+import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
+import {
+  dicomImageInfo,
+  registerDicomImage,
+} from '@/features/radiology/services/dicomImageRegistry';
+import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 vi.mock('@/services/session/sessionSyncQueuePreservation', () => ({
   clearSessionDailyRecords: vi.fn().mockResolvedValue(undefined),
@@ -261,5 +268,64 @@ describe('session cleanup isolation', () => {
     finish();
     await Promise.all([closing, admission]);
     expect(getStoredSessionOwnerKey()).toBe('user:new');
+  });
+
+  it('clears hhr. and hhr: keys in Web Storage and purges in-memory caches on session change', async () => {
+    await reconcileAuthorizedSessionOwner('user:old');
+    localStorage.setItem('hhr.tableConfig.lastKnown', '{"compact":true}');
+    localStorage.setItem('hhr:diagnosis-catalog:v1', '{"items":[]}');
+    sessionStorage.setItem('hhr.sessionPermissionRecoveryReloadAt', '12345');
+    sessionStorage.setItem('hhr:temp-session-note', 'secret');
+
+    const cacheOwner = {};
+    const cudyrCache = cudyrReportCache(cacheOwner, 'scope:old', true);
+    cudyrCache.put({
+      schemaVersion: 1,
+      from: '2026-03-01',
+      to: '2026-03-01',
+      generatedAt: '2026-03-01T10:00:00.000Z',
+      rows: [],
+      coverage: [],
+      captures: [],
+      observations: [],
+      issues: [],
+      corrections: [],
+      dischargeAudit: [],
+    } as never);
+    expect(cudyrCache.get('2026-03-01', '2026-03-01')).toBeDefined();
+
+    registerDicomImage('dicom:img-1', {
+      seriesUid: 's1',
+      seriesNumber: 1,
+      index: 0,
+      instanceUid: 'i1',
+      modality: 'CT',
+      huCalibrated: true,
+      color: false,
+      spacing: {},
+    });
+    expect(dicomImageInfo('dicom:img-1')).toBeDefined();
+
+    setFirestoreEnabled(false);
+    try {
+      localStorage.setItem(
+        'hhr_clinical_documents_local_v1',
+        JSON.stringify({ hanga_roa: { 'doc-1': { id: 'doc-1', episodeKey: 'ep-1' } } })
+      );
+      await ClinicalDocumentRepository.get('doc-1', 'hanga_roa').catch(() => null);
+    } finally {
+      setFirestoreEnabled(true);
+    }
+
+    await clearSessionScopedClientState('manual');
+
+    expect(localStorage.getItem('hhr.tableConfig.lastKnown')).toBeNull();
+    expect(localStorage.getItem('hhr:diagnosis-catalog:v1')).toBeNull();
+    expect(sessionStorage.getItem('hhr.sessionPermissionRecoveryReloadAt')).toBeNull();
+    expect(sessionStorage.getItem('hhr:temp-session-note')).toBeNull();
+    expect(
+      cudyrReportCache(cacheOwner, 'scope:old', true).get('2026-03-01', '2026-03-01')
+    ).toBeUndefined();
+    expect(dicomImageInfo('dicom:img-1')).toBeUndefined();
   });
 });

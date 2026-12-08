@@ -64,9 +64,13 @@ const KEYS_SURVIVING_LOGOUT = new Set([
 
 /**
  * Key families that survive logout. Undelivered audit connection events (one key each, see
- * auditConnectionOutbox) must outlive the session that recorded them.
+ * auditConnectionOutbox) must outlive the session that recorded them, and retired medical
+ * handoff drafts remain untouched (never deleted, never read across sessions).
  */
-const KEY_PREFIXES_SURVIVING_LOGOUT = ['hhr_audit_connection_outbox_v1:'];
+const KEY_PREFIXES_SURVIVING_LOGOUT = [
+  'hhr_audit_connection_outbox_v1:',
+  'hhr.medicalHandoffDraft.',
+];
 
 const survivesLogout = (key: string): boolean =>
   KEYS_SURVIVING_LOGOUT.has(key) ||
@@ -91,12 +95,15 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'hanga_roa_audit_logs',
 ];
 
+const isHhrScopedStorageKey = (key: string): boolean =>
+  key.startsWith('hhr_') || key.startsWith('hhr:') || key.startsWith('hhr.');
+
 const clearUserScopedLocalStorage = (): void => {
   if (typeof localStorage === 'undefined') return;
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && (key.startsWith('hhr_') || key.startsWith('hhr:')) && !survivesLogout(key)) {
+    if (key && isHhrScopedStorageKey(key) && !survivesLogout(key)) {
       keysToRemove.push(key);
     }
   }
@@ -109,7 +116,7 @@ const clearUserScopedSessionStorage = (): void => {
   const keysToRemove: string[] = [];
   for (let i = 0; i < sessionStorage.length; i++) {
     const key = sessionStorage.key(i);
-    if (key && key.startsWith('hhr_') && !SESSION_KEYS_SURVIVING_LOGOUT.has(key)) {
+    if (key && isHhrScopedStorageKey(key) && !SESSION_KEYS_SURVIVING_LOGOUT.has(key)) {
       keysToRemove.push(key);
     }
   }

@@ -4,13 +4,14 @@
  */
 
 import React from 'react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 import { fetchSyslabPdfBlobUrl } from '@/features/laboratory/services/syslabService';
 import {
   isSyslabExtensionLink,
   openSyslabPdfThroughExtension,
 } from '@/features/laboratory/services/syslabExtensionBridge';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface LabViewerPdfProps {
   exam: SyslabExamItem;
@@ -21,6 +22,7 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
   const [isLoading, setIsLoading] = React.useState(true);
   const [pdfUrl, setPdfUrl] = React.useState<string | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [reloadAttempt, setReloadAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -58,7 +60,7 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
           setPdfUrl(null);
           setIsLoading(false);
           setLoadError(
-            error instanceof Error ? error.message : 'No se pudo cargar el PDF desde Syslab.'
+            resolveClinicalErrorMessage(error, 'No se pudo cargar el PDF desde Syslab.')
           );
         }
       }
@@ -72,7 +74,7 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [exam.link]);
+  }, [exam.link, reloadAttempt]);
 
   return (
     <div className="space-y-2">
@@ -104,8 +106,16 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
           </div>
         )}
         {loadError ? (
-          <div className="flex min-h-[240px] items-center justify-center px-4 py-8 text-center text-[12px] text-rose-600">
-            {loadError}
+          <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 px-4 py-8 text-center text-[12px] text-rose-600">
+            <p>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => setReloadAttempt(prev => prev + 1)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12px] font-medium text-rose-700 hover:bg-rose-100"
+            >
+              <RefreshCw size={13} />
+              Reintentar
+            </button>
           </div>
         ) : !pdfUrl && !isLoading && isSyslabExtensionLink(exam.link || '') ? (
           <div className="flex min-h-[240px] items-center justify-center px-4 py-8 text-center text-[12px] text-slate-600">

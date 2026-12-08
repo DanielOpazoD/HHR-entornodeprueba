@@ -36,10 +36,10 @@ export const useAuditConnectionTracker = (user: AuthUser | null): void => {
       () => run(runtime => runtime.beginCurrentAuditConnection(identity)),
       AUDIT_CONNECTION_IDLE_TIMEOUT_MS
     );
-    const heartbeat = window.setInterval(
-      () => run(runtime => runtime.touchCurrentAuditConnection(identity)),
-      AUDIT_CONNECTION_HEARTBEAT_MS
-    );
+    const heartbeat = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      run(runtime => runtime.touchCurrentAuditConnection(identity));
+    }, AUDIT_CONNECTION_HEARTBEAT_MS);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         run(runtime => runtime.touchCurrentAuditConnection(identity));
