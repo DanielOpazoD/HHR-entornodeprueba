@@ -13,7 +13,8 @@ const SOURCE_ROOTS = [
   { dir: 'functions/lib', extensions: new Set(['.js']) },
   { dir: 'netlify/functions', extensions: new Set(['.ts', '.js']) },
 ];
-const SPLIT_HINT = 'split it by responsibility (CONTRIBUTING.md, "Elegir dónde cambiar")';
+const SPLIT_HINT =
+  'split it by responsibility (pure logic in domain/controllers, I/O in services, UI in components)';
 
 const toPosix = value => value.split(path.sep).join('/');
 

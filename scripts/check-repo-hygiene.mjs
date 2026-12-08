@@ -150,7 +150,7 @@ for (const basename of getSourceBasenameSet(HOOK_CONTROLLERS_DIR)) {
 
 // Every agent session loads AGENTS.md whole (CLAUDE.md includes it), so its size is a cost each session pays.
 const AGENTS_FILE = 'AGENTS.md';
-const AGENTS_MAX_BYTES = 3_500;
+const AGENTS_MAX_BYTES = 2_500;
 const agentsBytes = fs.statSync(path.join(root, AGENTS_FILE)).size;
 if (agentsBytes > AGENTS_MAX_BYTES) {
   failures.push({
@@ -160,6 +160,25 @@ if (agentsBytes > AGENTS_MAX_BYTES) {
       description: `AGENTS.md pesa ${agentsBytes} bytes y su techo es ${AGENTS_MAX_BYTES}: convierte reglas mecánicas en tipos, lints o pruebas y deja aquí solo juicios irreducibles.`,
     },
   });
+}
+
+// Keep standalone sub-apps isolated from HHR clinical runtime and Firebase project.
+const HORAS_EXTRAS_LEAK = /from\s+['"]@\/|['"]hhr-pruebas['"]|\bsrc\/(?:features|services)\//;
+for (const file of trackedFiles) {
+  if (!file.startsWith('apps/horas-extras/src/') || !isSourceFile(file)) continue;
+  const fullPath = path.join(root, file);
+  if (!fs.existsSync(fullPath)) continue;
+  const content = fs.readFileSync(fullPath, 'utf8');
+  if (HORAS_EXTRAS_LEAK.test(content)) {
+    failures.push({
+      file,
+      rule: {
+        id: 'horas-extras-isolation',
+        description:
+          'apps/horas-extras debe mantenerse aislada del runtime clínico, Firebase clínico (hhr-pruebas) y alias @/ de HHR.',
+      },
+    });
+  }
 }
 
 const ownerProtectedConfig = JSON.parse(
