@@ -156,6 +156,7 @@ export const useHandoffViewScreenModel = ({
     (bedId: string, value: string, isNested: boolean = false) => {
       const currentRecord = recordRef.current;
       if (!currentRecord) return;
+      if (recordDate && currentRecord.date !== recordDate) return;
 
       const bed = currentRecord.beds[bedId];
       const patient = isNested ? bed?.clinicalCrib : bed;
@@ -185,7 +186,13 @@ export const useHandoffViewScreenModel = ({
         30000
       );
     },
-    [logDebouncedEvent, selectedShift, updateClinicalCribMultiple, updatePatientMultiple]
+    [
+      logDebouncedEvent,
+      recordDate,
+      selectedShift,
+      updateClinicalCribMultiple,
+      updatePatientMultiple,
+    ]
   );
 
   // ========== CLINICAL EVENTS ==========

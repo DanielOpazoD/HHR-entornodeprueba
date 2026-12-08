@@ -208,10 +208,33 @@ describe('cudyrSummary', () => {
       expect(summary.utiTotal + summary.mediaTotal).toBe(summary.categorizedCount);
     });
 
-    it('should process clinical cribs', () => {
-      const summary = buildDailyCudyrSummary(mockRecord);
-      // M1 patient + M1 crib = at least 2 categorized in MEDIA
-      expect(summary.mediaTotal).toBeGreaterThanOrEqual(1);
+    it('excludes clinical cribs, cuna-mode beds, CMA, and UEA beds from daily CUDYR counts', () => {
+      const summary = buildDailyCudyrSummary({
+        ...mockRecord,
+        activeExtraBeds: ['EX1'],
+        beds: {
+          ...mockRecord.beds,
+          EX1: {
+            ...createEmptyPatient('EX1'),
+            patientName: 'Cuna principal',
+            bedMode: 'Cuna',
+            admissionDate: '2024-12-31',
+            admissionTime: '18:00',
+            cudyr: DataFactory.createMockCudyr({ changeClothes: 1 }),
+          },
+          R1: {
+            ...mockRecord.beds.R1,
+            location: 'CMA',
+          },
+        },
+      });
+      // Only M1 main patient is eligible (M1 clinicalCrib is excluded as 'cuna', EX1 as 'Cuna', R1 as 'CMA').
+      expect(summary).toMatchObject({
+        occupiedCount: 1,
+        categorizedCount: 1,
+        utiTotal: 0,
+        mediaTotal: 1,
+      });
     });
 
     it('should exclude ineligible historical CUDYR scores from occupied and categorized counts', () => {

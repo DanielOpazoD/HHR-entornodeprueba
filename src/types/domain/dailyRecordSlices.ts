@@ -110,7 +110,8 @@ export type DailyRecordHandoffPdfState = Pick<
   | 'tensNightShift'
   | 'staffingDetailsV1'
   | 'handoffNightReceives'
->;
+> &
+  Partial<Pick<DailyRecord, 'activeExtraBeds'>>;
 
 export type DailyRecordIntegrityState = Pick<
   DailyRecord,

@@ -89,7 +89,10 @@ export const HandoffCudyrPrintTable: React.FC<{
               rowPatient?: typeof patient,
               isCrib = false
             ) => {
-              const display = resolveHandoffCudyrPrintDisplay(record.date, rowPatient);
+              const display = resolveHandoffCudyrPrintDisplay(record.date, rowPatient, {
+                bedId: bed.id,
+                isClinicalCrib: isCrib,
+              });
               const cudyr = display.visibleScores || {};
               const rowName = display.isEligible
                 ? rowPatient?.patientName

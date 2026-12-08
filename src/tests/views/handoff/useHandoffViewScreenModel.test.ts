@@ -118,7 +118,10 @@ describe('useHandoffViewScreenModel', () => {
     document.title = 'Hospital Hanga Roa';
   });
 
-  it('saves a day note to both shifts and audits the day note in 30 s bursts', () => {
+  it('seeds both shifts on a day edit when night has not diverged and audits in 30 s bursts', () => {
+    const record = buildRecord();
+    record.beds.R1.handoffNoteNightShift = 'Nota día';
+    setRecord(record);
     const { result } = renderScreen('day');
 
     act(() => result.current.handleNursingNoteChange('R1', 'Nueva nota', false));
@@ -143,6 +146,34 @@ describe('useHandoffViewScreenModel', () => {
       undefined,
       30000
     );
+  });
+
+  it('preserves a divergent night note when editing the day shift', () => {
+    const { result } = renderScreen('day');
+
+    act(() => result.current.handleNursingNoteChange('R1', 'Corrección día', false));
+
+    expect(bedActions.updatePatientMultiple).toHaveBeenCalledWith('R1', {
+      handoffNoteDayShift: 'Corrección día',
+    });
+  });
+
+  it('ignores a stale day-scoped note callback after navigating to another date', () => {
+    const ui = { selectedShift: 'day' as ShiftType, setSelectedShift: vi.fn() };
+    const { result, rerender } = renderHook(() =>
+      useHandoffViewScreenModel({
+        readOnly: false,
+        ui: ui as unknown as UseUIStateReturn,
+      })
+    );
+    const staleHandler = result.current.handleNursingNoteChange;
+
+    setRecord(buildRecord({ date: '2025-01-03' }));
+    rerender();
+
+    act(() => staleHandler('R1', 'Texto del día anterior', false));
+
+    expect(bedActions.updatePatientMultiple).not.toHaveBeenCalled();
   });
 
   it('saves a night note only to the night shift, for the bed and for its crib', () => {

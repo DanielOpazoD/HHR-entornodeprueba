@@ -16,6 +16,7 @@ export interface CensusLogicalSnapshotSheet extends CensusWorkbookSnapshotSheet 
 export interface ExtractedPatientRow {
   patient: PatientData;
   bedCode: string;
+  physicalBedId?: string;
 }
 
 export interface SummaryDayRow {

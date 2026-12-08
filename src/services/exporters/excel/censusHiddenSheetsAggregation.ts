@@ -100,12 +100,12 @@ const collectRealPatients = (record: CensusExportRecord): ExtractedPatientRow[] 
 
     const mainBedCode = bedData.location ? `${bedId} (${bedData.location})` : bedId;
     if (isRealPatient(bedData)) {
-      patients.push({ patient: bedData, bedCode: mainBedCode });
+      patients.push({ patient: bedData, bedCode: mainBedCode, physicalBedId: bedId });
     }
 
     if (isRealPatient(bedData.clinicalCrib)) {
       const cribBedCode = bedData.location ? `${bedId}-C (${bedData.location})` : `${bedId}-C`;
-      patients.push({ patient: bedData.clinicalCrib, bedCode: cribBedCode });
+      patients.push({ patient: bedData.clinicalCrib, bedCode: cribBedCode, physicalBedId: bedId });
     }
   });
 
@@ -186,9 +186,9 @@ export const buildUpcPatients = (
   const patients = new Map<string, UpcPatientAggregate>();
 
   sheets.forEach(sheet => {
-    collectRealPatients(sheet.record).forEach(({ patient, bedCode }) => {
+    collectRealPatients(sheet.record).forEach(({ patient, bedCode, physicalBedId }) => {
       const effectiveUpcState = resolveEffectiveUpcState({
-        bedId: patient.bedId,
+        bedId: physicalBedId || patient.bedId,
         isUPC: patient.isUPC,
         checklist: patient.upcChecklist,
       });

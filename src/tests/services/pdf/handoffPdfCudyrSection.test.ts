@@ -236,7 +236,7 @@ describe('handoffPdfCudyrSection', () => {
     expect(tableConfig?.body[0]?.[19]).toBe('-');
   });
 
-  it('includes eligible clinical crib rows in the PDF table', () => {
+  it('keeps clinical crib rows visible as excluded from CUDYR categorization in the PDF table', () => {
     const doc = createDocMock();
     const autoTable = vi.fn();
     const record = asStoredDailyRecordShape({
@@ -296,8 +296,59 @@ describe('handoffPdfCudyrSection', () => {
     addCudyrTable(doc, record, 10, autoTable as never);
 
     const tableConfig = vi.mocked(autoTable).mock.calls[0]?.[1];
+    expect(doc.text).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Camas categorizables = 1  |  Camas categorizadas = 1  |  Indice categorización = 100%'
+      ),
+      expect.any(Number),
+      expect.any(Number)
+    );
     expect(tableConfig?.body).toHaveLength(2);
     expect(tableConfig?.body[1]?.[0]).toBe('R1 (CC)');
-    expect(tableConfig?.body[1]?.[1]).toContain('RN');
+    expect(tableConfig?.body[1]?.[1]).toBe('RN (Bloq.)');
+    expect(tableConfig?.body[1]?.[17]).toBe('-');
+    expect(tableConfig?.body[1]?.[19]).toBe('-');
+  });
+
+  it('includes active extra beds in both the PDF summary headline and table body', () => {
+    const doc = createDocMock();
+    const autoTable = vi.fn();
+    const record = DataFactory.createMockDailyRecord('2026-04-12', {
+      activeExtraBeds: ['E1'],
+      beds: {
+        E1: {
+          ...createEmptyPatient('E1'),
+          patientName: 'Paciente Extra',
+          rut: '9-9',
+          admissionDate: '2026-04-11',
+          admissionTime: '10:00',
+          evaluationScores: {
+            cudyr: {
+              category: 'C1',
+              recordedDate: '2026-04-12',
+              source: 'Eloísa · Gestión de Camas',
+            },
+          },
+        },
+      },
+      discharges: [],
+      transfers: [],
+      cma: [],
+      lastUpdated: '2026-04-12T10:00:00.000Z',
+    });
+
+    addCudyrTable(doc, record, 10, autoTable as never);
+
+    const tableConfig = vi.mocked(autoTable).mock.calls[0]?.[1];
+    expect(doc.text).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Camas categorizables = 1  |  Camas categorizadas = 1  |  Indice categorización = 100%'
+      ),
+      expect.any(Number),
+      expect.any(Number)
+    );
+    expect(tableConfig?.body).toHaveLength(1);
+    expect(tableConfig?.body[0]?.[0]).toBe('E1');
+    expect(tableConfig?.body[0]?.[19]).toBe('C1');
   });
 });

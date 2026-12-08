@@ -66,7 +66,8 @@ export function addCensusTable(
         `${bed.id}-C`,
         'Cuna',
         patient.clinicalCrib,
-        patient.location
+        patient.location,
+        bed.id
       );
     }
   });
@@ -81,7 +82,8 @@ function addCensusRow(
   bedId: string,
   bedType: string,
   patient?: PatientData,
-  locationOverride?: string
+  locationOverride?: string,
+  physicalBedId: string = bedId
 ): number {
   const row = sheet.getRow(rowNumber);
   const patientName = patient?.patientName?.trim();
@@ -106,7 +108,7 @@ function addCensusRow(
     patient ? (patient.surgicalComplication ? 'Sí' : 'No') : 'No',
     patient
       ? resolveUpcExportLabel({
-          bedId,
+          bedId: physicalBedId,
           isUPC: patient.isUPC,
           checklist: patient.upcChecklist,
         })

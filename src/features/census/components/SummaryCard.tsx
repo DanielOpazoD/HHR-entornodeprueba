@@ -13,7 +13,7 @@ const buildMovementSummaryModel = (
   const statisticalDischarges = getStatisticalDischarges(discharges);
   return {
     totalDeaths: statisticalDischarges.filter(discharge => discharge.status === 'Fallecido').length,
-    totalDischarges: statisticalDischarges.length,
+    totalDischarges: statisticalDischarges.filter(discharge => discharge.status === 'Vivo').length,
     totalTransfers: transfers.length,
     cmaCount,
     newAdmissions,

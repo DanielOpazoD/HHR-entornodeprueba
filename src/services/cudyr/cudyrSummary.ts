@@ -11,8 +11,8 @@ import { BedType } from '@/types/domain/beds';
 import type { DailyRecordCudyrState } from '@/types/domain/dailyRecordSlices';
 import { BEDS } from '@/constants/beds';
 import { getCategorization } from './CudyrScoreUtils';
-import { isCudyrPatientEligible } from '@/domain/cudyr/cudyrEligibility';
-import { importedCudyrBelongsToCensus } from '@/domain/evaluationScales/importedCudyr';
+import { isCudyrBedPatientEligible } from '@/domain/cudyr/cudyrEligibility';
+import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 
 // ============================================================================
 // Type Definitions
@@ -20,18 +20,7 @@ import { importedCudyrBelongsToCensus } from '@/domain/evaluationScales/imported
 
 /** All possible CUDYR categories (A1-D3) */
 export type CudyrCategory =
-  | 'A1'
-  | 'A2'
-  | 'A3'
-  | 'B1'
-  | 'B2'
-  | 'B3'
-  | 'C1'
-  | 'C2'
-  | 'C3'
-  | 'D1'
-  | 'D2'
-  | 'D3';
+  'A1' | 'A2' | 'A3' | 'B1' | 'B2' | 'B3' | 'C1' | 'C2' | 'C3' | 'D1' | 'D2' | 'D3';
 
 /** Category counts split by bed type */
 export interface CategoryCounts {
@@ -92,13 +81,12 @@ const resolvePatientCudyrCategory = (
   patient: PatientData,
   censusDate: string
 ): { category: CudyrCategory; isCategorized: boolean } => {
-  const importedCudyr = patient.evaluationScores?.cudyr;
-  const imported = String(importedCudyr?.category || '')
-    .trim()
-    .toUpperCase();
-  const validImportedCategory = /^[A-D][1-3]$/.test(imported);
-  if (importedCudyrBelongsToCensus(importedCudyr, censusDate) && validImportedCategory) {
-    return { category: imported as CudyrCategory, isCategorized: true };
+  const importedCategory = resolveValidImportedCudyrCategory(
+    patient.evaluationScores?.cudyr,
+    censusDate
+  );
+  if (importedCategory) {
+    return { category: importedCategory as CudyrCategory, isCategorized: true };
   }
   const { finalCat, isCategorized } = getCategorization(patient.cudyr);
   return { category: finalCat as CudyrCategory, isCategorized };
@@ -131,8 +119,8 @@ export const buildDailyCudyrSummary = (record: DailyRecordCudyrState): CudyrDail
     const patient = record.beds[bed.id];
     if (!patient) return;
 
-    const processPatient = (p: PatientData, bedType: BedType) => {
-      if (!isCudyrPatientEligible(record.date, p)) return;
+    const processPatient = (p: PatientData, bedType: BedType, isClinicalCrib = false) => {
+      if (!isCudyrBedPatientEligible(record.date, p, { bedId: bed.id, isClinicalCrib })) return;
       occupiedCount++;
 
       const { category, isCategorized } = resolvePatientCudyrCategory(p, record.date);
@@ -152,9 +140,9 @@ export const buildDailyCudyrSummary = (record: DailyRecordCudyrState): CudyrDail
     // Main patient
     processPatient(patient, bed.type);
 
-    // Clinical crib (inherits parent bed type)
+    // Clinical crib (inherits parent bed type; excluded as 'cuna' by unified eligibility)
     if (patient.clinicalCrib) {
-      processPatient(patient.clinicalCrib, bed.type);
+      processPatient(patient.clinicalCrib, bed.type, true);
     }
   });
 

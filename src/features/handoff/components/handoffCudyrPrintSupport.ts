@@ -4,8 +4,8 @@ import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import { resolveNightShiftNurses } from '@/services/staff/dailyRecordStaffing';
-import { isCudyrPatientEligible } from '@/features/cudyr/public';
-import { importedCudyrBelongsToCensus } from '@/domain/evaluationScales/importedCudyr';
+import { isCudyrBedPatientEligible } from '@/features/cudyr/public';
+import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 
 export const CUDYR_DEPENDENCY_COLUMNS = [
   'Cuidados Cambio Ropa',
@@ -66,6 +66,9 @@ export const resolveCategorizationDisplay = (cudyr: Partial<CudyrScore>) =>
 export const resolveHandoffCudyrPrintDisplay = (
   recordDate: string,
   patient?: {
+    bedId?: string;
+    bedMode?: string;
+    location?: string;
     patientName?: string;
     admissionDate?: string;
     admissionTime?: string;
@@ -80,21 +83,20 @@ export const resolveHandoffCudyrPrintDisplay = (
         riskScore?: number | null;
       };
     };
-  } | null
+  } | null,
+  options?: { bedId?: string; isClinicalCrib?: boolean }
 ) => {
-  const isEligible = isCudyrPatientEligible(recordDate, patient);
-  const importedCudyr = patient?.evaluationScores?.cudyr;
-  const importedCategory = String(importedCudyr?.category || '')
-    .trim()
-    .toUpperCase();
-  const hasValidImportedCudyr =
-    importedCudyrBelongsToCensus(importedCudyr, recordDate) &&
-    /^[A-D][1-3]$/.test(importedCategory);
+  const isEligible = isCudyrBedPatientEligible(recordDate, patient, options);
+  const importedCategory = resolveValidImportedCudyrCategory(
+    patient?.evaluationScores?.cudyr,
+    recordDate
+  );
+  const hasValidImportedCudyr = Boolean(importedCategory);
   const visibleScores = isEligible && !hasValidImportedCudyr ? patient?.cudyr : undefined;
   const manualCategorization = resolveCategorizationDisplay(
     (visibleScores || {}) as Partial<CudyrScore>
   );
-  const categorization = hasValidImportedCudyr
+  const categorization = importedCategory
     ? {
         ...manualCategorization,
         finalCat: importedCategory,

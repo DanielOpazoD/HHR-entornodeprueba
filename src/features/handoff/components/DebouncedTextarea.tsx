@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 
 interface DebouncedTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   value: string;
@@ -24,6 +24,15 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const localValueRef = useRef(localValue);
+  const propValueRef = useRef(value);
+  const onChangeValueRef = useRef(onChangeValue);
+
+  useLayoutEffect(() => {
+    localValueRef.current = localValue;
+    propValueRef.current = value;
+    onChangeValueRef.current = onChangeValue;
+  }, [localValue, value, onChangeValue]);
 
   // Auto-resize function
   const resizeTextarea = useCallback(() => {
@@ -48,17 +57,23 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
     resizeTextarea();
   }, [localValue, resizeTextarea]);
 
-  // Cleanup timer on unmount
+  // Flush any pending debounced edit on unmount so switching shifts/views never drops
+  // the last typed words; date-scoped callbacks reject stale cross-date flushes.
   useEffect(() => {
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        if (localValueRef.current !== propValueRef.current) {
+          onChangeValueRef.current(localValueRef.current);
+        }
       }
     };
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value;
+    localValueRef.current = newValue;
     setLocalValue(newValue);
 
     // Clear existing timer
@@ -68,7 +83,8 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
 
     // Set new debounce timer
     debounceTimerRef.current = setTimeout(() => {
-      onChangeValue(newValue);
+      debounceTimerRef.current = null;
+      onChangeValueRef.current(newValue);
     }, debounceMs);
   };
 

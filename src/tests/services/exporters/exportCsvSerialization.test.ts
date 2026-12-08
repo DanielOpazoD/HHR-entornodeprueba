@@ -220,4 +220,80 @@ describe('exportCsvSerialization', () => {
       '"Sala, 2",UCI,Paciente Dos,11.111.111-1,Control,"Avión, comercial",Hospital Salvador,Enfermera,50,"Isapre, X"'
     );
   });
+
+  it('evaluates clinical crib UPC eligibility using its physical parent bed ID (e.g. NEO1 instead of NEO1-C)', () => {
+    const record = {
+      date: '2026-04-18',
+      beds: {
+        NEO1: {
+          bedId: 'NEO1',
+          patientName: 'Madre Neo',
+          rut: '12.345.678-9',
+          birthDate: '1995-01-01',
+          age: '31',
+          biologicalSex: 'Femenino',
+          insurance: 'Fonasa',
+          admissionOrigin: '',
+          admissionOriginDetails: '',
+          origin: '',
+          isRapanui: false,
+          pathology: 'Puerperio',
+          diagnosisComments: '',
+          specialty: 'Ginecobstetricia',
+          status: 'Estable',
+          admissionDate: '2026-04-17',
+          hasWristband: true,
+          devices: [],
+          surgicalComplication: false,
+          isUPC: false,
+          isBlocked: false,
+          bedMode: 'Cama',
+          hasCompanionCrib: false,
+          clinicalCrib: {
+            bedId: 'NEO1-crib',
+            patientName: 'RN UPC Neo',
+            rut: 'RN-1',
+            birthDate: '2026-04-17',
+            age: '1d',
+            biologicalSex: 'Masculino',
+            insurance: 'Fonasa',
+            admissionOrigin: '',
+            admissionOriginDetails: '',
+            origin: '',
+            isRapanui: false,
+            pathology: 'Distrés respiratorio',
+            diagnosisComments: '',
+            specialty: 'Pediatría',
+            status: 'De cuidado',
+            admissionDate: '2026-04-17',
+            hasWristband: true,
+            devices: [],
+            surgicalComplication: false,
+            isUPC: true,
+            isBlocked: false,
+            bedMode: 'Cuna',
+            hasCompanionCrib: false,
+            upcChecklist: {
+              classification: 'UPC_UTI',
+              uciCriteria: [],
+              utiCriteria: ['uti_mon_cont'],
+              evaluatedAt: '2026-04-18T10:00:00Z',
+            },
+          },
+        },
+      },
+      discharges: [],
+      transfers: [],
+      cma: [],
+      nurses: [],
+      nursesDayShift: [],
+      nursesNightShift: [],
+    } as unknown as DailyRecordCsvExportState;
+
+    const lines = buildDailyRecordCsv(record).trim().split('\n');
+    const cribRow = lines.find(line => line.startsWith('NEO1-C,'));
+    expect(cribRow).toBeDefined();
+    const upcColumn = CSV_HEADERS.indexOf('UPC');
+    expect(cribRow?.split(',')[upcColumn]).toBe('SI');
+  });
 });

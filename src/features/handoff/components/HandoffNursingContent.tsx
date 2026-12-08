@@ -75,6 +75,7 @@ export const HandoffNursingContent: React.FC<HandoffNursingContentProps> = ({
       <MovementsSummary record={record} selectedShift={selectedShift} />
 
       <HandoffNovedades
+        key={`${record.date}:${selectedShift}`}
         value={handoffNovedadesBindings.value}
         onChange={handoffNovedadesBindings.onChange}
         readOnly={handoffNovedadesBindings.readOnly}
