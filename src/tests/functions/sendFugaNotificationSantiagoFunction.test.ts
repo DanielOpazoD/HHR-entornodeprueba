@@ -66,7 +66,7 @@ const validPayload = {
   recordDate: '2026-04-05',
   time: '14:30',
   automaticMessage: 'Se informa fuga del paciente.',
-  recipients: ['jefatura@hhr.cl'],
+  recipients: ['jefatura@hospitalhangaroa.cl'],
 };
 
 describe('sendFugaNotificationSantiagoFunction', () => {
@@ -125,10 +125,51 @@ describe('sendFugaNotificationSantiagoFunction', () => {
     });
     expect(sendMailImpl).toHaveBeenCalledWith(
       expect.objectContaining({
-        recipients: ['jefatura@hhr.cl'],
+        recipients: ['jefatura@hospitalhangaroa.cl'],
         subject: 'Notificación de fuga paciente Paciente Prueba - 05-04-2026',
       })
     );
+  });
+
+  it('caps recipients at 25 and enforces institutional domain/list allowlist with admin override', async () => {
+    const sendMailImpl = vi.fn(async () => ({ id: 'msg-policy' }));
+    const nurseHandler = createSendFugaNotificationSantiagoHandler({
+      verifyIdToken: vi.fn(async () => ({ uid: 'u1', email: 'nurse@hospitalhangaroa.cl' })),
+      resolveRoleForEmail: vi.fn(async () => 'nurse_hospital'),
+      sendMailImpl,
+    });
+
+    const tooMany = Array.from({ length: 26 }, (_, i) => `u${i}@hospitalhangaroa.cl`);
+    const overCapRes = createMockRes();
+    await nurseHandler(createReq({ body: { ...validPayload, recipients: tooMany } }), overCapRes);
+    expect(overCapRes.result.statusCode).toBe(400);
+
+    const externalDenied = createMockRes();
+    await nurseHandler(
+      createReq({ body: { ...validPayload, recipients: ['attacker@evil.example'] } }),
+      externalDenied
+    );
+    expect(externalDenied.result.statusCode).toBe(403);
+
+    const carabinerosOk = createMockRes();
+    await nurseHandler(
+      createReq({ body: { ...validPayload, recipients: ['guardia@carabineros.cl'] } }),
+      carabinerosOk
+    );
+    expect(carabinerosOk.result.statusCode).toBe(200);
+
+    const adminHandler = createSendFugaNotificationSantiagoHandler({
+      verifyIdToken: vi.fn(async () => ({ uid: 'u-admin', email: 'admin@hospitalhangaroa.cl' })),
+      resolveRoleForEmail: vi.fn(async () => 'admin'),
+      sendMailImpl,
+    });
+    const adminExternalOk = createMockRes();
+    await adminHandler(
+      createReq({ body: { ...validPayload, recipients: ['contacto@externo.example'] } }),
+      adminExternalOk
+    );
+    expect(adminExternalOk.result.statusCode).toBe(200);
+    expect(sendMailImpl).toHaveBeenCalledTimes(2);
   });
 
   it('resolves automatic psychiatry recipients from env and formats body cleanly', () => {

@@ -9,8 +9,17 @@ const {
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 const { sendPlainTextGmail } = require('../mail/gmailRestClient');
+const {
+  DEFAULT_FUGA_EMAIL_DOMAINS,
+  EMAIL_ADDRESS_REGEX,
+  MAX_EMAIL_RECIPIENTS,
+  createConfiguredRecipientListLoader,
+  evaluateRecipientPolicy,
+  resolveAllowedDomains,
+  validateRecipientList,
+} = require('../mail/recipientPolicy');
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = EMAIL_ADDRESS_REGEX;
 
 const normalizeText = value =>
   String(value || '')
@@ -101,13 +110,19 @@ const validateFugaPayload = body => {
   if (
     body.recipients !== undefined &&
     (!Array.isArray(body.recipients) ||
-      body.recipients.some(item => typeof item !== 'string' || !EMAIL_REGEX.test(item.trim())))
+      body.recipients.length > MAX_EMAIL_RECIPIENTS ||
+      body.recipients.some(
+        item =>
+          typeof item !== 'string' || item.trim().length > 254 || !EMAIL_REGEX.test(item.trim())
+      ))
   ) {
     return false;
   }
   if (
     body.testRecipient !== undefined &&
-    (typeof body.testRecipient !== 'string' || !EMAIL_REGEX.test(body.testRecipient.trim()))
+    (typeof body.testRecipient !== 'string' ||
+      body.testRecipient.trim().length > 254 ||
+      !EMAIL_REGEX.test(body.testRecipient.trim()))
   ) {
     return false;
   }
@@ -117,10 +132,13 @@ const validateFugaPayload = body => {
 const createSendFugaNotificationSantiagoHandler = ({
   verifyIdToken,
   resolveRoleForEmail,
+  firestore = null,
+  getFirestore = null,
   env = process.env,
   sendMailImpl = sendPlainTextGmail,
   isRateLimited = createRateLimiter(5, 60_000),
 }) => {
+  const loadConfiguredListEmails = createConfiguredRecipientListLoader({ firestore, getFirestore });
   return async (req, res) => {
     const cors = applySantiagoCors(req, res, { methods: 'POST, OPTIONS' });
     if (cors.handled) return undefined;
@@ -168,8 +186,35 @@ const createSendFugaNotificationSantiagoHandler = ({
             : 'Debes ingresar al menos un correo destinatario para enviar la notificación.';
       return res.status(400).json({ error });
     }
-    if (resolved.recipients.some(email => !EMAIL_REGEX.test(email))) {
-      return res.status(400).json({ error: 'Uno o más correos ingresados no son válidos.' });
+    const recipientValidation = validateRecipientList(resolved.recipients, {
+      maxRecipients: MAX_EMAIL_RECIPIENTS,
+    });
+    if (!recipientValidation.ok) {
+      return res.status(400).json({ error: recipientValidation.error });
+    }
+
+    if (!isAdminRole(auth.role)) {
+      const allowedDomains = resolveAllowedDomains(
+        env,
+        'FUGA_EMAIL_ALLOWED_DOMAINS',
+        DEFAULT_FUGA_EMAIL_DOMAINS
+      );
+      const allowedExactEmails = new Set([
+        ...normalizeRecipientList(env?.FUGA_PSYCHIATRY_RECIPIENTS),
+        ...(await loadConfiguredListEmails()),
+      ]);
+      const policy = evaluateRecipientPolicy({
+        recipients: recipientValidation.recipients,
+        role: auth.role,
+        allowedDomains,
+        allowedExactEmails,
+      });
+      if (!policy.allowed) {
+        return res.status(403).json({
+          error:
+            'Uno o más destinatarios no pertenecen a listas ni dominios institucionales autorizados. Solicita autorización a un administrador.',
+        });
+      }
     }
 
     const subject = `Notificación de fuga paciente ${payload.patientName} - ${formatDateDDMMYYYY(payload.recordDate)}`;
@@ -178,7 +223,7 @@ const createSendFugaNotificationSantiagoHandler = ({
     try {
       // Single attempt: duplicate fuga notification is worse than a retryable failure.
       const gmailResponse = await sendMailImpl({
-        recipients: resolved.recipients,
+        recipients: recipientValidation.recipients,
         subject,
         body,
         env,

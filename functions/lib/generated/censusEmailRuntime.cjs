@@ -12346,10 +12346,17 @@ var CensusExportRecordArraySchema = custom(
     (item) => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string"
   )
 );
+var MAX_CENSUS_EMAIL_RECIPIENTS = 25;
+var CENSUS_EMAIL_ADDRESS_REGEX = /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/;
+var CensusEmailRecipientsSchema = custom(
+  (value) => Array.isArray(value) && value.length <= MAX_CENSUS_EMAIL_RECIPIENTS && value.every(
+    (item) => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 254 && CENSUS_EMAIL_ADDRESS_REGEX.test(item.trim())
+  )
+);
 var CensusEmailRequestPayloadSchema = object({
   date: string2(),
   records: CensusExportRecordArraySchema,
-  recipients: optional(array(string2())),
+  recipients: optional(CensusEmailRecipientsSchema),
   nursesSignature: optional(string2()),
   body: optional(string2()),
   shareLink: optional(string2()),

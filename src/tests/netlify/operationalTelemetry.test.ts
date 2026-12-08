@@ -36,7 +36,11 @@ const failedRun = (overrides: Record<string, unknown> = {}) => ({
 
 const request = (body: string | null, extra: Record<string, unknown> = {}) => ({
   httpMethod: 'POST',
-  headers: { origin: ORIGIN, 'x-nf-client-connection-ip': '10.0.0.1' },
+  headers: {
+    origin: ORIGIN,
+    'x-nf-client-connection-ip': '10.0.0.1',
+    authorization: 'Bearer valid-firebase-token',
+  },
   body,
   ...extra,
 });
@@ -88,7 +92,12 @@ describe('operational-telemetry netlify function', () => {
       now: () => now,
       send: createAlertMailer({ env: () => env, sendEmail }),
     });
-  const handler = createOperationalTelemetryHandler({ queue, now: () => now, log });
+  const handler = createOperationalTelemetryHandler({
+    queue,
+    now: () => now,
+    log,
+    verifyAlertAuth: async header => header === 'Bearer valid-firebase-token',
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -143,6 +152,30 @@ describe('operational-telemetry netlify function', () => {
     expect(line.event.context).toEqual({});
     expect(line.event.droppedContextKeys.length).toBeGreaterThan(0);
     expect(JSON.stringify(line)).not.toContain('Juan');
+  });
+
+  it('logs unauthenticated or invalid-token failure beacons without enqueuing email alerts', async () => {
+    const noToken = await handler(
+      request(envelope(failedRun()), {
+        headers: { origin: ORIGIN, 'x-nf-client-connection-ip': '10.0.0.1' },
+      })
+    );
+    expect(noToken.statusCode).toBe(202);
+    expect(JSON.parse(noToken.body)).toEqual({ accepted: true, alert: 'unauthenticated' });
+
+    const forgedToken = await handler(
+      request(envelope(failedRun()), {
+        headers: {
+          origin: ORIGIN,
+          'x-nf-client-connection-ip': '10.0.0.1',
+          authorization: 'Bearer forged-token',
+        },
+      })
+    );
+    expect(forgedToken.statusCode).toBe(202);
+    expect(JSON.parse(forgedToken.body)).toEqual({ accepted: true, alert: 'unauthenticated' });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(await store.read()).toBeNull();
   });
 
   it('logs a sync conflict and a sync notice with their closed values only, without mailing', async () => {
@@ -281,6 +314,7 @@ describe('operational-telemetry netlify function', () => {
     const broken = createOperationalTelemetryHandler({
       now: () => now,
       log,
+      verifyAlertAuth: async header => header === 'Bearer valid-firebase-token',
       queue: () => {
         throw new Error('secret-provider-payload');
       },

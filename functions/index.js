@@ -346,6 +346,7 @@ const FUNCTION_GROUPS = [
       } = require('./lib/fuga/sendFugaNotificationSantiagoFunction');
       return {
         sendFugaNotificationSantiago: createSendFugaNotificationSantiagoFunction({
+          getFirestore: () => appContext.firestore,
           verifyIdToken,
           resolveRoleForEmail,
         }),
@@ -360,6 +361,7 @@ const FUNCTION_GROUPS = [
       } = require('./lib/census/sendCensusEmailSantiagoFunction');
       return {
         sendCensusEmailSantiago: createSendCensusEmailSantiagoFunction({
+          getFirestore: () => appContext.firestore,
           verifyIdToken,
           resolveRoleForEmail,
         }),

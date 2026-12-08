@@ -27,7 +27,7 @@ const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
   validateExcelBuffer: vi.fn(() => ({ valid: true })),
   validateExcelFilename: vi.fn(() => ({ valid: true })),
   MIN_EXCEL_SIZE: 100,
-  CENSUS_DEFAULT_RECIPIENTS: ['default@hospital.cl'],
+  CENSUS_DEFAULT_RECIPIENTS: ['default@hospitalhangaroa.cl'],
   buildCensusEmailSubject: vi.fn((date: string) => `Censo diario ${date}`),
   buildCensusEmailBody: vi.fn(() => 'Cuerpo por defecto\n\nSaludos cordiales,'),
   ...overrides,
@@ -173,7 +173,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
           { date: '2026-05-02', beds: {} },
           { date: '2026-05-01', beds: {} },
         ],
-        recipients: ['jefe@hospital.cl'],
+        recipients: ['jefe@hospitalhangaroa.cl'],
         body: 'Adjunto censo.\n\nSaludos cordiales,',
       });
       expect(response.status).toBe(200);
@@ -190,7 +190,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     expect(encryptWorkbook).toHaveBeenCalledWith(expect.any(Buffer), '123456');
     expect(sendGmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        recipients: ['jefe@hospital.cl'],
+        recipients: ['jefe@hospitalhangaroa.cl'],
         subject: 'Censo diario 2026-05-01',
         body: expect.stringContaining('Clave Excel: 123456'),
         attachment: expect.objectContaining({
@@ -199,6 +199,107 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         }),
       })
     );
+  });
+
+  it('enforces recipient count <= 25, email syntax, institutional allowlist with admin override, and single-attempt Gmail send', async () => {
+    const sendGmail = vi.fn(async () => ({ id: 'gmail-safe' }));
+    const savedListFirestore = {
+      collection: () => ({
+        limit: () => ({
+          get: vi.fn(async () => ({
+            forEach: (cb: (doc: { data: () => { recipients: string[] } }) => void) => {
+              cb({ data: () => ({ recipients: ['aprobado@gmail.com'] }) });
+            },
+          })),
+        }),
+      }),
+    };
+    const baseRecords = [{ date: '2026-05-01', beds: {} }];
+
+    await withFunction(createDeps({ sendGmail, firestore: savedListFirestore }), async endpoint => {
+      // > 25 recipients rejected with 400
+      const tooMany = Array.from({ length: 26 }, (_, i) => `u${i}@hospitalhangaroa.cl`);
+      expect(
+        (await post(endpoint, { date: '2026-05-01', records: baseRecords, recipients: tooMany }))
+          .status
+      ).toBe(400);
+
+      // Invalid email syntax rejected with 400
+      expect(
+        (
+          await post(endpoint, {
+            date: '2026-05-01',
+            records: baseRecords,
+            recipients: ['not-an-email'],
+          })
+        ).status
+      ).toBe(400);
+
+      // Non-admin sending to unlisted external address rejected with 403
+      expect(
+        (
+          await post(endpoint, {
+            date: '2026-05-01',
+            records: baseRecords,
+            recipients: ['attacker@evil.example'],
+          })
+        ).status
+      ).toBe(403);
+
+      // Non-admin sending to an address saved in Firestore emailRecipientLists succeeds
+      expect(
+        (
+          await post(endpoint, {
+            date: '2026-05-01',
+            records: baseRecords,
+            recipients: ['aprobado@gmail.com'],
+          })
+        ).status
+      ).toBe(200);
+    });
+    expect(sendGmail).toHaveBeenCalledTimes(1);
+
+    // Admin override allows external recipients and never retries blindly on Gmail timeout
+    const timeoutGmail = vi
+      .fn()
+      .mockResolvedValueOnce({ id: 'gmail-admin' })
+      .mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'));
+    await withFunction(
+      createDeps({
+        resolveRoleForEmail: vi.fn(async () => 'admin'),
+        sendGmail: timeoutGmail,
+        env: { CENSUS_EMAIL_INCLUDE_PIN: 'false' },
+      }),
+      async endpoint => {
+        expect(
+          (
+            await post(endpoint, {
+              date: '2026-05-01',
+              records: baseRecords,
+              recipients: ['externo@audit.example'],
+              body: 'Adjunto censo.',
+            })
+          ).status
+        ).toBe(200);
+        expect(timeoutGmail).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            body: 'Adjunto censo.',
+          })
+        );
+
+        expect(
+          (
+            await post(endpoint, {
+              date: '2026-05-01',
+              records: baseRecords,
+              recipients: ['externo@audit.example'],
+            })
+          ).status
+        ).toBe(500);
+      }
+    );
+    // 1 successful admin call + 1 single-attempt timeout failure (never 3 retries!)
+    expect(timeoutGmail).toHaveBeenCalledTimes(2);
   });
 
   it('builds RFC-2045 multipart/mixed MIME messages with attachment and places PIN before signature', () => {

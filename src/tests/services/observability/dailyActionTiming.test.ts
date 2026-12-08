@@ -134,6 +134,7 @@ describe('daily action timing', () => {
       queue: () => queue,
       now: () => Date.now(),
       log: () => undefined,
+      verifyAlertAuth: async header => header === 'Bearer valid-token',
     });
     const post = (event: unknown) =>
       handler({
@@ -141,6 +142,7 @@ describe('daily action timing', () => {
         headers: {
           origin: 'https://testinghhr.netlify.app',
           'x-nf-client-connection-ip': '192.0.2.77',
+          authorization: 'Bearer valid-token',
         },
         body: envelope(event),
       });

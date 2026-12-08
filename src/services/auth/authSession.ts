@@ -31,13 +31,23 @@ import {
 import { toAuthUser } from '@/services/auth/authShared';
 import { toResolvedAuthSessionState } from '@/services/auth/authSessionState';
 import { getLogoutRevision } from '@/services/auth/authLogoutState';
+import { setOperationalTelemetryAuthTokenProvider } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { markPerf } from '@/shared/runtime/perfAudit';
+
+const syncTelemetryAuthTokenProvider = (firebaseUser: User | null): void => {
+  if (firebaseUser && !firebaseUser.isAnonymous && typeof firebaseUser.getIdToken === 'function') {
+    setOperationalTelemetryAuthTokenProvider(() => firebaseUser.getIdToken());
+    return;
+  }
+  setOperationalTelemetryAuthTokenProvider(null);
+};
 
 // Explicit logout invalidates pending resolutions before Firebase emits null.
 let logoutGeneration = 0;
 
 export const signOut = async (options?: AuthRuntimeOptions): Promise<void> => {
   logoutGeneration += 1;
+  setOperationalTelemetryAuthTokenProvider(null);
   clearConfirmedAuthRole();
   const authRuntime = options?.authRuntime ?? defaultAuthRuntime;
   await authRuntime.ready;
@@ -78,6 +88,7 @@ export const onAuthSessionStateChange = (
           markPerf('auth-session:user-event');
         }
         if (!firebaseUser) {
+          syncTelemetryAuthTokenProvider(null);
           clearConfirmedAuthRole();
           clearRecentAuthRoleLookups();
           resetAuthClaimSyncSnapshot();
@@ -86,6 +97,7 @@ export const onAuthSessionStateChange = (
         }
 
         if (firebaseUser.isAnonymous) {
+          syncTelemetryAuthTokenProvider(null);
           resetAuthClaimSyncSnapshot();
           await callback(
             toAnonymousSignatureAuthSessionState({
@@ -98,6 +110,7 @@ export const onAuthSessionStateChange = (
           return;
         }
 
+        syncTelemetryAuthTokenProvider(firebaseUser);
         const rememberedRole = getConfirmedAuthRole(firebaseUser);
         try {
           if (rememberedRole) {
@@ -233,11 +246,13 @@ export const resolveCurrentAuthSessionState = async (
   markPerf('auth-current:user-state', firebaseUser ? 'user' : 'null');
 
   if (!firebaseUser) {
+    syncTelemetryAuthTokenProvider(null);
     resetAuthClaimSyncSnapshot();
     return createUnauthenticatedAuthSessionState();
   }
 
   if (firebaseUser.isAnonymous) {
+    syncTelemetryAuthTokenProvider(null);
     resetAuthClaimSyncSnapshot();
     return toAnonymousSignatureAuthSessionState({
       uid: firebaseUser.uid,
@@ -247,6 +262,7 @@ export const resolveCurrentAuthSessionState = async (
     });
   }
 
+  syncTelemetryAuthTokenProvider(firebaseUser);
   const rememberedRole = getConfirmedAuthRole(firebaseUser);
   if (rememberedRole) return toResolvedAuthSessionState(toAuthUser(firebaseUser, rememberedRole));
 

@@ -8,6 +8,7 @@ import {
   buildJsonResponse,
   buildTooManyRequestsResponse,
   getClientIp,
+  getHeader,
   getRequestOrigin,
   isOriginAllowed,
   isRateLimited,
@@ -16,6 +17,7 @@ import {
 import type { AlertQueue } from './lib/telemetry-alerts/queueTypes';
 import { createRuntimeAlertQueue, logAlertDelivery } from './lib/telemetry-alerts/runtime';
 import type { TelemetryRuntimeContext } from './lib/telemetry-alerts/store';
+import { createAlertTokenVerifier } from './lib/telemetry-alerts/tokenVerifier';
 import {
   countWithinBudget,
   createRuntimeTelemetryCounter,
@@ -30,6 +32,11 @@ export interface OperationalTelemetryHandlerDeps {
   log: (line: string) => void;
   /** Daily counts by operation, status and alert outcome. A failure never changes the answer. */
   count?: (entry: TelemetryCountEntry) => Promise<TelemetryCountResult>;
+  /**
+   * Verifies a Bearer ID token before escalating an event to email alerts.
+   * Unauthenticated beacons are still accepted for structured logging, never queued for mail.
+   */
+  verifyAlertAuth?: (authorizationHeader: string | undefined) => Promise<boolean>;
 }
 export const createOperationalTelemetryHandler =
   (deps: OperationalTelemetryHandlerDeps) => async (event: NetlifyEventLike) => {
@@ -43,7 +50,7 @@ export const createOperationalTelemetryHandler =
       return response(403, { error: 'Origin not allowed' });
     if (event.httpMethod === 'OPTIONS')
       return buildCorsPreflightResponse(requestOrigin, {
-        allowedHeaders: 'Content-Type',
+        allowedHeaders: 'Content-Type, Authorization',
         allowedMethods: 'POST,OPTIONS',
       });
     if (event.httpMethod !== 'POST') return response(405, { error: 'Method not allowed' });
@@ -61,13 +68,23 @@ export const createOperationalTelemetryHandler =
     let delivery: { alert: string; id?: string } = { alert: 'not_alertable' };
     try {
       if (shouldAlertOperationalTelemetry(parsed.event)) {
-        const queue = deps.queue();
-        delivery = await queue.enqueue(parsed.event);
-        if (delivery.alert === 'queue_full') {
-          await count('queue_full');
-          return response(503, { accepted: false, error: 'alert_queue_full' });
+        const authorization = getHeader(event.headers, 'authorization');
+        const authenticatedForAlert = deps.verifyAlertAuth
+          ? await deps.verifyAlertAuth(authorization).catch(() => false)
+          : false;
+        if (!authenticatedForAlert) {
+          delivery = { alert: 'unauthenticated' };
+        } else {
+          const queue = deps.queue();
+          delivery = await queue.enqueue(parsed.event);
+          if (delivery.alert === 'queue_full') {
+            await count('queue_full');
+            return response(503, { accepted: false, error: 'alert_queue_full' });
+          }
+          if (delivery.alert === 'queued' && delivery.id) {
+            delivery = await queue.deliver(delivery.id);
+          }
         }
-        if (delivery.alert === 'queued' && delivery.id) delivery = await queue.deliver(delivery.id);
       }
     } catch {
       // A missing receipt is not success. Never fall back to an uncoordinated Gmail send.
@@ -93,6 +110,8 @@ export const createOperationalTelemetryHandler =
     );
     return response(202, { accepted: true, ...delivery });
   };
+
+const runtimeAlertTokenVerifier = createAlertTokenVerifier();
 
 /** Modern runtime supplies private Blobs credentials and trustworthy deploy metadata. */
 export default async (request: Request, context: TelemetryRuntimeContext): Promise<Response> => {
@@ -120,6 +139,7 @@ export default async (request: Request, context: TelemetryRuntimeContext): Promi
     now: Date.now,
     log: logAlertDelivery,
     count: entry => createRuntimeTelemetryCounter(context)(entry),
+    verifyAlertAuth: runtimeAlertTokenVerifier,
   });
   const result = await handler({
     httpMethod: request.method,
