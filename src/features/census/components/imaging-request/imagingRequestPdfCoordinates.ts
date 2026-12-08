@@ -51,3 +51,11 @@ export const CONSENTIMIENTO_FIELD_COORDS = {
   fecha: { x: 415.53, y: 690.05, maxWidth: 58.16 }, // getTodayISO in JSON
   medicoTratante: { x: 145.52, y: 155.19, maxWidth: 152.03 }, // NombreyapellidoMed in JSON
 };
+
+/**
+ * Measured PDF signature & stamp rectangles (bottom-left origin, PDF points) for each template.
+ * Shared as the single source of truth between PDF generation and live viewer preview.
+ */
+export const SOLICITUD_SIGNATURE_RECT = { x: 463, y: 105, width: 105, height: 35 } as const;
+export const ENCUESTA_SIGNATURE_RECT = { x: 90, y: 85, width: 176, height: 45 } as const;
+export const CONSENTIMIENTO_SIGNATURE_RECT = { x: 330, y: 154, width: 185, height: 44 } as const;

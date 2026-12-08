@@ -325,4 +325,37 @@ describe('MEDIF PDF export', () => {
       createMedifPdf(await other.save(), emptyMedifValues(), emptyMedifPreferences(), 'print')
     ).rejects.toThrow('plantilla MEDIF');
   });
+
+  it.each(['editable', 'print'] as const)(
+    'embeds physician signature and stamp on page 3 in %s mode without breaking fields',
+    async mode => {
+      const png = new Uint8Array(
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9foAAAAASUVORK5CYII=',
+          'base64'
+        )
+      );
+      const unsignedBytes = await createMedifPdf(
+        template,
+        emptyMedifValues(),
+        emptyMedifPreferences(),
+        mode
+      );
+      const signedBytes = await createMedifPdf(
+        template,
+        emptyMedifValues(),
+        emptyMedifPreferences(),
+        mode,
+        { signaturePng: png, stampPng: png }
+      );
+      const pdf = await PDFDocument.load(signedBytes);
+      expect(pdf.getPageCount()).toBe(3);
+      expect(signedBytes.byteLength).toBeGreaterThan(unsignedBytes.byteLength);
+      if (mode === 'editable') {
+        expect(pdf.getForm().getFields()).toHaveLength(137);
+      } else {
+        expect(pdf.getForm().getFields()).toHaveLength(0);
+      }
+    }
+  );
 });

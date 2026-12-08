@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/consentimiento.pdf",
   "sourceUrl": "/docs/consentimiento.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [330, 644, 185, 44]
+  },
   "pages": [
     {
       "width": 595.2,

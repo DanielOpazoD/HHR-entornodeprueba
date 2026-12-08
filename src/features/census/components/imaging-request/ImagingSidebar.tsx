@@ -1,7 +1,8 @@
 import React from 'react';
-import { Target, Type, Undo2 } from 'lucide-react';
+import { PenLine, Settings2, Stamp, Target, Type, Undo2, Upload } from 'lucide-react';
 import { DocumentOption, DocumentTypeOption } from './types';
 import type { CustomMark } from '@/features/census/components/imaging-request/imagingRequestPdfService';
+import type { DocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 
 interface ImagingSidebarProps {
   documents: DocumentTypeOption[];
@@ -13,6 +14,8 @@ interface ImagingSidebarProps {
   setToolMode: (mode: 'cross' | 'text') => void;
   marks: CustomMark[];
   handleUndoMark: () => void;
+  signing?: DocumentSignatureSelection;
+  onConfigureSignature?: () => void;
 }
 
 export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
@@ -25,9 +28,11 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
   setToolMode,
   marks,
   handleUndoMark,
+  signing,
+  onConfigureSignature,
 }) => {
   return (
-    <div className="w-72 flex-shrink-0 self-start overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50/60 shadow-sm ring-1 ring-black/[0.02]">
+    <div className="w-72 flex-shrink-0 self-start max-h-full overflow-y-auto rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50/60 shadow-sm ring-1 ring-black/[0.02]">
       {/* Physician Input */}
       <div className="border-b border-slate-100 px-3.5 py-3">
         <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -94,6 +99,94 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
           })}
         </div>
       </div>
+
+      {/* Firma y Timbre */}
+      {signing && (
+        <div className="border-b border-slate-100 px-3.5 py-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Firma y Timbre
+            </h3>
+            {onConfigureSignature && (
+              <button
+                type="button"
+                onClick={onConfigureSignature}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50"
+              >
+                <Settings2 size={11} />
+                Configurar
+              </button>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            {(
+              [
+                {
+                  slot: signing.signature,
+                  label: 'Incluir firma',
+                  uploadAria: 'Adjuntar firma temporal para imágenes',
+                  icon: <PenLine size={12} className="text-slate-500" />,
+                },
+                {
+                  slot: signing.stamp,
+                  label: 'Incluir timbre',
+                  uploadAria: 'Adjuntar timbre temporal para imágenes',
+                  icon: <Stamp size={12} className="text-slate-500" />,
+                },
+              ] as const
+            ).map(({ slot, label, uploadAria, icon }) => (
+              <div
+                key={slot.kind}
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5"
+              >
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-[12px] text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={slot.include}
+                    onChange={event => slot.setInclude(event.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  {icon}
+                  <span className="truncate font-medium">{label}</span>
+                  {slot.url && (
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                      title="Listo para imprimir"
+                    />
+                  )}
+                </label>
+                <label
+                  title="Cargar imagen solo para este documento"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:border-indigo-300 hover:text-indigo-600"
+                >
+                  <Upload size={10} />
+                  <span>{slot.localUrl ? 'Cambiar' : 'Subir'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label={uploadAria}
+                    className="sr-only"
+                    onChange={event => {
+                      slot.attach(event.target.files?.[0]);
+                      event.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            ))}
+          </div>
+          {(signing.signature.error || signing.stamp.error) && (
+            <p role="alert" className="mt-1.5 text-[11px] text-rose-600">
+              {signing.signature.error || signing.stamp.error}
+            </p>
+          )}
+          {(signing.signature.failed || signing.stamp.failed) && (
+            <p role="alert" className="mt-1.5 text-[11px] text-amber-700">
+              No se pudo cargar su firma o timbre guardado. Sube una imagen o desmarca la opción.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Marking tools */}
       <div className="px-3.5 py-3">

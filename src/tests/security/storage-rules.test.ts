@@ -246,56 +246,61 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     );
   });
 
-  describe('personal signature', () => {
-    const signaturePath = (uid: string) => `user-signatures/${uid}/signature`;
+  describe('personal signature and stamp', () => {
+    const assetPath = (uid: string, asset: 'signature' | 'stamp' = 'signature') =>
+      `user-signatures/${uid}/${asset}`;
     const ownerContext = (uid: string) => testEnv.authenticatedContext(uid).storage();
 
-    it('lets the owner save, read, replace and delete their signature', async () => {
-      const owner = ownerContext('signature_owner');
-      const target = signaturePath('signature_owner');
-      await assertSucceeds(
-        uploadClinicalAttachment(owner, target, new Uint8Array(64), 'image/png')
-      );
-      await assertSucceeds(getBytes(ref(owner, target)));
-      await assertSucceeds(
-        uploadClinicalAttachment(owner, target, new Uint8Array(500 * 1024), 'image/webp')
-      );
-      await assertSucceeds(deleteObject(ref(owner, target)));
-    });
-
-    it('denies every other person, even an admin, and anonymous access', async () => {
-      const target = signaturePath('signature_private');
-      await assertSucceeds(
-        uploadClinicalAttachment(
-          ownerContext('signature_private'),
-          target,
-          new Uint8Array(64),
-          'image/jpeg'
-        )
-      );
-      for (const storage of [
-        testEnv.authenticatedContext('signature_other', { role: 'admin' }).storage(),
-        testEnv.authenticatedContext('signature_nurse', { role: 'nurse_hospital' }).storage(),
-        testEnv.unauthenticatedContext().storage(),
-      ]) {
-        await assertFails(getBytes(ref(storage, target)));
-        await assertFails(
-          uploadClinicalAttachment(storage, target, new Uint8Array(64), 'image/png')
+    it.each(['signature', 'stamp'] as const)(
+      'lets the owner save, read, replace and delete their %s',
+      async asset => {
+        const owner = ownerContext(`signature_owner_${asset}`);
+        const target = assetPath(`signature_owner_${asset}`, asset);
+        await assertSucceeds(
+          uploadClinicalAttachment(owner, target, new Uint8Array(64), 'image/png')
         );
-        await assertFails(deleteObject(ref(storage, target)));
+        await assertSucceeds(getBytes(ref(owner, target)));
+        await assertSucceeds(
+          uploadClinicalAttachment(owner, target, new Uint8Array(500 * 1024), 'image/webp')
+        );
+        await assertSucceeds(deleteObject(ref(owner, target)));
       }
-    });
+    );
+
+    it.each(['signature', 'stamp'] as const)(
+      'denies every other person, even an admin, and anonymous access to %s',
+      async asset => {
+        const ownerId = `signature_private_${asset}`;
+        const target = assetPath(ownerId, asset);
+        await assertSucceeds(
+          uploadClinicalAttachment(ownerContext(ownerId), target, new Uint8Array(64), 'image/jpeg')
+        );
+        for (const storage of [
+          testEnv.authenticatedContext('signature_other', { role: 'admin' }).storage(),
+          testEnv.authenticatedContext('signature_nurse', { role: 'nurse_hospital' }).storage(),
+          testEnv.unauthenticatedContext().storage(),
+        ]) {
+          await assertFails(getBytes(ref(storage, target)));
+          await assertFails(
+            uploadClinicalAttachment(storage, target, new Uint8Array(64), 'image/png')
+          );
+          await assertFails(deleteObject(ref(storage, target)));
+        }
+      }
+    );
 
     it('denies other types, oversize images and other file names', async () => {
       const owner = ownerContext('signature_limits');
-      const target = signaturePath('signature_limits');
-      await assertFails(uploadClinicalAttachment(owner, target, new Uint8Array(64), 'image/gif'));
-      await assertFails(
-        uploadClinicalAttachment(owner, target, new Uint8Array(64), 'image/svg+xml')
-      );
-      await assertFails(
-        uploadClinicalAttachment(owner, target, new Uint8Array(500 * 1024 + 1), 'image/png')
-      );
+      for (const asset of ['signature', 'stamp'] as const) {
+        const target = assetPath('signature_limits', asset);
+        await assertFails(uploadClinicalAttachment(owner, target, new Uint8Array(64), 'image/gif'));
+        await assertFails(
+          uploadClinicalAttachment(owner, target, new Uint8Array(64), 'image/svg+xml')
+        );
+        await assertFails(
+          uploadClinicalAttachment(owner, target, new Uint8Array(500 * 1024 + 1), 'image/png')
+        );
+      }
       await assertFails(
         uploadClinicalAttachment(
           owner,

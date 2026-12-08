@@ -1,4 +1,10 @@
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
+import {
+  drawSignatureAndStampOnPdfPage,
+  hasPdfSignatureAssets,
+  topLeftRectToBottomLeft,
+  type PdfSignatureAssets,
+} from '@/services/pdf/pdfSignatureOverlay';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { validateClinicalFormValues } from '../domain/forms/clinicalFormDraft';
 import { formatFormDate, parseFormDate } from '../domain/forms/clinicalFormDates';
@@ -51,7 +57,8 @@ export const createClinicalFormPdf = async (
   template: Uint8Array,
   form: ClinicalFormDefinition,
   input: ClinicalFormValues,
-  hidden: ReadonlyArray<string> = []
+  hidden: ReadonlyArray<string> = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<Uint8Array> => {
   const values = validateClinicalFormValues(form, input, hidden);
   if ((await clinicalFormTemplateHash(template)) !== form.templateSha256) {
@@ -107,6 +114,14 @@ export const createClinicalFormPdf = async (
         });
     }
   }
+  if (form.signatureArea && hasPdfSignatureAssets(signatureAssets)) {
+    const page = pdf.getPage(form.signatureArea.page);
+    const rect = topLeftRectToBottomLeft(page.getHeight(), form.signatureArea.rect);
+    const stampRect = form.signatureArea.stampRect
+      ? topLeftRectToBottomLeft(page.getHeight(), form.signatureArea.stampRect)
+      : undefined;
+    await drawSignatureAndStampOnPdfPage(pdf, page, rect, signatureAssets, stampRect);
+  }
   return pdf.save();
 };
 
@@ -138,5 +153,13 @@ export const loadClinicalFormTemplate = (form: ClinicalFormDefinition): Promise<
 export const generateClinicalFormPdf = async (
   form: ClinicalFormDefinition,
   values: ClinicalFormValues,
-  hidden: ReadonlyArray<string>
-) => createClinicalFormPdf(await loadClinicalFormTemplate(form), form, values, hidden);
+  hidden: ReadonlyArray<string>,
+  signatureAssets?: PdfSignatureAssets
+) =>
+  createClinicalFormPdf(
+    await loadClinicalFormTemplate(form),
+    form,
+    values,
+    hidden,
+    signatureAssets
+  );

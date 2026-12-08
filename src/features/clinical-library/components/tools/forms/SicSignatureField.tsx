@@ -1,107 +1,164 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useUserSignatureImage } from '@/hooks/useUserSignatureImage';
-import { describeUserSignatureFileProblem } from '@/services/user-profile/userSignatureService';
+import React, { Suspense, useState } from 'react';
+import { Settings2 } from 'lucide-react';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import {
+  useDocumentSignatureSelection,
+  type DocumentSignatureAssetSlot,
+  type DocumentSignatureSelection,
+} from '@/hooks/useDocumentSignatureSelection';
 
-export const useSicSignature = (uid: string | null) => {
-  const saved = useUserSignatureImage(uid);
-  const [localUrl, setLocalUrl] = useState<string | null>(null);
-  const [include, setInclude] = useState(true);
-  const [error, setError] = useState('');
-  const owned = useRef<string | null>(null);
-  useEffect(
-    () => () => {
-      if (owned.current) URL.revokeObjectURL(owned.current);
-    },
-    []
-  );
-  const replace = (next: string | null) => {
-    if (owned.current) URL.revokeObjectURL(owned.current);
-    owned.current = next;
-    setLocalUrl(next);
-  };
-  const attach = (file?: File) => {
-    if (!file) return;
-    const problem = describeUserSignatureFileProblem(file);
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    replace(URL.createObjectURL(file));
-    setInclude(true);
-    setError('');
-  };
-  return {
-    saved,
-    localUrl,
-    include,
-    setInclude,
-    error,
-    attach,
-    url: include ? (localUrl ?? saved.url) : null,
-    busy: include && !localUrl && saved.status === 'loading',
-    failed: include && !localUrl && saved.status === 'error',
-    useSaved: () => {
-      replace(null);
-      setInclude(true);
-      setError('');
-    },
-  };
-};
+const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 
-export const SicSignatureField: React.FC<{ signature: ReturnType<typeof useSicSignature> }> = ({
-  signature,
+/** Backwards-compatible hook alias for signature + stamp selection on clinical forms. */
+export const useSicSignature = (uid: string | null): DocumentSignatureSelection =>
+  useDocumentSignatureSelection(uid);
+
+interface AssetRowProps {
+  slot: DocumentSignatureAssetSlot;
+  checkboxLabel: string;
+  previewAlt: string;
+  uploadAriaLabel: string;
+  uploadLabel: string;
+  replaceLabel: string;
+  useSavedLabel: string;
+  removeLocalLabel: string;
+  loadingLabel: string;
+  failedLabel: string;
+}
+
+const AssetRow: React.FC<AssetRowProps> = ({
+  slot,
+  checkboxLabel,
+  previewAlt,
+  uploadAriaLabel,
+  uploadLabel,
+  replaceLabel,
+  useSavedLabel,
+  removeLocalLabel,
+  loadingLabel,
+  failedLabel,
 }) => (
-  <fieldset className="clinical-form-section clinical-form-signature">
-    <legend>Firma</legend>
+  <div className="clinical-form-signature-group">
     <div className="clinical-form-signature-row">
       <label className="clinical-form-check">
         <input
           type="checkbox"
-          checked={signature.include}
-          onChange={event => signature.setInclude(event.target.checked)}
+          checked={slot.include}
+          onChange={event => slot.setInclude(event.target.checked)}
         />
-        <span>Adjuntar firma al documento</span>
+        <span>{checkboxLabel}</span>
       </label>
-      {signature.url && (
-        <img
-          src={signature.url}
-          alt="Firma seleccionada para esta SIC"
-          className="clinical-form-signature-preview"
-        />
+      {slot.url && (
+        <img src={slot.url} alt={previewAlt} className="clinical-form-signature-preview" />
       )}
       <label className="clinical-form-button clinical-form-signature-upload">
-        <span>{signature.url ? 'Cambiar firma' : 'Subir firma'}</span>
+        <span>{slot.url ? replaceLabel : uploadLabel}</span>
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          aria-label="Adjuntar imagen de firma"
+          aria-label={uploadAriaLabel}
           className="sr-only"
           onChange={event => {
-            signature.attach(event.target.files?.[0]);
+            slot.attach(event.target.files?.[0]);
             event.target.value = '';
           }}
         />
       </label>
-      {signature.localUrl && (
-        <button type="button" className="clinical-form-button" onClick={signature.useSaved}>
-          {signature.saved.status === 'ready' ? 'Usar mi firma guardada' : 'Quitar firma'}
+      {slot.localUrl && (
+        <button type="button" className="clinical-form-button" onClick={slot.useSaved}>
+          {slot.saved.status === 'ready' ? useSavedLabel : removeLocalLabel}
         </button>
       )}
     </div>
-    {signature.busy && (
+    {slot.busy && (
       <p role="status" className="clinical-form-muted">
-        Cargando firma…
+        {loadingLabel}
       </p>
     )}
-    {signature.failed && (
+    {slot.failed && (
       <p role="alert" className="clinical-form-notice">
-        No se pudo cargar tu firma guardada. Sube una imagen o desmarca la firma.
+        {failedLabel}
       </p>
     )}
-    {signature.error && (
+    {slot.error && (
       <p role="alert" className="clinical-form-notice">
-        {signature.error}
+        {slot.error}
       </p>
     )}
-  </fieldset>
+  </div>
 );
+
+export interface ClinicalFormSignatureFieldProps {
+  signature: DocumentSignatureSelection;
+}
+
+/**
+ * Shared Firma y Timbre fieldset for all autocompletable clinical forms (PDF / Word / MEDIF).
+ * Lets the clinician toggle their saved signature and/or stamp, override locally for a single
+ * export without persisting bytes, or open UserSignatureDialog to configure their profile assets.
+ */
+export const ClinicalFormSignatureField: React.FC<ClinicalFormSignatureFieldProps> = ({
+  signature,
+}) => {
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  return (
+    <fieldset className="clinical-form-section clinical-form-signature">
+      <legend>Firma y timbre</legend>
+      <div className="clinical-form-signature-header">
+        <span className="clinical-form-muted">
+          Se insertan solo al exportar; nunca se guardan en borradores.
+        </span>
+        {signature.uid && (
+          <button
+            type="button"
+            className="clinical-form-button clinical-form-signature-config"
+            onClick={() => setDialogOpen(true)}
+          >
+            <Settings2 size={13} aria-hidden="true" />
+            <span>Configurar mi firma y timbre</span>
+          </button>
+        )}
+      </div>
+
+      <AssetRow
+        slot={signature.signature}
+        checkboxLabel="Adjuntar firma al documento"
+        previewAlt="Firma seleccionada para el documento"
+        uploadAriaLabel="Adjuntar imagen de firma"
+        uploadLabel="Subir firma"
+        replaceLabel="Cambiar firma"
+        useSavedLabel="Usar mi firma guardada"
+        removeLocalLabel="Quitar firma"
+        loadingLabel="Cargando firma…"
+        failedLabel="No se pudo cargar tu firma guardada. Sube una imagen o desmarca la firma."
+      />
+
+      <AssetRow
+        slot={signature.stamp}
+        checkboxLabel="Adjuntar timbre al documento"
+        previewAlt="Timbre seleccionado para el documento"
+        uploadAriaLabel="Adjuntar imagen de timbre"
+        uploadLabel="Subir timbre"
+        replaceLabel="Cambiar timbre"
+        useSavedLabel="Usar mi timbre guardado"
+        removeLocalLabel="Quitar timbre"
+        loadingLabel="Cargando timbre…"
+        failedLabel="No se pudo cargar tu timbre guardado. Sube una imagen o desmarca el timbre."
+      />
+
+      {dialogOpen && signature.uid && (
+        <Suspense fallback={null}>
+          <UserSignatureDialog
+            key={signature.uid}
+            uid={signature.uid}
+            onClose={() => setDialogOpen(false)}
+          />
+        </Suspense>
+      )}
+    </fieldset>
+  );
+};
+
+/** Backwards-compatible alias used by SIC tests and imports. */
+export const SicSignatureField = ClinicalFormSignatureField;

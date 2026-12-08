@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/biblioteca/solicitud-transfusion-hemocomponentes.pdf",
   "sourceUrl": "/docs/biblioteca/solicitud-transfusion-hemocomponentes.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [438, 711, 112, 25]
+  },
   "pages": [
     {
       "width": 595.32,

@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { Suspense, useState } from 'react';
 import { FileText, Printer, UserRound } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { ImagingRequestDialogProps } from './types';
+
+const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 import { useImagingLogic } from './useImagingLogic';
 import { ImagingSidebar } from './ImagingSidebar';
 import { ImagingViewer } from './ImagingViewer';
@@ -31,7 +34,11 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
     handlePrint,
     handleCanvasClick,
     handleUndoMark,
+    signatureUid,
+    signing,
+    printError,
   } = useImagingLogic({ isOpen, patient });
+  const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const shellModel = buildImagingDialogShellModel(patient);
 
   if (!isOpen) return null;
@@ -62,7 +69,7 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
       headerActions={
         <button
           onClick={handlePrint}
-          disabled={isPrinting}
+          disabled={isPrinting || signing.busy || signing.failed}
           className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-600 px-4 py-1.5 text-[12px] font-semibold text-white shadow-md shadow-indigo-600/25 transition-all hover:from-indigo-600 hover:to-indigo-700 hover:shadow-lg hover:shadow-indigo-600/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none group"
         >
           <Printer
@@ -101,6 +108,15 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
         </div>
       </div>
 
+      {printError && (
+        <p
+          role="alert"
+          className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12px] text-rose-700"
+        >
+          {printError}
+        </p>
+      )}
+
       {/* Main content */}
       <div className="flex h-[calc(100vh-180px)] w-full gap-3 pb-2">
         <ImagingSidebar
@@ -113,6 +129,8 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
           setToolMode={setToolMode}
           marks={marks}
           handleUndoMark={handleUndoMark}
+          signing={signing}
+          onConfigureSignature={signatureUid ? () => setSignatureDialogOpen(true) : undefined}
         />
         <ImagingViewer
           selectedDoc={selectedDoc}
@@ -123,8 +141,20 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
           setMarks={setMarks}
           activeText={activeText}
           setActiveText={setActiveText}
+          signatureUrl={signing.signature.url}
+          stampUrl={signing.stamp.url}
         />
       </div>
+
+      {signatureDialogOpen && signatureUid && (
+        <Suspense fallback={null}>
+          <UserSignatureDialog
+            key={signatureUid}
+            uid={signatureUid}
+            onClose={() => setSignatureDialogOpen(false)}
+          />
+        </Suspense>
+      )}
     </BaseModal>
   );
 };

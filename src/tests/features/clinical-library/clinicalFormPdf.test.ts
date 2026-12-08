@@ -372,4 +372,32 @@ describe('original clinical form print contracts', () => {
     expect((page1.match(/<58> Tj/g) ?? []).length).toBe(1);
     expect(printed.getPageCount()).toBe(1);
   });
+
+  it('keeps every configured signatureArea inside its page bounds and embeds signature + stamp cleanly', async () => {
+    const png = new Uint8Array(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9foAAAAASUVORK5CYII=',
+        'base64'
+      )
+    );
+    const signableForms = CLINICAL_FORMS.filter(form => Boolean(form.signatureArea));
+    expect(signableForms).toHaveLength(11);
+
+    for (const form of signableForms) {
+      const area = form.signatureArea!;
+      const page = form.pages[area.page];
+      const [x, y, w, h] = area.rect;
+      expect(
+        x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= page.width && y + h <= page.height,
+        `${form.id} signatureArea`
+      ).toBe(true);
+
+      const signedBytes = await createClinicalFormPdf(template(form), form, {}, [], {
+        signaturePng: png,
+        stampPng: png,
+      });
+      const signedDoc = await PDFDocument.load(signedBytes);
+      expect(signedDoc.getPageCount()).toBe(form.pages.length);
+    }
+  });
 });

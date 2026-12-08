@@ -150,7 +150,9 @@ export const logoutDuringSignedSicExport = async (page: Page, editor: Locator) =
     channel.close();
   });
   await expect(page.getByTestId('login-google-button')).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Firma seleccionada para esta SIC' })).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Firma seleccionada para el documento' })).toHaveCount(
+    0
+  );
   const completed = page.waitForResponse(response =>
     response.url().endsWith('/solicitud-interconsulta-hhr.docx')
   );

@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExamRequestModal } from '@/features/census/components/exam-request/ExamRequestModal';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { PatientData } from '@/types/domain/patient';
+import type { UserSignatureAssetKind } from '@/services/user-profile/userSignatureService';
 
 const loadSignature = vi.hoisted(() => vi.fn());
-vi.mock('@/services/user-profile/userSignatureService', () => ({
-  userSignatureService: { load: loadSignature },
+vi.mock('@/services/user-profile/userSignatureService', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/user-profile/userSignatureService')>()),
+  userSignatureService: { load: loadSignature, save: vi.fn(), remove: vi.fn() },
 }));
 vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
@@ -32,12 +34,14 @@ const renderAs = (uid: string | null) =>
 /** The FIRMA row of the printed form: its label and the line next to it. */
 const signatureRow = () => screen.getByText('FIRMA:').parentElement as HTMLElement;
 
-describe('Lab request signature', () => {
-  const createObjectURL = vi.fn(() => 'blob:firma-sintetica');
+describe('Lab request signature and stamp', () => {
+  const createObjectURL = vi.fn();
   const revokeObjectURL = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    let count = 0;
+    createObjectURL.mockImplementation(() => `blob:activo-${++count}`);
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
   });
@@ -45,30 +49,45 @@ describe('Lab request signature', () => {
     cleanup();
   });
 
-  it("prints the signed-in person's own signature on the FIRMA line", async () => {
-    loadSignature.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  it("prints the signed-in person's own signature and stamp on the FIRMA line and allows toggling each", async () => {
+    loadSignature.mockImplementation(
+      async (_uid: string, kind: UserSignatureAssetKind = 'signature') =>
+        new Blob([kind], { type: 'image/png' })
+    );
     renderAs('firmante-1');
 
-    const image = await within(signatureRow()).findByRole('img', { name: 'Firma' });
-    expect(image).toHaveAttribute('src', 'blob:firma-sintetica');
+    const sigImg = await within(signatureRow()).findByRole('img', { name: 'Firma' });
+    const stampImg = await within(signatureRow()).findByRole('img', { name: 'Timbre' });
+    expect(sigImg).toHaveAttribute('src', 'blob:activo-1');
+    expect(stampImg).toHaveAttribute('src', 'blob:activo-2');
     expect(loadSignature).toHaveBeenCalledWith('firmante-1');
-    // Only the FIRMA line carries it, not OTROS or MÉDICO TRATANTE.
-    expect(screen.getAllByRole('img', { name: 'Firma' })).toHaveLength(1);
+    expect(loadSignature).toHaveBeenCalledWith('firmante-1', 'stamp');
+
+    // Toggle stamp off while keeping signature
+    fireEvent.click(screen.getByLabelText(/Timbre/));
+    expect(within(signatureRow()).queryByRole('img', { name: 'Timbre' })).not.toBeInTheDocument();
+    expect(within(signatureRow()).getByRole('img', { name: 'Firma' })).toBeInTheDocument();
+
+    // Toggle signature off too
+    fireEvent.click(screen.getByLabelText(/Firma/));
+    expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('leaves the line blank when the person has no signature, or nobody is signed in', async () => {
+  it('leaves the line blank when the person has neither signature nor stamp, or nobody is signed in', async () => {
     loadSignature.mockResolvedValue(null);
     renderAs('sin-firma');
     await waitFor(() => expect(loadSignature).toHaveBeenCalledWith('sin-firma'));
+    await waitFor(() => expect(loadSignature).toHaveBeenCalledWith('sin-firma', 'stamp'));
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
     cleanup();
 
+    const callsBeforeLogout = loadSignature.mock.calls.length;
     renderAs(null);
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
-    expect(loadSignature).toHaveBeenCalledTimes(1);
+    expect(loadSignature).toHaveBeenCalledTimes(callsBeforeLogout);
   });
 
-  it('says so when the signature cannot be read, and prints the line blank', async () => {
+  it('says so when signature or stamp cannot be read, and prints the line blank', async () => {
     loadSignature.mockRejectedValue({ code: 'storage/unknown' });
     renderAs('firmante-1');
 
@@ -76,15 +95,19 @@ describe('Lab request signature', () => {
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('forgets the signature as soon as the session changes, and revokes its URL', async () => {
-    loadSignature.mockResolvedValueOnce(new Blob(['png'], { type: 'image/png' }));
-    loadSignature.mockReturnValue(new Promise(() => {}));
+  it('forgets signature and stamp as soon as the session changes, and revokes both URLs', async () => {
+    loadSignature
+      .mockResolvedValueOnce(new Blob(['sig'], { type: 'image/png' }))
+      .mockResolvedValueOnce(new Blob(['stamp'], { type: 'image/png' }))
+      .mockReturnValue(new Promise(() => {}));
     renderAs('firmante-1');
     await within(signatureRow()).findByRole('img', { name: 'Firma' });
+    await within(signatureRow()).findByRole('img', { name: 'Timbre' });
 
     act(() => setSessionGeneration(`gen-${Date.now()}`));
 
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:firma-sintetica');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:activo-1');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:activo-2');
   });
 });

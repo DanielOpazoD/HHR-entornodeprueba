@@ -189,13 +189,13 @@ describe('UserMenu', () => {
     const { unmount } = render(<UserMenu {...defaultProps} />);
     fireEvent.click(screen.getByRole('button'));
     await screen.findByTestId('user-profile-menu-panel');
-    expect(screen.queryByRole('button', { name: 'Mi firma' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mi firma y timbre' })).not.toBeInTheDocument();
     unmount();
 
     render(<UserMenu {...defaultProps} signatureUid="uid-firma" />);
     fireEvent.click(screen.getByRole('button'));
     await screen.findByTestId('user-profile-menu-panel');
-    fireEvent.click(screen.getByRole('button', { name: 'Mi firma' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mi firma y timbre' }));
 
     expect(await screen.findByTestId('user-signature-dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('user-profile-menu-panel')).not.toBeInTheDocument();

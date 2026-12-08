@@ -66,4 +66,25 @@ describe('ImagingRequestDialog', () => {
     fireEvent.click(closeButton);
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('previews local signature and stamp overlays on the viewer and lets users toggle each', () => {
+    URL.createObjectURL = vi.fn(() => 'blob:imaging-asset');
+    URL.revokeObjectURL = vi.fn();
+    render(<ImagingRequestDialog isOpen={true} onClose={vi.fn()} patient={mockPatient} />);
+
+    fireEvent.change(screen.getByLabelText('Adjuntar firma temporal para imágenes'), {
+      target: { files: [new File(['png'], 'firma.png', { type: 'image/png' })] },
+    });
+    fireEvent.change(screen.getByLabelText('Adjuntar timbre temporal para imágenes'), {
+      target: { files: [new File(['png'], 'timbre.png', { type: 'image/png' })] },
+    });
+
+    expect(screen.getByTestId('imaging-signature-preview')).toBeInTheDocument();
+    expect(screen.getByAltText('Vista previa de firma')).toBeInTheDocument();
+    expect(screen.getByAltText('Vista previa de timbre')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(/Incluir timbre/i));
+    expect(screen.queryByAltText('Vista previa de timbre')).not.toBeInTheDocument();
+    expect(screen.getByAltText('Vista previa de firma')).toBeInTheDocument();
+  });
 });

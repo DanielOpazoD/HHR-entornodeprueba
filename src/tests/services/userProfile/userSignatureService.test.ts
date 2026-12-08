@@ -74,4 +74,34 @@ describe('userSignatureService', () => {
     storageModule.deleteObject.mockRejectedValueOnce({ code: 'storage/retry-limit-exceeded' });
     await expect(service.remove('uid-1')).rejects.toBeTruthy();
   });
+
+  it('supports saving, loading, validating and deleting the physician stamp independently', async () => {
+    expect(describeUserSignatureFileProblem(file('image/gif'), 'stamp')).toBe(
+      'El timbre debe ser una imagen PNG, JPG o WEBP.'
+    );
+    expect(
+      describeUserSignatureFileProblem(file('image/png', USER_SIGNATURE_MAX_BYTES + 1), 'stamp')
+    ).toBe('La imagen del timbre supera el límite de 500 KB.');
+
+    const stamp = file('image/webp');
+    await service.save('uid-1', stamp, 'stamp');
+    expect(storageModule.uploadBytes).toHaveBeenCalledWith(
+      { fullPath: 'user-signatures/uid-1/stamp' },
+      stamp,
+      { contentType: 'image/webp', cacheControl: 'private, no-store' }
+    );
+
+    const blob = new Blob(['stamp'], { type: 'image/png' });
+    storageModule.getBlob.mockResolvedValueOnce(blob);
+    await expect(service.load('uid-1', 'stamp')).resolves.toBe(blob);
+    expect(storageModule.ref).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'user-signatures/uid-1/stamp'
+    );
+
+    await service.remove('uid-1', 'stamp');
+    expect(storageModule.deleteObject).toHaveBeenCalledWith({
+      fullPath: 'user-signatures/uid-1/stamp',
+    });
+  });
 });

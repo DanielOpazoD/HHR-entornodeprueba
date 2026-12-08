@@ -75,8 +75,25 @@
 }
 .clinical-form-signature {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin-top: 10px;
+}
+.clinical-form-signature-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.clinical-form-signature-header .clinical-form-muted {
+  margin-bottom: 0;
+}
+.clinical-form-signature-config {
+  font-size: 12px;
+}
+.clinical-form-signature-group {
+  display: grid;
+  gap: 4px;
 }
 .clinical-form-signature-row {
   display: flex;

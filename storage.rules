@@ -208,10 +208,11 @@ service firebase.storage {
       allow delete: if isCurrentUser(userId);
     }
 
-    // Each person's signature for their own printed requests: only its owner, no other role.
-    match /user-signatures/{userId}/signature {
-      allow read, delete: if isCurrentUser(userId);
+    // Each person's signature and stamp for their own printed requests: only its owner, no other role.
+    match /user-signatures/{userId}/{asset} {
+      allow read, delete: if isCurrentUser(userId) && asset in ['signature', 'stamp'];
       allow create, update: if isCurrentUser(userId)
+                   && asset in ['signature', 'stamp']
                    && request.resource.size <= 500 * 1024
                    && request.resource.contentType.matches('image/(png|jpeg|webp)');
     }

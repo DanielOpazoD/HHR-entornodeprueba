@@ -10,6 +10,8 @@ import {
   runImagingPrintAction,
 } from './imagingRequestDialogController';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
+import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 
 interface UseImagingLogicProps {
   isOpen: boolean;
@@ -30,6 +32,9 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
   const [isPrinting, setIsPrinting] = useState(false);
   const [toolMode, setToolMode] = useState<'cross' | 'text'>('cross');
   const [activeText, setActiveText] = useState<ActiveTextMark | null>(null);
+  const [printError, setPrintError] = useState<string | null>(null);
+  const signatureUid = useCurrentSignatureUid();
+  const signing = useDocumentSignatureSelection(isOpen ? signatureUid : null);
 
   // Debounce the physician name input
   useEffect(() => {
@@ -46,21 +51,30 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     setIsPrinting(closedState.isPrinting);
     setToolMode(closedState.toolMode);
     setActiveText(closedState.activeText);
+    setPrintError(null);
   }
 
   const handlePrint = async () => {
     setIsPrinting(true);
+    setPrintError(null);
     try {
-      const imagingPdfService = await loadImagingPdfService();
+      const [imagingPdfService, signatureAssets] = await Promise.all([
+        loadImagingPdfService(),
+        signing.resolvePdfAssets(),
+      ]);
       await runImagingPrintAction(
         imagingPdfService,
         selectedDoc,
         patient,
         debouncedPhysician,
-        marks
+        marks,
+        signatureAssets
       );
     } catch (err) {
       imagingDialogLogger.error('Error printing imaging document', err);
+      setPrintError(
+        err instanceof Error ? err.message : 'No se pudo preparar el documento para imprimir.'
+      );
     } finally {
       // Re-enable button quickly
       setIsPrinting(false);
@@ -106,5 +120,8 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     handlePrint,
     handleCanvasClick,
     handleUndoMark,
+    signatureUid,
+    signing,
+    printError,
   };
 };
