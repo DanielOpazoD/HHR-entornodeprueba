@@ -118,14 +118,15 @@ export const isSameDocument = (left?: string, right?: string): boolean =>
 
 /**
  * Map/Set key for a document. A declared passport keeps its own namespace even when numeric.
- * Without a declared passport, markers such as "SIN RUT", "S/N" and "RN" have no key.
+ * Values without digits (e.g. "SIN RUT", "S/N", "RN") never produce a key, matching
+ * `isSameForeignDocument`, so placeholders cannot group unrelated people under any document type.
  */
 export const documentIdentityKey = (
   value?: string,
   documentType?: PatientData['documentType']
 ): string => {
   const text = value ?? '';
-  if (documentType !== 'Pasaporte' && !/\d/.test(text)) return '';
+  if (!/\d/.test(text)) return '';
   if (documentType === 'Pasaporte' || hasNonRutLetter(text)) {
     const passport = normalizeForeignDocument(text);
     return passport ? `passport:${passport}` : '';

@@ -1,6 +1,6 @@
 # CI Gates, Guardrails y Recuperación
 
-Referencia operativa de los gates activos en [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml). Para reglas de negocio ver [DOMAIN_RULES.md](./DOMAIN_RULES.md); para entorno local y política de dependencias ver [CONTRIBUTING.md](../CONTRIBUTING.md).
+Referencia operativa de los gates activos en [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml). Las reglas de dominio, capas y scripts de validación viven en `src/domain/`, `scripts/folder-dependency-matrix.json` y `package.json`.
 
 ## 1. Matriz de CI (`ci-summary`)
 
@@ -34,7 +34,7 @@ Para pruebas puntuales en local: `npx vitest run <ruta>` o `npm run test:emulato
 ## 3. Qué hacer cuando falla un gate
 
 - **`check:bundle-budget` o `check:chunk-graph`:** ejecutar `npm run build && npm run check:bundle-budget && npm run check:chunk-graph`. Revisar qué módulo entró en el grafo estático inicial o superó su techo en `scripts/config/bundle-budget.json`. Si falla solo en local por artefactos viejos, limpiar `dist/` y recompilar.
-- **`check:folder-dependencies` / `check:import-cycles` / `check:module-size`:** respetar las direcciones de capa en [architecture.md](./architecture.md) y el límite duro de 600 líneas por módulo.
+- **`check:folder-dependencies` / `check:import-cycles` / `check:module-size`:** respetar las direcciones de capa en `scripts/folder-dependency-matrix.json` y el límite duro de 600 líneas por módulo.
 - **`check:operational-runbooks`:** corrige enlaces rotos en documentos indexados por [DOCUMENTATION_MAP.md](./DOCUMENTATION_MAP.md), indexa nuevos ADR/runbooks o actualiza cualquier comando `npm run` inexistente en `docs/**/*.md`.
 - **`check:serverless-runtime-governance`:** cada handler de primer nivel en `netlify/functions/` debe estar registrado en `scripts/config/serverless-sensitive-coverage.json` (con pruebas y contrato en [SERVERLESS_SENSITIVE_CONTRACTS.md](./SERVERLESS_SENSITIVE_CONTRACTS.md)) o en `exempt` con motivo explícito.
 - **`check:dependency-vulnerabilities` (y recuperación de CA local):** exige `0 high` y `0 critical` en raíz y `functions/`. Si falla localmente por certificado corporativo/proxy al consultar el registry npm, configurar la CA del sistema y reejecutar con `NODE_OPTIONS=--use-system-ca npm run check:dependency-vulnerabilities` (o definir `npm_config_cafile`).

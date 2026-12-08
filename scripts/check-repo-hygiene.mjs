@@ -21,11 +21,8 @@ const LOCAL_DOC_LINK_PATTERNS = [/\/Users\//, /file:\/\//];
 
 const ALLOWED_ROOT_MARKDOWN_FILES = new Set([
   'AGENTS.md',
-  'ARCHITECTURE.md',
   'CHANGELOG.md',
   'CLAUDE.md',
-  'CONTRIBUTING.md',
-  'PROJECT_STATUS.md',
   'README.md',
 ]);
 
@@ -149,17 +146,24 @@ for (const basename of getSourceBasenameSet(HOOK_CONTROLLERS_DIR)) {
 }
 
 // Every agent session loads AGENTS.md whole (CLAUDE.md includes it), so its size is a cost each session pays.
-const AGENTS_FILE = 'AGENTS.md';
-const AGENTS_MAX_BYTES = 2_500;
-const agentsBytes = fs.statSync(path.join(root, AGENTS_FILE)).size;
-if (agentsBytes > AGENTS_MAX_BYTES) {
-  failures.push({
-    file: AGENTS_FILE,
-    rule: {
-      id: 'agents-size-ceiling',
-      description: `AGENTS.md pesa ${agentsBytes} bytes y su techo es ${AGENTS_MAX_BYTES}: convierte reglas mecánicas en tipos, lints o pruebas y deja aquí solo juicios irreducibles.`,
-    },
-  });
+// Ablation v2 proved minimal root instructions (<= 1 KB) beat bloated prose by +4.5 median points.
+const AGENT_DOC_CEILINGS = [
+  ['AGENTS.md', 1_000],
+  ['apps/horas-extras/AGENTS.md', 1_200],
+];
+for (const [agentFile, maxBytes] of AGENT_DOC_CEILINGS) {
+  const fullPath = path.join(root, agentFile);
+  if (!fs.existsSync(fullPath)) continue;
+  const size = fs.statSync(fullPath).size;
+  if (size > maxBytes) {
+    failures.push({
+      file: agentFile,
+      rule: {
+        id: 'agents-size-ceiling',
+        description: `${agentFile} pesa ${size} bytes y su techo es ${maxBytes}: convierte reglas mecánicas en tipos, lints o pruebas y deja aquí solo juicios irreducibles.`,
+      },
+    });
+  }
 }
 
 // Keep standalone sub-apps isolated from HHR clinical runtime and Firebase project.

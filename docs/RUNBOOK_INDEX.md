@@ -18,7 +18,7 @@ Usa cuando:
 
 Abrir en este orden:
 
-1. [AUTH_ACCESS_MODEL.md](./AUTH_ACCESS_MODEL.md)
+1. `src/shared/access/roleAccessMatrix.ts` y `src/shared/access/operationalAccessPolicy.ts`
 2. [RUNBOOK_AUTH_ACCESS_INCIDENTS.md](./RUNBOOK_AUTH_ACCESS_INCIDENTS.md)
 3. [RUNBOOK_SECRET_ROTATION.md](./RUNBOOK_SECRET_ROTATION.md) solo si el incidente implica credenciales o compromiso de secretos
 
@@ -54,8 +54,8 @@ Usa cuando:
 
 Abrir en este orden:
 
-1. [../rules/README.md](../rules/README.md)
-2. [FIREBASE_POLICY.md](./FIREBASE_POLICY.md)
+1. `rules/firestore/` y `storage.rules`
+2. `firebase.json` y `.firebaserc` (`hhr-pruebas`)
 3. [RUNBOOK_SYNC_RESILIENCE.md](./RUNBOOK_SYNC_RESILIENCE.md)
 4. [SERVERLESS_SENSITIVE_CONTRACTS.md](./SERVERLESS_SENSITIVE_CONTRACTS.md) si el cambio toca functions/endpoints sensibles
 
@@ -102,7 +102,7 @@ Usa cuando:
 
 Abrir en este orden:
 
-1. `package.json` y [CONTRIBUTING.md](../CONTRIBUTING.md)
+1. `package.json` y [CI_GATES_AND_FAILURE_RUNBOOKS.md](./CI_GATES_AND_FAILURE_RUNBOOKS.md)
 2. [CI_GATES_AND_FAILURE_RUNBOOKS.md](./CI_GATES_AND_FAILURE_RUNBOOKS.md)
 3. [RUNBOOK_PROFESSIONAL_RELEASE_CHECK.md](./RUNBOOK_PROFESSIONAL_RELEASE_CHECK.md)
 
@@ -136,9 +136,9 @@ Abrir en este orden:
 ## Documentos de entrada recomendados
 
 - Para orientarte en el repo completo: [DOCUMENTATION_MAP.md](./DOCUMENTATION_MAP.md)
-- Para comandos del repo: `package.json` y [CONTRIBUTING.md](../CONTRIBUTING.md)
-- Para decidir dónde va cada cosa: [architecture.md](./architecture.md)
-- Para el estado actual y política de mantenimiento: [PROJECT_STATUS.md](../PROJECT_STATUS.md) y [CONTRIBUTING.md](../CONTRIBUTING.md)
+- Para comandos del repo: `package.json` y [CI_GATES_AND_FAILURE_RUNBOOKS.md](./CI_GATES_AND_FAILURE_RUNBOOKS.md)
+- Para decidir dónde va cada cosa: `scripts/folder-dependency-matrix.json` y `scripts/feature-dependency-matrix.json`
+- Para el historial y estado operativo: [CHANGELOG.md](../CHANGELOG.md) y corridas de CI del SHA actual
 
 ## Regla de mantenimiento
 

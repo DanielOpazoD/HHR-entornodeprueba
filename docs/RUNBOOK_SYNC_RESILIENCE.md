@@ -119,7 +119,7 @@ Referencia técnica:
 - [dailyRecordBootstrapController.ts](../src/hooks/controllers/dailyRecordBootstrapController.ts)
 - [useDailyRecordSyncQuery.ts](../src/hooks/useDailyRecordSyncQuery.ts)
 - [useDailyRecordQuery.ts](../src/hooks/useDailyRecordQuery.ts)
-- [Clinical sync simulator contract](CLINICAL_SYNC_SIMULATOR_CONTRACT.md)
+- Pruebas del simulador de sincronización clínica (`src/tests/emulator-ui/` y `src/tests/services/storage/`)
 
 ## Reconstruir un día anterior sin censo
 
