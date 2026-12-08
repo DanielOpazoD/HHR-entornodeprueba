@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/biblioteca/solicitud-vdrl-mha-tp-hds.pdf",
   "sourceUrl": "/docs/biblioteca/solicitud-vdrl-mha-tp-hds.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [414, 660, 114, 42]
+  },
   "pages": [
     {
       "width": 612,
@@ -269,7 +273,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [438, 536.0, 33, 13.4],
+          "rect": [438, 536, 33, 13.4],
           "equals": true
         }
       ]

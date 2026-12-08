@@ -158,6 +158,16 @@ describe('SIC HHR', () => {
       png
     );
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+
+    const dualZip = new PizZip(
+      await createSicFormDocx(template, form, values, [], {
+        signaturePng: png,
+        stampPng: png,
+      })
+    );
+    expect(dualZip.file('word/media/sic-signature.png')!.asUint8Array()).toEqual(png);
+    expect(dualZip.file('word/media/sic-stamp.png')!.asUint8Array()).toEqual(png);
+    expect(dualZip.file('word/_rels/document.xml.rels')!.asText()).toContain('rIdSicStamp');
   });
   it('rejects drifted templates and oversized text rather than changing cells or truncating', async () => {
     await expect(createSicFormDocx(new Uint8Array([1]), form, values)).rejects.toThrow('plantilla');

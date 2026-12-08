@@ -1,9 +1,14 @@
-import React from 'react';
-import { EyeOff, FileSignature, Save, UserRoundCheck } from 'lucide-react';
+import React, { Suspense, useState } from 'react';
+import { EyeOff, FileSignature, PenLine, Save, Stamp, UserRoundCheck } from 'lucide-react';
 
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
+import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 import { InlineEditableTitle } from '@/features/clinical-documents/components/InlineEditableTitle';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import type { ClinicalDocumentSignatureProfile } from '@/features/clinical-documents/services/clinicalDocumentSignatureProfileService';
+
+const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 
 interface ClinicalDocumentFooterSectionProps {
   document: ClinicalDocumentRecord;
@@ -64,8 +69,79 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
   const saveSignatureButtonClassName =
     'clinical-document-print-control inline-flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 bg-white/70 text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-700 print:hidden disabled:cursor-not-allowed disabled:opacity-50';
 
+  const signatureUid = useCurrentSignatureUid();
+  const signing = useDocumentSignatureSelection(signatureUid);
+  const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
+
   return (
     <div className="clinical-document-footer">
+      {(signing.signature.url || signing.stamp.url || signatureUid) && (
+        <div className="col-span-full mb-1 flex flex-col gap-1.5">
+          {(signing.signature.url || signing.stamp.url) && (
+            <div
+              data-testid="clinical-document-visual-signature"
+              className="flex min-h-[48px] items-end gap-4 pb-1"
+            >
+              {signing.signature.url && (
+                <img
+                  src={signing.signature.url}
+                  alt="Firma del profesional"
+                  className="max-h-14 max-w-[180px] object-contain object-left-bottom"
+                  draggable={false}
+                />
+              )}
+              {signing.stamp.url && (
+                <img
+                  src={signing.stamp.url}
+                  alt="Timbre del profesional"
+                  className="max-h-16 max-w-[160px] object-contain object-left-bottom"
+                  draggable={false}
+                />
+              )}
+            </div>
+          )}
+          {signatureUid && (
+            <div className="clinical-document-print-control flex flex-wrap items-center gap-2 print:hidden">
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={signing.signature.include}
+                  onChange={event => signing.signature.setInclude(event.target.checked)}
+                  className="h-3 w-3 rounded border-slate-300 text-sky-600"
+                />
+                <PenLine size={10} />
+                <span>Incluir firma</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={signing.stamp.include}
+                  onChange={event => signing.stamp.setInclude(event.target.checked)}
+                  className="h-3 w-3 rounded border-slate-300 text-sky-600"
+                />
+                <Stamp size={10} />
+                <span>Incluir timbre</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setSignatureDialogOpen(true)}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-sky-700 transition-colors hover:border-sky-300 hover:bg-sky-50"
+              >
+                Configurar firma/timbre
+              </button>
+            </div>
+          )}
+          {signatureDialogOpen && signatureUid && (
+            <Suspense fallback={null}>
+              <UserSignatureDialog
+                key={signatureUid}
+                uid={signatureUid}
+                onClose={() => setSignatureDialogOpen(false)}
+              />
+            </Suspense>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <div className="flex min-h-6 flex-nowrap items-center gap-1.5 overflow-visible">
           <InlineEditableTitle

@@ -39,6 +39,8 @@ interface ExamRequestFormProps {
   panel?: { id: string; labelledBy: string };
   /** The signed-in person's own signature image, drawn on the FIRMA line. */
   signatureUrl?: string | null;
+  /** The signed-in person's own professional stamp image, drawn next to the signature on FIRMA. */
+  stampUrl?: string | null;
 }
 
 const examRequestColumns = buildExamRequestFormColumns();
@@ -66,6 +68,7 @@ export const ExamRequestForm: React.FC<ExamRequestFormProps> = ({
   style,
   panel,
   signatureUrl,
+  stampUrl,
 }) => {
   const renderExamItem = (exam: string, categoryTitle: string) => (
     <ExamCheckbox
@@ -225,14 +228,26 @@ export const ExamRequestForm: React.FC<ExamRequestFormProps> = ({
                   <div className="border-b border-slate-900 h-0.5 w-full"></div>
                   <div className="border-b border-slate-900 h-0.5 w-full"></div>
                 </div>
-              ) : field.label === 'FIRMA' && signatureUrl ? (
+              ) : field.label === 'FIRMA' && (signatureUrl || stampUrl) ? (
                 <div className="relative flex-1 border-b border-slate-900 h-0.5 mt-1">
-                  <img
-                    src={signatureUrl}
-                    alt="Firma"
-                    className="absolute -bottom-1.5 left-2 h-7 max-w-[60%] object-contain object-left-bottom"
-                    draggable={false}
-                  />
+                  <div className="absolute -bottom-1.5 left-2 right-2 flex items-end gap-3">
+                    {signatureUrl && (
+                      <img
+                        src={signatureUrl}
+                        alt="Firma"
+                        className="h-7 max-w-[54%] object-contain object-left-bottom"
+                        draggable={false}
+                      />
+                    )}
+                    {stampUrl && (
+                      <img
+                        src={stampUrl}
+                        alt="Timbre"
+                        className="h-9 max-w-[42%] object-contain object-left-bottom"
+                        draggable={false}
+                      />
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="border-b border-slate-900 flex-1 h-0.5 mt-1"></div>

@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/solicitud-imagen.pdf",
   "sourceUrl": "/docs/solicitud-imagen.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [463, 796, 105, 35]
+  },
   "pages": [
     {
       "width": 612,

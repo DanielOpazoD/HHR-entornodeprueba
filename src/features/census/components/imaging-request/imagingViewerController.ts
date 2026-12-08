@@ -6,8 +6,11 @@ import { getTodayISO } from '@/utils/dateCoreUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import {
   CONSENTIMIENTO_FIELD_COORDS,
+  CONSENTIMIENTO_SIGNATURE_RECT,
   ENCUESTA_FIELD_COORDS,
+  ENCUESTA_SIGNATURE_RECT,
   SOLICITUD_FIELD_COORDS,
+  SOLICITUD_SIGNATURE_RECT,
 } from '@/features/census/components/imaging-request/imagingRequestPdfCoordinates';
 
 interface ImagingViewerOverlay {
@@ -19,12 +22,26 @@ interface ImagingViewerOverlay {
   maxWidth?: string;
 }
 
-// PDF page widths in points; the viewer places fields as percentages of the page.
+// PDF page dimensions in points; the viewer places fields as percentages of the page.
 const LETTER_WIDTH_PT = 612;
+const LETTER_HEIGHT_PT = 792;
+const SOLICITUD_HEIGHT_PT = 936;
 const A4_WIDTH_PT = 595.25;
+const A4_HEIGHT_PT = 842;
 
 const fieldWidth = (field: { maxWidth: number }, pageWidthPt: number): string =>
   `${((field.maxWidth / pageWidthPt) * 100).toFixed(2)}%`;
+
+const toSignatureBoxPercent = (
+  rect: { x: number; y: number; width: number; height: number },
+  pageWidthPt: number,
+  pageHeightPt: number
+): ImagingViewerSignatureBox => ({
+  left: `${((rect.x / pageWidthPt) * 100).toFixed(2)}%`,
+  top: `${(((pageHeightPt - rect.y - rect.height) / pageHeightPt) * 100).toFixed(2)}%`,
+  width: `${((rect.width / pageWidthPt) * 100).toFixed(2)}%`,
+  height: `${((rect.height / pageHeightPt) * 100).toFixed(2)}%`,
+});
 
 /** Font size that fits `contentWidth` (measured at `baseSize`) into `availableWidth`. */
 export const fitFontSizePx = (
@@ -36,10 +53,18 @@ export const fitFontSizePx = (
     ? baseSize
     : Math.floor(((baseSize * availableWidth) / contentWidth) * 10) / 10;
 
+export interface ImagingViewerSignatureBox {
+  left: string;
+  top: string;
+  width: string;
+  height: string;
+}
+
 export interface ImagingViewerDocumentModel {
   imageSrc: string;
   aspectRatio: string;
   overlays: ImagingViewerOverlay[];
+  signatureBox: ImagingViewerSignatureBox;
 }
 
 const getTodayFormatted = (): string => formatDateDDMMYYYY(getTodayISO());
@@ -59,6 +84,11 @@ export const buildImagingViewerDocumentModel = (
     return {
       imageSrc: '/docs/encuesta_imagenologia.png',
       aspectRatio: '612 / 792',
+      signatureBox: toSignatureBoxPercent(
+        ENCUESTA_SIGNATURE_RECT,
+        LETTER_WIDTH_PT,
+        LETTER_HEIGHT_PT
+      ),
       overlays: [
         {
           text: nombreCompleto,
@@ -89,6 +119,7 @@ export const buildImagingViewerDocumentModel = (
     return {
       imageSrc: '/docs/consentimiento.png',
       aspectRatio: '612 / 842',
+      signatureBox: toSignatureBoxPercent(CONSENTIMIENTO_SIGNATURE_RECT, A4_WIDTH_PT, A4_HEIGHT_PT),
       overlays: [
         {
           text: nombreCompleto,
@@ -119,6 +150,11 @@ export const buildImagingViewerDocumentModel = (
   return {
     imageSrc: '/docs/solicitud_imagenologia.png',
     aspectRatio: '612 / 936',
+    signatureBox: toSignatureBoxPercent(
+      SOLICITUD_SIGNATURE_RECT,
+      LETTER_WIDTH_PT,
+      SOLICITUD_HEIGHT_PT
+    ),
     overlays: [
       {
         text: nombreCompleto,

@@ -54,6 +54,14 @@ export interface ClinicalFormField {
   column?: string;
 }
 
+export interface ClinicalFormSignatureArea {
+  /** Zero-based page; rectangle in PDF points, measured from the top left. */
+  page: number;
+  rect: [number, number, number, number];
+  /** Optional dedicated rectangle for stamp when placed separately from signature. */
+  stampRect?: [number, number, number, number];
+}
+
 export interface ClinicalFormDefinition {
   id: ClinicalFormId;
   title: string;
@@ -67,6 +75,8 @@ export interface ClinicalFormDefinition {
   internalOnly?: boolean;
   /** Whether the editor exposes Word (.docx) export alongside PDF. */
   supportsDocxExport?: boolean;
+  /** Measured area for optional physician signature and/or stamp image overlay. */
+  signatureArea?: ClinicalFormSignatureArea;
   pages: Array<{ width: number; height: number }>;
   fields: ClinicalFormField[];
 }

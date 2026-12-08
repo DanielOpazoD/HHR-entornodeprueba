@@ -6,6 +6,10 @@
   "templateUrl": "/docs/biblioteca/informe-traslado-hospital-salvador.pdf",
   "sourceUrl": "/docs/biblioteca/informe-traslado-hospital-salvador.docx",
   "supportsDocxExport": true,
+  "signatureArea": {
+    "page": 0,
+    "rect": [340, 915, 200, 48]
+  },
   "pages": [
     {
       "width": 612,

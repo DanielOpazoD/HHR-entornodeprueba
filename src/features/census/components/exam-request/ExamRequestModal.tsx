@@ -8,15 +8,19 @@
  * @see /docs/LABORATORY_FORM_GUIDE.md for design specifications
  */
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { Suspense, useId, useMemo, useState } from 'react';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { Printer, FlaskConical, UserRound } from 'lucide-react';
+import { Printer, FlaskConical, PenLine, Stamp, UserRound } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {
   useExamRequestOrders,
   type ExamRequestCandidate,
 } from '@/features/census/components/exam-request/useExamRequestOrders';
-import { useCurrentUserSignatureImage } from '@/hooks/useUserSignatureImage';
+import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
+import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+
+const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 import type { PatientData } from '@/types/domain/patient';
 import { EXAM_REQUEST_PRINT_STYLES } from '@/features/census/components/exam-request/examRequestPrintStyles';
 import { buildExamRequestModalShellModel } from '@/features/census/components/exam-request/examRequestModalController';
@@ -106,7 +110,9 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
   const shellModel = buildExamRequestModalShellModel(requests.active?.patient ?? patient);
   const idPrefix = useId();
   const orderCount = requests.orders.length;
-  const signature = useCurrentUserSignatureImage();
+  const signatureUid = useCurrentSignatureUid();
+  const signing = useDocumentSignatureSelection(signatureUid);
+  const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
 
   return (
     <BaseModal
@@ -202,10 +208,68 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
         </div>
       )}
 
-      {signature.status === 'error' && (
+      {(signing.signature.failed || signing.stamp.failed) && (
         <p role="status" className="mb-3 text-[12px] text-amber-700 print:hidden">
-          No se pudo cargar su firma. La línea FIRMA se imprimirá en blanco.
+          {signing.signature.failed && signing.stamp.failed
+            ? 'No se pudo cargar su firma ni su timbre. La línea FIRMA se imprimirá en blanco.'
+            : signing.signature.failed
+              ? 'No se pudo cargar su firma. La línea FIRMA se imprimirá sin firma.'
+              : 'No se pudo cargar su timbre. La línea FIRMA se imprimirá sin timbre.'}
         </p>
+      )}
+
+      {orderCount > 0 && signatureUid && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2 text-[12px] print:hidden">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Firma y timbre
+            </span>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+              <input
+                type="checkbox"
+                checked={signing.signature.include}
+                onChange={event => signing.signature.setInclude(event.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <PenLine size={13} className="text-slate-500" />
+              <span className="font-medium">Firma</span>
+              {signing.signature.saved.status === 'none' && !signing.signature.localUrl && (
+                <span className="text-[11px] text-slate-400">(sin guardar)</span>
+              )}
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+              <input
+                type="checkbox"
+                checked={signing.stamp.include}
+                onChange={event => signing.stamp.setInclude(event.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <Stamp size={13} className="text-slate-500" />
+              <span className="font-medium">Timbre</span>
+              {signing.stamp.saved.status === 'none' && !signing.stamp.localUrl && (
+                <span className="text-[11px] text-slate-400">(sin guardar)</span>
+              )}
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSignatureDialogOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
+          >
+            <PenLine size={12} />
+            Configurar firma y timbre
+          </button>
+        </div>
+      )}
+
+      {signatureDialogOpen && signatureUid && (
+        <Suspense fallback={null}>
+          <UserSignatureDialog
+            key={signatureUid}
+            uid={signatureUid}
+            onClose={() => setSignatureDialogOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* Only the active order shows; printing takes every order, one page each. */}
@@ -225,7 +289,8 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
             onFreeTextChange={requests.setFreeText}
             className={order.key === requests.active?.key ? undefined : 'hidden print:block'}
             style={index < orderCount - 1 ? { breakAfter: 'page' } : undefined}
-            signatureUrl={signature.url}
+            signatureUrl={signing.signature.url}
+            stampUrl={signing.stamp.url}
             panel={
               severalPatients
                 ? {

@@ -15,6 +15,8 @@ interface ImagingViewerProps {
   setMarks: React.Dispatch<React.SetStateAction<CustomMark[]>>;
   activeText: ActiveTextMark | null;
   setActiveText: React.Dispatch<React.SetStateAction<ActiveTextMark | null>>;
+  signatureUrl?: string | null;
+  stampUrl?: string | null;
 }
 
 export const ImagingViewer: React.FC<ImagingViewerProps> = ({
@@ -26,6 +28,8 @@ export const ImagingViewer: React.FC<ImagingViewerProps> = ({
   setMarks,
   activeText,
   setActiveText,
+  signatureUrl,
+  stampUrl,
 }) => {
   const viewerModel = buildImagingViewerDocumentModel(selectedDoc, patient, debouncedPhysician);
   const setManagedTimeout = useManagedTimeout();
@@ -100,6 +104,40 @@ export const ImagingViewer: React.FC<ImagingViewerProps> = ({
                 className="absolute font-sans text-xs sm:text-sm text-black bg-white/90 border-b border-blue-500 outline-none transform -translate-y-1/2 uppercase px-1 py-0.5 shadow-sm focus:ring-1 focus:ring-blue-500 rounded-sm z-20"
                 style={{ left: `${activeText.x}%`, top: `${activeText.y}%`, width: '180px' }}
               />
+            )}
+
+            {/* Live signature and stamp preview matching PDF coordinates */}
+            {(signatureUrl || stampUrl) && (
+              <div
+                data-testid="imaging-signature-preview"
+                className="absolute pointer-events-none flex items-center justify-center gap-1 z-10"
+                style={viewerModel.signatureBox}
+              >
+                {signatureUrl && (
+                  <img
+                    src={signatureUrl}
+                    alt="Vista previa de firma"
+                    className={
+                      stampUrl
+                        ? 'max-h-full max-w-[54%] object-contain'
+                        : 'max-h-full max-w-full object-contain'
+                    }
+                    draggable={false}
+                  />
+                )}
+                {stampUrl && (
+                  <img
+                    src={stampUrl}
+                    alt="Vista previa de timbre"
+                    className={
+                      signatureUrl
+                        ? 'max-h-full max-w-[44%] object-contain'
+                        : 'max-h-full max-w-full object-contain'
+                    }
+                    draggable={false}
+                  />
+                )}
+              </div>
             )}
 
             {/* Marks */}

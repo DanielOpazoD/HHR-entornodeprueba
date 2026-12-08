@@ -1,6 +1,7 @@
 import { ClipboardList, FileText, ShieldCheck } from 'lucide-react';
 import type { PatientData } from '@/types/domain/patient';
 import type { CustomMark } from '@/features/census/components/imaging-request/imagingRequestPdfService';
+import type { PdfSignatureAssets } from '@/services/pdf/pdfSignatureOverlay';
 import type { ActiveTextMark, DocumentOption, DocumentTypeOption } from './types';
 
 interface ImagingDialogShellModel {
@@ -15,17 +16,20 @@ interface ImagingPrintService {
   printImagingRequestForm: (
     patient: PatientData,
     requestingPhysician?: string,
-    marks?: CustomMark[]
+    marks?: CustomMark[],
+    signatureAssets?: PdfSignatureAssets
   ) => Promise<void>;
   printImagingEncuestaForm: (
     patient: PatientData,
     requestingPhysician?: string,
-    marks?: CustomMark[]
+    marks?: CustomMark[],
+    signatureAssets?: PdfSignatureAssets
   ) => Promise<void>;
   printConsentimientoForm: (
     patient: PatientData,
     requestingPhysician?: string,
-    marks?: CustomMark[]
+    marks?: CustomMark[],
+    signatureAssets?: PdfSignatureAssets
   ) => Promise<void>;
 }
 
@@ -104,17 +108,28 @@ export const runImagingPrintAction = async (
   selectedDoc: DocumentOption,
   patient: PatientData,
   requestingPhysician: string,
-  marks: CustomMark[]
+  marks: CustomMark[],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
   if (selectedDoc === 'solicitud') {
-    await printService.printImagingRequestForm(patient, requestingPhysician, marks);
+    await printService.printImagingRequestForm(
+      patient,
+      requestingPhysician,
+      marks,
+      signatureAssets
+    );
     return;
   }
 
   if (selectedDoc === 'encuesta') {
-    await printService.printImagingEncuestaForm(patient, requestingPhysician, marks);
+    await printService.printImagingEncuestaForm(
+      patient,
+      requestingPhysician,
+      marks,
+      signatureAssets
+    );
     return;
   }
 
-  await printService.printConsentimientoForm(patient, requestingPhysician, marks);
+  await printService.printConsentimientoForm(patient, requestingPhysician, marks, signatureAssets);
 };

@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/biblioteca/solicitud-serologia-hepatitis-chagas-hds.pdf",
   "sourceUrl": "/docs/biblioteca/solicitud-serologia-hepatitis-chagas-hds.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [403, 642, 114, 42]
+  },
   "pages": [
     {
       "width": 612,
@@ -143,7 +147,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [442, 417.0, 69, 25],
+          "rect": [442, 417, 69, 25],
           "equals": true
         }
       ]

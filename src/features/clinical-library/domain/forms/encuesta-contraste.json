@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/encuesta-contraste.pdf",
   "sourceUrl": "/docs/encuesta-contraste.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [90, 662, 176, 45]
+  },
   "pages": [
     {
       "width": 612,

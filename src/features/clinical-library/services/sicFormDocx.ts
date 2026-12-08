@@ -1,4 +1,5 @@
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
+import type { PdfSignatureAssets } from '@/services/pdf/pdfSignatureOverlay';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { validateClinicalFormValues } from '../domain/forms/clinicalFormDraft';
 import { SIC_FORM_ID, SIC_STRUCTURED_NAME_IDS } from '../domain/forms/sicFormData';
@@ -61,7 +62,7 @@ export const createSicFormDocx = async (
   form: ClinicalFormDefinition,
   input: ClinicalFormValues,
   hidden: ReadonlyArray<string> = [],
-  png?: Uint8Array
+  signatureOrAssets?: Uint8Array | PdfSignatureAssets
 ): Promise<Uint8Array> => {
   if (form.id !== SIC_FORM_ID || (await clinicalFormTemplateHash(template)) !== form.sourceSha256)
     throw new Error('La plantilla Word cambió. Actualiza la aplicación antes de descargar.');
@@ -173,7 +174,8 @@ export const createSicFormDocx = async (
       });
     }
   }
-  if (png) await insertSicWordSignature(zip, document, paragraph(cell(5, 0, 5)), png);
+  if (signatureOrAssets)
+    await insertSicWordSignature(zip, document, paragraph(cell(5, 0, 5)), signatureOrAssets);
   zip.file('word/document.xml', new XMLSerializer().serializeToString(document));
   return zip.generate({ type: 'uint8array', compression: 'DEFLATE' });
 };
@@ -182,12 +184,18 @@ export const generateSicFormDocx = async (
   form: ClinicalFormDefinition,
   values: ClinicalFormValues,
   hidden: ReadonlyArray<string>,
-  png?: Uint8Array
+  signatureOrAssets?: Uint8Array | PdfSignatureAssets
 ) => {
   const response = await fetchWithTimeout(form.sourceUrl, {
     timeoutMs: TEMPLATE_FETCH_TIMEOUT_MS,
     timeoutMessage: 'La carga de la plantilla Word tardó demasiado. Vuelve a intentar.',
   });
   if (!response.ok) throw new Error('No se pudo cargar la plantilla Word. Vuelve a intentar.');
-  return createSicFormDocx(new Uint8Array(await response.arrayBuffer()), form, values, hidden, png);
+  return createSicFormDocx(
+    new Uint8Array(await response.arrayBuffer()),
+    form,
+    values,
+    hidden,
+    signatureOrAssets
+  );
 };

@@ -1,5 +1,10 @@
 import type { PDFFont, TextPosition } from 'pdf-lib';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
+import {
+  drawSignatureAndStampOnPdfPage,
+  hasPdfSignatureAssets,
+  type PdfSignatureAssets,
+} from '@/services/pdf/pdfSignatureOverlay';
 import { MEDIF_FIELDS, type MedifField } from '../domain/medifSchema';
 import { validateMedifValues, type MedifValues } from '../domain/medifDraft';
 import { filterMedifExportValues, type MedifPreferences } from '../domain/medifPreferences';
@@ -7,6 +12,9 @@ import { MEDIF_TEXT_SIZE, clinicalFormGlyphBounds } from './clinicalFormTypograp
 
 export type MedifPdfMode = 'print' | 'editable';
 export const MEDIF_TEMPLATE_URL = '/docs/biblioteca/medif-latam-rellenable.pdf';
+/** Page 3 (index 2) physician signature pill & stamp area below the declaration box. */
+export const MEDIF_SIGNATURE_RECT = { x: 428, y: 533, width: 134, height: 24 } as const;
+export const MEDIF_STAMP_RECT = { x: 380, y: 472, width: 184, height: 50 } as const;
 const textPadding = (field: MedifField): number => (field.kind === 'mark' ? 0.1 : 0.5);
 const rectDimensions = (field: MedifField): { width: number; height: number } => {
   const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = field.rect;
@@ -111,7 +119,8 @@ export const createMedifPdf = async (
   template: ArrayBuffer | Uint8Array,
   input: MedifValues,
   preferences: MedifPreferences,
-  mode: MedifPdfMode
+  mode: MedifPdfMode,
+  signatureAssets?: PdfSignatureAssets
 ): Promise<Uint8Array> => {
   const values = filterMedifExportValues(validateMedifValues(input), preferences);
   const { PDFDocument, StandardFonts, drawTextField, rgb } = await loadPdfLibGenerationRuntime();
@@ -157,6 +166,15 @@ export const createMedifPdf = async (
     );
   }
   if (mode === 'print') form.flatten({ updateFieldAppearances: false });
+  if (hasPdfSignatureAssets(signatureAssets)) {
+    await drawSignatureAndStampOnPdfPage(
+      pdf,
+      pdf.getPage(2),
+      MEDIF_SIGNATURE_RECT,
+      signatureAssets,
+      MEDIF_STAMP_RECT
+    );
+  }
   pdf.setTitle('MEDIF LATAM');
   return pdf.save({ updateFieldAppearances: false });
 };

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import type { MedifValues } from '../../../domain/medifDraft';
 import type { MedifPreferences } from '../../../domain/medifPreferences';
@@ -20,6 +21,10 @@ export interface MedifEditorProps {
     signal?: AbortSignal
   ) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
+  exportContext?: string;
+  exportFields?: React.ReactNode;
+  exportBlocked?: boolean;
+  exportDirty?: boolean;
 }
 
 export const MEDIF_SECONDARY_BUTTON = buttonClassName('outline', 'sm');

@@ -53,6 +53,10 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
   onClose,
   onGeneratePdf,
   onDirtyChange,
+  exportContext: externalExportContext = '',
+  exportFields,
+  exportBlocked = false,
+  exportDirty = false,
 }) => {
   const [values, setValues] = useState(emptyMedifValues);
   const [preferences, setPreferences] = useState(loadMedifPreferences);
@@ -71,13 +75,14 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
   const exportController = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const exportContext = JSON.stringify([
+    externalExportContext,
     values,
     preferences,
     selectedKey,
     Boolean(replacement),
     patients.find(patient => patient.key === selectedKey),
   ]);
-  const dirty = hasMedifDraftData(values);
+  const dirty = hasMedifDraftData(values) || exportDirty;
 
   useEffect(() => {
     mounted.current = true;
@@ -335,6 +340,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
                 />
               ))}
             </div>
+            {exportFields && <div className="medif-card mt-3">{exportFields}</div>}
           </>
         ) : tab === 'variables' ? (
           <MedifVariableIndex preferences={preferences} onSelectField={openField} />
@@ -352,7 +358,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || exportBlocked}
             onClick={() => void generate('editable')}
             className={MEDIF_SECONDARY_BUTTON}
           >
@@ -360,7 +366,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || exportBlocked}
             onClick={() => void generate('print')}
             className={buttonClassName('primary')}
           >

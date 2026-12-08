@@ -1,3 +1,4 @@
+import type { PdfSignatureAssets } from '@/services/pdf/pdfSignatureOverlay';
 import type { MedifValues } from '../domain/medifDraft';
 import type { MedifPreferences } from '../domain/medifPreferences';
 import { createMedifPdf, MEDIF_TEMPLATE_URL, type MedifPdfMode } from './medifPdf';
@@ -56,12 +57,13 @@ export const downloadMedifPdf = async (
   values: MedifValues,
   preferences: MedifPreferences,
   mode: MedifPdfMode,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
   signal?.throwIfAborted();
   const template = await raceWithAbort(loadTemplate(), signal);
   signal?.throwIfAborted();
-  const bytes = await createMedifPdf(template, values, preferences, mode);
+  const bytes = await createMedifPdf(template, values, preferences, mode, signatureAssets);
   signal?.throwIfAborted();
   downloadBlob(
     new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),

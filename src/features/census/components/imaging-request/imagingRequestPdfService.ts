@@ -16,7 +16,15 @@ import {
   SOLICITUD_FIELD_COORDS,
   ENCUESTA_FIELD_COORDS,
   CONSENTIMIENTO_FIELD_COORDS,
+  SOLICITUD_SIGNATURE_RECT,
+  ENCUESTA_SIGNATURE_RECT,
+  CONSENTIMIENTO_SIGNATURE_RECT,
 } from './imagingRequestPdfCoordinates';
+import {
+  drawSignatureAndStampOnPdfPage,
+  type PdfBottomLeftRect,
+  type PdfSignatureAssets,
+} from '@/services/pdf/pdfSignatureOverlay';
 import type { CustomMark } from './pdfBrowserUtils';
 import {
   createUppercaseTextDrawer,
@@ -108,17 +116,21 @@ const fillPhysicianAndDiagnosis = ({
 const fillImagingTemplate = async ({
   templatePath,
   coords,
+  signatureRect,
   patient,
   requestingPhysician,
   marks,
+  signatureAssets,
   includeBirthDate,
   includeDateField,
 }: {
   templatePath: string;
   coords: ImagingTemplateFieldCoords;
+  signatureRect: PdfBottomLeftRect;
   patient: PatientData;
   requestingPhysician: string;
   marks: CustomMark[];
+  signatureAssets?: PdfSignatureAssets;
   includeBirthDate?: boolean;
   includeDateField?: ImagingDateFieldKey;
 }): Promise<Uint8Array> => {
@@ -141,6 +153,7 @@ const fillImagingTemplate = async ({
     includeDateField,
   });
   drawCustomMarks({ page, font, marks, fontSize: FONT_SIZE });
+  await drawSignatureAndStampOnPdfPage(pdfDoc, page, signatureRect, signatureAssets);
 
   const pdfBytes = await pdfDoc.save();
   return pdfBytes;
@@ -163,14 +176,17 @@ const printFilledImagingDocument = async (
 export const fillImagingRequestForm = async (
   patient: PatientData,
   requestingPhysician: string = '',
-  marks: CustomMark[] = []
+  marks: CustomMark[] = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<Uint8Array> => {
   return fillImagingTemplate({
     templatePath: SOLICITUD_TEMPLATE_PATH,
     coords: SOLICITUD_FIELD_COORDS,
+    signatureRect: SOLICITUD_SIGNATURE_RECT,
     patient,
     requestingPhysician,
     marks,
+    signatureAssets,
     includeBirthDate: true,
     includeDateField: 'fechaSolicitud',
   });
@@ -182,14 +198,17 @@ export const fillImagingRequestForm = async (
 export const fillConsentimientoForm = async (
   patient: PatientData,
   requestingPhysician: string = '',
-  marks: CustomMark[] = []
+  marks: CustomMark[] = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<Uint8Array> => {
   return fillImagingTemplate({
     templatePath: CONSENTIMIENTO_TEMPLATE_PATH,
     coords: CONSENTIMIENTO_FIELD_COORDS,
+    signatureRect: CONSENTIMIENTO_SIGNATURE_RECT,
     patient,
     requestingPhysician,
     marks,
+    signatureAssets,
     includeDateField: 'fecha',
   });
 };
@@ -201,9 +220,15 @@ export const fillConsentimientoForm = async (
 export const printImagingRequestForm = async (
   patient: PatientData,
   requestingPhysician: string = '',
-  marks: CustomMark[] = []
+  marks: CustomMark[] = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
-  const filledBytes = await fillImagingRequestForm(patient, requestingPhysician, marks);
+  const filledBytes = await fillImagingRequestForm(
+    patient,
+    requestingPhysician,
+    marks,
+    signatureAssets
+  );
   await printFilledImagingDocument(filledBytes, 'Solicitud', patient.patientName);
 };
 
@@ -213,9 +238,15 @@ export const printImagingRequestForm = async (
 export const printConsentimientoForm = async (
   patient: PatientData,
   requestingPhysician: string = '',
-  marks: CustomMark[] = []
+  marks: CustomMark[] = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
-  const filledBytes = await fillConsentimientoForm(patient, requestingPhysician, marks);
+  const filledBytes = await fillConsentimientoForm(
+    patient,
+    requestingPhysician,
+    marks,
+    signatureAssets
+  );
   await printFilledImagingDocument(filledBytes, 'Consentimiento', patient.patientName);
 };
 
@@ -225,14 +256,17 @@ export const printConsentimientoForm = async (
 export const fillImagingEncuestaForm = async (
   patient: PatientData,
   requestingPhysician: string = '',
-  marks: CustomMark[] = []
+  marks: CustomMark[] = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<Uint8Array> => {
   return fillImagingTemplate({
     templatePath: ENCUESTA_TEMPLATE_PATH,
     coords: ENCUESTA_FIELD_COORDS,
+    signatureRect: ENCUESTA_SIGNATURE_RECT,
     patient,
     requestingPhysician,
     marks,
+    signatureAssets,
     includeBirthDate: true,
   });
 };
@@ -243,8 +277,14 @@ export const fillImagingEncuestaForm = async (
 export const printImagingEncuestaForm = async (
   patient: PatientData,
   requestingPhysician: string = '',
-  marks: CustomMark[] = []
+  marks: CustomMark[] = [],
+  signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
-  const filledBytes = await fillImagingEncuestaForm(patient, requestingPhysician, marks);
+  const filledBytes = await fillImagingEncuestaForm(
+    patient,
+    requestingPhysician,
+    marks,
+    signatureAssets
+  );
   await printFilledImagingDocument(filledBytes, 'Encuesta', patient.patientName);
 };

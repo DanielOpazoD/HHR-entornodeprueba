@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UserSignatureDialog from '@/components/layout/UserSignatureDialog';
-import type { UserSignatureService } from '@/services/user-profile/userSignatureService';
+import type {
+  UserSignatureAssetKind,
+  UserSignatureService,
+} from '@/services/user-profile/userSignatureService';
 
 vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
@@ -13,13 +16,17 @@ const service = {
   remove: vi.fn(),
 };
 
-const pick = (file: File) =>
+const pickSignature = (file: File) =>
   fireEvent.change(screen.getByLabelText('Imagen de la firma'), { target: { files: [file] } });
+
+const pickStamp = (file: File) =>
+  fireEvent.change(screen.getByLabelText('Imagen del timbre'), { target: { files: [file] } });
 
 describe('UserSignatureDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    URL.createObjectURL = vi.fn(() => 'blob:vista-previa');
+    let seq = 0;
+    URL.createObjectURL = vi.fn(() => `blob:vista-previa-${++seq}`);
     URL.revokeObjectURL = vi.fn();
     service.save.mockResolvedValue(undefined);
     service.remove.mockResolvedValue(undefined);
@@ -37,33 +44,55 @@ describe('UserSignatureDialog', () => {
       />
     );
 
-  it('refuses a file of another type or over 500 KB without uploading it', async () => {
+  it('refuses invalid file types or files over 500 KB for both signature and stamp without uploading', async () => {
     service.load.mockResolvedValue(null);
     renderDialog();
     expect(await screen.findByText('Aún no tiene una firma guardada.')).toBeInTheDocument();
+    expect(await screen.findByText('Aún no tiene un timbre guardado.')).toBeInTheDocument();
 
-    pick(new File(['<svg/>'], 'firma.svg', { type: 'image/svg+xml' }));
+    pickSignature(new File(['<svg/>'], 'firma.svg', { type: 'image/svg+xml' }));
     expect(screen.getByRole('alert')).toHaveTextContent('PNG, JPG o WEBP');
-    pick(new File([new Uint8Array(500 * 1024 + 1)], 'firma.png', { type: 'image/png' }));
+    pickSignature(new File([new Uint8Array(500 * 1024 + 1)], 'firma.png', { type: 'image/png' }));
     expect(screen.getByRole('alert')).toHaveTextContent('500 KB');
+
+    pickStamp(new File(['gif'], 'timbre.gif', { type: 'image/gif' }));
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent('El timbre debe ser una imagen');
+    pickStamp(new File([new Uint8Array(500 * 1024 + 1)], 'timbre.png', { type: 'image/png' }));
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent('timbre supera el límite de 500 KB');
     expect(service.save).not.toHaveBeenCalled();
   });
 
-  it('uploads a valid signature and then previews the saved one', async () => {
-    service.load.mockResolvedValueOnce(null);
-    service.load.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  it('uploads valid signature and stamp independently and shows combined document preview', async () => {
+    const store = new Map<UserSignatureAssetKind, Blob>();
+    service.load.mockImplementation(
+      async (_uid: string, kind: UserSignatureAssetKind = 'signature') => store.get(kind) ?? null
+    );
+    service.save.mockImplementation(
+      async (_uid: string, file: File, kind: UserSignatureAssetKind = 'signature') => {
+        store.set(kind, file);
+      }
+    );
+
     renderDialog();
     await screen.findByText('Aún no tiene una firma guardada.');
+    await screen.findByText('Aún no tiene un timbre guardado.');
 
-    const image = new File(['png'], 'firma.png', { type: 'image/png' });
-    pick(image);
+    const sigFile = new File(['png'], 'firma.png', { type: 'image/png' });
+    pickSignature(sigFile);
+    expect(
+      await screen.findByRole('img', { name: 'Vista previa de mi firma' })
+    ).toBeInTheDocument();
+    expect(service.save).toHaveBeenCalledWith('uid-1', sigFile);
 
-    expect(await screen.findByRole('img', { name: 'Vista previa de mi firma' })).toHaveAttribute(
-      'src',
-      'blob:vista-previa'
-    );
-    expect(service.save).toHaveBeenCalledWith('uid-1', image);
-    expect(screen.getByRole('button', { name: /Reemplazar/ })).toBeInTheDocument();
+    const stampFile = new File(['webp'], 'timbre.webp', { type: 'image/webp' });
+    pickStamp(stampFile);
+    expect(
+      await screen.findByRole('img', { name: 'Vista previa de mi timbre' })
+    ).toBeInTheDocument();
+    expect(service.save).toHaveBeenCalledWith('uid-1', stampFile, 'stamp');
+
+    expect(screen.getByTestId('signature-stamp-combined-preview')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Reemplazar/ })).toHaveLength(2);
   });
 
   it('does not show a failed upload as saved', async () => {
@@ -72,21 +101,37 @@ describe('UserSignatureDialog', () => {
     renderDialog();
     await screen.findByText('Aún no tiene una firma guardada.');
 
-    pick(new File(['png'], 'firma.png', { type: 'image/png' }));
+    pickSignature(new File(['png'], 'firma.png', { type: 'image/png' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar la firma.');
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('deletes the saved signature', async () => {
-    service.load.mockResolvedValueOnce(new Blob(['png'], { type: 'image/png' }));
-    service.load.mockResolvedValue(null);
+  it('deletes signature and stamp independently', async () => {
+    const store = new Map<UserSignatureAssetKind, Blob>([
+      ['signature', new Blob(['sig'], { type: 'image/png' })],
+      ['stamp', new Blob(['stamp'], { type: 'image/png' })],
+    ]);
+    service.load.mockImplementation(
+      async (_uid: string, kind: UserSignatureAssetKind = 'signature') => store.get(kind) ?? null
+    );
+    service.remove.mockImplementation(
+      async (_uid: string, kind: UserSignatureAssetKind = 'signature') => {
+        store.delete(kind);
+      }
+    );
+
     renderDialog();
     await screen.findByRole('img', { name: 'Vista previa de mi firma' });
+    await screen.findByRole('img', { name: 'Vista previa de mi timbre' });
 
-    fireEvent.click(screen.getByRole('button', { name: /Eliminar/ }));
-
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar firma' }));
     await waitFor(() => expect(service.remove).toHaveBeenCalledWith('uid-1'));
     expect(await screen.findByText('Aún no tiene una firma guardada.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Vista previa de mi timbre' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar timbre' }));
+    await waitFor(() => expect(service.remove).toHaveBeenCalledWith('uid-1', 'stamp'));
+    expect(await screen.findByText('Aún no tiene un timbre guardado.')).toBeInTheDocument();
   });
 });

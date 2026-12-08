@@ -5,6 +5,10 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/biblioteca/solicitud-tuberculosis-minsal.pdf",
   "sourceUrl": "/docs/biblioteca/solicitud-tuberculosis-minsal.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [380, 880, 185, 42]
+  },
   "pages": [
     {
       "width": 612,

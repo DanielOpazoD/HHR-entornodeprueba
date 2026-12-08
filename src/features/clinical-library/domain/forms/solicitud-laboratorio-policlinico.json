@@ -5,6 +5,11 @@
   "catalogVersion": "1.1.0",
   "templateUrl": "/docs/biblioteca/solicitud-laboratorio-policlinico.pdf",
   "sourceUrl": "/docs/biblioteca/solicitud-laboratorio-policlinico.pdf",
+  "signatureArea": {
+    "page": 0,
+    "rect": [285, 700, 122, 23],
+    "stampRect": [414, 702, 102, 40]
+  },
   "pages": [
     {
       "width": 612,
@@ -720,7 +725,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 412.41, 9.62, 7.35],
+          "rect": [250, 412.41, 9.62, 7.35],
           "equals": true
         }
       ]
@@ -733,7 +738,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 424.29, 9.62, 7.35],
+          "rect": [250, 424.29, 9.62, 7.35],
           "equals": true
         }
       ]
@@ -772,7 +777,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 470.11, 9.62, 7.92],
+          "rect": [250, 470.11, 9.62, 7.92],
           "equals": true
         }
       ]
@@ -785,7 +790,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 483.12, 9.05, 7.35],
+          "rect": [250, 483.12, 9.05, 7.35],
           "equals": true
         }
       ]
@@ -798,7 +803,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 504.05, 9.62, 7.35],
+          "rect": [250, 504.05, 9.62, 7.35],
           "equals": true
         }
       ]
@@ -811,7 +816,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 526.68, 9.05, 7.35],
+          "rect": [250, 526.68, 9.05, 7.35],
           "equals": true
         }
       ]
@@ -850,7 +855,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [250.0, 574.77, 9.62, 7.92],
+          "rect": [250, 574.77, 9.62, 7.92],
           "equals": true
         }
       ]
@@ -902,7 +907,7 @@
       "targets": [
         {
           "page": 0,
-          "rect": [380.66, 297.0, 9.05, 7.35],
+          "rect": [380.66, 297, 9.05, 7.35],
           "equals": true
         }
       ]
