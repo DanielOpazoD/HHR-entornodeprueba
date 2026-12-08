@@ -1,19 +1,15 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const {
   ALLOWED_FIELDS,
-  CANONICAL_FIELD_CONTRACT_VERSION,
-  CHECKPOINT_FIELD,
   MAX_BATCH_TARGETS,
   applyEstablishedPatchValue,
   assertPersistedDocumentSize,
   canonicalize,
   clonePlainValue,
-  compareCodeUnits,
   digestValue,
   establishedPatchValueMatches,
   isPlainObject,
   parseClinicalEnrichmentPayload,
-  targetKey,
 } = require('./rayenClinicalEnrichmentPayloadParser');
 
 const MAX_RECEIPTS = 16;
@@ -138,12 +134,7 @@ const assertAdministrativeCudyrAuthority = (record, payload) => {
       hasRequestedCudyr &&
       isPlainObject(requestedScores.cudyr) &&
       canonicalize(currentCudyr) === canonicalize(requestedScores.cudyr);
-    const legacyPatchCannotRemoveCudyr =
-      isPlainObject(requestedScores) &&
-      Object.keys(requestedScores).length > 0 &&
-      !hasRequestedCudyr &&
-      payload.fieldContractVersion < CANONICAL_FIELD_CONTRACT_VERSION;
-    if (preservesAdministrativeCudyr || legacyPatchCannotRemoveCudyr) return;
+    if (preservesAdministrativeCudyr) return;
     throw new HttpsError(
       'failed-precondition',
       'An administrative CUDYR adjustment cannot be replaced by synchronization.'
@@ -170,28 +161,28 @@ const resolveHistoricalCudyrTargets = (record, payload) => {
   });
 };
 
-const applyClinicalEnrichment = (record, patches, fieldContractVersion = 1) => {
+const applyClinicalEnrichment = (record, patches) => {
   const next = clonePlainValue(record);
   patches.forEach(target => {
     assertTargetMatchesEpisode(next, target);
     const bed = next.beds[target.bedId];
     const patient = target.clinicalCrib ? bed.clinicalCrib : bed;
     Object.entries(target.fields).forEach(([field, value]) => {
-      patient[field] = applyEstablishedPatchValue(patient[field], value, fieldContractVersion);
+      patient[field] = applyEstablishedPatchValue(patient[field], value);
     });
   });
   return next;
 };
 
-const clinicalEnrichmentMatches = (record, targets, fieldContractVersion = 1) =>
+const clinicalEnrichmentMatches = (record, targets) =>
   targets.every(target => {
     const patient = assertTargetMatchesEpisode(record, target);
     return Object.entries(target.fields).every(([field, value]) =>
-      establishedPatchValueMatches(patient[field], value, fieldContractVersion)
+      establishedPatchValueMatches(patient[field], value)
     );
   });
 
-const summarizeClinicalEnrichmentMismatches = (record, targets, fieldContractVersion = 1) => {
+const summarizeClinicalEnrichmentMismatches = (record, targets) => {
   const summary = {
     mismatchTargetCount: 0,
     mismatchFieldCount: 0,
@@ -205,7 +196,7 @@ const summarizeClinicalEnrichmentMismatches = (record, targets, fieldContractVer
     const patient = assertTargetMatchesEpisode(record, target);
     let targetMismatch = false;
     Object.entries(target.fields).forEach(([field, value]) => {
-      if (establishedPatchValueMatches(patient[field], value, fieldContractVersion)) return;
+      if (establishedPatchValueMatches(patient[field], value)) return;
       targetMismatch = true;
       summary.mismatchFieldCount += 1;
       const section = MISMATCH_SECTION_BY_FIELD[field];
@@ -225,97 +216,33 @@ const resolveReceipts = record =>
     ? record.meta.clinicalEnrichmentReceipts.filter(isPlainObject)
     : [];
 
-const assertLegacyReplayRevision = (record, payload, receipt) => {
-  const currentRevision = resolveRecordRevision(record);
-  const isUninterruptedLegacyWrite =
-    receipt?.runId === payload.runId &&
-    payload.baseRevision !== undefined &&
-    currentRevision === payload.baseRevision + 1 &&
-    record?.meta?.lastMutationId === receipt?.mutationId &&
-    toMillis(record?.lastUpdated) > 0 &&
-    toMillis(record?.lastUpdated) === toMillis(receipt?.appliedAt);
-  return isUninterruptedLegacyWrite ? currentRevision : assertRecordRevision(record, payload);
-};
-
-const classifyIdempotency = (record, payload, batchDigest, compatibleDigests = []) => {
-  const acceptedDigests = new Set([batchDigest, ...compatibleDigests]);
-  const canonicalContract = payload.fieldContractVersion >= CANONICAL_FIELD_CONTRACT_VERSION;
+const classifyIdempotency = (record, payload, batchDigest) => {
   const receipts = resolveReceipts(record);
-  const classifyReceipt = receipt => {
-    if (
-      canonicalContract &&
-      receipt.fieldContractVersion === payload.fieldContractVersion &&
-      receipt.canonicalDigest === batchDigest
-    ) {
-      return 'idempotent';
-    }
-    if (!canonicalContract && acceptedDigests.has(receipt.digest)) return 'idempotent';
-    if (
-      canonicalContract &&
-      Number(receipt.fieldContractVersion || 1) < CANONICAL_FIELD_CONTRACT_VERSION &&
-      acceptedDigests.has(receipt.digest)
-    ) {
-      // A rolling v1 instance may have applied the same request using recursive merge semantics.
-      // Let the caller compare the canonical v2 value before deciding whether it must converge.
-      return 'legacy-replay';
-    }
-    return 'mismatch';
-  };
+  const matchesReceipt = receipt =>
+    receipt.fieldContractVersion === payload.fieldContractVersion &&
+    receipt.canonicalDigest === batchDigest;
   const sameMutation = receipts.find(receipt => receipt.mutationId === payload.mutationId);
   if (sameMutation) {
-    const classification = classifyReceipt(sameMutation);
-    if (sameMutation.runId === payload.runId && classification !== 'mismatch') {
-      return { status: classification, receipt: sameMutation };
+    if (sameMutation.runId === payload.runId && matchesReceipt(sameMutation)) {
+      return { status: 'idempotent', receipt: sameMutation };
     }
     throw new HttpsError(
       'failed-precondition',
       'mutationId was already used with a different clinical enrichment payload.'
     );
   }
-  const compatibleSameRun = receipts
-    .filter(receipt => receipt.runId === payload.runId)
-    .map(receipt => ({ receipt, classification: classifyReceipt(receipt) }))
-    .find(candidate => candidate.classification !== 'mismatch');
+  const compatibleSameRun = receipts.find(
+    receipt => receipt.runId === payload.runId && matchesReceipt(receipt)
+  );
   if (compatibleSameRun) {
-    return {
-      status: compatibleSameRun.classification,
-      receipt: compatibleSameRun.receipt,
-    };
+    return { status: 'idempotent', receipt: compatibleSameRun };
   }
   // One synchronization run may be split into several bounded mutations. The mutation identity
   // remains the strict idempotency boundary; a different digest under the same run is a new chunk.
   return { status: 'new', receipt: null };
 };
 
-const buildLegacyClinicalEnrichmentDigest = payload => {
-  const checkpointsByTarget = new Map(
-    payload.checkpoints.map(target => [targetKey(target), target])
-  );
-  const clinicalKeys = new Set(payload.patches.map(targetKey));
-  const patches = payload.patches.map(target => {
-    const checkpoint = checkpointsByTarget.get(targetKey(target));
-    return checkpoint
-      ? {
-          ...target,
-          fields: {
-            ...target.fields,
-            [CHECKPOINT_FIELD]: checkpoint.fields[CHECKPOINT_FIELD],
-          },
-        }
-      : target;
-  });
-  payload.checkpoints.forEach(target => {
-    if (!clinicalKeys.has(targetKey(target))) patches.push(target);
-  });
-  patches.sort(
-    (left, right) =>
-      compareCodeUnits(left.bedId, right.bedId) ||
-      Number(left.clinicalCrib) - Number(right.clinicalCrib)
-  );
-  return digestValue({ date: payload.date, patches });
-};
-
-const buildClinicalEnrichmentMeta = ({ record, payload, batchDigest, canonicalDigest, now }) => {
+const buildClinicalEnrichmentMeta = ({ record, payload, canonicalDigest, now }) => {
   const receipts = resolveReceipts(record)
     .filter(receipt => receipt.mutationId !== payload.mutationId)
     .slice(-(MAX_RECEIPTS - 1));
@@ -334,7 +261,6 @@ const buildClinicalEnrichmentMeta = ({ record, payload, batchDigest, canonicalDi
       {
         runId: payload.runId,
         mutationId: payload.mutationId,
-        digest: batchDigest,
         canonicalDigest,
         fieldContractVersion: payload.fieldContractVersion,
         clinicalTargetCount: payload.patches.length,
@@ -354,12 +280,10 @@ module.exports = {
   assertAdministrativeCudyrAuthority,
   assertHistoricalCudyrPayload,
   clinicalEnrichmentMatches,
-  assertLegacyReplayRevision,
   assertPersistedDocumentSize,
   assertRecordRevision,
   buildClinicalEnrichmentMeta,
   buildHistorySnapshotId,
-  buildLegacyClinicalEnrichmentDigest,
   classifyIdempotency,
   digestValue,
   parseClinicalEnrichmentPayload,

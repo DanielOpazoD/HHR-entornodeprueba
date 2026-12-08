@@ -66,7 +66,7 @@ Acciones:
 
 `npm run check:netlify-functions-bundle` compila con esbuild cada función restante en
 `netlify/functions/` (`firebase-config`, `operational-telemetry`, `operational-telemetry-retry`,
-`eloisa-drift-alert`, `exalab-proxy`) para verificar que el bundle resuelve todas sus
+`eloisa-drift-alert`) para verificar que el bundle resuelve todas sus
 dependencias y que el entrypoint ESM carga limpiamente.
 
 Los flujos clínicos autenticados de correo, IA, MMRAD, Syslab/Exalab y proxy de imágenes

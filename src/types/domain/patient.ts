@@ -6,7 +6,6 @@ import type { DeviceInstance, DeviceDetails } from './devices';
 import type { PatientEvaluationScores } from './evaluationScores';
 import type { PatientVitalSigns } from './vitalSigns';
 import type { ClinicalSyncCheckpoint } from './clinicalSync';
-import type { FhirResource } from './fhir';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import type { EloisaManualImportAudit } from '@/shared/contracts/eloisaManualImport';
 import type { TransferPaperworkDraft } from './movements';
@@ -223,9 +222,6 @@ export interface PatientData {
   deliveryRoute?: DeliveryRoute;
   deliveryDate?: string; // ISO date string
   deliveryCesareanLabor?: CesareanLabor;
-
-  // HL7 FHIR Core-CL Resource (Optional for dual-mode sync)
-  fhir_resource?: FhirResource;
 }
 
 export type PatientIdentityStatus = 'provisional' | 'official';

@@ -109,16 +109,6 @@ export const ClinicalEventSchema = z.looseObject({
   createdAt: StringSchema,
 });
 
-export const FhirResourceSchema = z.looseObject({
-  resourceType: StringSchema,
-  id: NullableOptionalStringSchema,
-  meta: nullableOptional(
-    z.object({
-      profile: nullableOptional(z.array(StringSchema)),
-    })
-  ),
-});
-
 const MedicalHandoffAuditActorSchema = z.object({
   uid: StringSchema,
   displayName: StringSchema,
@@ -337,7 +327,6 @@ export const PatientDataSchema: z.ZodMiniType<PatientData, unknown> = z.lazy(() 
         emptyStringToUndefined(z.enum(['Sin TdP', 'Con TdP']))
       ),
       clinicalEvents: nullishDefault(z.array(ClinicalEventSchema), () => []),
-      fhir_resource: nullableOptional(FhirResourceSchema),
       clinicalSyncCheckpoint: nullableOptional(ClinicalSyncCheckpointSchema),
       clinicalCarryover: nullableOptional(
         z.object({

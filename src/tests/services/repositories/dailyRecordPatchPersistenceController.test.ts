@@ -13,7 +13,6 @@ const {
   isClinicalEventsOnlyDailyRecordPatchMock,
   touchDailyRecordLastUpdatedMock,
   validateAndSalvageRecordMock,
-  addClinicalFhirPatchesForTouchedBedsMock,
   assertAdmissionDatePersistencePolicyMock,
   logErrorMock,
 } = vi.hoisted(() => ({
@@ -23,7 +22,6 @@ const {
   isClinicalEventsOnlyDailyRecordPatchMock: vi.fn(),
   touchDailyRecordLastUpdatedMock: vi.fn(),
   validateAndSalvageRecordMock: vi.fn(),
-  addClinicalFhirPatchesForTouchedBedsMock: vi.fn(),
   assertAdmissionDatePersistencePolicyMock: vi.fn(),
   logErrorMock: vi.fn(),
 }));
@@ -38,7 +36,6 @@ vi.mock('@/utils/recordInvariants', () => ({
 
 vi.mock('@/services/repositories/dailyRecordClinicalDomainService', () => ({
   isClinicalEventsOnlyDailyRecordPatch: isClinicalEventsOnlyDailyRecordPatchMock,
-  addClinicalFhirPatchesForTouchedBeds: addClinicalFhirPatchesForTouchedBedsMock,
 }));
 
 vi.mock('@/services/repositories/dailyRecordMetadataDomainService', () => ({

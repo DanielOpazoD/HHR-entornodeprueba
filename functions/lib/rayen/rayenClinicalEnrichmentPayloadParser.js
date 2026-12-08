@@ -28,9 +28,6 @@ const clonePlainValue = value => {
   return value;
 };
 
-const isPatchMap = value =>
-  isPlainObject(value) && !(value instanceof Date) && typeof value?.toDate !== 'function';
-
 const canonicalize = value => {
   if (value === undefined) return 'undefined';
   if (value == null || typeof value !== 'object') return JSON.stringify(value);
@@ -44,39 +41,12 @@ const canonicalize = value => {
 
 const digestValue = value => crypto.createHash('sha256').update(canonicalize(value)).digest('hex');
 
-const applyLegacyPatchValue = (current, requested) => {
-  if (!isPatchMap(requested)) return clonePlainValue(requested);
-  const entries = Object.entries(requested);
-  if (entries.length === 0) return {};
-  const next = isPatchMap(current) ? clonePlainValue(current) : {};
-  entries.forEach(([key, value]) => {
-    next[key] = applyLegacyPatchValue(next[key], value);
-  });
-  return next;
-};
+// Contract v2+ declares that every allowlisted field is a complete canonical value assembled by
+// the frontend mergers so removed optional leaves do not survive and subsequent runs converge.
+const applyEstablishedPatchValue = (_current, requested) => clonePlainValue(requested);
 
-const legacyPatchValueMatches = (current, requested) => {
-  if (!isPatchMap(requested)) return canonicalize(current) === canonicalize(requested);
-  const entries = Object.entries(requested);
-  if (entries.length === 0) return isPatchMap(current) && Object.keys(current).length === 0;
-  return (
-    isPatchMap(current) &&
-    entries.every(([key, value]) => legacyPatchValueMatches(current[key], value))
-  );
-};
-
-// Contract v2 declares that every allowlisted field is a complete canonical value assembled by
-// the frontend mergers. Unversioned clients keep the established recursive merge semantics during
-// rolling deployments, while v2 can remove stale optional leaves and converge subsequent runs.
-const applyEstablishedPatchValue = (current, requested, fieldContractVersion) =>
-  fieldContractVersion >= CANONICAL_FIELD_CONTRACT_VERSION
-    ? clonePlainValue(requested)
-    : applyLegacyPatchValue(current, requested);
-
-const establishedPatchValueMatches = (current, requested, fieldContractVersion) =>
-  fieldContractVersion >= CANONICAL_FIELD_CONTRACT_VERSION
-    ? canonicalize(current) === canonicalize(requested)
-    : legacyPatchValueMatches(current, requested);
+const establishedPatchValueMatches = (current, requested) =>
+  canonicalize(current) === canonicalize(requested);
 
 const assertString = (value, fieldName, maxLength) => {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > maxLength) {
@@ -191,12 +161,7 @@ const assertIsoCalendarDate = (value, field) => {
 
 const parseClinicalEnrichmentPayload = data => {
   const date = assertIsoCalendarDate(data?.date, 'date');
-  // Runtime v1 did not send authorityDate. During the bounded v1/v2 rollout it may only target
-  // its own census day; historical writes always require the explicit v2 authority binding.
-  const authorityDateProvided = data?.authorityDate !== undefined;
-  const authorityDate = authorityDateProvided
-    ? assertIsoCalendarDate(data.authorityDate, 'authorityDate')
-    : date;
+  const authorityDate = assertIsoCalendarDate(data?.authorityDate, 'authorityDate');
   const allowedHistoricalDate = addCalendarDays(authorityDate, -1);
   if (date !== authorityDate && date !== allowedHistoricalDate) {
     throw new HttpsError(
@@ -211,24 +176,15 @@ const parseClinicalEnrichmentPayload = data => {
   }
   const mode = data.mode;
   if (
-    data?.fieldContractVersion !== undefined &&
-    data.fieldContractVersion !== 1 &&
-    data.fieldContractVersion !== CANONICAL_FIELD_CONTRACT_VERSION &&
-    data.fieldContractVersion !== DOCUMENTARY_FIELD_CONTRACT_VERSION
+    data?.fieldContractVersion !== CANONICAL_FIELD_CONTRACT_VERSION &&
+    data?.fieldContractVersion !== DOCUMENTARY_FIELD_CONTRACT_VERSION
   ) {
     throw new HttpsError(
       'invalid-argument',
       'Clinical enrichment fieldContractVersion is not supported.'
     );
   }
-  const fieldContractVersion =
-    data?.fieldContractVersion >= CANONICAL_FIELD_CONTRACT_VERSION ? data.fieldContractVersion : 1;
-  if (!authorityDateProvided && fieldContractVersion !== CANONICAL_FIELD_CONTRACT_VERSION) {
-    throw new HttpsError(
-      'invalid-argument',
-      'Legacy authority inference requires the canonical field contract.'
-    );
-  }
+  const fieldContractVersion = data.fieldContractVersion;
   const expectedLastUpdated = assertString(data?.expectedLastUpdated, 'expectedLastUpdated', 80);
   if (!Number.isFinite(Date.parse(expectedLastUpdated))) {
     throw new HttpsError(
@@ -337,7 +293,6 @@ const parseClinicalEnrichmentPayload = data => {
   return {
     date,
     authorityDate,
-    legacyAuthorityInference: !authorityDateProvided,
     runId,
     mutationId,
     mode,

@@ -192,8 +192,8 @@ describe('applyRayenClinicalEnrichmentBatch historical authority', () => {
           data: payload,
           ...makeContext(),
         })
-      ).rejects.toMatchObject({ code: 'failed-precondition' });
-      expect(admin.recordGet).toHaveBeenCalledTimes(1);
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      expect(admin.recordGet).not.toHaveBeenCalled();
       expect(admin.set).not.toHaveBeenCalled();
     }
   );

@@ -11,7 +11,6 @@ import { subscribeDetailed } from '@/services/repositories/dailyRecordRepository
 import { syncRecordsRange } from '@/services/records/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
-import { migrateFromLocalStorage } from '@/services/storage/indexeddb/indexedDbMigrationService';
 import {
   createDailyRecordQueryOptions,
   createDailyRecordSubscription,
@@ -48,7 +47,7 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 
 const DATE = '2026-10-24';
 const Q = 'Diagnóstico optimista sintético';
-const paths = ['puntual', 'suscripción', 'rango', 'mantenimiento', 'JSON', 'heredada'] as const;
+const paths = ['puntual', 'suscripción', 'rango', 'mantenimiento', 'JSON'] as const;
 type Path = (typeof paths)[number];
 const situations = [
   'diaria',
@@ -63,7 +62,6 @@ const h = harnessState();
 let client: QueryClient;
 const note = (record: DailyRecord | null | undefined) =>
   record?.beds.R4.medicalHandoffEntries?.[0]?.note;
-const isExternalCopy = (path: Path) => path === 'JSON' || path === 'heredada';
 
 beforeEach(async () => {
   localStorage.clear();
@@ -180,27 +178,20 @@ async function read(path: Path, remote: DailyRecord): Promise<DailyRecord | null
   }
   if (path === 'rango') return (await syncRecordsRange(DATE, DATE))[0];
   if (path === 'mantenimiento') return (await hydrateRangeRecords(DATE, DATE))[0];
-  if (path === 'JSON') {
-    const hasPending = (await hospitalDB.syncQueue.count()) > 0;
-    const blocked = hasPending || backupReplacesOccupant;
-    const result = await importDataJSONDetailed(
-      new File([JSON.stringify({ [DATE]: remote })], 'synthetic.json', { type: 'application/json' })
-    );
-    expect(result).toEqual({
-      success: !blocked,
-      outcome: blocked ? 'blocked' : 'clean',
-      importedCount: blocked ? 0 : 1,
-      repairedCount: 0,
-      skippedEntries: [],
-      ...(hasPending ? { pendingDates: [DATE] } : {}),
-    });
-    return undefined; // Import returns counts, not a record or remote confirmation.
-  }
-  localStorage.setItem('hanga_roa_hospital_data', JSON.stringify({ [DATE]: remote }));
-  expect(await migrateFromLocalStorage()).toBe(true);
-  expect(localStorage.getItem('indexeddb_migration_complete')).toBe('true');
-  expect(localStorage.getItem('hanga_roa_hospital_data')).toBe(JSON.stringify({ [DATE]: remote }));
-  return undefined; // Legacy migration returns a boolean.
+  const hasPending = (await hospitalDB.syncQueue.count()) > 0;
+  const blocked = hasPending || backupReplacesOccupant;
+  const result = await importDataJSONDetailed(
+    new File([JSON.stringify({ [DATE]: remote })], 'synthetic.json', { type: 'application/json' })
+  );
+  expect(result).toEqual({
+    success: !blocked,
+    outcome: blocked ? 'blocked' : 'clean',
+    importedCount: blocked ? 0 : 1,
+    repairedCount: 0,
+    skippedEntries: [],
+    ...(hasPending ? { pendingDates: [DATE] } : {}),
+  });
+  return undefined; // Import returns counts, not a record or remote confirmation.
 }
 
 // Compare clinical content across schema/default normalization at the public read boundary.
@@ -245,15 +236,13 @@ for (const path of paths) {
           ? backupReplacesOccupantIn(situation)
             ? 'respaldo por comando; la guarda de base de nota lo rechaza'
             : 'respaldo por comando; D3 rechaza días pendientes'
-          : isExternalCopy(path)
-            ? 'copia externa reemplaza fila; llamador recibe conteo/booleano (D3 pendiente si colisiona)'
-            : situation === 'diaria'
-              ? 'conserva fila local y la devuelve'
-              : situation === 'local nueva'
-                ? `${path === 'rango' ? 'remoto' : 'local'} en fila y retorno (D1 pendiente)`
-                : situation === 'optimista'
-                  ? `base durable; ${path === 'puntual' || path === 'suscripción' ? 'Q' : 'base'} para llamador`
-                  : 'identidad y base remotas en fila y retorno';
+          : situation === 'diaria'
+            ? 'conserva fila local y la devuelve'
+            : situation === 'local nueva'
+              ? `${path === 'rango' ? 'remoto' : 'local'} en fila y retorno (D1 pendiente)`
+              : situation === 'optimista'
+                ? `base durable; ${path === 'puntual' || path === 'suscripción' ? 'Q' : 'base'} para llamador`
+                : 'identidad y base remotas en fila y retorno';
       it(`${situation}: ${outcome}; cola intacta`, async () => {
         const { local, remote, tasks } = await prepare(situation);
         const patchBefore = localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);
@@ -276,12 +265,6 @@ for (const path of paths) {
         expect(await hospitalDB.syncQueue.toArray()).toEqual(tasks);
         if (situation === 'optimista')
           expect(localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY)).toBe(patchBefore);
-        if (isExternalCopy(path)) {
-          // Design step 4 / D3: characterize replacement until omit-day versus block-batch is decided.
-          expect(returned).toBeUndefined();
-          expect(observed(stored)).toEqual(observed(remote));
-          return;
-        }
         if (situation === 'diaria') {
           expect(stored).toEqual(local);
           expect(observed(returned)).toEqual(observed(local));

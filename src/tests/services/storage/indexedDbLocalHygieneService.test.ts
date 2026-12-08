@@ -7,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   uniqueKeys: vi.fn(),
   deleteRecord: vi.fn(),
   syncQueueToArray: vi.fn(),
-  deleteIndexedDatabase: vi.fn(),
-  resolveFirestoreLocalCacheMode: vi.fn(),
 }));
 
 vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
@@ -29,18 +27,8 @@ vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
   },
 }));
 
-vi.mock('@/services/storage/indexeddb/indexedDbDeleteController', () => ({
-  deleteIndexedDatabase: mocks.deleteIndexedDatabase,
-}));
-
-vi.mock('@/services/firebase-runtime/firebaseEnvironmentPolicy', () => ({
-  resolveFirestoreLocalCacheMode: mocks.resolveFirestoreLocalCacheMode,
-}));
-
 import {
-  LEGACY_FIRESTORE_CACHE_CLEANED_KEY,
   LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY,
-  cleanupLegacyFirestorePersistentCache,
   pruneOldSyncedLocalDailyRecords,
 } from '@/services/storage/indexeddb/indexedDbLocalHygieneService';
 
@@ -53,8 +41,6 @@ describe('indexedDbLocalHygieneService', () => {
     mocks.uniqueKeys.mockResolvedValue([]);
     mocks.deleteRecord.mockResolvedValue(undefined);
     mocks.syncQueueToArray.mockResolvedValue([]);
-    mocks.deleteIndexedDatabase.mockResolvedValue(undefined);
-    mocks.resolveFirestoreLocalCacheMode.mockReturnValue('memory');
   });
 
   afterEach(() => {
@@ -101,51 +87,5 @@ describe('indexedDbLocalHygieneService', () => {
     });
     expect(skippedCount).toBe(0);
     expect(mocks.deleteRecord).not.toHaveBeenCalled();
-  });
-
-  it('cleans legacy Firestore localStorage keys and firestore/* databases once in memory mode', async () => {
-    window.localStorage.setItem('firestore_sequence_number_hhr-pruebas', '163975');
-    window.localStorage.setItem('firestore_targets_1_hhr-pruebas', '{}');
-    window.localStorage.setItem('hhr_firebase_config', '{"projectId":"hhr-pruebas"}');
-    window.localStorage.setItem('firebase:authUser:key:[DEFAULT]', '{"uid":"u1"}');
-
-    const databasesMock = vi.fn().mockResolvedValue([
-      { name: 'HangaRoaDB', version: 10 },
-      { name: 'firebaseLocalStorageDb', version: 1 },
-      { name: 'firestore/[DEFAULT]/hhr-pruebas/main', version: 18 },
-    ]);
-    Object.defineProperty(window, 'indexedDB', {
-      configurable: true,
-      value: { databases: databasesMock },
-    });
-
-    const first = await cleanupLegacyFirestorePersistentCache();
-    expect(first).toEqual({ removedStorageKeys: 2, removedDatabases: 1 });
-    expect(window.localStorage.getItem('firestore_sequence_number_hhr-pruebas')).toBeNull();
-    expect(window.localStorage.getItem('firestore_targets_1_hhr-pruebas')).toBeNull();
-    expect(window.localStorage.getItem('hhr_firebase_config')).toBe('{"projectId":"hhr-pruebas"}');
-    expect(window.localStorage.getItem('firebase:authUser:key:[DEFAULT]')).toBe('{"uid":"u1"}');
-    expect(mocks.deleteIndexedDatabase).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteIndexedDatabase).toHaveBeenCalledWith(
-      'firestore/[DEFAULT]/hhr-pruebas/main'
-    );
-    expect(window.localStorage.getItem(LEGACY_FIRESTORE_CACHE_CLEANED_KEY)).toBe('1');
-
-    // Second invocation is a one-shot no-op.
-    mocks.deleteIndexedDatabase.mockClear();
-    const second = await cleanupLegacyFirestorePersistentCache();
-    expect(second).toEqual({ removedStorageKeys: 0, removedDatabases: 0 });
-    expect(mocks.deleteIndexedDatabase).not.toHaveBeenCalled();
-  });
-
-  it('skips legacy Firestore cleanup when persistent cache mode is explicitly enabled', async () => {
-    mocks.resolveFirestoreLocalCacheMode.mockReturnValue('persistent-multi-tab');
-    window.localStorage.setItem('firestore_targets_1_hhr-pruebas', '{}');
-
-    const result = await cleanupLegacyFirestorePersistentCache();
-
-    expect(result).toEqual({ removedStorageKeys: 0, removedDatabases: 0 });
-    expect(window.localStorage.getItem('firestore_targets_1_hhr-pruebas')).toBe('{}');
-    expect(mocks.deleteIndexedDatabase).not.toHaveBeenCalled();
   });
 });

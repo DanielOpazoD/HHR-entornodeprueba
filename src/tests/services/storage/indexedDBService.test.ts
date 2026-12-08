@@ -25,14 +25,12 @@ import {
   saveAuditLog,
 } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { getCatalog, saveCatalog } from '@/services/storage/indexeddb/indexedDbCatalogService';
-import { migrateFromLocalStorage } from '@/services/storage/indexeddb/indexedDbMigrationService';
 import { getSetting, saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import {
   clearAllRecordsForTests,
   clearAuditLogsForTests,
 } from '@/tests/support/indexedDbTestReset';
 import * as indexedDbCore from '@/services/storage/indexeddb/indexedDbCore';
-import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { AuditLogEntry } from '@/types/auditLogTypes';
 import { ErrorLog } from '@/services/utils/errorService';
@@ -260,65 +258,6 @@ describe('indexedDBService', () => {
       await saveCatalog('nurses', ['Alice', 'Bob']);
       const list = await getCatalog('nurses');
       expect(list).toEqual(['Alice', 'Bob']);
-    });
-  });
-
-  describe('Migration', () => {
-    it('should migrate data from localStorage (all types)', async () => {
-      const records = { '2025-01-01': mockRecord };
-      const nurses = ['Alice'];
-      const tens = ['Bob'];
-      const auditLogs = [{ id: 'a1', timestamp: FIXED_ISO_TIMESTAMP }];
-
-      localStorage.setItem('hanga_roa_hospital_data', JSON.stringify(records));
-      localStorage.setItem('hanga_roa_nurses_list', JSON.stringify(nurses));
-      localStorage.setItem('hanga_roa_tens_list', JSON.stringify(tens));
-      localStorage.setItem('hanga_roa_audit_logs', JSON.stringify(auditLogs));
-
-      const announced: unknown[] = [];
-      const steps: string[] = [];
-      const bulkPut = indexedDbCore.hospitalDB.dailyRecords.bulkPut.bind(
-        indexedDbCore.hospitalDB.dailyRecords
-      );
-      const bulkPutSpy = vi
-        .spyOn(indexedDbCore.hospitalDB.dailyRecords, 'bulkPut')
-        .mockImplementation((...args: Parameters<typeof bulkPut>) =>
-          bulkPut(...args).then(written => {
-            steps.push('written');
-            return written;
-          })
-        );
-      const listener = (event: Event) => {
-        steps.push('announced');
-        announced.push((event as CustomEvent).detail);
-      };
-      window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, listener);
-      const migrated = await migrateFromLocalStorage();
-      window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, listener);
-      bulkPutSpy.mockRestore();
-      expect(migrated).toBe(true);
-      // Calendar markers and other local views refresh from this event, like any other save,
-      // so it must come after the records are written.
-      expect(announced).toEqual([{ operation: 'save', dates: ['2025-01-01'] }]);
-      expect(steps).toEqual(['written', 'announced']);
-
-      expect(await getRecordForDateStrict('2025-01-01')).toBeDefined();
-      expect(await getCatalog('nurses')).toEqual(['Alice']);
-      expect(await getCatalog('tens')).toEqual(['Bob']);
-      const logs = await getAuditLogs();
-      expect(logs).toHaveLength(1);
-    });
-
-    it('should not migrate if flag is set', async () => {
-      localStorage.setItem('indexeddb_migration_complete', 'true');
-      const migrated = await migrateFromLocalStorage();
-      expect(migrated).toBe(false);
-    });
-
-    it('should skip migration and mark complete when no legacy payload exists', async () => {
-      const migrated = await migrateFromLocalStorage();
-      expect(migrated).toBe(false);
-      expect(localStorage.getItem('indexeddb_migration_complete')).toBe('true');
     });
   });
 

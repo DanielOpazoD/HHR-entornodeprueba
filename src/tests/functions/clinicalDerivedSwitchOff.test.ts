@@ -78,7 +78,7 @@ const runBatch = async () => {
       mutationId: 'mutation-batch-1',
       expectedLastUpdated: `${DAY}T10:00:00.000Z`,
       baseRevision: 7,
-      fieldContractVersion: 1,
+      fieldContractVersion: 2,
       mode: 'enforced',
       patches: [
         {

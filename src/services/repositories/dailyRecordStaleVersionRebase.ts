@@ -15,8 +15,6 @@ import {
 import { isValidRemoteAuthorityRecord } from '@/services/repositories/dailyRecordRemotePersistenceState';
 import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { composeNameParts, normalizeComparableName } from '@/schemas/zod/helpers';
-import { mapPatientToFhir } from '@/services/utils/fhirMappers';
-import { applyPatches } from '@/utils/patchUtils';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { hasSameBedOccupant } from '@/services/storage/sync/bedOccupantIdentity';
@@ -85,16 +83,6 @@ const buildDemographicNameRebasedPatch = (
       valueFor('secondLastName')
     );
     rebasedPatch[`beds.${bedId}.patientName`] = patientName;
-
-    const fhirPath = `beds.${bedId}.fhir_resource`;
-    if (Object.prototype.hasOwnProperty.call(rebasedPatch, fhirPath)) {
-      const rebasedPatient = applyPatches(freshRemoteRecord, rebasedPatch as DailyRecordPatch).beds[
-        bedId
-      ];
-      if (rebasedPatient) {
-        rebasedPatch[fhirPath] = mapPatientToFhir(rebasedPatient);
-      }
-    }
   });
 
   return rebasedPatch as DailyRecordPatch;
@@ -186,9 +174,7 @@ export const buildGranularPatchStaleVersionRetryHooks = <TResult>({
   const derivedPatientNamePaths = new Set(
     demographicNameRebases.map(rebase => rebase.patientNamePath)
   );
-  // `semanticChangedPaths` comes from the user's command patch, before persistence adds the
-  // derived FHIR resource. Only `patientName` therefore needs exclusion here; the retry rebuilds
-  // the FHIR path already present in `policy.remoteAuthorityPatch` below.
+  // `patientName` is recomposed from demographic name parts on retry (`buildDemographicNameRebasedPatch`).
   const compatibilityPaths = semanticChangedPaths.filter(
     path => !derivedPatientNamePaths.has(path)
   );

@@ -6,7 +6,6 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
 import { clonePatient, createEmptyPatient } from '@/domain/patient/patientFactory';
 import { parsePatientDataWithDefaults } from '@/schemas/zodSchemas';
-import { mapPatientToFhir } from '@/services/utils/fhirMappers';
 import { createDailyRecordAggregate } from '@/services/repositories/dailyRecordAggregate';
 import {
   inheritPatientHandoffNotes,
@@ -98,21 +97,6 @@ export const buildClinicalBedsFromPreviousRecord = (
   return nextBeds;
 };
 
-export const syncPatientFhirResource = (patient: PatientData | undefined): void => {
-  if (!patient?.patientName?.trim()) {
-    return;
-  }
-
-  patient.fhir_resource = mapPatientToFhir(patient);
-};
-
-export const syncDailyRecordClinicalResources = (record: DailyRecord): void => {
-  createDailyRecordAggregate(record).clinical.forEachPatient(patient => {
-    syncPatientFhirResource(patient);
-    syncPatientFhirResource(patient.clinicalCrib);
-  });
-};
-
 export const collectDailyRecordPatientsForMasterSync = (record: DailyRecord): PatientData[] => {
   const patientsToSync: PatientData[] = [];
 
@@ -176,30 +160,4 @@ export const isClinicalEventsOnlyDailyRecordPatch = (patch: DailyRecordPatch): b
     singleBedId !== undefined &&
     isClinicalEventsOnlyBedPatch(patch, singleBedId)
   );
-};
-
-export const addClinicalFhirPatchesForTouchedBeds = (
-  mergedPatches: DailyRecordPatch,
-  validatedRecord: DailyRecord
-): void => {
-  getTouchedBedIds(mergedPatches).forEach(bedId => {
-    if (isClinicalEventsOnlyDailyRecordPatch(mergedPatches)) {
-      return;
-    }
-
-    const patient = validatedRecord.beds[bedId];
-    if (!patient) {
-      return;
-    }
-
-    if (patient.patientName?.trim()) {
-      mergedPatches[`beds.${bedId}.fhir_resource`] = mapPatientToFhir(patient);
-    }
-
-    if (patient.clinicalCrib?.patientName?.trim()) {
-      mergedPatches[`beds.${bedId}.clinicalCrib.fhir_resource`] = mapPatientToFhir(
-        patient.clinicalCrib
-      );
-    }
-  });
 };

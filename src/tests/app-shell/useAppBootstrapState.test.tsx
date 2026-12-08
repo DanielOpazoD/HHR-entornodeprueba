@@ -13,7 +13,6 @@ import {
 const {
   mockUseAuth,
   mockUseDateNavigation,
-  mockUseStorageMigration,
   mockUseVersionCheck,
   mockSetFirestoreSyncState,
   mockGetOptionalDb,
@@ -23,7 +22,6 @@ const {
   return {
     mockUseAuth: vi.fn(),
     mockUseDateNavigation: vi.fn(),
-    mockUseStorageMigration: vi.fn(),
     mockUseVersionCheck: vi.fn(),
     mockSetFirestoreSyncState: vi.fn(),
     mockGetOptionalDb,
@@ -49,10 +47,6 @@ vi.mock('@/hooks/useDateNavigation', () => ({
 
 vi.mock('@/app-shell/bootstrap/useVersionCheck', () => ({
   useVersionCheck: () => mockUseVersionCheck(),
-}));
-
-vi.mock('@/hooks/useStorageMigration', () => ({
-  useStorageMigration: (...args: unknown[]) => mockUseStorageMigration(...args),
 }));
 
 vi.mock('@/services/repositories/repositoryConfig', async importOriginal => {
@@ -182,7 +176,6 @@ describe('useAppBootstrapState', () => {
 
     expect(result.current.status).toBe('loading');
     expect(result.current.phase).toBe('rehydrating');
-    expect(mockUseStorageMigration).toHaveBeenCalledWith({ enabled: false });
     expect(mockUseVersionCheck).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(mockSetFirestoreSyncState).toHaveBeenCalledWith({
@@ -297,7 +290,6 @@ describe('useAppBootstrapState', () => {
     if (result.current.status === 'authenticated') {
       expect(result.current.dateNav.currentDateString).toBe('2026-03-31');
     }
-    expect(mockUseStorageMigration).toHaveBeenCalledWith({ enabled: true });
     expect(mockSetFirestoreSyncState).toHaveBeenCalledWith({
       mode: 'enabled',
       reason: 'ready',

@@ -55,7 +55,6 @@ const {
 const CLINICAL_DERIVED_SPLIT_FROM_ENV = 'HHR_CLINICAL_DERIVED_SPLIT_FROM';
 const CLINICAL_DERIVED_CLIENT_OUTDATED = 'clinical_derived_client_outdated';
 const CLINICAL_DERIVED_LAYOUT_UNSUPPORTED = 'clinical_derived_layout_unsupported';
-const CLINICAL_DERIVED_FIELD_CONTRACT_UNSUPPORTED = 'clinical_derived_field_contract_unsupported';
 const CLINICAL_DERIVED_PARTIAL_PATH_UNSUPPORTED = 'clinical_derived_partial_path_unsupported';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -122,16 +121,9 @@ const assertClientVersion = data => {
 };
 
 /** Runs after the idempotency classification, so a confirmed retry never reaches it. */
-const assertSplitWriteAccepted = ({ state, data, fieldContractVersion = undefined }) => {
+const assertSplitWriteAccepted = ({ state, data }) => {
   assertLayoutSupported(state);
   assertClientVersion(data);
-  // The v1 recursive merge would need the combined value as its base; v3 clients send v2.
-  if (fieldContractVersion === 1) {
-    throw failedPrecondition(
-      CLINICAL_DERIVED_FIELD_CONTRACT_UNSUPPORTED,
-      'moved clinical fields require the canonical field contract.'
-    );
-  }
 };
 
 /** @param {{ FieldValue?: any }} [options] */
@@ -312,12 +304,7 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
         displaced,
       }),
       assertSupported: () => assertLayoutSupported(state),
-      assertAccepted: data =>
-        assertSplitWriteAccepted({
-          state,
-          data,
-          fieldContractVersion: payload.fieldContractVersion,
-        }),
+      assertAccepted: data => assertSplitWriteAccepted({ state, data }),
       finalize,
     };
   };
@@ -423,7 +410,6 @@ module.exports = {
   CLINICAL_DERIVED_PREVIOUS_FIELD,
   CLINICAL_DERIVED_CLIENT_OUTDATED,
   CLINICAL_DERIVED_LAYOUT_UNSUPPORTED,
-  CLINICAL_DERIVED_FIELD_CONTRACT_UNSUPPORTED,
   CLINICAL_DERIVED_PARTIAL_PATH_UNSUPPORTED,
   createClinicalDerivedStore,
   isClinicalDerivedSplitDate,

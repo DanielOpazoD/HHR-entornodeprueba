@@ -72,19 +72,6 @@ const isClinicalAuthorityDerivedPatchPath = (path: string): boolean => {
     return false;
   }
 
-  // El acompañante FHIR llega APLANADO por prepareFirestorePartialData, con
-  // sub-paths de profundidad arbitraria (p.ej. beds.R3.fhir_resource.meta.profile).
-  // Reconocer sólo el primer nivel dejaba el resto clasificado como estructural,
-  // convirtiendo cada patch clínico de una cama con paciente en una "mezcla"
-  // rechazada — y degradando cada cambio de estado/especialidad a
-  // auto-merge + guardado del registro completo.
-  if (field === 'fhir_resource') {
-    return true;
-  }
-  if (field === 'clinicalCrib' && nestedField === 'fhir_resource') {
-    return true;
-  }
-
   return field === 'clinicalEpisodeId' && nestedField === undefined && rest.length === 0;
 };
 

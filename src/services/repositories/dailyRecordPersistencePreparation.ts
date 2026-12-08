@@ -8,7 +8,6 @@ import {
 import { validateAndSalvageRecord } from '@/services/repositories/helpers/validationHelper';
 import { logError } from '@/services/utils/errorService';
 import { ensureDailyRecordDateTimestamp } from '@/services/repositories/dailyRecordMetadataDomainService';
-import { syncDailyRecordClinicalResources } from '@/services/repositories/dailyRecordClinicalDomainService';
 import { assertAdmissionDatePersistencePolicy } from '@/services/repositories/dailyRecordAdmissionDateWritePolicy';
 import { buildInvariantRepairReviewContext } from '@/services/repositories/invariantRepairReviewContext';
 import { ensureDailyRecordClinicalEpisodeIds } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
@@ -39,7 +38,6 @@ const normalizePreparedRecord = (
     );
   }
 
-  syncDailyRecordClinicalResources(validatedRecord);
   validatedRecord.schemaVersion = CURRENT_SCHEMA_VERSION;
   return validatedRecord;
 };

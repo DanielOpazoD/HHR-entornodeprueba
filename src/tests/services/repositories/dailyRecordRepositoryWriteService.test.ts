@@ -70,10 +70,6 @@ vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
 }));
 
-vi.mock('@/services/utils/fhirMappers', () => ({
-  mapPatientToFhir: vi.fn(() => ({})),
-}));
-
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: {
     upsertPatient: vi.fn().mockResolvedValue(undefined),
@@ -568,7 +564,6 @@ describe('dailyRecordRepositoryWriteService outbox fallback', () => {
       '2026-02-12',
       expect.objectContaining({
         'beds.R1.clinicalCrib.patientName': 'Recien nacido actualizado',
-        'beds.R1.clinicalCrib.fhir_resource': expect.any(Object),
       }),
       current.lastUpdated,
       expectSyncContract(current.lastUpdated, ['beds.R1.clinicalCrib.patientName'])

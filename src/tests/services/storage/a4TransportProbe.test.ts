@@ -16,7 +16,6 @@ import {
 import { syncRecordsRange } from '@/services/records/recordQueryService';
 import { hydrateRangeRecords } from '@/features/admin/services/dataMaintenanceSupport';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
-import { migrateFromLocalStorage } from '@/services/storage/indexeddb/indexedDbMigrationService';
 import {
   createDailyRecordQueryOptions,
   createDailyRecordSubscription,
@@ -52,16 +51,7 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 
 const DATE = '2026-10-24';
 const Q = 'Diagnóstico optimista sintético';
-const _paths = [
-  'puntual',
-  'suscripción',
-  'rango',
-  'mantenimiento',
-  'JSON',
-  'heredada',
-  'E',
-  'A',
-] as const;
+const _paths = ['puntual', 'suscripción', 'rango', 'mantenimiento', 'JSON', 'E', 'A'] as const;
 type Path = (typeof _paths)[number];
 const _situations = [
   'diaria',
@@ -183,24 +173,17 @@ async function read(path: Path, remote: DailyRecord): Promise<DailyRecord | null
   }
   if (path === 'rango') return (await syncRecordsRange(DATE, DATE))[0];
   if (path === 'mantenimiento') return (await hydrateRangeRecords(DATE, DATE))[0];
-  if (path === 'JSON') {
-    const result = await importDataJSONDetailed(
-      new File([JSON.stringify({ [DATE]: remote })], 'synthetic.json', { type: 'application/json' })
-    );
-    expect(result).toEqual({
-      success: true,
-      outcome: 'clean',
-      importedCount: 1,
-      repairedCount: 0,
-      skippedEntries: [],
-    });
-    return undefined; // Import returns counts, not a record or remote confirmation.
-  }
-  localStorage.setItem('hanga_roa_hospital_data', JSON.stringify({ [DATE]: remote }));
-  expect(await migrateFromLocalStorage()).toBe(true);
-  expect(localStorage.getItem('indexeddb_migration_complete')).toBe('true');
-  expect(localStorage.getItem('hanga_roa_hospital_data')).toBe(JSON.stringify({ [DATE]: remote }));
-  return undefined; // Legacy migration returns a boolean.
+  const result = await importDataJSONDetailed(
+    new File([JSON.stringify({ [DATE]: remote })], 'synthetic.json', { type: 'application/json' })
+  );
+  expect(result).toEqual({
+    success: true,
+    outcome: 'clean',
+    importedCount: 1,
+    repairedCount: 0,
+    skippedEntries: [],
+  });
+  return undefined; // Import returns counts, not a record or remote confirmation.
 }
 
 import { migrateLegacyData } from '@/services/repositories/dataMigration';

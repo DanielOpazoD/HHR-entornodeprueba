@@ -76,9 +76,6 @@ vi.mock('@/utils/recordInvariants', () => ({
 vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
 }));
-vi.mock('@/services/utils/fhirMappers', () => ({
-  mapPatientToFhir: vi.fn(() => ({})),
-}));
 const buildRecord = (date: string): DailyRecord => ({
   date,
   beds: {},

@@ -198,24 +198,12 @@ describe('clinical batch on a split day (phase 1a P5)', () => {
     expect(writes(fake)).toEqual([]);
   });
 
-  it('rejects field contract v1 with moved fields on a marked day, but not without them', async () => {
+  it('allows canonical writes without moved fields on a marked day without touching clinicalDerived', async () => {
     const { fake, api } = setup(splitDay());
     seedSplitDocs(fake);
 
-    await expect(
-      api.applyRayenClinicalEnrichmentBatchSantiago.run({
-        data: payload({ fieldContractVersion: 1 }),
-        ...makeContext(),
-      })
-    ).rejects.toMatchObject({
-      code: 'failed-precondition',
-      message: expect.stringMatching(/^clinical_derived_field_contract_unsupported:/),
-    });
-    expect(writes(fake)).toEqual([]);
-
     const logStart = fake.log.length;
     const vitalsOnly = payload({
-      fieldContractVersion: 1,
       patches: [
         { bedId: 'R2', clinicalEpisodeId: 'ep_pasaporte_2', fields: { vitalSigns: NEW_VITALS[0] } },
       ],

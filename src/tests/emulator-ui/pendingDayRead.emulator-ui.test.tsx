@@ -389,26 +389,17 @@ it.each([false, true])(
   60_000
 );
 
-it('returns the stored copy, confirmed and not rewritten, when only its FHIR resource differs', async () => {
+it('returns the stored copy, confirmed and not rewritten, when composed server data already matches local storage', async () => {
   const c = await censusHere();
   try {
     setFirestoreEnabled(false);
     await c.edit(night, 'pendiente');
     setFirestoreEnabled(true);
     await getForDateWithMeta(date);
-    const row = (await hospitalDB.dailyRecords.get(date))!;
-    await hospitalDB.dailyRecords.put({
-      ...row,
-      beds: {
-        ...row.beds,
-        R4: { ...row.beds.R4, fhir_resource: { resourceType: 'Patient', id: 'local-derived' } },
-      },
-    } as DailyRecord);
     const bulk = vi.spyOn(hospitalDB.dailyRecords, 'bulkPut');
     try {
       const point = await getForDateWithMeta(date);
       expect(point.serverConfirmed).toBe(true);
-      expect(point.record?.beds.R4.fhir_resource?.id).toBe('local-derived');
       expect(bulk).not.toHaveBeenCalled();
     } finally {
       bulk.mockRestore();

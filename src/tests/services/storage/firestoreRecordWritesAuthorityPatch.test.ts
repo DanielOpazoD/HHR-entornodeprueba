@@ -173,7 +173,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
       '2026-03-14',
       {
         'beds.R1.pathology': 'Diagnostico atomico',
-        'beds.R1.fhir_resource': { resourceType: 'Patient', id: 'R1' },
+        'beds.R1.clinicalEpisodeId': 'ep-r1',
         dateTimestamp: 1773446400000,
       },
       '2026-03-14T10:00:00.000Z',

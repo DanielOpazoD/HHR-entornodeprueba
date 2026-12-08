@@ -16,7 +16,6 @@ const isProjectionOnlyPath = (path: string): boolean => {
     path === 'dateTimestamp' ||
     path === 'meta' ||
     path.startsWith('meta.') ||
-    segments.includes('fhir_resource') ||
     segments.some(segment => RAYEN_OWNED_FIELDS.has(segment))
   );
 };

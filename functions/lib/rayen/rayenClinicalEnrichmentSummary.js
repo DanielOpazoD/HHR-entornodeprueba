@@ -71,7 +71,10 @@ const summarizeRequest = data => {
     hasExpectedVersion: typeof data?.expectedLastUpdated === 'string',
     hasBaseRevision:
       data?.baseRevision !== undefined && data?.baseRevision !== null && data?.baseRevision !== '',
-    fieldContractVersion: data?.fieldContractVersion === 2 ? 2 : 1,
+    fieldContractVersion:
+      data?.fieldContractVersion === 2 || data?.fieldContractVersion === 3
+        ? data.fieldContractVersion
+        : null,
     versionGuardEnforced: mode === 'enforced',
     targetScope: resolveTargetScope(data || {}),
     runCorrelationId: correlationId(data?.runId),

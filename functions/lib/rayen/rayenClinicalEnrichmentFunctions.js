@@ -33,11 +33,9 @@ const {
   assertHistoricalCudyrPayload,
   assertAdministrativeCudyrAuthority,
   assertPersistedDocumentSize,
-  assertLegacyReplayRevision,
   assertRecordRevision,
   buildClinicalEnrichmentMeta,
   buildHistorySnapshotId,
-  buildLegacyClinicalEnrichmentDigest,
   classifyIdempotency,
   clinicalEnrichmentMatches,
   digestValue,
@@ -99,7 +97,6 @@ const createRayenClinicalEnrichmentFunctions = ({
         patches: payload.patches,
         checkpoints: payload.checkpoints,
       });
-      const legacyBatchDigest = buildLegacyClinicalEnrichmentDigest(payload);
       const hospitalRef = getHospitalRef(firestore);
       const policyRef = hospitalRef.collection('settings').doc('rayenImportPolicy');
       const specialtyPolicyRef = hospitalRef.collection('specialtyPolicies').doc('active');
@@ -150,21 +147,17 @@ const createRayenClinicalEnrichmentFunctions = ({
               'Clinical enrichment requires the synchronization run record.'
             );
           }
-          if (payload.legacyAuthorityInference !== true) {
-            const { sourceDate } = assertRayenClinicalRunAuthority({
-              record: authoritySnapshot.data() || {},
-              payload,
-            });
-            if (payload.date !== sourceDate && !isAdminOrHospitalNurseRole(writerRole)) {
-              throw new HttpsError(
-                'permission-denied',
-                'Historical CUDYR synchronization requires an administrator or hospital nurse.'
-              );
-            }
+          const { sourceDate } = assertRayenClinicalRunAuthority({
+            record: authoritySnapshot.data() || {},
+            payload,
+          });
+          if (payload.date !== sourceDate && !isAdminOrHospitalNurseRole(writerRole)) {
+            throw new HttpsError(
+              'permission-denied',
+              'Historical CUDYR synchronization requires an administrator or hospital nurse.'
+            );
           }
-          const idempotency = classifyIdempotency(remoteData, payload, batchDigest, [
-            legacyBatchDigest,
-          ]);
+          const idempotency = classifyIdempotency(remoteData, payload, batchDigest);
           if (idempotency.status === 'idempotent') {
             authorityStatus = 'idempotent';
             resultParity = 'matched';
@@ -183,7 +176,7 @@ const createRayenClinicalEnrichmentFunctions = ({
                 )
               : [await read(policyRef), null];
           // A lost response may be retried after an administrator changes the policy. An exact
-          // receipt proves that mutation already committed; only new/legacy-replay work must satisfy
+          // receipt proves that mutation already committed; only new work must satisfy
           // the current authority fence.
           const batchAuthority = assertRayenClinicalBatchAuthority({
             policySnapshot,
@@ -201,10 +194,7 @@ const createRayenClinicalEnrichmentFunctions = ({
             );
           }
 
-          revision =
-            idempotency.status === 'legacy-replay'
-              ? assertLegacyReplayRevision(remoteData, payload, idempotency.receipt)
-              : assertRecordRevision(remoteData, payload);
+          revision = assertRecordRevision(remoteData, payload);
           assertAdministrativeCudyrAuthority(remoteData, payload);
           await assertDocumentaryCudyrAuthority({
             payload,
@@ -215,28 +205,22 @@ const createRayenClinicalEnrichmentFunctions = ({
             valuesEqual: (left, right) => digestValue(left) === digestValue(right),
           });
           const effectiveTargets = resolveHistoricalCudyrTargets(remoteData, payload);
-          if (clinicalEnrichmentMatches(view, effectiveTargets, payload.fieldContractVersion)) {
-            // Reuse the established status so older clients remain compatible
-            // while the callable rolls out. A new canonical no-op is accepted only after proving
-            // that its base revision still describes the remote record; exact receipts returned
-            // above remain the sole path that may bypass mutable authority state.
+          if (clinicalEnrichmentMatches(view, effectiveTargets)) {
+            // A new canonical no-op is accepted only after proving that its base revision still
+            // describes the remote record; exact receipts returned above remain the sole path
+            // that may bypass mutable authority state.
             authorityStatus = 'idempotent';
             resultParity = 'matched';
             return { historySnapshotWritten: false };
           }
           // D7 fence after the canonical no-op: only a request that would write meets it.
           derived?.assertAccepted(data);
-          const shouldCaptureHistorySnapshot =
-            payload.patches.length > 0 && idempotency.status !== 'legacy-replay';
+          const shouldCaptureHistorySnapshot = payload.patches.length > 0;
           const historyRef = shouldCaptureHistorySnapshot
             ? docRef.collection('history').doc(buildHistorySnapshotId(payload.runId))
             : null;
           const historyRefSnapshot = historyRef ? await read(historyRef) : null;
-          const nextRecord = applyClinicalEnrichment(
-            view,
-            effectiveTargets,
-            payload.fieldContractVersion
-          );
+          const nextRecord = applyClinicalEnrichment(view, effectiveTargets);
           await timing.measureTransactionOperation('specialtyAuditMs', () =>
             assertTrustedSpecialtyAssignments({
               transaction,
@@ -269,11 +253,7 @@ const createRayenClinicalEnrichmentFunctions = ({
               decisions: automaticSpecialtyDecisions,
             })
           );
-          parityDiagnostics = summarizeClinicalEnrichmentMismatches(
-            nextRecord,
-            effectiveTargets,
-            payload.fieldContractVersion
-          );
+          parityDiagnostics = summarizeClinicalEnrichmentMismatches(nextRecord, effectiveTargets);
           resultParity = parityDiagnostics.mismatchFieldCount === 0 ? 'matched' : 'mismatch';
           if (resultParity !== 'matched') {
             throw new HttpsError(
@@ -293,9 +273,6 @@ const createRayenClinicalEnrichmentFunctions = ({
           nextRecord.meta = buildClinicalEnrichmentMeta({
             record: remoteData,
             payload,
-            // Keep the receipt readable by the previous callable while instances overlap. The
-            // legacy digest still covers every clinical field and embedded checkpoint.
-            batchDigest: legacyBatchDigest,
             canonicalDigest: batchDigest,
             now,
           });

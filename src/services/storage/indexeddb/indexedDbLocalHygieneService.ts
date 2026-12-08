@@ -1,15 +1,12 @@
 import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
-import { resolveFirestoreLocalCacheMode } from '@/services/firebase-runtime/firebaseEnvironmentPolicy';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
-import { deleteIndexedDatabase } from './indexedDbDeleteController';
 import type { SyncTask } from '../syncQueueTypes';
 
 export const LOCAL_DAILY_RECORD_RETENTION_DAYS = 120;
 export const LOCAL_DAILY_RECORD_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY = 'hhr_daily_records_prune_last_run_v1';
-export const LEGACY_FIRESTORE_CACHE_CLEANED_KEY = 'hhr_firestore_legacy_cache_cleaned_v1';
 
 const PENDING_PATCH_STORAGE_KEY = PENDING_DAILY_RECORD_PATCH_STORAGE_KEY;
 
@@ -63,8 +60,7 @@ const collectProtectedDatesFromPendingPatches = (): Set<string> => {
 };
 
 const readLastPruneTimestamp = ():
-  | { status: 'ok'; value: number | null }
-  | { status: 'unavailable' } => {
+  { status: 'ok'; value: number | null } | { status: 'unavailable' } => {
   if (typeof window === 'undefined') return { status: 'unavailable' };
   try {
     const raw = window.localStorage?.getItem(LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY);
@@ -164,80 +160,8 @@ export const pruneOldSyncedLocalDailyRecords = async (
   }
 };
 
-/**
- * One-shot cleanup of legacy Firestore persistent IndexedDB stores
- * (`firestore/...`) and stale `firestore_*` localStorage lease/target keys
- * left behind before switching Firestore to `memoryLocalCache()`.
- *
- * Never runs when persistent Firestore caching is explicitly enabled via env,
- * and never touches `HangaRoaDB`, `firebaseLocalStorageDb` or Auth keys.
- */
-export const cleanupLegacyFirestorePersistentCache = async (): Promise<{
-  removedStorageKeys: number;
-  removedDatabases: number;
-}> => {
-  if (typeof window === 'undefined') {
-    return { removedStorageKeys: 0, removedDatabases: 0 };
-  }
-
-  if (resolveFirestoreLocalCacheMode() !== 'memory') {
-    return { removedStorageKeys: 0, removedDatabases: 0 };
-  }
-
-  try {
-    if (window.localStorage?.getItem(LEGACY_FIRESTORE_CACHE_CLEANED_KEY) === '1') {
-      return { removedStorageKeys: 0, removedDatabases: 0 };
-    }
-  } catch {
-    return { removedStorageKeys: 0, removedDatabases: 0 };
-  }
-
-  let removedStorageKeys = 0;
-  try {
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i);
-      if (key && key.startsWith('firestore_')) {
-        keysToRemove.push(key);
-      }
-    }
-    for (const key of keysToRemove) {
-      window.localStorage.removeItem(key);
-      removedStorageKeys += 1;
-    }
-  } catch {
-    // Ignore storage quota/security errors.
-  }
-
-  let removedDatabases = 0;
-  try {
-    if (typeof window.indexedDB?.databases === 'function') {
-      const databases = await window.indexedDB.databases();
-      const legacyFirestoreDbNames = databases
-        .map(info => info.name)
-        .filter((name): name is string => Boolean(name && name.startsWith('firestore/')));
-
-      for (const dbName of legacyFirestoreDbNames) {
-        await deleteIndexedDatabase(dbName);
-        removedDatabases += 1;
-      }
-    }
-  } catch {
-    // Best-effort cleanup; ignore enumeration errors.
-  }
-
-  try {
-    window.localStorage?.setItem(LEGACY_FIRESTORE_CACHE_CLEANED_KEY, '1');
-  } catch {
-    // Non-critical completion marker.
-  }
-
-  return { removedStorageKeys, removedDatabases };
-};
-
 export const runPostStartupLocalStorageHygiene = async (options?: {
   activeDate?: string;
 }): Promise<void> => {
-  await cleanupLegacyFirestorePersistentCache();
   await pruneOldSyncedLocalDailyRecords({ activeDate: options?.activeDate });
 };

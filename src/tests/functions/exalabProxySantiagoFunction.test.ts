@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   createExalabProxySantiagoFunction,
   createExalabProxySantiagoHandler,
@@ -35,31 +35,6 @@ describe('exalabProxySantiago', () => {
     expect(netlify).not.toMatch(/from = "\/\.netlify\//);
     expect(netlify).toMatch(
       /from = "\/api\/exalab-connect"\s+to = "https:\/\/southamerica-west1-hhr-pruebas\.cloudfunctions\.net\/exalabProxySantiago\?action=connect"\s+status = 200/
-    );
-    const { createExalabConnectRelayHandler } =
-      await import('../../../netlify/functions/exalab-proxy');
-    const relayFetch = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ success: true, connected: true }), { status: 200 })
-      );
-    const relay = createExalabConnectRelayHandler(relayFetch as unknown as typeof fetch);
-    expect(
-      (await relay({ httpMethod: 'GET', rawQuery: 'action=status', headers: {} })).statusCode
-    ).toBe(410);
-    expect(
-      (
-        await relay({
-          httpMethod: 'POST',
-          rawQuery: 'action=connect',
-          headers: { origin: EXTENSION_ORIGIN, 'content-type': 'application/json' },
-          body: JSON.stringify({ pair: PAIR }),
-        })
-      ).statusCode
-    ).toBe(200);
-    expect(relayFetch).toHaveBeenCalledWith(
-      'https://southamerica-west1-hhr-pruebas.cloudfunctions.net/exalabProxySantiago?action=connect',
-      expect.objectContaining({ method: 'POST' })
     );
   });
 

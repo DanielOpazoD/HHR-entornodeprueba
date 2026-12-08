@@ -28,9 +28,6 @@
 [functions."eloisa-drift-alert"]
   region = "gru"
 
-[functions."exalab-proxy"]
-  region = "gru"
-
 # Same-origin pairing alias for Eloísa extensions (Netlify forbids redirects starting with /.netlify).
 [[redirects]]
   from = "/api/exalab-connect"

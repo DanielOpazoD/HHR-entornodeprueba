@@ -15,7 +15,6 @@ vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled:
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: { upsertPatient: vi.fn() },
 }));
-vi.mock('@/services/utils/fhirMappers', () => ({ mapPatientToFhir: vi.fn(() => ({})) }));
 
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';

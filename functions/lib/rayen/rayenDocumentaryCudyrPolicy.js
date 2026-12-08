@@ -77,18 +77,7 @@ const assertDocumentaryCudyrAuthority = async ({
       : record.beds?.[target.bedId];
     if (patient?.evaluationScores?.cudyr?.source !== SOURCE) continue;
     const requested = target.fields.evaluationScores;
-    const hasCudyr = requested && Object.prototype.hasOwnProperty.call(requested, 'cudyr');
-    const legacyPreservesOmission =
-      payload.fieldContractVersion < 2 &&
-      requested &&
-      typeof requested === 'object' &&
-      !Array.isArray(requested) &&
-      Object.keys(requested).length > 0 &&
-      !hasCudyr;
-    if (
-      !(requested?.cudyr && valuesEqual(patient.evaluationScores.cudyr, requested.cudyr)) &&
-      !legacyPreservesOmission
-    )
+    if (!(requested?.cudyr && valuesEqual(patient.evaluationScores.cudyr, requested.cudyr)))
       throw new HttpsError(
         'failed-precondition',
         'An accepted documentary CUDYR cannot be replaced or removed by synchronization.'

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildLegacyClinicalEnrichmentDigest,
   createClinicalAdminMock,
   createRayenClinicalEnrichmentFunctions,
   digestPayload,
@@ -30,7 +29,6 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
         {
           runId: 'run-1',
           mutationId: 'mutation-1',
-          digest: buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(payload)),
           canonicalDigest: digestPayload(payload),
           fieldContractVersion: 2,
         },
@@ -79,203 +77,7 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     expect(admin.create).not.toHaveBeenCalled();
   });
 
-  it('converges stale v1 nested leaves instead of trusting a legacy receipt for v2', async () => {
-    const remote = makeClinicalRecord();
-    const payload = makePayload();
-    const parsed = parseClinicalEnrichmentPayload(payload);
-    remote.lastUpdated = '2026-07-28T10:05:00.000Z';
-    remote.beds.H2C1 = {
-      ...remote.beds.H2C1,
-      evaluationScores: { braden: { total: 17 }, staleScore: { total: 99 } },
-      vitalSigns: { systolic: 120, stalePulse: 999 },
-      clinicalSyncCheckpoint: { version: 1, sources: {}, staleSource: true },
-    };
-    remote.meta = {
-      revision: 5,
-      lastMutationId: payload.mutationId,
-      clinicalEnrichmentReceipts: [
-        {
-          runId: payload.runId,
-          mutationId: payload.mutationId,
-          digest: buildLegacyClinicalEnrichmentDigest(parsed),
-          appliedAt: remote.lastUpdated,
-        },
-      ],
-    };
-    const admin = createClinicalAdminMock(remote);
-
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-      data: payload,
-      ...makeContext(),
-    });
-
-    expect(result).toMatchObject({
-      authorityStatus: 'ok',
-      patientWrites: 1,
-      historySnapshots: 0,
-    });
-    expect(admin.set).toHaveBeenCalledWith(
-      admin.docRef,
-      expect.objectContaining({
-        beds: expect.objectContaining({
-          H2C1: expect.objectContaining({
-            evaluationScores: { braden: { total: 17 } },
-            vitalSigns: { systolic: 120 },
-            clinicalSyncCheckpoint: { version: 1, sources: {} },
-          }),
-        }),
-        meta: expect.objectContaining({
-          clinicalEnrichmentReceipts: [
-            expect.objectContaining({
-              fieldContractVersion: 2,
-              canonicalDigest: digestPayload(payload),
-            }),
-          ],
-        }),
-      })
-    );
-    expect(admin.create).not.toHaveBeenCalled();
-  });
-
-  it('keeps recognizing an unversioned canonical receipt during rollout', async () => {
-    const remote = makeClinicalRecord();
-    const payload = makePayload();
-    remote.beds.H2C1 = {
-      ...remote.beds.H2C1,
-      evaluationScores: { braden: { total: 17 } },
-      vitalSigns: { systolic: 120 },
-      clinicalSyncCheckpoint: { version: 1, sources: {} },
-    };
-    remote.meta = {
-      revision: 5,
-      lastMutationId: payload.mutationId,
-      clinicalEnrichmentReceipts: [
-        {
-          runId: payload.runId,
-          mutationId: payload.mutationId,
-          digest: digestPayload(payload),
-          appliedAt: remote.lastUpdated,
-        },
-      ],
-    };
-    const admin = createClinicalAdminMock(remote);
-
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-      data: payload,
-      ...makeContext(),
-    });
-
-    expect(result).toMatchObject({ authorityStatus: 'idempotent', patientWrites: 0 });
-    expect(admin.set).not.toHaveBeenCalled();
-    expect(admin.create).not.toHaveBeenCalled();
-  });
-
-  it('repairs a legacy receipt matched by run id after the mutation id changes', async () => {
-    const remote = makeClinicalRecord();
-    const payload = makePayload();
-    const legacyMutationId = 'mutation-from-v1-instance';
-    remote.lastUpdated = '2026-07-28T10:05:00.000Z';
-    remote.beds.H2C1 = {
-      ...remote.beds.H2C1,
-      evaluationScores: { braden: { total: 17 }, staleScore: { total: 99 } },
-      vitalSigns: { systolic: 120, stalePulse: 999 },
-      clinicalSyncCheckpoint: { version: 1, sources: {}, staleSource: true },
-    };
-    remote.meta = {
-      revision: 5,
-      lastMutationId: legacyMutationId,
-      clinicalEnrichmentReceipts: [
-        {
-          runId: payload.runId,
-          mutationId: legacyMutationId,
-          digest: buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(payload)),
-          appliedAt: remote.lastUpdated,
-        },
-      ],
-    };
-    const admin = createClinicalAdminMock(remote);
-
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-      data: payload,
-      ...makeContext(),
-    });
-
-    expect(result).toMatchObject({
-      authorityStatus: 'ok',
-      patientWrites: 1,
-      historySnapshots: 0,
-    });
-    expect(admin.set).toHaveBeenCalledTimes(1);
-    expect(admin.create).not.toHaveBeenCalled();
-  });
-
-  it('does not repair a legacy replay after another mutation changed the record', async () => {
-    const remote = makeClinicalRecord();
-    const payload = makePayload();
-    remote.lastUpdated = '2026-07-28T10:10:00.000Z';
-    remote.beds.H2C1 = {
-      ...remote.beds.H2C1,
-      evaluationScores: { braden: { total: 17 }, staleScore: { total: 99 } },
-      vitalSigns: { systolic: 120, stalePulse: 999 },
-      clinicalSyncCheckpoint: { version: 1, sources: {}, staleSource: true },
-    };
-    remote.meta = {
-      revision: 6,
-      lastMutationId: 'later-mutation',
-      clinicalEnrichmentReceipts: [
-        {
-          runId: payload.runId,
-          mutationId: payload.mutationId,
-          digest: buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(payload)),
-          appliedAt: '2026-07-28T10:05:00.000Z',
-        },
-      ],
-    };
-    const admin = createClinicalAdminMock(remote);
-
-    await expect(
-      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-        data: payload,
-        ...makeContext(),
-      })
-    ).rejects.toMatchObject({
-      code: 'aborted',
-      message: expect.stringContaining('revision_mismatch'),
-    });
-    expect(admin.set).not.toHaveBeenCalled();
-    expect(admin.create).not.toHaveBeenCalled();
-  });
-
-  it('keeps accepting a pre-deployment digest for a v1 rolling retry', async () => {
-    const remote = makeClinicalRecord();
-    const payload = { ...makePayload(), fieldContractVersion: undefined };
-    payload.patches[0].fields = {
-      clinicalSyncCheckpoint: { version: 1, sources: {} },
-    };
-    const parsed = parseClinicalEnrichmentPayload(payload);
-    remote.meta = {
-      revision: 5,
-      clinicalEnrichmentReceipts: [
-        {
-          runId: payload.runId,
-          mutationId: payload.mutationId,
-          digest: buildLegacyClinicalEnrichmentDigest(parsed),
-        },
-      ],
-    };
-    const admin = createClinicalAdminMock(remote);
-
-    const result = await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-      data: payload,
-      ...makeContext(),
-    });
-
-    expect(result).toMatchObject({ authorityStatus: 'idempotent', patientWrites: 0 });
-    expect(admin.set).not.toHaveBeenCalled();
-    expect(admin.create).not.toHaveBeenCalled();
-  });
-
-  it('does not downgrade a v2 receipt to the legacy digest fallback', async () => {
+  it('rejects a reused mutation id whose canonical digest does not match', async () => {
     const remote = makeClinicalRecord();
     const payload = makePayload();
     remote.meta = {
@@ -284,7 +86,6 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
         {
           runId: payload.runId,
           mutationId: payload.mutationId,
-          digest: buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(payload)),
           canonicalDigest: 'canonical-digest-from-another-payload',
           fieldContractVersion: 2,
         },
@@ -317,7 +118,6 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
         {
           runId: payload.runId,
           mutationId: payload.mutationId,
-          digest: buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(payload)),
           canonicalDigest: digestPayload(payload),
           fieldContractVersion: 2,
         },
@@ -374,7 +174,6 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
         {
           runId: 'run-1',
           mutationId: 'mutation-original',
-          digest: buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(payload)),
           canonicalDigest: digestPayload(payload),
           fieldContractVersion: 2,
         },

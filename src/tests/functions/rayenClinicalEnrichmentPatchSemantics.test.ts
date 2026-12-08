@@ -170,24 +170,23 @@ describe('Rayen clinical enrichment patch semantics', () => {
     );
   });
 
-  it('preserves nested siblings for unversioned rolling-deployment clients', async () => {
-    const remote = makeClinicalRecord();
-    remote.beds.H2C1 = {
-      ...remote.beds.H2C1,
-      evaluationScores: { downton: { total: 3 } },
-      vitalSigns: { heartRate: 76 },
-    } as never;
-    const { fieldContractVersion: _removed, ...payload } = makePayload();
-    const admin = createClinicalAdminMock(remote);
+  it('rejects retired v1 / unversioned payloads at validation', async () => {
+    const admin = createClinicalAdminMock();
+    const { fieldContractVersion: _removed, ...unversionedPayload } = makePayload();
+    void _removed;
 
-    await createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-      data: payload,
-      ...makeContext(),
-    });
-
-    expect(admin.set.mock.calls[0]?.[1]?.beds?.H2C1).toMatchObject({
-      evaluationScores: { braden: { total: 17 }, downton: { total: 3 } },
-      vitalSigns: { systolic: 120, heartRate: 76 },
-    });
+    await expect(
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: unversionedPayload,
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: { ...makePayload(), fieldContractVersion: 1 },
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(admin.set).not.toHaveBeenCalled();
   });
 });
