@@ -2,7 +2,7 @@ import type { CudyrReportRow, CudyrReportStatus } from '@/types/domain/cudyrRepo
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import type { CudyrCaptureReceipt } from '@/types/domain/cudyrCapture';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 
 export const cudyrCaptureState = (
   receipts: CudyrCaptureReceipt[]
@@ -81,9 +81,9 @@ export const reconcileCudyrDischarge = (row: CudyrReportRow): CudyrReportRow => 
   // time (08:00-11:59) or an early evening application time.
   const cutoffInstant = cudyrReferenceInstant(row.date);
   const cutoff = cutoffInstant
-    ? calendarStampInClinicalTimeZone(new Date(cutoffInstant))
-    : row.referenceAt && Number.isFinite(Date.parse(row.referenceAt))
-      ? calendarStampInClinicalTimeZone(new Date(row.referenceAt))
+    ? readClinicalTimestamp(cutoffInstant)
+    : row.referenceAt
+      ? readClinicalTimestamp(row.referenceAt)
       : null;
   const actual = row.correction?.actualDischarge;
   // HHR transfers are external evacuations/egresos (receivingCenter + evacuationMethod).

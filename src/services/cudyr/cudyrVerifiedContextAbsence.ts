@@ -6,7 +6,7 @@ import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import { monthlySourceIsFinal } from './cudyrMonthlyProjection';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 import {
   byEpisodeDay,
   compactNameKey,
@@ -24,11 +24,13 @@ import {
 const seedReviewedAbsenceRow = (entry: CudyrVerifiedContextEntry) => {
   const target = createCudyrRecoveredRow(entry.date, entry.patientName!, entry.document);
   target.clinicalEpisodeId = entry.clinicalEpisodeId;
-  const stamp = calendarStampInClinicalTimeZone(new Date(entry.admissionAt));
+  const stamp = readClinicalTimestamp(entry.admissionAt);
   const cutoff = cudyrReferenceInstant(entry.date);
   const hours = cutoff ? (Date.parse(cutoff) - Date.parse(entry.admissionAt)) / HOUR_MS : -1;
-  target.admissionDate = stamp.iso;
-  target.admissionTime = stamp.hhmm;
+  if (stamp) {
+    target.admissionDate = stamp.iso;
+    target.admissionTime = stamp.hhmm;
+  }
   target.hospitalAdmissionAt = entry.admissionAt;
   target.bedId = entry.bedId;
   target.bedName = entry.bedName;

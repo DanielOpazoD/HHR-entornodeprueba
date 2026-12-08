@@ -6,7 +6,7 @@ import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import { monthlySourceIsFinal } from './cudyrMonthlyProjection';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 import {
   byEpisodeDay,
   HOUR_MS,
@@ -176,7 +176,8 @@ const applyReviewedSourceCell = (
   }
   const cutoff = cudyrReferenceInstant(entry.date);
   if (!cutoff || !reviewedStayIsValid(entry)) return;
-  const stamp = calendarStampInClinicalTimeZone(new Date(entry.admissionAt));
+  const stamp = readClinicalTimestamp(entry.admissionAt);
+  if (!stamp) return;
   const mergedRows = [target, ...sourceRows];
   const { evaluationOwner, evaluation } = reviewedCellEvaluation(mergedRows, cell);
   const row: CudyrReportRow = {
