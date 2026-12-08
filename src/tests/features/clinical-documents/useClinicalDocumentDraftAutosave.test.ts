@@ -414,4 +414,53 @@ describe('useClinicalDocumentDraftAutosave', () => {
       })
     );
   });
+
+  it('retains a failed draft for manual or online retry and pauses autosave on pending remote update', async () => {
+    const draft = buildDraft('<p>Borrador offline</p>');
+    const dispatch = vi.fn();
+    const draftRef = { current: draft };
+    const lastPersistedSnapshotRef = { current: '' };
+
+    executePersistClinicalDocumentEditorDraft
+      .mockRejectedValueOnce(new Error('network_down'))
+      .mockResolvedValueOnce({ status: 'success', data: draft, issues: [] });
+
+    const { rerender } = renderHook(
+      ({ hasPendingRemoteUpdate }) =>
+        useClinicalDocumentDraftAutosave({
+          draft,
+          pendingSnapshot: serializeClinicalDocument(draft),
+          hasPendingRemoteUpdate,
+          canEdit: true,
+          isActive: true,
+          hospitalId: 'hhr',
+          role: 'doctor_urgency',
+          persistReason: 'autosave',
+          user: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
+          dispatch,
+          draftRef,
+          lastPersistedSnapshotRef,
+        }),
+      { initialProps: { hasPendingRemoteUpdate: true } }
+    );
+
+    // Remote conflict pauses automatic overwrite.
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(executePersistClinicalDocumentEditorDraft).not.toHaveBeenCalled();
+
+    // Once resolved, autosave attempts, fails, and retries automatically on window online.
+    rerender({ hasPendingRemoteUpdate: false });
+    await act(() => vi.advanceTimersByTimeAsync(900));
+    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'AUTOSAVE_FAILED',
+      message: 'network_down',
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
+    });
+    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(2);
+  });
 });

@@ -1,6 +1,7 @@
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { getClinicalDocumentDefinition } from '@/domain/clinical-documents/definitions';
 import { CURRENT_CLINICAL_DOCUMENT_SCHEMA_VERSION } from '@/domain/clinical-documents/schema';
+import { compactClinicalDocumentVersionHistory } from '@/domain/clinical-documents/versionHistory';
 
 const normalizeClinicalDocumentSectionTitle = (title: string, fallback: string): string => {
   const normalized = title.trim().replace(/\s+/g, ' ');
@@ -60,4 +61,10 @@ export const hydrateClinicalDocumentRecord = (
 
 export const normalizeClinicalDocumentForPersistence = (
   record: ClinicalDocumentRecord
-): ClinicalDocumentRecord => applyClinicalDocumentDefinitionDefaults(record);
+): ClinicalDocumentRecord => {
+  const normalized = applyClinicalDocumentDefinitionDefaults(record);
+  return {
+    ...normalized,
+    versionHistory: compactClinicalDocumentVersionHistory(normalized.versionHistory),
+  };
+};

@@ -1,6 +1,6 @@
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { UserRole } from '@/types/authRoleTypes';
 import type { ConfirmOptions } from '@/context/uiContracts';
@@ -76,13 +76,22 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
   signatureProfile,
 }: UseClinicalDocumentWorkspaceDocumentActionsParams) => {
   const { logClinicalDocumentCreated } = useAuditContext();
+  const isCreatingRef = useRef(false);
+  const duplicatingIdRef = useRef<string | null>(null);
+  const [isCreatingDocument, setIsCreatingDocument] = useState(false);
+  const [duplicatingDocumentId, setDuplicatingDocumentId] = useState<string | null>(null);
 
   const createDocument = useCallback(async () => {
     if (!canEdit || !user) {
       notify.warning('Permiso insuficiente', 'No tienes permisos para crear documentos clínicos.');
       return;
     }
+    if (isCreatingRef.current) {
+      return;
+    }
 
+    isCreatingRef.current = true;
+    setIsCreatingDocument(true);
     try {
       const actor = buildClinicalDocumentActor(user, role);
       const templateId = selectedTemplateId || templates[0]?.id || 'epicrisis';
@@ -145,6 +154,9 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         issues: [errorMessage],
       });
       notify.error('No se pudo crear el documento', errorMessage);
+    } finally {
+      isCreatingRef.current = false;
+      setIsCreatingDocument(false);
     }
   }, [
     canEdit,
@@ -200,7 +212,12 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         );
         return;
       }
+      if (duplicatingIdRef.current !== null) {
+        return;
+      }
 
+      duplicatingIdRef.current = document.id;
+      setDuplicatingDocumentId(document.id);
       try {
         const actor = buildClinicalDocumentActor(user, role);
         const duplicatedRecord = duplicateClinicalDocumentDraft(document, actor);
@@ -259,6 +276,9 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
           context: { sourceDocumentId: document.id },
         });
         notify.error('No se pudo duplicar el documento', errorMessage);
+      } finally {
+        duplicatingIdRef.current = null;
+        setDuplicatingDocumentId(null);
       }
     },
     [
@@ -290,7 +310,9 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
 
   return {
     createDocument,
+    isCreatingDocument,
     handleDuplicateDocument,
+    duplicatingDocumentId,
     handleDeleteDocument,
     handleImportJson,
     handleImportWithAi,

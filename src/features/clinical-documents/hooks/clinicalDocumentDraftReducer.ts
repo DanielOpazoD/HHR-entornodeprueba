@@ -52,6 +52,7 @@ export interface ClinicalDocumentDraftBaseState {
 export interface ClinicalDocumentDraftReducerState {
   draft: ClinicalDocumentRecord | null;
   isSaving: boolean;
+  autosaveError: string | null;
   hasPendingRemoteUpdate: boolean;
   baseState: ClinicalDocumentDraftBaseState;
   pendingRemoteState: ClinicalDocumentDraftBaseState;
@@ -66,6 +67,7 @@ export type ClinicalDocumentDraftAction =
     }
   | { type: 'REMOTE_UPDATE_RECEIVED'; document: ClinicalDocumentRecord; snapshot: string }
   | { type: 'APPLY_REMOTE_UPDATE' }
+  | { type: 'DISMISS_REMOTE_UPDATE' }
   | { type: 'PATCH_FIELD'; fieldId: string; value: string }
   | { type: 'PATCH_FIELD_LABEL'; fieldId: string; label: string }
   | { type: 'SET_FIELD_VISIBILITY'; fieldId: string; visible: boolean }
@@ -110,7 +112,7 @@ export type ClinicalDocumentDraftAction =
       savedSnapshot: string;
     }
   | { type: 'AUTOSAVE_SUCCEEDED'; document: ClinicalDocumentRecord; snapshot: string }
-  | { type: 'AUTOSAVE_FAILED' }
+  | { type: 'AUTOSAVE_FAILED'; message?: string }
   | { type: 'SET_IS_SAVING'; value: boolean };
 
 const emptyBaseState = (): ClinicalDocumentDraftBaseState => ({
@@ -132,6 +134,7 @@ export const createClinicalDocumentDraftReducerInitialState =
   (): ClinicalDocumentDraftReducerState => ({
     draft: null,
     isSaving: false,
+    autosaveError: null,
     hasPendingRemoteUpdate: false,
     baseState: emptyBaseState(),
     pendingRemoteState: emptyBaseState(),
@@ -152,6 +155,7 @@ const commitDocumentAsBase = (
 ): ClinicalDocumentDraftReducerState => ({
   ...state,
   draft: document ? structuredClone(document) : null,
+  autosaveError: null,
   hasPendingRemoteUpdate: false,
   baseState: buildClinicalDocumentDraftBaseState(document, snapshot),
   pendingRemoteState: emptyBaseState(),
@@ -184,6 +188,12 @@ export const clinicalDocumentDraftReducer = (
         state.pendingRemoteState.document,
         state.pendingRemoteState.snapshot
       );
+    case 'DISMISS_REMOTE_UPDATE':
+      return {
+        ...state,
+        hasPendingRemoteUpdate: false,
+        pendingRemoteState: emptyBaseState(),
+      };
     case 'PATCH_FIELD':
       return patchDraft(state, draft => ({
         ...draft,
@@ -345,6 +355,7 @@ export const clinicalDocumentDraftReducer = (
       return {
         ...state,
         isSaving: true,
+        autosaveError: null,
       };
     case 'AUTOSAVE_COMMIT_BASE': {
       if (state.draft?.id !== action.document.id) {
@@ -354,6 +365,7 @@ export const clinicalDocumentDraftReducer = (
       return {
         ...state,
         isSaving: false,
+        autosaveError: null,
         baseState: buildClinicalDocumentDraftBaseState(action.document, action.requestedSnapshot),
         hasPendingRemoteUpdate: state.hasPendingRemoteUpdate && !matchesPendingRemote,
         pendingRemoteState: matchesPendingRemote ? emptyBaseState() : state.pendingRemoteState,
@@ -368,6 +380,7 @@ export const clinicalDocumentDraftReducer = (
       return {
         ...state,
         isSaving: false,
+        autosaveError: action.message || 'No se pudieron guardar los cambios.',
       };
     case 'SET_IS_SAVING':
       return {

@@ -1,10 +1,10 @@
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import { FileText } from 'lucide-react';
 
 import { BaseModal } from '@/components/shared/BaseModal';
-
+import { useOptionalUI } from '@/context/UIContext';
 import { ClinicalDocumentsWorkspace } from '@/features/clinical-documents/components/ClinicalDocumentsWorkspace';
 
 interface ClinicalDocumentsModalProps {
@@ -23,10 +23,38 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
   bedId,
 }) => {
   const headerActionsId = React.useId();
+  const ui = useOptionalUI();
+  const hasUnsavedGuardRef = useRef(false);
+  const handleUnsavedStateChange = useCallback((hasUnsavedOrError: boolean) => {
+    hasUnsavedGuardRef.current = hasUnsavedOrError;
+  }, []);
+
+  const handleRequestClose = useCallback(() => {
+    if (!hasUnsavedGuardRef.current || !ui?.confirm) {
+      onClose();
+      return;
+    }
+
+    void ui
+      .confirm({
+        title: 'Cambios sin guardar',
+        message:
+          'Este documento tiene cambios pendientes o un error al guardar. Si cierras ahora podrías perder tus últimas ediciones.',
+        confirmText: 'Cerrar sin guardar',
+        cancelText: 'Seguir editando',
+        variant: 'warning',
+      })
+      .then(confirmed => {
+        if (confirmed) {
+          onClose();
+        }
+      });
+  }, [onClose, ui]);
+
   return (
     <BaseModal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleRequestClose}
       title={
         <span className="block text-base font-bold text-slate-800 leading-tight">
           Documentos Clínicos
@@ -51,6 +79,7 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
         bedId={bedId}
         isActive={isOpen}
         headerActionsContainerId={headerActionsId}
+        onUnsavedStateChange={handleUnsavedStateChange}
       />
     </BaseModal>
   );

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { ClinicalDocumentStatusBar } from '@/features/clinical-documents/components/ClinicalDocumentStatusBar';
 
@@ -68,5 +68,23 @@ describe('ClinicalDocumentStatusBar', () => {
     const indicator = screen.getByRole('status');
     expect(indicator).toHaveAttribute('data-autosave-phase', 'saved');
     expect(indicator).toHaveAccessibleName(/cambios guardados a las \d{2}:\d{2}/i);
+  });
+
+  it('shows an alert state with a retry button when autosave fails', () => {
+    const onRetryAutosave = vi.fn();
+    render(
+      <ClinicalDocumentStatusBar
+        {...defaultStatusProps}
+        hasLocalDraftChanges={true}
+        isSaving={false}
+        autosaveError="Sin conexión a internet"
+        onRetryAutosave={onRetryAutosave}
+      />
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('data-autosave-phase', 'error');
+    fireEvent.click(screen.getByRole('button', { name: /reintentar/i }));
+    expect(onRetryAutosave).toHaveBeenCalledTimes(1);
   });
 });

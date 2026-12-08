@@ -9,6 +9,7 @@ import {
 } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import type { ClinicalDocumentPort } from '@/application/ports/clinicalDocumentPort';
+import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 
 const actor = {
   uid: 'u1',
@@ -159,5 +160,47 @@ describe('clinicalDocumentUseCases', () => {
         }),
       ])
     );
+  });
+
+  it('coalesces rapid autosaves and caps versionHistory at 30 entries to prevent Firestore 1 MiB overflow', async () => {
+    vi.useFakeTimers();
+    try {
+      const saveDraft = vi.fn(async record => record);
+      const port = { saveDraft } as unknown as ClinicalDocumentPort;
+      const largeBody = '<p>Evolución clínica detallada con antecedentes y plan.</p>'.repeat(180);
+      let current: ClinicalDocumentRecord = buildDraft();
+      current.sections = current.sections.map(section => ({ ...section, content: largeBody }));
+
+      let now = new Date('2026-04-24T10:00:00.000Z').getTime();
+      // 100 autosaves: 50 rapid pauses within 5-min bursts + 50 across 10-min intervals.
+      for (let i = 0; i < 100; i += 1) {
+        now += i % 2 === 0 ? 15_000 : 10 * 60_000;
+        vi.setSystemTime(now);
+        current = {
+          ...current,
+          sections: current.sections.map((section, idx) =>
+            idx === 0 ? { ...section, content: `${largeBody} #${i}` } : section
+          ),
+        };
+        const result = await executePersistClinicalDocumentDraft(
+          current,
+          'hhr',
+          actor,
+          'autosave',
+          {
+            clinicalDocumentPort: port,
+          }
+        );
+        expect(result.status).toBe('success');
+        current = result.data!;
+      }
+
+      expect(current.versionHistory.length).toBeLessThanOrEqual(30);
+      expect(current.versionHistory[0]?.sectionSnapshots).toBeUndefined();
+      expect(current.versionHistory.at(-1)?.sectionSnapshots?.length).toBeGreaterThan(0);
+      expect(JSON.stringify(current).length).toBeLessThan(650_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

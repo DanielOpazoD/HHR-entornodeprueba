@@ -6,6 +6,15 @@ import type {
   ClinicalDocumentValidationIssue,
 } from '@/domain/clinical-documents/entities';
 import { hydrateClinicalDocumentRecord } from '@/domain/clinical-documents/compatibility';
+import type { ClinicalDocumentSheetDocumentActions } from '@/features/clinical-documents/components/clinicalDocumentSheetShared';
+import { serializeClinicalDocument } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
+import {
+  clinicalDocumentDraftReducer,
+  createClinicalDocumentDraftReducerInitialState,
+  type ClinicalDocumentDraftBaseState,
+} from '@/features/clinical-documents/hooks/clinicalDocumentDraftReducer';
+import { useClinicalDocumentDraftAutosave } from '@/features/clinical-documents/hooks/useClinicalDocumentDraftAutosave';
+import { useClinicalDocumentDraftRemoteSync } from '@/features/clinical-documents/hooks/useClinicalDocumentDraftRemoteSync';
 
 /** Validates a clinical document for required patient fields, sections, physician, and specialty. */
 export const validateClinicalDocument = (
@@ -54,14 +63,6 @@ export const validateClinicalDocument = (
 
   return issues;
 };
-import { serializeClinicalDocument } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
-import {
-  clinicalDocumentDraftReducer,
-  createClinicalDocumentDraftReducerInitialState,
-  type ClinicalDocumentDraftBaseState,
-} from '@/features/clinical-documents/hooks/clinicalDocumentDraftReducer';
-import { useClinicalDocumentDraftAutosave } from '@/features/clinical-documents/hooks/useClinicalDocumentDraftAutosave';
-import { useClinicalDocumentDraftRemoteSync } from '@/features/clinical-documents/hooks/useClinicalDocumentDraftRemoteSync';
 
 interface UseClinicalDocumentWorkspaceDraftParams {
   documents: ClinicalDocumentRecord[];
@@ -78,49 +79,32 @@ interface UseClinicalDocumentWorkspaceDraftParams {
   } | null;
 }
 
-export interface ClinicalDocumentWorkspaceDraftState {
+export interface ClinicalDocumentWorkspaceDraftState extends ClinicalDocumentSheetDocumentActions {
   draft: ClinicalDocumentRecord | null;
   hasLocalDraftChanges: boolean;
   setDraft: Dispatch<SetStateAction<ClinicalDocumentRecord | null>>;
   isSaving: boolean;
+  autosaveError: string | null;
+  hasPendingRemoteUpdate: boolean;
   lastSavedAt: string | undefined;
-  setIsSaving: Dispatch<SetStateAction<boolean>>;
-  validationIssues: Array<{ message: string }>;
   lastPersistedSnapshotRef: MutableRefObject<string>;
   flushPendingAutosave: () => void;
-  patchPatientField: (fieldId: string, value: string) => void;
-  patchPatientFieldLabel: (fieldId: string, label: string) => void;
-  setPatientFieldVisibility: (fieldId: string, visible: boolean) => void;
-  patchSection: (sectionId: string, content: string) => void;
-  patchSectionTitle: (sectionId: string, title: string) => void;
-  setSectionLayout: (
-    sectionId: string,
-    layout: import('@/domain/clinical-documents/entities').ClinicalDocumentSectionLayout
-  ) => void;
-  setSectionVisibility: (sectionId: string, visible: boolean) => void;
-  moveSection: (sectionId: string, direction: 'up' | 'down') => void;
-  reorderSection: (sourceSectionId: string, targetSectionId: string) => void;
-  addSection: (referenceSectionId: string, position: 'above' | 'below') => void;
-  patchDocumentTitle: (title: string) => void;
-  patchPatientInfoTitle: (title: string) => void;
-  patchFooterLabel: (kind: 'medico' | 'especialidad', title: string) => void;
-  patchDocumentMeta: (
-    patch: Partial<
-      Pick<ClinicalDocumentRecord, 'medico' | 'especialidad' | 'includePatientSignature'>
-    >
-  ) => void;
-  applyTemplate: (templateId: string) => void;
+  documentActions: ClinicalDocumentSheetDocumentActions;
+  annexActions: {
+    onPatchContent: (content: string) => void;
+    onSetIncludedInPrint: (included: boolean) => void;
+    onClear: () => void;
+  };
+  ieehActions: {
+    onPatchDraft: (
+      draft: import('@/features/clinical-documents/contracts/ieehContracts').ClinicalDocumentIeehDraft
+    ) => void;
+    onClearDraft: () => void;
+  };
   restoreTemplateContent: () => void;
   addClinicalUpdate: () => void;
-  patchAnnexContent: (content: string) => void;
-  setAnnexIncludedInPrint: (included: boolean) => void;
-  clearAnnexContent: () => void;
-  patchIeehDraft: (
-    draft: import('@/features/clinical-documents/contracts/ieehContracts').ClinicalDocumentIeehDraft
-  ) => void;
-  clearIeehDraft: () => void;
-  patchUpdateDate: (sectionId: string, date: string) => void;
-  patchUpdateTime: (sectionId: string, time: string) => void;
+  applyRemoteUpdate: () => void;
+  dismissRemoteUpdate: () => void;
 }
 
 const hydrateIncomingDocument = (
@@ -172,6 +156,7 @@ export const useClinicalDocumentWorkspaceDraft = ({
   const flushPendingAutosave = useClinicalDocumentDraftAutosave({
     draft: state.draft,
     pendingSnapshot: hasLocalDraftChanges ? draftSnapshot : null,
+    hasPendingRemoteUpdate: state.hasPendingRemoteUpdate,
     canEdit,
     isActive,
     hospitalId,
@@ -182,11 +167,6 @@ export const useClinicalDocumentWorkspaceDraft = ({
     draftRef,
     lastPersistedSnapshotRef,
   });
-
-  const validationIssues = useMemo(
-    () => (state.draft ? validateClinicalDocument(state.draft) : []),
-    [state.draft]
-  );
 
   const setDraft = useCallback<Dispatch<SetStateAction<ClinicalDocumentRecord | null>>>(
     nextDraftOrUpdater => {
@@ -215,16 +195,62 @@ export const useClinicalDocumentWorkspaceDraft = ({
     []
   );
 
-  const setIsSaving = useCallback<Dispatch<SetStateAction<boolean>>>(
-    nextValueOrUpdater => {
-      const nextValue =
-        typeof nextValueOrUpdater === 'function'
-          ? nextValueOrUpdater(state.isSaving)
-          : nextValueOrUpdater;
-      dispatch({ type: 'SET_IS_SAVING', value: nextValue });
-    },
-    [state.isSaving]
-  );
+  // React guarantees `dispatch` is referentially stable, so wrapping all pure dispatchers once
+  // prevents invalidating downstream `useMemo`/`useCallback` chains on every keystroke.
+  const stableActions = useMemo(() => {
+    const documentActions: ClinicalDocumentSheetDocumentActions = {
+      patchDocumentTitle: title => dispatch({ type: 'PATCH_DOCUMENT_TITLE', title }),
+      patchPatientInfoTitle: title => dispatch({ type: 'PATCH_PATIENT_INFO_TITLE', title }),
+      patchPatientField: (fieldId, value) => dispatch({ type: 'PATCH_FIELD', fieldId, value }),
+      patchPatientFieldLabel: (fieldId, label) =>
+        dispatch({ type: 'PATCH_FIELD_LABEL', fieldId, label }),
+      setPatientFieldVisibility: (fieldId, visible) =>
+        dispatch({ type: 'SET_FIELD_VISIBILITY', fieldId, visible }),
+      patchSectionTitle: (sectionId, title) =>
+        dispatch({ type: 'PATCH_SECTION_TITLE', sectionId, title }),
+      patchSection: (sectionId, content) => dispatch({ type: 'PATCH_SECTION', sectionId, content }),
+      setSectionLayout: (sectionId, layout) =>
+        dispatch({ type: 'PATCH_SECTION_LAYOUT', sectionId, layout }),
+      setSectionVisibility: (sectionId, visible) =>
+        dispatch({ type: 'SET_SECTION_VISIBILITY', sectionId, visible }),
+      moveSection: (sectionId, direction) =>
+        dispatch({ type: 'MOVE_SECTION', sectionId, direction }),
+      reorderSection: (sourceSectionId, targetSectionId) =>
+        dispatch({ type: 'REORDER_SECTION', sourceSectionId, targetSectionId }),
+      addSection: (referenceSectionId, position) =>
+        dispatch({ type: 'INSERT_SECTION', referenceSectionId, position }),
+      patchFooterLabel: (kind, title) => dispatch({ type: 'PATCH_FOOTER_LABEL', kind, title }),
+      patchDocumentMeta: patch => dispatch({ type: 'PATCH_DOCUMENT_META', patch }),
+      patchUpdateDate: (sectionId, date) =>
+        dispatch({ type: 'PATCH_UPDATE_DATE', sectionId, date }),
+      patchUpdateTime: (sectionId, time) =>
+        dispatch({ type: 'PATCH_UPDATE_TIME', sectionId, time }),
+    };
+
+    const annexActions = {
+      onPatchContent: (content: string) => dispatch({ type: 'PATCH_ANNEX_CONTENT', content }),
+      onSetIncludedInPrint: (included: boolean) =>
+        dispatch({ type: 'PATCH_ANNEX_INCLUDED_IN_PRINT', included }),
+      onClear: () => dispatch({ type: 'CLEAR_ANNEX_CONTENT' }),
+    };
+
+    const ieehActions = {
+      onPatchDraft: (
+        draft: import('@/features/clinical-documents/contracts/ieehContracts').ClinicalDocumentIeehDraft
+      ) => dispatch({ type: 'PATCH_IEEH_DRAFT', draft }),
+      onClearDraft: () => dispatch({ type: 'CLEAR_IEEH_DRAFT' }),
+    };
+
+    return {
+      documentActions,
+      annexActions,
+      ieehActions,
+      restoreTemplateContent: () => dispatch({ type: 'RESTORE_TEMPLATE_CONTENT' }),
+      addClinicalUpdate: () => dispatch({ type: 'ADD_CLINICAL_UPDATE' }),
+      applyRemoteUpdate: () => dispatch({ type: 'APPLY_REMOTE_UPDATE' }),
+      dismissRemoteUpdate: () => dispatch({ type: 'DISMISS_REMOTE_UPDATE' }),
+    };
+  }, []);
 
   return {
     draft: state.draft,
@@ -232,43 +258,11 @@ export const useClinicalDocumentWorkspaceDraft = ({
     lastSavedAt: state.baseState.updatedAt || undefined,
     setDraft,
     isSaving: state.isSaving,
-    setIsSaving,
-    validationIssues,
+    autosaveError: state.autosaveError,
+    hasPendingRemoteUpdate: state.hasPendingRemoteUpdate,
     lastPersistedSnapshotRef,
     flushPendingAutosave,
-    patchPatientField: (fieldId, value) => dispatch({ type: 'PATCH_FIELD', fieldId, value }),
-    patchPatientFieldLabel: (fieldId, label) =>
-      dispatch({ type: 'PATCH_FIELD_LABEL', fieldId, label }),
-    setPatientFieldVisibility: (fieldId, visible) =>
-      dispatch({ type: 'SET_FIELD_VISIBILITY', fieldId, visible }),
-    patchSection: (sectionId, content) => dispatch({ type: 'PATCH_SECTION', sectionId, content }),
-    patchSectionTitle: (sectionId, title) =>
-      dispatch({ type: 'PATCH_SECTION_TITLE', sectionId, title }),
-    setSectionLayout: (sectionId, layout) =>
-      dispatch({ type: 'PATCH_SECTION_LAYOUT', sectionId, layout }),
-    setSectionVisibility: (sectionId, visible) =>
-      dispatch({ type: 'SET_SECTION_VISIBILITY', sectionId, visible }),
-    moveSection: (sectionId, direction) => dispatch({ type: 'MOVE_SECTION', sectionId, direction }),
-    reorderSection: (sourceSectionId, targetSectionId) =>
-      dispatch({ type: 'REORDER_SECTION', sourceSectionId, targetSectionId }),
-    addSection: (referenceSectionId, position) =>
-      dispatch({ type: 'INSERT_SECTION', referenceSectionId, position }),
-    patchDocumentTitle: title => dispatch({ type: 'PATCH_DOCUMENT_TITLE', title }),
-    patchPatientInfoTitle: title => dispatch({ type: 'PATCH_PATIENT_INFO_TITLE', title }),
-    patchFooterLabel: (kind, title) => dispatch({ type: 'PATCH_FOOTER_LABEL', kind, title }),
-    patchDocumentMeta: patch => dispatch({ type: 'PATCH_DOCUMENT_META', patch }),
-    applyTemplate: templateId => dispatch({ type: 'APPLY_TEMPLATE', templateId }),
-    restoreTemplateContent: () => dispatch({ type: 'RESTORE_TEMPLATE_CONTENT' }),
-    addClinicalUpdate: () => dispatch({ type: 'ADD_CLINICAL_UPDATE' }),
-    patchAnnexContent: (content: string) => dispatch({ type: 'PATCH_ANNEX_CONTENT', content }),
-    setAnnexIncludedInPrint: (included: boolean) =>
-      dispatch({ type: 'PATCH_ANNEX_INCLUDED_IN_PRINT', included }),
-    clearAnnexContent: () => dispatch({ type: 'CLEAR_ANNEX_CONTENT' }),
-    patchIeehDraft: draft => dispatch({ type: 'PATCH_IEEH_DRAFT', draft }),
-    clearIeehDraft: () => dispatch({ type: 'CLEAR_IEEH_DRAFT' }),
-    patchUpdateDate: (sectionId: string, date: string) =>
-      dispatch({ type: 'PATCH_UPDATE_DATE', sectionId, date }),
-    patchUpdateTime: (sectionId: string, time: string) =>
-      dispatch({ type: 'PATCH_UPDATE_TIME', sectionId, time }),
+    ...stableActions,
+    ...stableActions.documentActions,
   };
 };
