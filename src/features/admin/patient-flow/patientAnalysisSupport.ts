@@ -117,7 +117,8 @@ export const harmonizePatientConflictHistory = async ({
     }
 
     // Audit BEFORE mutating patient identity so the trail precedes the change. PATIENT_HARMONIZED
-    // is declared best-effort-observable in scripts/clinical-mutation-audit-policy.json: auditCore
+    // is declared best-effort-observable in CLINICAL_MUTATION_AUDIT_POLICY
+    // (src/tests/build/clinicalMutationAuditPolicyScript.test.ts): auditCore
     // reports a refused or failed write itself, and the batch goes on so no day is left half done
     // (true fail-closed would route this batch through executeWriteAuditEvent; follow-up).
     await auditPort

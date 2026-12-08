@@ -47,7 +47,7 @@ Budgets monitoreables en `Admin > System Health` y telemetría de sync:
 
 Regla operativa:
 
-- Los presupuestos de pendientes incluyen `PENDING` y `PROCESSING`, como define el [runbook de sincronización](RUNBOOK_SYNC_RESILIENCE.md#procedimiento-22-estados-del-outbox-y-accion-humana).
+- Los presupuestos de pendientes incluyen `PENDING` y `PROCESSING`, como define el [runbook de sincronización](RUNBOOK_SYNC_RESILIENCE.md#estados-del-outbox-y-accion-segura).
 - si `getSyncQueueTelemetry()` devuelve `readState = unavailable`, tratar el estado de sync como
   `blocked` aunque los contadores aparezcan en `0`; primero revisar `IndexedDB` y telemetría de sync.
 
@@ -94,7 +94,7 @@ Regla operativa:
 Si una superficie cruza `near-limit`:
 
 1. correr `npm run build`
-2. correr `npm run check:bundle-budget` (evalúa budgets y margen de las superficies vigiladas; si entra en `blocking`, imprime el informe Markdown detallado)
+2. correr `npm run check:bundle-budget` (evalúa budgets y margen de las superficies vigiladas; si entra en `blocking`, imprime el informe de texto en consola y falla el gate)
 3. revisar que la dependencia siga detrás de su loader (`loadHeicConverter`,
    `loadPdfJsTextRuntime`, `loadPdfLibGenerationRuntime`)
 4. actualizar este runbook solo si cambia el criterio operativo, no por drift normal de bytes

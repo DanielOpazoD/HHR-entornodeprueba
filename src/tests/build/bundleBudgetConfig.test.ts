@@ -133,15 +133,9 @@ describe('bundle budget config', () => {
         '^assets/terminologyService-.*\\.js$',
         '^assets/fonasaDatabase-.*\\.js$',
         '^assets/vendor-heic2any-.*\\.js$',
-        '^assets/applyClinicalEnrichmentBatch-.*\\.js$',
-        '^assets/applyHistoricalCudyr-.*\\.js$',
-        '^assets/clinicalFillRunner-.*\\.js$',
         '^assets/RayenImportButton-.*\\.js$',
-        '^assets/clinicalEnrichmentBatchPayload-.*\\.js$',
         '^assets/PatientDocumentManagerDialog-.*\\.js$',
         '^assets/ClinicalPanelDrawer-.*\\.js$',
-        '^assets/RayenSyncHistoryModal-.*\\.js$',
-        '^assets/perfAuditReport-.*\\.js$',
       ])
     );
   });

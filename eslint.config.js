@@ -3,37 +3,51 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import react from 'eslint-plugin-react';
 import tseslint from 'typescript-eslint';
-import { publicImportBoundaryRule } from './scripts/lib/publicImportBoundaryRule.mjs';
-import { featureBoundaryRule } from './scripts/lib/eslint/featureBoundaryRule.mjs';
+import {
+  featureBoundaryRule,
+  publicImportBoundaryRule,
+} from './scripts/lib/eslint/featureBoundaryRule.mjs';
 import { remoteAdmissionRule } from './scripts/lib/eslint/remoteAdmissionRule.mjs';
 import { QUEUE_REMOVAL_HOMES, queueRemovalRule } from './scripts/lib/eslint/queueRemovalRule.mjs';
 import { sessionRawReadRule } from './scripts/lib/eslint/sessionRawReadRule.mjs';
-import { neverCastRule, unknownCastRule } from './scripts/lib/eslint/unknownCastRule.mjs';
 import {
   ADMIN_TABS_FRAME_RESTRICTION,
   AUDIT_CONTRACT_RESTRICTION,
   BASE_MODAL_ENTRYPOINT_RESTRICTION,
+  BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
+  CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION,
   CUDYR_FUNCTIONS_DOOR_RESTRICTION,
   DATA_ACCESS_RESTRICTION,
   DAY_WINDOW_RESTRICTION,
   EPISODE_KEY_BUILD_RESTRICTION,
   EPISODE_KEY_PARSE_RESTRICTION,
   FEATURES_WITHOUT_DIRECT_DATA_ACCESS,
+  FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
   FUNCTIONS_ROLE_RESTRICTIONS,
   FUNCTIONS_V1_RESTRICTION,
+  INLINE_CODE_IMPORT_RESTRICTION,
+  NATIVE_DIALOG_RESTRICTION,
   NETLIFY_ROLE_RESTRICTIONS,
   REEXPORT_ONLY_RESTRICTION,
+  ROLE_PERMISSIONS_DOOR_RESTRICTION,
   ROLE_RESTRICTIONS,
   RUT_REGEX_RESTRICTION,
   SESSION_MESSAGE_RESTRICTION,
+  STAFF_NAME_FOLD_RESTRICTION,
   TEST_DAILY_RECORD_DOUBLE_CAST_RESTRICTION,
+  discardedAuditOutcomeRule,
+  neverCastRule,
   syntaxRestrictions,
+  testModifierRule,
+  unknownCastRule,
 } from './scripts/lib/eslint/syntaxRestrictions.mjs';
 
 const HHR_PLUGIN = {
   rules: {
     'feature-boundaries': featureBoundaryRule,
     'public-import-boundaries': publicImportBoundaryRule,
+    'no-test-modifiers': testModifierRule,
+    'no-discarded-audit-outcome': discardedAuditOutcomeRule,
   },
 };
 
@@ -126,10 +140,22 @@ export default tseslint.config(
   },
   {
     // Role decisions are enforced separately in src/, functions/lib/ and netlify/functions/;
-    // e2e and helper scripts keep role literals out of this rule.
+    // e2e and helper scripts keep role/browser-runtime literals out of this rule.
     files: ['**/*.{ts,tsx}'],
     ignores: ['src/**', 'netlify/functions/**'],
-    rules: { 'no-restricted-syntax': syntaxRestrictions({ omit: ROLE_RESTRICTIONS }) },
+    rules: {
+      'no-restricted-syntax': syntaxRestrictions({
+        omit: [
+          ...ROLE_RESTRICTIONS,
+          ...BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
+          NATIVE_DIALOG_RESTRICTION,
+          INLINE_CODE_IMPORT_RESTRICTION,
+          STAFF_NAME_FOLD_RESTRICTION,
+          FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
+          ROLE_PERMISSIONS_DOOR_RESTRICTION,
+        ],
+      }),
+    },
   },
   {
     // The sender of the session message.
@@ -178,12 +204,41 @@ export default tseslint.config(
     },
   },
   {
-    // The owner of role decisions and of «¿puede escribir este día?».
+    // The owner of role decisions, permissions door and «¿puede escribir este día?».
     files: ['src/shared/access/**/*.ts'],
     rules: {
       'no-restricted-syntax': syntaxRestrictions({
-        omit: [...ROLE_RESTRICTIONS, DAY_WINDOW_RESTRICTION],
+        omit: [...ROLE_RESTRICTIONS, DAY_WINDOW_RESTRICTION, ROLE_PERMISSIONS_DOOR_RESTRICTION],
       }),
+    },
+  },
+  {
+    // Browser runtime adapter homes and email browser runtime controller.
+    files: [
+      'src/shared/runtime/**/*.{ts,tsx}',
+      'src/features/census/email/controllers/censusEmailBrowserRuntimeController.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': syntaxRestrictions({
+        omit: [...BROWSER_RUNTIME_ADAPTER_RESTRICTIONS, NATIVE_DIALOG_RESTRICTION],
+      }),
+    },
+  },
+  {
+    // Firestore runtime door homes.
+    files: [
+      'src/services/storage/firestore/firestoreServiceRuntime.ts',
+      'src/services/repositories/repositoryFirestoreRuntime.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': syntaxRestrictions({ omit: [FIRESTORE_RUNTIME_IMPORT_RESTRICTION] }),
+    },
+  },
+  {
+    // Staff name folding homes.
+    files: ['src/services/staff/nurseIdentity.ts', 'src/services/staff/eloisaStaffIdentity.ts'],
+    rules: {
+      'no-restricted-syntax': syntaxRestrictions({ omit: [STAFF_NAME_FOLD_RESTRICTION] }),
     },
   },
   {
@@ -220,6 +275,15 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/features/census/controllers/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.*', 'src/features/census/controllers/censusBrowserRuntimeAdapter.ts'],
+    rules: {
+      'no-restricted-syntax': syntaxRestrictions({
+        add: [CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION],
+      }),
+    },
+  },
+  {
     // Tests assert the page bridge of the session message, build their own document text,
     // exercise the legacy readers they guard and pick roles to test with.
     files: ['src/tests/**/*.{ts,tsx}'],
@@ -231,6 +295,12 @@ export default tseslint.config(
           EPISODE_KEY_PARSE_RESTRICTION,
           ...ROLE_RESTRICTIONS,
           DAY_WINDOW_RESTRICTION,
+          ...BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
+          NATIVE_DIALOG_RESTRICTION,
+          INLINE_CODE_IMPORT_RESTRICTION,
+          STAFF_NAME_FOLD_RESTRICTION,
+          FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
+          ROLE_PERMISSIONS_DOOR_RESTRICTION,
         ],
         add: [TEST_DAILY_RECORD_DOUBLE_CAST_RESTRICTION],
       }),
@@ -419,5 +489,56 @@ export default tseslint.config(
     ignores: ['**/*.d.ts', '**/tests/**', '**/*.test.*', '**/*.spec.*', ...QUEUE_REMOVAL_HOMES],
     plugins: { queue: { rules: { 'removal-home': queueRemovalRule } } },
     rules: { 'queue/removal-home': 'error' },
+  },
+  {
+    // Global production module-size cap (replaces scripts/check-module-size.mjs).
+    files: ['src/**/*.{ts,tsx}', 'functions/lib/**/*.js', 'netlify/functions/**/*.{ts,js}'],
+    ignores: ['**/*.d.ts', '**/tests/**', '**/*.test.*', '**/*.spec.*'],
+    rules: {
+      'max-lines': ['error', { max: 600, skipBlankLines: false, skipComments: false }],
+    },
+  },
+  {
+    // Focused/skipped test governance (replaces scripts/check-test-governance.mjs).
+    files: ['src/tests/**/*.{ts,tsx,js,jsx}'],
+    plugins: { hhr: HHR_PLUGIN },
+    rules: {
+      'hhr/no-test-modifiers': ['error', { allowSkip: false }],
+    },
+  },
+  {
+    files: ['src/tests/security/firestore-rules.test.ts'],
+    plugins: { hhr: HHR_PLUGIN },
+    rules: {
+      'hhr/no-test-modifiers': ['error', { allowSkip: true }],
+    },
+  },
+  {
+    // Production clinical audit outcome guard (replaces scripts/check-clinical-mutation-audit-policy.mjs).
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.d.ts', '**/tests/**', '**/*.test.*', '**/*.spec.*', '**/*.stories.*'],
+    plugins: { hhr: HHR_PLUGIN },
+    rules: {
+      'hhr/no-discarded-audit-outcome': 'error',
+    },
+  },
+  {
+    // Core services use loggerService instead of raw console.
+    files: [
+      'src/services/repositories/**/*.{ts,tsx}',
+      'src/services/exporters/**/*.{ts,tsx}',
+      'src/services/pdf/**/*.{ts,tsx}',
+      'src/services/admin/**/*.{ts,tsx}',
+      'src/features/admin/services/**/*.{ts,tsx}',
+      'src/features/analytics/services/**/*.{ts,tsx}',
+      'src/features/clinical-documents/services/**/*.{ts,tsx}',
+      'src/features/prescriptions/services/**/*.{ts,tsx}',
+      'src/features/wound-care/services/**/*.{ts,tsx}',
+      'src/services/storage/sync/**/*.{ts,tsx}',
+      'src/services/session/**/*.{ts,tsx}',
+      'src/features/rayen-import/**/*.{ts,tsx}',
+    ],
+    ignores: ['**/*.test.*', '**/*.spec.*'],
+    rules: { 'no-console': ['error', {}] },
   }
 );

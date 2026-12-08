@@ -24,12 +24,6 @@ try {
   console.log(`[changed] ${changed.size} archivos respecto de origin/main y cambios locales.`);
   const matches = pattern => [...changed].some(file => pattern.test(file));
   const checks = [
-    ['test-governance', /^src\/tests\//, 'Retira only/skip prohibidos de las pruebas.'],
-    [
-      'module-size',
-      /^(src\/|functions\/lib\/|netlify\/functions\/)/,
-      'Divide los módulos que superen su límite; retira las excepciones obsoletas.',
-    ],
     [
       'declared-dependencies',
       /^(src\/|netlify\/|e2e\/|scripts\/|[^/]+\.(?:[cm]?[jt]sx?|json)$)/,

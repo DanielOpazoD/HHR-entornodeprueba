@@ -9,7 +9,7 @@ Diagnosticar rápido fallos de build, bundling y runtime en `netlify/functions`.
 - `package.json`
 - `.nvmrc`
 - `netlify.toml`
-- `scripts/config/serverless-sensitive-coverage.json` y `src/shared/contracts/serverless.ts`
+- `src/shared/contracts/serverless.ts`
 
 ## Checklist de pre-deploy
 
@@ -79,7 +79,7 @@ Los flujos clínicos autenticados de correo, IA, MMRAD, Syslab/Exalab y proxy de
 - El cliente de correo restante en Netlify (`netlify/functions/lib/gmailClient.ts`, usado por
   `operational-telemetry*` y `eloisa-drift-alert`) invoca directamente la API REST de Gmail +
   OAuth2 sin depender de `googleapis`.
-- Variables de runtime serverless: revisar `scripts/config/serverless-sensitive-coverage.json` y `.env.example`.
+- Variables de runtime serverless: revisar `.env.example` y `src/shared/contracts/serverless.ts`.
 - Providers AI: revisar `docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md`.
 - Dependencias externas del bundler Netlify (`netlify.toml`): `xlsx-populate` y `exceljs` ya no se
   empaquetan en Netlify (la exportación protegida del correo de censo vive en Cloud Functions Gen 2

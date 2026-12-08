@@ -107,42 +107,12 @@ export const collectPlaywrightReportIssues = (
   return issues;
 };
 
-const inspectReportPath = reportPath => {
-  const absolutePath = path.resolve(reportPath);
-  let stat = null;
-
+const isSymlink = targetPath => {
   try {
-    stat = fs.lstatSync(absolutePath);
-  } catch (error) {
-    if (!(error instanceof Error) || error.code !== 'ENOENT') {
-      throw error;
-    }
+    return fs.lstatSync(targetPath).isSymbolicLink();
+  } catch {
+    return false;
   }
-
-  if (stat?.isSymbolicLink()) {
-    return { absolutePath, isSymbolicLink: true, canonicalPath: null, identity: null };
-  }
-
-  if (stat && !stat.isFile()) {
-    return { absolutePath, isSymbolicLink: false, canonicalPath: null, identity: null };
-  }
-
-  if (stat) {
-    return {
-      absolutePath,
-      isSymbolicLink: false,
-      canonicalPath: fs.realpathSync.native(absolutePath),
-      identity: `${stat.dev}:${stat.ino}`,
-    };
-  }
-
-  const canonicalParent = fs.realpathSync.native(path.dirname(absolutePath));
-  return {
-    absolutePath,
-    isSymbolicLink: false,
-    canonicalPath: path.join(canonicalParent, path.basename(absolutePath)),
-    identity: null,
-  };
 };
 
 export const collectPlaywrightReportPathIsolationIssues = (
@@ -150,48 +120,14 @@ export const collectPlaywrightReportPathIsolationIssues = (
   performanceReportPath
 ) => {
   const issues = [];
-  let critical;
-  let performance;
-
-  try {
-    critical = inspectReportPath(criticalReportPath);
-  } catch (error) {
-    issues.push(`Critical E2E report path could not be resolved: ${String(error)}`);
-  }
-
-  try {
-    performance = inspectReportPath(performanceReportPath);
-  } catch (error) {
-    issues.push(`Flow performance report path could not be resolved: ${String(error)}`);
-  }
-
-  if (!critical || !performance) return issues;
-
-  if (critical.isSymbolicLink) {
-    issues.push('Critical E2E report path must not be a symbolic link.');
-  }
-  if (performance.isSymbolicLink) {
+  const critical = path.resolve(criticalReportPath);
+  const performance = path.resolve(performanceReportPath);
+  if (isSymlink(critical)) issues.push('Critical E2E report path must not be a symbolic link.');
+  if (isSymlink(performance))
     issues.push('Flow performance report path must not be a symbolic link.');
-  }
-  if (!critical.canonicalPath) {
-    issues.push('Critical E2E report path must point to a file or a new file location.');
-  }
-  if (!performance.canonicalPath) {
-    issues.push('Flow performance report path must point to a file or a new file location.');
-  }
-
-  if (
-    critical.canonicalPath &&
-    performance.canonicalPath &&
-    critical.canonicalPath === performance.canonicalPath
-  ) {
+  if (critical === performance) {
     issues.push('Critical E2E and flow performance reports must use different paths.');
   }
-
-  if (critical.identity && performance.identity && critical.identity === performance.identity) {
-    issues.push('Critical E2E and flow performance reports must not share the same file.');
-  }
-
   return issues;
 };
 

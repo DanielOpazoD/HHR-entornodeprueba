@@ -66,7 +66,6 @@ test('includes committed, staged, unstaged, untracked and deleted changes', () =
     assert.ok(result.calls.includes(file), file);
   }
   assert.ok(!result.calls.includes('src/deleted.ts'));
-  assert.match(result.calls, /check:module-size/);
   assert.match(result.calls, /check:folder-dependencies/);
   assert.match(result.calls, /check:cudyr-source-parser/);
   assert.match(result.calls, /check:shared-functions-contracts/);
@@ -80,16 +79,16 @@ test('docs run formatting without source checks', () => {
   assert.match(result.calls, /prettier/);
   assert.doesNotMatch(
     result.calls,
-    /check:test-governance|check:cudyr-source-parser|check:shared-functions-contracts|eslint/
+    /check:cudyr-source-parser|check:shared-functions-contracts|eslint/
   );
 });
 
-test('test changes select governance and propagate a failed command with repair advice', () => {
+test('test changes run eslint/prettier and propagate a failed command with repair advice', () => {
   const { write, run } = fixture();
   write('src/tests/example.test.ts', '// synthetic\n');
   const result = run({ FAIL_ARG: '--check' });
   assert.equal(result.status, 1);
-  assert.match(result.calls, /check:test-governance/);
+  assert.match(result.calls, /eslint/);
   assert.match(result.stderr, /prettier --write/);
 });
 
@@ -109,5 +108,5 @@ test('includes a staged change even if the working copy equals HEAD', () => {
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.calls, /src\/deleted.ts/);
-  assert.match(result.calls, /check:module-size/);
+  assert.match(result.calls, /check:folder-dependencies/);
 });

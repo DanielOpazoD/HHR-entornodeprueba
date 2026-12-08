@@ -1,17 +1,34 @@
-import { readFileSync } from 'node:fs';
+import fs, { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// One AST rule owns cross-feature imports, including relative and dynamic imports.
+// One module owns cross-feature imports (matrix + ports) and external public-surface imports.
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const SRC = path.join(ROOT, 'src');
 const FEATURE_MATRIX = JSON.parse(
   readFileSync(new URL('../../feature-dependency-matrix.json', import.meta.url), 'utf8')
 );
+const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx'];
+
 const featurePublicPaths = feature => [
   ...FEATURE_MATRIX.publicImportPatterns.map(pattern => pattern.replace('{feature}', feature)),
   ...(FEATURE_MATRIX.publicModulesByFeature[feature] ?? []),
 ];
 const featureOf = importer => importer.match(/^src\/features\/([^/]+)\//)?.[1];
+
+const resolveLocalFile = (importer, raw) => {
+  if (!raw.startsWith('@/') && !raw.startsWith('.')) return null;
+  const base = raw.startsWith('@/')
+    ? path.join(SRC, raw.slice(2))
+    : path.resolve(ROOT, path.dirname(importer), raw);
+  const candidates = path.extname(base)
+    ? [base]
+    : [
+        ...RESOLVE_EXTENSIONS.map(extension => `${base}${extension}`),
+        ...RESOLVE_EXTENSIONS.map(extension => path.join(base, `index${extension}`)),
+      ];
+  return candidates.find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+};
 
 export const featureBoundaryRule = {
   meta: {
@@ -78,6 +95,44 @@ export const featureBoundaryRule = {
           check(node.arguments[0]);
         }
       },
+    };
+  },
+};
+
+export const publicImportBoundaryRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      public:
+        'Importa «{{target}}» por la superficie pública de «{{feature}}»: {{paths}}. Fuera de las features, si una capa general puede depender de una feature lo decide npm run check:folder-dependencies.',
+    },
+  },
+  create(context) {
+    const importer = path.relative(ROOT, context.filename).split(path.sep).join('/');
+    if (['.test.', '.spec.', '.stories.'].some(marker => importer.includes(marker))) return {};
+    if (importer.includes('/tests/')) return {};
+    const check = node => {
+      if (typeof node?.value !== 'string') return;
+      const target = node.value;
+      const resolved = resolveLocalFile(importer, target);
+      if (!resolved) return;
+      const relative = path.relative(SRC, resolved).split(path.sep).join('/');
+      const feature = relative.match(/^features\/([^/]+)\//)?.[1];
+      if (!feature || importer.startsWith(`src/features/${feature}/`)) return;
+      const publicPaths = featurePublicPaths(feature);
+      if (publicPaths.includes(target)) return;
+      context.report({
+        node,
+        messageId: 'public',
+        data: { target, feature, paths: publicPaths.join(', ') },
+      });
+    };
+    return {
+      ImportDeclaration: node => check(node.source),
+      ExportNamedDeclaration: node => check(node.source),
+      ExportAllDeclaration: node => check(node.source),
+      ImportExpression: node => check(node.source),
     };
   },
 };

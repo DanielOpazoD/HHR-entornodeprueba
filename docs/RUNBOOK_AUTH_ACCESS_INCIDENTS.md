@@ -172,13 +172,4 @@ Señal de regresión típica:
 - [functions/lib/auth/authFunctionsFactory.js](../functions/lib/auth/authFunctionsFactory.js)
 - [functions/lib/auth/authHelpersFactory.js](../functions/lib/auth/authHelpersFactory.js)
 - [functions/lib/http/santiagoHttpBoundary.js](../functions/lib/http/santiagoHttpBoundary.js)
-- Convergencia de roles Netlify/Auth: `netlify/functions/lib/firebase-auth.ts` y `src/shared/access/roleAccessMatrix.ts`
-
-### Auditoría bloqueada por el validador o parsers transitivos
-
-Consultar `reports/security/dependency-audit.json` de root y Functions. Para
-GHSA-mrhx-c7xc-m3w5 y GHSA-27r3-jxmh-p828, verificar Zod 4.6.7 y body-parser
-1.20.9/2.4.0 en el árbol instalado, incluidos los nodos de Firebase CLI. Completar
-`check:quality`, `ci-summary` y auditoría de dependencias antes de integrar; conservar
-la política de admisión y las reglas existentes. Revertir restaura el estado anterior,
-pero no elimina la vulnerabilidad ni autoriza ignorar el fallo del control.
+- Matriz canónica de roles y permisos: [src/shared/access/roleAccessMatrix.ts](../src/shared/access/roleAccessMatrix.ts)

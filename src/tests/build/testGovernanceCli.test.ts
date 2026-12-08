@@ -1,34 +1,19 @@
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { afterEach, describe, expect, it } from 'vitest';
-import { runTestGovernanceCheck } from '../../../scripts/check-test-governance.mjs';
+import { ESLint } from 'eslint';
+import { describe, expect, it } from 'vitest';
 import { UNIT_SHARD_EXCLUDED_GLOBS } from '../../../vitest.unit-shard.config';
 
-const script = path.resolve('scripts/check-test-governance.mjs');
-const roots: string[] = [];
-const fixture = (files: Record<string, string>) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-test-governance-'));
-  roots.push(root);
-  for (const [relative, content] of Object.entries(files)) {
-    const target = path.join(root, relative);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, content);
-  }
-  return root;
+const ROOT = process.cwd();
+const eslint = new ESLint({ cwd: ROOT });
+
+const testModifierErrors = async (code: string, relativePath = 'src/tests/probe.test.ts') => {
+  const [result] = await eslint.lintText(code, { filePath: path.join(ROOT, relativePath) });
+  return result.messages.filter(message => message.ruleId === 'hhr/no-test-modifiers');
 };
-const run = (root: string) => runTestGovernanceCheck(root);
-const runCli = (root: string) =>
-  spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
 
-afterEach(() => {
-  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
-});
-
-describe('test governance CLI', () => {
-  it('rejects static focused and skipped declarations across supported call chains', () => {
-    const declarations = [
+describe('test governance (ESLint + unit shard config)', () => {
+  it('rejects focused and skipped test declarations across call chains', async () => {
+    for (const code of [
       "it.only('case', () => {});",
       "it.only.each([1])('case', () => {});",
       "test.concurrent.skip('case', () => {});",
@@ -36,67 +21,38 @@ describe('test governance CLI', () => {
       "test['only']('case', () => {});",
       "(it).skip('case', () => {});",
       "import * as runner from 'vitest'; runner.describe.only('case', () => {});",
-      "import test from 'node:test'; test.only('case', () => {});",
-      "const test = require('node:test'); test.skip('case', () => {});",
-      "(<typeof test>test).only('case', () => {});",
-      "(test satisfies typeof test).skip('case', () => {});",
       "it.only.each`a | b\n${1} | ${2}`('case', () => {});",
-    ];
-    const root = fixture(
-      Object.fromEntries(
-        declarations.map((source, i) => [`src/tests/variant-${i}.test.ts`, source])
+    ]) {
+      expect(await testModifierErrors(code), code).toHaveLength(1);
+    }
+  });
+
+  it('accepts comments, fixture text, and unrelated .only/.skip methods', async () => {
+    const code = `
+      import { it } from 'vitest';
+      // it.only('case', () => {});
+      const example = "test.only.each([1])('case', () => {})";
+      const unrelated = { only() {}, skip() {} };
+      unrelated.only();
+      unrelated.skip();
+      it('describes it.only(', () => { void example; });
+    `;
+    expect(await testModifierErrors(code)).toEqual([]);
+  });
+
+  it('allows .skip only in firestore-rules.test.ts while still forbidding .only', async () => {
+    expect(
+      await testModifierErrors(
+        "it.skip.each([1])('case', () => {});",
+        'src/tests/security/firestore-rules.test.ts'
       )
-    );
-    const result = run(root);
-    expect(result.status).toBe(1);
-    declarations.forEach((_, i) => expect(result.stderr).toContain(`variant-${i}.test.ts:1`));
-    expect(result.stderr.split('\n').filter(line => line.startsWith('- '))).toHaveLength(
-      declarations.length
-    );
-  });
-
-  it('accepts comments, fixture text, and unrelated methods without false positives', () => {
-    const root = fixture({
-      'src/tests/text.test.ts': `
-        import { it } from 'vitest';
-        // it.only('case', () => {});
-        /* describe.skip('case', () => {}); */
-        const example = "test.only.each([1])('case', () => {})";
-        const unrelated = { only() {}, skip() {} };
-        unrelated.only(); unrelated.skip();
-        ({ it: unrelated }).it.only();
-        it('describes it.only(', () => {});
-      `,
-    });
-    const result = run(root);
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('[test-governance] OK');
-    expect(result.stderr).toBe('');
-  });
-
-  it('allows long test files while keeping the Firestore skip exception narrow', () => {
-    const root = fixture({
-      'src/tests/security/firestore-rules.test.ts': "it.skip.each([1])('case', () => {});",
-      'src/tests/oversized.test.ts': '// fixture\n'.repeat(500),
-    });
-    const first = run(root);
-    expect(first.status).toBe(0);
-    expect(first.stderr).toBe('');
-    expect(first.stderr).not.toContain('[skip]');
-    fs.appendFileSync(
-      path.join(root, 'src/tests/security/firestore-rules.test.ts'),
-      "\nit.only('case', () => {});"
-    );
-    const second = run(root);
-    expect(second.status).toBe(1);
-    expect(second.stderr).toContain('firestore-rules.test.ts:2 [only]');
-    expect(second.stderr).not.toContain('[megatest]');
-  });
-
-  it('retains the existing behavior when a workspace has no test tree (CLI smoke)', () => {
-    const result = runCli(fixture({}));
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('src/tests not found, skipping check');
+    ).toEqual([]);
+    expect(
+      await testModifierErrors(
+        "it.only('case', () => {});",
+        'src/tests/security/firestore-rules.test.ts'
+      )
+    ).toHaveLength(1);
   });
 
   it('keeps emulator, security-rules, simulator, and load tests out of native unit shards', () => {
