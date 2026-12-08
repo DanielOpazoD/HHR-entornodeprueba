@@ -12,7 +12,7 @@ import {
   isReclassificationsQueryVerified,
   resolveReclassificationsError,
 } from '@/features/analytics/controllers/minsalStatsVerificationController';
-import type { SpecialtyReclassification } from '@/features/analytics/types/minsalTypes';
+import type { SpecialtyReclassification } from '@/types/domain/minsal';
 
 interface UseMinsalSpecialtyReclassificationsParams {
   hospitalId: string;

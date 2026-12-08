@@ -14,7 +14,7 @@ const createMinsalFunctions = ({
       parseMinsalRangeRequest,
     } = require('./minsalRequestPolicy');
     const { buildServerOwnedCalculationOptions } = require('./minsalReclassifications');
-    const { calculateMinsalStatistics } = require('./minsalStatsCalculator');
+    const { calculateMinsalStats } = require('../generated/sharedDailyRecordContracts.cjs');
 
     await assertAuthenticatedClinicalRequest(context, hasCallableClinicalAccess);
     const { hospitalId, startDate, endDate } = parseMinsalRangeRequest(data);
@@ -28,12 +28,9 @@ const createMinsalFunctions = ({
         endDate,
         clientOptions: data && typeof data.options === 'object' ? data.options : {},
       });
-      return calculateMinsalStatistics({
-        records: filteredRecords,
+      return calculateMinsalStats(filteredRecords, startDate, endDate, {
+        ...options,
         hospitalCapacity,
-        startDate,
-        endDate,
-        options,
       });
     } catch (error) {
       if (error instanceof HttpsError) {

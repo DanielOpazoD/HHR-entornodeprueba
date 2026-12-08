@@ -101,13 +101,14 @@ describe('functions minsalFunctions', () => {
       forEach: (
         callback: (doc: {
           data: () => {
+            date: string;
             beds: Record<string, unknown>;
             discharges: unknown[];
             transfers: unknown[];
           };
         }) => void
       ) => {
-        callback({ data: () => ({ beds: {}, discharges: [], transfers: [] }) });
+        callback({ data: () => ({ date: '2026-03-01', beds: {}, discharges: [], transfers: [] }) });
       },
     });
     const whereEnd = vi.fn(() => ({ get }));
@@ -404,6 +405,91 @@ describe('functions minsalFunctions', () => {
       result.porEspecialidad.find((item: { specialty: string }) => item.specialty === 'Cirugía')
         ?.egresos
     ).toBe(1);
+  });
+
+  it('computes canonical rotation index, specialty mortality including transfers, and Aerocardal/FACH transfer counters', async () => {
+    const fake = createHospitalFirestore({
+      dailyRecords: {
+        '2026-03-01': {
+          date: '2026-03-01',
+          beds: {
+            R1: {
+              patientName: 'Paciente Cirugía',
+              rut: '11.111.111-1',
+              pathology: 'Postop',
+              specialty: 'Cirugía',
+              admissionDate: '2026-03-01',
+              isBlocked: false,
+            },
+            R2: { isBlocked: true },
+          },
+          discharges: [
+            {
+              id: 'd-1',
+              patientName: 'Paciente Fallecido',
+              rut: '22.222.222-2',
+              diagnosis: 'Sepsis',
+              status: 'Fallecido',
+              specialty: 'Cirugía',
+              admissionDate: '2026-02-27',
+              time: '10:00',
+            },
+          ],
+          transfers: [
+            {
+              id: 't-1',
+              patientName: 'Paciente Aero',
+              rut: '33.333.333-3',
+              diagnosis: 'Politrauma',
+              specialty: 'Cirugía',
+              admissionDate: '2026-02-28',
+              evacuationMethod: 'Aerocardal',
+              time: '12:00',
+            },
+            {
+              id: 't-2',
+              patientName: 'Paciente FACH',
+              rut: '44.444.444-4',
+              diagnosis: 'TEC',
+              specialty: 'Cirugía',
+              admissionDate: '2026-03-01',
+              evacuationMethod: 'Avión FACH',
+              time: '14:00',
+            },
+          ],
+        },
+      },
+    });
+
+    const functionsApi = createMinsalFunctions({
+      firestore: fake.firestore,
+      hospitalCapacity: 12,
+      hasCallableClinicalAccess: vi.fn().mockResolvedValue(true),
+    });
+
+    const result = await functionsApi.calculateMinsalStatsSantiago.run({
+      data: {
+        hospitalId: 'hanga_roa',
+        startDate: '2026-03-01',
+        endDate: '2026-03-05',
+      },
+      auth: { token: { email: 'user@example.com' } },
+    });
+
+    // 1 day with data, capacity 12 - 1 blocked = 11 diasCamaDisponibles; 3 exits -> (3 * 30) / 11 = 8.18 -> 8.2
+    expect(result.diasCamaDisponibles).toBe(11);
+    expect(result.egresosTotal).toBe(3);
+    expect(result.indiceRotacion).toBe(8.2);
+    const cirugia = result.porEspecialidad.find(
+      (item: { specialty: string }) => item.specialty === 'Cirugía'
+    );
+    // 1 fallecimiento / (1 egreso + 2 traslados) = 33.33%
+    expect(cirugia?.tasaMortalidad).toBeCloseTo(33.33, 1);
+    expect(cirugia?.egresosList).toHaveLength(3);
+    expect(cirugia?.aerocardal).toBe(1);
+    expect(cirugia?.fach).toBe(1);
+    expect(cirugia?.aerocardalList).toHaveLength(1);
+    expect(cirugia?.fachList).toHaveLength(1);
   });
 
   it('sanitizes unexpected internal errors without leaking raw exception details to clients', async () => {

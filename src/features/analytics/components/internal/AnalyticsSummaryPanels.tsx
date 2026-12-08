@@ -1,11 +1,11 @@
 import React from 'react';
 
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import type { SpecialtyReclassification } from '@/types/domain/minsal';
 import type {
   AnalyticsDataQualityIssue,
   MinsalComparisonMetric,
   MinsalComparisonSummary,
-  SpecialtyReclassification,
 } from '@/features/analytics/types/minsalTypes';
 
 const formatDelta = (value: number | null): string =>

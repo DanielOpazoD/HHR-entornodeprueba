@@ -7,7 +7,7 @@ import {
   buildSpecialtyTraceability,
   calculateMinsalStats,
 } from '@/features/analytics/services/minsalStatsCalculator';
-import type { MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics } from '@/types/domain/minsal';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import type { DailyRecordMovementState } from '@/types/domain/dailyRecordSlices';

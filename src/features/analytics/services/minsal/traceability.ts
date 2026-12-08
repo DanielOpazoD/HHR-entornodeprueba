@@ -1,11 +1,8 @@
-import {
-  MinsalCalculationOptions,
-  PatientTraceability,
-  SpecialtyTraceabilityType,
-} from '@/features/analytics/types/minsalTypes';
+import type { MinsalCalculationOptions, PatientTraceability } from '@/types/domain/minsal';
+import { SpecialtyTraceabilityType } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
-import { calculateMinsalStats } from './calculator';
-import { normalizeSpecialty } from './normalization';
+import { calculateMinsalStats } from '@/services/calculations/minsal/calculator';
+import { normalizeSpecialty } from '@/services/calculations/minsal/normalization';
 
 /**
  * Build traceability list lazily for a specialty + indicator type using the

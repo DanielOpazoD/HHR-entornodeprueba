@@ -2,33 +2,38 @@
  * MINSAL/DEIS statistics calculator - Facade
  */
 
-import {
+import type {
   DailyStatsSnapshot,
   MinsalCalculationOptions,
-  SpecialtyTraceabilityType,
   PatientTraceability,
-} from '@/features/analytics/types/minsalTypes';
+} from '@/types/domain/minsal';
+import { SpecialtyTraceabilityType } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 
 // Re-exports
 export { getDateRangeFromPreset } from './minsal/dateUtils';
-export { calculateMinsalStats, filterRecordsByDateRange } from './minsal/calculator';
+export {
+  calculateMinsalStats,
+  filterRecordsByDateRange,
+} from '@/services/calculations/minsal/calculator';
 export {
   normalizeSpecialty,
   normalizeEvacuationMethodLabel,
   isFachEvacuationMethod,
-} from './minsal/normalization';
-export { calculateDailySnapshot } from './minsal/snapshot';
+} from '@/services/calculations/minsal/normalization';
+export { calculateDailySnapshot } from '@/services/calculations/minsal/snapshot';
 
 // Import internal logic for facade functions
-import { calculateDailySnapshot } from './minsal/snapshot';
+import { calculateDailySnapshot } from '@/services/calculations/minsal/snapshot';
 import { buildSpecialtyTraceability as buildTraceability } from './minsal/traceability';
 
 /**
  * Generate daily trend data for charts
  */
 export function generateDailyTrend(records: MinsalDailyRecord[]): DailyStatsSnapshot[] {
-  return records.map(calculateDailySnapshot).sort((a, b) => a.date.localeCompare(b.date));
+  return records
+    .map(record => calculateDailySnapshot(record))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**

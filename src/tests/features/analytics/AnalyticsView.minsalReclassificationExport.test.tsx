@@ -6,7 +6,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { AnalyticsView } from '@/features/analytics/public';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
-import type { SpecialtyReclassification } from '@/features/analytics/types/minsalTypes';
+import type { SpecialtyReclassification } from '@/types/domain/minsal';
 
 const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();

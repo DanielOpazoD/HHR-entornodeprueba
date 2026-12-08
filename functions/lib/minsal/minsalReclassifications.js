@@ -1,8 +1,10 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { isAdminRole } = require('../auth/rolePredicates');
 const { assertSupportedHospitalId } = require('../runtime/hospitalPolicy');
-const { normalizeSpecialty } = require('./minsalSpecialty');
-const { normalizeMovementReportingSnapshot } = require('./sharedMovementCompatibility');
+const {
+  normalizeMovementReportingSnapshot,
+  normalizeSpecialty,
+} = require('../generated/sharedDailyRecordContracts.cjs');
 
 const MOVEMENT_COLLECTION_BY_KIND = {
   discharge: 'discharges',

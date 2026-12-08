@@ -5,7 +5,7 @@ import {
   buildMinsalComparisonSummary,
   resolvePreviousMinsalPeriod,
 } from '@/features/analytics/services/minsal/minsalStatsInsights';
-import type { MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics } from '@/types/domain/minsal';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const buildStats = (overrides: Partial<MinsalStatistics>): MinsalStatistics => ({

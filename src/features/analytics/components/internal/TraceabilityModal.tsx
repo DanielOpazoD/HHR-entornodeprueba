@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { PatientTraceability } from '@/features/analytics/types/minsalTypes';
+import type { PatientTraceability } from '@/types/domain/minsal';
 import { Users, Calendar, BedDouble } from 'lucide-react';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
@@ -18,14 +18,7 @@ interface TraceabilityModalProps {
   title: string;
   patients: PatientTraceability[];
   type:
-    | 'dias-cama'
-    | 'egresos'
-    | 'fallecidos'
-    | 'traslados'
-    | 'aerocardal'
-    | 'fach'
-    | 'cma'
-    | 'estada';
+    'dias-cama' | 'egresos' | 'fallecidos' | 'traslados' | 'aerocardal' | 'fach' | 'cma' | 'estada';
   onOpenCensusDate?: (date: string) => void;
 }
 

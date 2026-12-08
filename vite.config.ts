@@ -11,7 +11,6 @@ import {
   ONLINE_ONLY_ASSET_GLOBS,
   ONLINE_ONLY_PRECACHE_PATTERNS,
 } from './scripts/config/onlineOnlyAssets.mjs';
-import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
 import { versionRuntimePlugin } from './scripts/config/versionRuntimePlugin';
 import { startupPublicAssetsPlugin } from './scripts/config/startupPublicAssetsPlugin';
 import { preloadAppChunkPlugin } from './scripts/config/preloadAppChunkPlugin';
@@ -128,7 +127,6 @@ export default defineConfig(({ mode }) => {
       extensionDownloadPlugin(__dirname),
       versionRuntimePlugin(buildVersionInfo),
       excelJsRuntimeAssetPlugin(),
-      minsalSharedInteropPlugin(__dirname),
       // plugin-react supports fastRefresh at runtime, but current bundled types
       // do not expose the option in this repo's version matrix.
       react({
@@ -207,7 +205,7 @@ export default defineConfig(({ mode }) => {
           }),
       },
       commonjsOptions: {
-        include: [/node_modules/, /functions\/lib\/minsal\/.*\.js$/],
+        include: [/node_modules/],
       },
       rollupOptions: {
         output: {

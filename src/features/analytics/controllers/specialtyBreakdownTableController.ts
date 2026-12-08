@@ -1,4 +1,4 @@
-import type { PatientTraceability, SpecialtyStats } from '@/features/analytics/types/minsalTypes';
+import type { PatientTraceability, SpecialtyStats } from '@/types/domain/minsal';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
 
 export type SpecialtyBreakdownSortKey =

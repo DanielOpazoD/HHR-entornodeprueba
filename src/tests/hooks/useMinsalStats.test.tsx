@@ -9,7 +9,7 @@ import {
   alwaysRefetchDefaults,
 } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { MinsalStatistics } from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics } from '@/types/domain/minsal';
 
 const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();

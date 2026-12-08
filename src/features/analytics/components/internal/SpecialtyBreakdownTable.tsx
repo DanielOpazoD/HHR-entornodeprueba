@@ -1,10 +1,10 @@
 import React from 'react';
-import {
+import type {
   MinsalCalculationOptions,
   MinsalStatistics,
   PatientTraceability,
   SpecialtyStats,
-} from '@/features/analytics/types/minsalTypes';
+} from '@/types/domain/minsal';
 import { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
   buildSpecialtyTraceability,

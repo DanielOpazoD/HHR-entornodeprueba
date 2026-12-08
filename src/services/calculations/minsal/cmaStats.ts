@@ -1,9 +1,9 @@
-import { Specialty } from '@/types/domain/patientClassification';
+import type { Specialty } from '@/types/domain/patientClassification';
 import type {
   CmaStatistics,
   MinsalCalculationOptions,
   PatientTraceability,
-} from '@/features/analytics/types/minsalTypes';
+} from '@/types/domain/minsal';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 import { getActiveCma } from '@/domain/movements/movementTombstonePolicy';
 import {

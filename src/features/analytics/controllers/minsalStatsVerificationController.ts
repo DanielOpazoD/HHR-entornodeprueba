@@ -1,8 +1,5 @@
-import type {
-  DateRangeConfig,
-  MinsalStatistics,
-  SpecialtyReclassification,
-} from '@/features/analytics/types/minsalTypes';
+import type { MinsalStatistics, SpecialtyReclassification } from '@/types/domain/minsal';
+import type { DateRangeConfig } from '@/features/analytics/types/minsalTypes';
 import { getDateRangeFromPreset } from '@/features/analytics/services/minsalStatsCalculator';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import { diffCalendarDays } from '@/utils/clinicalDateUtils';

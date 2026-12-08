@@ -100,7 +100,8 @@ const loadMinsalRecords = async (firestore, hospitalId, startDate, endDate) => {
 
   const filteredRecords = [];
   snapshot.forEach(doc => {
-    filteredRecords.push(doc.data());
+    const data = doc.data() || {};
+    filteredRecords.push(data.date || !doc.id ? data : { ...data, date: doc.id });
   });
   return filteredRecords;
 };

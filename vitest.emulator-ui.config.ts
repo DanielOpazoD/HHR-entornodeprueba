@@ -2,7 +2,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { minsalSharedInteropPlugin } from './scripts/config/minsalSharedInteropPlugin';
 import {
   createVitestWorkspaceBase,
   VITEST_ELOISA_SERVER_CONFIG,
@@ -13,7 +12,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspace = createVitestWorkspaceBase(dirname);
 
 export default defineConfig({
-  plugins: [...workspace.plugins, minsalSharedInteropPlugin(dirname)],
+  plugins: [...workspace.plugins],
   resolve: workspace.resolve,
   test: {
     ...VITEST_SHARED_TEST_DEFAULTS,

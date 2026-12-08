@@ -3,16 +3,13 @@ import {
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
-import {
-  MinsalMovementKind,
-  SpecialtyReclassification,
-} from '@/features/analytics/types/minsalTypes';
+import type { MinsalMovementKind, SpecialtyReclassification } from '@/types/domain/minsal';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
-import { resolveReportingSpecialty } from '@/features/analytics/services/minsal/specialtyReporting';
+import { resolveReportingSpecialty } from '@/services/calculations/minsal/specialtyReporting';
 import {
   normalizeMovementReportingSnapshot,
   type ReportingMovementSnapshot,
-} from '@/features/analytics/services/minsal/movementCompatibility';
+} from '@/services/calculations/minsal/movementCompatibility';
 
 export interface AnalyticsMovementReclassificationRow {
   key: string;

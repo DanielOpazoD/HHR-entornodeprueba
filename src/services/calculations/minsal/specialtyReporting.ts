@@ -3,7 +3,7 @@ import type {
   MinsalCalculationOptions,
   MinsalMovementKind,
   PatientTraceability,
-} from '@/features/analytics/types/minsalTypes';
+} from '@/types/domain/minsal';
 import { normalizeSpecialty } from './normalization';
 
 const KNOWN_REPORTING_SPECIALTIES = new Set<string>(

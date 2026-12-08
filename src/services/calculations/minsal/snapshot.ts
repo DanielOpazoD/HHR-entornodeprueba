@@ -1,14 +1,15 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { BEDS, HOSPITAL_CAPACITY } from '@/constants/beds';
-import { DailyStatsSnapshot } from '@/features/analytics/types/minsalTypes';
+import type { DailyStatsSnapshot } from '@/types/domain/minsal';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
   getStatisticalDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
 
-export function countOccupiedBeds(beds: Record<string, PatientData>): number {
+export function countOccupiedBeds(beds?: Record<string, PatientData>): number {
+  if (!beds) return 0;
   let count = 0;
   BEDS.forEach(bed => {
     const data = beds[bed.id];
@@ -19,7 +20,8 @@ export function countOccupiedBeds(beds: Record<string, PatientData>): number {
   return count;
 }
 
-export function countBlockedBeds(beds: Record<string, PatientData>): number {
+export function countBlockedBeds(beds?: Record<string, PatientData>): number {
+  if (!beds) return 0;
   let count = 0;
   BEDS.forEach(bed => {
     const data = beds[bed.id];
@@ -30,10 +32,13 @@ export function countBlockedBeds(beds: Record<string, PatientData>): number {
   return count;
 }
 
-export function calculateDailySnapshot(record: MinsalDailyRecord): DailyStatsSnapshot {
+export function calculateDailySnapshot(
+  record: MinsalDailyRecord,
+  hospitalCapacity: number = HOSPITAL_CAPACITY
+): DailyStatsSnapshot {
   const ocupadas = countOccupiedBeds(record.beds);
   const bloqueadas = countBlockedBeds(record.beds);
-  const disponibles = HOSPITAL_CAPACITY - bloqueadas;
+  const disponibles = hospitalCapacity - bloqueadas;
 
   const discharges = getStatisticalDischarges(record.discharges);
   const transfers = getActiveTransfers(record.transfers);
