@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildLegacyClinicalEnrichmentDigest,
   createClinicalAdminMock,
   createRayenClinicalEnrichmentFunctions,
   digestPayload,
@@ -8,7 +7,6 @@ import {
   makeClinicalRecord,
   makeContext,
   makePayload,
-  parseClinicalEnrichmentPayload,
 } from './rayenClinicalEnrichmentFunctions.test-support';
 
 const createApi = (admin: ReturnType<typeof createClinicalAdminMock>, role = 'nurse_hospital') =>
@@ -69,9 +67,6 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       targetCount: 1,
       fieldCount: 3,
     });
-    expect(admin.set.mock.calls[0]?.[1]?.meta?.clinicalEnrichmentReceipts?.[0]?.digest).toBe(
-      buildLegacyClinicalEnrichmentDigest(parseClinicalEnrichmentPayload(makePayload()))
-    );
     expectClinicalTelemetryMetadata(admin.telemetryAdd.mock.calls[0]?.[0]);
   });
   it('recognizes an exact committed retry even after the global policy changes', async () => {

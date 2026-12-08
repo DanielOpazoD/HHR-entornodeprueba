@@ -79,10 +79,6 @@ vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
 }));
 
-vi.mock('@/services/utils/fhirMappers', () => ({
-  mapPatientToFhir: vi.fn(() => ({})),
-}));
-
 const warnSpy = vi.fn();
 vi.mock('@/services/repositories/repositoryLoggers', () => ({
   dailyRecordWriteLogger: {

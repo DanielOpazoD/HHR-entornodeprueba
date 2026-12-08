@@ -3,7 +3,6 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import {
-  addClinicalFhirPatchesForTouchedBeds,
   buildClinicalBedsFromPreviousRecord,
   buildEmptyClinicalBeds,
   preparePatientForCarryover,
@@ -274,49 +273,6 @@ describe('dailyRecordClinicalDomainService', () => {
     expect(beds.R1.rut).toBe('');
     expect(beds.R1.pathology).toBe('');
     expect(beds.R1.admissionDate).toBe('');
-  });
-
-  it('adds fhir patches only for touched beds with named patients', () => {
-    const mergedPatches: DailyRecordPatch = {
-      'beds.R1.patientName': 'Paciente Uno',
-      'beds.R2.bedMode': 'Bloqueada',
-    };
-    const record = {
-      beds: {
-        R1: buildPatient('R1', {
-          patientName: 'Paciente Uno',
-          clinicalCrib: buildPatient('C1', { patientName: 'RN Uno' }),
-        }),
-        R2: buildPatient('R2', { patientName: '' }),
-      },
-    } as never;
-
-    addClinicalFhirPatchesForTouchedBeds(mergedPatches, record);
-
-    expect(mergedPatches['beds.R1.fhir_resource']).toBeTruthy();
-    expect(mergedPatches['beds.R1.clinicalCrib.fhir_resource']).toBeTruthy();
-    expect(mergedPatches['beds.R2.fhir_resource']).toBeUndefined();
-  });
-
-  it('does not add fhir patches for a clinical-events-only update', () => {
-    const mergedPatches = {
-      'beds.R1.clinicalEvents': [
-        { id: 'event-1', name: 'Procedimiento', date: '2026-03-21', createdAt: '2026-03-21' },
-      ],
-    } as unknown as DailyRecordPatch;
-    const record = {
-      beds: {
-        R1: buildPatient('R1', {
-          patientName: 'Paciente Uno',
-          clinicalCrib: buildPatient('C1', { patientName: 'RN Uno' }),
-        }),
-      },
-    } as never;
-
-    addClinicalFhirPatchesForTouchedBeds(mergedPatches, record);
-
-    expect(mergedPatches['beds.R1.fhir_resource']).toBeUndefined();
-    expect(mergedPatches['beds.R1.clinicalCrib.fhir_resource']).toBeUndefined();
   });
 
   it('treats only one bed clinical events as a clinical-events-only patch', () => {

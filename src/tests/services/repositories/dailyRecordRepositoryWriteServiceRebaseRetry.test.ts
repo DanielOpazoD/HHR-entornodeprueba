@@ -83,14 +83,6 @@ vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
 }));
 
-vi.mock('@/services/utils/fhirMappers', () => ({
-  mapPatientToFhir: vi.fn((patient: { patientName?: string; birthDate?: string }) => ({
-    resourceType: 'Patient',
-    name: patient.patientName,
-    birthDate: patient.birthDate,
-  })),
-}));
-
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: {
     upsertPatient: vi.fn().mockResolvedValue(undefined),
@@ -202,7 +194,6 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
         secondLastName: 'Segunda',
         admissionTime: '08:30',
         birthDate: '1990-01-01',
-        fhir_resource: { resourceType: 'Patient', name: 'Paciente Prueba Segunda' },
       },
     };
 
@@ -216,7 +207,6 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
         secondLastName: 'Segunda',
         admissionTime: '08:30',
         birthDate: '1990-01-01',
-        fhir_resource: { resourceType: 'Patient', name: 'Concurrente Prueba Segunda' },
       },
     };
     remote.lastUpdated = '2026-02-15T12:34:56.000Z';
@@ -243,11 +233,7 @@ describe('dailyRecordRepositoryWriteService · retry re-basado por versión viej
       expect.objectContaining({
         'beds.R1.lastName': 'Paralelo',
         'beds.R1.patientName': 'Concurrente Paralelo Segunda',
-        'beds.R1.fhir_resource': {
-          resourceType: 'Patient',
-          name: 'Concurrente Paralelo Segunda',
-          birthDate: '1991-02-02',
-        },
+        'beds.R1.birthDate': '1991-02-02',
       }),
       remote.lastUpdated,
       expect.anything()

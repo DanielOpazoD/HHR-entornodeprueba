@@ -95,7 +95,6 @@ const PATIENT_FIELD_OWNERSHIP = {
   clinicalCarryover: 'remoteCanonical',
   clinicalAlerts: 'remoteCanonical',
   fluidBalance: 'remoteCanonical',
-  fhir_resource: 'derivedProjection',
 } as const satisfies Record<keyof PatientData, DailyRecordSyncOwnership>;
 
 export const PATIENT_SYNC_OWNERSHIP_FIELDS = Object.keys(PATIENT_FIELD_OWNERSHIP) as Array<

@@ -100,10 +100,6 @@ vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
 }));
 
-vi.mock('@/services/utils/fhirMappers', () => ({
-  mapPatientToFhir: vi.fn(() => ({})),
-}));
-
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: {
     upsertPatient: vi.fn().mockResolvedValue(undefined),

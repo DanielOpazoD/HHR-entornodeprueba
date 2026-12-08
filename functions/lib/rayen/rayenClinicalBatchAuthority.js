@@ -1,8 +1,6 @@
-const { hospitalCalendarDay } = require('../hospitalCalendarDay');
 const { HttpsError } = require('firebase-functions/v2/https');
 
 const POLICY_SCHEMA_VERSION = 2;
-const LEGACY_POLICY_SCHEMA_VERSION = 1;
 
 const failPolicyAuthority = () => {
   throw new HttpsError(
@@ -26,62 +24,18 @@ const parseGlobalPolicy = snapshot => {
   return policy;
 };
 
-const parseLegacyGlobalPolicy = snapshot => {
-  if (!snapshot?.exists) {
-    return { mode: 'preview', revision: 0 };
-  }
-  const policy = snapshot.data?.() || {};
-  if (
-    policy.schemaVersion !== LEGACY_POLICY_SCHEMA_VERSION ||
-    policy.mode !== 'preview' ||
-    !Number.isInteger(policy.revision) ||
-    policy.revision < 1
-  ) {
-    failPolicyAuthority();
-  }
-  return policy;
-};
-
-const assertLegacyRayenClinicalBatchAuthority = ({ policySnapshot, record, payload }) => {
-  if (
-    payload.date !== payload.authorityDate ||
-    payload.date !== hospitalCalendarDay() ||
-    record?.date !== payload.date
-  ) {
-    failPolicyAuthority();
-  }
-
-  const globalPolicy = parseLegacyGlobalPolicy(policySnapshot);
-  const matchingStructuralRun = Array.isArray(record?.rayenSyncHistory)
-    ? record.rayenSyncHistory.find(
-        event =>
-          event?.status === 'applied' &&
-          event?.policy?.mode === globalPolicy.mode &&
-          event?.policy?.revision === globalPolicy.revision &&
-          event?.policy?.clinicalBatchMode === undefined
-      )
-    : null;
-  if (!matchingStructuralRun) failPolicyAuthority();
-
-  return { policyRevision: globalPolicy.revision, sourceDate: payload.date };
-};
-
 const assertRayenClinicalRunAuthority = ({ record, payload }) => {
   const runEvent = Array.isArray(record?.rayenSyncHistory)
     ? record.rayenSyncHistory.find(event => event?.id === payload.runId)
     : null;
-  const legacySameDayAuthority =
-    payload.legacyAuthorityInference === true &&
-    payload.date === payload.authorityDate &&
-    runEvent?.sourceDate === undefined;
   if (
     !runEvent ||
     record?.date !== payload.authorityDate ||
-    (!legacySameDayAuthority && runEvent?.sourceDate !== payload.authorityDate)
+    runEvent?.sourceDate !== payload.authorityDate
   ) {
     failPolicyAuthority();
   }
-  return { runEvent, sourceDate: runEvent.sourceDate ?? payload.authorityDate };
+  return { runEvent, sourceDate: runEvent.sourceDate };
 };
 
 /**
@@ -93,9 +47,6 @@ const assertRayenClinicalBatchAuthority = (
   { policySnapshot, record, payload },
   archive = false
 ) => {
-  if (payload.legacyAuthorityInference === true) {
-    return assertLegacyRayenClinicalBatchAuthority({ policySnapshot, record, payload });
-  }
   const globalPolicy = parseGlobalPolicy(policySnapshot);
   const { runEvent, sourceDate } = assertRayenClinicalRunAuthority({ record, payload });
   const runPolicy = runEvent?.policy;

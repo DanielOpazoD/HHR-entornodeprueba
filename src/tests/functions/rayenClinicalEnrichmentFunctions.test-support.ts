@@ -6,17 +6,12 @@ export const {
   createRayenClinicalEnrichmentFunctions,
 } = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
 const {
-  buildLegacyClinicalEnrichmentDigest,
   clinicalEnrichmentMatches,
   digestValue,
   parseClinicalEnrichmentPayload,
 } = require('../../../functions/lib/rayen/rayenClinicalEnrichmentPolicy.js');
 
-export {
-  buildLegacyClinicalEnrichmentDigest,
-  clinicalEnrichmentMatches,
-  parseClinicalEnrichmentPayload,
-};
+export { clinicalEnrichmentMatches, parseClinicalEnrichmentPayload };
 
 export interface SyntheticClinicalRecord {
   date: string;

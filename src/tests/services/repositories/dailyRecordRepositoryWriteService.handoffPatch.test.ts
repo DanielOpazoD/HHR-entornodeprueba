@@ -22,30 +22,6 @@ describe('dailyRecordRepositoryWriteService clinical-events-only patches', () =>
     vi.clearAllMocks();
   });
 
-  it('does not append fhir patches for a clinical-events-only update', async () => {
-    const current = buildRecord('2026-02-11');
-    current.beds = { R1: buildPatient('R1', 'Paciente local') };
-    vi.mocked(getRecordFromIndexedDB).mockResolvedValueOnce(current);
-    await updatePartial(
-      '2026-02-11',
-      { 'beds.R1.clinicalEvents': clinicalEvents },
-      { authoringSession: captureAuthoringSession() }
-    );
-    expect(updateRecordPartialToFirestore).toHaveBeenCalledWith(
-      '2026-02-11',
-      expect.not.objectContaining({
-        'beds.R1.fhir_resource': expect.anything(),
-      }),
-      current.lastUpdated,
-      expect.objectContaining({
-        syncContract: expect.objectContaining({
-          changedPaths: ['beds.R1.clinicalEvents'],
-          expectedVersion: current.lastUpdated,
-        }),
-      })
-    );
-  });
-
   it('does not append structural bed normalization patches for a clinical-events-only update', async () => {
     const current = buildRecord('2026-02-11');
     current.beds = { R1: buildPatient('R1', 'Paciente local') };

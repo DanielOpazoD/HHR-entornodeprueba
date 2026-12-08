@@ -89,7 +89,6 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'dexieSyncQueueAuthorityAck',
   'writeAuditEventUseCase',
   'indexedDbErrorLogService',
-  'indexedDbMigrationService',
   'auditService',
   'publicSyncQueue',
   // Callable runtime & auth helpers (owner-approved offline precache to prevent failed-import stalls)
@@ -141,7 +140,6 @@ export const OFFLINE_MODULE_ROOTS: readonly string[] = [
   '/src/services/storage/sync/dexieDailyRecordOutbox.ts',
   '/src/services/storage/sync/dexieSyncQueueAuthorityAck.ts',
   '/src/services/storage/indexeddb/indexedDbErrorLogService.ts',
-  '/src/services/storage/indexeddb/indexedDbMigrationService.ts',
   '/src/application/audit/writeAuditEventUseCase.ts',
 ];
 

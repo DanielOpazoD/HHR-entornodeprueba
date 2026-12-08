@@ -8,7 +8,6 @@ import type { DeviceDetails, DeviceInstance } from './devices';
 import type { ImportedCudyr, PatientEvaluationScores } from './evaluationScores';
 import type { PatientVitalSigns } from './vitalSigns';
 import type { PatientClinicalAlert } from './clinicalAlerts';
-import type { FhirResource } from './fhir';
 import type { CMAData, DischargeData, TransferData } from './movements';
 import type {
   MedicalHandoffBySpecialty,
@@ -131,7 +130,6 @@ export type DailyRecordPatch = {
                 | Specialty
                 | ClinicalEvent[]
                 | DeviceInstance[]
-                | FhirResource
                 | Record<string, unknown>
                 | null
                 | undefined;

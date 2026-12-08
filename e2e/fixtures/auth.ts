@@ -186,7 +186,9 @@ export async function setupE2EContext(
       runtimeWindow.__HHR_E2E_OVERRIDE__ = { [parsed.date]: parsed.record };
       return;
     }
-    runtimeWindow.__HHR_E2E_OVERRIDE__ = {};
+    runtimeWindow.__HHR_E2E_OVERRIDE__ = JSON.parse(
+      localStorage.getItem('hanga_roa_hospital_data') || '{}'
+    );
   });
 
   // 1. Navigate to home
@@ -423,8 +425,7 @@ export async function bootstrapSeededRecord(
         runtimeWindow.__HHR_E2E_OVERRIDE__ = { [parsed.date]: parsed.record };
         return;
       }
-      // Supply the synthetic observation until the real IndexedDB admission has
-      // persisted it; bootstrap must not race the legacy localStorage migration.
+      // Supply the synthetic observation until the real IndexedDB admission has persisted it.
       runtimeWindow.__HHR_E2E_OVERRIDE__ = JSON.parse(
         localStorage.getItem('hanga_roa_hospital_data') || '{}'
       );
@@ -481,7 +482,6 @@ export async function bootstrapSeededRecord(
       } else {
         localStorage.removeItem('hhr_e2e_force_authority_callable');
       }
-      localStorage.removeItem('indexeddb_migration_complete');
 
       if (editableRecordOverride) {
         localStorage.setItem('hhr_e2e_force_editable_record', 'true');

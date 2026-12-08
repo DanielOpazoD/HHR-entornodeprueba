@@ -28,12 +28,7 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
 
   it('pins remaining Netlify bootstrap and operational HTTP functions to São Paulo (gru) in netlify.toml', () => {
     const toml = readFileSync('netlify.toml', 'utf8');
-    for (const fn of [
-      'firebase-config',
-      'operational-telemetry',
-      'eloisa-drift-alert',
-      'exalab-proxy',
-    ]) {
+    for (const fn of ['firebase-config', 'operational-telemetry', 'eloisa-drift-alert']) {
       expect(toml).toMatch(new RegExp(`\\[functions\\."${fn}"\\]\\s+region = "gru"`));
     }
   });

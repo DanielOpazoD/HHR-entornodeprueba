@@ -9,10 +9,7 @@ import {
 import { validateAndSalvageRecord } from '@/services/repositories/helpers/validationHelper';
 import { applyPatches } from '@/utils/patchUtils';
 import { logError } from '@/services/utils/errorService';
-import {
-  addClinicalFhirPatchesForTouchedBeds,
-  isClinicalEventsOnlyDailyRecordPatch,
-} from '@/services/repositories/dailyRecordClinicalDomainService';
+import { isClinicalEventsOnlyDailyRecordPatch } from '@/services/repositories/dailyRecordClinicalDomainService';
 import {
   ensureDailyRecordDateTimestamp,
   touchDailyRecordLastUpdated,
@@ -76,7 +73,6 @@ export const preparePatchedRecordPersistence = (
   touchDailyRecordLastUpdated(updated);
 
   const validatedRecord = validateAndSalvageRecord(updated, date);
-  addClinicalFhirPatchesForTouchedBeds(mergedPatches, validatedRecord);
 
   return {
     record: validatedRecord,

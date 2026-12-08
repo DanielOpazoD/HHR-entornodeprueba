@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAdminMock,
@@ -6,11 +5,6 @@ import {
   makeContext,
   makeRecord,
 } from './dailyRecordWriteAuthorityFunctions.test-support';
-
-const require = createRequire(import.meta.url);
-const {
-  assertRayenClinicalBatchAuthority,
-} = require('../../../functions/lib/rayen/rayenClinicalBatchAuthority.js');
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -77,24 +71,5 @@ describe('hospital-day authority at 02:00 UTC', () => {
         ...makeContext(),
       })
     ).resolves.toMatchObject({ success: true, authorityStatus: 'ok' });
-  });
-
-  it('accepts legacy Rayen authority only for the current hospital day', () => {
-    const input = (date: string) => ({
-      policySnapshot: {
-        exists: true,
-        data: () => ({ schemaVersion: 1, mode: 'preview', revision: 1 }),
-      },
-      record: {
-        date,
-        rayenSyncHistory: [{ status: 'applied', policy: { mode: 'preview', revision: 1 } }],
-      },
-      payload: { date, authorityDate: date, legacyAuthorityInference: true },
-    });
-    expect(assertRayenClinicalBatchAuthority(input('2026-10-24'))).toEqual({
-      policyRevision: 1,
-      sourceDate: '2026-10-24',
-    });
-    expect(() => assertRayenClinicalBatchAuthority(input('2026-10-25'))).toThrow();
   });
 });

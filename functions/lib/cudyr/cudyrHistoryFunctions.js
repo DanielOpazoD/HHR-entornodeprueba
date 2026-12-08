@@ -161,7 +161,6 @@ const createCudyrHistoryFunctions = ({
           authorityDate: payload.authorityDate,
           runId: payload.runId,
           mode: 'enforced',
-          legacyAuthorityInference: false,
         },
       });
       const contexts = entries.map(({ evaluation }) =>

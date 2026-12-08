@@ -193,7 +193,7 @@ local('documentary CUDYR transaction authority', () => {
     expect((await read()).beds.R1.evaluationScores.cudyr).toEqual(equivalent);
   });
   it.each(['documentary', 'administrative'])(
-    'preserves %s CUDYR through a legacy partial update and rejects empty/array replacement',
+    'rejects retired v1 updates and protects %s CUDYR against omitting/empty/array replacement',
     async kind => {
       const { read, payload, invoke } = await setup('current');
       if (kind === 'documentary')
@@ -207,8 +207,15 @@ local('documentary CUDYR transaction authority', () => {
           },
         });
       const accepted = (await read()).beds.R1.evaluationScores.cudyr;
+      await expect(
+        invoke(await payload(1, { evaluationScores: { braden: { total: 18 } } }, 'retired-v1'))
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
       await invoke(
-        await payload(1, { evaluationScores: { braden: { total: 18 } } }, 'legacy-partial')
+        await payload(
+          2,
+          { evaluationScores: { cudyr: accepted, braden: { total: 18 } } },
+          'canonical-preserve'
+        )
       );
       expect((await read()).beds.R1.evaluationScores).toEqual({
         cudyr: accepted,
@@ -216,10 +223,11 @@ local('documentary CUDYR transaction authority', () => {
       });
       const saved = await read();
       for (const [id, value] of [
+        ['omit-cudyr', { braden: { total: 19 } }],
         ['empty', {}],
         ['array', []],
       ] as const) {
-        await expect(invoke(await payload(1, { evaluationScores: value }, id))).rejects.toThrow();
+        await expect(invoke(await payload(2, { evaluationScores: value }, id))).rejects.toThrow();
         expect(await read()).toEqual(saved);
       }
     }

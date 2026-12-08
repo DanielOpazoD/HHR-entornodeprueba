@@ -44,7 +44,6 @@ vi.mock('@/utils/recordInvariants', () => ({
 vi.mock('@/services/repositories/helpers/validationHelper', () => ({
   validateAndSalvageRecord: (record: DailyRecord) => record,
 }));
-vi.mock('@/services/utils/fhirMappers', () => ({ mapPatientToFhir: () => ({}) }));
 
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 

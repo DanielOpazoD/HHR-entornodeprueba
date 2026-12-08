@@ -31,22 +31,17 @@ describe('applyRayenClinicalEnrichmentBatch rollout authority', () => {
     expect(admin.set).not.toHaveBeenCalled();
   });
 
-  it.each([1, 2] as const)(
-    'rejects retired auto policy schema v%s before writing',
-    async policySchemaVersion => {
-      const admin = createClinicalAdminMock(undefined, { importMode: 'auto', policySchemaVersion });
-      const { authorityDate, ...legacyPayload } = makePayload();
-      void authorityDate;
+  it('rejects retired auto policy schema before writing', async () => {
+    const admin = createClinicalAdminMock(undefined, { importMode: 'auto' });
 
-      await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-          data: policySchemaVersion === 1 ? legacyPayload : makePayload(),
-          ...makeContext(),
-        })
-      ).rejects.toMatchObject({ code: 'failed-precondition' });
-      expect(admin.set).not.toHaveBeenCalled();
-    }
-  );
+    await expect(
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: makePayload(),
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(admin.set).not.toHaveBeenCalled();
+  });
 
   it('rejects a batch when its run did not freeze an authoritative policy', async () => {
     const admin = createClinicalAdminMock(undefined, { runPolicy: 'missing' });
@@ -60,155 +55,30 @@ describe('applyRayenClinicalEnrichmentBatch rollout authority', () => {
     expect(admin.set).not.toHaveBeenCalled();
   });
 
-  it('accepts a current-day runtime-v1 batch backed by a matching structural run', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-07-28T18:00:00.000Z'));
-    try {
-      const remote = makeClinicalRecord();
-      Object.assign(remote, {
-        rayenSyncHistory: [
-          {
-            id: 'structural-run-1',
-            startedAt: '2026-07-28T17:59:00.000Z',
-            status: 'applied',
-            policy: { mode: 'preview', revision: 7 },
-          },
-        ],
-      });
-      const admin = createClinicalAdminMock(remote, {
-        policySchemaVersion: 1,
-        runPolicy: 'missing',
-      });
-      const { authorityDate: _authorityDate, ...runtimeV1Payload } = makePayload();
-      runtimeV1Payload.runId = 'clinical-independent-run';
+  it('rejects a batch that omits authorityDate (retired runtime-v1)', async () => {
+    const admin = createClinicalAdminMock();
+    const { authorityDate: _authorityDate, ...runtimeV1Payload } = makePayload();
+    void _authorityDate;
 
-      await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-          data: runtimeV1Payload,
-          ...makeContext(),
-        })
-      ).resolves.toMatchObject({ success: true, mode: 'enforced' });
-      expect(admin.set).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
+    await expect(
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: runtimeV1Payload,
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(admin.set).not.toHaveBeenCalled();
   });
 
-  it('rejects a runtime-v1 batch outside the current Rapa Nui census day', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-07-29T18:00:00.000Z'));
-    try {
-      const remote = makeClinicalRecord();
-      Object.assign(remote, {
-        rayenSyncHistory: [
-          {
-            id: 'structural-run-1',
-            status: 'applied',
-            policy: { mode: 'preview', revision: 7 },
-          },
-        ],
-      });
-      const admin = createClinicalAdminMock(remote, {
-        policySchemaVersion: 1,
-        runPolicy: 'missing',
-      });
-      const { authorityDate: _authorityDate, ...runtimeV1Payload } = makePayload();
+  it('rejects legacy v1 global policy schema before writing', async () => {
+    const admin = createClinicalAdminMock(undefined, { policySchemaVersion: 1 });
 
-      await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-          data: runtimeV1Payload,
-          ...makeContext(),
-        })
-      ).rejects.toMatchObject({ code: 'failed-precondition' });
-      expect(admin.set).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('supports the implicit preview policy during the same bounded v1 rollout window', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-07-28T18:00:00.000Z'));
-    try {
-      const remote = makeClinicalRecord();
-      Object.assign(remote, {
-        rayenSyncHistory: [
-          {
-            id: 'structural-run-1',
-            status: 'applied',
-            policy: { mode: 'preview', revision: 0 },
-          },
-        ],
-      });
-      const admin = createClinicalAdminMock(remote, {
-        policyExists: false,
-        policyRevision: 0,
-        policySchemaVersion: 1,
-        runPolicy: 'missing',
-      });
-      const { authorityDate: _authorityDate, ...runtimeV1Payload } = makePayload();
-
-      await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-          data: runtimeV1Payload,
-          ...makeContext(),
-        })
-      ).resolves.toMatchObject({ success: true, mode: 'enforced' });
-      expect(admin.set).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('rejects a runtime-v1 batch without a matching applied structural run', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-07-28T18:00:00.000Z'));
-    try {
-      const admin = createClinicalAdminMock(undefined, {
-        policySchemaVersion: 1,
-        runPolicy: 'missing',
-      });
-      const { authorityDate: _authorityDate, ...runtimeV1Payload } = makePayload();
-
-      await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-          data: runtimeV1Payload,
-          ...makeContext(),
-        })
-      ).rejects.toMatchObject({ code: 'failed-precondition' });
-      expect(admin.set).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('closes runtime-v1 write authority after the global policy migrates to v2', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-07-28T18:00:00.000Z'));
-    try {
-      const remote = makeClinicalRecord();
-      Object.assign(remote, {
-        rayenSyncHistory: [
-          {
-            id: 'structural-run-1',
-            status: 'applied',
-            policy: { mode: 'preview', revision: 7 },
-          },
-        ],
-      });
-      const admin = createClinicalAdminMock(remote, { runPolicy: 'missing' });
-      const { authorityDate: _authorityDate, ...runtimeV1Payload } = makePayload();
-
-      await expect(
-        createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
-          data: runtimeV1Payload,
-          ...makeContext(),
-        })
-      ).rejects.toMatchObject({ code: 'failed-precondition' });
-      expect(admin.set).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    await expect(
+      createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
+        data: makePayload(),
+        ...makeContext(),
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(admin.set).not.toHaveBeenCalled();
   });
 
   it.each(['complete', 'partial', 'failed'] as const)(

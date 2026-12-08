@@ -6,7 +6,6 @@
 import { ClinicalEvent } from '@/types/domain/patient';
 import type { CudyrScore } from './domain/cudyr';
 import type { DeviceDetails, DeviceInstance } from './domain/devices';
-import type { FhirResource } from './domain/fhir';
 import type { PatientData, MedicalHandoffAudit, MedicalHandoffEntry } from './domain/patient';
 import type { PatientStatus, Specialty } from './domain/patientClassification';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
@@ -33,8 +32,7 @@ export type PatientFieldValue =
   | DeviceInstance[]
   | MedicalHandoffAudit
   | MedicalHandoffEntry[]
-  | UpcChecklistRecord
-  | FhirResource;
+  | UpcChecklistRecord;
 
 // ============================================================================
 // Error Handling

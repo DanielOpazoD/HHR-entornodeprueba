@@ -116,15 +116,12 @@ describe('split-day fences of the clinical batch', () => {
     expect(writes(fake)).toEqual([]);
   });
 
-  it.each([
-    ['client_outdated', { clientRuntimeContractVersion: 2 }],
-    ['field_contract_unsupported', { fieldContractVersion: 1 }],
-  ])('records the closed rejection reason %s, never the message', async (reason, overrides) => {
+  it('records the closed rejection reason client_outdated, never the message', async () => {
     const fake = setupSplit();
 
     await expect(
       batchApi(fake).applyRayenClinicalEnrichmentBatchSantiago.run({
-        data: batch(overrides),
+        data: batch({ clientRuntimeContractVersion: 2 }),
         ...makeContext(),
       })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
@@ -132,7 +129,7 @@ describe('split-day fences of the clinical batch', () => {
     expect(writes(fake)).toEqual([]);
     const context = lastTelemetry(fake);
     expect(context).toMatchObject({
-      clinicalDerivedRejection: reason,
+      clinicalDerivedRejection: 'client_outdated',
       parityContractVersion: 3,
       authorityStatus: 'blocked',
     });

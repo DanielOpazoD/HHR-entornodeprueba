@@ -68,7 +68,7 @@ describe('bedAuditController', () => {
         rut: '123-4',
         deviceDetails: { CVP: { installationDate: '2026-01-18' } },
       }),
-      { CVP: { installationDate: '2026-01-18', notes: 'Cambio' } }
+      { CVP: { installationDate: '2026-01-18', note: 'Cambio' } }
     );
 
     expect(unchanged).toBeNull();
@@ -81,7 +81,7 @@ describe('bedAuditController', () => {
           deviceDetails: {
             CVP: {
               old: { installationDate: '2026-01-18' },
-              new: { installationDate: '2026-01-18', notes: 'Cambio' },
+              new: { installationDate: '2026-01-18', note: 'Cambio' },
             },
           },
         },

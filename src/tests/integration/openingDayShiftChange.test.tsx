@@ -44,7 +44,6 @@ vi.mock('@/components/shared/VersionMismatchOverlay', () => ({
   VersionMismatchOverlay: () => null,
 }));
 vi.mock('@/app-shell/bootstrap/useVersionCheck', () => ({ useVersionCheck: () => {} }));
-vi.mock('@/hooks/useStorageMigration', () => ({ useStorageMigration: () => {} }));
 vi.mock('@/hooks/useStalenessGuard', () => ({ useStalenessGuard: () => {} }));
 vi.mock('@/hooks/useWarmDailyRecordSavePath', () => ({ useWarmDailyRecordSavePath: () => {} }));
 vi.mock('@/app-shell/runtime/DeferredSystemHealthReporter', () => ({

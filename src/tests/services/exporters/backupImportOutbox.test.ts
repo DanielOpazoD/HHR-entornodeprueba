@@ -77,22 +77,6 @@ it('preserves the imported base rather than manufacturing one from the current s
   expect(tasks[0].syncContract?.expectedVersion).toBe(records()[0].lastUpdated);
   expect(tasks[0].syncContract?.changedPaths).toEqual(['*']);
 });
-it('characterizes the retained legacy migration: overwrites a local day without a task', async () => {
-  const { migrateFromLocalStorage } =
-    await import('@/services/storage/indexeddb/indexedDbMigrationService');
-  const record = records()[0];
-  await hospitalDB.dailyRecords.put({ ...record, nursesDayShift: ['Local vigente'] });
-  const original = JSON.stringify({
-    [record.date]: { ...record, nursesDayShift: ['Copia heredada'] },
-  });
-  localStorage.setItem('hanga_roa_hospital_data', original);
-  expect(await migrateFromLocalStorage()).toBe(true);
-  expect((await hospitalDB.dailyRecords.get(record.date))?.nursesDayShift).toEqual([
-    'Copia heredada',
-  ]);
-  expect(await hospitalDB.syncQueue.count()).toBe(0);
-  expect(localStorage.getItem('hanga_roa_hospital_data')).toBe(original);
-});
 it('exposes D3 dates through the application outcome', async () => {
   const { executeImportJsonBackup } =
     await import('@/application/backup-export/backupExportMaintenanceUseCases');

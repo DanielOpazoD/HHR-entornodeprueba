@@ -128,7 +128,6 @@ const invalidNonIdentityFields: (keyof PatientData)[] = [
   'deliveryDate',
   'deliveryCesareanLabor',
   'clinicalEvents',
-  'fhir_resource',
   'clinicalSyncCheckpoint',
   'clinicalCarryover',
 ];
