@@ -20,7 +20,7 @@ describe('private individual access forms', () => {
     const onSuccess = vi.fn();
     render(<NursingAccessForm onSuccess={onSuccess} />);
     fireEvent.click(screen.getByRole('button', { name: 'Primer ingreso' }));
-    expect(screen.getByText(/usa los números del RUT/)).toBeVisible();
+    expect(screen.getByText(/clave inicial temporal entregada por administración/)).toBeVisible();
     fireEvent.click(screen.getByText('Tengo un código de activación'));
     fireEvent.change(screen.getByLabelText('Usuario'), {
       target: { value: '11.111.111-1' },

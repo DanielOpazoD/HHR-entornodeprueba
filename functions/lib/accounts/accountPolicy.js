@@ -12,6 +12,14 @@ const PROTECTED = Object.freeze({
 });
 const SESSION_SECONDS = 12 * 60 * 60;
 const INVITE_MS = 60 * 60 * 1000;
+const INITIAL_PASSWORD_MS = 24 * 60 * 60 * 1000;
+const INITIAL_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const INITIAL_PASSWORD_PATTERN = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+const CLEAR_INITIAL_PASSWORD_STATE = Object.freeze({
+  initialPasswordEnabled: false,
+  initialPasswordHash: null,
+  initialPasswordExpiresAt: null,
+});
 const genericFailure = () =>
   new HttpsError(
     'permission-denied',
@@ -19,6 +27,27 @@ const genericFailure = () =>
   );
 const digest = value => createHash('sha256').update(value).digest('hex');
 const newSecret = () => randomBytes(32).toString('base64url');
+const newInitialPassword = () => {
+  const bytes = randomBytes(8);
+  let chars = '';
+  for (let index = 0; index < 8; index += 1) {
+    // 256 is an exact multiple of 32, so modulo indexing has zero bias.
+    const byte = bytes[index] ?? 0;
+    chars += INITIAL_PASSWORD_ALPHABET[byte % INITIAL_PASSWORD_ALPHABET.length];
+  }
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+};
+const normalizeInitialPassword = value => {
+  if (typeof value !== 'string') return null;
+  const candidate = value.trim().toUpperCase();
+  return INITIAL_PASSWORD_PATTERN.test(candidate) ? candidate : null;
+};
+const hashInitialPassword = (uid, version, code) => digest(`initial:${uid}:${version}:${code}`);
+const buildInitialPasswordState = (uid, version, code, at) => ({
+  initialPasswordEnabled: true,
+  initialPasswordHash: hashInitialPassword(uid, version, code),
+  initialPasswordExpiresAt: at + INITIAL_PASSWORD_MS,
+});
 
 const normalizeRut = value => {
   if (typeof value !== 'string' || value.length > 20) throw genericFailure();
@@ -110,9 +139,15 @@ module.exports = {
   PROTECTED,
   SESSION_SECONDS,
   INVITE_MS,
+  INITIAL_PASSWORD_MS,
+  CLEAR_INITIAL_PASSWORD_STATE,
   genericFailure,
   digest,
   newSecret,
+  newInitialPassword,
+  normalizeInitialPassword,
+  hashInitialPassword,
+  buildInitialPasswordState,
   normalizeRut,
   assertPassword,
   normalizeRecoveryEmail,

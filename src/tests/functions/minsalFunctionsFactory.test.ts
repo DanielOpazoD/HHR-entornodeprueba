@@ -405,4 +405,42 @@ describe('functions minsalFunctions', () => {
         ?.egresos
     ).toBe(1);
   });
+
+  it('sanitizes unexpected internal errors without leaking raw exception details to clients', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const brokenFirestore = {
+      collection: () => ({
+        doc: () => ({
+          collection: () => ({
+            where: () => ({
+              where: () => ({
+                get: vi.fn().mockRejectedValue(new Error('secret-firestore-index-detail')),
+              }),
+            }),
+          }),
+        }),
+      }),
+    };
+    const functionsApi = createMinsalFunctions({
+      firestore: brokenFirestore,
+      hospitalCapacity: 12,
+      hasCallableClinicalAccess: vi.fn().mockResolvedValue(true),
+    });
+
+    await expect(
+      functionsApi.calculateMinsalStatsSantiago.run({
+        data: {
+          hospitalId: 'hanga_roa',
+          startDate: '2026-03-01',
+          endDate: '2026-03-05',
+        },
+        auth: { token: { email: 'user@example.com' } },
+      })
+    ).rejects.toMatchObject({
+      code: 'internal',
+      message: 'Error calculating MINSAL statistics.',
+    });
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+  });
 });

@@ -89,6 +89,12 @@ const sanitizeSuggestedAttachmentName = (rawName, originalFileName) => {
   return baseName ? `${baseName}${extension}` : null;
 };
 
+const SUPPORTED_CODE_SEARCH_CATALOGS = new Set([
+  'cie10',
+  'fonasa_interventions',
+  'fonasa_procedures',
+]);
+
 const buildCie10Prompt = query => `
 Eres un experto en codificación CIE-10 (Clasificación Internacional de Enfermedades, 10a revisión) en español.
 
@@ -105,6 +111,62 @@ Ejemplo de formato de respuesta (solo el JSON, sin texto adicional):
 
 IMPORTANTE: Responde SOLO con el JSON, sin explicaciones ni markdown.
 `;
+
+const buildFonasaPrompt = (catalog, query) => {
+  const isInterventions = catalog === 'fonasa_interventions';
+  const catalogLabel = isInterventions
+    ? 'Anexo 9 - Intervenciones Quirúrgicas'
+    : 'Anexo 14 - Procedimientos';
+  const annex = isInterventions ? 'Anexo 9' : 'Anexo 14';
+  return `
+Eres un codificador experto de procedimientos médicos FONASA en Chile.
+
+CATÁLOGO: ${catalogLabel}
+
+TAREA: Dada la consulta "${query}", devuelve hasta 8 códigos FONASA del ${annex} que mejor representen lo solicitado.
+
+IMPORTANTE:
+- Interpreta abreviaturas médicas chilenas (Qx, trat., quir., etc.)
+- Interpreta sinónimos y conceptos ("vesícula" → colecistectomía)
+- Los códigos FONASA son de 7 dígitos
+- Devuelve SOLO JSON válido, sin texto adicional ni bloques de código
+
+Formato de respuesta (JSON array):
+[{"code": "1234567", "description": "Descripción del procedimiento"}]
+`;
+};
+
+const buildCodeSearchPrompt = (catalog, query) => {
+  if (catalog === 'fonasa_interventions' || catalog === 'fonasa_procedures') {
+    return {
+      systemPrompt:
+        'Eres un codificador experto en arancel FONASA de Chile en español. Debes responder solo con JSON válido.',
+      userPrompt: buildFonasaPrompt(catalog, query),
+    };
+  }
+  return {
+    systemPrompt:
+      'Eres un experto en codificación CIE-10 en español. Debes responder solo con JSON válido.',
+    userPrompt: buildCie10Prompt(query),
+  };
+};
+
+const sanitizeAttachmentFilenameForPrompt = rawName => {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed) return 'adjunto';
+  const extMatch = trimmed.match(/\.([A-Za-z0-9]{1,8})$/);
+  const extension = extMatch?.[1] ? `.${extMatch[1].toLowerCase()}` : '';
+  const stem = extension ? trimmed.slice(0, -extension.length) : trimmed;
+  const normalizedStem = stem
+    .replace(/[_]+/g, ' ')
+    .replace(/\b\d{1,2}(?:[.\s]\d{3}){2}[-\s]?[\dkK]\b/g, '')
+    .replace(/\b\d{7,8}[-\s]?[\dkK]\b/g, '');
+  const sanitizedStem = sanitizeClinicalImportText(normalizedStem)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return `${sanitizedStem || 'adjunto'}${extension}`;
+};
 
 const buildClinicalDocumentImportPrompt = sourceText => ({
   systemPrompt: [
@@ -130,41 +192,51 @@ const buildClinicalDocumentImportPrompt = sourceText => ({
   ].join('\n'),
 });
 
-const buildAttachmentNamePrompt = request => ({
-  systemPrompt: [
-    'Eres un asistente clinico que propone nombres cortos y seguros para archivos adjuntos.',
-    'No incluyas nombres de pacientes, RUT, ficha, telefonos ni otros identificadores personales.',
-    'Devuelve solo un nombre de archivo, sin Markdown, sin comillas y sin explicaciones.',
-  ].join('\n'),
-  userPrompt: [
-    'Sugiere un nombre visible para este adjunto clinico.',
-    'Debe ser especifico, breve, en espanol clinico, y conservar la extension original si existe.',
-    '',
-    `Nombre original: ${request.attachment.originalFileName}`,
-    `Nombre visible actual: ${request.attachment.displayName}`,
-    `Tipo de archivo: ${request.attachment.fileKind}`,
-    `MIME: ${request.attachment.contentType || 'desconocido'}`,
-    `Tipo de documento clinico: ${
-      request.document?.documentType || request.attachment.documentType || 'no especificado'
-    }`,
-    `Fecha de hospitalizacion/documento: ${
-      request.document?.admissionDate ||
-      request.attachment.admissionDate ||
-      request.document?.sourceDailyRecordDate ||
-      request.attachment.sourceDailyRecordDate ||
-      'no especificada'
-    }`,
-    '',
-    'Ejemplos de estilo: Eco abdomen ingreso.pdf, Foto herida evolucion.jpg, Informe cardiologia.pdf.',
-  ].join('\n'),
-});
+const buildAttachmentNamePrompt = request => {
+  const safeOriginalFileName = sanitizeAttachmentFilenameForPrompt(
+    request.attachment.originalFileName
+  );
+  const safeDisplayName = sanitizeAttachmentFilenameForPrompt(request.attachment.displayName);
+  return {
+    systemPrompt: [
+      'Eres un asistente clinico que propone nombres cortos y seguros para archivos adjuntos.',
+      'No incluyas nombres de pacientes, RUT, ficha, telefonos ni otros identificadores personales.',
+      'Devuelve solo un nombre de archivo, sin Markdown, sin comillas y sin explicaciones.',
+    ].join('\n'),
+    userPrompt: [
+      'Sugiere un nombre visible para este adjunto clinico.',
+      'Debe ser especifico, breve, en espanol clinico, y conservar la extension original si existe.',
+      '',
+      `Nombre original: ${safeOriginalFileName}`,
+      `Nombre visible actual: ${safeDisplayName}`,
+      `Tipo de archivo: ${request.attachment.fileKind}`,
+      `MIME: ${request.attachment.contentType || 'desconocido'}`,
+      `Tipo de documento clinico: ${
+        request.document?.documentType || request.attachment.documentType || 'no especificado'
+      }`,
+      `Fecha de hospitalizacion/documento: ${
+        request.document?.admissionDate ||
+        request.attachment.admissionDate ||
+        request.document?.sourceDailyRecordDate ||
+        request.attachment.sourceDailyRecordDate ||
+        'no especificada'
+      }`,
+      '',
+      'Ejemplos de estilo: Eco abdomen ingreso.pdf, Foto herida evolucion.jpg, Informe cardiologia.pdf.',
+    ].join('\n'),
+  };
+};
 
 module.exports = {
   CLINICAL_DOCUMENT_MIN_TEXT_LENGTH,
+  SUPPORTED_CODE_SEARCH_CATALOGS,
   buildAttachmentNamePrompt,
   buildCie10Prompt,
   buildClinicalDocumentImportPrompt,
+  buildCodeSearchPrompt,
+  buildFonasaPrompt,
   parseClinicalImportJson,
+  sanitizeAttachmentFilenameForPrompt,
   sanitizeClinicalImportText,
   sanitizeSuggestedAttachmentName,
   stripCodeFence,

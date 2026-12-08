@@ -22,6 +22,29 @@ const getErrorMessage = error => {
   return String(error);
 };
 
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MAX_MINSAL_RANGE_DAYS = 400;
+
+const parseStrictIsoDateUtcMs = value => {
+  if (typeof value !== 'string') return null;
+  const match = value.match(ISO_DATE_PATTERN);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utcMs = Date.UTC(year, month - 1, day);
+  const date = new Date(utcMs);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() + 1 !== month ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return utcMs;
+};
+
 const parseMinsalRangeRequest = data => {
   const hospitalId = typeof data?.hospitalId === 'string' ? data.hospitalId : '';
   const startDate = typeof data?.startDate === 'string' ? data.startDate : '';
@@ -31,6 +54,27 @@ const parseMinsalRangeRequest = data => {
     throw new HttpsError(
       'invalid-argument',
       'Missing required parameters: hospitalId, startDate, endDate.'
+    );
+  }
+
+  const startMs = parseStrictIsoDateUtcMs(startDate);
+  const endMs = parseStrictIsoDateUtcMs(endDate);
+  if (startMs === null || endMs === null) {
+    throw new HttpsError(
+      'invalid-argument',
+      'startDate and endDate must be valid YYYY-MM-DD dates.'
+    );
+  }
+
+  if (startMs > endMs) {
+    throw new HttpsError('invalid-argument', 'startDate must be on or before endDate.');
+  }
+
+  const inclusiveDays = Math.floor((endMs - startMs) / MS_PER_DAY) + 1;
+  if (inclusiveDays > MAX_MINSAL_RANGE_DAYS) {
+    throw new HttpsError(
+      'invalid-argument',
+      `Date range cannot exceed ${MAX_MINSAL_RANGE_DAYS} days.`
     );
   }
 

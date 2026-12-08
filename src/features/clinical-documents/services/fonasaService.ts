@@ -290,7 +290,7 @@ export const searchFonasaAI = async (
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({
         query,
-        prompt: buildFonasaAIPrompt(catalog, query),
+        catalog: catalog === 'interventions' ? 'fonasa_interventions' : 'fonasa_procedures',
       }),
       timeoutMs: 15_000,
     });

@@ -22,14 +22,14 @@ const actionCopy: Record<AccountAction, { title: string; message: string; done: 
   reset: {
     title: 'Resetear contraseña',
     message:
-      'La clave volverá a ser los números del RUT sin dígito verificador. Al ingresar deberá elegir una nueva clave y registrar su correo. Se cerrarán las sesiones anteriores.',
-    done: 'Clave inicial restablecida. El próximo ingreso exige nueva contraseña y correo.',
+      'Se generará una clave inicial temporal de un solo uso (válida por 24 horas). Al ingresar deberá elegir una nueva clave y registrar su correo. Se cerrarán las sesiones anteriores.',
+    done: 'Clave inicial temporal generada. El próximo ingreso exige nueva contraseña y correo.',
   },
   repair_reset: {
     title: 'Resetear acceso interrumpido',
     message:
-      'Se recuperará la operación y se restablecerá la clave inicial del RUT. Deben haber pasado cinco minutos desde la interrupción. El próximo ingreso exige nueva clave y correo.',
-    done: 'Acceso recuperado con clave inicial.',
+      'Se recuperará la operación y se generará una clave inicial temporal de un solo uso (válida por 24 horas). Deben haber pasado cinco minutos desde la interrupción. El próximo ingreso exige nueva clave y correo.',
+    done: 'Acceso recuperado con clave inicial temporal.',
   },
   suspend: {
     title: 'Deshabilitar usuario',
@@ -113,15 +113,20 @@ export default function NursingAccountsPanel({
   const create = (event: React.FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      const result = await callAccount<{ username: string }>('createNursingAccount', {
-        name,
-        role: accountRole,
-        rut,
-        identityVerified: verified,
-        sourceReference,
-      });
+      const result = await callAccount<{ username: string; initialPassword?: string }>(
+        'createNursingAccount',
+        {
+          name,
+          role: accountRole,
+          rut,
+          identityVerified: verified,
+          sourceReference,
+        }
+      );
       setMessage(
-        `Cuenta creada. Usuario: ${result.username}. Clave inicial: números del RUT sin dígito verificador. El primer ingreso exige nueva clave y correo de recuperación.`
+        result.initialPassword
+          ? `Cuenta creada. Usuario: ${result.username}. Clave inicial temporal (uso único, 24 h): ${result.initialPassword}. Entrégala de forma privada; no volverá a mostrarse. El primer ingreso exige nueva clave y correo de recuperación.`
+          : `Cuenta creada. Usuario: ${result.username}. El primer ingreso exige nueva clave y correo de recuperación.`
       );
       setName('');
       setSourceReference('');
@@ -144,8 +149,15 @@ export default function NursingAccountsPanel({
     )
       return;
     void run(async () => {
-      await callAccount('manageNursingAccount', { uid: account.uid, action });
-      setMessage(copy.done);
+      const result = await callAccount<{ initialPassword?: string }>('manageNursingAccount', {
+        uid: account.uid,
+        action,
+      });
+      setMessage(
+        result?.initialPassword
+          ? `${copy.done} Clave inicial temporal (uso único, 24 h): ${result.initialPassword}. Entrégala de forma privada; no volverá a mostrarse.`
+          : copy.done
+      );
     });
   };
   const saveEdit = (event: React.FormEvent) => {
@@ -297,8 +309,8 @@ export default function NursingAccountsPanel({
               Confirmé la identidad, el RUT y que trabaja en el hospital.
             </label>
             <p className="text-xs text-slate-500 sm:col-span-2">
-              La clave inicial son los números del RUT sin dígito verificador. El funcionario
-              elegirá una clave nueva y registrará su correo al ingresar.
+              Al crear el usuario se generará una clave inicial temporal de un solo uso (válida por
+              24 horas). El funcionario elegirá una clave nueva y registrará su correo al ingresar.
             </p>
             <div className="flex gap-2 sm:col-span-2">
               <button

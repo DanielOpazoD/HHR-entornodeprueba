@@ -96,4 +96,16 @@ describe('individual account administration UI', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText('synthetic@example.invalid')).toBeVisible();
   });
+
+  it('displays the generated one-time temporary initial password returned on reset', async () => {
+    vi.mocked(callAccount).mockImplementation(async name =>
+      name === 'listNursingAccounts'
+        ? { accounts: [account], individualOnly: false, recentAudit: [] }
+        : { success: true, initialPassword: 'K7M9-P4X2' }
+    );
+    render(<NursingAccountsPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resetear' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('K7M9-P4X2');
+  });
 });

@@ -5,23 +5,44 @@ const {
   readLabResponse,
 } = require('./labProxySantiago');
 
-const ALLOWED_PROTOCOLS = new Set(['https:', 'http:', 'hhr-syslab-remote:']);
-const BLOCKED_HOSTS = new Set([
-  'localhost',
-  '[::1]',
-  '0.0.0.0',
-  'metadata.google.internal',
-  'metadata',
-]);
+const REMOTE_REPORT_LINK_PATTERN = /^hhr-syslab-remote:\/\/report\/[^\s#?]+$/i;
 
-const isAllowedLabLink = value => {
+const parseAllowedLinkOrigins = rawOrigins => {
+  const origins = new Set();
+  if (typeof rawOrigins !== 'string' || !rawOrigins.trim()) return origins;
+  for (const entry of rawOrigins.split(',')) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        !parsed.username &&
+        !parsed.password &&
+        !parsed.search &&
+        !parsed.hash &&
+        (parsed.pathname === '/' || parsed.pathname === '')
+      ) {
+        origins.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin entries so a bad env token cannot weaken validation.
+    }
+  }
+  return origins;
+};
+
+const isAllowedLabLink = (value, env = process.env) => {
   if (typeof value !== 'string' || !value || value.length > MAX_LAB_LINK_LENGTH) return false;
   try {
     const url = new URL(value);
-    if (!ALLOWED_PROTOCOLS.has(url.protocol) || url.username || url.password) return false;
-    if (url.protocol === 'hhr-syslab-remote:') return true;
-    const host = url.hostname.toLowerCase();
-    return Boolean(host) && !BLOCKED_HOSTS.has(host) && !/^(169\.254\.|127\.)/.test(host);
+    if (url.username || url.password) return false;
+    if (url.protocol === 'hhr-syslab-remote:') {
+      return REMOTE_REPORT_LINK_PATTERN.test(value);
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    const allowedOrigins = parseAllowedLinkOrigins(env?.SYSLAB_ALLOWED_LINK_ORIGINS);
+    return allowedOrigins.has(url.origin);
   } catch {
     return false;
   }
@@ -59,7 +80,7 @@ const handleDetails = async (fetchLab, links, res) => {
     !Array.isArray(links) ||
     !links.length ||
     links.length > 3 ||
-    !links.every(isAllowedLabLink)
+    !links.every(link => isAllowedLabLink(link))
   ) {
     return res.status(400).json({ error: 'Se requiere un array de links' });
   }
@@ -99,23 +120,22 @@ const CLASSIC_ACTIONS = new Map([
   ['pdf', handlePdf],
 ]);
 
-const handleSyslabClassicAction = async (action, fetchLab, req, query, res) => {
+const handleSyslabClassicAction = async (action, fetchLab, req, _query, res) => {
   const handler = CLASSIC_ACTIONS.get(action);
   if (!handler) {
     return res.status(400).json({ error: 'Acción no válida. Use: health, search, details, pdf' });
   }
-  const allowGet = action !== 'details';
-  const allowPost = action !== 'health';
-  if (!(allowGet && req.method === 'GET') && !(allowPost && req.method === 'POST')) {
+  if (action === 'health') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido.' });
+    return handler(fetchLab, res);
+  }
+  if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método no permitido.' });
   }
-  if (action === 'health') return handler(fetchLab, res);
   const key = action === 'pdf' ? 'link' : action === 'search' ? 'rut' : 'links';
-  if (req.method === 'GET') return handler(fetchLab, query.get(key), res);
-
   const body = parseLabJson(req);
   if (!body.ok) return res.status(400).json({ error: body.error });
   return handler(fetchLab, body.value[key], res);
 };
 
-module.exports = { CLASSIC_ACTIONS, handleSyslabClassicAction };
+module.exports = { CLASSIC_ACTIONS, handleSyslabClassicAction, isAllowedLabLink };

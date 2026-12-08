@@ -459,6 +459,31 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
     expect(url).toContain('https://hhangaroavisor.mmrad.cl:4446/__wado_proxy?');
   });
 
+  it('revalidates radiology role on action:instance once the short TTL cache expires so revoked users lose access promptly', async () => {
+    let clockMs = Date.parse('2026-11-02T12:00:00Z');
+    const resolveRoleForEmail = vi
+      .fn()
+      .mockResolvedValueOnce('doctor_urgency')
+      .mockResolvedValueOnce('unauthorized');
+    const deps = dependencies({
+      resolveRoleForEmail,
+      now: () => clockMs,
+      roleCacheTtlMs: 45_000,
+    });
+    const sliceTicket = ticketFor();
+    await withFunction(deps, async endpoint => {
+      expect((await post(endpoint, { action: 'instance', ticket: sliceTicket })).status).toBe(200);
+      clockMs += 30_000;
+      expect((await post(endpoint, { action: 'instance', ticket: sliceTicket })).status).toBe(200);
+      expect(resolveRoleForEmail).toHaveBeenCalledTimes(1);
+
+      clockMs += 20_000;
+      expect((await post(endpoint, { action: 'instance', ticket: sliceTicket })).status).toBe(403);
+      expect(resolveRoleForEmail).toHaveBeenCalledTimes(2);
+    });
+    expect(deps.fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('enforces Universitas & vendor WADO policy helpers cleanly', () => {
     const portlet =
       'https://ris.mmrad.cl/group/hhangaroa/examenes?p_p_id=2_WAR_ingradteleradexamenportlet_INSTANCE_Ab12' +

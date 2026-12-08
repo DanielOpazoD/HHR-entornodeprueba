@@ -13,12 +13,12 @@ const setup = async (role = 'nurse_hospital') => {
   const f = accountFixture();
   const admin = createAccountAdministration(f);
   const credentials = createAccountCredentials(f);
-  const { uid } = await admin.createAccount(
+  const { uid, initialPassword } = await admin.createAccount(
     { name: 'Persona Sintética', role, rut: '111111111', identityVerified: true },
     f.context
   );
   const initial = await credentials.signInWithRut(
-    { rut: '111111111', password: '11111111' },
+    { rut: '111111111', password: initialPassword },
     f.context
   );
   await credentials.activateAccount(
@@ -57,13 +57,18 @@ describe('plain-language individual account management', () => {
   it('reset invalidates sessions, passwords and invites and requires initial setup again', async () => {
     const f = await setup();
     const beforePrivate = structuredClone(f.documents.get(`hhr_account_private/${f.uid}`));
-    await f.manage('reset');
+    const resetResult = await f.manage('reset');
+    expect(resetResult.initialPassword).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    expect(JSON.stringify([...f.documents.values()])).not.toContain(resetResult.initialPassword);
     expect(hasCurrentAccountSession(f.documents.get(f.ref), f.session, f.now())).toBe(false);
     await expect(
       f.credentials.signInWithRut({ rut: '111111111', password: 'Synthetic123' }, f.context)
     ).rejects.toThrow();
+    await expect(
+      f.credentials.signInWithRut({ rut: '111111111', password: '11111111' }, f.context)
+    ).rejects.toThrow();
     const setupToken = await f.credentials.signInWithRut(
-      { rut: '111111111', password: '11111111' },
+      { rut: '111111111', password: resetResult.initialPassword },
       f.context
     );
     expect(setupToken.requiresSetup).toBe(true);
