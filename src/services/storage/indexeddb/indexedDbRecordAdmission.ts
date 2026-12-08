@@ -11,7 +11,34 @@ import {
 } from '@/services/storage/sync/pendingDayComposition';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
+import { isRecoverableIndexedDbConnectionError } from './indexedDbCoreSupport';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
+
+class IndexedDbAdmissionSupersededError extends Error {
+  constructor() {
+    super('La sesión o la observación cambió durante la admisión.');
+    this.name = 'IndexedDbAdmissionSupersededError';
+  }
+}
+
+const isIndexedDbAdmissionSupersededError = (error: unknown): boolean => {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
+    if (current instanceof IndexedDbAdmissionSupersededError) return true;
+    const record = current as { inner?: unknown; cause?: unknown };
+    const next = record.inner ?? record.cause;
+    if (!next || next === current) break;
+    current = next;
+  }
+  return false;
+};
+
+class IndexedDbFallbackAdmissionError extends Error {
+  constructor() {
+    super('La admisión remota requiere IndexedDB y evidencia de cola.');
+    this.name = 'InvalidStateError';
+  }
+}
 
 const publishAdmissionEffects = (occurrences: number): void => {
   // One event per admission with the number of days: a range of hundreds must not flood the
@@ -126,92 +153,117 @@ export const admitLocalRecords = async (
   const session = guardAuthoringSession();
   const changed: string[] = [];
   let occurrences = 0;
-  try {
-    await ensureDbReady();
-    let results: LocalRecordAdmissionResult[];
+
+  const isBatchCurrent = (): boolean =>
+    session.isCurrent() && !unique.some(item => item.isCurrent && !item.isCurrent());
+
+  const runAdmissionAttempt = async (
+    forceHealthCheck: boolean
+  ): Promise<LocalRecordAdmissionResult[]> => {
+    changed.length = 0;
+    occurrences = 0;
+    if (!isBatchCurrent()) {
+      throw new IndexedDbAdmissionSupersededError();
+    }
+    await ensureDbReady(
+      forceHealthCheck ? { forceHealthCheck: true, allowRecoveryWhenMock: true } : {}
+    );
+    if (!isBatchCurrent()) {
+      throw new IndexedDbAdmissionSupersededError();
+    }
     if (isDatabaseInFallbackMode()) {
-      results = unique.map(({ record, expectedBase }) => {
+      return unique.map(({ record, expectedBase }) => {
         const stored = localPersistence.records.getForDate(record.date);
         if (expectedBase && !admitsPointRead(expectedBase, stored, record))
           return { date: record.date, status: 'superseded', record: stored };
-        throw new Error('La admisión remota requiere IndexedDB y evidencia de cola.');
+        throw new IndexedDbFallbackAdmissionError();
       });
-    } else {
-      results = await db.transaction('rw', [db.dailyRecords, db.syncQueue], async () => {
-        const queuedKeys = new Set(
-          await db.syncQueue
-            .where('key')
-            .anyOf(unique.map(({ record }) => `daily:${record.date}`))
-            .uniqueKeys()
-        );
-        const decisions: LocalRecordAdmissionResult[] = [];
-        const writable: DailyRecord[] = [];
-        for (const candidate of unique) {
-          const { record, expectedBase, remoteRecord, isCurrent, serverConfirmed } = candidate;
-          const stored = (await db.dailyRecords.get(record.date)) ?? null;
-          if (!session.isCurrent() || (isCurrent && !isCurrent())) {
-            decisions.push({ date: record.date, status: 'superseded', record: stored });
+    }
+    return db.transaction('rw', [db.dailyRecords, db.syncQueue], async () => {
+      const queuedKeys = new Set(
+        await db.syncQueue
+          .where('key')
+          .anyOf(unique.map(({ record }) => `daily:${record.date}`))
+          .uniqueKeys()
+      );
+      const decisions: LocalRecordAdmissionResult[] = [];
+      const writable: DailyRecord[] = [];
+      for (const candidate of unique) {
+        const { record, expectedBase, remoteRecord, isCurrent, serverConfirmed } = candidate;
+        const stored = (await db.dailyRecords.get(record.date)) ?? null;
+        if (!session.isCurrent() || (isCurrent && !isCurrent())) {
+          decisions.push({ date: record.date, status: 'superseded', record: stored });
+          continue;
+        }
+        const holders = queuedKeys.has(`daily:${record.date}`)
+          ? await listDailyRecordProjectionHolders(record.date, stored !== null)
+          : [];
+        const admission = decideLocalAdmission(stored, holders.length > 0, expectedBase, record);
+        if (admission.status === 'admitted') {
+          if (serverConfirmed === false && stored) {
+            decisions.push({ date: record.date, status: 'admitted', record: stored });
             continue;
           }
-          const holders = queuedKeys.has(`daily:${record.date}`)
-            ? await listDailyRecordProjectionHolders(record.date, stored !== null)
-            : [];
-          const admission = decideLocalAdmission(stored, holders.length > 0, expectedBase, record);
-          if (admission.status === 'admitted') {
-            if (serverConfirmed === false && stored) {
-              decisions.push({ date: record.date, status: 'admitted', record: stored });
-              continue;
+          const selected = remoteRecord ? record : (stored ?? record);
+          if (!arePatchValuesDeepEqual(stored, selected)) {
+            if (
+              stored &&
+              remoteRecord &&
+              Date.parse(stored.lastUpdated) > Date.parse(remoteRecord.lastUpdated)
+            ) {
+              occurrences += 1;
             }
-            const selected = remoteRecord ? record : (stored ?? record);
-            if (!arePatchValuesDeepEqual(stored, selected)) {
-              if (
-                stored &&
-                remoteRecord &&
-                Date.parse(stored.lastUpdated) > Date.parse(remoteRecord.lastUpdated)
-              ) {
-                occurrences += 1;
-              }
-              writable.push(selected);
-              changed.push(record.date);
-            }
-            decisions.push({ date: record.date, status: 'admitted', record: selected });
-          } else if (admission.status === 'retained_pending') {
-            // A confirmed server day shows under the writes still pending on it (SAVE-01).
-            const composition =
-              remoteRecord && serverConfirmed !== false && candidate.composeOverRemote
-                ? composeServerDayWithPending(
-                    holders,
-                    record,
-                    admission.record,
-                    candidate.composeOverRemote
-                  )
-                : undefined;
-            const composed =
-              composition && 'record' in composition ? composition.record : undefined;
-            if (composed && !arePatchValuesDeepEqual(admission.record, composed)) {
-              writable.push(composed);
-              changed.push(record.date);
-            }
-            decisions.push({
-              date: record.date,
-              status: admission.status,
-              record: composed ?? admission.record,
-              serverComposed: Boolean(composed),
-            });
-          } else {
-            decisions.push({
-              date: record.date,
-              status: admission.status,
-              record: admission.stored,
-            });
+            writable.push(selected);
+            changed.push(record.date);
           }
+          decisions.push({ date: record.date, status: 'admitted', record: selected });
+        } else if (admission.status === 'retained_pending') {
+          // A confirmed server day shows under the writes still pending on it (SAVE-01).
+          const composition =
+            remoteRecord && serverConfirmed !== false && candidate.composeOverRemote
+              ? composeServerDayWithPending(
+                  holders,
+                  record,
+                  admission.record,
+                  candidate.composeOverRemote
+                )
+              : undefined;
+          const composed = composition && 'record' in composition ? composition.record : undefined;
+          if (composed && !arePatchValuesDeepEqual(admission.record, composed)) {
+            writable.push(composed);
+            changed.push(record.date);
+          }
+          decisions.push({
+            date: record.date,
+            status: admission.status,
+            record: composed ?? admission.record,
+            serverComposed: Boolean(composed),
+          });
+        } else {
+          decisions.push({
+            date: record.date,
+            status: admission.status,
+            record: admission.stored,
+          });
         }
-        if (!session.isCurrent() || unique.some(item => item.isCurrent && !item.isCurrent())) {
-          throw new Error('La sesión o la observación cambió durante la admisión.');
-        }
-        if (writable.length) await db.dailyRecords.bulkPut(writable);
-        return decisions;
-      });
+      }
+      if (!isBatchCurrent()) {
+        throw new IndexedDbAdmissionSupersededError();
+      }
+      if (writable.length) await db.dailyRecords.bulkPut(writable);
+      return decisions;
+    });
+  };
+
+  try {
+    let results: LocalRecordAdmissionResult[];
+    try {
+      results = await runAdmissionAttempt(false);
+    } catch (firstError) {
+      if (!isRecoverableIndexedDbConnectionError(firstError) || !isBatchCurrent()) {
+        throw firstError;
+      }
+      results = await runAdmissionAttempt(true);
     }
     for (const result of results) {
       if (result.record) syncE2ERuntimeRecordMirror(result.record);
@@ -220,13 +272,41 @@ export const admitLocalRecords = async (
     publishAdmissionEffects(occurrences);
     return results;
   } catch (error) {
-    recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_records', error, {
-      code: 'indexeddb_save_records_failed',
-      message: 'No fue posible guardar registros locales en bloque.',
-      severity: 'error',
-      userSafeMessage: 'No fue posible guardar registros locales.',
-      context: { count: unique.length },
-    });
+    if (isIndexedDbAdmissionSupersededError(error)) {
+      throw error;
+    }
+    const singleDate = unique.length === 1 ? unique[0]?.record.date : undefined;
+    if (error instanceof IndexedDbFallbackAdmissionError) {
+      recordOperationalErrorTelemetry(
+        'indexeddb',
+        'indexeddb_save_records',
+        error,
+        {
+          code: 'indexeddb_save_records_fallback',
+          message: error.message,
+          severity: 'warning',
+          runtimeState: 'recoverable',
+          userSafeMessage:
+            'No fue posible guardar registros locales mientras IndexedDB se recupera.',
+          context: { count: unique.length, fallbackUsed: true },
+        },
+        { date: singleDate }
+      );
+      throw error;
+    }
+    recordOperationalErrorTelemetry(
+      'indexeddb',
+      'indexeddb_save_records',
+      error,
+      {
+        code: 'indexeddb_save_records_failed',
+        message: 'No fue posible guardar registros locales en bloque.',
+        severity: 'error',
+        userSafeMessage: 'No fue posible guardar registros locales.',
+        context: { count: unique.length },
+      },
+      { date: singleDate }
+    );
     throw error;
   }
 };

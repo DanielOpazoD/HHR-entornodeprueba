@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   isDatabaseClosedError,
+  isRecoverableIndexedDbConnectionError,
   openIndexedDbWithRetries,
   resolveIndexedDbErrorDetails,
   resolveIndexedDbOpenHealth,
@@ -25,6 +26,39 @@ describe('indexedDbCoreSupport', () => {
     expect(isDatabaseClosedError({ name: 'DatabaseClosedError' })).toBe(true);
     expect(isDatabaseClosedError({ name: 'AbortError' })).toBe(false);
     expect(isDatabaseClosedError(null)).toBe(false);
+  });
+
+  it('detects recoverable IndexedDB connection errors without catching quota or unrelated state errors', () => {
+    expect(isRecoverableIndexedDbConnectionError({ name: 'DatabaseClosedError' })).toBe(true);
+    expect(isRecoverableIndexedDbConnectionError({ name: 'TransactionInactiveError' })).toBe(true);
+    expect(
+      isRecoverableIndexedDbConnectionError({
+        name: 'InvalidStateError',
+        message: 'The database connection is closing.',
+      })
+    ).toBe(true);
+    expect(
+      isRecoverableIndexedDbConnectionError({
+        name: 'AbortError',
+        inner: {
+          name: 'InvalidStateError',
+          message: 'The database connection is closing.',
+        },
+      })
+    ).toBe(true);
+    expect(
+      isRecoverableIndexedDbConnectionError({
+        name: 'InvalidStateError',
+        message: 'Cursor already iterated',
+      })
+    ).toBe(false);
+    expect(
+      isRecoverableIndexedDbConnectionError({
+        name: 'QuotaExceededError',
+        message: 'Disk full',
+      })
+    ).toBe(false);
+    expect(isRecoverableIndexedDbConnectionError(null)).toBe(false);
   });
 
   it('clamps recovery delays to the configured retry window', () => {

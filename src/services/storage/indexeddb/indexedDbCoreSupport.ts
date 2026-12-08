@@ -41,6 +41,35 @@ export const isDatabaseClosedError = (error: unknown): boolean =>
     (error as { name?: string }).name === 'DatabaseClosedError'
   );
 
+const matchesRecoverableIndexedDbConnectionError = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object') return false;
+  const name = 'name' in error ? String((error as { name?: unknown }).name || '') : '';
+  if (name === 'DatabaseClosedError' || name === 'TransactionInactiveError') return true;
+  if (name === 'InvalidStateError') {
+    const message =
+      'message' in error ? String((error as { message?: unknown }).message || '') : '';
+    return /closing|closed|database/i.test(message);
+  }
+  return false;
+};
+
+/**
+ * True when an IndexedDB call failed because the underlying connection closed or its transaction
+ * went inactive (e.g., OS sleep/wake, tab freeze, or cross-tab versionchange within the health TTL).
+ * Also inspects Dexie's `.inner` / standard `.cause` wrappers because Dexie wraps transaction aborts.
+ */
+export const isRecoverableIndexedDbConnectionError = (error: unknown): boolean => {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
+    if (matchesRecoverableIndexedDbConnectionError(current)) return true;
+    const record = current as { inner?: unknown; cause?: unknown };
+    const next = record.inner ?? record.cause;
+    if (!next || next === current) break;
+    current = next;
+  }
+  return false;
+};
+
 export const resolveIndexedDbRecoveryDelay = (
   attempt: number,
   retryDelays: readonly number[]

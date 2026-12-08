@@ -46,6 +46,7 @@ export const normalizeOperationalError = (
       message: error.message || fallback.message,
       context: {
         ...fallback.context,
+        errorName: error.name,
         originalName: error.name,
       },
     });

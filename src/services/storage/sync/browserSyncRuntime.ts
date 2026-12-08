@@ -19,10 +19,10 @@ export const startBrowserSyncWakeup = (
     if (canRun()) callback();
   };
   const wakeIfVisible = () => {
-    if (document.visibilityState !== 'hidden') wake();
+    if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') wake();
   };
   const visible = () => {
-    if (document.visibilityState === 'visible') wake();
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') wake();
   };
   const timer = window.setInterval(wakeIfVisible, SYNC_QUEUE_WAKE_INTERVAL_MS);
   const initial = window.setTimeout(wake, 0);

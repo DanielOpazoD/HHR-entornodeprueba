@@ -78,12 +78,17 @@ initializeDatabase();
 
 interface EnsureDbReadyOptions {
   allowRecoveryWhenMock?: boolean;
+  forceHealthCheck?: boolean;
 }
 
 export type { LocalPersistenceRuntimeSnapshot };
 
 export const ensureDbReady = async (options: EnsureDbReadyOptions = {}): Promise<void> => {
-  const { allowRecoveryWhenMock = false } = options;
+  const { allowRecoveryWhenMock = false, forceHealthCheck = false } = options;
+
+  if (forceHealthCheck) {
+    invalidateVerifiedOpenHealth();
+  }
 
   if (isUsingMock) {
     if (!allowRecoveryWhenMock) return;
