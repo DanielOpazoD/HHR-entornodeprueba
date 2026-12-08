@@ -53,14 +53,6 @@ export { normalizeMovementReportingSnapshot } from './calculations/minsal/moveme
 export { normalizeSpecialty } from './calculations/minsal/normalization';
 
 export {
-  calculateRutVerifier,
-  isSameRutWithOtherVerifier,
-  isValidRut,
-  normalizeRut,
-  otherRutVerifierVariants,
-} from '../utils/rutUtils';
-export { removeAccents } from '../utils/stringUtils';
-export {
   buildRawGmailMimeMessage,
   resolveGmailRestCredentials,
   sanitizeGmailHeaderValue,

@@ -38,7 +38,6 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   buildClinicalDerivedLayout: () => buildClinicalDerivedLayout,
   buildRawGmailMimeMessage: () => buildRawGmailMimeMessage,
   calculateMinsalStats: () => calculateMinsalStats,
-  calculateRutVerifier: () => calculateRutVerifier,
   collectClinicalDerivedEpisodes: () => collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage: () => collectClinicalEpisodeCoverage,
   createEpisodeAdmissionTracker: () => createEpisodeAdmissionTracker,
@@ -53,17 +52,12 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   isClinicalAuthorityCallablePatchPath: () => isClinicalAuthorityCallablePatchPath,
   isClinicalCribDischarge: () => isClinicalCribDischarge,
   isClinicalDerivedDocId: () => isClinicalDerivedDocId,
-  isSameRutWithOtherVerifier: () => isSameRutWithOtherVerifier,
-  isValidRut: () => isValidRut,
   meetsClinicalDerivedClientVersion: () => meetsClinicalDerivedClientVersion,
   movementAccountsForBed: () => movementAccountsForBed,
   normalizeMovementReportingSnapshot: () => normalizeMovementReportingSnapshot,
-  normalizeRut: () => normalizeRut,
   normalizeSpecialty: () => normalizeSpecialty,
-  otherRutVerifierVariants: () => otherRutVerifierVariants,
   overlayClinicalDerived: () => overlayClinicalDerived,
   readClinicalDerivedLayout: () => readClinicalDerivedLayout,
-  removeAccents: () => removeAccents,
   resolveGmailRestCredentials: () => resolveGmailRestCredentials,
   sanitizeGmailHeaderValue: () => sanitizeGmailHeaderValue,
   seedClinicalCarryover: () => seedClinicalCarryover,
@@ -1716,48 +1710,6 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   };
 }
 
-// src/utils/rutUtils.ts
-var normalizeRut = (rut) => (rut ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
-var calculateRutVerifier = (rutBody) => {
-  const cleaned = rutBody.replace(/\D/g, "");
-  let sum = 0;
-  let multiplier = 2;
-  for (let i = cleaned.length - 1; i >= 0; i--) {
-    const digit = cleaned[i];
-    if (digit === void 0) continue;
-    sum += parseInt(digit, 10) * multiplier;
-    multiplier = multiplier === 7 ? 2 : multiplier + 1;
-  }
-  const remainder = 11 - sum % 11;
-  if (remainder === 11) return "0";
-  if (remainder === 10) return "K";
-  return remainder.toString();
-};
-var hasNonRutLetter = (value) => new RegExp("\\p{L}", "u").test(value.replace(/[kK](?=[^\p{L}\p{N}]*$)/u, ""));
-var isValidRut = (rut) => {
-  if (!rut) return false;
-  if (hasNonRutLetter(rut)) return false;
-  const cleaned = rut.replace(/[^0-9kK]/g, "").toUpperCase();
-  if (cleaned.length < 2 || cleaned.length > 9) return false;
-  const body = cleaned.slice(0, -1);
-  const verifier = cleaned.slice(-1);
-  if (!/^\d+$/.test(body)) return false;
-  const expectedVerifier = calculateRutVerifier(body);
-  return verifier === expectedVerifier;
-};
-var isSameRutWithOtherVerifier = (rut, other) => {
-  if (!isValidRut(rut) || !/^\s*[\d.]+-?[\dkK]\s*$/.test(other)) return false;
-  const expected = normalizeRut(rut);
-  const candidate = normalizeRut(other);
-  return candidate.length === expected.length && candidate.slice(0, -1) === expected.slice(0, -1) && candidate.slice(-1) !== expected.slice(-1);
-};
-var otherRutVerifierVariants = (rut) => {
-  if (!isValidRut(rut)) return [];
-  const body = normalizeRut(rut).slice(0, -1);
-  const valid = calculateRutVerifier(body);
-  return ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "K"].filter((verifier) => verifier !== valid).map((verifier) => `${body}-${verifier}`);
-};
-
 // src/shared/mail/gmailRestTransport.ts
 var GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 var GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
@@ -1906,7 +1858,6 @@ var sendGmailRestMessage = async ({
   buildClinicalDerivedLayout,
   buildRawGmailMimeMessage,
   calculateMinsalStats,
-  calculateRutVerifier,
   collectClinicalDerivedEpisodes,
   collectClinicalEpisodeCoverage,
   createEpisodeAdmissionTracker,
@@ -1921,17 +1872,12 @@ var sendGmailRestMessage = async ({
   isClinicalAuthorityCallablePatchPath,
   isClinicalCribDischarge,
   isClinicalDerivedDocId,
-  isSameRutWithOtherVerifier,
-  isValidRut,
   meetsClinicalDerivedClientVersion,
   movementAccountsForBed,
   normalizeMovementReportingSnapshot,
-  normalizeRut,
   normalizeSpecialty,
-  otherRutVerifierVariants,
   overlayClinicalDerived,
   readClinicalDerivedLayout,
-  removeAccents,
   resolveGmailRestCredentials,
   sanitizeGmailHeaderValue,
   seedClinicalCarryover,
