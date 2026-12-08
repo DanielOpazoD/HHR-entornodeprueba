@@ -1,0 +1,439 @@
+import {
+  commit,
+  makeBase,
+  makeIntent,
+  receipt,
+  resetSpecialtyStorage,
+  save,
+  storage,
+} from './dailyRecordSpecialtyRecoverySupport';
+import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
+import { resolveInheritedDailyRecordStaffing } from '@/services/repositories/dailyRecordInitializationSupport';
+import {
+  getDailyRecordWriteState,
+  runExclusiveDailyRecordWrite,
+  runWithDailyRecordWriteLock,
+  subscribeDailyRecordWriteState,
+} from '@/services/repositories/dailyRecordWriteCoordinator';
+import {
+  buildBlockedWriteResult,
+  pendingWriteOutcome,
+  sessionEndedWriteOutcome,
+  settleWriteResult,
+  startWriteResult,
+  unrecoverableWriteOutcome,
+} from '@/services/repositories/dailyRecordWriteState';
+import { applyDailyRecordStaffingCompatibility } from '@/services/staff/dailyRecordStaffing';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+describe('dailyRecordSpecialtyLatency', () => {
+  beforeEach(resetSpecialtyStorage);
+
+  describe('manual specialty save reads', () => {
+    it.each([undefined, 'invalid', -1])(
+      'retains the fresh read for legacy revision %s',
+      async revision => {
+        const base = { ...makeBase(), meta: revision === undefined ? undefined : { revision } };
+        const remote = makeBase();
+        const committed = commit(remote, makeIntent(), 'confirmed');
+        storage.read.mockResolvedValue(remote);
+        storage.write.mockResolvedValue(receipt(committed));
+        expect((await save(base)).confirmedRecord).toEqual(committed);
+        expect(storage.read).toHaveBeenCalledTimes(1);
+        expect(storage.read.mock.invocationCallOrder[0]).toBeLessThan(
+          storage.write.mock.invocationCallOrder[0]
+        );
+      }
+    );
+
+    it('rejects a changed episode before sending an unversioned legacy decision', async () => {
+      const base = { ...makeBase(), meta: undefined };
+      const remote = makeBase();
+      remote.beds.R1.clinicalEpisodeId = 'replacement';
+      storage.read.mockResolvedValue(remote);
+      await expect(save(base)).rejects.toThrow();
+      expect(storage.write).not.toHaveBeenCalled();
+      expect(storage.adopt).not.toHaveBeenCalled();
+    });
+
+    it('uses the higher locally adopted revision even when its timestamp is earlier', async () => {
+      const base = makeBase();
+      const local = {
+        ...makeBase(),
+        meta: { revision: 3 },
+        lastUpdated: '2026-02-18T08:00:00.000Z',
+      };
+      storage.localRead.mockResolvedValue(local);
+      storage.write.mockResolvedValue(receipt(commit(local, makeIntent(), 'confirmed')));
+      expect((await save(base)).state).toBe('confirmed');
+      expect(storage.write.mock.calls[0][2]).toBe(local.lastUpdated);
+      expect(storage.write.mock.calls[0][3].syncContract.baseRevision).toBe(3);
+      expect(storage.read).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, 0, 1])(
+      'ignores local revision %s with a future client timestamp',
+      async revision => {
+        const base = makeBase();
+        storage.localRead.mockResolvedValue({
+          ...base,
+          meta: { revision },
+          lastUpdated: '2099-01-01T00:00:00.000Z',
+        });
+        storage.write.mockResolvedValue(receipt(commit(base, makeIntent(), 'confirmed')));
+        expect((await save(base)).state).toBe('confirmed');
+        expect(storage.write.mock.calls[0][2]).toBe(base.lastUpdated);
+        expect(storage.write.mock.calls[0][3].syncContract.baseRevision).toBe(1);
+        expect(storage.read).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['bed', 'clinicalCrib'] as const)(
+      'retries %s local read before confirming against the explicit CAS base',
+      async target => {
+        const base = makeBase(target);
+        const original = structuredClone(base);
+        const failure = new Error('local unavailable');
+        storage.localRead.mockRejectedValue(failure);
+        storage.write.mockResolvedValue(receipt(commit(base, makeIntent(target), 'confirmed')));
+
+        expect((await save(base, makeIntent(target))).state).toBe('confirmed');
+        expect(storage.localRead).toHaveBeenCalledTimes(2);
+
+        expect(base).toEqual(original);
+        expect(storage.read).not.toHaveBeenCalled();
+        expect(storage.write).toHaveBeenCalledTimes(1);
+        expect(storage.adopt).toHaveBeenCalledTimes(1);
+        expect(storage.queue).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(
+      (['bed', 'clinicalCrib'] as const).flatMap(target =>
+        ['legacy', 'split'].map(mode => ({ target, mode }))
+      )
+    )(
+      'confirms $target ($mode) from the observed version without a redundant server read',
+      async ({ target, mode }) => {
+        const base = makeBase(target);
+        if (mode === 'split') base.clinicalDerivedLayout = { version: 1, generation: 'synthetic' };
+        const intent = makeIntent(target);
+        const committed = commit(base, intent, 'synthetic-confirmed-decision');
+        let confirm!: () => void;
+        storage.read.mockResolvedValue(base);
+        storage.write.mockImplementation(
+          () =>
+            new Promise(resolve => {
+              confirm = () => resolve(receipt(committed));
+            })
+        );
+        const pending = save(base, intent);
+        await vi.waitFor(() => expect(storage.write).toHaveBeenCalledTimes(1));
+        const readsBeforeConfirmation = storage.read.mock.calls.length;
+        expect(storage.adopt).not.toHaveBeenCalled();
+        expect(storage.queue).not.toHaveBeenCalled();
+        confirm();
+        expect((await pending).confirmedRecord).toEqual(committed);
+        expect(committed.clinicalDerivedLayout).toEqual(base.clinicalDerivedLayout);
+        expect(readsBeforeConfirmation).toBe(0);
+        expect(storage.read).not.toHaveBeenCalled();
+      }
+    );
+  });
+});
+
+describe('dailyRecordStaffingDomainService', () => {
+  const buildRecord = (date: string): DailyRecord =>
+    ({
+      date,
+      beds: {},
+      discharges: [],
+      transfers: [],
+      cma: [],
+      lastUpdated: `${date}T08:00:00.000Z`,
+      nurses: ['', ''],
+      nursesDayShift: ['', ''],
+      nursesNightShift: ['', ''],
+      tensDayShift: ['', '', ''],
+      tensNightShift: ['', '', ''],
+      activeExtraBeds: [],
+    }) as DailyRecord;
+
+  describe('dailyRecordStaffingDomainService', () => {
+    it('leaves all next-day clinical staffing vacant', () => {
+      const previous = buildRecord('2026-02-18');
+      previous.nursesNightShift = ['N1', 'N2'];
+      previous.tensNightShift = ['T1', 'T2', 'T3'];
+
+      const result = resolveInheritedDailyRecordStaffing(previous);
+
+      expect(result.nursesDay).toEqual(['', '']);
+      expect(result.nursesNight).toEqual(['', '']);
+      expect(result.tensDay).toEqual(['', '', '']);
+      expect(result.tensNight).toEqual(['', '', '']);
+    });
+
+    it('does not carry previous night receivers into next-day nurses', () => {
+      const previous = buildRecord('2026-02-18');
+      previous.nursesNightShift = ['Entrega 1', 'Entrega 2'];
+      previous.handoffNightReceives = ['Recibe 1', 'Recibe 2'];
+
+      const result = resolveInheritedDailyRecordStaffing(previous);
+
+      expect(result.nursesDay).toEqual(['', '']);
+    });
+
+    it('does not fall back to legacy day nurses when opening a new day', () => {
+      const previous = buildRecord('2026-02-18');
+      previous.nurses = ['Legacy A', 'Legacy B'];
+
+      const result = resolveInheritedDailyRecordStaffing(previous);
+
+      expect(result.nursesDay).toEqual(['', '']);
+    });
+
+    it('mirrors legacy staffing into canonical day shift compatibility shape', () => {
+      const compat = applyDailyRecordStaffingCompatibility({
+        ...buildRecord('2026-02-18'),
+        nurses: ['Legacy A', 'Legacy B'],
+        nurseName: 'Legacy Principal',
+        nursesDayShift: ['', ''],
+      });
+
+      expect(compat.nursesDayShift).toEqual(['Legacy A', 'Legacy B']);
+      expect(compat.nurses).toEqual(['Legacy A', 'Legacy B']);
+    });
+  });
+});
+
+describe('dailyRecordWriteCoordinator', () => {
+  const deferred = () => {
+    let resolve!: () => void;
+    const promise = new Promise<void>(next => {
+      resolve = next;
+    });
+    return { promise, resolve };
+  };
+
+  describe('dailyRecordWriteCoordinator', () => {
+    it('publishes the active owner only after its turn starts and reuses idle snapshots', async () => {
+      const date = '2026-09-02';
+      const idle = getDailyRecordWriteState(date);
+      const started = deferred();
+      const releaseOrdinary = deferred();
+      const releaseClinical = deferred();
+      const observations: ReturnType<typeof getDailyRecordWriteState>[] = [];
+      const unsubscribe = subscribeDailyRecordWriteState(date, () => {
+        observations.push(getDailyRecordWriteState(date));
+      });
+      const ordinary = runExclusiveDailyRecordWrite(date, async () => {
+        started.resolve();
+        await releaseOrdinary.promise;
+      });
+      await started.promise;
+      const clinical = runExclusiveDailyRecordWrite(
+        date,
+        async lease => {
+          await runWithDailyRecordWriteLock(date, lease, async () => undefined);
+          await releaseClinical.promise;
+        },
+        { kind: 'clinical_sync' }
+      );
+      expect(getDailyRecordWriteState(date)).toEqual({ pendingCount: 2, activeKind: 'ordinary' });
+      expect(getDailyRecordWriteState(date)).toBe(getDailyRecordWriteState(date));
+      releaseOrdinary.resolve();
+      await ordinary;
+      await vi.waitFor(() =>
+        expect(getDailyRecordWriteState(date).activeKind).toBe('clinical_sync')
+      );
+      releaseClinical.resolve();
+      await clinical;
+      expect(getDailyRecordWriteState(date)).toBe(idle);
+      expect(observations).toContainEqual({ pendingCount: 1, activeKind: 'clinical_sync' });
+      unsubscribe();
+      const count = observations.length;
+      await runExclusiveDailyRecordWrite(date, async () => undefined);
+      expect(observations).toHaveLength(count);
+    });
+
+    it('releases a rejected turn even if a state observer throws', async () => {
+      const date = '2026-09-03';
+      const unsubscribe = subscribeDailyRecordWriteState(date, () => {
+        throw new Error('observer');
+      });
+      const failed = runExclusiveDailyRecordWrite(
+        date,
+        async () => {
+          throw new Error('write');
+        },
+        { kind: 'structural_sync' }
+      );
+      const next = vi.fn(async () => undefined);
+      const nextTurn = runExclusiveDailyRecordWrite(date, next);
+      await expect(failed).rejects.toThrow('write');
+      await nextTurn;
+      expect(next).toHaveBeenCalledOnce();
+      expect(getDailyRecordWriteState(date)).toEqual({ pendingCount: 0, activeKind: null });
+      unsubscribe();
+    });
+
+    it('keeps an ordinary same-day write behind the complete structural critical section', async () => {
+      const structuralStarted = deferred();
+      const releaseStructural = deferred();
+      const ordinaryWrite = vi.fn(async () => undefined);
+
+      const structural = runExclusiveDailyRecordWrite('2026-08-17', async lease => {
+        structuralStarted.resolve();
+        await releaseStructural.promise;
+        await runWithDailyRecordWriteLock('2026-08-17', lease, async () => undefined);
+      });
+      await structuralStarted.promise;
+      const ordinary = runWithDailyRecordWriteLock('2026-08-17', undefined, ordinaryWrite);
+
+      await Promise.resolve();
+      expect(ordinaryWrite).not.toHaveBeenCalled();
+      releaseStructural.resolve();
+      await Promise.all([structural, ordinary]);
+      expect(ordinaryWrite).toHaveBeenCalledOnce();
+    });
+
+    it('does not serialize independent census dates', async () => {
+      const releaseFirstDate = deferred();
+      const secondDateWrite = vi.fn(async () => undefined);
+      const first = runExclusiveDailyRecordWrite('2026-08-17', async () => {
+        await releaseFirstDate.promise;
+      });
+
+      await runWithDailyRecordWriteLock('2026-08-16', undefined, secondDateWrite);
+      expect(secondDateWrite).toHaveBeenCalledOnce();
+      releaseFirstDate.resolve();
+      await first;
+    });
+  });
+});
+
+describe('dailyRecordWriteState', () => {
+  const DATE = '2026-04-16';
+
+  const started = startWriteResult(DATE);
+  const stored: DailyRecordWriteResult = { ...started, savedHere: true };
+  const confirmed: DailyRecordWriteResult = {
+    ...stored,
+    state: 'confirmed',
+    localCopy: 'current',
+  };
+
+  /** What a caller reads from the result: whether a copy stayed here, and the write's state. */
+  const seen = (result: DailyRecordWriteResult) => {
+    const { savedHere } = result;
+    if (result.state === 'confirmed') return [savedHere, result.state, result.localCopy];
+    if (result.state === 'local') return [savedHere, result.state, result.cause];
+    return [savedHere, result.state, result.reason];
+  };
+
+  describe('dailyRecordWriteState', () => {
+    it('starts with nothing stored', () => {
+      expect(seen(started)).toEqual([false, 'local', 'stored']);
+    });
+
+    it.each<
+      [string, DailyRecordWriteResult, (current: DailyRecordWriteResult) => unknown, unknown[]]
+    >([
+      [
+        'queued for an automatic retry',
+        stored,
+        c => pendingWriteOutcome(c, 'retrying'),
+        [true, 'local', 'retrying'],
+      ],
+      [
+        'merged with the remote copy',
+        stored,
+        c => pendingWriteOutcome(c, 'merged'),
+        [true, 'local', 'merged'],
+      ],
+      [
+        'queued after the server took it',
+        confirmed,
+        c => pendingWriteOutcome(c, 'retrying'),
+        [true, 'confirmed', 'current'],
+      ],
+      ['kept here for review', stored, unrecoverableWriteOutcome, [true, 'held', 'needs_review']],
+      [
+        'unrecoverable after the server took it',
+        confirmed,
+        unrecoverableWriteOutcome,
+        [true, 'confirmed', 'stale'],
+      ],
+      [
+        'lost before any copy',
+        started,
+        unrecoverableWriteOutcome,
+        [false, 'not_saved', 'local_failed'],
+      ],
+      [
+        'kept for its author when the session ended',
+        stored,
+        sessionEndedWriteOutcome,
+        [true, 'held', 'session_changed'],
+      ],
+      [
+        'kept for its author after the server took it',
+        confirmed,
+        sessionEndedWriteOutcome,
+        [true, 'held', 'session_changed'],
+      ],
+      [
+        'never stored when the session ended first',
+        started,
+        sessionEndedWriteOutcome,
+        [false, 'not_saved', 'session_changed'],
+      ],
+    ])('a write %s settles in one state', (_, current, outcome, expected) => {
+      expect(
+        seen(
+          settleWriteResult(current, outcome(current) as Parameters<typeof settleWriteResult>[1])
+        )
+      ).toEqual(expected);
+    });
+
+    it('replaces the message, error and conflict mark only with a decision', () => {
+      const blockingError = new Error('conflicto sintetico');
+      const decided = settleWriteResult(
+        { ...confirmed, confirmedRecord: { date: DATE } as never },
+        { state: 'held', reason: 'needs_review' },
+        { userSafeMessage: 'revisar', blockingError, concurrencyConflict: true }
+      );
+      expect(decided).toMatchObject({
+        state: 'held',
+        reason: 'needs_review',
+        userSafeMessage: 'revisar',
+        blockingError,
+        concurrencyConflict: true,
+        confirmedRecord: { date: DATE },
+      });
+      expect(decided).not.toHaveProperty('localCopy');
+
+      const kept = settleWriteResult(decided, { state: 'held', reason: 'session_changed' });
+      expect(kept).toMatchObject({ userSafeMessage: 'revisar', concurrencyConflict: true });
+
+      const cleared = settleWriteResult(decided, { state: 'local', cause: 'retrying' }, {});
+      expect(cleared).not.toHaveProperty('concurrencyConflict');
+      expect(cleared.blockingError).toBeUndefined();
+      expect(cleared).not.toHaveProperty('reason');
+    });
+
+    it('builds a blocked result with no copy anywhere and the producer error', () => {
+      const blockingError = new Error('Regla clinica invalida');
+
+      expect(buildBlockedWriteResult(DATE, 'Regla clinica invalida', blockingError)).toEqual({
+        date: DATE,
+        savedHere: false,
+        state: 'not_saved',
+        reason: 'blocked',
+        userSafeMessage: 'Regla clinica invalida',
+        blockingError,
+      });
+    });
+  });
+});

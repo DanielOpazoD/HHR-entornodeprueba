@@ -1,0 +1,542 @@
+import { planDicomVolume } from '@/features/radiology/domain/dicomGeometry';
+import type { SliceGeometry } from '@/features/radiology/domain/dicomGeometry';
+import {
+  defaultMprSettings,
+  isObliqueNormal,
+  slabCoverage,
+  validateMprSettings,
+} from '@/features/radiology/domain/dicomReconstruction';
+import { resampleDicomVolume } from '@/features/radiology/domain/dicomResampling';
+import { createDicomDownloadQueue } from '@/features/radiology/services/dicomDownloadQueue';
+import { DicomTransferError } from '@/features/radiology/services/dicomLoadState';
+import { clearMp4CreationTimes } from '@/features/radiology/services/dicomMp4Metadata';
+import {
+  adjustTransfer,
+  defaultVolumePresentation,
+  normalizeVolumePresentation,
+} from '@/features/radiology/services/dicomPresentation';
+import {
+  hasDicomHuCalibration,
+  huProbeText,
+  huRoiText,
+  supportsDicomResampling,
+} from '@/features/radiology/services/dicomQuantitative';
+import { createDicomReviewCache } from '@/features/radiology/services/dicomReviewCache';
+import { SYNTHETIC_PATIENT_ID, syntheticDicom } from '@/tests/fixtures/syntheticDicom';
+import type { Types } from '@cornerstonejs/core';
+import { parseDicom } from 'dicom-parser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+describe('dicomMp4Metadata', () => {
+  const u32 = (value: number) => [
+    value >>> 24,
+    (value >>> 16) & 255,
+    (value >>> 8) & 255,
+    value & 255,
+  ];
+  const box = (type: string, body: number[]) =>
+    u32(8 + body.length).concat(
+      [...type].map(char => char.charCodeAt(0)),
+      body
+    );
+  /** Version 1 headers carry 64-bit times; the trailing bytes stand for duration and the rest. */
+  const timed = (type: string, version: 0 | 1) =>
+    box(type, [version, 0, 0, 0, ...new Array(version ? 16 : 8).fill(7), 1, 2, 3, 4]);
+  const file = (version: 0 | 1) =>
+    new Uint8Array([
+      ...box('ftyp', [105, 115, 111, 109]),
+      ...box('moov', [
+        ...timed('mvhd', version),
+        ...box('trak', [...timed('tkhd', version), ...box('mdia', timed('mdhd', version))]),
+      ]),
+      ...box('mdat', [9, 9, 9, 9]),
+    ]);
+  const timesOf = (bytes: Uint8Array, type: string, width: number) => {
+    const at = String.fromCharCode(...bytes).indexOf(type) + 8;
+    return [...bytes.slice(at, at + width * 2)];
+  };
+
+  describe('MP4 creation time', () => {
+    it.each([0, 1] as const)('clears version %i movie, track and media times only', version => {
+      const bytes = file(version);
+      const before = [...bytes];
+      clearMp4CreationTimes(bytes.buffer);
+      const width = version ? 8 : 4;
+      for (const type of ['mvhd', 'tkhd', 'mdhd'])
+        expect(timesOf(bytes, type, width), type).toEqual(new Array(width * 2).fill(0));
+      const changed = before.flatMap((value, i) => (value === bytes[i] ? [] : [i]));
+      expect(changed).toHaveLength(3 * width * 2);
+      expect([...bytes.slice(-4)]).toEqual([9, 9, 9, 9]);
+    });
+    it('fails closed on a truncated box or a file without a movie header', () => {
+      const truncated = file(0).slice(0, 30);
+      expect(() => clearMp4CreationTimes(truncated.buffer)).toThrow('No se pudo preparar el MP4.');
+      const empty = new Uint8Array(box('ftyp', [1, 2, 3, 4]));
+      expect(() => clearMp4CreationTimes(empty.buffer)).toThrow('No se pudo preparar el MP4.');
+    });
+  });
+});
+
+describe('dicomPixelMapping', () => {
+  describe('DICOM resampling mapping eligibility', () => {
+    it('accepts a conventional linear original', () => {
+      expect(supportsDicomResampling(parseDicom(syntheticDicom(0)))).toBe(true);
+    });
+    it('rejects a nested real-world mapping in a one-frame enhanced object', () => {
+      const data = parseDicom(
+        syntheticDicom(0, 24, SYNTHETIC_PATIENT_ID, undefined, undefined, {
+          rows: 32,
+          columns: 32,
+          spacing: [2, 2],
+          position: [0.5, 0.5],
+          functionalGroupMapping: true,
+        }),
+        { untilTag: 'x7fe00010' }
+      );
+      expect(data.string('x00280008')).toBe('1');
+      expect(data.elements.x00409096).toBeUndefined();
+      expect(data.elements.x52009229.items?.[0].dataSet?.elements.x00409096).toBeDefined();
+      expect(supportsDicomResampling(data)).toBe(false);
+    });
+    it.each(['x00280120', 'x00280121', 'x00283000', 'x00409096', 'x52009229', 'x52009230'])(
+      'rejects unsupported %s even when calibration details are absent',
+      tag => {
+        const data = parseDicom(syntheticDicom(0));
+        data.elements[tag] = { tag, vr: 'SQ', length: 0, dataOffset: 0 };
+        expect(supportsDicomResampling(data)).toBe(false);
+      }
+    );
+  });
+});
+
+describe('dicomPresentation', () => {
+  describe('DICOM volume presentation', () => {
+    it('uses modality-specific presets and never labels MR intensities as CT', () => {
+      expect(defaultVolumePresentation('MR').preset).toBe('MR-Default');
+      const value = normalizeVolumePresentation(
+        { ...defaultVolumePresentation('CT'), shift: 500 },
+        'MR'
+      );
+      expect(value.preset).toBe('MR-Default');
+      expect(value.shift).toBe(0);
+    });
+    it('bounds controls and rejects nonfinite presentation values', () => {
+      expect(
+        normalizeVolumePresentation(
+          { ...defaultVolumePresentation('CT'), opacity: NaN, shift: Infinity, clipPercent: 1000 },
+          'CT'
+        )
+      ).toMatchObject({ opacity: 100, shift: 0, clipPercent: 95 });
+      expect(
+        normalizeVolumePresentation(
+          { ...defaultVolumePresentation('CT'), opacity: -5, shift: 5000 },
+          'CT'
+        )
+      ).toMatchObject({ opacity: 5, shift: 1000 });
+    });
+    it('shifts scalar breakpoints while preserving colors and scaling only opacity', () => {
+      expect(adjustTransfer('8 -100 1 0 0 200 0 1 0', 4, 50)).toBe('8 -50 1 0 0 250 0 1 0');
+      expect(adjustTransfer('4 -100 0.2 200 0.8', 2, -50, 0.5)).toBe('4 -150 0.1 150 0.4');
+    });
+  });
+});
+
+describe('dicomQuantitative', () => {
+  const image = {
+    preScale: { scaled: true, scalingParameters: { rescaleSlope: 2, rescaleIntercept: -1024 } },
+  } as Types.IImage;
+  const data = () =>
+    parseDicom(
+      syntheticDicom(0, 24, undefined, undefined, undefined, undefined, undefined, {
+        slope: '2',
+        intercept: '-1024',
+      })
+    );
+  describe('verified HU calibration', () => {
+    it('requires decoded pixels to have the exact declared calibration', () => {
+      expect(hasDicomHuCalibration(data(), image)).toBe(true);
+      expect(
+        hasDicomHuCalibration(data(), {
+          ...image,
+          preScale: { ...image.preScale, enabled: true, scaled: false },
+        })
+      ).toBe(false);
+      expect(
+        hasDicomHuCalibration(data(), {
+          ...image,
+          preScale: { scaled: true, scalingParameters: { rescaleSlope: 1, rescaleIntercept: 0 } },
+        } as Types.IImage)
+      ).toBe(false);
+    });
+    it.each([
+      ['x00281054', 'US'],
+      ['x00281053', ''],
+      ['x00281053', '0'],
+      ['x00281052', 'NaN'],
+      ['x00280030', '0\\1'],
+      ['x00280030', ''],
+      ['x00080060', 'MR'],
+      ['x00080016', '1.2.840.10008.5.1.4.1.1.2.1'],
+      ['x00280004', 'RGB'],
+      ['x00080008', 'ORIGINAL\\PRIMARY\\LOCALIZER'],
+    ])('rejects ambiguous calibration %s=%s', (tag, value) => {
+      const original = data();
+      const changed = {
+        ...original,
+        string: (key: string) => (key === tag ? value : original.string(key)),
+        uint16: original.uint16.bind(original),
+      };
+      expect(hasDicomHuCalibration(changed, image)).toBe(false);
+    });
+    it('permits implicit HU only for conventional original CT', () => {
+      const original = data();
+      const changed = {
+        ...original,
+        uint16: original.uint16.bind(original),
+        string: (key: string) =>
+          key === 'x00281054'
+            ? undefined
+            : key === 'x00080008'
+              ? 'ORIGINAL\\PRIMARY\\AXIAL'
+              : original.string(key),
+      };
+      expect(hasDicomHuCalibration(changed, image)).toBe(true);
+      expect(
+        hasDicomHuCalibration(
+          { ...changed, string: key => (key === 'x00189361' ? 'YES' : changed.string(key)) },
+          image
+        )
+      ).toBe(false);
+    });
+    it.each(['x00280120', 'x00280121', 'x00283000', 'x00409096', 'x52009229', 'x52009230'])(
+      'rejects unsupported mapping or padding %s',
+      tag => {
+        const original = data();
+        original.elements[tag] = {} as never;
+        expect(hasDicomHuCalibration(original, image)).toBe(false);
+      }
+    );
+  });
+  it('labels only finite calibrated statistics, without fabricating empty or oblique ROIs', () => {
+    const stats = { area: 12.5, mean: 42, stdDev: 3, areaUnit: 'mm²', modalityUnit: 'HU' };
+    expect(huRoiText({ cachedStats: { test: stats } }, 'test')).toEqual([
+      'Área: 12.5 mm²',
+      'Promedio: 42.0 HU',
+      'DE: 3.0 HU',
+    ]);
+    for (const invalid of [
+      { area: 0 },
+      { mean: NaN },
+      { stdDev: -1 },
+      { areaUnit: 'px²' },
+      { isEmptyArea: true },
+    ])
+      expect(huRoiText({ cachedStats: { test: { ...stats, ...invalid } } }, 'test')).toEqual([
+        'ROI no válida',
+      ]);
+    expect(
+      huProbeText({ cachedStats: { test: { value: 42, modalityUnit: 'HU' } } }, 'test')
+    ).toEqual(['42.0 HU']);
+    expect(
+      huProbeText({ cachedStats: { test: { value: NaN, modalityUnit: 'HU' } } }, 'test')
+    ).toEqual(['HU no disponible']);
+  });
+});
+
+describe('dicomReconstruction', () => {
+  const plan = planDicomVolume(
+    Array.from({ length: 5 }, (_, z) => ({
+      imageId: `synthetic-${z}`,
+      frame: 'synthetic',
+      rows: 8,
+      columns: 10,
+      position: [10, 20, 30 + z * 3],
+      spacing: [2, 0.5],
+      orientation: [1, 0, 0, 0, 1, 0],
+    }))
+  );
+  describe('physical reconstruction contract', () => {
+    it('uses anisotropic pixel-edge bounds and full millimetres, independent of matrix counts', () => {
+      expect(slabCoverage(plan, [12, 24, 36], [0, 0, 1], 10)).toBeCloseTo(10);
+      expect(slabCoverage(plan, [12, 24, 30], [0, 0, 1], 10)).toBeCloseTo(6.5);
+      expect(slabCoverage(plan, [12, 24, 36], [1, 0, 0], 10)).toBeCloseTo(5);
+      expect(slabCoverage(plan, [99, 24, 36], [0, 0, 1], 10)).toBe(0);
+    });
+    it('respects rotated acquisition axes and oblique ray intersections', () => {
+      const rotated = {
+        ...plan,
+        origin: [10, 20, 30] as [number, number, number],
+        direction: [0, 1, 0, 0, 0, 1, 1, 0, 0],
+      };
+      expect(slabCoverage(rotated, [16, 22, 34], [1, 0, 0], 10)).toBeCloseTo(10);
+      const n = [Math.SQRT1_2, 0, Math.SQRT1_2];
+      expect(slabCoverage(plan, [12, 24, 36], n, 20)).toBeCloseTo(5 * Math.SQRT2);
+    });
+    it.each([NaN, Infinity, -1, 0.1, 51])('rejects unsupported thickness %s', thickness => {
+      expect(() => validateMprSettings({ ...defaultMprSettings(), thickness })).toThrow();
+    });
+    it('distinguishes a real oblique plane from rounding of an orthogonal direction', () => {
+      expect(isObliqueNormal([0, 0, -1])).toBe(false);
+      expect(isObliqueNormal([Math.SQRT1_2, Math.SQRT1_2, 0])).toBe(true);
+    });
+  });
+});
+
+describe('dicomResampling', () => {
+  const mixed = (): SliceGeometry[] =>
+    [0, 1, 2].map(i => ({
+      imageId: `synthetic-${i}`,
+      frame: 'synthetic-frame',
+      rows: i === 1 ? 2 : 4,
+      columns: i === 1 ? 3 : 6,
+      spacing: i === 1 ? [2, 2] : [1, 1],
+      position: i === 1 ? [0.5, 0.5, i * 2] : [0, 0, i * 2],
+      orientation: [1, 0, 0, 0, 1, 0],
+    }));
+  const signal = () => new AbortController().signal;
+  const ramp = (slice: SliceGeometry, preScaled = false) => ({
+    pixels: Float32Array.from({ length: slice.rows * slice.columns }, (_, i) => {
+      const x = slice.position[0] + (i % slice.columns) * slice.spacing[1];
+      const y = slice.position[1] + Math.floor(i / slice.columns) * slice.spacing[0];
+      const value = x + 10 * y + 100 * slice.position[2];
+      return preScaled ? value * 2 - 1024 : value;
+    }),
+    slope: 2,
+    intercept: -1024,
+    preScaled,
+  });
+
+  describe('physical DICOM matrix normalization', () => {
+    it('uses pixel-edge coverage, finest spacing and ascending patient-space slices', () => {
+      const plan = planDicomVolume(mixed().reverse());
+      expect(plan.resampled).toBe(true);
+      expect(plan.dimensions).toEqual([6, 4, 3]);
+      expect(plan.spacing).toEqual([1, 1, 2]);
+      expect(plan.origin).toEqual([0, 0, 0]);
+      expect(plan.slices.map(s => s.imageId)).toEqual([
+        'synthetic-0',
+        'synthetic-1',
+        'synthetic-2',
+      ]);
+    });
+    it('preserves calibrated intensities and physical alignment without modifying originals', async () => {
+      const plan = planDicomVolume(mixed());
+      const sources = plan.slices.map((s, i) => ramp(s, i === 1));
+      const copies = sources.map(s => s.pixels.slice());
+      const result = await resampleDicomVolume(plan, (_, i) => sources[i], signal());
+      // Interior of coarse plane: x=2,y=1,z=2, not array-index interpolation.
+      expect(result[24 + 6 + 2]).toBe(2 * (2 + 10 + 200) - 1024);
+      expect(result[6 + 2]).toBe(2 * (2 + 10) - 1024);
+      expect(result[48 + 6 + 2]).toBe(2 * (2 + 10 + 400) - 1024);
+      // Edge extends only to its acquired half-pixel footprint; never invents air.
+      expect(result[24]).toBe(2 * (0.5 + 5 + 200) - 1024);
+      expect(sources.map(s => s.pixels)).toEqual(copies);
+    });
+    it('supports oblique planes and anisotropic rectangular matrices without swapping axes', () => {
+      const slices = mixed().map(s => ({
+        ...s,
+        orientation: [0, 1, 0, 0, 0, 1],
+        position: [s.position[2], s.position[0] * 3, s.position[1] * 2],
+        spacing: [s.spacing[0] * 2, s.spacing[1] * 3],
+      }));
+      const plan = planDicomVolume(slices.reverse());
+      expect(plan.dimensions).toEqual([6, 4, 3]);
+      expect(plan.spacing).toEqual([3, 2, 2]);
+      expect(plan.direction).toEqual([0, 1, 0, 0, 0, 1, 1, 0, 0]);
+      expect(plan.origin).toEqual([0, 0, 0]);
+    });
+    it.each(['coverage', 'offset', 'frame', 'gap', 'duplicate', 'orientation', 'spacing', 'size'])(
+      'rejects unsafe %s without silently cropping or dropping images',
+      reason => {
+        const slices = mixed();
+        if (reason === 'coverage') slices[1].columns++;
+        if (reason === 'offset') slices[1].position[0] += 1;
+        if (reason === 'frame') slices[1].frame = 'other-frame';
+        if (reason === 'gap') slices[2].position[2] = 8;
+        if (reason === 'duplicate') slices[2].position[2] = 2;
+        if (reason === 'orientation') slices[1].orientation = [0, 1, 0, 1, 0, 0];
+        if (reason === 'spacing') slices[1].spacing[0] = NaN;
+        if (reason === 'size') slices[1].rows = 2.5;
+        expect(() => planDicomVolume(slices)).toThrow();
+      }
+    );
+    it('rejects duplicated thin slices even when the old absolute gap tolerance would hide them', () => {
+      const slices = mixed();
+      slices[1].position[2] = 0;
+      slices[2].position[2] = 0.04;
+      expect(() => planDicomVolume(slices)).toThrow(/repetidos/);
+    });
+    it('uses physical coordinates in a non-axis-aligned plane', async () => {
+      const q = Math.SQRT1_2;
+      const slices = mixed().map(s => ({
+        ...s,
+        orientation: [q, q, 0, -q, q, 0],
+        position: [
+          (s.position[0] - s.position[1]) * q,
+          (s.position[0] + s.position[1]) * q,
+          s.position[2],
+        ],
+      }));
+      const result = await resampleDicomVolume(
+        planDicomVolume(slices),
+        (_, i) => ramp(mixed()[i]),
+        signal()
+      );
+      expect(result[24 + 6 + 2]).toBeCloseTo(2 * (2 + 10 + 200) - 1024, 4);
+    });
+    it('rejects tiny angular differences that move large-field edges', () => {
+      const slices = mixed().map(s => ({ ...s, rows: s.rows * 256, columns: s.columns * 256 }));
+      const angle = 0.00009;
+      slices[1].orientation = [
+        Math.cos(angle),
+        Math.sin(angle),
+        0,
+        -Math.sin(angle),
+        Math.cos(angle),
+        0,
+      ];
+      expect(() => planDicomVolume(slices)).toThrow(/orientaciones/);
+    });
+    it('rejects submillimeter field shifts that span high-resolution pixels', () => {
+      const slices = mixed().map(s => ({
+        ...s,
+        spacing: s.spacing.map(v => v * 0.05),
+        position: s.position.map((v, i) => (i < 2 ? v * 0.05 : v)),
+      }));
+      slices[1].position[0] += 0.09;
+      expect(() => planDicomVolume(slices)).toThrow(/campos físicos/);
+    });
+    it('checks acquired footprints independently before edge replication', async () => {
+      const plan = planDicomVolume(mixed());
+      plan.origin[0] -= 0.6;
+      await expect(resampleDicomVolume(plan, s => ramp(s), signal())).rejects.toThrow(
+        /excede el campo adquirido/
+      );
+    });
+    it('rejects excessive output allocation before reading pixels', () => {
+      const slices = mixed().map(s => ({ ...s, rows: s.rows * 2048, columns: s.columns * 2048 }));
+      expect(() => planDicomVolume(slices)).toThrow(/memoria/);
+    });
+    it('rejects missing or non-finite decoded samples and invalid scaling', async () => {
+      const plan = planDicomVolume(mixed());
+      for (const failure of ['length', 'nan', 'slope', 'overflow']) {
+        const source = ramp(plan.slices[0]);
+        if (failure === 'length') source.pixels = new Float32Array(1);
+        if (failure === 'nan') source.pixels[0] = NaN;
+        if (failure === 'slope') source.slope = 0;
+        if (failure === 'overflow') source.intercept = 1e100;
+        await expect(resampleDicomVolume(plan, () => source, signal())).rejects.toThrow();
+      }
+    });
+    it('cancels before reading pixels and between chunks', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        resampleDicomVolume(
+          planDicomVolume(mixed()),
+          () => {
+            throw new Error('must not read pixels');
+          },
+          controller.signal
+        )
+      ).rejects.toMatchObject({ name: 'AbortError' });
+      const during = new AbortController();
+      const plan = planDicomVolume(mixed());
+      await expect(
+        resampleDicomVolume(
+          plan,
+          s => {
+            during.abort();
+            return ramp(s);
+          },
+          during.signal
+        )
+      ).rejects.toMatchObject({ name: 'AbortError' });
+    });
+  });
+});
+
+describe('dicomRetryBoundary', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('keeps the retry scheduled when the clock crosses its deadline during the queue pump', async () => {
+    vi.useFakeTimers({ now: 1000 });
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const download = vi
+      .fn()
+      .mockRejectedValueOnce(new DicomTransferError(true, 0))
+      .mockResolvedValue(new Uint8Array([1]));
+    const controller = new AbortController();
+    const queue = createDicomDownloadQueue(
+      1,
+      controller.signal,
+      download,
+      async () => 'image',
+      vi.fn(),
+      vi.fn()
+    );
+    try {
+      const ready = queue.request(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(queue.snapshot().retries).toBe(1);
+      vi.spyOn(Date, 'now').mockReturnValueOnce(1499).mockReturnValue(1500);
+      await vi.advanceTimersByTimeAsync(501);
+      expect(download).toHaveBeenCalledTimes(2);
+      await expect(ready).resolves.toBe('image');
+    } finally {
+      controller.abort();
+      await queue.settled;
+    }
+  });
+});
+
+describe('dicomReviewCache', () => {
+  const study = { uid: 'study-a', patientId: '12.345-6', date: '', series: [] };
+  const series = {
+    uid: 'series-a',
+    number: 1,
+    description: '',
+    modality: 'CT',
+    rows: 1,
+    columns: 1,
+    instances: [],
+  };
+  const instance = { uid: 'instance-a', number: 1, frames: 1, ticket: 'old-ticket' };
+  describe('patient review original cache', () => {
+    it('uses verified identities, not expiring tickets, and separates studies', () => {
+      const cache = createDicomReviewCache('123456');
+      const value = new Uint8Array([1, 2]);
+      cache.put(study, series, instance, value);
+      expect(cache.get(study, series, { ...instance, ticket: 'renewed-ticket' })).toBe(value);
+      expect(cache.get({ ...study, uid: 'study-b' }, series, instance)).toBeUndefined();
+      expect(() => cache.get({ ...study, patientId: 'other' }, series, instance)).toThrow();
+    });
+    it('evicts least recently used originals for foreground, but background cannot evict', () => {
+      const cache = createDicomReviewCache('123456', 4);
+      const b = { ...instance, uid: 'b' },
+        c = { ...instance, uid: 'c' };
+      cache.put(study, series, instance, new Uint8Array(2));
+      cache.put(study, series, b, new Uint8Array(2));
+      cache.get(study, series, instance);
+      cache.put(study, series, c, new Uint8Array(2), false);
+      expect(cache.get(study, series, c)).toBeUndefined();
+      cache.put(study, series, c, new Uint8Array(2));
+      expect(cache.get(study, series, b)).toBeUndefined();
+      expect(cache.get(study, series, instance)).toBeDefined();
+      expect(cache.remaining()).toBe(0);
+    });
+    it('releases all originals and rejects late access when the patient review closes', () => {
+      const cache = createDicomReviewCache('123456', 4);
+      cache.put(study, series, instance, new Uint8Array(2));
+      cache.dispose();
+      expect(cache.active()).toBe(false);
+      expect(cache.remaining()).toBe(4);
+      expect(() => cache.get(study, series, instance)).toThrow();
+      expect(() => cache.put(study, series, instance, new Uint8Array(2))).toThrow();
+    });
+  });
+});
