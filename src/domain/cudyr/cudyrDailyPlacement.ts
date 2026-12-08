@@ -5,7 +5,7 @@ import {
 import { resolveCudyrHospitalAdmission, sourceCudyrModality } from './cudyrHospitalAdmission';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
 import { getNextDay } from '@/utils/clinicalDayUtils';
-import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { calendarStampInClinicalTimeZone, readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 import {
   cudyrSourceInstant,
   resolveCudyrPlacementAt,
@@ -171,7 +171,7 @@ export const resolveCudyrDailyPlacement = (input: CudyrDailyPlacementInput) => {
     );
     if (candidate.at && Date.parse(candidate.at) >= Date.parse(cutoffAt)) admission = candidate;
   }
-  const stamp = admission.at ? calendarStampInClinicalTimeZone(new Date(admission.at)) : null;
+  const stamp = admission.at ? readClinicalTimestamp(admission.at) : null;
   const resolved = resolveCudyrDailyEligibility({
     ...input,
     placements: contexts,
