@@ -77,11 +77,14 @@ const PharmacyActEditor: React.FC<PharmacyActEditorProps> = ({
     update({ ...draft, professional: { ...draft.professional, [key]: value } });
     setProfileNotice('');
   };
-  const prepare = (): void => {
+  const runValidatedPdfAction = (action: () => Promise<unknown>): void => {
     setSubmitted(true);
     if (validatePharmacyDraft(draft).length) return;
-    void pdf.prepare();
+    void action();
   };
+  const prepare = (): void => runValidatedPdfAction(pdf.prepare);
+  const download = (): void => runValidatedPdfAction(pdf.download);
+  const print = (): void => runValidatedPdfAction(pdf.print);
 
   return (
     <ToolFrame
@@ -305,16 +308,14 @@ const PharmacyActEditor: React.FC<PharmacyActEditorProps> = ({
             <h4 className="text-xs font-bold text-slate-700">
               {pdf.currentPdf ? 'PDF preparado' : 'Vista previa'}
             </h4>
-            {pdf.currentPdf && (
-              <div className="flex gap-2">
-                <button type="button" className={BUTTON_CLASS} onClick={() => void pdf.download()}>
-                  <Download size={13} aria-hidden="true" /> Descargar
-                </button>
-                <button type="button" className={BUTTON_CLASS} onClick={pdf.print}>
-                  <Printer size={13} aria-hidden="true" /> Imprimir
-                </button>
-              </div>
-            )}
+            <div className="flex gap-2">
+              <button type="button" disabled={pdf.busy} className={BUTTON_CLASS} onClick={download}>
+                <Download size={13} aria-hidden="true" /> Descargar
+              </button>
+              <button type="button" disabled={pdf.busy} className={BUTTON_CLASS} onClick={print}>
+                <Printer size={13} aria-hidden="true" /> Imprimir
+              </button>
+            </div>
           </div>
           {pdf.currentPdf ? (
             <>
@@ -381,31 +382,4 @@ export const PharmacyDisposalTool: React.FC<ToolComponentProps> = props => (
   <PharmacyActTool {...props} kind="disposal" />
 );
 
-export const PharmacyExitConfirmation: React.FC<{
-  onCancel: () => void;
-  onConfirm: () => void;
-}> = ({ onCancel, onConfirm }) => (
-  <section
-    role="alertdialog"
-    aria-modal="true"
-    aria-labelledby="pharmacy-exit-title"
-    aria-describedby="pharmacy-exit-description"
-    className="m-4 rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
-  >
-    <h3 id="pharmacy-exit-title" className="text-sm font-bold text-slate-800">
-      ¿Salir del acta de farmacia?
-    </h3>
-    <p id="pharmacy-exit-description" className="mt-2 text-sm text-slate-600">
-      Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de
-      salir.
-    </p>
-    <div className="mt-4 flex flex-wrap justify-end gap-2">
-      <button type="button" autoFocus onClick={onCancel} className={BUTTON_CLASS}>
-        Seguir editando
-      </button>
-      <button type="button" onClick={onConfirm} className={buttonClassName('danger', 'md')}>
-        Salir y descartar
-      </button>
-    </div>
-  </section>
-);
+export { LibraryExitConfirmation } from '../../LibraryExitConfirmation';

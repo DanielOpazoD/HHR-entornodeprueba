@@ -5,10 +5,11 @@
  * before any topic opens.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { ClipboardList, FileText, FlaskConical, ScanLine, type LucideIcon } from 'lucide-react';
+import { useAnchoredRadialRing } from '@/components/shared/useAnchoredRadialRing';
 
 import {
   RADIAL_ARROW_SECTORS,
@@ -181,33 +182,7 @@ export const ClinicalAccessRadialMenu: React.FC<ClinicalAccessRadialMenuProps> =
 }) => {
   const idPrefix = useId();
   const menuRef = useRef<HTMLDivElement>(null);
-  const [center, setCenter] = useState(() => measureCenter(anchor));
-
-  // The ring follows its button, including the scroll that focusing the button may still be
-  // running when the ring opens, and closes once the button has left the screen.
-  useEffect(() => {
-    let frame = 0;
-    const follow = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const box = anchor.getBoundingClientRect();
-        const offScreen =
-          box.bottom <= 0 ||
-          box.right <= 0 ||
-          box.top >= window.innerHeight ||
-          box.left >= window.innerWidth;
-        if (offScreen || !anchor.isConnected) onClose();
-        else setCenter(measureCenter(anchor));
-      });
-    };
-    window.addEventListener('resize', follow);
-    window.addEventListener('scroll', follow, { capture: true, passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', follow);
-      window.removeEventListener('scroll', follow, { capture: true });
-    };
-  }, [anchor, onClose]);
+  const center = useAnchoredRadialRing(anchor, measureCenter, onClose);
 
   // With nothing to open, the menu itself holds the focus so Escape and Tab still close it.
   useEffect(() => {

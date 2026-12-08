@@ -15,13 +15,6 @@ export interface PatientInputSectionSharedProps {
   readonly clinicalEditingDisabled?: boolean;
 }
 
-export interface PatientInputSectionBindingsParams extends PatientInputSectionSharedProps {
-  readonly hasRutError: boolean;
-  readonly handleDebouncedText: DebouncedTextHandler;
-  readonly onDemo: () => void;
-  readonly onChange: PatientInputChangeHandlers;
-}
-
 export interface PatientInputIdentitySectionBindings {
   readonly shared: PatientInputSectionSharedProps;
   readonly hasRutError: boolean;
@@ -45,11 +38,4 @@ export interface PatientInputFlowSectionBindings {
 export interface PatientInputFlagsSectionBindings {
   readonly shared: PatientInputSectionSharedProps;
   readonly onChange: PatientInputChangeHandlers;
-}
-
-export interface PatientInputSectionBindings {
-  readonly identity: PatientInputIdentitySectionBindings;
-  readonly clinical: PatientInputClinicalSectionBindings;
-  readonly flow: PatientInputFlowSectionBindings;
-  readonly flags: PatientInputFlagsSectionBindings;
 }

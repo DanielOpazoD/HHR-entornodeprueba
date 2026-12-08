@@ -1,5 +1,6 @@
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
+import { downloadBlob } from '@/utils/downloadBlob';
 const EXPORT_SCALE = 2;
 const EXPORT_PADDING = 0;
 const FALLBACK_WIDTH = 960;
@@ -175,17 +176,5 @@ export const exportChartsAsPng = async (container: HTMLDivElement): Promise<void
   }
 
   const blob = await canvasToBlob(canvas);
-  const url = URL.createObjectURL(blob);
-
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `laboratorio_tendencias_${getTodayISO()}.png`;
-    anchor.style.display = 'none';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  downloadBlob(blob, `laboratorio_tendencias_${getTodayISO()}.png`);
 };

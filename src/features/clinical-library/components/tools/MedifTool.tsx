@@ -10,7 +10,7 @@ import {
 } from '@/utils/signaturePlacementUtils';
 import { buildClinicalFormPatientOptions } from '../../domain/forms/clinicalFormPatient';
 import { medifValuesFromClinicalPatient } from '../../domain/forms/clinicalFormMedif';
-import { downloadMedifPdf } from '../../services/medifDownload';
+import { downloadMedifPdf, printMedifPdf } from '../../services/medifDownload';
 import {
   MEDIF_SIGNATURE_RECT,
   MEDIF_STAMP_RECT,
@@ -64,6 +64,20 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
   const signature = useSicSignature(uid);
   const [placement, setPlacement] = useState<NormalizedSignaturePlacement | null>(null);
 
+  const resolvePdfAssets = () => {
+    const rectOverrides = placement
+      ? {
+          signatureRect: placement.signature
+            ? normalizedBoxToPdfBottomLeftRect(placement.signature, 612, 792)
+            : undefined,
+          stampRect: placement.stamp
+            ? normalizedBoxToPdfBottomLeftRect(placement.stamp, 612, 792)
+            : undefined,
+        }
+      : undefined;
+    return signature.resolvePdfAssets(rectOverrides);
+  };
+
   return (
     <MedifEditor
       patients={patients}
@@ -82,18 +96,12 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
         />
       }
       onGeneratePdf={async (values, preferences, mode, signal) => {
-        const rectOverrides = placement
-          ? {
-              signatureRect: placement.signature
-                ? normalizedBoxToPdfBottomLeftRect(placement.signature, 612, 792)
-                : undefined,
-              stampRect: placement.stamp
-                ? normalizedBoxToPdfBottomLeftRect(placement.stamp, 612, 792)
-                : undefined,
-            }
-          : undefined;
-        const assets = await signature.resolvePdfAssets(rectOverrides);
+        const assets = await resolvePdfAssets();
         return downloadMedifPdf(values, preferences, mode, signal, assets);
+      }}
+      onPrintPdf={async (values, preferences, signal) => {
+        const assets = await resolvePdfAssets();
+        return printMedifPdf(values, preferences, signal, assets);
       }}
     />
   );

@@ -11,6 +11,7 @@ import { ClinicalDocumentIndicationsPanelHeader } from '@/features/clinical-docu
 import { ClinicalDocumentIndicationsItems } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsItems';
 import { ClinicalDocumentIndicationsTabSettings } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsTabSettings';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { downloadBlob } from '@/utils/downloadBlob';
 
 interface ClinicalDocumentIndicationsPanelProps {
   isOpen: boolean;
@@ -106,15 +107,10 @@ export const ClinicalDocumentIndicationsPanel: React.FC<ClinicalDocumentIndicati
   };
 
   const handleExportCatalog = () => {
-    const blob = new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json' });
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = 'mis-indicaciones-predeterminadas-clinicas.json';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(objectUrl);
+    downloadBlob(
+      new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json' }),
+      'mis-indicaciones-predeterminadas-clinicas.json'
+    );
     setIsTransferMenuOpen(false);
   };
 

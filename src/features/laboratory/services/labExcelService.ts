@@ -15,6 +15,7 @@ import {
 import { createWorkbook } from '@/services/exporters/excelUtils';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { downloadBlob } from '@/utils/downloadBlob';
 
 const logger = createScopedLogger('labExcelService');
 
@@ -114,15 +115,12 @@ export const exportComparisonToExcel = async (
     });
 
     const buffer = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `laboratorio_comparacion_${getTodayISO()}.xlsx`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+      `laboratorio_comparacion_${getTodayISO()}.xlsx`
+    );
   } catch (error) {
     logger.error('Failed to export comparison to Excel', error);
     throw error;

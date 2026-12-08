@@ -5,9 +5,10 @@
  * once the mark leaves the screen, handing focus back to the mark.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BedDouble, Hospital, Siren, Stethoscope, type LucideIcon } from 'lucide-react';
+import { useAnchoredRadialRing } from '@/components/shared/useAnchoredRadialRing';
 
 import './eloisaLinksRing.css';
 
@@ -110,31 +111,7 @@ interface EloisaLinksRingProps {
 export const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClose }) => {
   const idPrefix = useId();
   const menuRef = useRef<HTMLDivElement>(null);
-  const [center, setCenter] = useState(() => measureCenter(anchor));
-
-  useEffect(() => {
-    let frame = 0;
-    const follow = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const box = anchor.getBoundingClientRect();
-        const offScreen =
-          box.bottom <= 0 ||
-          box.right <= 0 ||
-          box.top >= window.innerHeight ||
-          box.left >= window.innerWidth;
-        if (offScreen || !anchor.isConnected) onClose();
-        else setCenter(measureCenter(anchor));
-      });
-    };
-    window.addEventListener('resize', follow);
-    window.addEventListener('scroll', follow, { capture: true, passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', follow);
-      window.removeEventListener('scroll', follow, { capture: true });
-    };
-  }, [anchor, onClose]);
+  const center = useAnchoredRadialRing(anchor, measureCenter, onClose);
 
   useEffect(() => {
     menuRef.current?.querySelector<SVGAElement>('a[href]')?.focus();

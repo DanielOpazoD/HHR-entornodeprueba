@@ -3,7 +3,6 @@ import { Bookmark, BookmarkInput } from '@/features/bookmarks/types/bookmarks';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { Bookmark as BookmarkIcon } from 'lucide-react';
-import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { useOptionalUI } from '@/context/UIContext';
 import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import {
@@ -68,12 +67,7 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
       onClose();
     } catch (error) {
       bookmarkLogger.error('Error saving bookmark from editor modal', error);
-      const message = 'No se pudo guardar el marcador. Intente nuevamente.';
-      if (ui) {
-        ui.error('Error al guardar marcador', message);
-      } else {
-        defaultBrowserWindowRuntime.alert(message);
-      }
+      ui?.error('Error al guardar marcador', 'No se pudo guardar el marcador. Intente nuevamente.');
     } finally {
       setIsSaving(false);
     }

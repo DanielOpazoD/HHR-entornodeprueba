@@ -42,7 +42,3 @@ export const preloadModuleRoute = (module: ModuleType): void => {
     preloadedModules.delete(module);
   });
 };
-
-export const resetPreloadedModuleRoutesForTest = (): void => {
-  preloadedModules.clear();
-};

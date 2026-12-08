@@ -59,20 +59,8 @@ const buildOccupiedBedRows = (bed: BedDefinition, bedData: PatientData): Unified
   ...buildClinicalCribRows(bed, bedData),
 ];
 
-export const buildVisibleBeds = ({
-  allBeds,
-  activeExtraBeds,
-  beds,
-}: BuildVisibleBedsParams): BedDefinition[] => {
-  return allBeds.filter(bed => {
-    if (!bed.isExtra || activeExtraBeds.includes(bed.id)) return true;
-    const data = beds?.[bed.id];
-    return (
-      bed.activationMode === 'historical' &&
-      (hasVisibleBedOccupant(data) || hasVisibleClinicalCrib(data?.clinicalCrib))
-    );
-  });
-};
+export const buildVisibleBeds = (params: BuildVisibleBedsParams): BedDefinition[] =>
+  buildVisibleBedsFromSignature(params.allBeds, resolveVisibleExtraBedsSignature(params));
 
 /**
  * Primitive signature of the extra/historical beds currently visible so callers can memoize

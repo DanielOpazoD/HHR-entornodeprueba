@@ -4,8 +4,10 @@ import type { MedifPreferences } from '../domain/medifPreferences';
 import { createMedifPdf, MEDIF_TEMPLATE_URL, type MedifPdfMode } from './medifPdf';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
+import { printLibraryDocument } from './libraryDocumentActions';
 
 const TEMPLATE_FETCH_TIMEOUT_MS = 15_000;
+const PRINT_BLOB_REVOKE_DELAY_MS = 60_000;
 
 /** The cache contains only the public blank template, never patient data. */
 let templatePromise: Promise<ArrayBuffer> | undefined;
@@ -53,6 +55,21 @@ const raceWithAbort = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T>
   });
 };
 
+const buildMedifPdfBytes = async (
+  values: MedifValues,
+  preferences: MedifPreferences,
+  mode: MedifPdfMode,
+  signal?: AbortSignal,
+  signatureAssets?: PdfSignatureAssets
+): Promise<Uint8Array> => {
+  signal?.throwIfAborted();
+  const template = await raceWithAbort(loadTemplate(), signal);
+  signal?.throwIfAborted();
+  const bytes = await createMedifPdf(template, values, preferences, mode, signatureAssets);
+  signal?.throwIfAborted();
+  return bytes;
+};
+
 export const downloadMedifPdf = async (
   values: MedifValues,
   preferences: MedifPreferences,
@@ -60,13 +77,23 @@ export const downloadMedifPdf = async (
   signal?: AbortSignal,
   signatureAssets?: PdfSignatureAssets
 ): Promise<void> => {
-  signal?.throwIfAborted();
-  const template = await raceWithAbort(loadTemplate(), signal);
-  signal?.throwIfAborted();
-  const bytes = await createMedifPdf(template, values, preferences, mode, signatureAssets);
-  signal?.throwIfAborted();
+  const bytes = await buildMedifPdfBytes(values, preferences, mode, signal, signatureAssets);
   downloadBlob(
     new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
     `MEDIF-${mode === 'print' ? 'imprimible' : 'editable'}.pdf`
   );
+};
+
+export const printMedifPdf = async (
+  values: MedifValues,
+  preferences: MedifPreferences,
+  signal?: AbortSignal,
+  signatureAssets?: PdfSignatureAssets
+): Promise<void> => {
+  const bytes = await buildMedifPdfBytes(values, preferences, 'print', signal, signatureAssets);
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }));
+  printLibraryDocument(url);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, PRINT_BLOB_REVOKE_DELAY_MS);
 };

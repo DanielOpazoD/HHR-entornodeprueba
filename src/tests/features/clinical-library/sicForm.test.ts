@@ -10,11 +10,10 @@ import {
   exportClinicalFormDraft,
 } from '@/features/clinical-library/domain/forms/clinicalFormDraft';
 import { createSicFormDocx } from '@/features/clinical-library/services/sicFormDocx';
-import { createClinicalFormPdf } from '@/features/clinical-library/services/clinicalFormPdf';
 import {
-  addSicSignatureToPdf,
-  generateSicFormPdf,
-} from '@/features/clinical-library/services/sicFormPdf';
+  createClinicalFormPdf,
+  generateClinicalFormPdf,
+} from '@/features/clinical-library/services/clinicalFormPdf';
 
 const form = getClinicalForm('solicitud-interconsulta-hhr');
 const template = new Uint8Array(readFileSync(`public${form.sourceUrl}`));
@@ -85,7 +84,7 @@ describe('SIC HHR', () => {
       arrayBuffer: async () => readFileSync(`public${form.templateUrl}`).buffer,
     }) as unknown as typeof fetch;
     try {
-      const partialPdf = await generateSicFormPdf(
+      const partialPdf = await generateClinicalFormPdf(
         form,
         { paciente_nombre_completo: 'PARCIAL' },
         []
@@ -153,9 +152,12 @@ describe('SIC HHR', () => {
     expect(zip.file('word/_rels/document.xml.rels')!.asText()).not.toContain(
       'TargetMode="External"'
     );
-    const pdf = await addSicSignatureToPdf(
+    const pdf = await createClinicalFormPdf(
       new Uint8Array(readFileSync(`public${form.templateUrl}`)),
-      png
+      form,
+      values,
+      [],
+      { signaturePng: png, stampPng: png }
     );
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
 

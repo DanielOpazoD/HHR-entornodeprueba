@@ -16,6 +16,7 @@ import { COLLECTIONS, HOSPITAL_COLLECTIONS, getActiveHospitalId } from '@/consta
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { downloadBlob } from '@/utils/downloadBlob';
 
 export interface BookmarkBarPreferences {
   alignment: 'left' | 'center' | 'right' | 'custom';
@@ -117,14 +118,12 @@ export const createBookmarkService = (
         };
       });
 
-      const dataStr =
-        'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(bookmarks, null, 2));
-      const downloadAnchorNode = document.createElement('a');
-      downloadAnchorNode.setAttribute('href', dataStr);
-      downloadAnchorNode.setAttribute('download', `marcadores_hospital_${getTodayISO()}.json`);
-      document.body.appendChild(downloadAnchorNode);
-      downloadAnchorNode.click();
-      downloadAnchorNode.remove();
+      downloadBlob(
+        new Blob([JSON.stringify(bookmarks, null, 2)], {
+          type: 'application/json;charset=utf-8',
+        }),
+        `marcadores_hospital_${getTodayISO()}.json`
+      );
     } catch (error) {
       bookmarkLogger.error('Error exporting bookmarks to JSON', error);
       throw error;

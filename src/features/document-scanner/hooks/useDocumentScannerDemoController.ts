@@ -3,6 +3,7 @@ import {
   isFunctionsReloadRequired,
 } from '@/services/firebase-runtime/functionsModuleLoader';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   listPatientOptionsWithPrescriptionPin,
@@ -52,12 +53,7 @@ const resolvePinAccessErrorMessage = (error: unknown): string => {
 const buildPdfFileName = (): string => `documento-escaneado-${getClinicalCalendarDateISO()}.pdf`;
 
 const downloadBuffer = (buffer: ArrayBuffer, fileName: string): void => {
-  const objectUrl = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = fileName;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+  downloadBlob(new Blob([buffer], { type: 'application/pdf' }), fileName);
 };
 
 const isFailedPreconditionError = (error: unknown): boolean => {

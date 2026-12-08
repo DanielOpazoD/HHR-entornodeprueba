@@ -85,4 +85,26 @@ describe('AdminTabsShell', () => {
       'px-4'
     );
   });
+
+  it('hides the redundant tab strip when only one tab is configured', () => {
+    render(
+      <AdminTabsShell
+        title="Comunicación"
+        icon={MessageSquare}
+        tabs={[
+          {
+            id: 'ONLY',
+            label: 'Avisos al personal',
+            icon: BellRing,
+            color: 'text-amber-400',
+            content: <Counter name="solo" />,
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Comunicación' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Avisos al personal' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'solo 0' })).toBeInTheDocument();
+  });
 });

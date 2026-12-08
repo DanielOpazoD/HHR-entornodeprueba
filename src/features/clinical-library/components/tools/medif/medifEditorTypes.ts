@@ -20,6 +20,11 @@ export interface MedifEditorProps {
     mode: 'print' | 'editable',
     signal?: AbortSignal
   ) => Promise<void>;
+  onPrintPdf?: (
+    values: MedifValues,
+    preferences: MedifPreferences,
+    signal?: AbortSignal
+  ) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   exportContext?: string;
   exportFields?: React.ReactNode;

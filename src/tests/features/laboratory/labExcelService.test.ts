@@ -5,9 +5,14 @@ import type { LabPatient } from '@/types/domain/labExamTypes';
 import type { LabAnalysisData } from '@/types/domain/labAnalyticsTypes';
 import type { ExportConfig } from '@/features/laboratory/types/labViewerTypes';
 
-const { createWorkbookMock, loggerErrorMock } = vi.hoisted(() => ({
+const { createWorkbookMock, loggerErrorMock, downloadBlobMock } = vi.hoisted(() => ({
   createWorkbookMock: vi.fn(),
   loggerErrorMock: vi.fn(),
+  downloadBlobMock: vi.fn(),
+}));
+
+vi.mock('@/utils/downloadBlob', () => ({
+  downloadBlob: (...args: unknown[]) => downloadBlobMock(...args),
 }));
 
 vi.mock('@/services/exporters/excelUtils', () => ({
@@ -23,7 +28,6 @@ import { exportComparisonToExcel } from '@/features/laboratory/services/labExcel
 
 describe('labExcelService', () => {
   let workbook: ExcelJS.Workbook;
-  let anchorClickMock: ReturnType<typeof vi.fn>;
 
   const patient: LabPatient = {
     bedId: 'R1',
@@ -56,24 +60,10 @@ describe('labExcelService', () => {
   };
 
   beforeEach(() => {
+    downloadBlobMock.mockReset();
     workbook = new ExcelJS.Workbook();
     vi.spyOn(workbook.xlsx, 'writeBuffer').mockResolvedValue(new ArrayBuffer(8));
     createWorkbookMock.mockResolvedValue(workbook);
-
-    anchorClickMock = vi.fn();
-    const originalCreateElement = document.createElement.bind(document);
-    vi.spyOn(document, 'createElement').mockImplementation(tagName => {
-      if (tagName === 'a') {
-        return {
-          href: '',
-          download: '',
-          click: anchorClickMock,
-        } as unknown as HTMLAnchorElement;
-      }
-      return originalCreateElement(tagName);
-    });
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:lab');
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -91,7 +81,11 @@ describe('labExcelService', () => {
     expect(sheet?.getCell('A5').value).toBe('Fecha de nacimiento: 12-04-1980');
     expect(sheet?.getCell('A7').value).toBe('Variable');
     expect(sheet?.getCell('B7').value).toBe('12/04/2026 08:00');
-    expect(anchorClickMock).toHaveBeenCalledTimes(1);
+    expect(downloadBlobMock).toHaveBeenCalledTimes(1);
+    expect(downloadBlobMock).toHaveBeenCalledWith(
+      expect.any(Blob),
+      expect.stringMatching(/^laboratorio_comparacion_\d{4}-\d{2}-\d{2}\.xlsx$/)
+    );
   });
 
   it('can export comparison column headers without exact time', async () => {
