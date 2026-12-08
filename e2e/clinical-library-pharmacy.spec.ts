@@ -130,8 +130,9 @@ const prepareAndDownload = async (
 
 const expectPreviewInvalidated = async (editor: Locator): Promise<void> => {
   await expect(editor.locator('iframe')).toHaveCount(0);
-  await expect(editor.getByRole('button', { name: 'Descargar', exact: true })).toHaveCount(0);
-  await expect(editor.getByRole('button', { name: 'Imprimir', exact: true })).toHaveCount(0);
+  await expect(editor.getByRole('heading', { name: 'Vista previa', exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Descargar', exact: true })).toBeEnabled();
+  await expect(editor.getByRole('button', { name: 'Imprimir', exact: true })).toBeEnabled();
 };
 
 test('pharmacy acts are reachable inside clinical documents without closing its workspace', async ({
