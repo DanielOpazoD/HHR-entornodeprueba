@@ -45,7 +45,6 @@
     "laboratory": [
       "@/features/laboratory/census-inbox",
       "@/features/laboratory/hospitalization-reports",
-      "@/features/laboratory/quick-action",
       "@/features/laboratory/report-pdf"
     ],
     "radiology": [

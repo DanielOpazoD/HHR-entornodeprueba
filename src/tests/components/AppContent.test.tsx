@@ -216,7 +216,6 @@ describe('AppContent', () => {
     const { unmount } = render(<AppContent ui={{ ...mockUI, currentModule: 'CENSUS' }} />);
     expect(mockDateStrip).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        onOpenBedManager: expect.any(Function),
         onExportExcel: expect.any(Function),
         onConfigureEmail: expect.any(Function),
       })
@@ -226,7 +225,6 @@ describe('AppContent', () => {
     render(<AppContent ui={{ ...mockUI, currentModule: 'CUDYR' }} />);
     expect(mockDateStrip).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        onOpenBedManager: undefined,
         onExportExcel: undefined,
         onConfigureEmail: undefined,
       })

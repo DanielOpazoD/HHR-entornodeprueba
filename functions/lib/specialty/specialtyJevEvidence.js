@@ -1,7 +1,9 @@
 const crypto = require('node:crypto');
 const { normalizeCode, validCode } = require('./specialtyRules');
 const { MODEL, PROMPT_VERSION, buildJevRequest } = require('./specialtyJevAdapter');
-const { resolveCie10Label } = require('./specialtyCie10Catalog');
+
+/** Send the validated CIE-10 code alone; never patient text. */
+const resolveCie10Label = code => (validCode(code) ? `CIE-10 ${code}` : null);
 
 const buildJevEvidence = ({ date, bedId, target, patient, policy }) => {
   const episodeId =

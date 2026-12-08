@@ -11,7 +11,6 @@ export interface HandoffSaveDropdownProps {
 
 export interface EmailDropdownProps {
   onSendEmail?: () => void;
-  onCopyShareLink?: () => void;
   onConfigureEmail?: () => void;
   emailStatus?: EmailStatus;
   emailErrorMessage?: string | null;

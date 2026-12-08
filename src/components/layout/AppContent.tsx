@@ -9,7 +9,6 @@ import type { ModuleType } from '@/constants/navigationConfig';
 const resolveModuleTheme = (mod: ModuleType): 'census' | 'nursing-handoff' =>
   mod === 'NURSING_HANDOFF' || mod === 'CUDYR' ? 'nursing-handoff' : 'census';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
-import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentOverlayViews } from '@/components/layout/app-content/AppContentOverlays';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -33,8 +32,6 @@ interface AppContentProps {
   ui: UseUIStateReturn;
   renderModuleRouter?: (ui: UseUIStateReturn, shell: AppRouterShellState) => React.ReactNode;
   overlayViews?: AppContentOverlayViews;
-  renderFeatureQuickActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
-  radiologyViewer?: DateStripRadiologyViewer;
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
   renderBookmarkBar?: () => React.ReactNode;
@@ -102,8 +99,6 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
   ui,
   renderModuleRouter,
   overlayViews,
-  renderFeatureQuickActions,
-  radiologyViewer,
   renderCensusTrailingActions,
   renderBookmarkBar,
   renderConflictQuickAction,
@@ -159,8 +154,6 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
           runtime={runtime}
           onOpenCensusDate={openCensusDate}
           renderModuleRouter={renderModuleRouter}
-          renderFeatureQuickActions={renderFeatureQuickActions}
-          radiologyViewer={radiologyViewer}
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
           renderConflictQuickAction={renderConflictQuickAction}

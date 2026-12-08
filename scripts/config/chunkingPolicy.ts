@@ -103,7 +103,6 @@ const NAMED_ONLINE_BARREL_CHUNKS: ReadonlyArray<readonly [string, string]> = [
   ['/src/features/reminders/public.ts', 'reminder-admin-view'],
   ['/src/features/clinical-documents/index.ts', 'clinical-documents-entry'],
   ['/src/features/clinical-library/quick-action.ts', 'clinical-library-quick-action'],
-  ['/src/features/laboratory/quick-action.ts', 'laboratory-quick-action'],
 ];
 
 export const chunkFileNameForChunk = (

@@ -168,15 +168,6 @@ describe('clinicalDerived readers chunking', () => {
 });
 
 describe('laboratory loading boundaries', () => {
-  it('uses the lightweight public entry for the census quick action', () => {
-    expect(readSource('src/app-shell/runtime/AuthenticatedAppShell.tsx')).toContain(
-      "import('@/features/laboratory/quick-action')"
-    );
-    expect(readSource('src/features/laboratory/quick-action.ts')).not.toContain(
-      'LabResultsViewerModal'
-    );
-  });
-
   it('hands the clinical explorer its hospitalization hook outside the precached barrel', () => {
     expect(
       readSource('src/features/census/components/clinical-explorer/ClinicalExplorerLab.tsx')
@@ -196,7 +187,6 @@ describe('laboratory loading boundaries', () => {
   });
 
   it.each([
-    ['LaboratoryQuickAction', 'LabResultsViewerModal'],
     ['LabResultsViewerModal', 'LabViewerAnalysis'],
     ['LabResultsViewerModal', 'LabViewerPdf'],
   ])('%s loads %s only through a dynamic boundary', (owner, component) => {

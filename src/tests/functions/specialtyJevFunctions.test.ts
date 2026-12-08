@@ -5,7 +5,6 @@ const require = createRequire(import.meta.url);
 const {
   createSpecialtyJevFunctions,
 } = require('../../../functions/lib/specialty/specialtyJevFunctions.js');
-const { getCie10Label } = require('../../../functions/lib/specialty/specialtyCie10Catalog.js');
 const { OPTIONS } = require('../../../functions/lib/specialty/specialtyJevAdapter.js');
 const firestoreIndexes = require('../../../firestore.indexes.json');
 const currentRapaNuiDate = () => {
@@ -97,7 +96,7 @@ const harness = () => {
     episodeId: 'synthetic-episode',
     requestId: 'synthetic-request-001',
     expectedCode: 'J18.9',
-    expectedCanonicalLabel: getCie10Label('J18.9'),
+    expectedCanonicalLabel: 'CIE-10 J18.9',
   };
   return { docs, callable, run, context, input, date };
 };

@@ -75,13 +75,9 @@ export interface JevConsultationPreparation {
 }
 
 export const resolveSpecialtyJevLabel = (
-  labels: Record<string, string>,
+  _labels: Record<string, string>,
   code: string
-): string | null => {
-  const canonical = labels[code];
-  if (canonical) return canonical;
-  return /^[A-Z][0-9]{2}(?:\.[0-9A-Z]{1,4})?$/.test(code) ? `CIE-10 ${code}` : null;
-};
+): string | null => (/^[A-Z][0-9]{2}(?:\.[0-9A-Z]{1,4})?$/.test(code) ? `CIE-10 ${code}` : null);
 
 export interface SpecialtyCatalogRule {
   id: string;

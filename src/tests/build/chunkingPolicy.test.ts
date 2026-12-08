@@ -311,13 +311,6 @@ describe('chunkingPolicy', () => {
       requiredDynamicImport: "import('./date-strip/actions/EmailDropdown')",
     },
     {
-      label: 'DateStrip quick actions',
-      sourcePath: 'src/components/layout/DateStrip.tsx',
-      forbiddenStaticImport:
-        /from ['"]@\/components\/layout\/date-strip\/DateStripQuickActions['"]/,
-      requiredDynamicImport: "import('@/components/layout/date-strip/DateStripQuickActions')",
-    },
-    {
       label: 'DateStrip year navigator',
       sourcePath: 'src/components/layout/DateStrip.tsx',
       forbiddenStaticImport:

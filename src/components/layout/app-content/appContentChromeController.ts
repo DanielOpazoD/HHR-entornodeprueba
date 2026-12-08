@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
 import { BEDS } from '@/constants/beds';
 import { formatDateToCL } from '@/utils/clinicalUtils';
+import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import type { NavbarProps } from '@/components/layout/Navbar';
 import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import { shouldShowBookmarkToggle } from '@/components/layout/app-content/appContentVisibilityController';
@@ -8,12 +8,11 @@ import type { DateStripProps } from '@/components/layout/DateStrip';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
-import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 
 const BEDS_BY_ID = new Map(BEDS.map(bed => [bed.id, bed]));
 
 export const buildCensusQuickActionPatientsFromBeds = (
-  beds: NonNullable<AppContentRuntime['record']>['beds'] | undefined
+  beds: NonNullable<DailyRecordContextType['record']>['beds'] | undefined
 ): CensusQuickActionPatient[] => {
   return Object.entries(beds || {})
     .filter(([, patient]) => Boolean(patient.patientName?.trim()))
@@ -29,10 +28,6 @@ export const buildCensusQuickActionPatientsFromBeds = (
       clinicalEpisodeId: patient.clinicalEpisodeId,
     }));
 };
-
-export const buildCensusQuickActionPatients = (
-  record: AppContentRuntime['record']
-): CensusQuickActionPatient[] => buildCensusQuickActionPatientsFromBeds(record?.beds);
 
 export const canUseCensusDateStripActions = (
   currentModule: UseUIStateReturn['currentModule'],
@@ -58,7 +53,6 @@ export const resolveDateStripCensusActions = ({
         await censusEmail.sendEmail();
       }
     : undefined,
-  onBackupExcel: canUseCensusActions ? exportManager.handleBackupExcel : undefined,
 });
 
 export const resolveBookmarkToggleAction = ({
@@ -118,9 +112,6 @@ export const buildAppRouterShellState = ({
 export const buildDateStripProps = ({
   ui,
   runtime,
-  censusQuickActionPatients,
-  renderFeatureQuickActions,
-  radiologyViewer,
 }: {
   ui: Pick<
     UseUIStateReturn,
@@ -129,7 +120,6 @@ export const buildDateStripProps = ({
     | 'showPrintButton'
     | 'showBookmarksBar'
     | 'setShowBookmarksBar'
-    | 'bedManagerModal'
     | 'patientSearchModal'
   >;
   runtime: Pick<
@@ -142,9 +132,6 @@ export const buildDateStripProps = ({
     | 'handleExportExcel'
     | 'censusAccessProfile'
   >;
-  censusQuickActionPatients: CensusQuickActionPatient[];
-  renderFeatureQuickActions?: (patients: CensusQuickActionPatient[]) => ReactNode;
-  radiologyViewer?: DateStripRadiologyViewer;
 }): DateStripProps => {
   const canUseCensusActions = canUseCensusDateStripActions(
     ui.currentModule,
@@ -174,11 +161,9 @@ export const buildDateStripProps = ({
       ui.currentModule === 'NURSING_HANDOFF'
         ? runtime.exportManager.handlePrintWithBrowserOptions
         : undefined,
-    onOpenBedManager: ui.currentModule === 'CENSUS' ? ui.bedManagerModal.open : undefined,
     onExportExcel: dateStripCensusActions.onExportExcel,
     onConfigureEmail: dateStripCensusActions.onConfigureEmail,
     onSendEmail: dateStripCensusActions.onSendEmail,
-    onBackupExcel: dateStripCensusActions.onBackupExcel,
     isArchived: runtime.exportManager.isArchived,
     isBackingUp: runtime.exportManager.isBackingUp,
     currentModule: ui.currentModule,
@@ -199,9 +184,6 @@ export const buildDateStripProps = ({
     onBackupPDF: runtime.exportManager.handleBackupHandoff,
     navigateDays: runtime.dateNav.navigateDays,
     accessProfile: runtime.censusAccessProfile,
-    censusQuickActionPatients,
-    renderFeatureQuickActions,
-    radiologyViewer,
     onOpenPatientSearch: ui.patientSearchModal.open,
   };
 };
