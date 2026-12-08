@@ -68,6 +68,7 @@ export const DraggableSignatureBox: React.FC<DraggableSignatureBoxProps> = ({
   testId,
 }) => {
   const [active, setActive] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<DragSession | null>(null);
 
   const startSession = (
@@ -76,6 +77,7 @@ export const DraggableSignatureBox: React.FC<DraggableSignatureBoxProps> = ({
   ) => {
     event.stopPropagation();
     event.preventDefault();
+    boxRef.current?.focus({ preventScroll: true });
     const container = containerRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
@@ -150,9 +152,13 @@ export const DraggableSignatureBox: React.FC<DraggableSignatureBoxProps> = ({
 
   const badgeBg = kind === 'stamp' ? 'bg-sky-600' : 'bg-indigo-600';
   const handleBorder = kind === 'stamp' ? 'border-sky-600' : 'border-indigo-600';
+  const revealClass = active
+    ? 'opacity-100'
+    : 'opacity-0 group-hover/sig:opacity-100 group-focus/sig:opacity-100 [@media(pointer:coarse)]:opacity-100';
 
   return (
     <div
+      ref={boxRef}
       role="group"
       tabIndex={0}
       aria-label={`${label}: arrastra para mover o usa las esquinas para cambiar el tamaño`}
@@ -182,11 +188,7 @@ export const DraggableSignatureBox: React.FC<DraggableSignatureBoxProps> = ({
       />
 
       <span
-        className={`pointer-events-none absolute -top-5 left-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm transition-opacity ${badgeBg} ${
-          active
-            ? 'opacity-100'
-            : 'opacity-0 group-hover/sig:opacity-100 group-focus/sig:opacity-100'
-        }`}
+        className={`pointer-events-none absolute -top-5 left-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm transition-opacity ${badgeBg} ${revealClass}`}
       >
         {label}
       </span>
@@ -194,19 +196,13 @@ export const DraggableSignatureBox: React.FC<DraggableSignatureBoxProps> = ({
       {HANDLES.map(handle => (
         <span
           key={handle.id}
-          role="slider"
           aria-label={`${handle.ariaLabel} (${label})`}
-          aria-valuenow={Math.round(box.width)}
           onClick={event => event.stopPropagation()}
           onPointerDown={event => startSession(event, handle.id)}
           onPointerMove={handlePointerMove}
           onPointerUp={endSession}
           onPointerCancel={endSession}
-          className={`absolute h-3 w-3 rounded-full border-2 bg-white shadow transition-opacity ${handleBorder} ${handle.className} ${
-            active
-              ? 'opacity-100'
-              : 'opacity-0 group-hover/sig:opacity-100 group-focus/sig:opacity-100'
-          }`}
+          className={`absolute h-3.5 w-3.5 rounded-full border-2 bg-white shadow transition-opacity after:absolute after:-inset-2 after:content-[''] ${handleBorder} ${handle.className} ${revealClass}`}
         />
       ))}
     </div>

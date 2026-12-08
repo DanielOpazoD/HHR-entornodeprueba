@@ -81,9 +81,12 @@ const AssetRow: React.FC<AssetRowProps> = ({
       </p>
     )}
     {slot.failed && (
-      <p role="alert" className="clinical-form-notice">
-        {failedLabel}
-      </p>
+      <div role="alert" className="clinical-form-notice flex flex-wrap items-center gap-2">
+        <span>{failedLabel}</span>
+        <button type="button" className="clinical-form-button" onClick={slot.retry}>
+          Reintentar
+        </button>
+      </div>
     )}
     {slot.error && (
       <p role="alert" className="clinical-form-notice">

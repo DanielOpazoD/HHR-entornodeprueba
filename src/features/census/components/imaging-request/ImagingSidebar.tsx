@@ -213,9 +213,24 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
             </p>
           )}
           {(signing.signature.failed || signing.stamp.failed) && (
-            <p role="alert" className="mt-1.5 text-[11px] text-amber-700">
-              No se pudo cargar su firma o timbre guardado. Sube una imagen o desmarca la opción.
-            </p>
+            <div
+              role="alert"
+              className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-amber-700"
+            >
+              <span>
+                No se pudo cargar su firma o timbre guardado. Sube una imagen o desmarca la opción.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (signing.signature.failed) signing.signature.retry();
+                  if (signing.stamp.failed) signing.stamp.retry();
+                }}
+                className="rounded border border-amber-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-50"
+              >
+                Reintentar
+              </button>
+            </div>
           )}
         </div>
       )}

@@ -158,15 +158,22 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
         orderCount > 0 && (
           <button
             onClick={requests.print}
+            disabled={signing.busy}
             title={
-              orderCount > 1
-                ? `Imprime las ${orderCount} órdenes en un solo documento, una página por paciente`
-                : undefined
+              signing.busy
+                ? 'Esperando a que termine de cargar su firma o timbre'
+                : orderCount > 1
+                  ? `Imprime las ${orderCount} órdenes en un solo documento, una página por paciente`
+                  : undefined
             }
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 px-4 py-2 text-[13px] font-semibold text-white shadow-md shadow-emerald-600/25 transition-all hover:from-emerald-600 hover:to-emerald-700 hover:shadow-lg hover:shadow-emerald-600/30 active:scale-[0.98] print:hidden"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 px-4 py-2 text-[13px] font-semibold text-white shadow-md shadow-emerald-600/25 transition-all hover:from-emerald-600 hover:to-emerald-700 hover:shadow-lg hover:shadow-emerald-600/30 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
           >
             <Printer size={14} />
-            {orderCount > 1 ? `Imprimir ${orderCount} órdenes` : 'Imprimir'}
+            {signing.busy
+              ? 'Cargando firma…'
+              : orderCount > 1
+                ? `Imprimir ${orderCount} órdenes`
+                : 'Imprimir'}
           </button>
         )
       }
@@ -225,13 +232,28 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
       )}
 
       {(signing.signature.failed || signing.stamp.failed) && (
-        <p role="status" className="mb-3 text-[12px] text-amber-700 print:hidden">
-          {signing.signature.failed && signing.stamp.failed
-            ? 'No se pudo cargar su firma ni su timbre. La línea FIRMA se imprimirá en blanco.'
-            : signing.signature.failed
-              ? 'No se pudo cargar su firma. La línea FIRMA se imprimirá sin firma.'
-              : 'No se pudo cargar su timbre. La línea FIRMA se imprimirá sin timbre.'}
-        </p>
+        <div
+          role="status"
+          className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-amber-700 print:hidden"
+        >
+          <span>
+            {signing.signature.failed && signing.stamp.failed
+              ? 'No se pudo cargar su firma ni su timbre. La línea FIRMA se imprimirá en blanco.'
+              : signing.signature.failed
+                ? 'No se pudo cargar su firma. La línea FIRMA se imprimirá sin firma.'
+                : 'No se pudo cargar su timbre. La línea FIRMA se imprimirá sin timbre.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (signing.signature.failed) signing.signature.retry();
+              if (signing.stamp.failed) signing.stamp.retry();
+            }}
+            className="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50"
+          >
+            Reintentar
+          </button>
+        </div>
       )}
 
       {orderCount > 0 && signatureUid && (

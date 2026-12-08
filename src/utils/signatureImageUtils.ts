@@ -6,6 +6,8 @@
  * cleanup + auto-trim) and when embedding local object URLs into PDF / Word documents.
  */
 
+import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
+
 const MAX_BYTES = 500 * 1024;
 const MAX_PIXEL_AREA = 8_000_000;
 const MAX_WIDTH = 1200;
@@ -74,9 +76,7 @@ export const findOpaqueBounds = (
 };
 
 const canvasToPngBlob = (canvas: HTMLCanvasElement, errorLabel: string): Promise<Blob> =>
-  new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(result => (result ? resolve(result) : reject(new Error(errorLabel))), 'image/png')
-  );
+  canvasToBlobOrThrow(canvas, 'image/png', undefined, errorLabel);
 
 const decodeImageFromBlob = async (
   blob: Blob,

@@ -2,6 +2,7 @@ import React, { Suspense, useState } from 'react';
 import { FileText, Printer, UserRound } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { ImagingRequestDialogProps } from './types';
 
 const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
@@ -13,7 +14,13 @@ import {
   IMAGING_DOCUMENT_OPTIONS,
 } from './imagingRequestDialogController';
 
-export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
+export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = props => {
+  const sessionEpoch = useSessionEpoch();
+  if (!props.isOpen) return null;
+  return <ImagingRequestDialogBody key={sessionEpoch} {...props} />;
+};
+
+const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
   isOpen,
   onClose,
   patient,
@@ -46,8 +53,6 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
   } = useImagingLogic({ isOpen, patient });
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const shellModel = buildImagingDialogShellModel(patient);
-
-  if (!isOpen) return null;
 
   return (
     <BaseModal

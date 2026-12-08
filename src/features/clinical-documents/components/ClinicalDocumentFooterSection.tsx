@@ -84,7 +84,14 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
     'clinical-document-print-control inline-flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 bg-white/70 text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-700 print:hidden disabled:cursor-not-allowed disabled:opacity-50';
 
   const signatureUid = useCurrentSignatureUid();
-  const signing = useDocumentSignatureSelection(signatureUid);
+  const canAttachVisualSignature = canEdit && !document.isLocked;
+  const isOwnAuthoredDocument = Boolean(
+    signatureUid && document.audit?.createdBy?.uid === signatureUid
+  );
+  const signing = useDocumentSignatureSelection(canAttachVisualSignature ? signatureUid : null, {
+    defaultInclude: isOwnAuthoredDocument,
+    scopeKey: document.id,
+  });
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const [signatureTransform, setSignatureTransform] = useState<InlineSignatureTransform>(
     DEFAULT_DOC_SIGNATURE_TRANSFORM
@@ -102,7 +109,7 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
 
   return (
     <div className="clinical-document-footer">
-      {(signing.signature.url || signing.stamp.url || signatureUid) && (
+      {canAttachVisualSignature && (signing.signature.url || signing.stamp.url || signatureUid) && (
         <div className="col-span-full mb-1 flex flex-col gap-1.5">
           {(signing.signature.url || signing.stamp.url) && (
             <div
@@ -145,6 +152,24 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
                   }}
                 />
               )}
+            </div>
+          )}
+          {(signing.signature.failed || signing.stamp.failed) && (
+            <div
+              role="alert"
+              className="clinical-document-print-control flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50/90 px-2 py-1 text-[10px] text-amber-800 print:hidden"
+            >
+              <span>No se pudo cargar su firma o timbre guardado.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (signing.signature.failed) signing.signature.retry();
+                  if (signing.stamp.failed) signing.stamp.retry();
+                }}
+                className="rounded border border-amber-300 bg-white px-1.5 py-0.5 font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                Reintentar
+              </button>
             </div>
           )}
           {signatureUid && (

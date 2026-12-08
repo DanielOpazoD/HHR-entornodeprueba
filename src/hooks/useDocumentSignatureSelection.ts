@@ -20,6 +20,14 @@ export interface DocumentSignatureAssetSlot {
   busy: boolean;
   failed: boolean;
   useSaved: () => void;
+  retry: () => void;
+}
+
+export interface DocumentSignatureSelectionOptions {
+  /** Whether saved signature/stamp assets start checked for the current scope (defaults to true). */
+  defaultInclude?: boolean;
+  /** Optional document/context scope key; changing it resets `include` back to `defaultInclude`. */
+  scopeKey?: string;
 }
 
 export interface DocumentSignatureSelection {
@@ -39,21 +47,36 @@ export interface DocumentSignatureSelection {
 
 const useAssetSlot = (
   uid: string | null,
-  kind: UserSignatureAssetKind
+  kind: UserSignatureAssetKind,
+  defaultInclude: boolean,
+  scopeKey: string
 ): DocumentSignatureAssetSlot => {
   const epoch = useSessionEpoch();
   const ownerKey = `${uid ?? ''}|${epoch}`;
-  const saved = useUserSignatureImage(uid, 0, undefined, kind);
+  const includeScopeKey = `${ownerKey}|${scopeKey}|${defaultInclude ? '1' : '0'}`;
+  const [reloadToken, setReloadToken] = useState(0);
+  const saved = useUserSignatureImage(uid, reloadToken, undefined, kind);
   const [localState, setLocalState] = useState<{ ownerKey: string; url: string | null }>({
     ownerKey,
     url: null,
   });
-  const [include, setInclude] = useState(true);
+  const [includeState, setIncludeState] = useState<{ key: string; value: boolean }>({
+    key: includeScopeKey,
+    value: defaultInclude,
+  });
   const [errorState, setErrorState] = useState<{ ownerKey: string; message: string }>({
     ownerKey,
     message: '',
   });
   const owned = useRef<string | null>(null);
+
+  const include = includeState.key === includeScopeKey ? includeState.value : defaultInclude;
+  const setInclude = useCallback(
+    (value: boolean) => {
+      setIncludeState({ key: includeScopeKey, value });
+    },
+    [includeScopeKey]
+  );
 
   const localUrl = localState.ownerKey === ownerKey ? localState.url : null;
   const error = errorState.ownerKey === ownerKey ? errorState.message : '';
@@ -90,14 +113,19 @@ const useAssetSlot = (
       setInclude(true);
       setErrorState({ ownerKey, message: '' });
     },
-    [kind, ownerKey, replace]
+    [kind, ownerKey, replace, setInclude]
   );
 
   const useSaved = useCallback(() => {
     replace(null);
     setInclude(true);
     setErrorState({ ownerKey, message: '' });
-  }, [ownerKey, replace]);
+  }, [ownerKey, replace, setInclude]);
+
+  const retry = useCallback(() => {
+    setErrorState({ ownerKey, message: '' });
+    setReloadToken(prev => prev + 1);
+  }, [ownerKey]);
 
   return {
     kind,
@@ -111,6 +139,7 @@ const useAssetSlot = (
     busy: include && !localUrl && saved.status === 'loading',
     failed: include && !localUrl && saved.status === 'error',
     useSaved,
+    retry,
   };
 };
 
@@ -118,9 +147,14 @@ const useAssetSlot = (
  * Unified, session-safe document signing hook for both handwritten signature and professional
  * stamp across Lab, Imaging, Clinical Library forms and MEDIF.
  */
-export const useDocumentSignatureSelection = (uid: string | null): DocumentSignatureSelection => {
-  const signature = useAssetSlot(uid, 'signature');
-  const stamp = useAssetSlot(uid, 'stamp');
+export const useDocumentSignatureSelection = (
+  uid: string | null,
+  options?: DocumentSignatureSelectionOptions
+): DocumentSignatureSelection => {
+  const defaultInclude = options?.defaultInclude ?? true;
+  const scopeKey = options?.scopeKey ?? '';
+  const signature = useAssetSlot(uid, 'signature', defaultInclude, scopeKey);
+  const stamp = useAssetSlot(uid, 'stamp', defaultInclude, scopeKey);
 
   const resolvePdfAssets = useCallback(
     async (rectOverrides?: {

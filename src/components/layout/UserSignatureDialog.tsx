@@ -31,6 +31,7 @@ interface AssetCardProps {
   deleteAriaLabel: string;
   onSelectFile: (file: File | undefined) => void;
   onRemove: () => void;
+  onRetry: () => void;
 }
 
 const CHECKERBOARD_STYLE: React.CSSProperties = {
@@ -57,6 +58,7 @@ const AssetCard: React.FC<AssetCardProps> = ({
   deleteAriaLabel,
   onSelectFile,
   onRemove,
+  onRetry,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -105,13 +107,20 @@ const AssetCard: React.FC<AssetCardProps> = ({
             className="max-h-full max-w-full object-contain"
             draggable={false}
           />
+        ) : image.status === 'error' ? (
+          <div className="flex flex-col items-center gap-2 text-center">
+            <span className="text-xs text-amber-700">{errorText}</span>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-50"
+            >
+              Reintentar
+            </button>
+          </div>
         ) : (
           <span className="text-center text-xs text-slate-500">
-            {image.status === 'loading'
-              ? 'Cargando…'
-              : image.status === 'error'
-                ? errorText
-                : emptyText}
+            {image.status === 'loading' ? 'Cargando…' : emptyText}
           </span>
         )}
       </div>
@@ -172,6 +181,7 @@ export default function UserSignatureDialog({ uid, onClose, service }: UserSigna
     stampMessage,
     saveAsset,
     removeAsset,
+    retryAsset,
   } = useUserSignatureEditor(uid, service);
   const [removeWhiteBg, setRemoveWhiteBg] = useState(false);
   const [processingKind, setProcessingKind] = useState<UserSignatureAssetKind | null>(null);
@@ -249,6 +259,7 @@ export default function UserSignatureDialog({ uid, onClose, service }: UserSigna
             deleteAriaLabel="Eliminar firma"
             onSelectFile={file => void handleSelectFile('signature', file)}
             onRemove={() => removeAsset('signature')}
+            onRetry={() => retryAsset('signature')}
           />
 
           <AssetCard
@@ -268,6 +279,7 @@ export default function UserSignatureDialog({ uid, onClose, service }: UserSigna
             deleteAriaLabel="Eliminar timbre"
             onSelectFile={file => void handleSelectFile('stamp', file)}
             onRemove={() => removeAsset('stamp')}
+            onRetry={() => retryAsset('stamp')}
           />
         </div>
 

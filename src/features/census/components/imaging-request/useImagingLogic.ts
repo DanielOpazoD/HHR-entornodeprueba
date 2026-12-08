@@ -31,11 +31,13 @@ const loadImagingPdfService = createCachedRuntimeLoader(
   () => import('@/features/census/components/imaging-request/imagingRequestPdfService')
 );
 
+const EMPTY_MARKS: CustomMark[] = [];
+
 export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
   const [selectedDoc, setSelectedDoc] = useState<DocumentOption>('solicitud');
   const [requestingPhysician, setRequestingPhysician] = useState('');
   const [debouncedPhysician, setDebouncedPhysician] = useState('');
-  const [marks, setMarks] = useState<CustomMark[]>([]);
+  const [marksByDoc, setMarksByDoc] = useState<Partial<Record<DocumentOption, CustomMark[]>>>({});
   const [isPrinting, setIsPrinting] = useState(false);
   const [toolMode, setToolMode] = useState<'cross' | 'text'>('cross');
   const [activeText, setActiveText] = useState<ActiveTextMark | null>(null);
@@ -45,6 +47,15 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
   >({});
   const signatureUid = useCurrentSignatureUid();
   const signing = useDocumentSignatureSelection(isOpen ? signatureUid : null);
+  const marks = marksByDoc[selectedDoc] ?? EMPTY_MARKS;
+
+  const setMarks: React.Dispatch<React.SetStateAction<CustomMark[]>> = updater => {
+    setMarksByDoc(prev => {
+      const current = prev[selectedDoc] ?? EMPTY_MARKS;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [selectedDoc]: next };
+    });
+  };
 
   const pageGeometry = getImagingDocumentPageGeometry(selectedDoc);
   const defaultPlacement = buildDefaultNormalizedPlacement(
@@ -94,7 +105,7 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
   // Cleanup when closing
   if (useChangedOnRender([isOpen]) && !isOpen) {
     const closedState = buildImagingClosedState();
-    setMarks(closedState.marks);
+    setMarksByDoc({});
     setIsPrinting(closedState.isPrinting);
     setToolMode(closedState.toolMode);
     setActiveText(closedState.activeText);
@@ -161,13 +172,19 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     const canvasIntent = resolveImagingCanvasIntent(selectedDoc, toolMode, { x, y });
 
     if (canvasIntent.nextMark) {
-      setMarks(prev => [...prev, canvasIntent.nextMark!]);
+      setMarksByDoc(prev => ({
+        ...prev,
+        [selectedDoc]: [...(prev[selectedDoc] ?? EMPTY_MARKS), canvasIntent.nextMark!],
+      }));
     }
     setActiveText(canvasIntent.nextActiveText);
   };
 
   const handleUndoMark = () => {
-    setMarks(prev => prev.slice(0, -1));
+    setMarksByDoc(prev => ({
+      ...prev,
+      [selectedDoc]: (prev[selectedDoc] ?? EMPTY_MARKS).slice(0, -1),
+    }));
   };
 
   return {
