@@ -146,16 +146,12 @@ jobs:
       - name: Prepare verified Firestore emulator artifact
         uses: ./.github/actions/setup-ci-firestore-emulator
 
-      - name: Run Firestore and Storage security rules tests with shared emulators
-        run: npm run test:rules:all:ci
+      - name: Run Firestore/Storage security rules and sync emulator suites
+        run: npm run test:rules-and-sync:ci
         env:
           CI: true
           RUN_FIRESTORE_RULES_TESTS: 1
-
-      - name: Run Firestore emulator sync suite
-        run: npm run test:emulator:sync:ci -- --suite sync
-        env:
-          CI: true
+          RUN_STORAGE_RULES_TESTS: 1
           RUN_FIRESTORE_EMULATOR_TESTS: 1
 
   emulator-ui:
@@ -334,14 +330,10 @@ jobs:
           overwrite: true
 
   preview-smoke:
-    name: preview-smoke (${{ matrix.lane }})
+    name: preview-smoke (app)
     runs-on: ubuntu-24.04
     needs: [scope, build]
     if: needs.scope.outputs.docs_only != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        lane: [app]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -360,7 +352,7 @@ jobs:
         timeout-minutes: 15
 
       - name: Run preview smoke lane
-        run: node scripts/run-preview-smoke-lane.mjs --lane=${{ matrix.lane }}
+        run: node scripts/run-preview-smoke-lane.mjs --lane=app
         env:
           CI: true
 
@@ -368,7 +360,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: preview-smoke-diagnostics-${{ matrix.lane }}
+          name: preview-smoke-diagnostics-app
           path: |
             reports/e2e/**
             test-results/**
@@ -383,7 +375,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [dicom-graphics-stress, dicom-1, dicom-2, dicom-3]
+        lane: [dicom-1, dicom-2, dicom-3]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

@@ -48,7 +48,7 @@ const DICOM_TRIGGER_PATTERNS = [
   /^src\/features\/radiology\//,
   /^src\/services\/radiology\//,
   /^functions\/lib\/mmrad\//,
-  /^e2e\/dicom-viewer\.spec\.ts$/,
+  /^e2e\/dicom-.*\.spec\.ts$/,
   /^e2e\/fixtures\/dicom/,
   /^scripts\/(?:previewSmokeLaneSupport|run-preview-smoke-lane)\.mjs$/,
   /^(?:vite\.config\.ts|playwright\.preview\.config\.ts|netlify\.toml|package\.json|package-lock\.json)$/,

@@ -32,7 +32,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: process.env.CI ? 2 : 1,
+  workers: process.env.CI ? (previewLane?.startsWith('dicom') ? 1 : 2) : 1,
   reporter: reporters,
   use: {
     timezoneId: TEST_DEVICE_TIME_ZONE,

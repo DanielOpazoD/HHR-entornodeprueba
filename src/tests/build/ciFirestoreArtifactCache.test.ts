@@ -137,7 +137,7 @@ it('verifies artifacts before saving and keeps the full emulator suites', () => 
     );
     expect(cache).toBeLessThan(
       jobSteps.findIndex(step =>
-        /npm run test:(?:rules(?::all)?:ci|emulator:sync:ci|accounts:emulator:ci|e2e:critical:ci)/.test(
+        /npm run test:(?:rules(?::all|-and-sync)?:ci|emulator:sync:ci|accounts:emulator:ci|e2e:critical:ci)/.test(
           step.run || ''
         )
       )
@@ -153,11 +153,9 @@ it('verifies artifacts before saving and keeps the full emulator suites', () => 
       `${workflowPath}:${jobName}`
     ).toBe(true);
   }
-  // All emulator suites run in CI, each in its own job with its own emulator.
+  // All emulator suites run in CI, reusing one emulator boot per job.
   expect(
-    jobs['rules-emulator'].steps.some(
-      step => step.run === 'npm run test:emulator:sync:ci -- --suite sync'
-    )
+    jobs['rules-emulator'].steps.some(step => step.run === 'npm run test:rules-and-sync:ci')
   ).toBe(true);
   expect(
     jobs['emulator-ui'].steps.some(

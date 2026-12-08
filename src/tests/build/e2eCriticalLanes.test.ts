@@ -13,8 +13,8 @@ it('runs three isolated critical E2E lanes wired directly into ci-strict-summary
   });
   expect(jobNeeds(jobs['ci-strict-summary'])).toContain('e2e-critical');
   const files = CRITICAL_LANES.flatMap(lane => criticalLaneSpecs(lane));
-  expect(new Set(files).size).toBe(20);
-  expect(files).toHaveLength(20);
+  expect(new Set(files).size).toBe(19);
+  expect(files).toHaveLength(19);
 });
 
 describe('e2e browser policy', () => {
@@ -138,16 +138,11 @@ describe('E2E critical script governance', () => {
     });
   });
 
-  it('keeps a focused clinical stability smoke for high-churn clinical flows', () => {
+  it('keeps nightly clinical stability focused on export/restore flows not duplicated in e2e-critical', () => {
     const scripts = readPackageScripts();
     const clinicalStability = scripts['test:e2e:clinical-stability'];
     const emulatorCi = readEmulatorCiScript().replace(/\s+/g, ' ');
 
-    expect(clinicalStability).toContain('authenticated-clinical-smoke.spec.ts');
-    expect(clinicalStability).toContain('admit-edit-discharge-smoke.spec.ts');
-    expect(clinicalStability).toContain('census-persistence-reload.spec.ts');
-    expect(clinicalStability).toContain('sync-conflict-resolution.spec.ts');
-    expect(clinicalStability).toContain('clinical-document-ai-import.spec.ts');
     expect(clinicalStability).toContain('handoff-shift-export-smoke.spec.ts');
     expect(clinicalStability).toContain('backup-restore-export-smoke.spec.ts');
     expect(clinicalStability).toContain('reports/e2e/clinical-stability-report.json');

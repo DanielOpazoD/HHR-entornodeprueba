@@ -1,0 +1,374 @@
+import moaCatalogFixture from '../src/tests/fixtures/moa/catalog.json' with { type: 'json' };
+import sharp from 'sharp';
+import { createHash } from 'node:crypto';
+import { test, expect } from '@playwright/test';
+import {
+  PREVIEW_BOOTSTRAP_DATE,
+  assertPreviewBootCompleted,
+  createPreviewRuntimeFailureCollector,
+  expectSeededPatientVisible,
+  seedPersistedSessionAndRecord,
+} from './fixtures/previewBootstrap';
+
+test.describe('Moa decorative companion (nightly)', () => {
+  test.describe.configure({ timeout: 60_000 });
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/moa-library/**', route => route.fulfill({ status: 503, body: 'offline' }));
+  });
+
+  for (const width of [375, 768, 1440]) {
+    test(`persists the census companion visibility at ${width}px`, async ({ page }) => {
+      const runtimeCollector = createPreviewRuntimeFailureCollector(page);
+      await page.setViewportSize({ width, height: 900 });
+      await seedPersistedSessionAndRecord(page);
+      await page.goto(`/?date=${PREVIEW_BOOTSTRAP_DATE}`);
+      await expectSeededPatientVisible(page);
+      const toggle = page.locator('[data-moa-toggle]');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByRole('region', { name: 'Moa', exact: true })).toHaveCount(0);
+      await toggle.click();
+      const companion = page.getByRole('region', { name: 'Moa', exact: true });
+      await expect(companion.getByRole('button', { name: 'Jugar con Moa' })).toHaveAttribute(
+        'data-gesture',
+        'idle'
+      );
+      const mascot = companion.getByTestId('moa-mascot');
+      await expect(mascot).toBeVisible();
+      await expect
+        .poll(() => mascot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBe(1728);
+      const summary = await page.getByTestId('census-summary-switcher').boundingBox();
+      const area = await companion.boundingBox();
+      if (width >= 640) {
+        expect(area!.x).toBeGreaterThanOrEqual(summary!.x + summary!.width + 6);
+        expect(Math.abs(area!.y - summary!.y)).toBeLessThanOrEqual(1);
+      } else {
+        expect(area!.y).toBeGreaterThanOrEqual(summary!.y + summary!.height);
+      }
+      expect(area!.x + area!.width).toBeLessThanOrEqual(width);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await test.info().attach(`moa-companion-${width}px`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await toggle.click();
+      await expect(companion).toBeHidden();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await page.reload();
+      await expectSeededPatientVisible(page);
+      await expect(companion).toBeHidden();
+      await toggle.click();
+      await expect(companion).toBeVisible();
+      await companion.getByRole('button', { name: 'Ocultar Moa', exact: true }).click();
+      await expect(toggle).toBeFocused();
+      await toggle.click();
+      await page.reload();
+      await expectSeededPatientVisible(page);
+      await expect(companion).toBeVisible();
+      await assertPreviewBootCompleted(page, runtimeCollector.failures);
+      runtimeCollector.detach();
+      await page.emulateMedia({ media: 'print' });
+      await expect(companion).toBeHidden();
+      await expect(toggle).toBeHidden();
+    });
+  }
+
+  test('plays surprise scenes without selectors, rests quietly and respects reduced motion', async ({
+    page,
+  }) => {
+    // This regression exercises the original offline fallback, not the independent live release.
+    await page.route('**/moa-library/**', route => route.fulfill({ status: 503, body: '' }));
+    await seedPersistedSessionAndRecord(page);
+    await page.goto(`/?date=${PREVIEW_BOOTSTRAP_DATE}`);
+    await expectSeededPatientVisible(page);
+    await page.locator('[data-moa-toggle]').click();
+    const companion = page.getByRole('region', { name: 'Moa', exact: true });
+    const character = companion.getByRole('button', { name: 'Jugar con Moa' });
+    const sprite = companion.getByTestId('moa-mascot');
+    await expect(companion.getByRole('button', { name: /Pausar|Reanudar/ })).toHaveCount(0);
+    await expect(character).toHaveAttribute('data-gesture', 'idle', { timeout: 6000 });
+    await expect(sprite).toHaveCSS('animation-name', 'none');
+    const scenes = [
+      'drink',
+      'juggle',
+      'care',
+      'sleep',
+      'yawn',
+      'pushups',
+      'roll',
+      'jump',
+      'run',
+      'wink',
+      'love',
+      'angry',
+      'mother',
+      'surf',
+      'wave',
+      'curious',
+      'stroll',
+      'happy',
+    ];
+    await character.evaluate(button => {
+      button.addEventListener(
+        'pointerdown',
+        event => {
+          button.dataset.pointerTarget = event.target === button ? 'button' : 'child';
+        },
+        { once: true }
+      );
+    });
+    await expect(companion.getByRole('button')).toHaveCount(2);
+    await expect(companion.getByRole('button', { name: 'Elegir animación de Moa' })).toHaveCount(0);
+    await expect(companion.getByRole('listbox')).toHaveCount(0);
+    let lastChoice = '';
+    for (const scene of scenes) {
+      const available = scenes.filter(id => id !== lastChoice);
+      await page.evaluate(
+        value => {
+          Math.random = () => value;
+        },
+        (available.indexOf(scene) + 0.5) / available.length
+      );
+      lastChoice = scene;
+      await character.click();
+      await expect(character).toHaveAttribute('data-pointer-target', 'button');
+      await expect(character).toHaveAttribute('data-gesture', scene);
+      await expect(companion.locator(`[data-moa-scene="${scene}"]`)).toBeVisible();
+      await expect(companion.locator('.moa-scene-frames')).toHaveAttribute('data-ready', 'true');
+      await expect
+        .poll(() =>
+          companion
+            .locator('.moa-scene-frames')
+            .evaluate((image: HTMLImageElement) => image.naturalWidth)
+        )
+        .toBe(1728);
+      // Let the browser install the new CSS animation before seeking its frame.
+      await page.evaluate(
+        () =>
+          new Promise<void>(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          })
+      );
+      // Freeze actual browser animations at a representative frame; no wall-clock sleep.
+      await character.evaluate((element, name) => {
+        for (const animation of element.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = name === 'sleep' ? 4000 : 1500;
+        }
+      }, scene);
+      await test.info().attach(`moa-${scene}`, {
+        body: await companion.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(companion.locator('.moa-scene-frames')).toHaveCSS(
+      'animation-play-state',
+      'paused'
+    );
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await character.click();
+    const activeFrames = companion.locator('.moa-scene-frames');
+    await expect(activeFrames).toHaveCSS('animation-name', 'moa-still');
+    const stillTransform = await activeFrames.evaluate(image => getComputedStyle(image).transform);
+    await activeFrames.evaluate(image => {
+      const clock = image.getAnimations()[0];
+      clock.currentTime = 700;
+    });
+    await expect(activeFrames).toHaveCSS('transform', stillTransform);
+    await expect(character).toHaveAttribute('data-gesture', 'idle', { timeout: 6000 });
+    await expect(sprite).toHaveCSS('animation-name', 'none');
+    await character.focus();
+    await page.keyboard.press('Escape');
+    await expect(companion).toBeHidden();
+    await expect(page.locator('[data-moa-toggle]')).toBeFocused();
+  });
+
+  test('keeps Moa in the document on a short viewport and excludes it from print', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 340 });
+    await seedPersistedSessionAndRecord(page);
+    await page.goto(`/?date=${PREVIEW_BOOTSTRAP_DATE}`);
+    await expectSeededPatientVisible(page);
+    await page.locator('[data-moa-toggle]').click();
+    const companion = page.getByRole('region', { name: 'Moa', exact: true });
+    await companion.scrollIntoViewIfNeeded();
+    await expect(companion).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('region', { name: 'Moa · Ayuda de HHR' })).toHaveCount(0);
+    await companion.getByRole('button', { name: 'Jugar con Moa' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(companion).toBeHidden();
+    await expect(page.locator('[data-moa-toggle]')).toBeFocused();
+    await page.locator('[data-moa-toggle]').click();
+    await expect(companion).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(companion).toBeHidden();
+  });
+});
+
+for (const width of [1440, 375]) {
+  test(`plays a surprise from the independent Moa catalog without a selector or clinical reload at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 900 });
+    const catalog = structuredClone(moaCatalogFixture);
+    const hd = catalog.scenes.find(scene => scene.id === 'E08')!;
+    const colors = Array.from({ length: hd.frames }, (_, i) => [
+      30 + i * 7,
+      130 - i * 3,
+      150 + i * 4,
+    ]);
+    const rectangles = colors
+      .map(
+        (color, i) =>
+          `<rect x="${i * 576}" width="576" height="336" fill="rgb(${color.join(',')})"/>`
+      )
+      .join('');
+    const png = await sharp(
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${hd.frames * 576}" height="336">${rectangles}</svg>`
+      )
+    )
+      .png()
+      .toBuffer();
+    hd.sha256 = createHash('sha256').update(png).digest('hex');
+    hd.bytes = png.length;
+    const requests: string[] = [];
+    await page.route('**/moa-library/**', async route => {
+      requests.push(route.request().url());
+      expect(route.request().headers()['authorization']).toBeUndefined();
+      expect(route.request().headers()['cookie']).toBeUndefined();
+      expect(route.request().headers()['referer']).toBeUndefined();
+      if (route.request().url().endsWith('/catalog.json'))
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify(catalog),
+          headers: { 'access-control-allow-origin': '*' },
+        });
+      else
+        await route.fulfill({
+          contentType: 'image/png',
+          body: png,
+          headers: { 'access-control-allow-origin': '*' },
+        });
+    });
+    await seedPersistedSessionAndRecord(page);
+    await page.goto(`/?date=${PREVIEW_BOOTSTRAP_DATE}`);
+    await expectSeededPatientVisible(page);
+    expect(requests).toHaveLength(0);
+    await page.locator('[data-moa-toggle]').click();
+    const companion = page.getByRole('region', { name: 'Moa', exact: true });
+    await expect(companion.getByRole('button')).toHaveCount(2);
+    await expect(companion.getByRole('button', { name: 'Elegir animación de Moa' })).toHaveCount(0);
+    await expect(companion.getByRole('listbox')).toHaveCount(0);
+    await expect(companion.getByRole('dialog')).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem('hhr_moa_catalog_v1') || 'null')?.scenes.length
+        )
+      )
+      .toBe(222);
+    expect(requests).toHaveLength(1);
+    expect(requests.filter(url => url.endsWith('.png'))).toHaveLength(0);
+    const close = companion.getByRole('button', { name: 'Ocultar Moa' });
+    await expect(close.locator('svg')).toHaveAttribute('width', '8');
+    const closeBox = await close.boundingBox();
+    expect(closeBox!.width).toBeGreaterThanOrEqual(24);
+    expect(closeBox!.height).toBeGreaterThanOrEqual(24);
+    const character = companion.getByRole('button', { name: 'Jugar con Moa' });
+    await page.evaluate(
+      value => {
+        Math.random = () => value;
+      },
+      (catalog.scenes.indexOf(hd) + 0.5) / catalog.scenes.length
+    );
+    await character.click();
+    await expect(character).toHaveAttribute('data-gesture', hd.id);
+    const frames = companion.locator('.moa-catalog-frames');
+    await expect(frames).toHaveAttribute('data-ready', 'true');
+    await expect(frames).toHaveCSS('image-rendering', 'auto');
+    await expect(frames).toHaveCSS('transition-duration', '0s');
+    await expect
+      .poll(() => frames.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(13824);
+    expect(requests.filter(url => url.endsWith('.png'))).toHaveLength(1);
+    const sequence = companion.locator('.moa-sequence');
+    const visiblePixel = async () =>
+      Array.from(
+        await sharp(await sequence.screenshot())
+          .extract({ left: 72, top: 42, width: 1, height: 1 })
+          .removeAlpha()
+          .raw()
+          .toBuffer()
+      );
+    // Select the transform clock, never a transient opacity transition from the surrounding app.
+    await frames.evaluate(img => {
+      const a = img
+        .getAnimations()
+        .find(
+          animation =>
+            animation.effect instanceof KeyframeEffect &&
+            animation.effect.getKeyframes().some(frame => frame.transform !== undefined)
+        )!;
+      a.pause();
+      a.currentTime = 0;
+    });
+    await expect.poll(visiblePixel).toEqual(colors[0]);
+    await frames.evaluate(
+      (img, time) => {
+        img.getAnimations()[0].currentTime = time;
+      },
+      hd.durations[0] + hd.durations[1] / 2
+    );
+    await expect.poll(visiblePixel).toEqual(colors[1]);
+    await frames.evaluate(img => img.getAnimations()[0].play());
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect
+      .poll(() => frames.evaluate(img => img.getAnimations()[0]?.playState))
+      .toBe('paused');
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect
+      .poll(() =>
+        frames.evaluate(img => {
+          const effect = img.getAnimations()[0]?.effect as KeyframeEffect | null;
+          return new Set(effect?.getKeyframes().map(frame => frame.transform)).size;
+        })
+      )
+      .toBe(1);
+    const still = await frames.evaluate(img => getComputedStyle(img).transform);
+    await frames.evaluate(img => {
+      img.getAnimations()[0].currentTime = 1000;
+    });
+    await expect(frames).toHaveCSS('transform', still);
+    await frames.evaluate(img => img.getAnimations()[0].finish());
+    await expect(companion.getByRole('button', { name: 'Jugar con Moa' })).toHaveAttribute(
+      'data-gesture',
+      'idle'
+    );
+    await test.info().attach(`moa-surprise-${width}px`, {
+      body: await companion.screenshot(),
+      contentType: 'image/png',
+    });
+    await character.focus();
+    await page.keyboard.press('Escape');
+    await expect(companion).toHaveCount(0);
+    await expectSeededPatientVisible(page);
+  });
+}
