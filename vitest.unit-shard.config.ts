@@ -1,4 +1,5 @@
-import { createUnitVitestConfig } from './vitest.config';
+import { defineConfig } from 'vitest/config';
+import base from './vitest.config';
 
 export const UNIT_SHARD_EXCLUDED_GLOBS = [
   'src/tests/security/firestore-rules.test.ts',
@@ -9,4 +10,10 @@ export const UNIT_SHARD_EXCLUDED_GLOBS = [
   'src/tests/emulator-ui/**',
 ] as const;
 
-export default createUnitVitestConfig(UNIT_SHARD_EXCLUDED_GLOBS);
+export default defineConfig({
+  ...base,
+  test: {
+    ...base.test,
+    exclude: [...(base.test?.exclude ?? ['node_modules/**/*']), ...UNIT_SHARD_EXCLUDED_GLOBS],
+  },
+});

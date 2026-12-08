@@ -1,7 +1,15 @@
 import 'fake-indexeddb/auto';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { wrapConsoleForOperationalNoise } from '@/tests/utils/operationalConsoleNoiseFilter';
+
+// DOM matchers and React cleanup are only needed by suites with a document.
+// Keep persistence/auth fixtures below available in both jsdom and Node.
+if (typeof document !== 'undefined') {
+  await import('@testing-library/jest-dom/vitest');
+  const { cleanup } = await import('@testing-library/react');
+  afterEach(() => cleanup());
+}
 
 wrapConsoleForOperationalNoise(['log', 'warn', 'error', 'info', 'debug']);
 
@@ -52,7 +60,7 @@ Object.defineProperty(globalThis, 'Worker', {
   writable: true,
 });
 
-export const mockTestUser = {
+const mockUser = {
   uid: 'test-user-123',
   email: 'test@hospital.cl',
   displayName: 'Test User',
@@ -60,12 +68,12 @@ export const mockTestUser = {
 };
 
 const mockAuth = {
-  currentUser: null as typeof mockTestUser | null,
-  onAuthStateChanged: vi.fn((callback: (user: typeof mockTestUser | null) => void) => {
+  currentUser: null as typeof mockUser | null,
+  onAuthStateChanged: vi.fn((callback: (user: typeof mockUser | null) => void) => {
     callback(null);
     return vi.fn();
   }),
-  signInWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockTestUser }),
+  signInWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockUser }),
   signOut: vi.fn().mockResolvedValue(undefined),
   onIdTokenChanged: vi.fn(() => vi.fn()),
 };
@@ -118,7 +126,7 @@ vi.mock('firebase/auth', () => ({
     callback(null);
     return vi.fn();
   }),
-  signInWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockTestUser }),
+  signInWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockUser }),
   signOut: vi.fn().mockResolvedValue(undefined),
   onIdTokenChanged: vi.fn(() => vi.fn()),
   GoogleAuthProvider: class {
@@ -126,8 +134,8 @@ vi.mock('firebase/auth', () => ({
     setCustomParameters = vi.fn();
   },
   signInAnonymously: vi.fn().mockResolvedValue({ user: { uid: 'anon-123', isAnonymous: true } }),
-  signInWithPopup: vi.fn().mockResolvedValue({ user: mockTestUser }),
-  createUserWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockTestUser }),
+  signInWithPopup: vi.fn().mockResolvedValue({ user: mockUser }),
+  createUserWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockUser }),
 }));
 
 vi.mock('firebase/firestore', () => {
@@ -291,6 +299,33 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordRepositoryPort: globalDailyRecordRepositoryPortMock,
 }));
 
+const mockStaffContextValue = {
+  nursesList: ['Enfermera 1', 'Enfermera 2'],
+  tensList: ['TENS 1', 'TENS 2'],
+  professionalsCatalog: [],
+  refreshNurses: vi.fn(),
+  refreshTens: vi.fn(),
+  saveNurses: vi.fn(),
+  saveTens: vi.fn(),
+};
+vi.mock('@/context/StaffContext', async () => ({
+  StaffContext: (await import('react')).createContext(undefined),
+  StaffProvider: ({ children }: { children: React.ReactNode }) => children,
+  useStaffContext: () => mockStaffContextValue,
+}));
+
+const mockStabilityRules = {
+  isDateLocked: false,
+  isDayShiftLocked: false,
+  isNightShiftLocked: false,
+  canEditField: vi.fn().mockReturnValue(true),
+  canPerformActions: true,
+  lockReason: undefined,
+};
+vi.mock('@/hooks/useStabilityRules', () => ({
+  useStabilityRules: () => mockStabilityRules,
+}));
+
 const mockAuthSession = {
   signOut: vi.fn(),
   onAuthSessionStateChange: vi.fn(cb => {
@@ -304,3 +339,61 @@ const mockAuthSession = {
   }),
 };
 vi.mock('@/services/auth/authSession', () => mockAuthSession);
+
+const mockAuthContextValue = {
+  currentUser: mockUser,
+  authorizedUser: mockUser,
+  role: 'viewer' as string,
+  isLoading: false,
+  isAuthenticated: true,
+  isEditor: false,
+  isViewer: true,
+  isFirebaseConnected: true,
+  signOut: vi.fn().mockResolvedValue(undefined),
+};
+vi.mock('@/context/AuthContext', async () => ({
+  // No provider by default: components that read the context directly see nobody signed in.
+  AuthContext: (await import('react')).createContext(undefined),
+  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
+  useAuth: () => mockAuthContextValue,
+}));
+
+const mockAuditContextValue = {
+  logPatientAdmission: vi.fn(),
+  logPatientDischarge: vi.fn(),
+  logPatientTransfer: vi.fn(),
+  logPatientCleared: vi.fn(),
+  logDailyRecordDeleted: vi.fn(),
+  logDailyRecordCreated: vi.fn(),
+  logHandoffNovedadesModified: vi.fn(),
+  logPatientView: vi.fn(),
+  logClinicalDocumentCreated: vi.fn(),
+  logClinicalDocumentEdited: vi.fn(),
+  logClinicalDocumentDeleted: vi.fn(),
+  logEvent: vi.fn(),
+  logViewEvent: vi.fn(),
+  logDebouncedEvent: vi.fn(),
+  fetchLogs: vi.fn().mockResolvedValue([]),
+  userId: 'test-user-123',
+};
+vi.mock('@/context/AuditContext', () => ({
+  AuditProvider: ({ children }: { children: React.ReactNode }) => children,
+  useAuditContext: () => mockAuditContextValue,
+}));
+
+const mockVersionContextValue = {
+  isOutdated: false,
+  appVersion: 1,
+  remoteVersion: 1,
+  updateReason: 'current',
+  runtimeContract: null,
+  checkVersion: vi.fn(),
+  checkRuntimeContract: vi.fn(),
+  forceUpdate: vi.fn(),
+};
+vi.mock('@/context/VersionContext', () => ({
+  VersionProvider: ({ children }: { children: React.ReactNode }) => children,
+  useVersion: () => mockVersionContextValue,
+}));
+
+export { mockAuditContextValue, mockAuthContextValue };
