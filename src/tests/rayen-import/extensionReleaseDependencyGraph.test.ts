@@ -10,12 +10,27 @@ const repositoryRoot = process.cwd();
 const checkerPath = path.join(repositoryRoot, 'scripts/check-rayen-extension-release.mjs');
 const temporaryRoots: string[] = [];
 
+const IMMUTABLE_VENDOR_BINARY_RE = /\.(?:min\.m?js|wasm)$/i;
+
+const stageExtensionDirectory = (sourceDir: string, targetDir: string) => {
+  fs.mkdirSync(targetDir, { recursive: true });
+  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+    const sourcePath = path.join(sourceDir, entry.name);
+    const targetPath = path.join(targetDir, entry.name);
+    if (entry.isDirectory()) {
+      stageExtensionDirectory(sourcePath, targetPath);
+    } else if (IMMUTABLE_VENDOR_BINARY_RE.test(entry.name)) {
+      fs.symlinkSync(sourcePath, targetPath);
+    } else {
+      fs.copyFileSync(sourcePath, targetPath);
+    }
+  }
+};
+
 const createPackageFixture = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rayen-extension-release-'));
   temporaryRoots.push(root);
-  fs.cpSync(extensionDirectory, path.join(root, 'extension'), {
-    recursive: true,
-  });
+  stageExtensionDirectory(extensionDirectory, path.join(root, 'extension'));
 
   const bridgeDirectory = path.join(root, 'src/features/rayen-import/bridge');
   fs.mkdirSync(bridgeDirectory, { recursive: true });
@@ -54,6 +69,13 @@ describe('Rayen extension release dependency graph', () => {
     expect(result.stderr).toContain('exalab-background.js debe registrarse');
     expect(result.stderr).toContain('conservar la conexión personal Exalab');
   });
+  it('accepts the real repository packaged extension and protocol bridge', () => {
+    const result = runChecker(repositoryRoot);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('dependencias verificadas');
+  });
+
   it('accepts the complete packaged extension', () => {
     const result = runChecker(createPackageFixture());
 

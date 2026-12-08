@@ -96,6 +96,52 @@ test('does not mark PR as docsOnly when any script or source file changes alongs
   );
 });
 
+test('scopes standalone apps/horas-extras changes out of the 15 clinical CI jobs', () => {
+  assert.deepEqual(
+    classifyCiScope({
+      eventName: 'pull_request',
+      changedFiles: [
+        'apps/horas-extras/server/firestore.mjs',
+        '.github/workflows/overtime-prototype.yml',
+        'apps/horas-extras/README.md',
+      ],
+    }),
+    {
+      docsOnly: true,
+      runDicom: false,
+      runPerf: false,
+      reason: 'horas-extras-only-pr',
+    }
+  );
+  assert.deepEqual(
+    classifyCiScope({
+      eventName: 'push',
+      changedFiles: ['apps/horas-extras/src/App.jsx'],
+    }),
+    {
+      docsOnly: true,
+      runDicom: false,
+      runPerf: false,
+      reason: 'horas-extras-only-push',
+    }
+  );
+  assert.deepEqual(
+    classifyCiScope({
+      eventName: 'pull_request',
+      changedFiles: [
+        'apps/horas-extras/src/App.jsx',
+        'src/features/handoff/components/HandoffView.tsx',
+      ],
+    }),
+    {
+      docsOnly: false,
+      runDicom: false,
+      runPerf: false,
+      reason: 'scoped-pr',
+    }
+  );
+});
+
 test('enables DICOM lanes only when radiology, preview smoke, or build/workflow files change', () => {
   const radiologyScope = classifyCiScope({
     eventName: 'pull_request',

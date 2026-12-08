@@ -52,8 +52,8 @@ try {
     ],
     [
       'repo-hygiene',
-      /^(?:Formularios\/|Hospital Salvador\/|printables\/|[^/]+\.png$|AGENTS\.md$)/i,
-      'Restaura los archivos que el responsable protege o registra su aprobación, o acorta AGENTS.md, como indica el control.',
+      /^(?:Formularios\/|Hospital Salvador\/|printables\/|apps\/horas-extras\/|[^/]+\.png$|AGENTS\.md$)/i,
+      'Restaura los archivos que el responsable protege o registra su aprobación, mantén aislada apps/horas-extras, o acorta AGENTS.md, como indica el control.',
     ],
     [
       'folder-dependencies',

@@ -99,14 +99,13 @@ describe('test governance CLI', () => {
     expect(result.stdout).toContain('src/tests not found, skipping check');
   });
 
-  it('keeps emulator, security-rules, simulator, load, and migration tests out of native unit shards', () => {
+  it('keeps emulator, security-rules, simulator, and load tests out of native unit shards', () => {
     expect(UNIT_SHARD_EXCLUDED_GLOBS).toEqual(
       expect.arrayContaining([
         'src/tests/security/firestore-rules.test.ts',
         'src/tests/security/storage-rules.test.ts',
         'src/tests/services/storage/syncQueueLoad.test.ts',
         'src/tests/support/clinicalSyncSimulator/**',
-        'src/tests/build/migration*.test.ts',
         'src/tests/emulator/**',
         'src/tests/emulator-ui/**',
       ])

@@ -112,6 +112,11 @@ const goOnline = () => {
   window.dispatchEvent(new Event('online'));
 };
 
+const flushPendingQueueWork = async () => {
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await processSyncQueue();
+};
+
 beforeEach(async () => {
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
   localStorage.clear();
@@ -213,7 +218,7 @@ describe('every queue exit acts only for the person this tab admitted', () => {
     goOnline();
     // Any save of A's in this tab also asks to process: the processor itself must skip B's task.
     await processSyncQueue();
-    await new Promise(resolve => setTimeout(resolve, 350));
+    await flushPendingQueueWork();
     expect(port.sent).not.toHaveBeenCalled();
     // Not even claimed or marked: B's task is exactly as B left it.
     expect(await hospitalDB.syncQueue.get(id)).toEqual(before);
@@ -258,7 +263,7 @@ describe('every queue exit acts only for the person this tab admitted', () => {
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     release();
     await pass;
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await flushPendingQueueWork();
     expect(port.sent).not.toHaveBeenCalled();
     expect(await hospitalDB.syncQueue.get(id)).toEqual(before);
   });

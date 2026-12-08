@@ -146,16 +146,11 @@ jobs:
       - name: Prepare verified Firestore emulator artifact
         uses: ./.github/actions/setup-ci-firestore-emulator
 
-      - name: Run Firestore rules tests with emulator
-        run: npm run test:rules:ci
+      - name: Run Firestore and Storage security rules tests with shared emulators
+        run: npm run test:rules:all:ci
         env:
           CI: true
           RUN_FIRESTORE_RULES_TESTS: 1
-
-      - name: Run clinical attachment Storage rules tests with emulators
-        run: npm run test:storage-rules:ci
-        env:
-          CI: true
 
       - name: Run Firestore emulator sync suite
         run: npm run test:emulator:sync:ci -- --suite sync

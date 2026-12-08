@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import prettier from 'prettier';
@@ -8,6 +9,7 @@ import {
   firstDifferentLine,
   rulesTargets,
 } from '../../../scripts/check-deployed-rules.mjs';
+import { findHorasExtrasIsolationViolations } from '../../../scripts/check-repo-hygiene.mjs';
 import { findOwnerProtectedFileChanges } from '../../../scripts/lib/ownerProtectedFiles.mjs';
 import { parseWorkflow } from './workflowYamlTestSupport';
 
@@ -261,5 +263,38 @@ describe('owner-protected files (AGENTS.md)', () => {
     expect(failures[1]).toContain('quita "Rapa.png" de scripts/config/owner-protected-files.json');
     expect(failures[2]).toContain('captura.PNG es nuevo.');
     expect(failures[2]).toContain('registra "captura.PNG": "ddd"');
+  });
+});
+
+describe('horas-extras isolation governance', () => {
+  it('flags clinical Firebase or @/ leaks across server, netlify, worker and .mjs files while excluding tests', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-horas-extras-isolation-'));
+    try {
+      const write = (relativePath: string, content: string) => {
+        const target = path.join(root, relativePath);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content, 'utf8');
+      };
+      write('apps/horas-extras/server/firestore.mjs', "const project = 'hhr-pruebas';\n");
+      write(
+        'apps/horas-extras/worker/index.js',
+        "import { foo } from '@/services/foo';\nexport { foo };\n"
+      );
+      write('apps/horas-extras/netlify/functions/overtime.mjs', 'export default () => "ok";\n');
+      write('apps/horas-extras/tests/server.test.mjs', "const allowedInTests = 'hhr-pruebas';\n");
+
+      const violations = findHorasExtrasIsolationViolations(root, [
+        'apps/horas-extras/server/firestore.mjs',
+        'apps/horas-extras/worker/index.js',
+        'apps/horas-extras/netlify/functions/overtime.mjs',
+        'apps/horas-extras/tests/server.test.mjs',
+      ]);
+      expect(violations.map((entry: { file: string }) => entry.file)).toEqual([
+        'apps/horas-extras/server/firestore.mjs',
+        'apps/horas-extras/worker/index.js',
+      ]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

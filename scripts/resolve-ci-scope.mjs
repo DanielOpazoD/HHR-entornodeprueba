@@ -11,6 +11,38 @@ const COMMIT_SHA_RE = /^[a-f0-9]{40}$/i;
 const ZERO_SHA_RE = /^0+$/;
 
 const DOCS_ONLY_PATTERNS = [/^docs\//, /\.md$/i, /^\.vscode\//];
+const HORAS_EXTRAS_ONLY_PATTERNS = [
+  /^apps\/horas-extras\//,
+  /^\.github\/workflows\/overtime-prototype\.yml$/,
+];
+
+const matchesAnyPattern = (file, patterns) => patterns.some(pattern => pattern.test(file));
+
+const classifyNonClinicalOnly = (normalized, suffix) => {
+  if (normalized.every(file => matchesAnyPattern(file, DOCS_ONLY_PATTERNS))) {
+    return {
+      docsOnly: true,
+      runDicom: false,
+      runPerf: false,
+      reason: `docs-only-${suffix}`,
+    };
+  }
+  if (
+    normalized.every(
+      file =>
+        matchesAnyPattern(file, DOCS_ONLY_PATTERNS) ||
+        matchesAnyPattern(file, HORAS_EXTRAS_ONLY_PATTERNS)
+    )
+  ) {
+    return {
+      docsOnly: true,
+      runDicom: false,
+      runPerf: false,
+      reason: `horas-extras-only-${suffix}`,
+    };
+  }
+  return null;
+};
 
 const DICOM_TRIGGER_PATTERNS = [
   /^src\/features\/radiology\//,
@@ -50,16 +82,9 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
         reason: truncated ? 'push-files-truncated' : 'push-files-unavailable',
       };
     }
-    const docsOnly = normalized.every(file =>
-      DOCS_ONLY_PATTERNS.some(pattern => pattern.test(file))
-    );
-    if (docsOnly) {
-      return {
-        docsOnly: true,
-        runDicom: false,
-        runPerf: false,
-        reason: 'docs-only-push',
-      };
+    const nonClinical = classifyNonClinicalOnly(normalized, 'push');
+    if (nonClinical) {
+      return nonClinical;
     }
     const runDicom = normalized.some(file =>
       DICOM_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
@@ -93,14 +118,9 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
     };
   }
 
-  const docsOnly = normalized.every(file => DOCS_ONLY_PATTERNS.some(pattern => pattern.test(file)));
-  if (docsOnly) {
-    return {
-      docsOnly: true,
-      runDicom: false,
-      runPerf: false,
-      reason: 'docs-only-pr',
-    };
+  const nonClinical = classifyNonClinicalOnly(normalized, 'pr');
+  if (nonClinical) {
+    return nonClinical;
   }
 
   const runDicom = normalized.some(file =>

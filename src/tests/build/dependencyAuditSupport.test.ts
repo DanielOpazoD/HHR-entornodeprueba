@@ -102,8 +102,10 @@ describe('dependency audit support', () => {
     const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-audit-'));
     const fakeBinDir = path.join(fixtureDir, 'bin');
     const functionsDir = path.join(fixtureDir, 'functions');
+    const horasExtrasDir = path.join(fixtureDir, 'apps', 'horas-extras');
     fs.mkdirSync(fakeBinDir);
     fs.mkdirSync(functionsDir);
+    fs.mkdirSync(horasExtrasDir, { recursive: true });
 
     const manifest = JSON.stringify({ name: 'audit-fixture', version: '1.0.0' });
     const lockfile = JSON.stringify({ name: 'audit-fixture', lockfileVersion: 3, packages: {} });
@@ -111,6 +113,8 @@ describe('dependency audit support', () => {
     fs.writeFileSync(path.join(fixtureDir, 'package-lock.json'), lockfile);
     fs.writeFileSync(path.join(functionsDir, 'package.json'), manifest);
     fs.writeFileSync(path.join(functionsDir, 'package-lock.json'), lockfile);
+    fs.writeFileSync(path.join(horasExtrasDir, 'package.json'), manifest);
+    fs.writeFileSync(path.join(horasExtrasDir, 'package-lock.json'), lockfile);
 
     const fakeNpmPath = path.join(fakeBinDir, 'npm');
     const recordedArgsPath = path.join(fixtureDir, 'npm-args.log');
@@ -151,7 +155,7 @@ describe('dependency audit support', () => {
     );
 
     expect(report.overallStatus).toBe('ok');
-    expect(report.workspaces).toHaveLength(2);
+    expect(report.workspaces).toHaveLength(3);
     expect(
       report.workspaces.every(
         (workspace: {

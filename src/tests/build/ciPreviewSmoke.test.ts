@@ -15,6 +15,7 @@ it('runs census, library, pharmacy, clinical-panel, sync-navigation and DICOM/ca
 
   expect(scripts['ci:preview-smoke:built']).toContain('PLAYWRIGHT_SKIP_PREVIEW_BUILD=1');
   expect(scripts['ci:preview-smoke:built']).toContain('-c playwright.preview.config.ts');
+  expect(fs.readFileSync('playwright.preview.config.ts', 'utf8')).toContain('fullyParallel: true');
   expect(readPreviewSmokeSpecs().length).toBeGreaterThanOrEqual(9);
   expect(fs.existsSync('.github/workflows/preview.yml')).toBe(false);
 
@@ -80,24 +81,19 @@ it('splits the canonical preview pack into lanes that cover every spec', () => {
 
   for (const lane of explicitDicomLanes) {
     const args = lanes[lane];
-    expect(args.slice(0, 5)).toEqual([
+    expect(args.slice(0, 4)).toEqual([
       DICOM_PREVIEW_SPEC,
-      '--fully-parallel',
       '--grep-invert',
       GRAPHICS_STRESS_TAG,
       '--grep',
     ]);
-    expect(args).toHaveLength(6);
-    expect(() => new RegExp(args[5])).not.toThrow();
+    expect(args).toHaveLength(5);
+    expect(() => new RegExp(args[4])).not.toThrow();
   }
 
-  expect(lanes['dicom-3'].slice(0, 3)).toEqual([
-    DICOM_PREVIEW_SPEC,
-    '--fully-parallel',
-    '--grep-invert',
-  ]);
-  expect(lanes['dicom-3']).toHaveLength(4);
-  expect(() => new RegExp(lanes['dicom-3'][3])).not.toThrow();
+  expect(lanes['dicom-3'].slice(0, 2)).toEqual([DICOM_PREVIEW_SPEC, '--grep-invert']);
+  expect(lanes['dicom-3']).toHaveLength(3);
+  expect(() => new RegExp(lanes['dicom-3'][2])).not.toThrow();
 
   const dicomLaneNames = ['dicom-graphics-stress', 'dicom-1', 'dicom-2', 'dicom-3'] as const;
   const matchesLane = (laneName: (typeof dicomLaneNames)[number], fullTitle: string) => {

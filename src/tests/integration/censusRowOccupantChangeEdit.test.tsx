@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
@@ -203,14 +203,15 @@ const renderCensusWithNewborn = async (
     };
     await act(async () => {
       pushServerSnapshot!(serverSnapshot(stored));
+      await vi.advanceTimersByTimeAsync(0);
     });
     // The row now shows the new newborn (its name label; a focused input keeps its own text).
-    await screen.findByText('RN OTRO EPISODIO');
+    expect(screen.getByText('RN OTRO EPISODIO')).toBeInTheDocument();
   };
   const expectTypedNameReachedNoOne = async () => {
     // Well past the cell's pause (350 ms).
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await vi.advanceTimersByTimeAsync(800);
     });
     expect(patches.filter(patch => JSON.stringify(patch).includes(TYPED_NAME))).toEqual([]);
     expect(stored.beds[bed.id].clinicalCrib?.patientName).toBe('RN OTRO EPISODIO');
@@ -236,8 +237,9 @@ const renderCensusWithNewborn = async (
     };
     await act(async () => {
       pushServerSnapshot!(serverSnapshot(stored));
+      await vi.advanceTimersByTimeAsync(0);
     });
-    await screen.findByText('SEGUNDA MADRE SINTETICA');
+    expect(screen.getByText('SEGUNDA MADRE SINTETICA')).toBeInTheDocument();
   };
   const correctSameNewborn = async (change: Partial<PatientData>) => {
     stored = {
@@ -253,6 +255,7 @@ const renderCensusWithNewborn = async (
     };
     await act(async () => {
       pushServerSnapshot!(serverSnapshot(stored));
+      await vi.advanceTimersByTimeAsync(0);
     });
   };
   return {
@@ -267,10 +270,15 @@ const renderCensusWithNewborn = async (
 };
 
 describe('a census cell whose bed changes occupant before the edit is sent (ID-03, ID-05)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('never writes what was typed for the previous newborn onto the newborn now in the crib', async () => {
     const { newbornName, replaceNewborn, expectTypedNameReachedNoOne } =
       await renderCensusWithNewborn();
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     // The nurse types the newborn's name; the cell sends it after its pause (350 ms).
     fireEvent.change(newbornName, { target: { value: TYPED_NAME } });
     // Before that pause ends, the server answers that the crib now holds another newborn.
@@ -283,6 +291,7 @@ describe('a census cell whose bed changes occupant before the edit is sent (ID-0
     const { newbornName, replaceNewborn, expectTypedNameReachedNoOne } =
       await renderCensusWithNewborn();
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     // Still in the cell, the nurse has typed; the crib changes newborn; then the nurse leaves it.
     fireEvent.focus(newbornName);
     fireEvent.change(newbornName, { target: { value: TYPED_NAME } });
@@ -300,13 +309,14 @@ describe('a census cell whose bed changes occupant before the edit is sent (ID-0
     async (_field, change) => {
       const census = await renderCensusWithNewborn();
 
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       fireEvent.focus(census.newbornName);
       for (const value of ['RN N', 'RN NUE', 'RN NUEVO SINTETICO']) {
         fireEvent.change(census.newbornName, { target: { value } });
       }
       await census.correctSameNewborn(change);
       await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 850));
+        await vi.advanceTimersByTimeAsync(850);
       });
 
       const crib = census.stored().beds[bed.id].clinicalCrib!;
@@ -328,6 +338,7 @@ describe('a census cell whose bed changes occupant before the edit is sent (ID-0
       const firstCrib = census.stored().beds[bed.id].clinicalCrib!;
       expect(firstCrib.clinicalEpisodeId).toMatch(/^legacy_ep_/);
 
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       if (focused) fireEvent.focus(census.newbornName);
       fireEvent.change(census.newbornName, { target: { value: TYPED_NAME } });
       await census.replaceMother(legacyNewborn());
@@ -337,7 +348,7 @@ describe('a census cell whose bed changes occupant before the edit is sent (ID-0
       );
       if (focused) fireEvent.blur(screen.getByPlaceholderText('Nombre RN / Niño'));
       await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 850));
+        await vi.advanceTimersByTimeAsync(850);
       });
 
       expect(census.patches).toEqual([]);
@@ -350,9 +361,10 @@ describe('a census cell whose bed changes occupant before the edit is sent (ID-0
   it('still saves the name typed for the same legacy newborn while its mother stays', async () => {
     const census = await renderCensusWithNewborn(legacyNewborn());
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.change(census.newbornName, { target: { value: TYPED_NAME } });
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 850));
+      await vi.advanceTimersByTimeAsync(850);
     });
 
     expect(census.patches).toEqual([{ [`beds.${bed.id}.clinicalCrib.patientName`]: TYPED_NAME }]);

@@ -3,7 +3,7 @@ set -euo pipefail
 
 profile="${1:-}"
 if [ -z "$profile" ]; then
-  echo "Usage: bash scripts/run-emulator-ci.sh <firestore-rules|storage-rules|clinical-visual-release|e2e-clinical-stability|census-visual-nightly|cudyr-flow|nursing-accounts|census-remote-performance>" >&2
+  echo "Usage: bash scripts/run-emulator-ci.sh <firestore-rules|storage-rules|all-rules|clinical-visual-release|e2e-clinical-stability|census-visual-nightly|cudyr-flow|nursing-accounts|census-remote-performance>" >&2
   exit 1
 fi
 
@@ -17,6 +17,9 @@ case "$profile" in
     ;;
   storage-rules)
     run_storage_emulator_exec "npm run test:storage-rules -- --reporter=default --reporter=json --outputFile=reports/execution/storage.raw.json"
+    ;;
+  all-rules)
+    run_storage_emulator_exec "npm run test:rules && npm run test:storage-rules -- --reporter=default --reporter=json --outputFile=reports/execution/storage.raw.json"
     ;;
   clinical-visual-release)
     unset NO_COLOR || true
