@@ -2,6 +2,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { usePersistence } from '@/hooks/usePersistence';
+import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 
 const mocks = vi.hoisted(() => ({
   repository: {
@@ -93,4 +95,27 @@ it('keeps the audit failure closed for the injected repository', async () => {
   });
   expect(mocks.repository.deleteDay).not.toHaveBeenCalled();
   expect(mocks.defaultDelete).not.toHaveBeenCalled();
+});
+
+it('emits only one failed operational telemetry event when day initialization fails', async () => {
+  mocks.repository.initializeDay.mockRejectedValueOnce(
+    Object.assign(new Error('disk full'), { name: 'QuotaExceededError' })
+  );
+  const { result } = setup();
+  let created = true;
+  await act(async () => {
+    created = await result.current.createDay('2026-07-16');
+  });
+
+  expect(created).toBe(false);
+  expect(recordOperationalOutcome).not.toHaveBeenCalled();
+  expect(recordOperationalTelemetry).toHaveBeenCalledTimes(1);
+  expect(recordOperationalTelemetry).toHaveBeenCalledWith(
+    expect.objectContaining({
+      category: 'create_day',
+      status: 'failed',
+      operation: 'initialize_daily_record',
+      date: '2026-07-17',
+    })
+  );
 });

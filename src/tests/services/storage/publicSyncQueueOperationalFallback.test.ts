@@ -128,7 +128,40 @@ describe('publicSyncQueue operational fallback', () => {
         category: 'sync',
         operation: 'sync_queue_process_failure',
         runtimeState: 'blocked',
+        context: expect.objectContaining({
+          errorName: 'Error',
+        }),
       })
     );
+  });
+
+  it('self-heals transient DatabaseClosedError in queueSyncTask and processSyncQueue via forceHealthCheck', async () => {
+    ensureDbReady.mockResolvedValue(undefined);
+    const closedError = Object.assign(new Error('Database has been closed'), {
+      name: 'DatabaseClosedError',
+    });
+    queueTask.mockRejectedValueOnce(closedError).mockResolvedValueOnce({
+      accepted: true,
+      mode: 'queued',
+      pendingTasks: 1,
+      maxPendingTasks: 50,
+    });
+    processQueue.mockRejectedValueOnce(closedError).mockResolvedValueOnce(undefined);
+
+    const { queueSyncTask, processSyncQueue } =
+      await import('@/services/storage/sync/publicSyncQueue');
+    const enqueued = await queueSyncTask(
+      'UPDATE_DAILY_RECORD',
+      { date: '2026-12-07' },
+      { contexts: ['clinical'] }
+    );
+    await processSyncQueue();
+
+    expect(enqueued.accepted).toBe(true);
+    expect(ensureDbReady).toHaveBeenCalledWith({
+      forceHealthCheck: true,
+      allowRecoveryWhenMock: true,
+    });
+    expect(recordOperationalTelemetry).not.toHaveBeenCalled();
   });
 });

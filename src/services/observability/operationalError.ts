@@ -32,6 +32,12 @@ export class OperationalError extends Error implements OperationalErrorShape {
 export const createOperationalError = (input: OperationalErrorShape): OperationalError =>
   new OperationalError(input);
 
+export const extractOperationalErrorName = (error: unknown): string | undefined => {
+  if (!error || typeof error !== 'object' || !('name' in error)) return undefined;
+  const name = (error as { name?: unknown }).name;
+  return typeof name === 'string' && name.trim().length > 0 ? name.trim() : undefined;
+};
+
 export const normalizeOperationalError = (
   error: unknown,
   fallback: OperationalErrorShape

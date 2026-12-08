@@ -70,6 +70,79 @@ export const isRecoverableIndexedDbConnectionError = (error: unknown): boolean =
   return false;
 };
 
+export interface IndexedDbConnectionRecoveryOptions {
+  ensureReady: (options?: {
+    allowRecoveryWhenMock?: boolean;
+    forceHealthCheck?: boolean;
+  }) => Promise<void>;
+  canRetry?: () => boolean;
+}
+
+/**
+ * Runs an IndexedDB operation once and, if the underlying connection closed or its transaction went
+ * inactive inside the health TTL, forces a health check/reopen and retries exactly once.
+ */
+export const runWithIndexedDbConnectionRecovery = async <T>(
+  operation: (forceHealthCheck: boolean) => Promise<T>,
+  options: IndexedDbConnectionRecoveryOptions
+): Promise<T> => {
+  try {
+    await options.ensureReady({});
+    return await operation(false);
+  } catch (firstError) {
+    if (
+      !isRecoverableIndexedDbConnectionError(firstError) ||
+      (options.canRetry && !options.canRetry())
+    ) {
+      throw firstError;
+    }
+    await options.ensureReady({ forceHealthCheck: true, allowRecoveryWhenMock: true });
+    return await operation(true);
+  }
+};
+
+export interface IndexedDbResumeWakeupHandlers {
+  isFallbackMode: () => boolean;
+  onInvalidateHealth: () => void;
+  onForegroundFallbackRecover: () => void;
+}
+
+/**
+ * Wakes a paused/fallback IndexedDB instance when a clinical workstation returns from sleep,
+ * bfcache, or background throttling — zero polling timers while hidden or healthy.
+ */
+export const attachIndexedDbResumeWakeup = (
+  handlers: IndexedDbResumeWakeupHandlers
+): (() => void) => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => undefined;
+  }
+
+  const handleVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (handlers.isFallbackMode()) {
+        handlers.onForegroundFallbackRecover();
+      }
+    }
+  };
+
+  const handlePageShow = (event: PageTransitionEvent) => {
+    if (!event.persisted) return;
+    handlers.onInvalidateHealth();
+    if (handlers.isFallbackMode()) {
+      handlers.onForegroundFallbackRecover();
+    }
+  };
+
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('pageshow', handlePageShow);
+
+  return () => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    window.removeEventListener('pageshow', handlePageShow);
+  };
+};
+
 export const resolveIndexedDbRecoveryDelay = (
   attempt: number,
   retryDelays: readonly number[]

@@ -11,7 +11,7 @@ import {
 } from '@/services/storage/sync/pendingDayComposition';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
-import { isRecoverableIndexedDbConnectionError } from './indexedDbCoreSupport';
+import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
 
 class IndexedDbAdmissionSupersededError extends Error {
@@ -157,17 +157,9 @@ export const admitLocalRecords = async (
   const isBatchCurrent = (): boolean =>
     session.isCurrent() && !unique.some(item => item.isCurrent && !item.isCurrent());
 
-  const runAdmissionAttempt = async (
-    forceHealthCheck: boolean
-  ): Promise<LocalRecordAdmissionResult[]> => {
+  const runAdmissionAttempt = async (): Promise<LocalRecordAdmissionResult[]> => {
     changed.length = 0;
     occurrences = 0;
-    if (!isBatchCurrent()) {
-      throw new IndexedDbAdmissionSupersededError();
-    }
-    await ensureDbReady(
-      forceHealthCheck ? { forceHealthCheck: true, allowRecoveryWhenMock: true } : {}
-    );
     if (!isBatchCurrent()) {
       throw new IndexedDbAdmissionSupersededError();
     }
@@ -256,15 +248,13 @@ export const admitLocalRecords = async (
   };
 
   try {
-    let results: LocalRecordAdmissionResult[];
-    try {
-      results = await runAdmissionAttempt(false);
-    } catch (firstError) {
-      if (!isRecoverableIndexedDbConnectionError(firstError) || !isBatchCurrent()) {
-        throw firstError;
-      }
-      results = await runAdmissionAttempt(true);
+    if (!isBatchCurrent()) {
+      throw new IndexedDbAdmissionSupersededError();
     }
+    const results = await runWithIndexedDbConnectionRecovery(() => runAdmissionAttempt(), {
+      ensureReady: ensureDbReady,
+      canRetry: isBatchCurrent,
+    });
     for (const result of results) {
       if (result.record) syncE2ERuntimeRecordMirror(result.record);
     }

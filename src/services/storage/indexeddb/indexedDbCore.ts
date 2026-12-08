@@ -3,7 +3,7 @@ import type { IndexedDbDatabaseLike } from './indexedDbContracts';
 import { HangaRoaDatabase } from './indexedDbDatabase';
 import { attachIndexedDbWarningBindings } from './indexedDbWarningBindings';
 import { recordIndexedDbRecoveryNotice } from './indexedDbRecoveryController';
-import { resolveIndexedDbOpenHealth } from './indexedDbCoreSupport';
+import { attachIndexedDbResumeWakeup, resolveIndexedDbOpenHealth } from './indexedDbCoreSupport';
 import { getIndexedDbRecoveryBudgetSnapshot } from './indexedDbRecoveryBudgets';
 import {
   buildLocalPersistenceRuntimeSnapshot,
@@ -75,6 +75,15 @@ const resetIndexedDbRecoveryTracking = () => {
 };
 
 initializeDatabase();
+
+attachIndexedDbResumeWakeup({
+  isFallbackMode: () => isUsingMock,
+  onInvalidateHealth: invalidateVerifiedOpenHealth,
+  onForegroundFallbackRecover: () => {
+    backgroundRecoveryScheduler.reset();
+    void ensureDbReady({ allowRecoveryWhenMock: true, forceHealthCheck: true });
+  },
+});
 
 interface EnsureDbReadyOptions {
   allowRecoveryWhenMock?: boolean;
