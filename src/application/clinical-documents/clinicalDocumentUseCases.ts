@@ -4,10 +4,7 @@ import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
 } from '@/domain/clinical-documents/entities';
-import {
-  buildClinicalDocumentVersionSectionSnapshots,
-  resolveClinicalDocumentVersionChangedSectionIds,
-} from '@/domain/clinical-documents/versionHistory';
+import { appendClinicalDocumentVersionHistory } from '@/domain/clinical-documents/versionHistory';
 import {
   createApplicationFailed,
   createApplicationSuccess,
@@ -47,21 +44,16 @@ const appendVersionAudit = (
   reason: ClinicalDocumentRecord['versionHistory'][number]['reason'],
   now: string
 ): ClinicalDocumentRecord => {
-  const previousVersion = record.versionHistory.at(-1);
+  const { currentVersion, versionHistory } = appendClinicalDocumentVersionHistory(
+    record,
+    actor,
+    reason,
+    now
+  );
   return {
     ...record,
-    currentVersion: record.currentVersion + 1,
-    versionHistory: [
-      ...record.versionHistory,
-      {
-        version: record.currentVersion + 1,
-        savedAt: now,
-        savedBy: actor,
-        reason,
-        changedSectionIds: resolveClinicalDocumentVersionChangedSectionIds(record, previousVersion),
-        sectionSnapshots: buildClinicalDocumentVersionSectionSnapshots(record),
-      },
-    ],
+    currentVersion,
+    versionHistory,
     audit: {
       ...record.audit,
       updatedAt: now,

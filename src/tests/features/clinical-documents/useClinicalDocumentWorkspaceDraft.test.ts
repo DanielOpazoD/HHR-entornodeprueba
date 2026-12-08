@@ -75,5 +75,11 @@ describe('useClinicalDocumentWorkspaceDraft', () => {
     });
 
     expect(result.current.draft).toBe(firstLoadedDraft);
+
+    const firstActions = result.current.documentActions;
+    act(() => {
+      result.current.documentActions.patchDocumentTitle('Nuevo título');
+    });
+    expect(result.current.documentActions).toBe(firstActions);
   });
 });

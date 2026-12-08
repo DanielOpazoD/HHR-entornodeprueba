@@ -18,12 +18,14 @@ export interface ClinicalDocumentsSidebarProps {
   selectedTemplateId: string;
   onSelectTemplate: (templateId: string) => void;
   onCreateDocument: () => void;
+  isCreatingDocument?: boolean;
   documents: ClinicalDocumentRecord[];
   readStatus?: 'loading' | 'ready' | 'error';
   retryDocuments?: () => void;
   selectedDocumentId: string | null;
   onSelectDocument: (documentId: string) => void;
   onDuplicateDocument: (document: ClinicalDocumentRecord) => void;
+  duplicatingDocumentId?: string | null;
   onDeleteDocument: (document: ClinicalDocumentRecord) => void;
   canDeleteDocument?: (document: ClinicalDocumentRecord) => boolean;
   onExportJson?: (document: ClinicalDocumentRecord) => void;

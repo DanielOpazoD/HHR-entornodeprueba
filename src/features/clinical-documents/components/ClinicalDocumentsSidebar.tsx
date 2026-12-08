@@ -35,12 +35,14 @@ export const ClinicalDocumentsSidebar: React.FC<ClinicalDocumentsSidebarProps> =
   selectedTemplateId,
   onSelectTemplate,
   onCreateDocument,
+  isCreatingDocument = false,
   documents,
   readStatus = 'ready',
   retryDocuments,
   selectedDocumentId,
   onSelectDocument,
   onDuplicateDocument,
+  duplicatingDocumentId = null,
   onDeleteDocument,
   canDeleteDocument,
   onExportJson,
@@ -102,16 +104,16 @@ export const ClinicalDocumentsSidebar: React.FC<ClinicalDocumentsSidebarProps> =
           <button
             type="button"
             onClick={onCreateDocument}
-            disabled={!canEdit || !patientName}
+            disabled={!canEdit || !patientName || isCreatingDocument}
             className={clsx(
               'inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border px-2 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500 focus-visible:ring-offset-1',
-              canEdit && patientName
+              canEdit && patientName && !isCreatingDocument
                 ? 'border-medical-300 bg-medical-50 text-medical-800 hover:bg-medical-100'
                 : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
             )}
           >
             <FilePlus2 size={14} aria-hidden="true" />
-            Crear documento
+            {isCreatingDocument ? 'Creando…' : 'Crear documento'}
           </button>
           {hasInsertActions && (
             <div className="relative">
@@ -331,9 +333,14 @@ export const ClinicalDocumentsSidebar: React.FC<ClinicalDocumentsSidebarProps> =
                         <button
                           type="button"
                           onClick={() => onDuplicateDocument(document)}
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-medical-100 hover:text-medical-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500"
+                          disabled={duplicatingDocumentId !== null}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-medical-100 hover:text-medical-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500 disabled:cursor-not-allowed disabled:opacity-45"
                           aria-label="Duplicar documento"
-                          title="Duplicar documento"
+                          title={
+                            duplicatingDocumentId === document.id
+                              ? 'Duplicando documento…'
+                              : 'Duplicar documento'
+                          }
                         >
                           <Copy size={14} aria-hidden="true" />
                         </button>

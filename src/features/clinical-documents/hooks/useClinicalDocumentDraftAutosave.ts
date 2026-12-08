@@ -13,6 +13,7 @@ import type { ClinicalDocumentDraftAction } from '@/features/clinical-documents/
 interface UseClinicalDocumentDraftAutosaveParams {
   draft: ClinicalDocumentRecord | null;
   pendingSnapshot: string | null;
+  hasPendingRemoteUpdate?: boolean;
   canEdit: boolean;
   isActive: boolean;
   hospitalId: string;
@@ -33,6 +34,7 @@ const AUTOSAVE_DELAY_MS = 900;
 export const useClinicalDocumentDraftAutosave = ({
   draft,
   pendingSnapshot,
+  hasPendingRemoteUpdate = false,
   canEdit,
   isActive,
   hospitalId,
@@ -132,33 +134,42 @@ export const useClinicalDocumentDraftAutosave = ({
           return;
         }
 
+        const failureIssue = result.issues[0]?.message || 'No se pudieron guardar los cambios.';
         recordOperationalTelemetry({
           category: 'clinical_document',
           status: 'failed',
           operation: 'autosave_clinical_document_rejected',
           date: record.sourceDailyRecordDate,
-          issues: [result.issues[0]?.message || 'Autosave rejected'],
+          issues: [failureIssue],
           context: { documentId: record.id },
         });
-        recordCriticalSave(record, 'failed', [result.issues[0]?.message || 'Autosave rejected']);
-        dispatch({ type: 'AUTOSAVE_FAILED' });
+        recordCriticalSave(record, 'failed', [failureIssue]);
+        if (!pendingAutosaveRef.current && draftRef.current?.id === record.id) {
+          pendingAutosaveRef.current = { draft: record, requestedSnapshot };
+          scheduledDraftIdRef.current = record.id;
+        }
+        dispatch({ type: 'AUTOSAVE_FAILED', message: failureIssue });
       } catch (error) {
         if (requestId !== latestAutosaveRequestIdRef.current) {
           return;
         }
 
+        const failureMessage =
+          error instanceof Error ? error.message : 'No se pudieron guardar los cambios.';
         recordOperationalTelemetry({
           category: 'clinical_document',
           status: 'failed',
           operation: 'autosave_clinical_document',
           date: record.sourceDailyRecordDate,
-          issues: [error instanceof Error ? error.message : 'Autosave failed'],
+          issues: [failureMessage],
           context: { documentId: record.id },
         });
-        recordCriticalSave(record, 'failed', [
-          error instanceof Error ? error.message : 'Autosave failed',
-        ]);
-        dispatch({ type: 'AUTOSAVE_FAILED' });
+        recordCriticalSave(record, 'failed', [failureMessage]);
+        if (!pendingAutosaveRef.current && draftRef.current?.id === record.id) {
+          pendingAutosaveRef.current = { draft: record, requestedSnapshot };
+          scheduledDraftIdRef.current = record.id;
+        }
+        dispatch({ type: 'AUTOSAVE_FAILED', message: failureMessage });
       }
     },
     [
@@ -217,7 +228,7 @@ export const useClinicalDocumentDraftAutosave = ({
       });
     }
 
-    if (!draft || !canEdit || draft.isLocked || !isActive || !user) {
+    if (!draft || !canEdit || draft.isLocked || !isActive || !user || hasPendingRemoteUpdate) {
       return;
     }
 
@@ -252,7 +263,29 @@ export const useClinicalDocumentDraftAutosave = ({
         autosaveTimerRef.current = null;
       }
     };
-  }, [canEdit, draft, pendingSnapshot, isActive, lastPersistedSnapshotRef, performAutosave, user]);
+  }, [
+    canEdit,
+    draft,
+    hasPendingRemoteUpdate,
+    pendingSnapshot,
+    isActive,
+    lastPersistedSnapshotRef,
+    performAutosave,
+    user,
+  ]);
+
+  useEffect(() => {
+    if (!isActive || !canEdit || hasPendingRemoteUpdate || typeof window === 'undefined') {
+      return;
+    }
+    const handleOnline = () => {
+      if (pendingAutosaveRef.current) {
+        flushPendingAutosave();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [canEdit, flushPendingAutosave, hasPendingRemoteUpdate, isActive]);
 
   useEffect(() => {
     if (isActive) {

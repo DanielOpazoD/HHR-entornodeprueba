@@ -449,4 +449,69 @@ describe('useClinicalDocumentWorkspaceDocumentActions', () => {
       'El documento no se pudo eliminar por consistencia remota.'
     );
   });
+
+  it('prevents double-submit duplicate creation and duplication while a write is in flight', async () => {
+    const selectedDocument = buildRecord();
+    type CreateOutcome = Awaited<
+      ReturnType<typeof clinicalDocumentUseCases.executeCreateClinicalDocumentDraft>
+    >;
+    let resolveCreate!: (value: CreateOutcome) => void;
+    vi.mocked(clinicalDocumentUseCases.executeCreateClinicalDocumentDraft).mockImplementation(
+      () =>
+        new Promise<CreateOutcome>(resolve => {
+          resolveCreate = resolve;
+        })
+    );
+
+    const { result } = renderHook(() =>
+      useClinicalDocumentWorkspaceDocumentActions({
+        patient: patient as never,
+        role: 'doctor_urgency',
+        user: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
+        hospitalId: 'hhr',
+        episode: selectedDocument,
+        selectedTemplateId: 'epicrisis',
+        templates,
+        selectedDocumentId: selectedDocument.id,
+        canEdit: true,
+        canDelete: true,
+        notify,
+        setSelectedDocumentId,
+        setDraft,
+        lastPersistedSnapshotRef,
+      })
+    );
+
+    let firstCreate!: Promise<void>;
+    let secondCreate!: Promise<void>;
+    act(() => {
+      firstCreate = result.current.createDocument();
+      secondCreate = result.current.createDocument();
+    });
+
+    expect(clinicalDocumentUseCases.executeCreateClinicalDocumentDraft).toHaveBeenCalledTimes(1);
+    expect(result.current.isCreatingDocument).toBe(true);
+
+    await act(async () => {
+      resolveCreate({ status: 'success', data: selectedDocument, issues: [] });
+      await Promise.all([firstCreate, secondCreate]);
+    });
+    expect(result.current.isCreatingDocument).toBe(false);
+
+    vi.mocked(clinicalDocumentUseCases.executeCreateClinicalDocumentDraft).mockClear();
+    let firstDup!: Promise<void>;
+    let secondDup!: Promise<void>;
+    act(() => {
+      firstDup = result.current.handleDuplicateDocument(selectedDocument);
+      secondDup = result.current.handleDuplicateDocument(selectedDocument);
+    });
+    expect(clinicalDocumentUseCases.executeCreateClinicalDocumentDraft).toHaveBeenCalledTimes(1);
+    expect(result.current.duplicatingDocumentId).toBe(selectedDocument.id);
+
+    await act(async () => {
+      resolveCreate({ status: 'success', data: selectedDocument, issues: [] });
+      await Promise.all([firstDup, secondDup]);
+    });
+    expect(result.current.duplicatingDocumentId).toBeNull();
+  });
 });

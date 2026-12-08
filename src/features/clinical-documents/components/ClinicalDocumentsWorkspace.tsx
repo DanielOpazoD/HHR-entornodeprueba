@@ -72,6 +72,7 @@ interface ClinicalDocumentsWorkspaceProps {
   bedId: string;
   isActive?: boolean;
   headerActionsContainerId?: string;
+  onUnsavedStateChange?: (hasUnsavedOrError: boolean) => void;
 }
 
 export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProps> = ({
@@ -80,6 +81,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
   bedId,
   isActive = true,
   headerActionsContainerId,
+  onUnsavedStateChange,
 }) => {
   const { canRead, episodeKey, sidebarProps, sheetModel } = useClinicalDocumentsWorkspaceModel({
     patient,
@@ -89,6 +91,13 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
   });
   const sheetState = useClinicalDocumentSheetState(sheetModel.selectedDocument);
   const { flushPendingAutosave } = sheetModel.chrome;
+  const hasUnsavedOrError =
+    sheetModel.chrome.hasLocalDraftChanges || Boolean(sheetModel.chrome.autosaveError);
+
+  useEffect(() => {
+    onUnsavedStateChange?.(hasUnsavedOrError);
+    return () => onUnsavedStateChange?.(false);
+  }, [hasUnsavedOrError, onUnsavedStateChange]);
   const { handleEditorDeactivate: deactivateEditor } = sheetState;
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -189,6 +198,8 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
       isSaving={sheetModel.chrome.isSaving}
       lastSavedAt={sheetModel.chrome.lastSavedAt}
       hasLocalDraftChanges={sheetModel.chrome.hasLocalDraftChanges}
+      autosaveError={sheetModel.chrome.autosaveError}
+      onRetryAutosave={sheetModel.chrome.flushPendingAutosave}
     />
   ) : null;
 
@@ -254,6 +265,34 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
         >
           {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
         </button>
+
+        {sheetModel.chrome.hasPendingRemoteUpdate && (
+          <div
+            role="alert"
+            className="mx-auto mb-3 flex max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 shadow-sm"
+          >
+            <span>
+              Otro profesional actualizó este documento. El autoguardado está en pausa para evitar
+              sobrescribir cambios.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={sheetModel.chrome.onApplyRemoteUpdate}
+                className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                Cargar versión remota
+              </button>
+              <button
+                type="button"
+                onClick={sheetModel.chrome.onDismissRemoteUpdate}
+                className="rounded-md bg-amber-700 px-2.5 py-1 font-semibold text-white hover:bg-amber-800"
+              >
+                Mantener mis cambios
+              </button>
+            </div>
+          </div>
+        )}
 
         <div
           data-testid="clinical-document-sheet-zoom-layer"

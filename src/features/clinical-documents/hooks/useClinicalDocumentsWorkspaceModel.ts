@@ -34,9 +34,13 @@ import { useNotification } from '@/context/UIContext';
 
 export interface ClinicalDocumentsWorkspaceChromeModel {
   isSaving: boolean;
+  autosaveError: string | null;
+  hasPendingRemoteUpdate: boolean;
   lastSavedAt?: string;
   hasLocalDraftChanges: boolean;
   flushPendingAutosave: () => void;
+  onApplyRemoteUpdate: () => void;
+  onDismissRemoteUpdate: () => void;
   onPrint: () => void;
   onRestoreTemplate: () => void;
 }
@@ -119,32 +123,18 @@ export const useClinicalDocumentsWorkspaceModel = ({
     hasLocalDraftChanges,
     setDraft,
     isSaving,
+    autosaveError,
+    hasPendingRemoteUpdate,
     lastSavedAt,
     lastPersistedSnapshotRef,
     flushPendingAutosave,
-    patchPatientField,
-    patchPatientFieldLabel,
-    setPatientFieldVisibility,
-    patchSection,
-    patchSectionTitle,
-    setSectionLayout,
-    setSectionVisibility,
-    moveSection,
-    reorderSection,
-    addSection,
-    patchDocumentTitle,
-    patchPatientInfoTitle,
-    patchFooterLabel,
-    patchDocumentMeta,
+    documentActions,
+    annexActions,
+    ieehActions,
     restoreTemplateContent,
     addClinicalUpdate,
-    patchAnnexContent,
-    setAnnexIncludedInPrint,
-    clearAnnexContent,
-    patchIeehDraft,
-    clearIeehDraft,
-    patchUpdateDate,
-    patchUpdateTime,
+    applyRemoteUpdate,
+    dismissRemoteUpdate,
   } = useClinicalDocumentWorkspaceDraft({
     documents,
     selectedDocumentId,
@@ -155,6 +145,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
     persistReason,
     user,
   });
+
   const guardedSetSelectedDocumentId = useCallback(
     (nextDocumentId: string | null) => {
       flushPendingAutosave();
@@ -169,22 +160,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
   });
 
   const selectedDocument = draft;
-  const {
-    attachments,
-    patientAttachments,
-    isLoadingAttachments,
-    isLoadingPatientAttachments,
-    episodeReadFailure,
-    patientReadFailure,
-    isUploadingAttachment,
-    uploadStatusMessage,
-    uploadAttachment,
-    uploadPastedImage,
-    deleteAttachment,
-    renameAttachment,
-    regenerateAttachmentAccess,
-    suggestAttachmentName,
-  } = useClinicalAttachments({
+  const attachmentsState = useClinicalAttachments({
     selectedDocument,
     hospitalId,
     canEdit,
@@ -192,6 +168,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
     role,
     notify: notifyPort,
   });
+
   const sidebarDocuments = useMemo(
     () => mergeDraftIntoClinicalDocumentsSidebar(documents, draft),
     [documents, draft]
@@ -208,18 +185,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
     [canDeleteByRole, canMutateEpisode, role, user]
   );
 
-  const {
-    indicationsCatalog,
-    isSavingCustomIndication,
-    customIndicationError,
-    createTab,
-    renameTab,
-    deleteTab,
-    addCustomIndication,
-    updateIndication,
-    deleteIndication,
-    importCatalog,
-  } = useClinicalDocumentIndicationsCatalog({
+  const indicationsState = useClinicalDocumentIndicationsCatalog({
     user,
     isActive,
     canEdit,
@@ -227,8 +193,10 @@ export const useClinicalDocumentsWorkspaceModel = ({
 
   const {
     createDocument,
+    isCreatingDocument,
     handleDeleteDocument,
     handleDuplicateDocument,
+    duplicatingDocumentId,
     handleImportJson,
     handleImportWithAi,
   } = useClinicalDocumentWorkspaceDocumentActions({
@@ -251,10 +219,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
   });
 
   const handleSaveSignatureProfile = useCallback(async () => {
-    if (!draft || !user) {
-      return;
-    }
-
+    if (!draft || !user) return;
     try {
       await saveSignatureProfile(buildClinicalDocumentSignatureProfileFromDraft(user, draft));
       notifyPort.success(
@@ -272,22 +237,16 @@ export const useClinicalDocumentsWorkspaceModel = ({
   }, [draft, notifyPort, saveSignatureProfile, user]);
 
   const handleApplySignatureProfile = useCallback(() => {
-    if (!signatureProfile) {
-      return;
-    }
-
-    patchDocumentMeta({
+    if (!signatureProfile) return;
+    documentActions.patchDocumentMeta({
       medico: signatureProfile.displayName,
       especialidad: signatureProfile.specialty,
     });
-  }, [patchDocumentMeta, signatureProfile]);
+  }, [documentActions, signatureProfile]);
 
   const handleImportWithAiProgress = useCallback(
     async (file: File) => {
-      if (isImportingWithAi) {
-        return;
-      }
-
+      if (isImportingWithAi) return;
       setIsImportingWithAi(true);
       try {
         await handleImportWithAi(file);
@@ -315,10 +274,10 @@ export const useClinicalDocumentsWorkspaceModel = ({
   const handleToggleAnnex = useCallback(() => {
     if (!canEdit || !draft) return;
     if (draft.annexContent == null) {
-      patchAnnexContent('<br>');
+      annexActions.onPatchContent('<br>');
     }
     scrollToAnnex();
-  }, [canEdit, draft, patchAnnexContent, scrollToAnnex]);
+  }, [annexActions, canEdit, draft, scrollToAnnex]);
 
   const handleRestoreTemplate = useCallback(async () => {
     if (!canApplyClinicalDocumentTemplateSelection({ draft, canEdit })) return;
@@ -358,10 +317,10 @@ export const useClinicalDocumentsWorkspaceModel = ({
   );
   const handleRestoreVersionSection = useCallback(
     (section: { sectionId: string; title: string; content: string }) => {
-      patchSectionTitle(section.sectionId, section.title);
-      patchSection(section.sectionId, section.content);
+      documentActions.patchSectionTitle(section.sectionId, section.title);
+      documentActions.patchSection(section.sectionId, section.content);
     },
-    [patchSection, patchSectionTitle]
+    [documentActions]
   );
 
   const sidebarProps = useMemo(
@@ -376,12 +335,14 @@ export const useClinicalDocumentsWorkspaceModel = ({
       selectedTemplateId,
       onSelectTemplate: setSelectedTemplateId,
       onCreateDocument: handleCreateDocument,
+      isCreatingDocument,
       documents: sidebarDocuments,
       readStatus,
       retryDocuments,
       selectedDocumentId,
       onSelectDocument: guardedSetSelectedDocumentId,
       onDuplicateDocument: handleDuplicateDocumentCallback,
+      duplicatingDocumentId,
       onDeleteDocument: handleDeleteDocumentCallback,
       onExportJson: handleExportJson,
       onImportJson: handleImportJsonCallback,
@@ -398,6 +359,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
       canDeleteDocument,
       canEdit,
       draft,
+      duplicatingDocumentId,
       guardedSetSelectedDocumentId,
       handleCreateDocument,
       handleDeleteDocumentCallback,
@@ -407,6 +369,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
       handleImportWithAiCallback,
       handleRestoreVersionSection,
       handleToggleAnnex,
+      isCreatingDocument,
       isImportingWithAi,
       patient.patientName,
       patient.rut,
@@ -427,66 +390,50 @@ export const useClinicalDocumentsWorkspaceModel = ({
       canEdit,
       chrome: {
         isSaving,
+        autosaveError,
+        hasPendingRemoteUpdate,
         lastSavedAt,
         hasLocalDraftChanges,
         flushPendingAutosave,
+        onApplyRemoteUpdate: applyRemoteUpdate,
+        onDismissRemoteUpdate: dismissRemoteUpdate,
         onPrint: handlePrint,
         onRestoreTemplate: handleRestoreTemplateCallback,
       },
-      documentActions: {
-        patchDocumentTitle,
-        patchPatientInfoTitle,
-        patchPatientField,
-        patchPatientFieldLabel,
-        setPatientFieldVisibility,
-        patchSectionTitle,
-        patchSection,
-        setSectionLayout,
-        setSectionVisibility,
-        moveSection,
-        reorderSection,
-        addSection,
-        patchFooterLabel,
-        patchDocumentMeta,
-        patchUpdateDate,
-        patchUpdateTime,
-      },
+      documentActions,
       indicationsCatalog: {
-        catalog: indicationsCatalog,
-        isSavingCustomIndication,
-        customIndicationError,
-        onCreateTab: createTab,
-        onRenameTab: renameTab,
-        onDeleteTab: deleteTab,
-        onAddCustomIndication: addCustomIndication,
-        onUpdateIndication: updateIndication,
-        onDeleteIndication: deleteIndication,
-        onImportCatalog: importCatalog,
+        catalog: indicationsState.indicationsCatalog,
+        isSavingCustomIndication: indicationsState.isSavingCustomIndication,
+        customIndicationError: indicationsState.customIndicationError,
+        onCreateTab: indicationsState.createTab,
+        onRenameTab: indicationsState.renameTab,
+        onDeleteTab: indicationsState.deleteTab,
+        onAddCustomIndication: indicationsState.addCustomIndication,
+        onUpdateIndication: indicationsState.updateIndication,
+        onDeleteIndication: indicationsState.deleteIndication,
+        onImportCatalog: indicationsState.importCatalog,
       },
       attachments: {
-        items: attachments,
-        patientItems: patientAttachments,
-        isLoading: isLoadingAttachments,
-        isLoadingPatient: isLoadingPatientAttachments,
-        episodeReadFailure,
-        patientReadFailure,
-        isUploading: isUploadingAttachment,
-        uploadStatusMessage,
-        onUpload: uploadAttachment,
-        onDelete: deleteAttachment,
-        onRename: renameAttachment,
-        onRegenerateAccess: regenerateAttachmentAccess,
-        onSuggestName: suggestAttachmentName,
+        items: attachmentsState.attachments,
+        patientItems: attachmentsState.patientAttachments,
+        isLoading: attachmentsState.isLoadingAttachments,
+        isLoadingPatient: attachmentsState.isLoadingPatientAttachments,
+        episodeReadFailure: attachmentsState.episodeReadFailure,
+        patientReadFailure: attachmentsState.patientReadFailure,
+        isUploading: attachmentsState.isUploadingAttachment,
+        uploadStatusMessage: attachmentsState.uploadStatusMessage,
+        onUpload: attachmentsState.uploadAttachment,
+        onDelete: attachmentsState.deleteAttachment,
+        onRename: attachmentsState.renameAttachment,
+        onRegenerateAccess: attachmentsState.regenerateAttachmentAccess,
+        onSuggestName: attachmentsState.suggestAttachmentName,
       },
       annex: {
-        onPatchContent: patchAnnexContent,
-        onSetIncludedInPrint: setAnnexIncludedInPrint,
-        onClear: clearAnnexContent,
+        ...annexActions,
         onPrint: handlePrintAnnex,
       },
       ieeh: {
-        onPatchDraft: patchIeehDraft,
-        onClearDraft: clearIeehDraft,
+        ...ieehActions,
         workspacePatient: patient,
       },
       signature: {
@@ -494,22 +441,17 @@ export const useClinicalDocumentsWorkspaceModel = ({
         onSave: handleSaveSignatureProfile,
         onApply: handleApplySignatureProfile,
       },
-      onUploadPastedImage: uploadPastedImage,
+      onUploadPastedImage: attachmentsState.uploadPastedImage,
       onImagePasteRejected: handleImagePasteRejected,
     }),
     [
-      addCustomIndication,
-      addSection,
-      attachments,
+      annexActions,
+      applyRemoteUpdate,
+      attachmentsState,
+      autosaveError,
       canEdit,
-      clearAnnexContent,
-      clearIeehDraft,
-      createTab,
-      customIndicationError,
-      deleteAttachment,
-      deleteIndication,
-      deleteTab,
-      episodeReadFailure,
+      dismissRemoteUpdate,
+      documentActions,
       flushPendingAutosave,
       handleApplySignatureProfile,
       handleImagePasteRejected,
@@ -518,45 +460,14 @@ export const useClinicalDocumentsWorkspaceModel = ({
       handleRestoreTemplateCallback,
       handleSaveSignatureProfile,
       hasLocalDraftChanges,
-      importCatalog,
-      indicationsCatalog,
-      isLoadingAttachments,
-      isLoadingPatientAttachments,
+      hasPendingRemoteUpdate,
+      ieehActions,
+      indicationsState,
       isSaving,
-      isSavingCustomIndication,
-      isUploadingAttachment,
       lastSavedAt,
-      moveSection,
-      patchAnnexContent,
-      patchDocumentMeta,
-      patchDocumentTitle,
-      patchFooterLabel,
-      patchIeehDraft,
-      patchPatientField,
-      patchPatientFieldLabel,
-      patchPatientInfoTitle,
-      patchSection,
-      patchSectionTitle,
-      patchUpdateDate,
-      patchUpdateTime,
       patient,
-      patientAttachments,
-      patientReadFailure,
-      regenerateAttachmentAccess,
-      renameAttachment,
-      renameTab,
-      reorderSection,
       selectedDocument,
-      setAnnexIncludedInPrint,
-      setPatientFieldVisibility,
-      setSectionLayout,
-      setSectionVisibility,
       signatureProfile,
-      suggestAttachmentName,
-      updateIndication,
-      uploadAttachment,
-      uploadPastedImage,
-      uploadStatusMessage,
     ]
   );
 
