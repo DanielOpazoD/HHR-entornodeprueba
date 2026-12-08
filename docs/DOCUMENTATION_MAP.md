@@ -12,7 +12,7 @@ Las reglas de arquitectura, capas, reloj clínico, acceso y dominio viven en có
 
 ## Contratos y guías operativas
 
-- [SERVERLESS_SENSITIVE_CONTRACTS.md](SERVERLESS_SENSITIVE_CONTRACTS.md) — inventario de endpoints serverless sensibles (verificado por `npm run check:serverless-runtime-governance`)
+- Registro de endpoints serverless sensibles: `scripts/config/serverless-sensitive-coverage.json` y `src/shared/contracts/serverless.ts` (verificado por `npm run check:serverless-runtime-governance`)
 - [CI_GATES_AND_FAILURE_RUNBOOKS.md](CI_GATES_AND_FAILURE_RUNBOOKS.md) — gates de CI, guardrails de calidad y recuperación
 - [GUIA_TURNO_ENFERMERIA.md](GUIA_TURNO_ENFERMERIA.md) — guía de una página para enfermería en el computador compartido
 

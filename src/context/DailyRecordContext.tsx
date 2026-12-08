@@ -6,7 +6,7 @@
  * update in a single concurrent render commit without SyncLane bridge overhead.
  *
  * 📘 GUÍA DE ESTILO: Para elegir el hook correcto y evitar problemas de performance,
- * consulta «El registro diario» en docs/architecture.md
+ * ver src/services/repositories/ y scripts/folder-dependency-matrix.json
  */
 import React, { useContext, useMemo } from 'react';
 import type { DailyRecordContextType, SyncStatus } from '@/context/dailyRecordContextContracts';

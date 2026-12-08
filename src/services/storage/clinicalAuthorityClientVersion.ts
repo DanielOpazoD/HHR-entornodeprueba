@@ -5,7 +5,7 @@ import { CLIENT_RUNTIME_CONTRACT_VERSION_FIELD } from '@/constants/clinicalDeriv
  * Payload of a clinical authority callable (full save, guarded patch and the Rayen batch) with the
  * client runtime contract version as its own top-level field: on split days the server accepts
  * moved-field writes only from contract v3 or later (D7 of
- * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md), which this client claims only once its
+ * phase 1a clinical-derived split), which this client claims only once its
  * Rayen fill reads the combined view (D10). It stays outside `syncContract`, digests and receipts,
  * so an idempotent retry still matches; the caller's payload is not mutated.
  */

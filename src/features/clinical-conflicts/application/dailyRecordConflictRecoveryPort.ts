@@ -39,7 +39,6 @@ export const resolveLatestConflictSnapshotRecoveryFromAuditLogs = (
 /**
  * Boundary the census UI uses to list and restore daily-record conflict versions, so feature
  * components never reach into the storage/repository services directly. See
- * docs/ADR_CONFLICT_VERSION_RECOVERY.md.
  */
 export interface DailyRecordConflictRecoveryPort {
   listConflictVersionSnapshots: (date: string) => Promise<ConflictVersionSnapshot[]>;

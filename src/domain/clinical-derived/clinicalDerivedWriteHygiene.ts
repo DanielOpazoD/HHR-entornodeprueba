@@ -1,7 +1,7 @@
 import { isPlainObject } from '@/utils/recordGuards';
 /**
  * Client write hygiene for split days (D3 and D9 of
- * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md). Only the server writes the marker and the
+ * phase 1a clinical-derived split). Only the server writes the marker and the
  * moved fields of a split day, so a client never writes them from its local copy:
  *
  * - the stored day owns the marker: a create never carries one (the create rule denies it) and an

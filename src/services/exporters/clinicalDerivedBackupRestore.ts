@@ -17,7 +17,7 @@ import type { ClinicalDerivedDayRestore } from '@/services/exporters/clinicalDer
 
 /**
  * Restore of a split day from a JSON backup (D10 and D14 of
- * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md). The backup's `clinicalDerived` section
+ * phase 1a clinical-derived split). The backup's `clinicalDerived` section
  * holds each episode's document; a client never writes those documents, so the restore embeds
  * their moved fields back into the day, the form a recreated day starts in until each episode's
  * first split write. Each document goes to the single holder of its own `clinicalEpisodeId`, never

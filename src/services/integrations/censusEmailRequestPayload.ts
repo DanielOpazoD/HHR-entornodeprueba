@@ -21,7 +21,6 @@ export interface CensusEmailRequestPayloadInput extends Omit<
 // The workbook never reads what the clinical sync derives per bed (about 38 KB per occupied bed)
 // nor the embedded Rayen sync log: most of each day's weight. The request leaves them out; the
 // server drops the same fields from its slim history copies. See
-// docs/ADR_DAILY_RECORD_DOCUMENT_GRANULARITY.md.
 const withoutDerivedClinicalSync = ({
   clinicalSyncCheckpoint: _checkpoint,
   vitalSignsHistory: _vitalsHistory,

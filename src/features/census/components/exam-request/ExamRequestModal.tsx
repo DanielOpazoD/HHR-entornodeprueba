@@ -5,7 +5,6 @@
  * gets its own tab and printed page; the census row, the census selection and the clinical
  * explorer all open it that way. Without candidates it serves the one patient given.
  *
- * @see /docs/LABORATORY_FORM_GUIDE.md for design specifications
  */
 
 import React, { Suspense, useId, useMemo, useState } from 'react';

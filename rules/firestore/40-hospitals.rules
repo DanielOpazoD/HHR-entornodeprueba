@@ -19,7 +19,7 @@
         // the `expireAt` field. Preview/restore is restricted to admin + Hospitalizados HHR
         // (nurse_hospital); any user with editable hospital-document access
         // (canCreateEditableHospitalDocument) may still create a snapshot during normal conflict
-        // resolution. See docs/ADR_CONFLICT_VERSION_RECOVERY.md.
+        // resolution (see dailyRecordConflictSnapshotService.ts).
         match /conflictSnapshots/{snapshotId} {
           allow read: if canManageClinicalConflictSnapshots();
           allow create: if canCreateEditableHospitalDocument();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runTestGovernanceCheck } from '../../../scripts/check-test-governance.mjs';
+import { UNIT_SHARD_EXCLUDED_GLOBS } from '../../../vitest.unit-shard.config';
 
 const script = path.resolve('scripts/check-test-governance.mjs');
 const roots: string[] = [];
@@ -96,5 +97,19 @@ describe('test governance CLI', () => {
     const result = runCli(fixture({}));
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('src/tests not found, skipping check');
+  });
+
+  it('keeps emulator, security-rules, simulator, load, and migration tests out of native unit shards', () => {
+    expect(UNIT_SHARD_EXCLUDED_GLOBS).toEqual(
+      expect.arrayContaining([
+        'src/tests/security/firestore-rules.test.ts',
+        'src/tests/security/storage-rules.test.ts',
+        'src/tests/services/storage/syncQueueLoad.test.ts',
+        'src/tests/support/clinicalSyncSimulator/**',
+        'src/tests/build/migration*.test.ts',
+        'src/tests/emulator/**',
+        'src/tests/emulator-ui/**',
+      ])
+    );
   });
 });

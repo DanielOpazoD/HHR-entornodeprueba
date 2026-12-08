@@ -14,7 +14,7 @@
     "test": "npm run test:ci:unit && npm run test:rules:ci && npm run test:storage-rules:ci && npm run test:emulator:sync:ci",
     "test:changed": "node scripts/test-changed.mjs",
     "test:ci:unit": "vitest run --exclude \"src/tests/security/firestore-rules.test.ts\" --exclude \"src/tests/security/storage-rules.test.ts\" --exclude \"src/tests/services/storage/syncQueueLoad.test.ts\" --exclude \"src/tests/emulator/**\" --exclude \"src/tests/emulator-ui/**\"",
-    "test:ci:unit:shard": "node scripts/run-unit-shard.mjs",
+    "test:ci:unit:shard": "vitest run --config vitest.unit-shard.config.ts --shard",
     "test:risk:admin-health": "vitest run src/tests/services/admin/healthService.test.ts src/tests/features/admin/systemHealthStatusPolicy.test.ts",
     "test:risk:auth": "vitest run src/tests/services/auth/authErrorPolicy.test.ts src/tests/services/auth/authRequestHeaders.test.ts src/tests/services/auth/googleLoginLock.test.ts src/tests/services/authService.test.ts src/tests/services/admin/roleService.test.ts",
     "test:risk:platform": "vitest run src/tests/security/netlifyHeadersStatic.test.ts src/tests/security/netlifyRuntimeIsolationStatic.test.ts src/tests/security/legacyRoleAliasStatic.test.ts src/tests/functions/sendCensusEmailSantiagoFunction.test.ts src/tests/functions/prescriptionImageProxySantiagoFunction.test.ts src/tests/functions/clinicalAiSantiagoFunction.test.ts src/tests/functions/sendFugaNotificationSantiagoFunction.test.ts src/tests/functions/syslabProxySantiagoFunction.test.ts src/tests/functions/exalabProxySantiagoFunction.test.ts src/tests/services/auth/googleLoginLock.test.ts src/tests/services/backup/storageContracts.test.ts src/tests/services/backup/storageAvailability.test.ts src/tests/services/backup/censusStorageService.test.ts src/tests/services/backup/cudyrStorageService.test.ts src/tests/services/backup/pdfStorageRuntime.test.ts",
@@ -182,7 +182,8 @@
     "js-yaml@>=3.0.0 <3.15.2": "3.15.2",
     "qs": "6.16.1",
     "@grpc/grpc-js": "1.14.5",
-    "tar@<=8.0.1": "8.1.0"
+    "tar@<=8.0.1": "8.1.0",
+    "unzipper": "0.12.5"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}": [

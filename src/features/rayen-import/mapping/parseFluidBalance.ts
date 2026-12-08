@@ -4,7 +4,7 @@ import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { removeAccents } from '@/utils/stringUtils';
 
 /*
- * Eloísa's balance periods, fixed whatever the day: 08:00–19:59 and 20:00–07:59 (docs/DOMAIN_RULES.md,
+ * Eloísa's balance periods, fixed whatever the day: 08:00–19:59 and 20:00–07:59 (TIME-02,
  * fluid balance). They are not the handoff shift, which starts at 09:00 on weekends and holidays.
  */
 // clinical-clock-allow shift-start-literal: Eloísa's balance day starts at 08:00 every day, unlike the handoff shift.

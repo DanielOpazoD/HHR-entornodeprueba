@@ -1,6 +1,6 @@
 import { isPlainObject } from '@/utils/recordGuards';
 /**
- * Import guard for split days (D10 of docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md). Kept
+ * Import guard for split days (phase 1a clinical-derived split, D10). Kept
  * apart from the write hygiene so the eager write paths do not carry it: only the JSON import and
  * the admin backup restore, both loaded on demand, use it.
  */

@@ -10,7 +10,6 @@ const ROOT = process.cwd();
 const DOCS = [
   'docs/RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md',
   'docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md',
-  'docs/SERVERLESS_SENSITIVE_CONTRACTS.md',
 ];
 
 const report = buildServerlessRuntimeGovernanceSnapshot(ROOT);

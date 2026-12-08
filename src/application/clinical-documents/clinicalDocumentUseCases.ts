@@ -177,7 +177,7 @@ export const executeDeleteClinicalDocument = async (
   // Fail closed: audit BEFORE deleting, so a clinical document is never removed without a guaranteed
   // audit trail (Ley 20.584). A failed audit (anonymous actor or write error) aborts the delete and
   // returns the failed outcome. (Residual: a delete that fails AFTER a successful audit leaves a
-  // "phantom" audit — accepted vs. an unaudited delete.) See docs/CLINICAL_MUTATION_AUDIT_POLICY.md.
+  // "phantom" audit — accepted vs. an unaudited delete.) See scripts/clinical-mutation-audit-policy.json.
   const auditOutcome = await writeAuditEvent({
     userId: auditContext.deletedBy,
     action: 'CLINICAL_DOCUMENT_DELETED',

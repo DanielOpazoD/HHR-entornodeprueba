@@ -7,7 +7,7 @@ import {
 
 /**
  * Measures how big each day's census document is and how often a device receives a new
- * version of it. This is the measured stage for docs/ADR_DAILY_RECORD_DOCUMENT_GRANULARITY.md:
+ * version of it. This is the measured stage for daily-record document granularity:
  * every new server version is a whole-document download, so size × versions approximates what
  * one day costs each device on the network.
  */

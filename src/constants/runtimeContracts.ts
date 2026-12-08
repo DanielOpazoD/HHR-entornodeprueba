@@ -1,6 +1,6 @@
 // The clinical authority callables send this as `clientRuntimeContractVersion`. On split days the
 // server trusts v3 to build moved fields from the combined view (D7 and D10 of
-// docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md); the Rayen fill reads that view since P4b
+// phase 1a clinical-derived split); the Rayen fill reads that view since P4b
 // (clinicalAuthorityClientVersion.test.ts holds both together).
 export const CLIENT_RUNTIME_CONTRACT_VERSION = 3;
 // Backend v3 splits the moved clinical fields per episode behind its switch (phase 1a).

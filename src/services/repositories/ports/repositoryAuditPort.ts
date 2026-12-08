@@ -163,7 +163,6 @@ export type ConflictVersionRestoreAuditDetails = {
 /**
  * Audits an authorized reviewer restoring a daily-record version from the conflict panel. Permanent (the
  * recoverable snapshots themselves expire via TTL, but this trail does not). See
- * docs/ADR_CONFLICT_VERSION_RECOVERY.md.
  */
 export const logRepositoryConflictVersionRestored = async (
   date: string,

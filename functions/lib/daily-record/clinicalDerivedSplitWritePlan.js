@@ -1,6 +1,6 @@
 /**
  * Split-write transaction helpers for phase 1a clinicalDerived persistence
- * (docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md: D2, D4, D8, D11 and D14).
+ * (phase 1a clinical-derived split: D2, D4, D8, D11 and D14).
  */
 'use strict';
 

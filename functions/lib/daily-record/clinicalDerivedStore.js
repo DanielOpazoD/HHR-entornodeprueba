@@ -1,6 +1,6 @@
 /**
  * Server side of the per-episode clinical data split (phase 1a,
- * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md: D5-D8, D11 and D14).
+ * phase 1a clinical-derived split: D5-D8, D11 and D14).
  *
  * The three authority callables only call in here. While no day carries the marker and
  * `HHR_CLINICAL_DERIVED_SPLIT_FROM` is unset every entry point returns null, or the record without

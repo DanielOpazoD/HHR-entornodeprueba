@@ -55,7 +55,7 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
  * session cleanup and the shipped authority handler, against the Firestore emulator. Some steps
  * run two actions at once, interleaved by `fc.scheduler()` at every send and answer: an edit
  * while the queue resends, and two tabs of the same person on the same day.
- * After every step the model checks the rules of docs/DOMAIN_RULES.md that hold for every
+ * After every step the model checks the clinical domain invariants that hold for every
  * sequence (SAVE-01, SAVE-02, SAVE-03, Sesión, ID-01), and at the end, with the network back and
  * the queue run, that nothing is left waiting and a conflict stays only where another computer
  * changed one of its fields or the bed holds another patient. The rule breaks it found
