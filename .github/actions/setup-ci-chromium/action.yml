@@ -7,7 +7,7 @@ runs:
       id: browser
       shell: bash
       run: |
-        version=$(node -p "require('playwright-core/package.json').version")
+        version=$(node -p "require('@playwright/test/package.json').version")
         printf 'key=chromium-v2-%s-%s-%s-%s-%s-%s\n' "${ImageOS:?}" "${ImageVersion:?}" "${RUNNER_OS:?}" \
           "${RUNNER_ARCH:?}" "$version" '${{ hashFiles('.github/actions/setup-ci-chromium/action.yml') }}' >> "$GITHUB_OUTPUT"
     - name: Restore exact Chromium installation
@@ -33,7 +33,7 @@ runs:
       shell: bash
       run: |
         node --input-type=module - <<'JS'
-        import { chromium } from 'playwright';
+        import { chromium } from '@playwright/test';
         import { execFileSync } from 'node:child_process';
         const verify = async () => {
           const browser = await chromium.launch();
@@ -43,7 +43,7 @@ runs:
           await verify();
         } catch {
           // A damaged cache must be repaired through the same pinned Playwright CLI.
-          execFileSync(process.execPath, ['node_modules/playwright/cli.js', 'install', '--force', 'chromium'], { stdio: 'inherit' });
+          execFileSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'install', '--force', 'chromium'], { stdio: 'inherit' });
           await verify();
         }
         JS

@@ -40,8 +40,6 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
   { glob: '**/assets/MoaCompanion-*.css', reason: 'Same policy as the entry above.' },
   { glob: '**/downloads/**', reason: 'Same policy as the entry above.' },
   { glob: '**/docs/**', reason: 'Same policy as the entry above.' },
-  { glob: '**/templates/**', reason: 'Same policy as the entry above.' },
-  { glob: '**/images/forms/**', reason: 'Same policy as the entry above.' },
   {
     glob: '**/assets/MedifTool-*.js',
     reason:

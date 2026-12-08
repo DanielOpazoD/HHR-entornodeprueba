@@ -25,8 +25,6 @@ export const QUALITY_CHECKS = Object.freeze([
   Object.freeze({ id: 'check:security', group: 'security' }),
 ]);
 
-const SEQUENTIAL_QUALITY_GROUPS = new Set(['governance']);
-
 /**
  * @param {readonly { id: string; group: string }[]} [checks]
  * @param {{ root?: string; concurrency?: number }} [options]
@@ -35,41 +33,14 @@ export const runQualityChecks = async (
   checks = QUALITY_CHECKS,
   { root = process.cwd(), concurrency = resolveCommandConcurrency(4) } = {}
 ) => {
-  const outcomesByIndex = new Array(checks.length);
-  const indexedSteps = checks.map((entry, index) => ({ entry, index }));
-  const sequentialSteps = indexedSteps.filter(({ entry }) =>
-    SEQUENTIAL_QUALITY_GROUPS.has(entry.group)
-  );
-  const parallelSteps = indexedSteps.filter(
-    ({ entry }) => !SEQUENTIAL_QUALITY_GROUPS.has(entry.group)
-  );
-
-  const runSequentialSteps = async () => {
-    for (const { entry, index } of sequentialSteps) {
-      const [outcome] = await runCommandsWithConcurrency(
-        [{ command: 'npm', args: ['run', entry.id] }],
-        { concurrency: 1, cwd: root }
-      );
-      outcomesByIndex[index] = outcome;
-    }
-  };
-
-  const runParallelSteps = async () => {
-    if (parallelSteps.length === 0) return;
-    const outcomes = await runCommandsWithConcurrency(
-      parallelSteps.map(({ entry }) => ({ command: 'npm', args: ['run', entry.id] })),
-      { concurrency, cwd: root }
-    );
-    parallelSteps.forEach(({ index }, offset) => {
-      outcomesByIndex[index] = outcomes[offset];
-    });
-  };
-
   const startedAt = Date.now();
-  await Promise.all([runSequentialSteps(), runParallelSteps()]);
+  const outcomes = await runCommandsWithConcurrency(
+    checks.map(entry => ({ command: 'npm', args: ['run', entry.id] })),
+    { concurrency, cwd: root }
+  );
 
   const results = checks.map((entry, index) => {
-    const outcome = outcomesByIndex[index];
+    const outcome = outcomes[index];
     return {
       id: entry.id,
       group: entry.group,

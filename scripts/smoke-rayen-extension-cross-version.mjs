@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
 import { extensionDirectory } from '@hhr/eloisa-extension/package';
 

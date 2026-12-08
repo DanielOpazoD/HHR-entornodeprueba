@@ -4,7 +4,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { extensionDirectory } from '@hhr/eloisa-extension/package';
 import { startFixtureProxy } from './fixtures/shared-offscreen/fixture-proxy.mjs';
 

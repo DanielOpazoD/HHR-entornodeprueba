@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 
 import {
   installSyntheticFixtureRoutes,

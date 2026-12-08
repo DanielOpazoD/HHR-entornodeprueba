@@ -127,8 +127,6 @@ updates:
       browser-test-toolchain-minor:
         patterns:
           - '@playwright/test'
-          - playwright
-          - playwright-core
           - '@testing-library/*'
           - fake-indexeddb
           - fast-check
@@ -140,11 +138,9 @@ updates:
         patterns:
           - '@firebase/rules-unit-testing'
           - '@firebase/util'
-          - '@google-cloud/firestore'
           - firebase-admin
           - firebase-functions
           - firebase-tools
-          - google-auth-library
         update-types:
           - patch
           - minor

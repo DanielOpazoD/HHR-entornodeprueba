@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import os from 'node:os';
+import { isDirectCliEntry } from './cliEntry.mjs';
 
 export const resolveCommandConcurrency = (defaultMax = 4, env = process.env) => {
   const configured = Number.parseInt(env?.HHR_CHECK_CONCURRENCY ?? '', 10);
@@ -77,3 +78,39 @@ export const runCommandsWithConcurrency = async (
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
   return results;
 };
+
+export const splitParallelCommandArgs = argv => {
+  const groups = [];
+  let current = [];
+  for (const arg of argv) {
+    if (arg === '::') {
+      if (current.length > 0) {
+        groups.push(current);
+        current = [];
+      }
+      continue;
+    }
+    current.push(arg);
+  }
+  if (current.length > 0) groups.push(current);
+  return groups.map(([command, ...args]) => ({ command, args }));
+};
+
+if (isDirectCliEntry(import.meta.url)) {
+  const tasks = splitParallelCommandArgs(process.argv.slice(2));
+  if (tasks.length === 0) {
+    console.error(
+      'Usage: node scripts/lib/parallelCommandRunner.mjs <cmd> [args...] :: <cmd2> ...'
+    );
+    process.exit(1);
+  }
+  const results = await runCommandsWithConcurrency(tasks);
+  let exitCode = 0;
+  for (const result of results) {
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    if (result.error) console.error(result.error.message);
+    if (result.status !== 0 && exitCode === 0) exitCode = result.status || 1;
+  }
+  process.exit(exitCode);
+}

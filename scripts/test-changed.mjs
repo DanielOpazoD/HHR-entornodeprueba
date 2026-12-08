@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getChangedFiles } from './lib/changedFiles.mjs';
 
-const CONFIG = 'vitest.config.ts';
+const CONFIG = 'vitest.unit-shard.config.ts';
 const read = file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
 // Local runtime imports (relative or @/) of a file, resolved to repository paths.
 const localImports = file =>
@@ -37,18 +37,21 @@ const transitiveLocalImports = roots => {
 // Files every unit test loads: the Vitest config and what it imports transitively, the TypeScript
 // config used to transform, the dependencies, and the setup files (with their local imports).
 function suiteWideFiles() {
-  const setupFiles = [
-    ...(read(CONFIG).match(/setupFiles:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/)?.[1] ?? '').matchAll(
-      /['"]([^'"]+)['"]/g
-    ),
-  ].map(([, file]) => path.posix.normalize(file));
+  const configGraph = [CONFIG, ...transitiveLocalImports([CONFIG])];
+  const setupFiles = configGraph.flatMap(file =>
+    [
+      ...(read(file).match(/setupFiles:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/)?.[1] ?? '').matchAll(
+        /['"]([^'"]+)['"]/g
+      ),
+    ].map(([, entry]) => path.posix.normalize(entry))
+  );
   return new Set([
-    CONFIG,
+    ...configGraph,
     'tsconfig.json',
     'package.json',
     'package-lock.json',
     ...setupFiles,
-    ...transitiveLocalImports([CONFIG, ...setupFiles]),
+    ...transitiveLocalImports(setupFiles),
   ]);
 }
 
@@ -64,6 +67,11 @@ try {
   if (source.some(file => /^src\/tests\/emulator(?:-ui)?\//.test(file))) {
     console.log(
       '[changed] Pruebas de emulador excluidas; ejecútalas con npm run test:emulator:file -- <ruta>.'
+    );
+  }
+  if (source.some(file => file.startsWith('src/tests/support/clinicalSyncSimulator/'))) {
+    console.log(
+      '[changed] Simulador clínico excluido del shard unitario; ejecútalo con npm run test:clinical-sync-simulator.'
     );
   }
   if (triggers.length) {
@@ -82,16 +90,6 @@ try {
         '--run',
         '--config',
         CONFIG,
-        '--exclude',
-        'src/tests/security/firestore-rules.test.ts',
-        '--exclude',
-        'src/tests/security/storage-rules.test.ts',
-        '--exclude',
-        'src/tests/services/storage/syncQueueLoad.test.ts',
-        '--exclude',
-        'src/tests/emulator/**',
-        '--exclude',
-        'src/tests/emulator-ui/**',
         '--passWithNoTests',
       ],
       { stdio: 'inherit' }

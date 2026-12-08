@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { extensionDirectory } from '@hhr/eloisa-extension/package';
 
 // Isolated Chromium and synthetic credentials only. The fixture worker composes the shipping

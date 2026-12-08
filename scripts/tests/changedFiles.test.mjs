@@ -91,15 +91,12 @@ test('runs related unit tests, forwards arguments, explains emulator exclusion a
   assert.ok(args.includes('src/space name.ts'));
   assert.ok(args.includes('--maxWorkers=2'));
   assert.ok(args.includes('--run'));
-  assert.equal(args[args.indexOf('--config') + 1], 'vitest.config.ts');
-  const excludes = args.filter((_, i) => args[i - 1] === '--exclude');
+  assert.equal(args[args.indexOf('--config') + 1], 'vitest.unit-shard.config.ts');
   const unit = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts[
     'test:ci:unit'
   ];
-  assert.deepEqual(
-    excludes,
-    [...unit.matchAll(/--exclude "([^"]+)"/g)].map(match => match[1])
-  );
+  assert.match(unit, /--config vitest\.unit-shard\.config\.ts\b/);
+  assert.ok(!args.includes('--exclude'));
 });
 
 test('reports missing prerequisites with the existing messages', () => {
@@ -123,6 +120,7 @@ function withRealConfig() {
   const repo = fixture();
   const { cwd, git, write } = repo;
   for (const file of [
+    'vitest.unit-shard.config.ts',
     'vitest.config.ts',
     'scripts/config/vitestSharedBase.ts',
     'src/tests/setup.ts',
@@ -158,6 +156,7 @@ function withRealConfig() {
 }
 
 for (const file of [
+  'vitest.unit-shard.config.ts',
   'vitest.config.ts',
   'scripts/config/vitestSharedBase.ts',
   'src/tests/setup.ts',
@@ -172,8 +171,7 @@ for (const file of [
     assert.equal(args[0], 'run');
     assert.ok(!args.includes('related'));
     assert.ok(args.includes('--maxWorkers=2'));
-    assert.equal(args[args.indexOf('--config') + 1], 'vitest.config.ts');
-    assert.ok(args.includes('src/tests/emulator-ui/**'));
+    assert.equal(args[args.indexOf('--config') + 1], 'vitest.unit-shard.config.ts');
     assert.match(
       stdout,
       new RegExp(`Cambió ${file.replace(/\./g, '\\.')}, .*suite unitaria completa`)
