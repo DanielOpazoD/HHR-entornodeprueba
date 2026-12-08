@@ -291,6 +291,30 @@ describe('durable telemetry alert queue', () => {
     expect(f.send).not.toHaveBeenCalled();
   });
 
+  it('evicts the oldest sent receipt when all 64 slots are filled with sent receipts so new real alerts still deliver', async () => {
+    const f = fixture();
+    for (let i = 0; i < policy.maxSlots; i += 1) {
+      const queued = await f.queue().enqueue(event(`sent-op-${i}`));
+      expect(queued.alert).toBe('queued');
+      if (i > 0 && i % policy.maxSends === 0) {
+        f.advance(policy.budgetWindowMs);
+      }
+      const delivered = await f.queue().deliver(queued.id!);
+      expect(delivered.alert).toBe('sent');
+      f.advance(10);
+    }
+    expect(f.store.ledger!.jobs).toHaveLength(policy.maxSlots);
+    expect(f.store.ledger!.jobs.every(job => job.state === 'sent')).toBe(true);
+
+    f.advance(policy.budgetWindowMs);
+    const fresh = await f.queue().enqueue(event('real-new-failure'));
+    expect(fresh.alert).toBe('queued');
+    expect(f.store.ledger!.jobs).toHaveLength(policy.maxSlots);
+    expect(f.store.ledger!.jobs.some(job => job.operation === 'sent-op-0')).toBe(false);
+    expect(f.store.ledger!.jobs.some(job => job.operation === 'real-new-failure')).toBe(true);
+    expect((await f.queue().deliver(fresh.id!)).alert).toBe('sent');
+  });
+
   it('does not send when storage acknowledges a claim after its lease expires', async () => {
     const f = fixture();
     const { id } = await f.queue().enqueue(event());

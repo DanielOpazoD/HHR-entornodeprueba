@@ -97,10 +97,26 @@ export interface CensusEmailRequestPayload {
   sheetDescriptors?: CensusWorkbookSheetDescriptor[];
 }
 
+const MAX_CENSUS_EMAIL_RECIPIENTS = 25;
+const CENSUS_EMAIL_ADDRESS_REGEX = /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/;
+
+const CensusEmailRecipientsSchema = z.custom<string[]>(
+  (value): value is string[] =>
+    Array.isArray(value) &&
+    value.length <= MAX_CENSUS_EMAIL_RECIPIENTS &&
+    value.every(
+      item =>
+        typeof item === 'string' &&
+        item.trim().length > 0 &&
+        item.trim().length <= 254 &&
+        CENSUS_EMAIL_ADDRESS_REGEX.test(item.trim())
+    )
+);
+
 export const CensusEmailRequestPayloadSchema: z.ZodMiniType<CensusEmailRequestPayload> = z.object({
   date: z.string(),
   records: CensusExportRecordArraySchema,
-  recipients: z.optional(z.array(z.string())),
+  recipients: z.optional(CensusEmailRecipientsSchema),
   nursesSignature: z.optional(z.string()),
   body: z.optional(z.string()),
   shareLink: z.optional(z.string()),

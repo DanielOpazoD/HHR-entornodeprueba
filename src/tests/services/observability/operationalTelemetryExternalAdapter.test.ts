@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   dispatchOperationalTelemetryExternally,
   resolveOperationalTelemetryExternalConfig,
+  setOperationalTelemetryAuthTokenProvider,
 } from '@/services/observability/operationalTelemetryExternalAdapter';
 import type { OperationalTelemetryOperation } from '@/shared/observability/operationalTelemetryOperations';
 
@@ -15,8 +16,13 @@ const event = {
 
 describe('operationalTelemetryExternalAdapter', () => {
   beforeEach(() => {
+    setOperationalTelemetryAuthTokenProvider(null);
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    setOperationalTelemetryAuthTokenProvider(null);
   });
 
   it('resolves disabled config without endpoint', () => {
@@ -94,5 +100,36 @@ describe('operationalTelemetryExternalAdapter', () => {
       operation: 'other_operation',
       context: { patientCount: 3 },
     });
+  });
+
+  it('uses fetch with Bearer Authorization for failed events when a signed-in user token provider is registered', async () => {
+    setOperationalTelemetryAuthTokenProvider(vi.fn().mockResolvedValue('firebase-id-token-123'));
+    const sendBeacon = vi.fn(() => true);
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { sendBeacon },
+      configurable: true,
+    });
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const sent = await dispatchOperationalTelemetryExternally(event, {
+      enabled: true,
+      endpoint: '/.netlify/functions/operational-telemetry',
+      sampleRate: 1,
+    });
+
+    expect(sent).toBe(true);
+    expect(sendBeacon).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/.netlify/functions/operational-telemetry',
+      expect.objectContaining({
+        method: 'POST',
+        keepalive: true,
+        headers: expect.objectContaining({
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer firebase-id-token-123',
+        }),
+      })
+    );
   });
 });

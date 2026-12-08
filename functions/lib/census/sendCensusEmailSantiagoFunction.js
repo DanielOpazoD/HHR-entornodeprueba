@@ -1,6 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
-const { ADMIN_OR_HOSPITAL_NURSE_ROLES } = require('../auth/rolePredicates');
+const { ADMIN_OR_HOSPITAL_NURSE_ROLES, isAdminRole } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
@@ -9,11 +9,19 @@ const {
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 const { sendGmailMessage } = require('../mail/gmailRestClient');
+const {
+  DEFAULT_CENSUS_EMAIL_DOMAINS,
+  MAX_EMAIL_RECIPIENTS,
+  createConfiguredRecipientListLoader,
+  evaluateRecipientPolicy,
+  normalizeEmailAddress,
+  resolveAllowedDomains,
+  validateRecipientList,
+} = require('../mail/recipientPolicy');
 
 const ALLOWED_ROLES = ADMIN_OR_HOSPITAL_NURSE_ROLES;
 const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const MAX_GMAIL_ATTEMPTS = 3;
-const GMAIL_TIMEOUT_MS = 15_000;
+const GMAIL_TIMEOUT_MS = 20_000;
 
 let cachedRuntime = null;
 const loadCensusEmailRuntime = () => {
@@ -46,26 +54,23 @@ const ensurePinInEmailBody = (emailBody, password) => {
   return finalBody ? `${finalBody}\n\n${pinLine}` : pinLine;
 };
 
-const sendWithRetry = async (fn, maxAttempts = MAX_GMAIL_ATTEMPTS) => {
-  let lastError;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError;
-};
+const shouldIncludePinInBody = (env = process.env) =>
+  String(env?.CENSUS_EMAIL_INCLUDE_PIN ?? 'true')
+    .trim()
+    .toLowerCase() !== 'false';
 
 const createSendCensusEmailSantiagoHandler = ({
   verifyIdToken,
   resolveRoleForEmail,
+  firestore = null,
+  getFirestore = null,
+  env = process.env,
   sendGmail = sendGmailMessage,
   loadRuntime = loadCensusEmailRuntime,
   encryptWorkbook = defaultEncryptWorkbookBuffer,
   isRateLimited = createRateLimiter(5, 60_000),
 }) => {
+  const loadConfiguredListEmails = createConfiguredRecipientListLoader({ firestore, getFirestore });
   return async (req, res) => {
     const cors = applySantiagoCors(req, res, { methods: 'POST, OPTIONS' });
     if (cors.handled) return undefined;
@@ -141,6 +146,45 @@ const createSendCensusEmailSantiagoHandler = ({
         .send('No hay registros disponibles para generar el Excel maestro.');
     }
 
+    const rawRecipients =
+      Array.isArray(recipients) && recipients.length > 0
+        ? recipients
+        : runtime.CENSUS_DEFAULT_RECIPIENTS;
+    const recipientValidation = validateRecipientList(rawRecipients, {
+      maxRecipients: MAX_EMAIL_RECIPIENTS,
+    });
+    if (!recipientValidation.ok) {
+      return res.status(400).type('text/plain').send(recipientValidation.error);
+    }
+
+    if (!isAdminRole(auth.role)) {
+      const allowedDomains = resolveAllowedDomains(
+        env,
+        'CENSUS_EMAIL_ALLOWED_DOMAINS',
+        DEFAULT_CENSUS_EMAIL_DOMAINS
+      );
+      const allowedExactEmails = new Set([
+        ...(Array.isArray(runtime.CENSUS_DEFAULT_RECIPIENTS)
+          ? runtime.CENSUS_DEFAULT_RECIPIENTS.map(normalizeEmailAddress)
+          : []),
+        ...(await loadConfiguredListEmails()),
+      ]);
+      const policy = evaluateRecipientPolicy({
+        recipients: recipientValidation.recipients,
+        role: auth.role,
+        allowedDomains,
+        allowedExactEmails,
+      });
+      if (!policy.allowed) {
+        return res
+          .status(403)
+          .type('text/plain')
+          .send(
+            'Uno o más destinatarios no pertenecen a listas ni dominios institucionales autorizados. Solicita autorización a un administrador.'
+          );
+      }
+    }
+
     try {
       const attachmentBufferRaw = await runtime.buildCensusMasterBuffer(
         monthRecords.map(runtime.reserveCensusEmailDiagnoses),
@@ -169,10 +213,15 @@ const createSendCensusEmailSantiagoHandler = ({
       }
 
       const password = runtime.generateCensusPassword(date);
-      const resolvedBody = ensurePinInEmailBody(
-        emailBody || runtime.buildCensusEmailBody(date, nursesSignature, password || undefined),
-        password
-      );
+      const includePin = shouldIncludePinInBody(env);
+      const baseBody =
+        emailBody ||
+        runtime.buildCensusEmailBody(
+          date,
+          nursesSignature,
+          includePin ? password || undefined : undefined
+        );
+      const resolvedBody = includePin ? ensurePinInEmailBody(baseBody, password) : baseBody;
       const encryptedAttachmentBuffer = await encryptWorkbook(attachmentBufferRaw, password);
 
       if (encryptedAttachmentBuffer.length < runtime.MIN_EXCEL_SIZE) {
@@ -184,24 +233,18 @@ const createSendCensusEmailSantiagoHandler = ({
           );
       }
 
-      const resolvedRecipients =
-        Array.isArray(recipients) && recipients.length > 0
-          ? recipients
-          : runtime.CENSUS_DEFAULT_RECIPIENTS;
-
-      const gmailResponse = await sendWithRetry(() =>
-        sendGmail({
-          recipients: resolvedRecipients,
-          subject: runtime.buildCensusEmailSubject(date),
-          body: resolvedBody,
-          attachment: {
-            filename: attachmentName,
-            contentType: XLSX_MIME_TYPE,
-            buffer: encryptedAttachmentBuffer,
-          },
-          timeoutMs: GMAIL_TIMEOUT_MS,
-        })
-      );
+      // Single attempt: retrying after a timeout can deliver duplicate census emails with PHI.
+      const gmailResponse = await sendGmail({
+        recipients: recipientValidation.recipients,
+        subject: runtime.buildCensusEmailSubject(date),
+        body: resolvedBody,
+        attachment: {
+          filename: attachmentName,
+          contentType: XLSX_MIME_TYPE,
+          buffer: encryptedAttachmentBuffer,
+        },
+        timeoutMs: GMAIL_TIMEOUT_MS,
+      });
 
       return res.status(200).json(
         runtime.CensusEmailResponseSchema.parse({

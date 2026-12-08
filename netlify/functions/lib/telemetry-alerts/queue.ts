@@ -62,7 +62,28 @@ export const createAlertQueue = (options: AlertQueueOptions): AlertQueue => {
           return { alert: 'throttled', id: previous.id };
         }
       } else if (ledger.jobs.length >= policy.maxSlots) {
-        return { alert: 'queue_full' };
+        // Evict the oldest completed `sent` receipt (preferring those past cooldown) so a full
+        // receipt ledger never blocks real new operational alerts for 7 days.
+        let evictIndex = -1;
+        let evictScore = Infinity;
+        let evictPastCooldown = false;
+        for (let i = 0; i < ledger.jobs.length; i += 1) {
+          const candidate = ledger.jobs[i];
+          if (!candidate || candidate.state !== 'sent') continue;
+          const sentAt = candidate.sentAt ?? candidate.terminalAt ?? candidate.updatedAt;
+          const pastCooldown = time - sentAt >= policy.cooldownMs;
+          if (
+            evictIndex === -1 ||
+            (pastCooldown && !evictPastCooldown) ||
+            (pastCooldown === evictPastCooldown && sentAt < evictScore)
+          ) {
+            evictIndex = i;
+            evictScore = sentAt;
+            evictPastCooldown = pastCooldown;
+          }
+        }
+        if (evictIndex === -1) return { alert: 'queue_full' };
+        ledger.jobs.splice(evictIndex, 1);
       }
       if (ledger.jobs.some(job => job.id === jobId)) throw new Error('alert_id_collision');
       const job: AlertJob = {
