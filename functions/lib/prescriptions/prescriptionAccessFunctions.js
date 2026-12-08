@@ -171,6 +171,7 @@ const saveImageBufferToStorage = async ({ storage, path, buffer, contentType }) 
     resumable: false,
     metadata: {
       contentType,
+      cacheControl: 'private, no-store',
       metadata: { firebaseStorageDownloadTokens: token },
     },
   });

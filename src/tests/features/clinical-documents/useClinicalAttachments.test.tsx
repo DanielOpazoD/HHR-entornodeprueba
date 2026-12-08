@@ -404,6 +404,52 @@ describe('useClinicalAttachments', () => {
     });
   });
 
+  it('uploads pasted images without persisted downloadUrl and returns a session blob preview URL', async () => {
+    const notify = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+    const createObjectUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:https://hhr.test/pasted-1');
+    vi.mocked(executeUploadClinicalAttachment).mockResolvedValue({
+      status: 'success',
+      data: {
+        id: 'att_private',
+        displayName: 'captura.png',
+        downloadUrl: undefined,
+        storagePath: 'clinical-attachments/hhr/rut/episode/att_private/captura.png',
+      } as never,
+      issues: [],
+    });
+
+    try {
+      const { result } = renderHook(() =>
+        useClinicalAttachments({
+          selectedDocument: document,
+          hospitalId: 'hhr',
+          canEdit: true,
+          user,
+          role: 'doctor_urgency',
+          notify,
+        })
+      );
+
+      const pastedImage = new File([new Uint8Array(700 * 1024)], 'captura.png', {
+        type: 'image/png',
+      });
+      let uploadResult: Awaited<ReturnType<typeof result.current.uploadPastedImage>> = null;
+      await act(async () => {
+        uploadResult = await result.current.uploadPastedImage(pastedImage);
+      });
+
+      expect(uploadResult).toEqual({
+        attachmentId: 'att_private',
+        imageUrl: 'blob:https://hhr.test/pasted-1',
+        storagePath: 'clinical-attachments/hhr/rut/episode/att_private/captura.png',
+      });
+    } finally {
+      createObjectUrlSpy.mockRestore();
+    }
+  });
+
   it('announces compression before uploading large images', async () => {
     const notify = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     let resolveUpload: (

@@ -9,6 +9,7 @@ import {
 } from '../controllers/photoGalleryController';
 import { PhotoLightbox } from './PhotoLightbox';
 import { PhotoDeleteConfirm } from './PhotoDeleteConfirm';
+import { WoundCareStorageImage } from './WoundCareStorageImage';
 
 interface PhotoGalleryProps {
   photos: WoundCarePhoto[];
@@ -132,8 +133,9 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({
                     onClick={() => openLightbox(photo)}
                     className="block w-full aspect-square rounded-lg overflow-hidden bg-slate-100 focus:ring-2 focus:ring-sky-500"
                   >
-                    <img
-                      src={photo.thumbnailDownloadUrl}
+                    <WoundCareStorageImage
+                      storagePath={photo.thumbnailStoragePath}
+                      fallbackUrl={photo.thumbnailDownloadUrl}
                       alt={photo.description || 'Foto de curación'}
                       className="w-full h-full object-cover"
                       loading="lazy"

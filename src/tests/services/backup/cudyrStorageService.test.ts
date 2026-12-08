@@ -51,7 +51,13 @@ describe('cudyrStorageService', () => {
       const url = await uploadCudyrExcel(mockBlob, mockDate);
 
       expect(url).toBe('http://download.url');
-      expect(uploadBytes).toHaveBeenCalled();
+      expect(uploadBytes).toHaveBeenCalledWith(
+        undefined,
+        mockBlob,
+        expect.objectContaining({
+          cacheControl: 'private, no-store',
+        })
+      );
     });
 
     it('returns structured upload failures for restricted storage', async () => {

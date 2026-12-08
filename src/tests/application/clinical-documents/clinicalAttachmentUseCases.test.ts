@@ -21,6 +21,7 @@ const buildRepository = () => ({
   listByEpisode: vi.fn(),
   listByPatient: vi.fn(),
   rename: vi.fn(),
+  loadBlob: vi.fn(),
   regenerateAccess: vi.fn(),
   delete: vi.fn(),
 });

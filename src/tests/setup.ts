@@ -207,6 +207,7 @@ vi.mock('firebase/storage', () => ({
     name: 'mock-file',
   })),
   uploadBytes: vi.fn().mockResolvedValue({}),
+  getBlob: vi.fn().mockResolvedValue(new Blob(['mock'], { type: 'application/octet-stream' })),
   getDownloadURL: vi.fn().mockResolvedValue('https://mock-download-url.com'),
   listAll: vi.fn().mockResolvedValue({ prefixes: [], items: [] }),
   deleteObject: vi.fn().mockResolvedValue(undefined),

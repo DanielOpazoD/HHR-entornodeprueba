@@ -30,6 +30,7 @@ import type {
   ClinicalDocumentRichTextEditorCommand,
   UploadedClinicalDocumentPastedImage,
 } from '@/features/clinical-documents/hooks/clinicalDocumentRichTextEditorTypes';
+import { ClinicalAttachmentRepository } from '@/features/clinical-documents/services/ClinicalAttachmentRepository';
 
 interface UseClinicalDocumentRichTextEditorControllerParams {
   sectionId: string;
@@ -113,6 +114,50 @@ export const useClinicalDocumentRichTextEditorController = ({
       seedHistory(normalizedValue);
     }
   }, [editorRef, normalizedValue, consumeApplyingFlag, seedHistory]);
+
+  // Rehydrate Storage-backed pasted images through authenticated `getBlob` calls
+  // and revoke their in-memory ObjectURLs whenever the editor content changes or unmounts.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return;
+    }
+
+    const storageImages = Array.from(
+      editor.querySelectorAll<HTMLImageElement>('img[data-clinical-document-storage-path]')
+    ).filter(img => {
+      const storagePath = img.getAttribute('data-clinical-document-storage-path')?.trim();
+      const src = img.getAttribute('src')?.trim() || '';
+      return Boolean(storagePath) && !src;
+    });
+
+    if (storageImages.length === 0) return;
+
+    let cancelled = false;
+    const createdUrls: string[] = [];
+
+    storageImages.forEach(img => {
+      const storagePath = img.getAttribute('data-clinical-document-storage-path')?.trim();
+      if (!storagePath) return;
+      void ClinicalAttachmentRepository.loadBlob(storagePath)
+        .then(blob => {
+          if (cancelled) return;
+          const objectUrl = URL.createObjectURL(blob);
+          createdUrls.push(objectUrl);
+          img.setAttribute('src', objectUrl);
+        })
+        .catch(() => {
+          // Leave missing image empty rather than throwing inside an effect.
+        });
+    });
+
+    return () => {
+      cancelled = true;
+      if (typeof URL.revokeObjectURL === 'function') {
+        createdUrls.forEach(url => URL.revokeObjectURL(url));
+      }
+    };
+  }, [editorRef, normalizedValue]);
 
   const applyEditorCommand = useCallback(
     (command: ClinicalDocumentRichTextEditorCommand, value?: string) => {

@@ -4,7 +4,7 @@
  * Firebase Storage operations for wound care photos and consent documents.
  */
 
-import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { ref, uploadBytes, getBlob, deleteObject } from 'firebase/storage';
 import { defaultBackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import type { BackupStorageRuntime } from '@/services/firebase-runtime/backupRuntime';
 import {
@@ -32,7 +32,7 @@ interface WoundCareStorageService {
   ) => Promise<BackupStorageMutationResult<string>>;
   uploadThumbnail: (blob: Blob, path: string) => Promise<BackupStorageMutationResult<string>>;
   deleteFile: (storagePath: string) => Promise<BackupStorageMutationResult>;
-  getDownloadUrl: (storagePath: string) => Promise<string>;
+  loadBlob: (storagePath: string) => Promise<Blob>;
 }
 
 // ============================================================================
@@ -65,6 +65,8 @@ export const createWoundCareStorageService = (
 
       const fullMetadata = {
         contentType: resolveContentType(customMetadata),
+        // Keeps clinical photography and informed consents out of shared browser HTTP caches.
+        cacheControl: 'private, no-store',
         customMetadata: {
           ...customMetadata,
           uploadedBy: user?.email || 'unknown',
@@ -73,9 +75,8 @@ export const createWoundCareStorageService = (
       };
 
       await uploadBytes(storageRef, blob, fullMetadata);
-      const downloadUrl = await getDownloadURL(storageRef);
 
-      return { status: 'success', data: downloadUrl };
+      return { status: 'success', data: path };
     } catch (error) {
       return createBackupMutationResultFromError<string>(error);
     }
@@ -101,14 +102,14 @@ export const createWoundCareStorageService = (
       }
     },
 
-    getDownloadUrl: async storagePath => {
+    loadBlob: async storagePath => {
       try {
         const storage = await resolveBackupStorage(runtime);
-        assertStorageAvailable(storage, 'WoundCareStorage', 'getDownloadUrl');
+        assertStorageAvailable(storage, 'WoundCareStorage', 'loadBlob');
         const storageRef = ref(storage, storagePath);
-        return await getDownloadURL(storageRef);
+        return await getBlob(storageRef);
       } catch (error) {
-        woundCareStorageLogger.error('Error getting download URL', error);
+        woundCareStorageLogger.error('Error loading clinical storage blob', error);
         throw error;
       }
     },

@@ -23,6 +23,8 @@ import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCare
 import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useScrollLock } from '@/hooks/useScrollLock';
+import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
+import { woundCareStorageService } from '@/features/wound-care/services/woundCareStorageService';
 
 interface PhotoLightboxProps {
   photos: WoundCarePhoto[];
@@ -66,6 +68,11 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
   const zoom = usePhotoLightboxZoom();
   const { reset: resetZoom, zoomIn, zoomOut } = zoom;
   const canEditDescription = Boolean(onEditDescription);
+  const { url: resolvedPhotoUrl } = useAuthenticatedStorageUrl({
+    storagePath: photo?.storagePath,
+    fallbackUrl: photo?.downloadUrl,
+    loadBlob: woundCareStorageService.loadBlob,
+  });
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -295,11 +302,13 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
           </span>
           {/* Download */}
           <a
-            href={photo.downloadUrl}
+            href={resolvedPhotoUrl || undefined}
+            download={`curacion-${photo.id}.webp`}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Descargar foto"
-            className="p-2.5 text-white/60 hover:text-white rounded-full hover:bg-white/10 transition-colors"
+            aria-disabled={!resolvedPhotoUrl}
+            className={`p-2.5 text-white/60 hover:text-white rounded-full hover:bg-white/10 transition-colors ${!resolvedPhotoUrl ? 'pointer-events-none opacity-40' : ''}`}
           >
             <Download className="w-5 h-5" />
           </a>
@@ -342,7 +351,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
 
         {/* Photo */}
         <img
-          src={photo.downloadUrl}
+          src={resolvedPhotoUrl || undefined}
           alt={photoAlt}
           className={`max-w-[95vw] max-h-[calc(100vh-100px)] object-contain select-none transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
           style={zoom.style}

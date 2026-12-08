@@ -123,8 +123,25 @@ describe('executeUploadWoundCareConsent', () => {
     expect(result.data).not.toBeNull();
     expect(result.data?.status).toBe('signed');
     expect(result.data?.episodeKey).toBe(mockEpisodeContext.episodeKey);
+    expect(result.data?.consentFileDownloadUrl).toBe('');
     expect(storagePort.uploadConsent).toHaveBeenCalledOnce();
     expect(consentPort.create).toHaveBeenCalledOnce();
+  });
+
+  it('cleans up the uploaded consent blob when Firestore metadata write fails', async () => {
+    const consentPort = createMockConsentPort({
+      create: vi.fn().mockRejectedValueOnce(new Error('firestore-failed')),
+    });
+    const storagePort = createMockStoragePort();
+    const file = new File(['pdf-content'], 'consent.pdf', { type: 'application/pdf' });
+
+    const result = await executeUploadWoundCareConsent(
+      { file, episodeContext: mockEpisodeContext, actor: mockActor, hospitalId: 'hosp-1' },
+      { consentPort, storagePort }
+    );
+
+    expect(result.status).toBe('failed');
+    expect(storagePort.deleteFile).toHaveBeenCalledOnce();
   });
 
   it('returns failed when storage upload fails', async () => {
@@ -215,9 +232,46 @@ describe('executeUploadWoundCarePhoto', () => {
     expect(result.data?.description).toBe('Test curación');
     expect(result.data?.bodyLocation).toBe('Pierna derecha');
     expect(result.data?.consentId).toBeUndefined();
+    expect(result.data?.downloadUrl).toBe('');
+    expect(result.data?.thumbnailDownloadUrl).toBe('');
     expect(storagePort.uploadPhoto).toHaveBeenCalledOnce();
     expect(storagePort.uploadThumbnail).toHaveBeenCalledOnce();
     expect(photoPort.create).toHaveBeenCalledOnce();
+  });
+
+  it('cleans up uploaded photo and thumbnail blobs when Firestore metadata write fails', async () => {
+    const photoPort = createMockPhotoPort({
+      create: vi.fn().mockRejectedValueOnce(new Error('firestore-write-failed')),
+    });
+    const storagePort = createMockStoragePort();
+    const file = new File(['img'], 'photo.jpg', { type: 'image/jpeg' });
+
+    const result = await executeUploadWoundCarePhoto(
+      { file, episodeContext: mockEpisodeContext, actor: mockActor, hospitalId: 'hosp-1' },
+      { photoPort, storagePort }
+    );
+
+    expect(result.status).toBe('failed');
+    expect(storagePort.deleteFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('cleans up the uploaded photo blob when thumbnail upload fails', async () => {
+    const photoPort = createMockPhotoPort();
+    const storagePort = createMockStoragePort({
+      uploadThumbnail: vi
+        .fn()
+        .mockResolvedValueOnce({ status: 'unknown', error: new Error('thumb-failed'), data: null }),
+    });
+    const file = new File(['img'], 'photo.jpg', { type: 'image/jpeg' });
+
+    const result = await executeUploadWoundCarePhoto(
+      { file, episodeContext: mockEpisodeContext, actor: mockActor, hospitalId: 'hosp-1' },
+      { photoPort, storagePort }
+    );
+
+    expect(result.status).toBe('failed');
+    expect(photoPort.create).not.toHaveBeenCalled();
+    expect(storagePort.deleteFile).toHaveBeenCalledOnce();
   });
 });
 

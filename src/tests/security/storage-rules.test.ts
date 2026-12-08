@@ -104,8 +104,14 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
       .authenticatedContext('user_doctor', { role: 'doctor_urgency' })
       .storage();
 
+    const doctorAttachmentPath = storagePath.replace('att_1', 'att_doctor');
     await assertSucceeds(
-      uploadClinicalAttachment(doctorStorage, storagePath, new Uint8Array(1024), 'application/pdf')
+      uploadClinicalAttachment(
+        doctorStorage,
+        doctorAttachmentPath,
+        new Uint8Array(1024),
+        'application/pdf'
+      )
     );
     await assertFails(
       uploadClinicalAttachment(
@@ -152,7 +158,12 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     const viewerStorage = testEnv.authenticatedContext('user_viewer', { role: 'viewer' }).storage();
 
     await assertFails(
-      uploadClinicalAttachment(viewerStorage, storagePath, new Uint8Array(1024), 'application/pdf')
+      uploadClinicalAttachment(
+        viewerStorage,
+        storagePath.replace('att_1', 'att_viewer'),
+        new Uint8Array(1024),
+        'application/pdf'
+      )
     );
   });
 
@@ -188,17 +199,36 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     );
   });
 
-  it.each(['admin', 'nurse_hospital', 'doctor_urgency', 'doctor_specialist', 'editor'])(
-    'allows %s to remove an attachment after upload',
+  it.each(['nurse_hospital', 'doctor_urgency', 'doctor_specialist', 'editor'])(
+    'allows %s to create a clinical attachment while blocking in-place overwrite and deletion',
     async role => {
-      const storage = testEnv.authenticatedContext(`delete_${role}`, { role }).storage();
-      const target = storagePath.replace('att_1', `delete_${role}`);
+      const storage = testEnv.authenticatedContext(`immutable_${role}`, { role }).storage();
+      const target = storagePath.replace('att_1', `immutable_${role}`);
       await assertSucceeds(
         uploadClinicalAttachment(storage, target, new Uint8Array(64), 'application/pdf')
       );
-      await assertSucceeds(deleteObject(ref(storage, target)));
+      await assertFails(
+        uploadClinicalAttachment(storage, target, new Uint8Array(32), 'application/pdf')
+      );
+      await assertFails(deleteObject(ref(storage, target)));
     }
   );
+
+  it('allows only admin to overwrite or delete clinical attachments', async () => {
+    const nurse = testEnv
+      .authenticatedContext('att_create_nurse', { role: 'nurse_hospital' })
+      .storage();
+    const admin = testEnv.authenticatedContext('att_admin', { role: 'admin' }).storage();
+    const target = storagePath.replace('att_1', 'admin_only_delete');
+    await assertSucceeds(
+      uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'application/pdf')
+    );
+    await assertFails(deleteObject(ref(nurse, target)));
+    await assertSucceeds(
+      uploadClinicalAttachment(admin, target, new Uint8Array(32), 'application/pdf')
+    );
+    await assertSucceeds(deleteObject(ref(admin, target)));
+  });
 
   it('denies attachment deletion for viewers and unauthenticated users', async () => {
     const storage = testEnv.authenticatedContext('attachment_owner', { role: 'admin' }).storage();
@@ -312,8 +342,12 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
     });
   });
 
-  it('allows wound-care upload and deletion only for admin and nurse_hospital (matching Firestore canEdit)', async () => {
+  it('allows wound-care creation for nurse_hospital/admin, blocks overwrite/delete for non-admin, and blocks doctor_specialist reads', async () => {
+    const admin = testEnv.authenticatedContext('wound_admin', { role: 'admin' }).storage();
     const nurse = testEnv.authenticatedContext('wound_nurse', { role: 'nurse_hospital' }).storage();
+    const specialist = testEnv
+      .authenticatedContext('wound_specialist', { role: 'doctor_specialist' })
+      .storage();
     const editorStorage = testEnv
       .authenticatedContext('wound_editor', { role: 'editor' })
       .storage();
@@ -322,6 +356,10 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
       uploadClinicalAttachment(editorStorage, target, new Uint8Array(64), 'image/png')
     );
     await assertSucceeds(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/png'));
+    await assertSucceeds(getBytes(ref(nurse, target)));
+    await assertFails(getBytes(ref(specialist, target)));
+    await assertFails(uploadClinicalAttachment(nurse, target, new Uint8Array(32), 'image/png'));
+    await assertFails(deleteObject(ref(nurse, target)));
     await assertFails(deleteObject(ref(editorStorage, target)));
     await assertFails(
       deleteObject(
@@ -336,7 +374,8 @@ describeStorageRules('Storage Security Rules - clinical attachments', () => {
         ref(testEnv.authenticatedContext('wound_viewer', { role: 'viewer' }).storage(), target)
       )
     );
-    await assertSucceeds(deleteObject(ref(nurse, target)));
+    await assertSucceeds(uploadClinicalAttachment(admin, target, new Uint8Array(32), 'image/png'));
+    await assertSucceeds(deleteObject(ref(admin, target)));
     await assertFails(
       uploadClinicalAttachment(
         nurse,

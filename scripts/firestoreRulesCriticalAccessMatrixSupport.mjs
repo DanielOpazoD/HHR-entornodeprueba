@@ -21,7 +21,7 @@ export const CRITICAL_FIRESTORE_ACCESS_MATRIX = [
     path: 'clinicalDocuments',
     matchPath: '/clinicalDocuments/{documentId}',
     read: 'canReadClinicalData()',
-    create: 'canWriteClinicalDocument()',
+    create: 'canCreateClinicalDocument()',
     update: 'canUpdateClinicalDocument()',
     delete: 'canDeleteClinicalDocument()',
   },

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteObject } from 'firebase/storage';
+import { deleteObject, getDownloadURL, uploadBytes } from 'firebase/storage';
 
 const { refMock, getMetadataMock, listAllMock } = vi.hoisted(() => ({
   refMock: vi.fn((_storage: unknown, path: string) => ({
@@ -30,6 +30,7 @@ import {
   checkCensusExists,
   checkCensusExistsDetailed,
   deleteCensusFile,
+  uploadCensusWithResult,
 } from '@/services/backup/censusStorageService';
 
 describe('censusStorageService', () => {
@@ -83,5 +84,21 @@ describe('censusStorageService', () => {
   it('ignores delete requests with invalid date format', async () => {
     await expect(deleteCensusFile('19-02-2026')).resolves.toBeUndefined();
     expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it('uploads daily census backups with private no-store cacheControl', async () => {
+    vi.mocked(uploadBytes).mockResolvedValueOnce({} as never);
+    vi.mocked(getDownloadURL).mockResolvedValueOnce('https://storage.test/census.xlsx');
+
+    const result = await uploadCensusWithResult(new Blob(['xlsx']), '2026-02-19');
+
+    expect(result.status).toBe('success');
+    expect(uploadBytes).toHaveBeenCalledWith(
+      expect.objectContaining({ fullPath: 'censo-diario/2026/02/19-02-2026 - Censo Diario.xlsx' }),
+      expect.any(Blob),
+      expect.objectContaining({
+        cacheControl: 'private, no-store',
+      })
+    );
   });
 });

@@ -24,15 +24,21 @@ export function registerClinicalDocumentIntegrityRules(harness: FirestoreRulesHa
         await assertFails(writer.delete());
       });
 
-      it(`${role} can edit content and close an episode while retaining its author`, async () => {
+      it(`${role} can edit content and close an episode atomically, then cannot edit once locked`, async () => {
         const writer = harness[role]().doc(path);
         await harness.setupDocBypass(path, document);
         await assertSucceeds(writer.update({ title: 'Updated note', 'audit.updatedBy': actor }));
-        await assertSucceeds(writer.update({ isLocked: true, lockedReason: 'episode_closed' }));
-        await assertSucceeds(writer.update({ isActiveEpisodeDocument: false }));
+        await assertSucceeds(
+          writer.update({
+            isLocked: true,
+            lockedReason: 'episode_closed',
+            isActiveEpisodeDocument: false,
+          })
+        );
+        await assertFails(writer.update({ title: 'Tampered after episode closure' }));
       });
 
-      it(`${role} cannot unlock or reactivate their own closed-episode document`, async () => {
+      it(`${role} cannot edit, unlock, or reactivate a locked or closed-episode document`, async () => {
         const writer = harness[role]().doc(path);
         await harness.setupDocBypass(path, {
           ...document,
@@ -41,19 +47,21 @@ export function registerClinicalDocumentIntegrityRules(harness: FirestoreRulesHa
           isActiveEpisodeDocument: false,
           audit: { createdBy: actor },
         });
+        await assertFails(writer.update({ title: 'Edited locked content' }));
         await assertFails(writer.update({ isLocked: false }));
         await assertFails(writer.update({ lockedReason: '' }));
         await assertFails(writer.set({ ...document, audit: { createdBy: actor } }));
         await assertFails(writer.delete());
       });
 
-      it(`${role} cannot reactivate an archived but unlocked document to delete it`, async () => {
+      it(`${role} cannot edit or reactivate an archived but unlocked document`, async () => {
         const writer = harness[role]().doc(path);
         await harness.setupDocBypass(path, {
           ...document,
           isActiveEpisodeDocument: false,
           audit: { createdBy: actor },
         });
+        await assertFails(writer.update({ title: 'Edited archived content' }));
         await assertFails(writer.update({ isActiveEpisodeDocument: true }));
         await assertFails(writer.delete());
       });

@@ -14,6 +14,8 @@ import {
 
 import { formatClinicalDocumentDateTime } from '@/features/clinical-documents/domain/clinicalDocumentPresentation';
 import type { ClinicalAttachmentRecord } from '@/features/clinical-documents/contracts/clinicalAttachmentContracts';
+import { ClinicalAttachmentRepository } from '@/features/clinical-documents/services/ClinicalAttachmentRepository';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 const formatAttachmentSize = (sizeBytes: number): string => {
   if (sizeBytes >= 1024 * 1024) {
@@ -54,6 +56,8 @@ export const ClinicalAttachmentRow: React.FC<ClinicalAttachmentRowProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(attachment.displayName);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isOpening, setIsOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
   const [isRegeneratingAccess, setIsRegeneratingAccess] = useState(false);
   const [isSuggesting, setIsSuggesting] = useState(false);
 
@@ -94,6 +98,31 @@ export const ClinicalAttachmentRow: React.FC<ClinicalAttachmentRowProps> = ({
     }
   };
 
+  const handleOpenAuthenticatedAttachment = async () => {
+    if (!attachment.storagePath || isOpening) return;
+    setIsOpening(true);
+    setOpenError(null);
+    try {
+      const blob = await ClinicalAttachmentRepository.loadBlob(attachment.storagePath);
+      const objectUrl = URL.createObjectURL(blob);
+      const opened = defaultBrowserWindowRuntime.open(objectUrl, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = attachment.displayName || attachment.originalFileName || 'adjunto';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch {
+      setOpenError('No se pudo abrir el archivo. Intenta nuevamente.');
+    } finally {
+      setIsOpening(false);
+    }
+  };
+
   const handleRegenerateAccess = async () => {
     setIsRegeneratingAccess(true);
     try {
@@ -111,7 +140,20 @@ export const ClinicalAttachmentRow: React.FC<ClinicalAttachmentRowProps> = ({
     </>
   );
 
-  const displayNameBlock = attachment.downloadUrl ? (
+  const canOpenViaStorage = Boolean(attachment.storagePath?.trim());
+
+  const displayNameBlock = canOpenViaStorage ? (
+    <button
+      type="button"
+      onClick={() => void handleOpenAuthenticatedAttachment()}
+      disabled={isOpening}
+      className="min-w-0 flex-1 text-left text-xs font-semibold text-slate-700 hover:text-medical-700 disabled:opacity-60"
+    >
+      <span className="block truncate">{attachment.displayName}</span>
+      {openError && <span className="block text-[10px] font-normal text-red-600">{openError}</span>}
+      <span className="block text-[10px] font-normal text-slate-400">{metadataLabel}</span>
+    </button>
+  ) : attachment.downloadUrl ? (
     <a
       href={attachment.downloadUrl}
       target="_blank"
@@ -187,7 +229,7 @@ export const ClinicalAttachmentRow: React.FC<ClinicalAttachmentRowProps> = ({
             </>
           ) : (
             <>
-              {!attachment.downloadUrl && (
+              {!canOpenViaStorage && !attachment.downloadUrl && (
                 <button
                   type="button"
                   onClick={() => void handleRegenerateAccess()}

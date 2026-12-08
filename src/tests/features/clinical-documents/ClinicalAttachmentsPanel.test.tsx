@@ -288,9 +288,10 @@ describe('ClinicalAttachmentsPanel', () => {
     expect(screen.getByText('Informe hospitalización previa.pdf')).toBeInTheDocument();
   });
 
-  it('renders unavailable files without opening a broken link and allows regenerating access', async () => {
+  it('renders unavailable files without storagePath or URL and allows regenerating access', async () => {
     const onRegenerateAttachmentAccess = vi.fn(async () => undefined);
     const unavailableAttachment = buildAttachment({
+      storagePath: '',
       downloadUrl: undefined,
       displayName: 'Archivo migrado sin URL.pdf',
     });
@@ -325,5 +326,34 @@ describe('ClinicalAttachmentsPanel', () => {
     await waitFor(() =>
       expect(onRegenerateAttachmentAccess).toHaveBeenCalledWith(unavailableAttachment)
     );
+  });
+
+  it('keeps storagePath-backed files openable without persisted downloadUrl', () => {
+    const privateAttachment = buildAttachment({
+      downloadUrl: undefined,
+      displayName: 'Archivo autenticado.pdf',
+    });
+
+    render(
+      <ClinicalAttachmentsPanel
+        canEdit={true}
+        currentDocumentId="doc-current"
+        currentEpisodeKey="episode-1"
+        attachments={[privateAttachment]}
+        patientAttachments={[]}
+        isLoading={false}
+        isLoadingPatientAttachments={false}
+        isUploading={false}
+        uploadStatusMessage={null}
+        onUploadAttachment={vi.fn()}
+        onDeleteAttachment={vi.fn()}
+        onRenameAttachment={vi.fn()}
+        onRegenerateAttachmentAccess={vi.fn()}
+        onSuggestAttachmentName={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByText(/archivo no disponible/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Archivo autenticado\.pdf/i })).toBeInTheDocument();
   });
 });
