@@ -24,5 +24,8 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "xlsx-populate": "^1.21.0"
   },
+  "overrides": {
+    "unzipper": "0.12.5"
+  },
   "private": true
 }
