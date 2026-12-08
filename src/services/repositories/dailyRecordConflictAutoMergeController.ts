@@ -136,7 +136,7 @@ export const attemptConflictAutoMergeRecovery = async (
     } catch (auditError) {
       // Auto-merge is a system recovery path; blocking it on an audit failure is worse than an
       // observable best-effort audit. Surface via telemetry (posture declared best-effort-observable
-      // in scripts/clinical-mutation-audit-policy.json) instead of a silent warn.
+      // in CLINICAL_MUTATION_AUDIT_POLICY) instead of a silent warn.
       recordOperationalErrorTelemetry('firestore', 'conflict_auto_merge_audit', auditError, {
         code: 'firestore_conflict_auto_merge_audit_failed',
         message: 'No se pudo auditar el auto-merge de conflicto.',

@@ -1,211 +1,240 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import {
-  detectIgnoredAuditOutcomes,
-  evaluateAuditPolicy,
-  findMissingLinkedFiles,
-  parseAuditActions,
-} from '../../../scripts/check-clinical-mutation-audit-policy.mjs';
+import type { AuditAction } from '@/types/auditActionTypes';
 
-const basePolicy = {
-  failClosed: [{ action: 'ACTION_A', test: 'src/tests/foo.test.ts' }],
-  bestEffortObservable: [
-    { action: 'ACTION_B', justification: 'urgent clinical flow, abort harms care' },
-  ],
-  exemptNonMutation: ['ACTION_C'],
-};
+type AuditPosture =
+  | { posture: 'failClosed'; test: string }
+  | { posture: 'bestEffortObservable'; justification: string }
+  | { posture: 'exemptNonMutation' }
+  | { posture: 'serverSideEnforced'; emitter: string };
 
-describe('check-clinical-mutation-audit-policy', () => {
-  describe('parseAuditActions', () => {
-    it('extracts the union members', () => {
-      const src = "export type AuditAction =\n  | 'PATIENT_ADMITTED'\n  | 'VIEW_PATIENT';\n";
-      expect(parseAuditActions(src)).toEqual(['PATIENT_ADMITTED', 'VIEW_PATIENT']);
-    });
+/**
+ * Exhaustive compile-time registry of every AuditAction's audit posture.
+ * TypeScript enforces at `npm run typecheck` that every AuditAction is classified once and
+ * no stale action remains.
+ */
+const CLINICAL_MUTATION_AUDIT_POLICY = {
+  // Fail-closed: mutation aborts if its audit cannot be written; proved by linked test.
+  CONFLICT_VERSION_RESTORED: {
+    posture: 'failClosed',
+    test: 'src/tests/services/repositories/dailyRecordVersionRestoreController.test.ts',
+  },
+  PRESCRIPTION_MANUAL_DELETED: {
+    posture: 'failClosed',
+    test: 'src/tests/application/prescriptions/prescriptionUseCases.test.ts',
+  },
+  CLINICAL_DOCUMENT_DELETED: {
+    posture: 'failClosed',
+    test: 'src/tests/application/clinical-documents/clinicalDocumentDeleteUseCase.test.ts',
+  },
+  DAILY_RECORD_DELETED: {
+    posture: 'failClosed',
+    test: 'src/tests/application/daily-record/deleteDailyRecordCommand.test.ts',
+  },
+  // Server-side enforced in Cloud Functions.
+  STATISTICAL_SPECIALTY_RECLASSIFIED: {
+    posture: 'serverSideEnforced',
+    emitter: 'functions/lib/minsal/minsalReclassifications.js',
+  },
+  // Best-effort observable clinical flow mutations (must not block bedside care).
+  PREVIOUS_DAY_EDIT_CONFIRMED: {
+    posture: 'bestEffortObservable',
+    justification: 'Observational override confirmation; must not block clinical edit.',
+  },
+  PATIENT_CLEARED: {
+    posture: 'bestEffortObservable',
+    justification: 'Hook logger surfaces telemetry without blocking urgent bed release.',
+  },
+  CLINICAL_EVENT_DELETED: {
+    posture: 'bestEffortObservable',
+    justification: 'Debounced hook logger reports outcome without gating charting.',
+  },
+  MEDICAL_HANDOFF_RESTORED: {
+    posture: 'bestEffortObservable',
+    justification: 'Handoff hook logger reports outcome without gating shift restore.',
+  },
+  PRESCRIPTION_RETENTION_DELETED: {
+    posture: 'bestEffortObservable',
+    justification: 'Executed by server-side retention TTL; no client mutation gate.',
+  },
+  CONFLICT_AUTO_MERGED: {
+    posture: 'bestEffortObservable',
+    justification:
+      'Automatic conflict recovery telemeters audit failures instead of blocking merge.',
+  },
+  PATIENT_HARMONIZED: {
+    posture: 'bestEffortObservable',
+    justification: 'Queued through local-first auditCore before identity update.',
+  },
+  DATA_ADMISSION_DATES_BACKFILLED: {
+    posture: 'bestEffortObservable',
+    justification: 'Admin maintenance batch audited through observable auditCore.',
+  },
+  DATA_IMPORTED: {
+    posture: 'bestEffortObservable',
+    justification: 'Bulk backup restore must proceed with observable audit telemetry.',
+  },
+  PATIENT_ADMITTED: {
+    posture: 'bestEffortObservable',
+    justification: 'Urgent clinical admission; audit failures surface as degraded outcome.',
+  },
+  PATIENT_DISCHARGED: {
+    posture: 'bestEffortObservable',
+    justification: 'Urgent clinical discharge; audit failures surface as degraded outcome.',
+  },
+  PATIENT_TRANSFERRED: {
+    posture: 'bestEffortObservable',
+    justification: 'Urgent clinical transfer; audit failures surface as degraded outcome.',
+  },
+  PATIENT_MODIFIED: {
+    posture: 'bestEffortObservable',
+    justification: 'High-frequency census edit via local-first observable audit.',
+  },
+  PATIENT_BED_CHANGED: {
+    posture: 'bestEffortObservable',
+    justification: 'Bed management edit; aborting on audit hiccup would block charting.',
+  },
+  PATIENT_DIAGNOSIS_CHANGED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical charting edit via local-first observable audit.',
+  },
+  PATIENT_DISCHARGE_DIAGNOSIS_CHANGED: {
+    posture: 'bestEffortObservable',
+    justification: 'Discharge clinical edit via local-first observable audit.',
+  },
+  PATIENT_DISCHARGE_RECLASSIFIED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical reclassification persists first with observable movement audit.',
+  },
+  PATIENT_NOTE_UPDATED: {
+    posture: 'bestEffortObservable',
+    justification: 'Census note edit via local-first observable audit.',
+  },
+  PATIENT_SPECIALTY_CHANGED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical specialty edit via local-first observable audit.',
+  },
+  CLINICAL_EVENT_ADDED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical timeline edit via local-first observable audit.',
+  },
+  CLINICAL_EVENT_UPDATED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical timeline edit via local-first observable audit.',
+  },
+  DAILY_RECORD_CREATED: {
+    posture: 'bestEffortObservable',
+    justification: 'Day bootstrap on first edit; aborting would block charting for the day.',
+  },
+  NURSE_HANDOFF_MODIFIED: {
+    posture: 'bestEffortObservable',
+    justification: 'Shift-handoff edit via local-first observable audit.',
+  },
+  MEDICAL_HANDOFF_MODIFIED: {
+    posture: 'bestEffortObservable',
+    justification: 'Shift-handoff edit via local-first observable audit.',
+  },
+  HANDOFF_NOVEDADES_MODIFIED: {
+    posture: 'bestEffortObservable',
+    justification: 'Shift-handoff edit via local-first observable audit.',
+  },
+  MEDICAL_HANDOFF_SIGNED: {
+    posture: 'bestEffortObservable',
+    justification: 'Shift sign-off surfaced via server function; must not block handoff.',
+  },
+  CUDYR_MODIFIED: {
+    posture: 'bestEffortObservable',
+    justification: 'CUDYR scoring edit via local-first observable audit.',
+  },
+  CUDYR_BATCH_SAVED: {
+    posture: 'bestEffortObservable',
+    justification: 'CUDYR batch save via local-first observable audit.',
+  },
+  BED_BLOCKED: {
+    posture: 'bestEffortObservable',
+    justification: 'Capacity toggle via local-first observable audit.',
+  },
+  BED_UNBLOCKED: {
+    posture: 'bestEffortObservable',
+    justification: 'Capacity toggle via local-first observable audit.',
+  },
+  EXTRA_BED_TOGGLED: {
+    posture: 'bestEffortObservable',
+    justification: 'Capacity toggle via local-first observable audit.',
+  },
+  CLINICAL_DOCUMENT_CREATED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical document authoring via local-first observable audit.',
+  },
+  CLINICAL_DOCUMENT_EDITED: {
+    posture: 'bestEffortObservable',
+    justification: 'Clinical document authoring via local-first observable audit.',
+  },
+  CLINICAL_DOCUMENT_LOCKED: {
+    posture: 'bestEffortObservable',
+    justification: 'Episode lock on discharge must not block clinical discharge flow.',
+  },
+  WOUND_CARE_PHOTO_UPLOADED: {
+    posture: 'bestEffortObservable',
+    justification: 'Wound-care evidence upload via local-first observable audit.',
+  },
+  // Exempt non-mutation views, auth, exports and system events.
+  PATIENT_VIEWED: { posture: 'exemptNonMutation' },
+  VIEW_PATIENT: { posture: 'exemptNonMutation' },
+  VIEW_CUDYR: { posture: 'exemptNonMutation' },
+  VIEW_NURSING_HANDOFF: { posture: 'exemptNonMutation' },
+  VIEW_MEDICAL_HANDOFF: { posture: 'exemptNonMutation' },
+  USER_LOGIN: { posture: 'exemptNonMutation' },
+  USER_LOGOUT: { posture: 'exemptNonMutation' },
+  CONNECTION_INTERRUPTED: { posture: 'exemptNonMutation' },
+  DATA_EXPORTED: { posture: 'exemptNonMutation' },
+  CLINICAL_DOCUMENT_EXPORTED: { posture: 'exemptNonMutation' },
+  CLINICAL_DOCUMENT_PRINTED: { posture: 'exemptNonMutation' },
+  SYSTEM_ERROR: { posture: 'exemptNonMutation' },
+} as const satisfies Record<AuditAction, AuditPosture>;
 
-    it('extracts members regardless of quote style or naming convention', () => {
-      // The gate must not be bypassable by a future action that breaks the UPPER_SNAKE convention.
-      const src = 'export type AuditAction =\n  | "PATIENT_ADMITTED"\n  | \'data_imported\';\n';
-      expect(parseAuditActions(src)).toEqual(['PATIENT_ADMITTED', 'data_imported']);
-    });
+const ROOT = process.cwd();
+const eslint = new ESLint({ cwd: ROOT });
 
-    it('returns null when the union is absent', () => {
-      expect(parseAuditActions('export type Something = string;')).toBeNull();
-    });
-
-    it('ignores quotes and semicolons inside comments within the union', () => {
-      const src = [
-        'export type AuditAction =',
-        "  // legacy note: keep 'NOT_AN_ACTION'; see docs",
-        "  | 'PATIENT_ADMITTED'",
-        "  | 'VIEW_PATIENT';",
-      ].join('\n');
-      expect(parseAuditActions(src)).toEqual(['PATIENT_ADMITTED', 'VIEW_PATIENT']);
-    });
+describe('clinical mutation audit policy', () => {
+  it('links every failClosed action to an existing test and every serverSideEnforced action to an existing emitter', () => {
+    for (const [action, entry] of Object.entries(CLINICAL_MUTATION_AUDIT_POLICY)) {
+      if (entry.posture === 'failClosed') {
+        expect(fs.existsSync(path.join(ROOT, entry.test)), `${action} -> ${entry.test}`).toBe(true);
+      } else if (entry.posture === 'serverSideEnforced') {
+        expect(fs.existsSync(path.join(ROOT, entry.emitter)), `${action} -> ${entry.emitter}`).toBe(
+          true
+        );
+      } else if (entry.posture === 'bestEffortObservable') {
+        expect(entry.justification.trim().length, action).toBeGreaterThanOrEqual(12);
+      }
+    }
   });
 
-  describe('evaluateAuditPolicy', () => {
-    it('passes when every action is classified exactly once', () => {
-      expect(
-        evaluateAuditPolicy({ actions: ['ACTION_A', 'ACTION_B', 'ACTION_C'], policy: basePolicy })
-      ).toEqual([]);
-    });
-
-    it('fails on an unclassified action (forces a posture decision)', () => {
-      const errors = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C', 'ACTION_NEW'],
-        policy: basePolicy,
+  it('rejects discarded executeWriteAuditEvent outcomes via ESLint while allowing captured outcomes', async () => {
+    const lint = async (code: string) => {
+      const [res] = await eslint.lintText(code, {
+        filePath: path.join(ROOT, 'src/services/auditProbe.ts'),
       });
-      expect(errors.join('\n')).toContain('ACTION_NEW');
-    });
+      return res.messages.filter(m => m.ruleId === 'hhr/no-discarded-audit-outcome');
+    };
 
-    it('fails when an action is declared in two buckets', () => {
-      const errors = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C'],
-        policy: { ...basePolicy, exemptNonMutation: ['ACTION_C', 'ACTION_A'] },
-      });
-      expect(errors.join('\n')).toContain('two buckets');
-    });
+    for (const bad of [
+      'export async function f() { await executeWriteAuditEvent({}); }',
+      'export function f() { void executeWriteAuditEvent({}); }',
+      'export function f() { executeWriteAuditEvent({}); }',
+      'export async function f() { (await executeWriteAuditEvent({}))!; }',
+    ]) {
+      expect(await lint(bad), bad).toHaveLength(1);
+    }
 
-    it('fails when a best-effort action lacks a real justification', () => {
-      const errors = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C'],
-        policy: {
-          ...basePolicy,
-          bestEffortObservable: [{ action: 'ACTION_B', justification: 'x' }],
-        },
-      });
-      expect(errors.join('\n')).toContain('justification');
-    });
-
-    it('fails on a stale policy entry not in the union', () => {
-      const errors = evaluateAuditPolicy({ actions: ['ACTION_A', 'ACTION_C'], policy: basePolicy });
-      expect(errors.join('\n')).toContain('stale');
-    });
-
-    it('fails when a failClosed action does not link a proving test', () => {
-      const errors = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C'],
-        policy: { ...basePolicy, failClosed: [{ action: 'ACTION_A' }] },
-      });
-      expect(errors.join('\n')).toContain('must link a "test"');
-    });
-
-    it('fails when the linked failClosed test is not a src/tests test file', () => {
-      const errors = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C'],
-        policy: { ...basePolicy, failClosed: [{ action: 'ACTION_A', test: 'package.json' }] },
-      });
-      expect(errors.join('\n')).toContain('must link a "test"');
-    });
-
-    it('classifies serverSideEnforced and requires an emitter under functions/', () => {
-      expect(
-        evaluateAuditPolicy({
-          actions: ['ACTION_A', 'ACTION_B', 'ACTION_C', 'ACTION_D'],
-          policy: {
-            ...basePolicy,
-            serverSideEnforced: [{ action: 'ACTION_D', emitter: 'functions/lib/x.js' }],
-          },
-        })
-      ).toEqual([]);
-
-      const bad = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C', 'ACTION_D'],
-        policy: { ...basePolicy, serverSideEnforced: [{ action: 'ACTION_D' }] },
-      });
-      expect(bad.join('\n')).toContain('must declare an "emitter"');
-    });
-
-    it('rejects a failClosed test path that escapes src/tests via traversal', () => {
-      const errors = evaluateAuditPolicy({
-        actions: ['ACTION_A', 'ACTION_B', 'ACTION_C'],
-        policy: {
-          ...basePolicy,
-          failClosed: [{ action: 'ACTION_A', test: 'src/tests/../fixtures/proof.test.ts' }],
-        },
-      });
-      expect(errors.join('\n')).toContain('must link a "test"');
-    });
-  });
-
-  describe('findMissingLinkedFiles', () => {
-    it('flags a failClosed test and a serverSide emitter that do not exist', () => {
-      const errors = findMissingLinkedFiles({
-        failClosed: [{ action: 'A', test: 'src/tests/missing.test.ts' }] as never,
-        serverSideEnforced: [{ action: 'B', emitter: 'functions/missing.js' }] as never,
-        fileExists: () => false,
-      });
-      expect(errors.join('\n')).toContain('missing test file');
-      expect(errors.join('\n')).toContain('missing emitter file');
-    });
-
-    it('passes when the linked files exist', () => {
-      expect(
-        findMissingLinkedFiles({
-          failClosed: [{ action: 'A', test: 'src/tests/x.test.ts' }] as never,
-          serverSideEnforced: [{ action: 'B', emitter: 'functions/x.js' }] as never,
-          fileExists: () => true,
-        })
-      ).toEqual([]);
-    });
-  });
-
-  describe('detectIgnoredAuditOutcomes (compliance: the silent-drop bug class)', () => {
-    it('flags a bare await whose outcome is discarded', () => {
-      const src = 'async function f() {\n  await executeWriteAuditEvent({ action: "X" });\n}';
-      expect(detectIgnoredAuditOutcomes(src)).toHaveLength(1);
-    });
-
-    it('flags a void-discarded call', () => {
-      expect(detectIgnoredAuditOutcomes('void executeWriteAuditEvent(x);')).toHaveLength(1);
-    });
-
-    it('accepts an assigned outcome', () => {
-      expect(
-        detectIgnoredAuditOutcomes('const outcome = await executeWriteAuditEvent({ action: "X" });')
-      ).toEqual([]);
-    });
-
-    it('accepts a returned outcome (with or without await)', () => {
-      expect(detectIgnoredAuditOutcomes('return await executeWriteAuditEvent(x);')).toEqual([]);
-      expect(detectIgnoredAuditOutcomes('const f = () => executeWriteAuditEvent(x);')).toEqual([]);
-    });
-
-    it('ignores imports and type references (not a call)', () => {
-      const src =
-        "import { executeWriteAuditEvent } from '@/x';\n" +
-        'type W = typeof executeWriteAuditEvent;\n' +
-        'let w: Parameters<typeof executeWriteAuditEvent>[0];';
-      expect(detectIgnoredAuditOutcomes(src)).toEqual([]);
-    });
-
-    it('catches ASI statements and single-line conditionals while ignoring comments and strings', () => {
-      const src = [
-        '// executeWriteAuditEvent({ action: "COMMENT" })',
-        'const label = "executeWriteAuditEvent(x)";',
-        'async function f(ok: boolean) {',
-        '  doWork()',
-        '  await executeWriteAuditEvent({ action: "ASI" })',
-        '  if (ok) executeWriteAuditEvent({ action: "IF_BODY" });',
-        '  const cb = () => void executeWriteAuditEvent({ action: "VOID_ARROW" });',
-        '  return cb;',
-        '}',
-      ].join('\n');
-      expect(detectIgnoredAuditOutcomes(src)).toEqual([{ line: 5 }, { line: 6 }, { line: 7 }]);
-    });
-  });
-
-  it('the committed registry classifies every real AuditAction (no drift)', () => {
-    const actions = parseAuditActions(
-      fs.readFileSync(path.join(process.cwd(), 'src/types/auditActionTypes.ts'), 'utf8')
-    );
-    const policy = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'scripts/clinical-mutation-audit-policy.json'),
-        'utf8'
-      )
-    );
-    expect(evaluateAuditPolicy({ actions, policy })).toEqual([]);
+    for (const good of [
+      'export async function f() { const out = await executeWriteAuditEvent({}); return out; }',
+      'export function f() { return executeWriteAuditEvent({}); }',
+    ]) {
+      expect(await lint(good), good).toEqual([]);
+    }
   });
 });

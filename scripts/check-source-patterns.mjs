@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 
-// Text rules over src/: one walk, one read per file, and every rule names its fix.
-// Each rule says which files it reads (`files`), what it rejects (`patterns`) and,
-// when a match can be legitimate, which matched text it accepts (`allowMatch`).
-// The search is textual on purpose: a comment with the forbidden text also fails.
+// Text rules over src/ that complement ESLint (plus the AST empty-on-failure-reads dataflow guard).
+// Standard syntax/import/console/dialog/marker rules live in eslint.config.js.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,10 +16,6 @@ const under =
     prefixes.some(prefix => file.startsWith(prefix));
 const isTestNamed = file => /\.(?:test|spec|stories)\./.test(file);
 const isProduction = file => !file.includes('/tests/') && !isTestNamed(file);
-const importOf = specifier => {
-  const quoted = `['"]${specifier.replace(/[/.]/g, '\\$&')}['"]`;
-  return new RegExp(`(?:from|import)\\s+${quoted}`, 'g');
-};
 const mockOrImportOf = specifier => {
   const quoted = `['"]${specifier.replace(/[/.]/g, '\\$&')}['"]`;
   return new RegExp(`(?:from\\s+${quoted}|mock\\(${quoted})`, 'g');
@@ -34,7 +28,6 @@ const EXPORT = '(?:export[ \\t]+(?:default[ \\t]+)?)?';
 const RULES = [
   {
     id: 'legacy-staff',
-    // Tests and stories beside the code are read too; only src/tests/ is exempt.
     files: file =>
       !under(
         'src/domain/staff/dailyRecordStaffingCompatibility.ts',
@@ -63,82 +56,8 @@ const RULES = [
     fix: 'Estas pruebas de hooks simulan el hook o puerto del que dependen (por ejemplo useCensusEmailDeliveryActions), no el servicio de correo.',
   },
   {
-    id: 'core-console',
-    files: under(
-      'src/services/repositories/',
-      'src/services/exporters/',
-      'src/services/pdf/',
-      'src/services/admin/',
-      'src/features/admin/services/',
-      'src/features/analytics/services/',
-      'src/features/clinical-documents/services/',
-      'src/features/prescriptions/services/',
-      'src/features/wound-care/services/',
-      'src/services/storage/sync/',
-      'src/services/session/',
-      'src/features/rayen-import/'
-    ),
-    patterns: [/\bconsole\.(?:log|info|debug|warn|error)\s*\(/g],
-    fix: 'Usa logger de @/services/utils/loggerService en vez de console.',
-  },
-  {
-    id: 'census-controller-default-runtime',
-    files: file =>
-      under('src/features/census/controllers/')(file) &&
-      !file.includes('.test.') &&
-      file !== 'src/features/census/controllers/censusBrowserRuntimeAdapter.ts',
-    patterns: [/defaultBrowserWindowRuntime/g],
-    fix: 'Solo censusBrowserRuntimeAdapter.ts toma defaultBrowserWindowRuntime; el resto lo recibe del adaptador.',
-  },
-  {
-    id: 'browser-runtime-adapter',
-    files: file =>
-      !isTestNamed(file) &&
-      !under('src/shared/runtime/')(file) &&
-      file !== 'src/features/census/email/controllers/censusEmailBrowserRuntimeController.ts',
-    patterns: [
-      /\bwindow\.alert\(/g,
-      /\bwindow\.confirm\(/g,
-      /\bwindow\.open\(/g,
-      /\bwindow\.location\.reload\(/g,
-      /\bnavigator\.clipboard\b/g,
-    ],
-    fix: 'Pasa por defaultBrowserWindowRuntime (src/shared/runtime/) o recíbelo como dependencia.',
-  },
-  {
-    id: 'native-dialogs',
-    files: file => !isTestNamed(file) && !under('src/shared/runtime/')(file),
-    // A top-level call whose first argument is a string literal is the browser API;
-    // useConfirmDialog takes an options object and member calls (x.confirm) never match.
-    patterns: [/(?<![\w.])(?:alert|confirm|prompt)\s*\(\s*['"`]/g],
-    fix: 'Usa useConfirmDialog o useNotification de @/context/UIContext.',
-  },
-  {
-    id: 'firestore-runtime',
-    // Stories are read too: only tests and specs may import the runtime directly.
-    files: file =>
-      !file.includes('/tests/') &&
-      !/\.(?:test|spec)\./.test(file) &&
-      ![
-        'src/services/storage/firestore/firestoreServiceRuntime.ts',
-        'src/services/repositories/repositoryFirestoreRuntime.ts',
-      ].includes(file),
-    patterns: [importOf('@/services/firebase-runtime/firestoreRuntime')],
-    fix: 'Accede a Firestore por firestoreServiceRuntime.ts o repositoryFirestoreRuntime.ts.',
-  },
-  {
-    id: 'role-permissions-door',
-    files: file => isProduction(file) && !file.startsWith('src/shared/access/'),
-    patterns: [importOf('@/shared/access/rolePermissions')],
-    fix: 'Importa los permisos desde @/shared/access/operationalAccessPolicy.',
-  },
-  {
     id: 'staff-role-copies',
     files: file => isProduction(file) && /\.[jt]sx$/.test(file),
-    // A component per nursing role (NurseX / TensX) is the copy W15-U1 folded back into one.
-    // Only declarations that start a line count, so a string that mentions one does not, and
-    // only components: a function, a component class, or a const bound to a function.
-    // Data such as `const NurseLabels = [...]` stays allowed.
     patterns: [
       new RegExp(`^[ \\t]*${EXPORT}function[ \\t]+${ROLE_NAME}`, 'gm'),
       new RegExp(
@@ -153,21 +72,7 @@ const RULES = [
     fix: 'No copies un componente por rol: pasa role="nurse" | "tens" a StaffSelector o StaffManagerModal y pon lo que difiere en su tabla por rol.',
   },
   {
-    id: 'staff-name-fold',
-    // W16-ID1: comparing staff by a folded name outside the identity module joined two Eloísa IDs
-    // that spell alike («Luz Pena», «Luz Peña») in views, saves and proposals.
-    files: file =>
-      isProduction(file) &&
-      ![
-        'src/services/staff/nurseIdentity.ts',
-        'src/services/staff/eloisaStaffIdentity.ts',
-      ].includes(file),
-    patterns: [/\b(?:nurseIdentityKey|uniqueStaffNames|reconcileNurseCatalogNames)\b/g],
-    fix: 'Decide si dos nombres del personal son la misma persona con @/services/staff/eloisaStaffIdentity (staffPerson, listedStaffPerson, staffRowKey, sameStaffMember, staffNameKey, personSpellings); el nombre plegado solo se usa dentro de ese módulo.',
-  },
-  {
     id: 'staff-name-fold-by-hand',
-    // The same fold written by hand (NFD and dropping marks) in code about nursing staff names.
     files: file =>
       isProduction(file) &&
       under(
@@ -187,7 +92,6 @@ const RULES = [
       ![
         'src/services/staff/nurseIdentity.ts',
         'src/services/staff/eloisaStaffIdentity.ts',
-        // Physicians are another catalog with its own rules.
         'src/services/staff/treatingPhysicianCatalog.ts',
       ].includes(file),
     patterns: [/\.normalize\(\s*['"]NF[KD]{1,2}['"]\s*\)/g],
@@ -198,15 +102,6 @@ const RULES = [
     files: file => isProduction(file),
     patterns: [/(?:\/\/|\/\*|\*)\s*(?:TODO|FIXME|HACK|XXX)\s*(?:[:(]|$)/gm],
     fix: 'No dejes marcadores TODO/FIXME/HACK/XXX en código de producción; resuélvelo ahora o abre un issue/PR.',
-  },
-  {
-    id: 'no-inline-code-import',
-    files: file => isProduction(file),
-    patterns: [
-      /from\s+['"][^'"]+\.(?:[cm]?[jt]sx?)\?inline['"]/g,
-      /import\(\s*['"][^'"]+\.(?:[cm]?[jt]sx?)\?inline['"]\s*\)/g,
-    ],
-    fix: 'No importes módulos de código TypeScript/JavaScript con ?inline; usa import normal para que el grafo de capas lo verifique.',
   },
 ];
 
@@ -231,7 +126,6 @@ export const checkSourcePatterns = (root = process.cwd()) => {
     for (const rule of rules) {
       for (const pattern of rule.patterns) {
         for (const match of source.matchAll(pattern)) {
-          if (rule.allowMatch?.(match[0])) continue;
           const line = source.slice(0, match.index).split('\n').length;
           violations.push({ rule, at: `${file}:${line}`, text: match[0].trim() });
         }
@@ -265,19 +159,10 @@ export const checkSourcePatterns = (root = process.cwd()) => {
     (stderrLines.length > 0 ? `${stderrLines.join('\n')}\n` : '') +
     (emptyReads.status !== 0 ? emptyReads.stderr : '');
 
-  return {
-    status: 1,
-    stdout: '',
-    stderr,
-    violations,
-    fileCount: files.length,
-  };
+  return { status: 1, stdout: '', stderr, violations, fileCount: files.length };
 };
 
-const isDirectCliEntry =
-  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-
-if (isDirectCliEntry) {
+if (Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = checkSourcePatterns(process.cwd());
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);

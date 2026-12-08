@@ -94,6 +94,14 @@ No restaurar solo porque un snapshot existe. Preferir revisar movimientos e inva
 - restaurar una versión vieja borraría altas, traslados, CMA o movimientos aceptados después;
 - el problema es una brecha de visualización y el estado persistido ya contiene la fila correcta.
 
+## Tombstones de movimientos e identidad de episodio
+
+Los movimientos del censo (`discharges`, `transfers`, `cma`) se marcan con borrado lógico para evitar que una cola local antigua los resucite:
+
+- Campos opcionales: `deletedAt` (timestamp ISO), `deletedBy` y `deletedReason` (por defecto `manual_delete`).
+- Un movimiento con `deletedAt` se conserva en el snapshot persistido, no se muestra como activo, no cuenta en exportaciones (PDF, Excel, CSV, MINSAL ni estadísticas) y prevalece frente a snapshots antiguos en el merge.
+- Mientras no exista `clinicalEpisodeId` persistido, el episodio se identifica por `rut + admissionDate/firstSeenDate + admissionTime` (o `rut + admissionDate/firstSeenDate` si falta `admissionTime`; si faltan fechas confiables se trata como ambiguo).
+
 ## Validación después de reparar
 
 Ejecutar como mínimo:

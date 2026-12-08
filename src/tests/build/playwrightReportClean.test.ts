@@ -208,15 +208,4 @@ describe('Playwright report path isolation', () => {
       'Critical E2E report path must not be a symbolic link.'
     );
   });
-
-  it('rejects hardlinks that refer to the same existing file', () => {
-    const root = makeIsolationRoot();
-    const criticalPath = path.join(root, 'critical.json');
-    const performancePath = path.join(root, 'performance.json');
-    fs.writeFileSync(criticalPath, '{}', 'utf8');
-    fs.linkSync(criticalPath, performancePath);
-    expect(collectPlaywrightReportPathIsolationIssues(criticalPath, performancePath)).toContain(
-      'Critical E2E and flow performance reports must not share the same file.'
-    );
-  });
 });

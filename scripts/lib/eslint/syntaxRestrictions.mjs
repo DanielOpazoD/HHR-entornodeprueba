@@ -149,6 +149,63 @@ export const CUDYR_FUNCTIONS_DOOR_RESTRICTION = {
     'Un llamado CUDYR a Functions sale por callCudyrFunction() de src/services/cudyr/cudyrFunctionsCall.ts, con el guard que la operación capturó al empezar (AGENTS.md: cambio de propietario).',
 };
 
+export const FIRESTORE_RUNTIME_IMPORT_RESTRICTION = {
+  selector:
+    ":matches(ImportDeclaration, ImportExpression)[source.value='@/services/firebase-runtime/firestoreRuntime']",
+  message: 'Accede a Firestore por firestoreServiceRuntime.ts o repositoryFirestoreRuntime.ts.',
+};
+
+export const ROLE_PERMISSIONS_DOOR_RESTRICTION = {
+  selector:
+    ":matches(ImportDeclaration, ImportExpression)[source.value='@/shared/access/rolePermissions']",
+  message: 'Importa los permisos desde @/shared/access/operationalAccessPolicy.',
+};
+
+export const CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION = {
+  selector: "Identifier[name='defaultBrowserWindowRuntime']",
+  message:
+    'Solo censusBrowserRuntimeAdapter.ts toma defaultBrowserWindowRuntime; el resto lo recibe del adaptador.',
+};
+
+export const INLINE_CODE_IMPORT_RESTRICTION = {
+  selector:
+    ':matches(ImportDeclaration, ImportExpression)[source.value=/\\.[cm]?[jt]sx?\\?inline$/]',
+  message:
+    'No importes módulos de código TypeScript/JavaScript con ?inline; usa import normal para que el grafo de capas lo verifique.',
+};
+
+export const STAFF_NAME_FOLD_RESTRICTION = {
+  selector: 'Identifier[name=/^(nurseIdentityKey|uniqueStaffNames|reconcileNurseCatalogNames)$/]',
+  message:
+    'Decide si dos nombres del personal son la misma persona con @/services/staff/eloisaStaffIdentity; el nombre plegado solo se usa dentro de ese módulo.',
+};
+
+export const BROWSER_RUNTIME_ADAPTER_RESTRICTIONS = [
+  {
+    selector:
+      "CallExpression[callee.object.name='window'][callee.property.name=/^(alert|confirm|open)$/]",
+    message:
+      'Pasa por defaultBrowserWindowRuntime (src/shared/runtime/) o recíbelo como dependencia.',
+  },
+  {
+    selector:
+      "CallExpression[callee.object.object.name='window'][callee.object.property.name='location'][callee.property.name='reload']",
+    message:
+      'Pasa por defaultBrowserWindowRuntime (src/shared/runtime/) o recíbelo como dependencia.',
+  },
+  {
+    selector: "MemberExpression[object.name='navigator'][property.name='clipboard']",
+    message:
+      'Pasa por defaultBrowserWindowRuntime (src/shared/runtime/) o recíbelo como dependencia.',
+  },
+];
+
+export const NATIVE_DIALOG_RESTRICTION = {
+  selector:
+    "CallExpression[callee.type='Identifier'][callee.name=/^(alert|confirm|prompt)$/]:matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'])",
+  message: 'Usa useConfirmDialog o useNotification de @/context/UIContext.',
+};
+
 const SOURCE_SYNTAX_RESTRICTIONS = [
   ...GLOSSARY_SYNTAX_RESTRICTIONS,
   SESSION_MESSAGE_RESTRICTION,
@@ -159,6 +216,12 @@ const SOURCE_SYNTAX_RESTRICTIONS = [
   ADMIN_TABS_FRAME_RESTRICTION,
   ...ROLE_RESTRICTIONS,
   DAY_WINDOW_RESTRICTION,
+  ...BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
+  NATIVE_DIALOG_RESTRICTION,
+  INLINE_CODE_IMPORT_RESTRICTION,
+  STAFF_NAME_FOLD_RESTRICTION,
+  FIRESTORE_RUNTIME_IMPORT_RESTRICTION,
+  ROLE_PERMISSIONS_DOOR_RESTRICTION,
 ];
 
 // One rule option per file: a later config replaces the whole list, so homes omit only their own.
@@ -195,4 +258,167 @@ export const BASE_MODAL_ENTRYPOINT_RESTRICTION = {
     "ImportSpecifier[imported.name='createPortal'], TSInterfaceDeclaration, TSTypeAliasDeclaration",
   message:
     'BaseModal es la entrada pública: los tipos van en baseModalContracts.ts y el portal en baseModalContent.tsx.',
+};
+
+// `executeWriteAuditEvent` never throws; discarding its returned ApplicationOutcome drops audit
+// failures silently (#129/#130).
+export const discardedAuditOutcomeRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      discarded:
+        'executeWriteAuditEvent(...) nunca lanza excepciones: captura e inspecciona el ApplicationOutcome (o delega en un helper fail-closed) para no descartar fallos de auditoría en silencio.',
+    },
+  },
+  create(context) {
+    const unwrapWrappers = node => {
+      let current = node;
+      while (current.parent) {
+        const { parent } = current;
+        if (parent.type === 'UnaryExpression' && parent.operator === 'void') return true;
+        if (
+          parent.type === 'AwaitExpression' ||
+          parent.type === 'TSAsExpression' ||
+          parent.type === 'TSSatisfiesExpression' ||
+          parent.type === 'TSTypeAssertion' ||
+          parent.type === 'TSNonNullExpression'
+        ) {
+          current = parent;
+          continue;
+        }
+        return parent.type === 'ExpressionStatement';
+      }
+      return false;
+    };
+    return {
+      CallExpression(node) {
+        if (
+          node.callee.type === 'Identifier' &&
+          node.callee.name === 'executeWriteAuditEvent' &&
+          unwrapWrappers(node)
+        ) {
+          context.report({ node, messageId: 'discarded' });
+        }
+      },
+    };
+  },
+};
+
+// Focused/skipped test markers (.only / .skip) are forbidden in unit tests.
+const TEST_ROOTS = new Set(['it', 'test', 'describe']);
+export const testModifierRule = {
+  meta: {
+    type: 'problem',
+    schema: [
+      {
+        type: 'object',
+        properties: { allowSkip: { type: 'boolean' } },
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      modifier: 'No dejes .{{modifier}} en las pruebas unitarias.',
+    },
+  },
+  create(context) {
+    const allowSkip = Boolean(context.options[0]?.allowSkip);
+    const reported = new Set();
+    const collectChain = expr => {
+      if (!expr) return [];
+      if (expr.type === 'Identifier') return [{ name: expr.name, node: expr }];
+      if (expr.type === 'MemberExpression') {
+        const prefix = collectChain(expr.object);
+        if (!prefix.length) return [];
+        const propName = !expr.computed
+          ? expr.property.name
+          : expr.property.type === 'Literal' && typeof expr.property.value === 'string'
+            ? expr.property.value
+            : null;
+        return propName ? [...prefix, { name: propName, node: expr.property }] : [];
+      }
+      if (expr.type === 'CallExpression') return collectChain(expr.callee);
+      if (expr.type === 'TaggedTemplateExpression') return collectChain(expr.tag);
+      if (
+        [
+          'TSAsExpression',
+          'TSTypeAssertion',
+          'TSSatisfiesExpression',
+          'TSNonNullExpression',
+        ].includes(expr.type)
+      ) {
+        return collectChain(expr.expression);
+      }
+      return [];
+    };
+    return {
+      CallExpression(node) {
+        const chain = collectChain(node.callee);
+        const rootIdx = chain.findIndex(part => TEST_ROOTS.has(part.name));
+        if (rootIdx === -1) return;
+        for (const member of chain.slice(rootIdx + 1)) {
+          if (member.name === 'only' || (member.name === 'skip' && !allowSkip)) {
+            if (reported.has(member.node)) continue;
+            reported.add(member.node);
+            context.report({
+              node: member.node,
+              messageId: 'modifier',
+              data: { modifier: member.name },
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
+// `x as unknown as T` and `x as never` bypass assignability checks just like `any`.
+/** @returns {import('eslint').Rule.RuleModule} */
+export const createUnknownCastRule = () => ({
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      forbidden:
+        '«as unknown as» convierte cualquier valor en cualquier tipo sin comprobarlo. Modela el tipo: un solo `as` si TypeScript lo acepta, una guarda de tipo, un tipo estrecho con nombre propio o el tipo que exporta la librería.',
+    },
+  },
+  create(context) {
+    const isUnknownCast = node =>
+      ['TSAsExpression', 'TSTypeAssertion'].includes(node.type) &&
+      node.typeAnnotation.type === 'TSUnknownKeyword';
+    const check = node => {
+      if (isUnknownCast(node.expression)) {
+        context.report({ node, messageId: 'forbidden' });
+      }
+    };
+    return {
+      TSAsExpression: check,
+      TSTypeAssertion: check,
+    };
+  },
+});
+
+export const unknownCastRule = createUnknownCastRule();
+
+export const neverCastRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      forbidden:
+        '«as never» evita la comprobación de tipos igual que `any`. Modela el tipo real: usa una guarda de tipo, un tipo estrecho con nombre propio o el tipo que espera el contrato.',
+    },
+  },
+  create(context) {
+    const check = node => {
+      if (node.typeAnnotation?.type === 'TSNeverKeyword') {
+        context.report({ node, messageId: 'forbidden' });
+      }
+    };
+    return {
+      TSAsExpression: check,
+      TSTypeAssertion: check,
+    };
+  },
 };

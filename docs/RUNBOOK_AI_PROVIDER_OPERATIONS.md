@@ -7,7 +7,7 @@ Operar y diagnosticar los providers AI usados por búsqueda CIE-10, importación
 ## Endpoints sensibles
 
 - `functions/lib/ai/clinicalAiSantiagoFunction.js` (`clinicalAiSantiago` en `southamerica-west1`, rutas `/cie10-search`, `/clinical-document-import`, `/clinical-attachment-name`, `/admin-status`, `/admin-test`)
-- `netlify/functions/eloisa-drift-alert.ts` (diagnóstico 0-PHI opcional de drift estructural de la extensión, vía `netlify/functions/lib/ai-provider.ts`)
+- `netlify/functions/eloisa-drift-alert.ts` (alerta 0-PHI de drift estructural de la extensión hacia correo de soporte)
 
 ## Variables soportadas
 

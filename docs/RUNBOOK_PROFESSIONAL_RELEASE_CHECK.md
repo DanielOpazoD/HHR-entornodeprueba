@@ -45,7 +45,7 @@ Si se cambia un nombre de hoja, columna o formato, actualizar test y consumidor 
 
 ## Bundle y payload
 
-- `exceljs` debe seguir servido como `vendor/exceljs.min.js` bajo demanda, sin chunk duplicado `assets/exceljs.min-*.js`.
+- `exceljs` debe seguir servido como `vendor/exceljs.bare.min.js` bajo demanda, sin chunk duplicado `assets/exceljs*.js`.
 - El shell autenticado debe respetar el budget `app-authenticated-shell`.
 - Si `check:bundle-budget` queda cerca del limite, preferir cortar imports estaticos o lazy-load de UI secundaria antes de subir budgets.
 - Solo subir un budget si el aumento es justificado por una dependencia externa o un cambio de producto deliberado.

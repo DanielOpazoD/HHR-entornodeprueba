@@ -34,9 +34,6 @@ jobs:
         uses: ./.github/actions/setup-ci-chromium
         timeout-minutes: 15
 
-      - name: Validate runtime governance contract
-        run: npm run check:test-governance
-
       - name: Run sync load budget
         run: npm run test:sync-load
         env:

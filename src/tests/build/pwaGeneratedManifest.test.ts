@@ -86,7 +86,7 @@ it('generates the same precache membership that the budget accounts for', async 
       ],
     });
     expect(urls).toEqual(assets.filter(asset => !patterns.some(p => p.test(asset))).sort());
-    expect(urls).not.toContain('assets/clinicalFormDocx-fixture.js');
+    expect(urls).not.toContain('assets/ClinicalFormTool-fixture.js');
     expect(urls).toContain('assets/dexieDailyRecordOutbox-fixture.js');
     expect(urls).toContain('assets/TransferCoverTool-fixture.js');
     expect(urls).toContain('assets/ScoresTool-fixture.js');

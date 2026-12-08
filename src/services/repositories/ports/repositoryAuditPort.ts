@@ -91,7 +91,7 @@ export const logRepositoryConflictAutoMerged = async (
   }
 
   // Surface a failed audit outcome. The caller decides the posture: auto-merge is
-  // best-effort-observable (see scripts/clinical-mutation-audit-policy.json), so it telemeters
+  // best-effort-observable (see CLINICAL_MUTATION_AUDIT_POLICY), so it telemeters
   // rather than aborting — but the failure must not be silently dropped.
   await writeRepositoryAuditEvent(
     'CONFLICT_AUTO_MERGED',

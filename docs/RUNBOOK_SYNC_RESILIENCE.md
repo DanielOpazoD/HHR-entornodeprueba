@@ -74,7 +74,15 @@ Revisar en orden antes de asumir pérdida de datos (`src/hooks/controllers/daily
    - `Requiere revisión`: restaurar solo si la regla automática eligió una verdad clínica incorrecta y confirmar auditoría `CONFLICT_VERSION_RESTORED`.
 4. Salud de convergencia: `healthy` | `recoverable` | `needs_review` | `unsafe` (nunca resolver `unsafe` en automático).
 
-### 5. Reconstruir un día vacío o sin censo
+### 5. Autoridad de servidor, frescura de pestañas inactivas y `revision_mismatch`
+
+Con `settings/rayenImportPolicy` (`schemaVersion: 2`) activo en producción, las reglas rechazan escrituras directas sobre la creación del día, `beds` y `bedTypeOverrides` (frontera irreversible sin rollback por cliente). Todos los guardados completos, reenvíos de cola y parches de camas pasan por `saveDailyRecordWithClinicalAuthoritySantiago` / `patchDailyRecordWithClinicalAuthoritySantiago` (`southamerica-west1`, `mode: 'enforced'`).
+
+- **Pestañas inactivas:** al volver tras inactividad, los campos y acciones clínicas se bloquean hasta confirmar frescura remota (query/refresh, snapshot realtime sin `hasPendingWrites` o escritura aceptada); lectura, historial y documentos siguen disponibles. Revisar `daily_record_resume_refresh_started`, `daily_record_resume_refresh_completed` (`blockedForMs`, target p95 `< 3 s`), `daily_record_clinical_patch_blocked_until_fresh` y `daily_record_resume_refresh_failed`.
+- **Contrato de revisión (`syncContract`):** cada escritura clínica envía `expectedVersion`, `baseRevision`, `recordRevision`, `mutationId`, `clientId`, `tabId` y `changedPaths`. Un rechazo `revision_mismatch` es esperado cuando otro usuario modificó Firestore; no tratarlo como fallo de red ni forzar sobreescritura sin contrastar contra remoto.
+- **Señales a vigilar en `functionsTelemetry` (`service = dailyRecordWriteAuthority`):** aumento de `permission-denied` (roles/claims), `failed-precondition` (duplicados o episodios cerrados activos) o `degenerateFallbackEpisodeKeys > 0`. La telemetría nunca registra PHI (ni RUT, nombre, diagnóstico ni notas).
+
+### 6. Reconstruir un día vacío o sin censo
 
 - Día actual con censo previo: usar **Copiar pacientes del día anterior** (dispara vista previa Eloísa si está disponible).
 - Día histórico confirmado ausente (dentro de ventana admitida): usar **Reconstruir desde Eloísa** con revisión obligatoria (nunca copiar signos vitales actuales al pasado).

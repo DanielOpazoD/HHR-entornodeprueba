@@ -1,6 +1,6 @@
 # Runbook — Correr tests E2E con emulador de Firestore en local
 
-Cómo ejecutar los tests E2E que requieren emulador (flow-performance, critical-emulator, auth resilience, etc.) desde tu máquina. Útil para reproducir fallas de CI localmente o cerrar el estado `flow=unknown` del scorecard antes de un release.
+Cómo ejecutar los tests E2E que requieren emulador (flow-performance, critical-emulator, auth resilience, etc.) desde tu máquina. Útil para reproducir fallas de CI localmente o validar presupuestos de arranque antes de un release.
 
 ## Requisitos
 
@@ -32,7 +32,7 @@ El script `scripts/lib/firebase-emulator-ci.sh:ensure_java_available` intenta es
 
 ## Correr el paquete completo de E2E críticos
 
-Compila la app y lanza en serie los specs emulator-críticos (los que lista `test:e2e:critical` en `package.json`: 20 al 13-11-2026) + el flow-performance spec en un solo run. Limpia el emulador al salir. En CI esos mismos specs se reparten en tres carriles (`scripts/criticalE2ELanes.mjs`); para correr solo uno, pasa su nombre como argumento.
+Compila la app y lanza en serie los specs emulator-críticos (los que lista `test:e2e:critical` en `package.json`: 19 specs) + el flow-performance spec en un solo run. Limpia el emulador al salir. En CI esos mismos specs se reparten en tres carriles (`scripts/criticalE2ELanes.mjs`); para correr solo uno, pasa su nombre como argumento.
 
 ```bash
 bash scripts/run-e2e-critical-emulator-ci.sh
@@ -57,8 +57,7 @@ tras el segundo `--` se pasan a Vitest en ambos grupos. Por ejemplo:
 npm run test:emulator:file -- src/tests/emulator-ui/missingRemoteDay.emulator-ui.test.ts -- --maxWorkers=2
 ```
 
-`npm run test:emulator:sync:ci` conserva las dos suites completas en un emulador. CI corre
-cada una en su job con `-- --suite sync` (`rules-emulator`) y `-- --suite ui` (`emulator-ui`).
+`npm run test:emulator:sync:ci` conserva las dos suites completas en un emulador. En CI, `rules-emulator` ejecuta `npm run test:rules-and-sync:ci` (reglas Firestore + suite sync en una sola sesión de emulador) y `emulator-ui` ejecuta la suite UI con `-- --suite ui`.
 
 Este comando es preferible a correr `npx vitest ... cma-specialty-readback` directamente, porque el test requiere un
 emulador activo y fallará con `ECONNREFUSED 127.0.0.1:8080` si no se lanza dentro de `firebase emulators:exec`.
@@ -72,7 +71,7 @@ Correr `npm run dev -- --host 127.0.0.1 --port 3100` una vez manualmente y matar
 
 ## Correr sólo el flow-performance spec
 
-Más rápido cuando sólo interesa regenerar el artefacto de presupuestos de arranque para el scorecard.
+Más rápido cuando sólo interesa regenerar `reports/e2e/flow-performance-budget.json` para validar presupuestos de arranque.
 
 **El script `test:e2e:flow-performance` corre contra la build de producción (`npm run build && npm run preview`)**, no contra el dev server. Eso significa que las medidas reflejan lo que vería un usuario real en Netlify — dev server queda como comodidad de desarrollo, no como medida de performance.
 
@@ -124,9 +123,9 @@ Si un flow supera el `enforcedMaxMs`, `npm run check:flow-performance-budget` fa
 ## Targets vs. enforced — política corta
 
 - **Enforced max** (`enforcedMaxMs`) = contrato con el usuario. Violarlo bloquea.
-- **Target** (`targetMs`) = objetivo aspiracional. Violarlo degrada el scorecard pero no bloquea.
+- **Target** (`targetMs`) = objetivo aspiracional. Violarlo emite advertencia en `target-violations` pero no bloquea.
 
-No bajar targets sin una investigación documentada del porqué. El scorecard en `target-violations` es información útil, no una falsa alarma.
+No bajar targets sin una investigación documentada del porqué: una advertencia en `target-violations` es señal útil de regresión, no una falsa alarma.
 
 ## Diagnóstico rápido de un flow lento
 

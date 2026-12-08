@@ -1,5 +1,9 @@
-import { createRequire } from 'node:module';
 import type { Plugin, ViteDevServer } from 'vite';
+import {
+  BACKEND_RUNTIME_CONTRACT_VERSION,
+  MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION,
+} from '../../src/constants/runtimeContracts';
+import { CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION } from '../../src/constants/version';
 
 export interface VersionInfo {
   version: string;
@@ -23,22 +27,12 @@ const VERSION_ROUTE = `/${VERSION_ASSET}`;
 const RUNTIME_CONTRACT_ASSET = 'runtime-contract.json';
 const RUNTIME_CONTRACT_ROUTE = `/${RUNTIME_CONTRACT_ASSET}`;
 
-const requireFromHere = createRequire(import.meta.url);
-const readDefaultRuntimeContractInfo = (): RuntimeContractInfo => {
-  const contract = requireFromHere('../../functions/lib/runtime/runtimeContract.js') as {
-    BACKEND_RUNTIME_CONTRACT_VERSION: number;
-    MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION: number;
-    SUPPORTED_SCHEMA_VERSION: number;
-    LEGACY_SCHEMA_FLOOR_VERSION: number;
-  };
-  return {
-    backendRuntimeContractVersion: contract.BACKEND_RUNTIME_CONTRACT_VERSION,
-    minSupportedClientRuntimeContractVersion:
-      contract.MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION,
-    supportedSchemaVersion: contract.SUPPORTED_SCHEMA_VERSION,
-    legacySchemaFloorVersion: contract.LEGACY_SCHEMA_FLOOR_VERSION,
-  };
-};
+const readDefaultRuntimeContractInfo = (): RuntimeContractInfo => ({
+  backendRuntimeContractVersion: BACKEND_RUNTIME_CONTRACT_VERSION,
+  minSupportedClientRuntimeContractVersion: MIN_SUPPORTED_CLIENT_RUNTIME_CONTRACT_VERSION,
+  supportedSchemaVersion: CURRENT_SCHEMA_VERSION,
+  legacySchemaFloorVersion: LEGACY_SCHEMA_VERSION,
+});
 
 export const serializeVersionInfo = (versionInfo: VersionInfo): string =>
   JSON.stringify(versionInfo, null, 2);

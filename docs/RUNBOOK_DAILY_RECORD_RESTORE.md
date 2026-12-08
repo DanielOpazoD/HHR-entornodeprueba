@@ -32,8 +32,8 @@ SAVE-01/02/03. Coordinar primero con quienes trabajan en ese día.
 La cuenta de servicio necesita `datastore.databases.get`, `datastore.entities.get/list` y las
 escrituras de las rutas existentes. El rol HHR `admin` se comprueba en el servidor en cada llamada;
 IAM por sí solo no da acceso desde la pantalla. No se relajan reglas de `clinicalDerived`.
-Los dos callables están en `southamerica-east1`, con 1 GB y 540 segundos. Un despliegue autorizado
-posterior debe verificar ambos nombres en el inventario. Este cambio no los despliega.
+Los dos callables están desplegados en `southamerica-west1`, con 1 GB y 540 segundos. Ante cambios en
+el backend, verificar ambos nombres en el inventario de `validated-functions-deployment`.
 
 ### Ventana y fallos
 
