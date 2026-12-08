@@ -10,7 +10,7 @@
 
 import React, { Suspense, useId, useMemo, useState } from 'react';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { Printer, FlaskConical, PenLine, Stamp, UserRound } from 'lucide-react';
+import { Printer, FlaskConical, Move, PenLine, RotateCcw, Stamp, UserRound } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {
@@ -19,6 +19,7 @@ import {
 } from '@/features/census/components/exam-request/useExamRequestOrders';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+import type { InlineSignatureTransform } from '@/utils/signaturePlacementUtils';
 
 const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 import type { PatientData } from '@/types/domain/patient';
@@ -44,6 +45,9 @@ interface ExamRequestModalProps {
   /** Other candidates that open with their own tab, such as a selection in the census. */
   alsoInclude?: readonly string[];
 }
+
+const DEFAULT_LAB_SIGNATURE_TRANSFORM: InlineSignatureTransform = { x: 0, y: 0, height: 28 };
+const DEFAULT_LAB_STAMP_TRANSFORM: InlineSignatureTransform = { x: 0, y: 0, height: 36 };
 
 const SINGLE_PATIENT_KEY = 'patient';
 
@@ -113,6 +117,19 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
   const signatureUid = useCurrentSignatureUid();
   const signing = useDocumentSignatureSelection(signatureUid);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
+  const [signatureTransform, setSignatureTransform] = useState<InlineSignatureTransform>(
+    DEFAULT_LAB_SIGNATURE_TRANSFORM
+  );
+  const [stampTransform, setStampTransform] = useState<InlineSignatureTransform>(
+    DEFAULT_LAB_STAMP_TRANSFORM
+  );
+  const hasCustomTransform =
+    signatureTransform.x !== DEFAULT_LAB_SIGNATURE_TRANSFORM.x ||
+    signatureTransform.y !== DEFAULT_LAB_SIGNATURE_TRANSFORM.y ||
+    signatureTransform.height !== DEFAULT_LAB_SIGNATURE_TRANSFORM.height ||
+    stampTransform.x !== DEFAULT_LAB_STAMP_TRANSFORM.x ||
+    stampTransform.y !== DEFAULT_LAB_STAMP_TRANSFORM.y ||
+    stampTransform.height !== DEFAULT_LAB_STAMP_TRANSFORM.height;
 
   return (
     <BaseModal
@@ -251,14 +268,35 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
               )}
             </label>
           </div>
-          <button
-            type="button"
-            onClick={() => setSignatureDialogOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
-          >
-            <PenLine size={12} />
-            Configurar firma y timbre
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {signing.hasAnyAsset && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                <Move size={11} className="text-emerald-600" />
+                Arrastra y redimensiona en la hoja
+              </span>
+            )}
+            {hasCustomTransform && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSignatureTransform(DEFAULT_LAB_SIGNATURE_TRANSFORM);
+                  setStampTransform(DEFAULT_LAB_STAMP_TRANSFORM);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
+              >
+                <RotateCcw size={11} />
+                Restablecer posición
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSignatureDialogOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
+            >
+              <PenLine size={12} />
+              Configurar firma y timbre
+            </button>
+          </div>
         </div>
       )}
 
@@ -291,6 +329,10 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
             style={index < orderCount - 1 ? { breakAfter: 'page' } : undefined}
             signatureUrl={signing.signature.url}
             stampUrl={signing.stamp.url}
+            signatureTransform={signatureTransform}
+            stampTransform={stampTransform}
+            onSignatureTransformChange={setSignatureTransform}
+            onStampTransformChange={setStampTransform}
             panel={
               severalPatients
                 ? {

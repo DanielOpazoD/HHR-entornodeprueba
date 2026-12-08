@@ -37,6 +37,12 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
     signatureUid,
     signing,
     printError,
+    signatureBox,
+    stampBox,
+    updateSignatureBox,
+    updateStampBox,
+    hasCustomSignaturePlacement,
+    resetSignaturePlacement,
   } = useImagingLogic({ isOpen, patient });
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const shellModel = buildImagingDialogShellModel(patient);
@@ -131,6 +137,8 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
           handleUndoMark={handleUndoMark}
           signing={signing}
           onConfigureSignature={signatureUid ? () => setSignatureDialogOpen(true) : undefined}
+          hasCustomSignaturePlacement={hasCustomSignaturePlacement}
+          onResetSignaturePlacement={resetSignaturePlacement}
         />
         <ImagingViewer
           selectedDoc={selectedDoc}
@@ -143,6 +151,10 @@ export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = ({
           setActiveText={setActiveText}
           signatureUrl={signing.signature.url}
           stampUrl={signing.stamp.url}
+          signatureBox={signatureBox}
+          stampBox={stampBox}
+          onSignatureBoxChange={updateSignatureBox}
+          onStampBoxChange={updateStampBox}
         />
       </div>
 

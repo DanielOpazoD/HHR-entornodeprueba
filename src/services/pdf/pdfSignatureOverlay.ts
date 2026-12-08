@@ -9,6 +9,10 @@ import type { PDFDocument, PDFImage, PDFPage } from 'pdf-lib';
 export interface PdfSignatureAssets {
   signaturePng?: Uint8Array;
   stampPng?: Uint8Array;
+  /** Optional custom rectangle for signature (bottom-left PDF points), overriding template default. */
+  signatureRect?: PdfBottomLeftRect;
+  /** Optional custom rectangle for stamp (bottom-left PDF points), overriding template default. */
+  stampRect?: PdfBottomLeftRect;
 }
 
 /** Rectangle in standard PDF coordinates (origin at bottom-left of page, in points). */
@@ -173,9 +177,13 @@ export const drawSignatureAndStampOnPdfPage = async (
     assets?.stampPng ? pdf.embedPng(assets.stampPng) : Promise.resolve(undefined),
   ]);
 
-  if (signatureImage && stampImage && !stampRect) {
+  const effectiveSignatureRect = assets?.signatureRect ?? rect;
+  const effectiveStampRect = assets?.stampRect ?? stampRect;
+  const hasExplicitSeparateRects = Boolean(assets?.signatureRect || assets?.stampRect || stampRect);
+
+  if (signatureImage && stampImage && !hasExplicitSeparateRects) {
     const placements = computeSignatureAndStampPlacements(
-      rect,
+      effectiveSignatureRect,
       { width: signatureImage.width, height: signatureImage.height },
       { width: stampImage.width, height: stampImage.height }
     );
@@ -185,10 +193,13 @@ export const drawSignatureAndStampOnPdfPage = async (
   }
 
   if (signatureImage) {
-    page.drawImage(signatureImage, fitImageInsideRect(signatureImage, rect));
+    page.drawImage(signatureImage, fitImageInsideRect(signatureImage, effectiveSignatureRect));
   }
   if (stampImage) {
-    page.drawImage(stampImage, fitImageInsideRect(stampImage, stampRect ?? rect));
+    page.drawImage(
+      stampImage,
+      fitImageInsideRect(stampImage, effectiveStampRect ?? effectiveSignatureRect)
+    );
   }
   return Boolean(signatureImage || stampImage);
 };

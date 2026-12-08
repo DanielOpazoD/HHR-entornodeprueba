@@ -29,6 +29,28 @@ const SOLICITUD_HEIGHT_PT = 936;
 const A4_WIDTH_PT = 595.25;
 const A4_HEIGHT_PT = 842;
 
+export const getImagingDocumentPageGeometry = (selectedDoc: DocumentOption) => {
+  if (selectedDoc === 'encuesta') {
+    return {
+      pageWidth: LETTER_WIDTH_PT,
+      pageHeight: LETTER_HEIGHT_PT,
+      defaultRect: ENCUESTA_SIGNATURE_RECT,
+    };
+  }
+  if (selectedDoc === 'consentimiento') {
+    return {
+      pageWidth: A4_WIDTH_PT,
+      pageHeight: A4_HEIGHT_PT,
+      defaultRect: CONSENTIMIENTO_SIGNATURE_RECT,
+    };
+  }
+  return {
+    pageWidth: LETTER_WIDTH_PT,
+    pageHeight: SOLICITUD_HEIGHT_PT,
+    defaultRect: SOLICITUD_SIGNATURE_RECT,
+  };
+};
+
 const fieldWidth = (field: { maxWidth: number }, pageWidthPt: number): string =>
   `${((field.maxWidth / pageWidthPt) * 100).toFixed(2)}%`;
 

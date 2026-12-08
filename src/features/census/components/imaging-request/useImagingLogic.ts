@@ -12,6 +12,13 @@ import {
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+import {
+  buildDefaultNormalizedPlacement,
+  normalizedBoxToPdfBottomLeftRect,
+  type NormalizedSignatureBox,
+  type NormalizedSignaturePlacement,
+} from '@/utils/signaturePlacementUtils';
+import { getImagingDocumentPageGeometry } from './imagingViewerController';
 
 interface UseImagingLogicProps {
   isOpen: boolean;
@@ -33,8 +40,48 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
   const [toolMode, setToolMode] = useState<'cross' | 'text'>('cross');
   const [activeText, setActiveText] = useState<ActiveTextMark | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
+  const [customPlacements, setCustomPlacements] = useState<
+    Partial<Record<DocumentOption, NormalizedSignaturePlacement>>
+  >({});
   const signatureUid = useCurrentSignatureUid();
   const signing = useDocumentSignatureSelection(isOpen ? signatureUid : null);
+
+  const pageGeometry = getImagingDocumentPageGeometry(selectedDoc);
+  const defaultPlacement = buildDefaultNormalizedPlacement(
+    pageGeometry.defaultRect,
+    pageGeometry.pageWidth,
+    pageGeometry.pageHeight,
+    {
+      hasSignature: Boolean(signing.signature.url),
+      hasStamp: Boolean(signing.stamp.url),
+    }
+  );
+  const activeCustom = customPlacements[selectedDoc];
+  const signatureBox = activeCustom?.signature ?? defaultPlacement.signature;
+  const stampBox = activeCustom?.stamp ?? defaultPlacement.stamp;
+  const hasCustomSignaturePlacement = Boolean(activeCustom?.signature || activeCustom?.stamp);
+
+  const updateSignatureBox = (next: NormalizedSignatureBox) => {
+    setCustomPlacements(prev => ({
+      ...prev,
+      [selectedDoc]: { ...prev[selectedDoc], signature: next },
+    }));
+  };
+
+  const updateStampBox = (next: NormalizedSignatureBox) => {
+    setCustomPlacements(prev => ({
+      ...prev,
+      [selectedDoc]: { ...prev[selectedDoc], stamp: next },
+    }));
+  };
+
+  const resetSignaturePlacement = () => {
+    setCustomPlacements(prev => {
+      const next = { ...prev };
+      delete next[selectedDoc];
+      return next;
+    });
+  };
 
   // Debounce the physician name input
   useEffect(() => {
@@ -52,15 +99,34 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     setToolMode(closedState.toolMode);
     setActiveText(closedState.activeText);
     setPrintError(null);
+    setCustomPlacements({});
   }
 
   const handlePrint = async () => {
     setIsPrinting(true);
     setPrintError(null);
     try {
+      const rectOverrides = hasCustomSignaturePlacement
+        ? {
+            signatureRect: signing.signature.url
+              ? normalizedBoxToPdfBottomLeftRect(
+                  signatureBox,
+                  pageGeometry.pageWidth,
+                  pageGeometry.pageHeight
+                )
+              : undefined,
+            stampRect: signing.stamp.url
+              ? normalizedBoxToPdfBottomLeftRect(
+                  stampBox,
+                  pageGeometry.pageWidth,
+                  pageGeometry.pageHeight
+                )
+              : undefined,
+          }
+        : undefined;
       const [imagingPdfService, signatureAssets] = await Promise.all([
         loadImagingPdfService(),
-        signing.resolvePdfAssets(),
+        signing.resolvePdfAssets(rectOverrides),
       ]);
       await runImagingPrintAction(
         imagingPdfService,
@@ -123,5 +189,11 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     signatureUid,
     signing,
     printError,
+    signatureBox,
+    stampBox,
+    updateSignatureBox,
+    updateStampBox,
+    hasCustomSignaturePlacement,
+    resetSignaturePlacement,
   };
 };

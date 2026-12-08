@@ -1,5 +1,15 @@
 import React from 'react';
-import { PenLine, Settings2, Stamp, Target, Type, Undo2, Upload } from 'lucide-react';
+import {
+  Move,
+  PenLine,
+  RotateCcw,
+  Settings2,
+  Stamp,
+  Target,
+  Type,
+  Undo2,
+  Upload,
+} from 'lucide-react';
 import { DocumentOption, DocumentTypeOption } from './types';
 import type { CustomMark } from '@/features/census/components/imaging-request/imagingRequestPdfService';
 import type { DocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
@@ -16,6 +26,8 @@ interface ImagingSidebarProps {
   handleUndoMark: () => void;
   signing?: DocumentSignatureSelection;
   onConfigureSignature?: () => void;
+  hasCustomSignaturePlacement?: boolean;
+  onResetSignaturePlacement?: () => void;
 }
 
 export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
@@ -30,6 +42,8 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
   handleUndoMark,
   signing,
   onConfigureSignature,
+  hasCustomSignaturePlacement,
+  onResetSignaturePlacement,
 }) => {
   return (
     <div className="w-72 flex-shrink-0 self-start max-h-full overflow-y-auto rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50/60 shadow-sm ring-1 ring-black/[0.02]">
@@ -175,6 +189,24 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
               </div>
             ))}
           </div>
+          {signing.hasAnyAsset && (
+            <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+              <span className="inline-flex items-center gap-1">
+                <Move size={10} className="shrink-0 text-indigo-500" />
+                Arrastra y redimensiona en la vista previa
+              </span>
+              {hasCustomSignaturePlacement && onResetSignaturePlacement && (
+                <button
+                  type="button"
+                  onClick={onResetSignaturePlacement}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-indigo-300 hover:text-indigo-600"
+                >
+                  <RotateCcw size={10} />
+                  Restablecer
+                </button>
+              )}
+            </div>
+          )}
           {(signing.signature.error || signing.stamp.error) && (
             <p role="alert" className="mt-1.5 text-[11px] text-rose-600">
               {signing.signature.error || signing.stamp.error}
