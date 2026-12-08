@@ -78,7 +78,7 @@ export const usePharmacyActPdf = (
     currentPdf,
     prepare,
     download: async (): Promise<void> => {
-      const result = currentPdf;
+      const result = currentPdf ?? (await prepare());
       if (!result) return;
       try {
         if (latest.current !== result.fingerprint) return;
@@ -90,9 +90,11 @@ export const usePharmacyActPdf = (
         onNotice('No se pudo descargar el PDF. Vuelve a intentarlo.');
       }
     },
-    print: (): void => {
-      if (currentPdf && latest.current === currentPdf.fingerprint)
-        printLibraryDocument(currentPdf.url);
+    print: async (): Promise<void> => {
+      const result = currentPdf ?? (await prepare());
+      if (result && latest.current === result.fingerprint) {
+        printLibraryDocument(result.url);
+      }
     },
   };
 };

@@ -4,8 +4,8 @@
  * into the clinical document.
  */
 
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { FlaskConical, Loader2, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { FlaskConical, Loader2 } from 'lucide-react';
 import {
   getLabResults,
   buildLabSummaryText,
@@ -13,6 +13,10 @@ import {
   fetchSyslabExamDetails,
 } from '@/features/laboratory';
 import type { LabResultRow } from '@/types/domain/labExamTypes';
+import {
+  ClinicalDocumentAsyncPopoverShell,
+  useActiveEscapeSession,
+} from './ClinicalDocumentInsertPopover';
 
 interface ClinicalDocumentLabInsertDialogProps {
   patientRut: string;
@@ -81,26 +85,7 @@ const ClinicalDocumentLabInsertSession: React.FC<ClinicalDocumentLabInsertDialog
   const [isLoading, setIsLoading] = useState(true);
   const [isInserting, setIsInserting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const isActive = useRef(true);
-
-  useLayoutEffect(() => {
-    isActive.current = true;
-    return () => {
-      isActive.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        isActive.current = false;
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  const { isActive, handleClose } = useActiveEscapeSession(onClose);
 
   // Load exams: first from Firestore cache, then live from Syslab
   useEffect(() => {
@@ -155,7 +140,7 @@ const ClinicalDocumentLabInsertSession: React.FC<ClinicalDocumentLabInsertDialog
     return () => {
       cancelled = true;
     };
-  }, [patientRut]);
+  }, [isActive, patientRut]);
 
   const handleSelect = async (exam: ExamOption) => {
     if (!isActive.current) return;
@@ -191,67 +176,45 @@ const ClinicalDocumentLabInsertSession: React.FC<ClinicalDocumentLabInsertDialog
     }
   };
 
-  const handleClose = () => {
-    isActive.current = false;
-    onClose();
-  };
-
   return (
-    <div className="absolute right-0 top-10 z-50 w-80 rounded-xl border border-emerald-200 bg-white shadow-xl">
-      <div className="flex items-center justify-between border-b border-emerald-100 px-3 py-2">
-        <div className="flex items-center gap-1.5">
-          <FlaskConical size={13} className="text-emerald-600" />
-          <span className="text-[11px] font-bold text-slate-700">Insertar Laboratorio</span>
-        </div>
+    <ClinicalDocumentAsyncPopoverShell
+      widthClass="w-80"
+      borderClass="border-emerald-200"
+      headerBorderClass="border-emerald-100"
+      bodyMaxHeightClass="max-h-64"
+      icon={<FlaskConical size={13} className="text-emerald-600" />}
+      title="Insertar Laboratorio"
+      closeLabel="Cerrar laboratorio"
+      onClose={handleClose}
+      isLoading={isLoading}
+      loadingLabel="Cargando exámenes..."
+      spinnerClass="text-emerald-500"
+      error={error}
+      isEmpty={exams.length === 0}
+      emptyLabel="No hay exámenes disponibles para este paciente."
+    >
+      {exams.map(exam => (
         <button
+          key={exam.id}
           type="button"
-          aria-label="Cerrar laboratorio"
-          onClick={handleClose}
-          className="text-slate-400 hover:text-slate-600"
+          disabled={isInserting !== null}
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => handleSelect(exam)}
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-emerald-50 disabled:opacity-50"
         >
-          <X size={14} />
-        </button>
-      </div>
-
-      <div className="max-h-64 overflow-y-auto p-2">
-        {isLoading && (
-          <div className="flex items-center justify-center py-6">
-            <Loader2 size={16} className="animate-spin text-emerald-500" />
-            <span className="ml-2 text-[11px] text-slate-400">Cargando exámenes...</span>
-          </div>
-        )}
-
-        {error && <p className="px-2 py-3 text-center text-[11px] text-red-600">{error}</p>}
-
-        {!isLoading && exams.length === 0 && !error && (
-          <p className="px-2 py-6 text-center text-[11px] text-slate-400">
-            No hay exámenes disponibles para este paciente.
-          </p>
-        )}
-
-        {exams.map(exam => (
-          <button
-            key={exam.id}
-            type="button"
-            disabled={isInserting !== null}
-            onMouseDown={event => event.preventDefault()}
-            onClick={() => handleSelect(exam)}
-            className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-emerald-50 disabled:opacity-50"
-          >
-            <div>
-              <span className="text-[12px] font-semibold text-slate-700">{exam.label}</span>
-              <span className="ml-2 text-[9px] text-slate-400">#{exam.id}</span>
-              {exam.needsFetch && (
-                <span className="ml-1 text-[8px] text-amber-500">(requiere descarga)</span>
-              )}
-            </div>
-            {isInserting === exam.id && (
-              <Loader2 size={12} className="animate-spin text-emerald-500" />
+          <div>
+            <span className="text-[12px] font-semibold text-slate-700">{exam.label}</span>
+            <span className="ml-2 text-[9px] text-slate-400">#{exam.id}</span>
+            {exam.needsFetch && (
+              <span className="ml-1 text-[8px] text-amber-500">(requiere descarga)</span>
             )}
-          </button>
-        ))}
-      </div>
-    </div>
+          </div>
+          {isInserting === exam.id && (
+            <Loader2 size={12} className="animate-spin text-emerald-500" />
+          )}
+        </button>
+      ))}
+    </ClinicalDocumentAsyncPopoverShell>
   );
 };
 

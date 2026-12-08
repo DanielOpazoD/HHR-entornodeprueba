@@ -53,6 +53,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
   onBack,
   onClose,
   onGeneratePdf,
+  onPrintPdf,
   onDirtyChange,
   exportContext: externalExportContext = '',
   exportFields,
@@ -163,21 +164,27 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
       setNotice(resolveClinicalErrorMessage(error, 'No se pudo cargar el borrador.'));
     }
   };
-  const generate = async (mode: 'print' | 'editable'): Promise<void> => {
+  const runExport = async (
+    task: (
+      snapshotValues: MedifValues,
+      snapshotPreferences: MedifPreferences,
+      signal: AbortSignal
+    ) => Promise<void>,
+    successNotice: string
+  ): Promise<void> => {
     if (exportController.current) return;
     const controller = new AbortController();
     exportController.current = controller;
     setBusy(true);
     setNotice('');
     try {
-      await onGeneratePdf(
+      await task(
         { ...values },
         { ...preferences, hiddenFieldIds: [...preferences.hiddenFieldIds] },
-        mode,
         controller.signal
       );
       if (controller.signal.aborted) return;
-      setNotice(mode === 'print' ? 'PDF imprimible preparado.' : 'PDF editable preparado.');
+      setNotice(successNotice);
     } catch (error) {
       if (controller.signal.aborted) return;
       setNotice(
@@ -187,6 +194,20 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
       exportController.current = null;
       if (mounted.current) setBusy(false);
     }
+  };
+  const generate = (mode: 'print' | 'editable'): Promise<void> =>
+    runExport(
+      (snapshotValues, snapshotPreferences, signal) =>
+        onGeneratePdf(snapshotValues, snapshotPreferences, mode, signal),
+      mode === 'print' ? 'PDF imprimible preparado.' : 'PDF editable preparado.'
+    );
+  const printNow = (): Promise<void> => {
+    if (!onPrintPdf) return Promise.resolve();
+    return runExport(
+      (snapshotValues, snapshotPreferences, signal) =>
+        onPrintPdf(snapshotValues, snapshotPreferences, signal),
+      'Diálogo de impresión abierto.'
+    );
   };
   const openField = (id: string): void => {
     const canonical = getMedifCanonicalFieldId(id);
@@ -369,11 +390,22 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
             type="button"
             disabled={busy || exportBlocked}
             onClick={() => void generate('print')}
-            className={buttonClassName('primary')}
+            className={onPrintPdf ? MEDIF_SECONDARY_BUTTON : buttonClassName('primary')}
           >
-            <Printer size={14} aria-hidden="true" />
+            <Download size={13} aria-hidden="true" />
             {busy ? 'Preparando PDF…' : 'PDF imprimible'}
           </button>
+          {onPrintPdf && (
+            <button
+              type="button"
+              disabled={busy || exportBlocked}
+              onClick={() => void printNow()}
+              className={buttonClassName('primary')}
+            >
+              <Printer size={14} aria-hidden="true" />
+              {busy ? 'Preparando PDF…' : 'Imprimir'}
+            </button>
+          )}
         </div>
         {notice && (
           <p role="status" className="medif-notice">

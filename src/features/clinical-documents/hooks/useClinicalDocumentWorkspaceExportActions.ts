@@ -11,6 +11,7 @@ import { recordCriticalClinicalAction } from '@/services/observability/criticalC
 import type { OperationalTelemetryStatus } from '@/shared/observability/operationalTelemetryTypes';
 import type { OperationalTelemetryOperation } from '@/shared/observability/operationalTelemetryOperations';
 import { useAuditContext } from '@/context/AuditContext';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { resolveClinicalDocumentExceptionMessage } from './clinicalDocumentWorkspaceActionSupport';
 
 interface NotificationPort {
@@ -43,15 +44,12 @@ const openClinicalDocumentPrint = async (
 };
 
 const downloadClinicalDocumentJson = (document: ClinicalDocumentRecord) => {
-  const blob = new Blob([stringifyClinicalDocumentJsonExport(document)], {
-    type: 'application/json;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = window.document.createElement('a');
-  anchor.href = url;
-  anchor.download = buildClinicalDocumentJsonFileName(document);
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(
+    new Blob([stringifyClinicalDocumentJsonExport(document)], {
+      type: 'application/json;charset=utf-8',
+    }),
+    buildClinicalDocumentJsonFileName(document)
+  );
 };
 
 const recordClinicalDocumentExportCriticalAction = ({

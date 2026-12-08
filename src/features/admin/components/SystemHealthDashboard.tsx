@@ -11,6 +11,7 @@ import {
 } from '@/services/admin/healthService';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { SystemHealthIncidentDetailPanel } from './SystemHealthIncidentDetailPanel';
 import { SystemHealthIncidentQueue } from './SystemHealthIncidentQueue';
 import { SystemHealthSyncConvergencePanel } from './SystemHealthSyncConvergencePanel';
@@ -293,13 +294,10 @@ export const SystemHealthDashboard = () => {
 
   const handleExportCsv = () => {
     const csv = exportSystemHealthIncidentsCsv(incidentQueue);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `salud-usuarios-${selectedDate}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      `salud-usuarios-${selectedDate}.csv`
+    );
   };
 
   return (

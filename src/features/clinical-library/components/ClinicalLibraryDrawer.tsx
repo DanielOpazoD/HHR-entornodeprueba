@@ -36,7 +36,7 @@ const ClinicalFormExitConfirmation = lazyWithRetry(() =>
   loadClinicalFormTool().then(module => ({ default: module.LibraryExitConfirmation }))
 );
 const PharmacyExitConfirmation = lazyWithRetry(() =>
-  loadPharmacyTool().then(module => ({ default: module.PharmacyExitConfirmation }))
+  loadPharmacyTool().then(module => ({ default: module.LibraryExitConfirmation }))
 );
 
 export interface LibraryDocumentActions {
@@ -223,14 +223,18 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
               title={
                 activeToolId === 'clinical-checklists'
                   ? '¿Salir de la plantilla?'
-                  : activeFormId
-                    ? '¿Salir del formulario?'
-                    : undefined
+                  : isPharmacyTool
+                    ? '¿Salir del acta de farmacia?'
+                    : activeFormId
+                      ? '¿Salir del formulario?'
+                      : undefined
               }
               message={
                 activeToolId === 'clinical-checklists'
                   ? 'Se descartarán los cambios de la plantilla que aún no has guardado.'
-                  : undefined
+                  : isPharmacyTool
+                    ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
+                    : undefined
               }
               onCancel={cancelExit}
               onConfirm={() => {

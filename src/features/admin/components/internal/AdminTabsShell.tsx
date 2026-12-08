@@ -29,37 +29,45 @@ export const AdminTabsShell: React.FC<AdminTabsShellProps> = ({
 }) => {
   const [activeTabId, setActiveTabId] = useState(tabs[0]?.id);
   const activeTab = tabs.find(tab => tab.id === activeTabId);
+  const showTabStrip = tabs.length > 1;
 
   return (
     <div className="animate-fade-in font-sans pb-16">
       <div className="bg-white border-b border-slate-200 px-6 py-3 shadow-sm sticky top-[var(--hhr-navbar-height)] z-20">
         <div className="max-w-[1400px] mx-auto flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2 pr-4 border-r border-slate-200">
+          <div
+            className={clsx(
+              'flex items-center gap-2',
+              showTabStrip && 'pr-4 border-r border-slate-200'
+            )}
+          >
             <TitleIcon size={16} className="text-slate-500" />
             <h1 className="text-sm font-bold text-slate-800">{title}</h1>
           </div>
 
-          <div className="flex gap-1 flex-wrap">
-            {tabs.map(tab => {
-              const Icon = tab.icon;
-              const isActive = tab.id === activeTabId;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTabId(tab.id)}
-                  className={clsx(
-                    'px-3 py-1.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5',
-                    isActive
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  )}
-                >
-                  <Icon size={13} className={isActive ? '' : tab.color} />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          {showTabStrip && (
+            <div className="flex gap-1 flex-wrap">
+              {tabs.map(tab => {
+                const Icon = tab.icon;
+                const isActive = tab.id === activeTabId;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTabId(tab.id)}
+                    className={clsx(
+                      'px-3 py-1.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5',
+                      isActive
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    )}
+                  >
+                    <Icon size={13} className={isActive ? '' : tab.color} />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

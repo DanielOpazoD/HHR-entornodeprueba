@@ -2,12 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyMedifValues } from '@/features/clinical-library/domain/medifDraft';
 import { emptyMedifPreferences } from '@/features/clinical-library/domain/medifPreferences';
 
-const { createPdf, saveAs } = vi.hoisted(() => ({ createPdf: vi.fn(), saveAs: vi.fn() }));
+const { createPdf, saveAs, printDoc } = vi.hoisted(() => ({
+  createPdf: vi.fn(),
+  saveAs: vi.fn(),
+  printDoc: vi.fn(),
+}));
 vi.mock('@/features/clinical-library/services/medifPdf', () => ({
   createMedifPdf: createPdf,
   MEDIF_TEMPLATE_URL: '/synthetic-medif.pdf',
 }));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: saveAs }));
+vi.mock('@/features/clinical-library/services/libraryDocumentActions', () => ({
+  printLibraryDocument: printDoc,
+}));
 
 describe('MEDIF download cancellation', () => {
   beforeEach(() => {
@@ -143,6 +150,31 @@ describe('MEDIF download cancellation', () => {
       await downloadMedifPdf(emptyMedifValues(), emptyMedifPreferences(), 'editable');
       expect(saveAs).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), 'MEDIF-editable.pdf');
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prints the flattened MEDIF PDF inline and revokes the temporary blob URL', async () => {
+    vi.useFakeTimers();
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:medif-print');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    try {
+      const { printMedifPdf } = await import('@/features/clinical-library/services/medifDownload');
+      await printMedifPdf(emptyMedifValues(), emptyMedifPreferences());
+      expect(createPdf).toHaveBeenCalledWith(
+        expect.any(ArrayBuffer),
+        expect.anything(),
+        expect.anything(),
+        'print',
+        undefined
+      );
+      expect(printDoc).toHaveBeenCalledExactlyOnceWith('blob:medif-print');
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:medif-print');
+    } finally {
+      createObjectURL.mockRestore();
+      revokeObjectURL.mockRestore();
       vi.useRealTimers();
     }
   });

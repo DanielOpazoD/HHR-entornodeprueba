@@ -56,7 +56,9 @@ describe('pharmacy PDF session', () => {
     await act(async () => {
       await result.current.download();
     });
-    act(() => result.current.print());
+    await act(async () => {
+      await result.current.print();
+    });
     expect(generate).toHaveBeenCalledOnce();
     expect(saveAs).toHaveBeenCalledWith(
       expect.any(Blob),
@@ -65,12 +67,16 @@ describe('pharmacy PDF session', () => {
     expect(print).toHaveBeenCalledWith('blob:pharmacy-test');
     rerender({ value: { ...draft, paperSize: 'letter' } });
     expect(result.current.currentPdf).toBeNull();
-    act(() => result.current.print());
+    await act(async () => {
+      await result.current.print();
+    });
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(print).toHaveBeenCalledTimes(2);
     await act(async () => {
       await result.current.download();
     });
-    expect(print).toHaveBeenCalledOnce();
-    expect(saveAs).toHaveBeenCalledOnce();
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(saveAs).toHaveBeenCalledTimes(2);
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pharmacy-test');
   });

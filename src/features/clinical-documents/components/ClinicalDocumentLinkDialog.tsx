@@ -12,6 +12,7 @@ import {
   buildClinicalDocumentLinkHtml,
   validateLinkConfig,
 } from '@/features/clinical-documents/controllers/clinicalDocumentLinkController';
+import { ClinicalDocumentPopoverActions } from './ClinicalDocumentInsertPopover';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -122,23 +123,11 @@ export const ClinicalDocumentLinkDialog: React.FC<ClinicalDocumentLinkDialogProp
       )}
 
       {/* Actions */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={handleInsert}
-          disabled={!!validationError}
-          className="flex-1 rounded-md bg-sky-600 px-3 py-1 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-50 transition-colors"
-        >
-          Insertar
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex-1 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-600 hover:bg-slate-50 transition-colors"
-        >
-          Cancelar
-        </button>
-      </div>
+      <ClinicalDocumentPopoverActions
+        onInsert={handleInsert}
+        onClose={onClose}
+        insertDisabled={!!validationError}
+      />
     </div>
   );
 };

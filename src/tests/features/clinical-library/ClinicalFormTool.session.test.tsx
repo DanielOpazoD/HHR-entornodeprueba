@@ -16,8 +16,8 @@ vi.mock('@/services/user-profile/userSignatureService', async importOriginal => 
   ...(await importOriginal<typeof import('@/services/user-profile/userSignatureService')>()),
   userSignatureService: { load: mocks.load },
 }));
-vi.mock('@/features/clinical-library/services/sicFormPdf', () => ({
-  generateSicFormPdf: mocks.pdf,
+vi.mock('@/features/clinical-library/services/clinicalFormPdf', () => ({
+  generateClinicalFormPdf: mocks.pdf,
 }));
 
 const Wrapper = ({ uid }: { uid: string }) => (

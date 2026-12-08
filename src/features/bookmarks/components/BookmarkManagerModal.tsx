@@ -4,7 +4,6 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ChevronUp, ChevronDown, Trash2, Edit2, GripVertical, Save } from 'lucide-react';
 import { deleteBookmark, reorderBookmarks } from '@/features/bookmarks/services/bookmarkService';
-import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { useOptionalUI } from '@/context/UIContext';
 import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -57,26 +56,24 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
       onClose();
     } catch (error) {
       bookmarkLogger.error('Error saving bookmark order', error);
-      if (ui) {
-        ui.error('Error al guardar el orden');
-      } else {
-        defaultBrowserWindowRuntime.alert('Error al guardar el orden');
-      }
+      ui?.error('Error al guardar el orden');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    const confirmed = ui
-      ? await ui.confirm({
-          title: 'Eliminar marcador',
-          message: '¿Eliminar este marcador?',
-          confirmText: 'Eliminar',
-          cancelText: 'Cancelar',
-          variant: 'danger',
-        })
-      : defaultBrowserWindowRuntime.confirm('¿Eliminar este marcador?');
+    if (!ui) {
+      bookmarkLogger.warn('Cannot confirm bookmark deletion outside UIProvider');
+      return;
+    }
+    const confirmed = await ui.confirm({
+      title: 'Eliminar marcador',
+      message: '¿Eliminar este marcador?',
+      confirmText: 'Eliminar',
+      cancelText: 'Cancelar',
+      variant: 'danger',
+    });
     if (confirmed) {
       await deleteBookmark(id);
     }

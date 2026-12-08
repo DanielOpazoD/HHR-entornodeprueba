@@ -129,7 +129,10 @@ describe('pharmacy act tool', () => {
     );
     fireEvent.change(screen.getByLabelText('Cantidad (comprimido)'), { target: { value: '3' } });
     expect(screen.queryByTitle('Vista previa · Devolución de fármacos')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Imprimir' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar' }));
+    await waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTitle('Vista previa · Devolución de fármacos')).toBeInTheDocument();
   });
 
   it('supports multiple lines and explicit manual entry without treating it as official arsenal', () => {
@@ -186,8 +189,8 @@ describe('pharmacy act tool', () => {
       fireEvent.change(paperSize, { target: { value: 'letter' } });
       expect(paperSize).toHaveValue('letter');
       expect(screen.queryByTitle(preview)).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Descargar' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Descargar' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Imprimir' })).toBeEnabled();
       expect(screen.getByLabelText('Nombre del responsable')).toHaveValue('Profesional A');
       expect(screen.getByLabelText('RUT del responsable')).toHaveValue('12.345.678-5');
       expect(screen.getByLabelText('Cantidad (comprimido)')).toHaveValue('4');

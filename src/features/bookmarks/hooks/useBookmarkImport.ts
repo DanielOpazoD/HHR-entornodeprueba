@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ChangeEvent, RefObject } from 'react';
 import { importBookmarksFromJson } from '@/features/bookmarks/services/bookmarkService';
-import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import { useOptionalUI } from '@/context/UIContext';
 
 interface UseBookmarkImportResult {
@@ -34,17 +34,10 @@ export const useBookmarkImport = (): UseBookmarkImportResult => {
         }
 
         await importBookmarksFromJson(content);
-        if (ui) {
-          ui.success('Marcadores importados con éxito');
-        } else {
-          defaultBrowserWindowRuntime.alert('Marcadores importados con éxito');
-        }
-      } catch (_error) {
-        if (ui) {
-          ui.error('Error al importar marcadores');
-        } else {
-          defaultBrowserWindowRuntime.alert('Error al importar marcadores');
-        }
+        ui?.success('Marcadores importados con éxito');
+      } catch (error) {
+        bookmarkLogger.error('Error importing bookmarks from file', error);
+        ui?.error('Error al importar marcadores');
       } finally {
         setIsImporting(false);
         if (fileInputRef.current) {

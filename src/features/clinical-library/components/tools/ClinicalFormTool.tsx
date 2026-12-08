@@ -72,73 +72,35 @@ export const ClinicalFormTool: React.FC<Props> = props => {
   const uid = user?.uid && user.uid !== BOOTSTRAP_PLACEHOLDER_UID ? user.uid : null;
   const sessionKey = `${uid}:${epoch}`;
   return getClinicalForm(props.formId).internalOnly ? (
-    <InternalForm key={`${props.formId}:${sessionKey}`} {...props} uid={uid} />
-  ) : (
-    <PatientForm key={sessionKey} {...props} uid={uid} />
-  );
-};
-
-const InternalForm: React.FC<Props & { uid: string | null }> = ({
-  uid,
-  formId,
-  onFormChange,
-  onBack,
-  onClose,
-  onDirtyChange,
-}) => {
-  const definition = getClinicalForm(formId);
-  const positionTarget = useMemo(() => buildPositionTarget(definition), [definition]);
-  const supportsSignature = Boolean(positionTarget);
-  const signature = useSicSignature(supportsSignature ? uid : null);
-  const [placement, setPlacement] = useState<NormalizedSignaturePlacement | null>(null);
-
-  return (
-    <ClinicalFormEditor
-      formId={formId}
-      onFormChange={onFormChange}
+    <ClinicalFormSession
+      key={`${props.formId}:${sessionKey}`}
+      {...props}
+      uid={uid}
       patients={NO_PATIENTS}
-      onBack={onBack}
-      onClose={onClose}
-      onDirtyChange={onDirtyChange}
-      exportContext={supportsSignature ? JSON.stringify([signature.contextKey, placement]) : ''}
-      exportDirty={supportsSignature && signature.hasLocalOverride}
-      exportBlocked={supportsSignature && (signature.busy || signature.failed)}
-      exportFields={
-        supportsSignature ? (
-          <ClinicalFormSignatureField
-            signature={signature}
-            positionTarget={positionTarget}
-            placement={placement}
-            onPlacementChange={setPlacement}
-          />
-        ) : undefined
-      }
-      onGeneratePdf={async (form, values, hidden) => {
-        const assets = supportsSignature
-          ? await signature.resolvePdfAssets(
-              resolvePlacementRectOverrides(positionTarget, placement)
-            )
-          : undefined;
-        return generateClinicalFormPdf(form, values, hidden, assets);
-      }}
+      allowDocx={false}
     />
+  ) : (
+    <PatientClinicalFormSession key={sessionKey} {...props} uid={uid} />
   );
 };
 
-const PatientForm: React.FC<Props & { uid: string | null }> = ({
-  uid,
-  formId,
-  onFormChange,
-  onBack,
-  onClose,
-  onDirtyChange,
-}) => {
+const PatientClinicalFormSession: React.FC<Props & { uid: string | null }> = props => {
   const beds = useDailyRecordBeds();
   const { date, activeExtraBeds } = useDailyRecordMeta();
   const patients = useMemo(
     () => (date && beds ? buildClinicalFormPatientOptions({ date, beds, activeExtraBeds }) : []),
     [activeExtraBeds, beds, date]
   );
+  return <ClinicalFormSession {...props} patients={patients} allowDocx />;
+};
+
+const ClinicalFormSession: React.FC<
+  Props & {
+    uid: string | null;
+    patients: ReadonlyArray<ClinicalFormPatientOption>;
+    allowDocx: boolean;
+  }
+> = ({ uid, formId, onFormChange, onBack, onClose, onDirtyChange, patients, allowDocx }) => {
   const definition = getClinicalForm(formId);
   const positionTarget = useMemo(() => buildPositionTarget(definition), [definition]);
   const supportsSignature = Boolean(positionTarget);
@@ -187,20 +149,25 @@ const PatientForm: React.FC<Props & { uid: string | null }> = ({
               resolvePlacementRectOverrides(target, placements[form.id])
             )
           : undefined;
-        if (form.id === SIC_FORM_ID) {
-          const { generateSicFormPdf } = await import('../../services/sicFormPdf');
-          return generateSicFormPdf(form, values, hidden, assets);
-        }
         return generateClinicalFormPdf(form, values, hidden, assets);
       }}
-      onGenerateDocx={async (form, values, hidden, annexes) => {
-        if (form.id === SIC_FORM_ID) {
-          const { generateSicFormDocx } = await import('../../services/sicFormDocx');
-          return generateSicFormDocx(form, values, hidden, await signature.resolvePdfAssets());
-        }
-        const { generateClinicalFormDocx } = await import('../../services/clinicalFormDocx');
-        return generateClinicalFormDocx(form, values, hidden, annexes);
-      }}
+      onGenerateDocx={
+        allowDocx
+          ? async (form, values, hidden, annexes) => {
+              if (form.id === SIC_FORM_ID) {
+                const { generateSicFormDocx } = await import('../../services/sicFormDocx');
+                return generateSicFormDocx(
+                  form,
+                  values,
+                  hidden,
+                  await signature.resolvePdfAssets()
+                );
+              }
+              const { generateClinicalFormDocx } = await import('../../services/clinicalFormDocx');
+              return generateClinicalFormDocx(form, values, hidden, annexes);
+            }
+          : undefined
+      }
     />
   );
 };
