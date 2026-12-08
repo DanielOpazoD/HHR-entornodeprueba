@@ -4,6 +4,10 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 import type { OperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryTypes';
+import {
+  extractOperationalErrorCode,
+  extractOperationalErrorName,
+} from '@/services/observability/operationalError';
 import { BEDS } from '@/constants/beds';
 
 const PATIENT_FIELD_LABELS: Partial<Record<keyof PatientData, string>> = {
@@ -157,6 +161,8 @@ export const buildBedPatchFailureTelemetryEvent = (
 ): Omit<OperationalTelemetryEvent, 'timestamp'> => {
   const metadata = getPatchFieldMetadata(action);
   const patient = metadata.bedId ? record.beds?.[metadata.bedId] : undefined;
+  const errorName = extractOperationalErrorName(error);
+  const errorCode = extractOperationalErrorCode(error);
   return {
     category: 'daily_record',
     operation: 'daily_record_bed_patch_failed',
@@ -179,6 +185,8 @@ export const buildBedPatchFailureTelemetryEvent = (
       fieldKey: metadata.fieldKey,
       fieldLabel: metadata.fieldLabel,
       patchType: action.type,
+      ...(errorName ? { errorName } : {}),
+      ...(errorCode ? { errorCode } : {}),
     },
   };
 };

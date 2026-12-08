@@ -34,11 +34,25 @@ describe('telemetry of a refused bed edit', () => {
     });
   });
 
-  it('keeps that identity out of what leaves through external telemetry', () => {
-    const external = JSON.stringify(
-      sanitizeOperationalTelemetryEvent({ ...event(), timestamp: '2026-05-21T14:03:00.000Z' })
-    );
+  it('keeps that identity out of what leaves through external telemetry while preserving errorName and errorCode', () => {
+    const patchError = Object.assign(new Error('Conflict'), {
+      name: 'ConcurrencyError',
+      code: 'aborted',
+    });
+    const sanitized = sanitizeOperationalTelemetryEvent({
+      ...buildBedPatchFailureTelemetryEvent(
+        record,
+        { type: 'UPDATE_PATIENT', bedId: 'R1', field: 'pathology', value: 'x' } as never,
+        patchError
+      ),
+      timestamp: '2026-05-21T14:03:00.000Z',
+    });
+    const external = JSON.stringify(sanitized);
 
+    expect(sanitized.context).toEqual({
+      errorName: 'ConcurrencyError',
+      errorCode: 'aborted',
+    });
     expect(external).not.toContain('Paciente Sintético');
     expect(external).not.toContain('11.111.111-1');
     expect(external).not.toContain('Neumonia sintética');

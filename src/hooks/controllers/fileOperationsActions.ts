@@ -116,10 +116,15 @@ export const runImportFileAction = async ({
   } else {
     recordOperationalTelemetry({
       category: 'backup',
-      status: 'failed',
+      status: 'degraded',
+      runtimeState: 'recoverable',
       operation: 'import_json_backup',
       issues: ['Se intentó importar un formato no compatible.'],
-      context: { fileName: file.name, mimeType: file.type || 'unknown' },
+      context: {
+        reason: 'invalid_format',
+        fileName: file.name,
+        mimeType: file.type || 'unknown',
+      },
     });
     const notification = buildImportFileErrorNotification('invalid_format');
     setError(notification.message ?? notification.title);

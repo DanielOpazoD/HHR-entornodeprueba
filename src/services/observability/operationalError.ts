@@ -38,6 +38,26 @@ export const extractOperationalErrorName = (error: unknown): string | undefined 
   return typeof name === 'string' && name.trim().length > 0 ? name.trim() : undefined;
 };
 
+export const extractOperationalErrorCode = (error: unknown): string | undefined => {
+  if (!error || typeof error !== 'object' || !('code' in error)) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && code.trim().length > 0 ? code.trim() : undefined;
+};
+
+const EXTENSION_SCRIPT_URL_PATTERN = /^(?:chrome|moz|safari|safari-web)-extension:\/\//i;
+
+export const isExternalBrowserNoiseErrorEvent = (event: {
+  filename?: unknown;
+  message?: unknown;
+  error?: unknown;
+}): boolean => {
+  const filename = typeof event.filename === 'string' ? event.filename : '';
+  if (filename && EXTENSION_SCRIPT_URL_PATTERN.test(filename)) {
+    return true;
+  }
+  return event.message === 'Script error.' && !event.error && !filename;
+};
+
 export const normalizeOperationalError = (
   error: unknown,
   fallback: OperationalErrorShape

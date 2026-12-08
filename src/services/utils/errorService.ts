@@ -13,9 +13,9 @@ import {
   runErrorServiceSinks,
 } from '@/services/utils/errorServiceSinks';
 import { registerRenderCrashReporter } from '@/services/observability/renderCrashReporter';
+import { isExternalBrowserNoiseErrorEvent } from '@/services/observability/operationalError';
 import { isChunkLoadError } from '@/utils/chunkLoadError';
 
-const EXTENSION_SCRIPT_URL_PATTERN = /^(?:chrome|moz|safari|safari-web)-extension:\/\//i;
 const BENIGN_SESSION_ABORT_ERROR_NAMES = new Set([
   'IndexedDbAdmissionSupersededError',
   'ErrorLogSessionChangedError',
@@ -27,14 +27,6 @@ const isBenignUnhandledRejection = (reason: unknown): boolean => {
   if (!reason || typeof reason !== 'object') return false;
   const name = 'name' in reason ? String((reason as { name?: unknown }).name || '') : '';
   return BENIGN_SESSION_ABORT_ERROR_NAMES.has(name);
-};
-
-const isExternalNoiseErrorEvent = (event: ErrorEvent): boolean => {
-  const filename = typeof event.filename === 'string' ? event.filename : '';
-  if (filename && EXTENSION_SCRIPT_URL_PATTERN.test(filename)) {
-    return true;
-  }
-  return event.message === 'Script error.' && !event.error && !filename;
 };
 
 export type { ErrorLog, ErrorSeverity, LogLevel, RetryConfig };
@@ -98,7 +90,7 @@ class ErrorService {
 
     // Handle global errors
     window.addEventListener('error', event => {
-      if (isExternalNoiseErrorEvent(event)) return;
+      if (isExternalBrowserNoiseErrorEvent(event)) return;
       this.logError({
         message: event.message || 'Unknown error',
         severity: 'high',

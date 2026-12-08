@@ -29,6 +29,20 @@ describe('storageErrorPolicy', () => {
     expect(shouldLogStorageError(error)).toBe(false);
   });
 
+  it.each([
+    { code: 'storage/retry-limit-exceeded', message: 'Max retry time exceeded' },
+    { code: 'storage/canceled', message: 'User canceled the operation' },
+    new TypeError('Failed to fetch'),
+    { message: 'HTTP 503 Service Unavailable' },
+  ])(
+    'classifies transient network/unavailable storage errors without escalating to failed alerts',
+    error => {
+      expect(classifyStorageError(error)).toBe('unavailable');
+      expect(shouldLogStorageError(error)).toBe(false);
+      expect(toStorageOperationalError(error).severity).toBe('warning');
+    }
+  );
+
   it('keeps unknown errors actionable', () => {
     const error = { message: 'Unexpected failure in storage pipeline' };
 

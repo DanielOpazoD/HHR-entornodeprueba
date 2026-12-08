@@ -236,7 +236,14 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
     let pending = false;
 
     const fetchBatch = () => {
-      if (pending || cancelled || document.visibilityState === 'hidden') return;
+      if (
+        pending ||
+        cancelled ||
+        document.visibilityState === 'hidden' ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        return;
+      }
       pending = true;
       lastReadAtRef.current = Date.now();
       const capturedVersions = store.beginBatchRead(activeKeys);
@@ -278,11 +285,13 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
 
     const interval = setInterval(fetchBatch, WOUND_CARE_PHOTO_POLL_INTERVAL_MS);
     document.addEventListener('visibilitychange', refreshIfStale);
+    window.addEventListener('online', refreshIfStale);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshIfStale);
+      window.removeEventListener('online', refreshIfStale);
     };
   }, [normalizedKey, store]);
 

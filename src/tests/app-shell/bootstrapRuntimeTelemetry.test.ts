@@ -147,4 +147,57 @@ describe('bootstrapRuntimeTelemetry', () => {
     detach();
     expect(target.removeEventListener).toHaveBeenCalledTimes(2);
   });
+
+  it('ignores browser-extension and opaque Script error. events and downgrades offline chunk failures', () => {
+    const listeners = new Map<string, EventListener>();
+    const target = {
+      addEventListener: vi.fn((type: string, listener: EventListener) => {
+        listeners.set(type, listener);
+      }),
+      removeEventListener: vi.fn((type: string) => {
+        listeners.delete(type);
+      }),
+    };
+    const detach = installBootstrapRuntimeErrorListeners(
+      target as unknown as Parameters<typeof installBootstrapRuntimeErrorListeners>[0]
+    );
+
+    listeners.get('error')?.({
+      message: 'Uncaught TypeError: extension bug',
+      filename: 'chrome-extension://xyz/injected.js',
+      error: new TypeError('extension bug'),
+    } as unknown as Event);
+    listeners.get('error')?.({
+      message: 'Script error.',
+    } as unknown as Event);
+
+    expect(mockRecordOperationalTelemetry).not.toHaveBeenCalled();
+
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      recordBootstrapRuntimeError(
+        Object.assign(new TypeError('Failed to fetch dynamically imported module: /assets/x.js'), {
+          name: 'ChunkLoadError',
+        })
+      );
+      expect(mockRecordOperationalErrorTelemetry).toHaveBeenCalledWith(
+        'auth',
+        'bootstrap_chunk_load_failed',
+        expect.any(Error),
+        expect.objectContaining({
+          severity: 'warning',
+          runtimeState: 'recoverable',
+        }),
+        expect.objectContaining({
+          context: expect.objectContaining({
+            errorName: 'ChunkLoadError',
+            offline: true,
+          }),
+        })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      detach();
+    }
+  });
 });
