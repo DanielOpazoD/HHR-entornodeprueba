@@ -29,7 +29,10 @@ it.skipIf(!enabled).each(['nurse_hospital', 'admin'])(
     ]) {
       expect(address).toMatch(/^(127\.0\.0\.1|localhost):\d+$/);
     }
-    const app = initializeApp({ projectId: 'demo-hhr-nursing-handoff' }, randomUUID());
+    const app = initializeApp(
+      { projectId: process.env.GCLOUD_PROJECT || 'demo-hhr-nursing-handoff' },
+      randomUUID()
+    );
     const auth = getAuth(app);
     const firestore = getFirestore(app);
     const run = '22222222-2';

@@ -43,6 +43,11 @@ jobs:
         env:
           CI: true
 
+      - name: Run decorative Moa companion checks on the production build
+        run: npm run test:e2e:moa-companion
+        env:
+          CI: true
+
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v7

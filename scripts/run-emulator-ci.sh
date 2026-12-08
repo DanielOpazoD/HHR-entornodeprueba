@@ -3,7 +3,7 @@ set -euo pipefail
 
 profile="${1:-}"
 if [ -z "$profile" ]; then
-  echo "Usage: bash scripts/run-emulator-ci.sh <firestore-rules|storage-rules|all-rules|clinical-visual-release|e2e-clinical-stability|census-visual-nightly|cudyr-flow|nursing-accounts|census-remote-performance>" >&2
+  echo "Usage: bash scripts/run-emulator-ci.sh <firestore-rules|storage-rules|all-rules|rules-and-sync|clinical-visual-release|e2e-clinical-stability|census-visual-nightly|cudyr-flow|nursing-accounts|census-remote-performance>" >&2
   exit 1
 fi
 
@@ -20,6 +20,9 @@ case "$profile" in
     ;;
   all-rules)
     run_storage_emulator_exec "npm run test:rules && npm run test:storage-rules -- --reporter=default --reporter=json --outputFile=reports/execution/storage.raw.json"
+    ;;
+  rules-and-sync)
+    run_storage_emulator_exec "npm run test:rules && npm run test:storage-rules -- --reporter=default --reporter=json --outputFile=reports/execution/storage.raw.json && npm run test:emulator:sync"
     ;;
   clinical-visual-release)
     unset NO_COLOR || true
@@ -70,10 +73,8 @@ const ports = await pickEmulatorPorts(['auth', 'firestore', 'storage', 'hub', 'l
 for (const [name, port] of Object.entries(ports)) emulators[name] = { host: '127.0.0.1', port };
 fs.writeFileSync(process.argv[2], JSON.stringify({ firestore: { rules: path.resolve('firestore.rules') }, storage: { rules: path.resolve('storage.rules') }, emulators }));
 NODE
-    "$firebase_bin" emulators:exec --config "$config" --project demo-hhr-nursing-handoff --only auth,firestore \
-      'npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-handoff-device.emulator.test.ts --maxWorkers=1'
     "$firebase_bin" emulators:exec --config "$config" --project demo-hhr-nursing-accounts --only auth,firestore,storage \
-      'npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-accounts.emulator.test.ts --maxWorkers=1 && npx playwright test -c playwright.accounts.config.ts'
+      'npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-handoff-device.emulator.test.ts --maxWorkers=1 && npx vitest run -c vitest.emulator.config.ts src/tests/emulator/nursing-accounts.emulator.test.ts --maxWorkers=1 && npx playwright test -c playwright.accounts.config.ts'
     ;;
   census-remote-performance)
     firebase_bin="$(resolve_local_firebasetools)"

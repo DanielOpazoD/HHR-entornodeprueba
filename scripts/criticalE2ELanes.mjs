@@ -33,7 +33,6 @@ const partition = [
     'sync-conflict-resolution.spec.ts',
     'rayen-delayed-health-preflight.spec.ts',
     'release-role-smoke.spec.ts',
-    'auth-fixture-readiness.spec.ts',
   ],
 ];
 

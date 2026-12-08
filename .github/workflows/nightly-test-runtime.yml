@@ -48,6 +48,11 @@ jobs:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
 
+      - name: Run DICOM software-WebGL stress soak
+        run: npm run test:e2e:dicom-graphics-stress
+        env:
+          CI: true
+
       - name: Upload nightly stability artifacts
         if: always()
         uses: actions/upload-artifact@v7
