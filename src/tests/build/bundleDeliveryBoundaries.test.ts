@@ -293,3 +293,12 @@ describe('e2e previewFirebase isolation', () => {
     });
   });
 });
+
+describe('service worker font caching contract', () => {
+  it('registers a same-origin CacheFirst route for fonts and cleans outdated fonts-* caches', () => {
+    const swSource = readSource('src/service-worker.ts');
+    expect(swSource).toContain("'fonts-'");
+    expect(swSource).toContain("request.destination === 'font'");
+    expect(swSource).toContain('cacheName: `fonts-${CACHE_VERSION}`');
+  });
+});

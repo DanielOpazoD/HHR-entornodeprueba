@@ -78,7 +78,7 @@ cleanupOutdatedCaches();
 
 const CACHE_VERSION = 'v2.4.0';
 const OFFLINE_PAGE = '/offline.html';
-const RUNTIME_CACHE_PREFIXES = ['images-', 'firebase-', 'pages-', 'offline-'] as const;
+const RUNTIME_CACHE_PREFIXES = ['images-', 'fonts-', 'firebase-', 'pages-', 'offline-'] as const;
 const ONE_DAY_SECONDS = 24 * 60 * 60;
 const serviceWorkerLogger = createScopedLogger('ServiceWorker');
 
@@ -123,6 +123,22 @@ registerRoute(
       new ExpirationPlugin({
         maxEntries: 60,
         maxAgeSeconds: 30 * ONE_DAY_SECONDS,
+        purgeOnQuotaError: true,
+      }),
+    ],
+  })
+);
+
+// Fonts - Cache First (same-origin .woff2 faces survive offline reloads on high-RTT links)
+registerRoute(
+  ({ url, request }) => url.origin === self.location.origin && request.destination === 'font',
+  new CacheFirst({
+    cacheName: `fonts-${CACHE_VERSION}`,
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [0, 200] }),
+      new ExpirationPlugin({
+        maxEntries: 20,
+        maxAgeSeconds: 365 * ONE_DAY_SECONDS,
         purgeOnQuotaError: true,
       }),
     ],

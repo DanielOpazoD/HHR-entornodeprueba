@@ -615,7 +615,7 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/src/domain/clinical-documents/definitions.ts')).toBe(
       'census-view'
     );
-    expect(chunkForModule('/repo/src/utils/htmlEscape.ts')).toBe('htmlEscape');
+    expect(chunkForModule('/repo/src/utils/htmlEscape.ts')).toBe('shared-runtime-loaders');
     expect(chunkForModule('/repo/src/components/ui/Time24Input.tsx')).toBe('Time24Input');
     expect(
       chunkForModule('/repo/src/services/storage/firestore/firestoreDatabaseProvider.ts')

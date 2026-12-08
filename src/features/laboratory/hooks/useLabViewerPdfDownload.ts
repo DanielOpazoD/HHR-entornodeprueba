@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { SyslabExamItem, SyslabPdfDownloadStatus } from '@/types/domain/labExamTypes';
 import { downloadCombinedSyslabPdf } from '@/features/laboratory/services/syslabPdfBundleService';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface UseLabViewerPdfDownloadParams {
   examList: SyslabExamItem[];
@@ -71,7 +72,7 @@ export const useLabViewerPdfDownload = ({
     } catch (error) {
       if (requestIdRef.current === requestId) {
         setPdfDownloadStatus(null);
-        setError(error instanceof Error ? error.message : 'No se pudo descargar el PDF combinado.');
+        setError(resolveClinicalErrorMessage(error, 'No se pudo descargar el PDF combinado.'));
       }
     } finally {
       if (requestIdRef.current === requestId) setIsDownloadingSelectedPdfs(false);

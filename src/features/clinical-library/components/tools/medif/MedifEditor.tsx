@@ -28,6 +28,7 @@ import { useToolDirtyGuard } from '../useToolDirtyGuard';
 import { MedifFormSection } from './MedifFormSection';
 import { applyMedifHabitualAnswers } from '../../../domain/medifHabitualAnswers';
 import { MedifPreferencesPanel } from './MedifPreferencesPanel';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 import { MedifVariableIndex } from './MedifVariableIndex';
 import { MedifTabs, type MedifTabId } from './MedifNavigation';
 import { MEDIF_SECONDARY_BUTTON, type MedifEditorProps } from './medifEditorTypes';
@@ -159,7 +160,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
       });
     } catch (error) {
       if (sequence !== importSequence.current) return;
-      setNotice(error instanceof Error ? error.message : 'No se pudo cargar el borrador.');
+      setNotice(resolveClinicalErrorMessage(error, 'No se pudo cargar el borrador.'));
     }
   };
   const generate = async (mode: 'print' | 'editable'): Promise<void> => {
@@ -180,7 +181,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
     } catch (error) {
       if (controller.signal.aborted) return;
       setNotice(
-        error instanceof Error ? error.message : 'No se pudo generar el PDF. Inténtalo nuevamente.'
+        resolveClinicalErrorMessage(error, 'No se pudo generar el PDF. Inténtalo nuevamente.')
       );
     } finally {
       exportController.current = null;

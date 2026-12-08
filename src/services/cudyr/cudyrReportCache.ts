@@ -1,4 +1,5 @@
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 
 type CachedReport = CudyrReportDataset & {
   cacheVerificationRequired?: boolean;
@@ -29,15 +30,35 @@ export const cudyrReportIsVerified = (
   );
 
 const STORAGE_KEY = 'hhr_cudyr_report_cache_v11';
-const caches = new WeakMap<object, { scope: string; reports: Map<string, CachedReport> }>();
+const caches = new WeakMap<
+  object,
+  { scope: string; epoch: number; reports: Map<string, CachedReport> }
+>();
+const activeReportMaps = new Set<Map<string, CachedReport>>();
+let cacheSessionEpoch = 0;
 const key = (from: string, to: string) => `${from}:${to}`;
+
+onSessionChange(() => {
+  cacheSessionEpoch += 1;
+  activeReportMaps.forEach(reports => reports.clear());
+  activeReportMaps.clear();
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    /* Storage cleanup failures must not block session transitions. */
+  }
+});
 
 /** Session-owned read cache. Firebase remains authoritative; browser storage is expendable. */
 export const cudyrReportCache = (owner: object, scope: string, persist: boolean) => {
   let entry = caches.get(owner);
-  if (!entry || entry.scope !== scope) {
-    entry = { scope, reports: new Map() };
+  if (!entry || entry.scope !== scope || entry.epoch !== cacheSessionEpoch) {
+    if (entry) activeReportMaps.delete(entry.reports);
+    entry = { scope, epoch: cacheSessionEpoch, reports: new Map() };
     caches.set(owner, entry);
+    activeReportMaps.add(entry.reports);
     if (persist) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');

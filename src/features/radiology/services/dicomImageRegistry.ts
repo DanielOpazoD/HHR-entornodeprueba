@@ -1,4 +1,5 @@
 import type { DataSet } from 'dicom-parser';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 
 /** DICOM attributes that Cornerstone's projection-radiograph calibration reads. */
 export interface DicomSpacingAttributes {
@@ -26,6 +27,10 @@ export interface DicomImageInfo {
 
 const images = new Map<string, DicomImageInfo>();
 const listeners = new Set<(info: DicomImageInfo) => void>();
+
+onSessionChange(() => {
+  images.clear();
+});
 
 export const registerDicomImage = (imageId: string, info: DicomImageInfo) => {
   images.delete(imageId);

@@ -222,7 +222,9 @@ describe('index bootstrap entrypoint', () => {
     await import('@/index');
     await flushBootstrapWork();
 
-    expect(mockRootRender).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(mockRootRender).toHaveBeenCalledTimes(1);
+    });
     const renderElement = mockRootRender.mock.calls[0][0];
     expect(renderElement.props.children.type.name).toBe('MockBootstrapRouteChrome');
     expect(mockPreloadPostLoginRoute).toHaveBeenCalledOnce();
@@ -249,7 +251,9 @@ describe('index bootstrap entrypoint', () => {
     await import('@/index');
     await flushBootstrapWork();
 
-    expect(mockRootRender).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(mockRootRender).toHaveBeenCalledTimes(1);
+    });
     expect(mockPreloadPostLoginRoute).not.toHaveBeenCalled();
 
     resolveAuthInit();

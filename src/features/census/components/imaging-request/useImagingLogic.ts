@@ -19,6 +19,7 @@ import {
   type NormalizedSignaturePlacement,
 } from '@/utils/signaturePlacementUtils';
 import { getImagingDocumentPageGeometry } from './imagingViewerController';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface UseImagingLogicProps {
   isOpen: boolean;
@@ -150,7 +151,7 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     } catch (err) {
       imagingDialogLogger.error('Error printing imaging document', err);
       setPrintError(
-        err instanceof Error ? err.message : 'No se pudo preparar el documento para imprimir.'
+        resolveClinicalErrorMessage(err, 'No se pudo preparar el documento para imprimir.')
       );
     } finally {
       // Re-enable button quickly

@@ -155,9 +155,73 @@ const ONLINE_ONLY_ICON_OWNER_FRAGMENTS = [
   '/src/features/census/components/PatientHospitalizationReportsDialog',
 ] as const;
 
+const OFFLINE_SHARED_LAYER0_PREFIXES = [
+  '/src/utils/',
+  '/src/constants/',
+  '/src/domain/',
+  '/src/schemas/',
+  '/src/shared/',
+  '/src/types/',
+] as const;
+
+const OFFLINE_SHARED_UI_PREFIXES = [
+  '/src/components/ui/',
+  '/src/components/shared/',
+  '/src/components/modals/',
+] as const;
+
+const ONLINE_ONLY_SHARED_MODULE_FRAGMENTS = [
+  '/clinicalDerived',
+  '/clinicalCarryoverVerification',
+  '/clinicalEnrichmentBatch',
+  '/invalidClinicalEpisodePolicy',
+  '/invalidEpisodePreviousDayCleanup',
+  '/cudyrReport',
+  '/cudyrRecovery',
+  '/cudyrWorkbookSummary',
+  '/cudyrEssentialWorkbook',
+  '/cudyrSourceWorkbook',
+  '/cudyrArchiveQueue',
+  '/documentaryCudyr',
+  '/parseVitalSigns',
+  '/concurrencyGate',
+  '/radiology',
+  '/mmrad',
+  '/dicom',
+  '/terminologyService',
+  '/fonasaDatabase',
+  '/healthService',
+  '/perfAuditReport',
+  '/sendCensusEmail',
+  '/auditWorkbook',
+  '/clinicalForm',
+  '/sicForm',
+  '/medif',
+  '/nursingAccount',
+  '/nursingPassword',
+  '/userSignature',
+] as const;
+
 const isOnlineOnlyIconImporter = (importerId: string): boolean => {
   const normalized = importerId.replace(/\\/g, '/');
   return ONLINE_ONLY_ICON_OWNER_FRAGMENTS.some(fragment => normalized.includes(fragment));
+};
+
+const isSharedOfflineModule = (
+  moduleId: string,
+  normalizedId: string,
+  graph: Rollup.ManualChunkMeta | undefined,
+  prefixes: readonly string[]
+): boolean => {
+  if (!graph || !prefixes.some(prefix => normalizedId.includes(prefix))) return false;
+  if (ONLINE_ONLY_SHARED_MODULE_FRAGMENTS.some(fragment => normalizedId.includes(fragment))) {
+    return false;
+  }
+  const info = graph.getModuleInfo(moduleId);
+  if (!info || info.isEntry) return false;
+  if ((info.dynamicImporters?.length ?? 0) > 0) return false;
+  if (info.importers.length < 2) return false;
+  return info.importers.some(importer => !isOnlineOnlyIconImporter(importer));
 };
 
 export const chunkForModule = (
@@ -190,7 +254,6 @@ export const chunkForModule = (
     normalizedId.endsWith('/src/domain/clinical-documents/definitions.ts')
   )
     return 'census-view';
-  if (normalizedId.endsWith('/src/utils/htmlEscape.ts')) return 'htmlEscape';
   if (normalizedId.endsWith('/src/components/ui/Time24Input.tsx')) return 'Time24Input';
   if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||
@@ -209,7 +272,8 @@ export const chunkForModule = (
     has('/src/services/pdf/pdfJsTextRuntime.ts') ||
     has('/src/services/pdf/pdfTextExtractionRuntime.ts') ||
     has('/src/services/transport/extensionRequestChannel.ts') ||
-    has('/src/utils/eloisaPersonName.ts')
+    has('/src/utils/eloisaPersonName.ts') ||
+    has('/src/utils/htmlEscape.ts')
   ) {
     return 'shared-runtime-loaders';
   }
@@ -246,6 +310,19 @@ export const chunkForModule = (
     has('/src/context/CensusContext.tsx')
   ) {
     return 'app-authenticated-shell';
+  }
+
+  // Collapse multi-importer shared offline modules along the codebase's strict layer DAG
+  // (Layer 0 pure core + Layer 4 shared UI) so high-RTT satellite links do not install/fetch
+  // dozens of 0.1-3 KiB micro-chunks while guaranteeing zero circular chunks and zero
+  // online-only capture.
+  if (!inNodeModules && graph) {
+    if (isSharedOfflineModule(moduleId, normalizedId, graph, OFFLINE_SHARED_LAYER0_PREFIXES)) {
+      return 'offline-shared-core';
+    }
+    if (isSharedOfflineModule(moduleId, normalizedId, graph, OFFLINE_SHARED_UI_PREFIXES)) {
+      return 'offline-shared-ui';
+    }
   }
 
   if (

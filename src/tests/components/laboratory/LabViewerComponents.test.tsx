@@ -329,6 +329,30 @@ describe('LabViewerPdf', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTitle('PDF Examen 123')).not.toBeInTheDocument();
   });
+
+  it('shows clinician-safe Spanish fallback on network failure and retries when clicking Reintentar', async () => {
+    const { fetchSyslabPdfBlobUrl } = await import('@/features/laboratory/services/syslabService');
+    vi.mocked(fetchSyslabPdfBlobUrl)
+      .mockRejectedValueOnce(new Error('Failed to fetch'))
+      .mockResolvedValueOnce('blob:syslab-retried');
+
+    render(<LabViewerPdf {...defaultProps} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('No se pudo cargar el PDF desde Syslab.')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Failed to fetch/i)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Reintentar/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTitle('PDF Examen 123')).toHaveAttribute(
+        'src',
+        'blob:syslab-retried#navpanes=0&scrollbar=1&zoom=110'
+      );
+    });
+    expect(fetchSyslabPdfBlobUrl).toHaveBeenCalledTimes(2);
+  });
 });
 
 /* ================================================================== */

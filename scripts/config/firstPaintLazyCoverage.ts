@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { OFFLINE_BOOT_CHUNKS } from './pwaPrecacheGraph';
 
 const GUARDED_TARGETS: Record<string, string> = {
+  'src/app-shell/bootstrap/BootstrapCensusChrome': 'App',
   'src/app-shell/routing/CensusRouteView': 'CensusRouteView',
   'src/app-shell/runtime/AuthenticatedAppShell': 'app-authenticated-shell',
   'src/components/layout/app-content/AppContentOverlays': 'AppContentOverlays',

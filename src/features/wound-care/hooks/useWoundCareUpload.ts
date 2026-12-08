@@ -26,6 +26,7 @@ import {
   validateConsentForUpload,
   type UploadProgress,
 } from '../controllers/photoUploadController';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface UseWoundCareUploadReturn {
   uploadPhoto: (
@@ -194,12 +195,11 @@ export const useWoundCareUpload = (): UseWoundCareUploadReturn => {
 
         const errorMsg =
           result.issues[0]?.userSafeMessage ||
-          result.issues[0]?.message ||
-          'Error al subir la fotografía.';
+          resolveClinicalErrorMessage(result.issues[0]?.message, 'Error al subir la fotografía.');
         setProgress({ stage: 'error', message: errorMsg });
         return { success: false, error: errorMsg };
       } catch (error) {
-        const msg = error instanceof Error ? error.message : 'Error inesperado.';
+        const msg = resolveClinicalErrorMessage(error, 'Error al subir la fotografía.');
         setProgress({ stage: 'error', message: msg });
         return { success: false, error: msg };
       } finally {
@@ -243,12 +243,14 @@ export const useWoundCareUpload = (): UseWoundCareUploadReturn => {
 
         const errorMsg =
           result.issues[0]?.userSafeMessage ||
-          result.issues[0]?.message ||
-          'Error al subir el consentimiento.';
+          resolveClinicalErrorMessage(
+            result.issues[0]?.message,
+            'Error al subir el consentimiento.'
+          );
         setProgress({ stage: 'error', message: errorMsg });
         return { success: false, error: errorMsg };
       } catch (error) {
-        const msg = error instanceof Error ? error.message : 'Error inesperado.';
+        const msg = resolveClinicalErrorMessage(error, 'Error al subir el consentimiento.');
         setProgress({ stage: 'error', message: msg });
         return { success: false, error: msg };
       } finally {
@@ -284,13 +286,15 @@ export const useWoundCareUpload = (): UseWoundCareUploadReturn => {
           success: false,
           error:
             result.issues[0]?.userSafeMessage ||
-            result.issues[0]?.message ||
-            'Error al eliminar la fotografía.',
+            resolveClinicalErrorMessage(
+              result.issues[0]?.message,
+              'Error al eliminar la fotografía.'
+            ),
         };
       } catch (error) {
         return {
           success: false,
-          error: error instanceof Error ? error.message : 'Error inesperado.',
+          error: resolveClinicalErrorMessage(error, 'Error al eliminar la fotografía.'),
         };
       }
     },

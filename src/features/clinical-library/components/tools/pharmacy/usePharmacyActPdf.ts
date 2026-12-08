@@ -5,6 +5,7 @@ import { generatePharmacyActPdf } from '../../../services/pharmacyActPdf';
 import { printLibraryDocument } from '../../../services/libraryDocumentActions';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { useLatestRef } from '@/hooks/useLatestRef';
+import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface PreparedPharmacyPdf {
   bytes: Uint8Array;
@@ -65,7 +66,7 @@ export const usePharmacyActPdf = (
       return result;
     } catch (error) {
       if (attempt === sequence.current)
-        onNotice(error instanceof Error ? error.message : 'No se pudo preparar el PDF.');
+        onNotice(resolveClinicalErrorMessage(error, 'No se pudo preparar el PDF.'));
       return null;
     } finally {
       if (attempt === sequence.current) setBusy(false);
