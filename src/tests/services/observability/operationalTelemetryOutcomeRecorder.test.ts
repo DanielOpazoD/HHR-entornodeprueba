@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { __testing } from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 
 describe('operationalTelemetryOutcomeRecorder', () => {
   it('builds outcome telemetry with deterministic fallback issue messages', () => {
@@ -51,6 +52,7 @@ describe('operationalTelemetryOutcomeRecorder', () => {
       context: {
         errorCode: 'caller',
         attempt: 1,
+        errorName: 'Error',
         originalName: 'Error',
         file: 'census.xlsx',
       },
@@ -76,6 +78,35 @@ describe('operationalTelemetryOutcomeRecorder', () => {
       errorCode: 'sync_blocked',
       originalValue: 'permission denied',
     });
+  });
+
+  it('preserves allowlisted errorName through the privacy gate without leaking raw messages', () => {
+    const quotaError = new Error('Storage full for patient Juan Perez');
+    quotaError.name = 'QuotaExceededError';
+    const { telemetryEvent } = __testing.buildOperationalErrorTelemetryEvent(
+      'indexeddb',
+      'indexeddb_save_records',
+      quotaError,
+      {
+        code: 'indexeddb_save_records_failed',
+        message: 'No fue posible guardar registros locales en bloque.',
+        severity: 'error',
+        userSafeMessage: 'No fue posible guardar registros locales.',
+        context: { count: 1 },
+      },
+      { date: '2026-12-07' }
+    );
+
+    const sanitized = sanitizeOperationalTelemetryEvent({
+      ...telemetryEvent,
+      timestamp: '2026-12-08T01:39:49.653Z',
+    });
+
+    expect(sanitized.context).toEqual({
+      count: 1,
+      errorName: 'QuotaExceededError',
+    });
+    expect(JSON.stringify(sanitized)).not.toContain('Juan Perez');
   });
 
   it('handles malformed issue payloads without throwing', () => {

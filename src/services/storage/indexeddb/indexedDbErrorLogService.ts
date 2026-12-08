@@ -37,6 +37,13 @@ export const saveErrorLog = async (log: ErrorLog): Promise<void> => {
   }
 };
 
+class ErrorLogSessionChangedError extends Error {
+  constructor() {
+    super('La sesión cambió durante la lectura de errores locales.');
+    this.name = 'ErrorLogSessionChangedError';
+  }
+}
+
 export const getErrorLogs = async (limit = 50, role?: UserRole): Promise<ErrorLog[]> => {
   const owner = getSessionOwner();
   // Shown only in this tab; the admitted owner never changes without the epoch.
@@ -55,10 +62,13 @@ export const getErrorLogs = async (limit = 50, role?: UserRole): Promise<ErrorLo
       .limit(limit)
       .toArray();
     if (!isCurrent()) {
-      throw new Error('La sesión cambió durante la lectura de errores locales.');
+      throw new ErrorLogSessionChangedError();
     }
     return logs;
   } catch (error) {
+    if (error instanceof ErrorLogSessionChangedError) {
+      throw error;
+    }
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_error_logs', error, {
       code: 'indexeddb_get_error_logs_failed',
       message: 'No fue posible recuperar logs de errores locales.',

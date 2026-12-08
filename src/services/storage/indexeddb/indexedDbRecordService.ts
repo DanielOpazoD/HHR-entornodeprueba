@@ -3,6 +3,7 @@ import { localPersistence } from '@/services/storage/localpersistence/localPersi
 import { buildMonthRecordPrefix } from '@/utils/dateCoreUtils';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
+import { isRecoverableIndexedDbConnectionError } from './indexedDbCoreSupport';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
 import {
   admitsPointRead,
@@ -161,8 +162,10 @@ export const saveRecordStrict = async (
     | { preserveUnresolvedWrites?: false }
     | { preserveUnresolvedWrites: true; expectedBase?: LocalRecordBase } = {}
 ): Promise<LocalRecordWriteResult> => {
-  try {
-    await ensureDbReady();
+  const runSaveAttempt = async (forceHealthCheck: boolean): Promise<LocalRecordWriteResult> => {
+    await ensureDbReady(
+      forceHealthCheck ? { forceHealthCheck: true, allowRecoveryWhenMock: true } : {}
+    );
     const store = resolveActiveWriteStore();
     const result = {
       ok: true,
@@ -200,14 +203,31 @@ export const saveRecordStrict = async (
     syncE2ERuntimeRecordMirror(record);
     dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
     return result;
+  };
+
+  try {
+    try {
+      return await runSaveAttempt(false);
+    } catch (firstError) {
+      if (!isRecoverableIndexedDbConnectionError(firstError)) {
+        throw firstError;
+      }
+      return await runSaveAttempt(true);
+    }
   } catch (error) {
-    recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_record', error, {
-      code: 'indexeddb_save_record_failed',
-      message: 'No fue posible guardar el registro local.',
-      severity: 'error',
-      userSafeMessage: 'No fue posible guardar el registro local.',
-      context: { date: record.date },
-    });
+    recordOperationalErrorTelemetry(
+      'indexeddb',
+      'indexeddb_save_record',
+      error,
+      {
+        code: 'indexeddb_save_record_failed',
+        message: 'No fue posible guardar el registro local.',
+        severity: 'error',
+        userSafeMessage: 'No fue posible guardar el registro local.',
+        context: { date: record.date },
+      },
+      { date: record.date }
+    );
     return buildLocalWriteFailure(
       'save',
       [record.date],
@@ -222,8 +242,10 @@ export const saveRecord = async (record: DailyRecord): Promise<void> => {
 };
 
 export const deleteRecordStrict = async (date: string): Promise<LocalRecordWriteResult> => {
-  try {
-    await ensureDbReady();
+  const runDeleteAttempt = async (forceHealthCheck: boolean): Promise<LocalRecordWriteResult> => {
+    await ensureDbReady(
+      forceHealthCheck ? { forceHealthCheck: true, allowRecoveryWhenMock: true } : {}
+    );
     const store = resolveActiveWriteStore();
     if (isDatabaseInFallbackMode()) {
       localPersistence.records.deleteForDate(date);
@@ -233,14 +255,31 @@ export const deleteRecordStrict = async (date: string): Promise<LocalRecordWrite
     await db.dailyRecords.delete(date);
     dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
     return { ok: true, operation: 'delete', store, dates: [date] };
+  };
+
+  try {
+    try {
+      return await runDeleteAttempt(false);
+    } catch (firstError) {
+      if (!isRecoverableIndexedDbConnectionError(firstError)) {
+        throw firstError;
+      }
+      return await runDeleteAttempt(true);
+    }
   } catch (error) {
-    recordOperationalErrorTelemetry('indexeddb', 'indexeddb_delete_record', error, {
-      code: 'indexeddb_delete_record_failed',
-      message: 'No fue posible eliminar el registro local.',
-      severity: 'warning',
-      userSafeMessage: 'No fue posible eliminar el registro local.',
-      context: { date },
-    });
+    recordOperationalErrorTelemetry(
+      'indexeddb',
+      'indexeddb_delete_record',
+      error,
+      {
+        code: 'indexeddb_delete_record_failed',
+        message: 'No fue posible eliminar el registro local.',
+        severity: 'warning',
+        userSafeMessage: 'No fue posible eliminar el registro local.',
+        context: { date },
+      },
+      { date }
+    );
     return buildLocalWriteFailure(
       'delete',
       [date],
