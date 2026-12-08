@@ -21,6 +21,7 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.clock.install();
     let adminContext: { uid: string; token: DecodedIdToken } | undefined;
     let createdNurseUid = '';
+    let createdInitialPassword = '';
     let recoveryCode = '';
     const revokedUids = new Set<string>();
     let successfulRoleChecks = 0;
@@ -136,7 +137,10 @@ test('initial RUT access, password visibility, mandatory setup and email recover
           api[name].__endpoint?.platform === 'gcfv2'
             ? await api[name].run({ data: callData, ...callContext })
             : await api[name].run(callData, callContext);
-        if (name === 'createNursingAccountSantiago') createdNurseUid = result.uid;
+        if (name === 'createNursingAccountSantiago') {
+          createdNurseUid = result.uid;
+          createdInitialPassword = result.initialPassword;
+        }
         await route.fulfill({
           headers,
           contentType: 'application/json',
@@ -180,12 +184,14 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       .fill('Padrón sintético de prueba');
     await page.getByRole('checkbox', { name: /Confirmé la identidad/ }).check();
     await page.getByRole('button', { name: 'Crear usuario', exact: true }).click();
-    await expect(page.getByText(/Cuenta creada. Usuario: 222222222/)).toBeVisible();
+    await expect(page.getByText(/Cuenta creada\. Usuario: 222222222/)).toBeVisible();
+    expect(createdInitialPassword).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    await expect(page.getByText(new RegExp(createdInitialPassword))).toBeVisible();
     await page.getByTestId('authenticated-user-menu-button').click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByTestId('login-google-button')).toBeVisible();
     await page.getByLabel('Usuario', { exact: true }).fill('222222222');
-    await page.getByLabel('Contraseña', { exact: true }).fill('22222222');
+    await page.getByLabel('Contraseña', { exact: true }).fill(createdInitialPassword);
     await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
     await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Ocultar contraseña' }).click();

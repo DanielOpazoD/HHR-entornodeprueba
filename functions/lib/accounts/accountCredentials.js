@@ -7,6 +7,7 @@ const {
   PRIVATE,
   INDEX,
   INVITES,
+  CLEAR_INITIAL_PASSWORD_STATE,
   genericFailure,
   normalizeRut,
   assertPassword,
@@ -112,7 +113,7 @@ const createAccountCredentials = ({
       tx.update(inviteRef, { status: 'consumed', consumedAt: now() });
       tx.update(accessRef, {
         status: 'setting_password',
-        initialPasswordEnabled: false,
+        ...CLEAR_INITIAL_PASSWORD_STATE,
         operationId,
         ...credentialLock(operationId, now()),
       });
@@ -141,7 +142,6 @@ const createAccountCredentials = ({
     const initial = await beginInitialPassword({
       firestore,
       uid,
-      rut,
       password: data?.password,
       now,
     });

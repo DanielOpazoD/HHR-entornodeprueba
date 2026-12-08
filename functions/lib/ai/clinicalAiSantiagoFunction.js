@@ -1,10 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
-const {
-  ADMIN_ONLY_ROLES,
-  CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
-  MMRAD_ALLOWED_ROLES,
-} = require('../auth/rolePredicates');
+const { ADMIN_ONLY_ROLES, CLINICAL_DOCUMENT_PDF_RENDER_ROLES } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
@@ -22,9 +18,10 @@ const {
 } = require('./clinicalAiProvider');
 const {
   CLINICAL_DOCUMENT_MIN_TEXT_LENGTH,
+  SUPPORTED_CODE_SEARCH_CATALOGS,
   buildAttachmentNamePrompt,
-  buildCie10Prompt,
   buildClinicalDocumentImportPrompt,
+  buildCodeSearchPrompt,
   parseClinicalImportJson,
   sanitizeClinicalImportText,
   sanitizeSuggestedAttachmentName,
@@ -144,7 +141,7 @@ const createClinicalAiSantiagoHandler = ({
     const auth = await authenticateSantiagoRequest(req, {
       verifyIdToken,
       resolveRoleForEmail,
-      allowedRoles: MMRAD_ALLOWED_ROLES,
+      allowedRoles: CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
     });
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
     if (limiters.cie10(resolveRequestClientKey(req, auth.uid))) {
@@ -157,16 +154,19 @@ const createClinicalAiSantiagoHandler = ({
     if (!providerConfig) {
       return res.status(200).json({ available: false, results: [], message: 'AI not configured' });
     }
-    const body = parseSantiagoJsonBody(req, 64_000);
+    const body = parseSantiagoJsonBody(req, 8_000);
     if (!body.ok) {
       return res.status(body.status).json({ available: true, results: [], error: body.error });
     }
     const query = typeof body.value.query === 'string' ? body.value.query.trim() : '';
-    const customPrompt =
-      typeof body.value.prompt === 'string' && body.value.prompt.trim()
-        ? body.value.prompt.trim()
-        : '';
-    if (!query || query.length > 500 || customPrompt.length > 40_000) {
+    const catalog = body.value.catalog === undefined ? 'cie10' : body.value.catalog;
+    if (
+      body.value.prompt !== undefined ||
+      typeof catalog !== 'string' ||
+      !SUPPORTED_CODE_SEARCH_CATALOGS.has(catalog) ||
+      !query ||
+      query.length > 500
+    ) {
       return res.status(400).json({
         available: true,
         results: [],
@@ -176,12 +176,12 @@ const createClinicalAiSantiagoHandler = ({
     if (query.length < 2) return res.status(200).json({ available: true, results: [] });
 
     try {
+      const prompt = buildCodeSearchPrompt(catalog, query);
       const text = await runWithSingleRetry(() =>
         generateTextImpl({
           config: providerConfig,
-          systemPrompt:
-            'Eres un experto en codificación CIE-10 en español. Debes responder solo con JSON válido.',
-          userPrompt: customPrompt || buildCie10Prompt(query),
+          systemPrompt: prompt.systemPrompt,
+          userPrompt: prompt.userPrompt,
           fetchImpl,
         })
       );
@@ -245,7 +245,7 @@ const createClinicalAiSantiagoHandler = ({
           userPrompt: prompt.userPrompt,
           temperature: 0.1,
           maxTokens: 1600,
-          timeoutMs: 45_000,
+          timeoutMs: 25_000,
           fetchImpl,
         })
       );

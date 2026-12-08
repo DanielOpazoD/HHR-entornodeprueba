@@ -106,12 +106,13 @@ describe('syslabProxySantiago', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${LAB_BASE_URL}/health`);
   });
 
-  it('forwards search and details, retaining the legacy GET search contract', async () => {
+  it('forwards POST search and details and rejects GET search/pdf to keep RUTs out of URLs', async () => {
     const { call, fetchImpl } = createHarness();
     expect(
       (await call({ action: 'search', method: 'POST', body: { rut: ' 11111111 ' } })).statusCode
     ).toBe(200);
-    expect((await call({ action: 'search', query: { rut: '11111111' } })).statusCode).toBe(200);
+    expect((await call({ action: 'search', query: { rut: '11111111' } })).statusCode).toBe(405);
+    expect((await call({ action: 'pdf', query: { link: REPORT } })).statusCode).toBe(405);
     expect(
       (await call({ action: 'details', method: 'POST', body: { links: [REPORT] } })).statusCode
     ).toBe(200);
@@ -124,9 +125,8 @@ describe('syslabProxySantiago', () => {
         redirect: 'error',
       })
     );
-    expect(fetchImpl.mock.calls[1]?.[0]).toBe(fetchImpl.mock.calls[0]?.[0]);
     expect(fetchImpl).toHaveBeenNthCalledWith(
-      3,
+      2,
       `${LAB_BASE_URL}/api/exams/details`,
       expect.objectContaining({
         method: 'POST',
@@ -134,34 +134,72 @@ describe('syslabProxySantiago', () => {
       })
     );
     fetchImpl.mockResolvedValueOnce(upstreamJson({ success: false }, 503));
-    expect((await call({ action: 'search', query: { rut: '11111111' } })).statusCode).toBe(502);
+    expect(
+      (await call({ action: 'search', method: 'POST', body: { rut: '11111111' } })).statusCode
+    ).toBe(502);
   });
 
-  it('rejects invalid actions, methods, request sizes, malformed JSON and unsafe links', async () => {
+  it('rejects invalid actions, methods, request sizes, malformed JSON and non-allowlisted/SSRF links', async () => {
     const { call, fetchImpl } = createHarness();
     expect((await call({ action: 'unknown' })).statusCode).toBe(400);
     expect((await call({ method: 'POST' })).statusCode).toBe(405);
     expect((await call({ action: 'details' })).statusCode).toBe(405);
-    expect((await call({ action: 'search' })).statusCode).toBe(400);
-    expect((await call({ action: 'search', query: { rut: '1'.repeat(33) } })).statusCode).toBe(400);
+    expect((await call({ action: 'search', method: 'POST', body: {} })).statusCode).toBe(400);
+    expect(
+      (await call({ action: 'search', method: 'POST', body: { rut: '1'.repeat(33) } })).statusCode
+    ).toBe(400);
     for (const body of [
       { links: [] },
       { links: Array(4).fill(REPORT) },
       { links: ['https://127.0.0.2/fixture'] },
+      { links: ['http://172.16.20.110/report.pdf'] },
+      { links: ['http://192.168.1.50/report.pdf'] },
+      { links: ['http://10.0.0.5/report.pdf'] },
+      { links: ['http://[::ffff:127.0.0.1]/report.pdf'] },
+      { links: ['https://evil.example/report.pdf'] },
     ]) {
       expect((await call({ action: 'details', method: 'POST', body })).statusCode).toBe(400);
     }
     for (const rawBody of [Buffer.from('{invalid'), Buffer.from('é'.repeat(32_769))]) {
       expect((await call({ action: 'details', method: 'POST', rawBody })).statusCode).toBe(400);
     }
-    expect((await call({ action: 'pdf', query: { link: 'file:///fixture' } })).statusCode).toBe(
-      400
-    );
     expect(
-      (await call({ action: 'pdf', query: { link: `https://example.test/${'x'.repeat(8192)}` } }))
-        .statusCode
+      (await call({ action: 'pdf', method: 'POST', body: { link: 'file:///fixture' } })).statusCode
+    ).toBe(400);
+    expect(
+      (
+        await call({
+          action: 'pdf',
+          method: 'POST',
+          body: { link: `https://example.test/${'x'.repeat(8192)}` },
+        })
+      ).statusCode
     ).toBe(400);
     expect(fetchImpl).not.toHaveBeenCalled();
+
+    vi.stubEnv('SYSLAB_ALLOWED_LINK_ORIGINS', 'https://syslab.hospital.cl');
+    try {
+      expect(
+        (
+          await call({
+            action: 'details',
+            method: 'POST',
+            body: { links: ['https://syslab.hospital.cl/informes/123.pdf'] },
+          })
+        ).statusCode
+      ).toBe(200);
+      expect(
+        (
+          await call({
+            action: 'details',
+            method: 'POST',
+            body: { links: ['https://syslab.hospital.cl.evil.test/informes/123.pdf'] },
+          })
+        ).statusCode
+      ).toBe(400);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('returns PDF bytes with headers and cancels declared or streamed oversized responses', async () => {
@@ -189,7 +227,9 @@ describe('syslabProxySantiago', () => {
     expect(pdf.headers.get('Cache-Control')).toBe('no-store');
     expect(pdf.headers.get('Referrer-Policy')).toBe('no-referrer');
     for (let i = 0; i < 3; i++) {
-      expect((await call({ action: 'pdf', query: { link: REPORT } })).statusCode).toBe(502);
+      expect(
+        (await call({ action: 'pdf', method: 'POST', body: { link: REPORT } })).statusCode
+      ).toBe(502);
     }
     expect(cancel).toHaveBeenCalledTimes(2);
   });
@@ -202,11 +242,15 @@ describe('syslabProxySantiago', () => {
         Object.assign(new Error('fixture private data'), { code: 'ETIMEDOUT' })
       )
       .mockResolvedValueOnce(new Response('fixture HTML', { status: 500 }));
-    expect((await call({ action: 'search', query: { rut: '11111111' } })).statusCode).toBe(504);
+    expect(
+      (await call({ action: 'search', method: 'POST', body: { rut: '11111111' } })).statusCode
+    ).toBe(504);
     expect(
       (await call({ action: 'details', method: 'POST', body: { links: [REPORT] } })).statusCode
     ).toBe(504);
-    expect((await call({ action: 'pdf', query: { link: REPORT } })).statusCode).toBe(502);
+    expect((await call({ action: 'pdf', method: 'POST', body: { link: REPORT } })).statusCode).toBe(
+      502
+    );
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(logRequest.mock.calls).toEqual([
       ['syslab', 'search', 504, expect.any(Number)],

@@ -37,6 +37,8 @@ const { BoundedResponseTooLargeError, normalizeMmradUrl } = require('./mmradSess
 const MAX_ORIGINAL_BYTES = 30_000_000;
 const UPSTREAM_TIMEOUT_MS = 60_000;
 const MAX_REQUEST_BYTES = 6000;
+const ROLE_CACHE_TTL_MS = 45_000;
+const ROLE_CACHE_MAX_ENTRIES = 500;
 const TRANSIENT_UPSTREAM = new Set([408, 429, 500, 502, 503, 504]);
 
 const readBoundedBody = async (response, limit) => {
@@ -66,17 +68,42 @@ const retryAfterSeconds = value => {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
 };
 
-const createMmradDicomSantiagoHandler =
-  ({
-    verifyIdToken,
-    resolveRoleForEmail,
-    fetchImpl = (url, init) => fetch(url, init),
-    isRateLimited = createRateLimiter(1500, 60_000),
-    isMetadataRateLimited = createRateLimiter(10, 60_000),
-    loadUniversitas = loadUniversitasManifest,
-    loadVendorMetadata = loadVendorStudyMetadata,
-  }) =>
-  async (req, res) => {
+const createMmradDicomSantiagoHandler = ({
+  verifyIdToken,
+  resolveRoleForEmail,
+  fetchImpl = (url, init) => fetch(url, init),
+  isRateLimited = createRateLimiter(1500, 60_000),
+  isMetadataRateLimited = createRateLimiter(10, 60_000),
+  loadUniversitas = loadUniversitasManifest,
+  loadVendorMetadata = loadVendorStudyMetadata,
+  roleCacheTtlMs = ROLE_CACHE_TTL_MS,
+  now = Date.now,
+}) => {
+  const authorizedRoleCache = new Map();
+
+  const hasFreshAuthorizedRole = (cacheKey, timestamp) => {
+    const expiresAt = authorizedRoleCache.get(cacheKey);
+    if (typeof expiresAt !== 'number') return false;
+    if (expiresAt <= timestamp) {
+      authorizedRoleCache.delete(cacheKey);
+      return false;
+    }
+    return true;
+  };
+
+  const rememberAuthorizedRole = (cacheKey, timestamp) => {
+    if (authorizedRoleCache.size >= ROLE_CACHE_MAX_ENTRIES) {
+      for (const [key, expiresAt] of authorizedRoleCache) {
+        if (expiresAt <= timestamp) authorizedRoleCache.delete(key);
+      }
+      if (authorizedRoleCache.size >= ROLE_CACHE_MAX_ENTRIES) {
+        authorizedRoleCache.clear();
+      }
+    }
+    authorizedRoleCache.set(cacheKey, timestamp + roleCacheTtlMs);
+  };
+
+  return async (req, res) => {
     const json = (status, payload, headers = {}) => {
       res.status(status).set(headers).json(payload);
     };
@@ -117,9 +144,12 @@ const createMmradDicomSantiagoHandler =
     const isExplicitSliceAction =
       body && typeof body === 'object' && !Array.isArray(body) && body.action === 'instance';
 
-    // Opening a study (or legacy ticket-only request) checks the user's radiology role.
-    // Explicit per-slice instance requests already carry a short-lived user-bound HMAC ticket.
-    if (!isExplicitSliceAction) {
+    // Opening a study always checks the user's radiology role and warms a short-lived cache.
+    // Per-slice instance requests reuse that 45s cache so rapid series streaming stays fast
+    // while revoked or suspended accounts lose DICOM access within seconds.
+    const roleCacheKey = `${subject}:${email}`;
+    const currentMs = now();
+    if (!isExplicitSliceAction || !hasFreshAuthorizedRole(roleCacheKey, currentMs)) {
       let role;
       try {
         role = await resolveRoleForEmail(email, {
@@ -129,8 +159,10 @@ const createMmradDicomSantiagoHandler =
         return json(503, { error: 'No se pudo verificar el acceso a radiología. Reintenta.' });
       }
       if (!canAccessMmradRole(role)) {
+        authorizedRoleCache.delete(roleCacheKey);
         return json(403, { error: 'Se requiere una sesión con acceso a radiología.' });
       }
+      rememberAuthorizedRole(roleCacheKey, currentMs);
     }
     const authMs = performance.now() - authStart;
 
@@ -287,6 +319,7 @@ const createMmradDicomSantiagoHandler =
       });
     }
   };
+};
 
 const createMmradDicomSantiagoFunction = dependencies => {
   const handler = createMmradDicomSantiagoHandler(dependencies);

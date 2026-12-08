@@ -10,7 +10,6 @@ const createMinsalFunctions = ({
   const calculateMinsalStatsHandler = async (data, context) => {
     const {
       assertAuthenticatedClinicalRequest,
-      getErrorMessage,
       loadMinsalRecords,
       parseMinsalRangeRequest,
     } = require('./minsalRequestPolicy');
@@ -37,16 +36,16 @@ const createMinsalFunctions = ({
         options,
       });
     } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
       console.error('Error calculating statistics:', error);
-      throw new HttpsError('internal', `Error calculating statistics: ${getErrorMessage(error)}`);
+      throw new HttpsError('internal', 'Error calculating MINSAL statistics.');
     }
   };
 
   const setMinsalSpecialtyReclassificationHandler = async (data, context) => {
-    const {
-      assertAuthenticatedClinicalRequest,
-      getErrorMessage,
-    } = require('./minsalRequestPolicy');
+    const { assertAuthenticatedClinicalRequest } = require('./minsalRequestPolicy');
     const { persistMinsalSpecialtyReclassification } = require('./minsalReclassifications');
 
     await assertAuthenticatedClinicalRequest(context, hasCallableClinicalAccess);
@@ -62,10 +61,7 @@ const createMinsalFunctions = ({
         throw error;
       }
       console.error('Error saving statistical specialty reclassification:', error);
-      throw new HttpsError(
-        'internal',
-        `Error saving statistical specialty reclassification: ${getErrorMessage(error)}`
-      );
+      throw new HttpsError('internal', 'Error saving statistical specialty reclassification.');
     }
   };
 

@@ -100,7 +100,7 @@ export default function IndividualAccountsTable({
                         }
                         type="button"
                         aria-label="Resetear"
-                        title="Resetear: volver a la clave inicial del RUT"
+                        title="Resetear: generar nueva clave inicial temporal"
                       >
                         <RotateCcw size={14} aria-hidden="true" />
                       </button>

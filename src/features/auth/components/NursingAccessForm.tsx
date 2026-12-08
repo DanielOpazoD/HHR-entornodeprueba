@@ -157,8 +157,8 @@ export default function NursingAccessForm({
         )}
         {mode === 'activation' && (
           <p className="text-xs leading-5 text-stone-600">
-            Si administración te entregó un código, ingrésalo aquí. Si no lo tienes, vuelve al
-            ingreso y usa los números de tu RUT, sin dígito verificador, como clave inicial.
+            Si administración te entregó un código de activación, ingrésalo aquí. Si recibiste una
+            clave inicial temporal, vuelve al ingreso y úsala con tu RUT.
           </p>
         )}
         <label className={LABEL_CLASS}>
@@ -326,8 +326,8 @@ export default function NursingAccessForm({
             className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-950"
           >
             <p>
-              Si es tu primera vez, ingresa con tu RUT como usuario y usa los números del RUT, sin
-              dígito verificador, como clave inicial.
+              Si es tu primera vez, ingresa con tu RUT como usuario y usa la clave inicial temporal
+              entregada por administración.
             </p>
             <button
               type="button"

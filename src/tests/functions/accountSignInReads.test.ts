@@ -16,6 +16,8 @@ const {
   ACCESS,
   INDEX,
   INVITES,
+  INITIAL_PASSWORD_MS,
+  buildInitialPasswordState,
   digest,
   normalizeRut,
 } = require('../../../functions/lib/accounts/accountPolicy.js');
@@ -226,19 +228,47 @@ describe('RUT sign-in reads without permission caching', () => {
     expect(logger.info).not.toHaveBeenCalled();
   });
 
-  it('issues setup only for the exact initial numeric credential, without an Auth session', async () => {
+  it('issues setup only for the exact hashed one-time code, rejects the numeric RUT body, expires after 24h and consumes on use', async () => {
     const f = setup();
-    f.documents.set(f.accessPath, { status: 'pending', version: 1, initialPasswordEnabled: true });
-    await expect(
-      f.credentials.signInWithRut({ ...input, password: '12345678' }, f.context)
-    ).rejects.toMatchObject({ code: 'permission-denied' });
-    expect([...f.documents.keys()].filter(path => path.startsWith(`${INVITES}/`))).toEqual([]);
+    const initialCode = 'K7M9-P4X2';
+    f.documents.set(f.accessPath, {
+      status: 'pending',
+      version: 1,
+      ...buildInitialPasswordState(uid, 1, initialCode, f.now()),
+    });
+    // Public numeric RUT body must never grant setup.
     await expect(
       f.credentials.signInWithRut({ ...input, password: '11111111' }, f.context)
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    // Wrong temporary code must fail closed without creating an invite.
+    await expect(
+      f.credentials.signInWithRut({ ...input, password: 'AAAA-2222' }, f.context)
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    expect([...f.documents.keys()].filter(path => path.startsWith(`${INVITES}/`))).toEqual([]);
+    // Expired temporary code (>24h) is rejected.
+    await expect(
+      beginInitialPassword({
+        firestore: f.firestore,
+        uid,
+        password: initialCode,
+        now: () => f.now() + INITIAL_PASSWORD_MS + 1,
+      })
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    // Valid temporary code issues a setup token and consumes itself atomically.
+    await expect(
+      f.credentials.signInWithRut({ ...input, password: initialCode }, f.context)
     ).resolves.toEqual({ requiresSetup: true, activationToken: expect.any(String) });
-    expect(f.passwordVerifier).not.toHaveBeenCalled();
     expect(f.auth.updateUser).not.toHaveBeenCalled();
-    expect(f.documents.get(f.accessPath)?.status).toBe('pending');
+    expect(f.documents.get(f.accessPath)).toMatchObject({
+      status: 'pending',
+      initialPasswordEnabled: false,
+      initialPasswordHash: null,
+      initialPasswordExpiresAt: null,
+    });
+    // Replaying the same one-time code is rejected.
+    await expect(
+      f.credentials.signInWithRut({ ...input, password: initialCode }, f.context)
+    ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
   it.each([
@@ -248,7 +278,12 @@ describe('RUT sign-in reads without permission caching', () => {
     { credentialOperation: 'new-reset' },
   ])('revalidates setup after a concurrent account change: %j', async changed => {
     const f = setup();
-    f.documents.set(f.accessPath, { status: 'pending', version: 1, initialPasswordEnabled: true });
+    const initialCode = 'K7M9-P4X2';
+    f.documents.set(f.accessPath, {
+      status: 'pending',
+      version: 1,
+      ...buildInitialPasswordState(uid, 1, initialCode, f.now()),
+    });
     const firestore = {
       ...f.firestore,
       runTransaction: <T>(callback: Parameters<typeof f.firestore.runTransaction<T>>[0]) => {
@@ -260,8 +295,7 @@ describe('RUT sign-in reads without permission caching', () => {
       beginInitialPassword({
         firestore,
         uid,
-        rut: normalizeRut(rut),
-        password: '11111111',
+        password: initialCode,
         now: f.now,
       })
     ).rejects.toMatchObject({ code: 'permission-denied' });

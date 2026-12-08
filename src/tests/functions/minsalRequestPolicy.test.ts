@@ -23,6 +23,27 @@ describe('functions minsalRequestPolicy', () => {
     });
 
     expect(() => parseMinsalRangeRequest({ hospitalId: 'otro' })).toThrow();
+    expect(() =>
+      parseMinsalRangeRequest({
+        hospitalId: 'hanga_roa',
+        startDate: '2026-02-31',
+        endDate: '2026-03-02',
+      })
+    ).toThrow(/YYYY-MM-DD/);
+    expect(() =>
+      parseMinsalRangeRequest({
+        hospitalId: 'hanga_roa',
+        startDate: '2026-03-10',
+        endDate: '2026-03-02',
+      })
+    ).toThrow(/on or before/);
+    expect(() =>
+      parseMinsalRangeRequest({
+        hospitalId: 'hanga_roa',
+        startDate: '2016-01-01',
+        endDate: '2026-01-01',
+      })
+    ).toThrow(/400 days/);
   });
 
   it('requires authenticated clinical access and loads filtered records', async () => {

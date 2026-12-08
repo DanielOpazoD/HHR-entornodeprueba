@@ -341,15 +341,19 @@ emulator(
       'denies %s B clinical reads, structure, clinical batch and archive despite a nurse claim',
       async state => {
         if (state === 'pending') {
-          await db
-            .doc(`hhr_account_access/${b}`)
-            .update({ status: 'pending', initialPasswordEnabled: true });
+          const {
+            buildInitialPasswordState,
+          } = require('../../../functions/lib/accounts/accountPolicy.js');
+          const initialCode = 'K7M9-P4X2';
+          await db.doc(`hhr_account_access/${b}`).update({
+            status: 'pending',
+            ...buildInitialPasswordState(b, 1, initialCode, Date.now()),
+          });
           await expect(
             beginInitialPassword({
               firestore: db,
               uid: b,
-              rut: '11111111-1',
-              password: '11111111',
+              password: initialCode,
               now: () => Date.now(),
             })
           ).resolves.toEqual({ requiresSetup: true, activationToken: expect.any(String) });

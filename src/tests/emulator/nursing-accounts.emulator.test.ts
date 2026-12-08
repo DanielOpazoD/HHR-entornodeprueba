@@ -125,12 +125,15 @@ const enabled = Boolean(
       const helpers = createAuthHelpers({ auth, firestore });
       const administration = createAccountAdministration({ auth, firestore, helpers });
       const credentials = createAccountCredentials({ auth, firestore });
-      const { uid } = await administration.createAccount(
+      const { uid, initialPassword } = await administration.createAccount(
         { name: 'Synthetic viewer', role: 'viewer', rut: '333333333', identityVerified: true },
         adminContext
       );
+      await expect(
+        credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {})
+      ).rejects.toThrow();
       const initial = await credentials.signInWithRut(
-        { rut: '333333333', password: '33333333' },
+        { rut: '333333333', password: initialPassword },
         {}
       );
       await credentials.activateAccount(
@@ -176,12 +179,15 @@ const enabled = Boolean(
       await manage('enable');
       expect((await auth.getUser(uid)).disabled).toBe(false);
       await credentials.signInWithRut({ rut: '333333333', password, apiKey: 'synthetic-key' }, {});
-      await manage('reset');
+      const reset = await manage('reset');
       await expect(
         credentials.signInWithRut({ rut: '333333333', password, apiKey: 'synthetic-key' }, {})
       ).rejects.toThrow();
+      await expect(
+        credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {})
+      ).rejects.toThrow();
       expect(
-        (await credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {}))
+        (await credentials.signInWithRut({ rut: '333333333', password: reset.initialPassword }, {}))
           .requiresSetup
       ).toBe(true);
       await manage('delete');
@@ -286,7 +292,10 @@ const enabled = Boolean(
       );
       const invitation = {
         ...createdAccount,
-        ...(await credentials.signInWithRut({ rut: '111111111', password: '11111111' }, {})),
+        ...(await credentials.signInWithRut(
+          { rut: '111111111', password: createdAccount.initialPassword },
+          {}
+        )),
       };
       expect(invitation.requiresSetup).toBe(true);
       expect((await auth.getUser(invitation.uid)).disabled).toBe(true);
