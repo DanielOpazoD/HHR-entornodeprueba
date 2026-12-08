@@ -1,4 +1,5 @@
-import { applyCensusImportDiff, reconcileCensus } from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {

@@ -2,10 +2,10 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { describe, expect, it } from 'vitest';
 import {
   applyCensusImportDiff,
-  planRayenCensusImport,
   type ApplyContext,
-  type CensusImportDiff,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   createRayenSyncAcceptanceScenario,

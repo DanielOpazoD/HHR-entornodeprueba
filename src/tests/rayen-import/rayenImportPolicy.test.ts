@@ -4,7 +4,7 @@ import {
   DEFAULT_RAYEN_IMPORT_MODE,
   DEFAULT_RAYEN_IMPORT_POLICY,
   normalizeRayenImportPolicy,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/settings/rayenImportSettings';
 
 describe('rayen import policy', () => {
   it('defaults globally to the safe preview policy', () => {

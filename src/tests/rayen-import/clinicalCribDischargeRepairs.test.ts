@@ -3,11 +3,9 @@ import {
   planClinicalCribDischargeRepairs,
   applyClinicalCribDischargeRepairs,
 } from '@/features/rayen-import/domain/clinicalCribDischargeRepairs';
-import {
-  planRayenCensusImport,
-  applyCensusImportDiff,
-  requiresReview,
-} from '@/features/rayen-import';
+import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import { hasApplicableCensusChanges } from '@/features/rayen-import/domain/rayenPreviewClosePolicy';
 import { hasNoApplicableRayenStructuralChanges } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
 import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/hooks/confirmRayenImport';

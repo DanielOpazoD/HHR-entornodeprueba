@@ -3,7 +3,7 @@ import {
   applyNeonatalReview as apply,
 } from './neonatalPlacementReview.fixtures';
 import { describe, expect, it } from 'vitest';
-import { reconcileCensus } from '@/features/rayen-import';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
 import { requiresReview } from '@/features/rayen-import/domain/censusReconciliationPredicates';
 import {

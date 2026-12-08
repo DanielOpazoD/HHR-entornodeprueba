@@ -1,12 +1,12 @@
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  reconcileCensus,
-  rayenToPatientData,
-  type EgresoReportRow,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 

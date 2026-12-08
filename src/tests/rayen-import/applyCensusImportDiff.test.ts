@@ -2,13 +2,15 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { describe, expect, it } from 'vitest';
 import {
   applyCensusImportDiff,
-  planRayenCensusImport,
-  rayenToPatientData,
   type ApplyContext,
-  type CensusImportDiff,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

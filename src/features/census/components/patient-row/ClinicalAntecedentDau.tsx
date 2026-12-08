@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileDown } from 'lucide-react';
-import type { ClinicalActionResult } from '@/features/rayen-import';
+import type { ClinicalActionResult } from '@/features/rayen-import/clinical-panel';
 import { ClinicalAntecedentDauLogin } from './ClinicalAntecedentDauLogin';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 

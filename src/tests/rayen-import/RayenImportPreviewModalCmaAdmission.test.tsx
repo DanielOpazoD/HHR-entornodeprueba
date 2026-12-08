@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import { SYNC_TONE } from '@/features/rayen-import/components/syncTone';
-import type { CensusImportDiff } from '@/features/rayen-import';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 
 const cmaAdmissionDiff: CensusImportDiff = {
   admissions: [

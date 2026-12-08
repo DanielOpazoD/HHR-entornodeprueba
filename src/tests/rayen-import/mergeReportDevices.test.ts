@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergeReportDevices, type MappedDevice } from '@/features/rayen-import';
+import { mergeReportDevices } from '@/features/rayen-import/domain/mergeReportDevices';
+import type { MappedDevice } from '@/features/rayen-import/mapping/mapDeviceToInstance';
 import type { PatientData } from '@/types/domain/patient';
 import type { DeviceInstance } from '@/types/domain/devices';
 

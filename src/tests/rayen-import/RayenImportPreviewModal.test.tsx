@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RayenImportFlowStatus } from '@/features/rayen-import/components/RayenImportFlowStatus';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
-import type { CensusImportDiff } from '@/features/rayen-import';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
 import { EMPTY_PATIENT } from '@/constants/patient';
 

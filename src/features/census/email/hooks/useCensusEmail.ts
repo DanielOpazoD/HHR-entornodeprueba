@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo, type SetStateAction } from 'react';
 import { useConfirmDialog } from '@/context/UIContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailBrowserRuntimeController';
+import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import {
   canManageGlobalCensusEmailRecipients,

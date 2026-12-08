@@ -1,7 +1,7 @@
 import type { Worksheet } from 'exceljs';
-import type { CudyrSourceSheet } from './cudyrSourceTypes';
+import type { CudyrSourceSheet } from './cudyrExportSupport';
 import { parseCudyrSupplementMatrix } from '@/services/cudyr/cudyrSupplementParser';
-import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrSourceColumns';
+import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrExportSupport';
 
 /** Check original episodes and values independently of the presentation projection. */
 export const validateCudyrSourceSheet = (

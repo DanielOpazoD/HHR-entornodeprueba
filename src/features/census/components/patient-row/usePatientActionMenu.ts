@@ -5,7 +5,7 @@ import {
   buildPatientActionMenuModel,
   resolvePatientActionMenuCallbackAvailability,
 } from '@/features/census/controllers/patientActionMenuController';
-import { buildPatientActionMenuInteractionHandlers } from '@/features/census/controllers/patientActionMenuInteractionController';
+import { buildPatientActionMenuInteractionHandlers } from '@/features/census/controllers/patientActionMenuController';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { PatientActionMenuBinding, PatientActionMenuIndicators } from './patientRowContracts';

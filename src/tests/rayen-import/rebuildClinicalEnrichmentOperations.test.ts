@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { ClinicalFillPatchOperation } from '@/features/rayen-import';
+import type { ClinicalFillPatchOperation } from '@/features/rayen-import/clinicalFillRunner';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const patient = (bedId: string, total: number, heartRate = 70) => ({

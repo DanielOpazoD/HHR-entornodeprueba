@@ -2,8 +2,13 @@ import { Suspense } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useAuth } from '@/context/AuthContext';
 
-const NursingHandoffLogoutDialog = lazyWithRetry(() => import('./NursingHandoffLogoutDialog'));
-const NursingHandoffSessionNotice = lazyWithRetry(() => import('./NursingHandoffSessionNotice'));
+const loadNursingHandoffOverlays = () => import('./NursingHandoffOverlays');
+const NursingHandoffLogoutDialog = lazyWithRetry(() =>
+  loadNursingHandoffOverlays().then(module => ({ default: module.NursingHandoffLogoutDialog }))
+);
+const NursingHandoffSessionNotice = lazyWithRetry(() =>
+  loadNursingHandoffOverlays().then(module => ({ default: module.NursingHandoffSessionNotice }))
+);
 
 export const AuthSessionOverlays = () => {
   const { logoutPrompt, authorizedUser } = useAuth();

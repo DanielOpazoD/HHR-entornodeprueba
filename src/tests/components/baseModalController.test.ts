@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveBaseModalContainerClassName,
   shouldCloseBaseModalFromBackdropClick,
-} from '@/components/shared/baseModalContent';
+} from '@/components/shared/BaseModal';
 
 describe('baseModalController', () => {
   it('closes only when backdrop closing is enabled and the backdrop itself is clicked', () => {

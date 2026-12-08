@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
-import { rayenToPatientData } from '@/features/rayen-import';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import { encounter, newborn, seed, REFERENCE } from './clinicalCribDischargePromotion.fixtures';
 import {
   prepareNeonatalReview,

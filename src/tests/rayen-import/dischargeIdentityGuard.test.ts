@@ -1,10 +1,10 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { describe, expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  type CensusImportDiff,
-  type DischargeEntry,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import type {
+  CensusImportDiff,
+  DischargeEntry,
+} from '@/features/rayen-import/contracts/censusImportDiff';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCensusImportDiff,
-  applyEgresoReport,
-  planRayenCensusImport,
-  rayenToPatientData,
   type ApplyContext,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { DailyRecordSchema } from '@/schemas/zod/dailyRecord';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

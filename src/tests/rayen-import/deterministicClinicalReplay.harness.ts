@@ -1,13 +1,11 @@
 import { runClinicalFill, type ClinicalFillDeps } from './support/batchClinicalFill';
 import { renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  reconcileCensus,
-  type RayenHistoryScaleEvent,
-  type RayenInvasiveDeviceEntry,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import type { RayenHistoryScaleEvent } from '@/features/rayen-import/bridge/rayenImportBridge';
+import type { RayenInvasiveDeviceEntry } from '@/features/rayen-import/mapping/mapDeviceToInstance';
 import { buildStructuralReviewEvidence } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { presentRayenSyncOutcome } from '@/features/rayen-import/components/rayenSyncPresentation';
 import { presentRayenSyncRecovery } from '@/features/rayen-import/components/rayenSyncRecoveryPresentation';

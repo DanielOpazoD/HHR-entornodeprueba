@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import type { CensusImportDiff } from '@/features/rayen-import';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { dropRedundantUnverifiedReportConflicts } from '@/features/rayen-import/domain/redundantReportRowConflicts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

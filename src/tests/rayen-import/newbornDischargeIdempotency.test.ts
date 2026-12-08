@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCensusImportDiff,
   type ApplyContext,
-  type CensusImportDiff,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/domain/applyCensusImportDiff';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { getStatisticalDischarges } from '@/domain/movements/movementTombstonePolicy';
 import { resolveUndoPatientMovement } from '@/features/census/controllers/patientMovementUndoController';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';

@@ -8,7 +8,7 @@ import {
   resolveResponsibleNightNurses,
   resolveVisibleCudyrBeds,
 } from './handoffCudyrPrintSupport';
-import { resolveCudyrNightApplicationDate } from '@/features/cudyr/public';
+import { resolveCudyrNightApplicationDate } from '@/features/cudyr';
 
 export const HandoffCudyrPrint: React.FC = () => {
   const record = useDailyRecordRecord();

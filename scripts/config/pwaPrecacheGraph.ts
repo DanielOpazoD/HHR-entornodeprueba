@@ -68,8 +68,7 @@ export const OFFLINE_BOOT_CHUNKS = [
   'DateStripMonthNavigator',
   'FunctionsRecoveryNotice',
   // Closing a session with a pending nursing handoff must work offline.
-  'NursingHandoffLogoutDialog',
-  'NursingHandoffSessionNotice',
+  'NursingHandoffOverlays',
   // UPC classification round opens on demand from the census and must stay available offline.
   'UpcClassificationWindow',
   // Staff catalog runtime loads asynchronously after first paint and must stay available offline.

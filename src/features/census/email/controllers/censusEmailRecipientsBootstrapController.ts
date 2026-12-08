@@ -1,6 +1,6 @@
 import { CENSUS_DEFAULT_RECIPIENTS } from '@/constants/email';
 import { resolveFailedApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
-import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailBrowserRuntimeController';
+import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import {
   resolveLegacyRecipients,
   resolveStoredRecipients,

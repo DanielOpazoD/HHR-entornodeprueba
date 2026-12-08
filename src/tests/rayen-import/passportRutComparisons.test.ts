@@ -4,7 +4,8 @@ import { neonatalMaternalLookupRut } from '@/features/rayen-import/domain/neonat
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
 import { formatRun, rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
-import { applyCensusImportDiff, reconcileCensus } from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import {
   encounter,
   newborn,

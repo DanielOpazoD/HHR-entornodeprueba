@@ -5,8 +5,8 @@ import {
   isRayenSyncBundle,
   requestRayenSyncBundle,
   cancelRayenSyncBundleRequest,
-  type RayenCensusSnapshot,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/bridge/rayenSnapshotBridge';
+import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
 import {
   RAYEN_EGRESO_REPORT_RESULT_TYPE,
   RAYEN_EGRESO_LOOKUP_RESULT_TYPE,

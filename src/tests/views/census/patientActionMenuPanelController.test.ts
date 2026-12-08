@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Trash2 } from 'lucide-react';
-import { resolvePatientActionMenuPanelModel } from '@/features/census/controllers/patientActionMenuPanelController';
+import { resolvePatientActionMenuPanelModel } from '@/features/census/controllers/patientActionMenuController';
 
-describe('patientActionMenuPanelController', () => {
+describe('patientActionMenuController', () => {
   it('maps view state and keeps provided utility actions', () => {
     const model = resolvePatientActionMenuPanelModel({
       viewState: {

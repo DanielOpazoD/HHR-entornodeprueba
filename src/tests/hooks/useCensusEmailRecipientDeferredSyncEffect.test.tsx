@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCensusEmailRecipientDeferredSyncEffect } from '@/features/census/email/hooks/useCensusEmailRecipientDeferredSyncEffect';
-import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientUseCaseLoader';
+import { useCensusEmailRecipientDeferredSyncEffect } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
+import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/services/email/emailRecipientListService';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
 
-vi.mock('@/features/census/email/controllers/censusEmailRecipientUseCaseLoader', () => ({
-  withRecipientListUseCases: vi.fn(),
-}));
+vi.mock(
+  '@/features/census/email/controllers/censusEmailRecipientRuntimeController',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/census/email/controllers/censusEmailRecipientRuntimeController')
+    >()),
+    withRecipientListUseCases: vi.fn(),
+  })
+);
 
 describe('useCensusEmailRecipientDeferredSyncEffect', () => {
   const globalList: GlobalEmailRecipientList = {

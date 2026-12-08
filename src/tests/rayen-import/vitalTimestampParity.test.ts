@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseVitalSigns } from '@/features/rayen-import/mapping/parseVitalSigns';
-import { mergeReportVitals } from '@/features/rayen-import';
+import { mergeReportVitals } from '@/features/rayen-import/domain/mergeReportVitals';
 import type { PatientData } from '@/types/domain/patient';
 
 // Synthetic records: reproduce the temporal contradiction without patient data.

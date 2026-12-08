@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { HandoffDevicesCell } from '@/features/handoff/components/HandoffDevicesCell';
+import { HandoffDevicesCell } from '@/features/handoff/components/HandoffRow';
 import { HandoffPatientCell } from '@/features/handoff/components/HandoffPatientCell';
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
 

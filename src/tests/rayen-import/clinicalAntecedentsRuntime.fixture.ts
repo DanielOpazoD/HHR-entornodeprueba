@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { ClinicalActionResult } from '@/features/rayen-import';
+import type { ClinicalActionResult } from '@/features/rayen-import/bridge/clinicalActionsBridge';
 import '~/eloisa-extension/clinical-antecedents-attachment.js';
 import '~/eloisa-extension/clinical-antecedents-fields.js';
 import '~/eloisa-extension/clinical-antecedents-cache.js';

@@ -1,6 +1,8 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { describe, expect, it } from 'vitest';
-import { applyCensusImportDiff, applyEgresoReport, reconcileCensus } from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 import {

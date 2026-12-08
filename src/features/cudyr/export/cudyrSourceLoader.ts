@@ -1,5 +1,5 @@
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
-import type { CudyrSourceSheet } from './cudyrSourceTypes';
+import type { CudyrSourceSheet } from './cudyrExportSupport';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {

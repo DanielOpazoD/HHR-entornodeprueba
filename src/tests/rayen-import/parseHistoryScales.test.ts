@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { parseHistoryScales } from '@/features/rayen-import/mapping/parseHistoryScales';
 import {
-  parseHistoryScales,
   evaluationScalesForCensusDay,
   evaluationScalesAsOf,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/mapping/parseEvaluationScales';
 
 /**
  * Synthetic fixture mirroring the slimmed clinical-history events the extension forwards from

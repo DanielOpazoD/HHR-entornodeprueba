@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  rayenToPatientData,
-  reconcileCensus,
-  recoverMissingSnapshotPlacements,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { recoverMissingSnapshotPlacements } from '@/features/rayen-import/bedTraceabilityResolver';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const reference = new Date('2026-07-24T12:00:00-06:00');

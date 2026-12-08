@@ -13,7 +13,6 @@ import { sessionRawReadRule } from './scripts/lib/eslint/sessionRawReadRule.mjs'
 import {
   ADMIN_TABS_FRAME_RESTRICTION,
   AUDIT_CONTRACT_RESTRICTION,
-  BASE_MODAL_ENTRYPOINT_RESTRICTION,
   BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
   CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION,
   CUDYR_FUNCTIONS_DOOR_RESTRICTION,
@@ -196,12 +195,6 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': syntaxRestrictions({ add: [REEXPORT_ONLY_RESTRICTION] }) },
   },
   {
-    files: ['src/components/shared/BaseModal.tsx'],
-    rules: {
-      'no-restricted-syntax': syntaxRestrictions({ add: [BASE_MODAL_ENTRYPOINT_RESTRICTION] }),
-    },
-  },
-  {
     // The owner of role decisions, permissions door and «¿puede escribir este día?».
     files: ['src/shared/access/**/*.ts'],
     rules: {
@@ -214,7 +207,7 @@ export default tseslint.config(
     // Browser runtime adapter homes and email browser runtime controller.
     files: [
       'src/shared/runtime/**/*.{ts,tsx}',
-      'src/features/census/email/controllers/censusEmailBrowserRuntimeController.ts',
+      'src/features/census/email/controllers/censusEmailRecipientRuntimeController.ts',
     ],
     rules: {
       'no-restricted-syntax': syntaxRestrictions({

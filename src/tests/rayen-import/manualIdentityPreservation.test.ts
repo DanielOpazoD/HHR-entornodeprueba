@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import {
-  applyCensusImportDiff,
-  planRayenCensusImport,
-  rayenToPatientData,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { isRayenCensusSnapshot } from '@/features/rayen-import/bridge/rayenSnapshotBridge';
 import { collectClinicalFillCandidates } from '@/features/rayen-import/domain/clinicalFillCandidates';
 import { historicalEncounterFromLocal } from '@/features/rayen-import/domain/historicalEncounterFromLocal';

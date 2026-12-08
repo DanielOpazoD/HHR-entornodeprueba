@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  reconcileCensus,
-  rayenToPatientData,
-  type RayenEncounter,
-  type RayenCensusSnapshot,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type {
+  RayenEncounter,
+  RayenCensusSnapshot,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { startCudyrSyncCapture } from '@/features/rayen-import/domain/startCudyrSyncCapture';
 import type { ClinicalFillDeps } from '@/features/rayen-import/contracts/clinicalFillContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

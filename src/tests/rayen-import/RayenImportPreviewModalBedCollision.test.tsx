@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
-import type { CensusImportDiff } from '@/features/rayen-import';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 
 const source = (encounterId: string, familyName: string) => ({
   encounterId,

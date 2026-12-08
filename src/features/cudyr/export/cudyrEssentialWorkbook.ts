@@ -13,7 +13,7 @@ import { validateCudyrWorkbookTotals } from './cudyrWorkbookValidation';
 import { cudyrWorkbookSummary } from '@/services/cudyr/cudyrWorkbookSummary';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { addCudyrEssentialDetail } from './cudyrEssentialDetail';
-import type { CudyrSourceSheet } from './cudyrSourceTypes';
+import type { CudyrSourceSheet } from './cudyrExportSupport';
 import { loadCudyrSourceSheets } from './cudyrSourceLoader';
 
 const note = (sheet: Worksheet, row: number, value: string, height = 30) => {

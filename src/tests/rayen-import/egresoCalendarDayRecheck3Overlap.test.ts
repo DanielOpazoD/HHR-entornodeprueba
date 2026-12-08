@@ -1,12 +1,10 @@
 import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  rayenToPatientData,
-  type RayenEncounter,
-  type EgresoReportRow,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import {
   getRecordForDateStrict,

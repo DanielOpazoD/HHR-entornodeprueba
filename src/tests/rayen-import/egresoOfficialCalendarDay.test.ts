@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  rayenToPatientData,
-  reconcileCensus,
-  type EgresoReportRow,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { reportRowFromLookup } from '@/features/rayen-import/domain/applyEgresoLookupFallback';
 import {
   correctedStamp,

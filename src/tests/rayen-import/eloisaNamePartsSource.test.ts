@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  applyCensusImportDiff,
-  rayenToPatientData,
-  reconcileCensus,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { historicalEncounterFromLocal } from '@/features/rayen-import/domain/historicalEncounterFromLocal';
 import { presentPatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
 import { harmonizeEpisodeDemographicsHistory } from '@/features/census/controllers/patientDemographicsEpisodeSyncController';

@@ -3,8 +3,10 @@ import React from 'react';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useNursingHandoffLogout } from '@/hooks/useNursingHandoffLogout';
-import NursingHandoffLogoutDialog from '@/components/layout/NursingHandoffLogoutDialog';
-import NursingHandoffSessionNotice from '@/components/layout/NursingHandoffSessionNotice';
+import {
+  NursingHandoffLogoutDialog,
+  NursingHandoffSessionNotice,
+} from '@/components/layout/NursingHandoffOverlays';
 import { SESSION_CLEANUP_PENDING_KEY, SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { admitSyntheticSession, replaceStoredSessionOwner } from '@/tests/utils/syntheticSession';

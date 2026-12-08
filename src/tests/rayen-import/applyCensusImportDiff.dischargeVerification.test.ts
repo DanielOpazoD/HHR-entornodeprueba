@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCensusImportDiff,
-  rayenToPatientData,
   type ApplyContext,
-  type CensusImportDiff,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
+import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 

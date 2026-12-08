@@ -96,14 +96,12 @@ const collectStartupModules = ({ getModuleIds, getModuleInfo }: Rollup.ManualChu
 // and the bundle budget identify them unambiguously instead of generic index/public hashes.
 const NAMED_ONLINE_BARREL_CHUNKS: ReadonlyArray<readonly [string, string]> = [
   ['/src/features/admin/index.ts', 'admin-views'],
-  ['/src/features/admin/public.ts', 'admin-views'],
   ['/src/features/analytics/public.ts', 'analytics-view'],
   ['/src/features/backup/public.ts', 'backup-files-view'],
   ['/src/features/bookmarks/public.ts', 'bookmarks-bar'],
   ['/src/features/clinical-conflicts/public.ts', 'clinical-conflicts-action'],
   ['/src/features/reminders/public.ts', 'reminder-admin-view'],
   ['/src/features/clinical-documents/index.ts', 'clinical-documents-entry'],
-  ['/src/features/clinical-documents/public.ts', 'clinical-documents-entry'],
   ['/src/features/clinical-library/quick-action.ts', 'clinical-library-quick-action'],
   ['/src/features/laboratory/quick-action.ts', 'laboratory-quick-action'],
 ];

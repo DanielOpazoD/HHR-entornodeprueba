@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergeReportScales, type EvaluationScale } from '@/features/rayen-import';
+import { mergeReportScales } from '@/features/rayen-import/domain/mergeReportScales';
+import type { EvaluationScale } from '@/features/rayen-import/mapping/parseEvaluationScales';
 import type { PatientData } from '@/types/domain/patient';
 
 const patient = (over: Partial<PatientData> = {}): PatientData =>

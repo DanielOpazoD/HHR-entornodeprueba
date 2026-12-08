@@ -8,7 +8,7 @@
  */
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import type { ClinicalFillPatchOperation } from '@/features/rayen-import';
+import type { ClinicalFillPatchOperation } from '@/features/rayen-import/clinicalFillRunner';
 import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 import { prepareClinicalEnrichmentBatchPayload } from '@/features/rayen-import/hooks/clinicalEnrichmentBatchPayload';
 import { CUDYR_DOCUMENTARY_SOURCE } from '@/features/rayen-import/domain/documentaryCudyr';

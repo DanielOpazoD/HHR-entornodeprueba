@@ -417,7 +417,7 @@ describe('public imports in ESLint', () => {
     expect(
       await publicImportErrors(
         'src/hooks/Probe.ts',
-        publicImportForms[0]('../features/census/public')
+        publicImportForms[0]('../features/analytics/public')
       )
     ).toHaveLength(1);
   });
@@ -474,8 +474,6 @@ describe('module homes in ESLint', () => {
     for (const [file, code] of [
       ['src/utils/clinicalDayUtils.ts', 'export const getShiftSchedule = () => 1;'],
       ['src/utils/clinicalDayUtils.ts', "import { isHoliday } from './chileanHolidays';"],
-      ['src/components/shared/BaseModal.tsx', "import { createPortal } from 'react-dom';"],
-      ['src/components/shared/BaseModal.tsx', 'export interface BaseModalProps { id: string }'],
     ])
       expect(await restrictions(file, code), `${file}: ${code}`).toHaveLength(1);
     expect(

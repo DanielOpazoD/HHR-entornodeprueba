@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyCensusImportDiff, reconcileCensus } from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import {
   REFERENCE,
   apply,

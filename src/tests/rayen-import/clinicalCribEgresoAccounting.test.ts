@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  reconcileCensus,
-  rayenToPatientData,
-  type EgresoReportRow,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const REFERENCE = new Date('2026-07-08T12:00:00-06:00');

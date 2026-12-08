@@ -248,7 +248,7 @@ const renderCensus = (date = CLINICAL_TODAY) => render(censusElement(date));
 const waitForRayenToolbar = async () => {
   // Await the same module used by React.lazy, not a wall-clock timeout for its chunk.
   await act(async () => {
-    await import('@/features/rayen-import');
+    await import('@/features/rayen-import/RayenImportButton');
   });
   return screen.findByTestId('rayen-operations-bar');
 };

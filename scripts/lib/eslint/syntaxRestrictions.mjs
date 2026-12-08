@@ -246,13 +246,6 @@ export const REEXPORT_ONLY_RESTRICTION = {
     'Esta entrada pública solo reexporta (`export … from`): escribe el código o el tipo en su módulo enfocado y reexpórtalo aquí.',
 };
 
-export const BASE_MODAL_ENTRYPOINT_RESTRICTION = {
-  selector:
-    "ImportSpecifier[imported.name='createPortal'], TSInterfaceDeclaration, TSTypeAliasDeclaration",
-  message:
-    'BaseModal es la entrada pública: los tipos van en baseModalContracts.ts y el portal en baseModalContent.tsx.',
-};
-
 // `executeWriteAuditEvent` never throws; discarding its returned ApplicationOutcome drops audit
 // failures silently (#129/#130).
 export const discardedAuditOutcomeRule = {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { CensusResetDayMenuEntry } from '@/features/census/components/CensusResetDayMenuEntry';
+import { CensusResetDayMenuEntry } from '@/features/census/components/CensusTableHeader';
 import { resolveResetDayMenuEntryState } from '@/features/census/controllers/censusResetDayController';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 

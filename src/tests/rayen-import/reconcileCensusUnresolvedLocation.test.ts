@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-  rayenToPatientData,
-  reconcileCensus,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const REFERENCE = new Date('2026-07-25T16:00:00Z');

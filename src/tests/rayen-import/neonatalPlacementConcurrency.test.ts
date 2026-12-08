@@ -3,7 +3,7 @@ import {
   unassociatedNeonatalSources as sources,
 } from './neonatalPlacementReview.fixtures';
 import { describe, expect, it } from 'vitest';
-import { reconcileCensus } from '@/features/rayen-import';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
 import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/hooks/confirmRayenImport';
 import { assertNeonatalSourceChangesReviewed } from '@/features/rayen-import/domain/reviewedNeonatalSourcePlacement';

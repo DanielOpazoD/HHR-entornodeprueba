@@ -5,7 +5,7 @@ import {
   evaluationScalesForCensusDay,
   evaluationScalesAsOf,
   type EvaluationScale,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/mapping/parseEvaluationScales';
 
 /**
  * Synthetic fixture mirroring the real

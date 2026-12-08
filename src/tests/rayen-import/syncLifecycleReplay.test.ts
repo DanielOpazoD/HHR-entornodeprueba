@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { EgresoReportRow, RayenEncounter } from '@/features/rayen-import';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
+import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import {
   captureFor,
   emptyRecordFor,

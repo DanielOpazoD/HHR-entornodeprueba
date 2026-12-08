@@ -4,7 +4,7 @@ import { BEDS } from '@/constants/beds';
 import { useDailyRecordBeds } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { ModalSection } from '@/components/shared/baseModalSection';
+import { ModalSection } from '@/components/shared/BaseModal';
 import { BedReasonDialog } from '@/features/census/components/bed-manager/BedReasonDialog';
 import { BlockedBedsGrid } from '@/features/census/components/bed-manager/BlockedBedsGrid';
 import { resolveBlockedBedsGridItems } from '@/features/census/controllers/bedManagerModalController';
