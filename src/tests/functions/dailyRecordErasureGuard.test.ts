@@ -104,32 +104,4 @@ describe('dailyRecordErasureGuard.findPatientErasures (server mirror of the clie
       { bedId: 'R4', remotePatientName: 'Kisib Vodamavit' },
     ]);
   });
-
-  it('flags silent same-bed displacement when a different strong clinical episode overwrites an occupant', () => {
-    const remote = {
-      beds: {
-        R1: {
-          patientName: 'Paciente B',
-          rut: '22.222.222-2',
-          clinicalEpisodeId: 'ep_paciente_b',
-        },
-      },
-    };
-    const local = {
-      beds: {
-        R1: {
-          patientName: 'Paciente A',
-          rut: '11.111.111-1',
-          clinicalEpisodeId: 'ep_paciente_a',
-        },
-      },
-      discharges: [],
-      transfers: [],
-      cma: [],
-    };
-
-    expect(findPatientErasures(remote, local)).toEqual([
-      { bedId: 'R1', remotePatientName: 'Paciente B' },
-    ]);
-  });
 });

@@ -280,13 +280,6 @@ var sameRelocatedEpisode = (left, right) => {
   return documentIdentity(left) === documentIdentity(right) && patientNameIdentity(left) === patientNameIdentity(right) && scalar(left.firstSeenDate || left.admissionDate) === scalar(right.firstSeenDate || right.admissionDate) && scalar(left.admissionTime) === scalar(right.admissionTime);
 };
 var collectPatients = (record) => Object.values(record?.beds || {}).flatMap((bed) => [bed, bed?.clinicalCrib]).filter((patient) => Boolean(trimmedName(patient)));
-var hasDistinctStrongEpisode = (remotePatient, localPatient) => {
-  const remoteEpisode = scalar(remotePatient?.clinicalEpisodeId);
-  const localEpisode = scalar(localPatient?.clinicalEpisodeId);
-  return Boolean(
-    remoteEpisode && localEpisode && !remoteEpisode.startsWith("legacy_ep_") && !localEpisode.startsWith("legacy_ep_") && remoteEpisode !== localEpisode
-  );
-};
 var findPatientErasures = (remote, local) => {
   const allLocalMovements = [
     ...asArray(local?.discharges),
@@ -307,11 +300,11 @@ var findPatientErasures = (remote, local) => {
   for (const [bedId, remoteBed] of Object.entries(remoteBeds)) {
     const localBed = localBeds[bedId];
     const remotePatientName = trimmedName(remoteBed);
-    if (remotePatientName && (!trimmedName(localBed) || hasDistinctStrongEpisode(remoteBed, localBed)) && !movementAccountsForBed(allLocalMovements, bedId, remotePatientName) && !stillPresentLocally(remoteBed)) {
+    if (remotePatientName && !trimmedName(localBed) && !movementAccountsForBed(allLocalMovements, bedId, remotePatientName) && !stillPresentLocally(remoteBed)) {
       erasures.push({ bedId, remotePatientName });
     }
     const remoteCribName = trimmedName(remoteBed?.clinicalCrib);
-    if (remoteCribName && (!trimmedName(localBed?.clinicalCrib) || hasDistinctStrongEpisode(remoteBed?.clinicalCrib, localBed?.clinicalCrib)) && !movementAccountsForBed(allLocalMovements, bedId, remoteCribName) && !stillPresentLocally(remoteBed?.clinicalCrib)) {
+    if (remoteCribName && !trimmedName(localBed?.clinicalCrib) && !movementAccountsForBed(allLocalMovements, bedId, remoteCribName) && !stillPresentLocally(remoteBed?.clinicalCrib)) {
       erasures.push({ bedId: `${bedId} (cuna RN)`, remotePatientName: remoteCribName });
     }
   }

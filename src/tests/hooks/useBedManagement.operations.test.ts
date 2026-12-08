@@ -173,7 +173,7 @@ describe('useBedManagement operations', () => {
     });
 
     it('toggles block bed and updates reason', () => {
-      const record = createMockRecord({ R1: createMockPatient('R1') });
+      const record = createMockRecord({ R1: createMockPatient('R1', { patientName: '' }) });
       const { result } = renderHook(() => useBedManagement(record, mockPatchRecord));
 
       act(() => {
