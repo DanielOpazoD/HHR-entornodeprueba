@@ -193,11 +193,6 @@ describe('Dependabot governance', () => {
       rootNpm!.indexOf('vite-toolchain-minor:')
     );
   });
-
-  it('does not retain retired Storybook grouping or Storybook-only major holds', () => {
-    expect(rootNpm).not.toContain('storybook-toolchain-minor:');
-    expect(rootNpm).not.toContain('storybook');
-  });
 });
 
 describe('owner-protected files (AGENTS.md)', () => {

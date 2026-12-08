@@ -52,6 +52,13 @@ describe('check-source-patterns (complementary text rules + empty-on-failure-rea
       "name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');",
     ],
     ['code-markers', 'src/a.ts', '// TODO: fix later'],
+    ['runtime-asset-import-boundary', 'src/a.ts', "import heic2any from 'heic2any';"],
+    ['runtime-asset-import-boundary', 'src/a.ts', "import { PDFDocument } from 'pdf-lib';"],
+    ['critical-sync-outbox-contract', 'src/services/a.ts', 'queueSyncTask(task);'],
+    ['original-data-layer-boundary', 'src/components/Row.tsx', 'const x = d.originalData;'],
+    ['retired-legacy-markers', 'src/services/a.ts', "const r = 'viewer_census';"],
+    ['time-24h-policy', 'src/components/Clock.tsx', '<input type="time" />'],
+    ['time-24h-policy', 'src/utils/t.ts', "new Date().toLocaleTimeString('es-CL');"],
   ];
 
   it.each(rejected)('rejects %s in %s', (rule, file, source) => {

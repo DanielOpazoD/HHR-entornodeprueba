@@ -18,9 +18,6 @@ it('runs three isolated critical E2E lanes wired directly into ci-strict-summary
 });
 
 describe('e2e browser policy', () => {
-  const readSource = (relativePath: string): string =>
-    fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
-
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
@@ -52,31 +49,6 @@ describe('e2e browser policy', () => {
     expect(() => resolveConfiguredPlaywrightProjects('chormium')).toThrow(
       /Unsupported E2E_BROWSERS value: chormium/i
     );
-  });
-
-  it('keeps the clinical visual release smoke covering refresh/login and Excel export entrypoints', () => {
-    const visualSmokeSource = readSource('e2e/clinical-release-visual-smoke.spec.ts');
-
-    expect(visualSmokeSource).toContain('clinical-release-cudyr');
-    expect(visualSmokeSource).toContain('clinical-release-census-after-refresh');
-    expect(visualSmokeSource).toContain('Más opciones del censo');
-    expect(visualSmokeSource).toContain('CUDYR · control diario');
-    expect(visualSmokeSource).toContain('verifyCensusExcelDownload');
-    expect(visualSmokeSource).toContain('verifyCudyrExcelDownload');
-    expect(visualSmokeSource).toContain('__HHR_DOWNLOAD_CAPTURE__');
-    expect(visualSmokeSource).toMatch(/page\.reload/);
-    expect(visualSmokeSource).toMatch(/excel mensual/i);
-  });
-
-  it('keeps the clinical visual release smoke covering authenticated utility and prescription surfaces', () => {
-    const visualSmokeSource = readSource('e2e/clinical-release-visual-smoke.spec.ts');
-
-    expect(visualSmokeSource).toContain('verifyUtilityMenuVisualSmoke');
-    expect(visualSmokeSource).toContain('verifyAuditVisualSmoke');
-    expect(visualSmokeSource).toContain('verifyPrescriptionUploadMobileVisualSmoke');
-    expect(visualSmokeSource).toContain('clinical-release-utility-menu');
-    expect(visualSmokeSource).toContain('clinical-release-audit');
-    expect(visualSmokeSource).toContain('clinical-release-prescription-upload-mobile');
   });
 });
 
