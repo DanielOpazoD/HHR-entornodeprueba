@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyEgresoLookupFallback, type CensusImportDiff } from '@/features/rayen-import';
+import { applyEgresoLookupFallback } from '@/features/rayen-import/domain/applyEgresoLookupFallback';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

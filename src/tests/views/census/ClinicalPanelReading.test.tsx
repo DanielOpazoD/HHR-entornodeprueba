@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ClinicalPanelCareDay } from '@/features/rayen-import/mapping/parseClinicalCarePlan';
 import type {
-  ClinicalPanelCareDay,
   ClinicalPanelEntry,
   ClinicalPanelIndicationDay,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/mapping/parseClinicalPanel';
 import {
   CareDayCard,
   EvolutionCard,

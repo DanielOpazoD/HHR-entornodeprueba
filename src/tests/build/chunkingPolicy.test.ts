@@ -360,7 +360,7 @@ describe('chunkingPolicy', () => {
       expect(source, file).not.toMatch(/from ['"]@\/hooks\/useAuthState['"]/);
     }
 
-    const censusPublicSource = readSource('src/features/census/public.ts');
+    const censusPublicSource = readSource('src/features/census/index.ts');
     expect(censusPublicSource).not.toContain('censusStaffHeaderController');
     expect(censusPublicSource).not.toContain('censusEmailRecipientsController');
   });
@@ -481,7 +481,7 @@ describe('chunkingPolicy', () => {
     const lazyViewsSource = readSource('src/app-shell/routing/LazyViews.ts');
     const censusLoaderSource = readSource('src/app-shell/routing/censusRouteLoader.ts');
     const censusRouteSource = readSource('src/app-shell/routing/CensusRouteView.tsx');
-    const censusPublicSource = readSource('src/features/census/public.ts');
+    const censusPublicSource = readSource('src/features/census/index.ts');
     const censusViewBlock = lazyViewsSource.slice(
       lazyViewsSource.indexOf('export const CensusView'),
       lazyViewsSource.indexOf('export const CensusEmailConfigModal')

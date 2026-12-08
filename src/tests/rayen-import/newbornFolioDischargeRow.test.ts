@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyEgresoReport, reconcileCensus, applyCensusImportDiff } from '@/features/rayen-import';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { selectEligibleEgresoRows } from '@/features/rayen-import/domain/egresoReportEligibility';
 import { dropRedundantUnverifiedReportConflicts } from '@/features/rayen-import/domain/redundantReportRowConflicts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

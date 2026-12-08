@@ -3,7 +3,7 @@ import type { PatientMainRowActionCellProps } from '@/features/census/components
 import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigCardController';
 import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
 import type { PatientClinicalAccessProps } from '@/features/census/components/patient-row/patientRowContracts';
-import { resolvePatientActionMenuViewState } from '@/features/census/controllers/patientActionMenuViewController';
+import { resolvePatientActionMenuViewState } from '@/features/census/controllers/patientActionMenuController';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
 export type PatientActionSectionBinding = PatientMainRowActionCellProps;

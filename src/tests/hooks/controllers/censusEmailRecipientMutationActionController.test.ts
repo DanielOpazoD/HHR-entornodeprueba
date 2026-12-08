@@ -7,7 +7,7 @@ import {
   buildCreateRecipientListMutationSpec,
   buildDeleteRecipientListMutationSpec,
   buildRenameRecipientListMutationSpec,
-} from '@/features/census/email/controllers/censusEmailRecipientMutationActionController';
+} from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
 describe('censusEmailRecipientMutationActionController', () => {
   const actor = { uid: 'user-1', email: 'nurse@example.com' };

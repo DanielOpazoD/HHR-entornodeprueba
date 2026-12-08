@@ -1,10 +1,8 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  rayenToPatientData,
-  reconcileCensus,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

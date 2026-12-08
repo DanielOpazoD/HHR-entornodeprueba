@@ -1,15 +1,80 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, Columns3, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
+import { useCensusToolbarMenuTarget } from '@/context/CensusToolbarMenuTargetContext';
+import { DATE_STRIP_QUICK_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickActionStyles';
 import { ResizableHeader } from '@/features/census/components/ResizableHeader';
 import { CensusActionHeaderCell } from '@/features/census/components/CensusActionHeaderCell';
-import { CensusResetDayMenuEntry } from '@/features/census/components/CensusResetDayMenuEntry';
+import { resolveResetDayMenuEntryState } from '@/features/census/controllers/censusResetDayController';
 import { buildCensusHeaderCellModels } from '@/features/census/controllers/censusTableHeaderController';
 import type { CensusTableHeaderProps } from '@/features/census/types/censusTableComponentContracts';
-import { AlertsViewToggle } from '@/features/census/components/CensusViewToggles';
 import { useUpcClassificationWindowOpener } from './patient-row/UpcClassificationWindowContext';
 import { useNursingScalesVisible } from '@/features/census/hooks/useNursingScalesVisible';
-import { useCensusViewPreferences } from '@/features/census/hooks/useCensusViewPreferences';
+import {
+  setCensusViewPreference,
+  useCensusViewPreferences,
+} from '@/features/census/hooks/useCensusViewPreferences';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
+
+const ALERTS_TOGGLE_CLASS =
+  'inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] font-semibold normal-case tracking-normal text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 print:hidden';
+
+const AlertsViewToggle: React.FC<{ active: boolean }> = ({ active }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    title={
+      active
+        ? 'Volver a Signos, DMI, Scores y UPC'
+        : 'Ver las alertas de la ficha en lugar de Signos, DMI, Scores y UPC'
+    }
+    onClick={() => setCensusViewPreference({ alertsView: !active })}
+    className={ALERTS_TOGGLE_CLASS}
+    data-testid="census-alerts-view-toggle"
+  >
+    {active ? (
+      <Columns3 size={10} aria-hidden="true" />
+    ) : (
+      <AlertTriangle size={10} aria-hidden="true" />
+    )}
+    {active ? 'Columnas' : 'Alertas'}
+  </button>
+);
+
+interface CensusResetDayMenuEntryProps {
+  readOnly: boolean;
+  canDeleteRecord: boolean;
+  deniedMessage: string;
+  onClearAll: () => Promise<void>;
+}
+
+/** «Limpiar datos del día» in the date-bar «⋯» menu, with the census confirmation and permissions. */
+export const CensusResetDayMenuEntry: React.FC<CensusResetDayMenuEntryProps> = ({
+  readOnly,
+  canDeleteRecord,
+  deniedMessage,
+  onClearAll,
+}) => {
+  const target = useCensusToolbarMenuTarget();
+  const state = resolveResetDayMenuEntryState({ readOnly, canDeleteRecord, deniedMessage });
+  if (!target || !state.visible) return null;
+  return createPortal(
+    <button
+      type="button"
+      data-census-menu-action
+      data-testid="census-reset-day-menu-entry"
+      disabled={!state.enabled}
+      onClick={() => void onClearAll()}
+      title={state.title}
+      className={`${DATE_STRIP_QUICK_ACTION_BASE_CLASS} border-slate-200 bg-slate-50 text-rose-700 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:opacity-60`}
+    >
+      <Trash2 size={13} aria-hidden="true" />
+      <span>Limpiar datos del día</span>
+    </button>,
+    target
+  );
+};
 
 /** Columns the «Alertas» view replaces with one cell, as `ClinicalAlertsViewCell` spans them. */
 const ALERTS_VIEW_COLUMNS = ['admission', 'dmi', 'scores', 'upc'] as const;

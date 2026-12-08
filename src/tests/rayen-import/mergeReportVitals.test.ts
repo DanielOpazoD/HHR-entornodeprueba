@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeReportVitals } from '@/features/rayen-import';
+import { mergeReportVitals } from '@/features/rayen-import/domain/mergeReportVitals';
 import type { PatientData } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 

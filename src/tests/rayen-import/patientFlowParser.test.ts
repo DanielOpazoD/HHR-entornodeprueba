@@ -3,7 +3,7 @@ import {
   firstPatientFlowTimestamp,
   latestPatientFlowMovement,
   parsePatientFlowMovements,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/mapping/parsePatientFlow';
 
 const patientFlowText = `
 Flujo del Paciente

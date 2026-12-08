@@ -7,7 +7,7 @@ import {
 import { requiresReview } from '@/features/rayen-import/domain/censusReconciliationPredicates';
 import { hasNoApplicableRayenStructuralChanges } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
 import { describe, expect, it } from 'vitest';
-import { reconcileCensus } from '@/features/rayen-import';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
 import {
   encounter,

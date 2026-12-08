@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePatientActionMenuViewState } from '@/features/census/controllers/patientActionMenuViewController';
+import { resolvePatientActionMenuViewState } from '@/features/census/controllers/patientActionMenuController';
 
-describe('patientActionMenuViewController', () => {
+describe('patientActionMenuController', () => {
   it('shows all interactive actions for editable, unblocked rows', () => {
     const view = resolvePatientActionMenuViewState({
       isBlocked: false,

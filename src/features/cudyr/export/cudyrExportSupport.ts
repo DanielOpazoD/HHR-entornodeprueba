@@ -1,5 +1,28 @@
+import type { CudyrSupplementMatrix } from '@/types/domain/cudyrSupplement';
+import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+
+/** One-based positions shared by source annotations and export validation. */
+export const CUDYR_SOURCE_COLUMNS = {
+  exclusion: 4,
+  admission: 6,
+  firstDay: 9,
+} as const;
+
+export interface CudyrSourceSheet {
+  month: string;
+  reportId?: string;
+  /** Export-only aliases for the same verified source binary; never persisted to HHR. */
+  equivalentReportIds?: string[];
+  file: ArchivedCudyrSupplement['file'];
+  matrix: CudyrSupplementMatrix & {
+    merges: string[];
+    widths: Array<number | undefined>;
+    heights: Array<number | undefined>;
+    formats: Record<string, string>;
+  };
+}
 
 /**
  * Full year and 24-hour clock, always in Rapa Nui, independently of the browser locale.

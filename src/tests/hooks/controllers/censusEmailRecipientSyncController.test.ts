@@ -4,7 +4,7 @@ import {
   resolveActiveRecipientListForSync,
   resolveDeferredRecipientSyncInput,
   shouldSkipRecipientSync,
-} from '@/features/census/email/controllers/censusEmailRecipientSyncController';
+} from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 
 describe('censusEmailRecipientSyncController', () => {
   it('skips sync when user cannot manage or recipients did not change', () => {

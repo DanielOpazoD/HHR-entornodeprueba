@@ -2,15 +2,15 @@
 // review, the movement, the IndexedDB save and the migrated read. Synthetic data only.
 import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  applyEgresoReport,
-  reconcileCensus,
-  rayenToPatientData,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-  type EgresoReportRow,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import { applyEgresoLookupFallback } from '@/features/rayen-import/domain/applyEgresoLookupFallback';
 import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
 import { recoverPreviousCensusDischarges } from '@/features/rayen-import/domain/recoverPreviousCensusDischarges';

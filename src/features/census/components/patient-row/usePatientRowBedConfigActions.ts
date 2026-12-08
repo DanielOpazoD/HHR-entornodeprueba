@@ -5,7 +5,7 @@ import {
   executeToggleBedModeController,
   executeToggleClinicalCribController,
   executeToggleCompanionCribController,
-} from '@/features/census/controllers/patientRowBedConfigRuntimeController';
+} from '@/features/census/controllers/patientRowBedConfigController';
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 
 import type { ConfirmedBedOccupantIdentity } from '@/types/domain/intentionalBedClear';

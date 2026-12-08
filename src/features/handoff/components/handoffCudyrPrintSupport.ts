@@ -1,10 +1,10 @@
 import { BEDS } from '@/constants/beds';
-import { getCategorization, getCategoryColor } from '@/features/cudyr/public';
+import { getCategorization, getCategoryColor } from '@/features/cudyr';
 import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import { resolveNightShiftNurses } from '@/services/staff/dailyRecordStaffing';
-import { isCudyrBedPatientEligible } from '@/features/cudyr/public';
+import { isCudyrBedPatientEligible } from '@/features/cudyr';
 import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 
 export const CUDYR_DEPENDENCY_COLUMNS = [

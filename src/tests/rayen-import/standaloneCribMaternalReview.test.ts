@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import {
-  reconcileCensus,
-  applyCensusImportDiff,
-  rayenToPatientData,
-} from '@/features/rayen-import';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';

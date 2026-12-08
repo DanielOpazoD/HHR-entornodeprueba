@@ -1,5 +1,8 @@
-import { rayenToPatientData } from '@/features/rayen-import';
-import type { RayenCensusSnapshot, RayenEncounter } from '@/features/rayen-import';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 export const RAYEN_ACCEPTANCE_REFERENCE = new Date(2026, 6, 31, 12, 0, 0);

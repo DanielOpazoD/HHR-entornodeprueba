@@ -1,7 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { BaseModalContent } from '@/components/shared/baseModalContent';
+import { BaseModal as BaseModalContent } from '@/components/shared/BaseModal';
 import { ClinicalConflictCenterButton } from '@/features/clinical-conflicts/components/ClinicalConflictCenterButton';
 import { useConflictVersionRecovery } from '@/features/clinical-conflicts/hooks/useConflictVersionRecovery';
 import {

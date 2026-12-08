@@ -1,32 +1,30 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { useCensusEmailRecipientMutationActions } from '@/features/census/email/hooks/useCensusEmailRecipientMutationActions';
+import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+import { useCensusEmailRecipientLists } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
 
-vi.mock('@/features/census/email/controllers/censusEmailRecipientMutationActionController', () => {
+vi.mock('@/features/census/email/use-cases/censusRecipientListUseCases', () => {
   throw new Error('unavailable');
 });
 
-it('reports load failures for each list action without mutating recipients', async () => {
-  const runRecipientRuntimeMutation = vi.fn();
-  const onLoadError = vi.fn();
+it('reports lazy use-case load failures for each list action without mutating recipients', async () => {
   const { result } = renderHook(() =>
-    useCensusEmailRecipientMutationActions({
+    useCensusEmailRecipientLists({
       canManageGlobalRecipientLists: true,
-      recipients: ['synthetic@example.com'],
-      recipientLists: [],
-      activeRecipientListId: 'synthetic-list',
+      browserRuntime: defaultCensusEmailBrowserRuntime,
+      bootstrapEnabled: false,
+      enabled: false,
       user: { uid: 'synthetic-user' },
-      runRecipientRuntimeMutation,
-      onLoadError,
     })
   );
+  const initialRecipients = result.current.recipients;
   await act(async () => {
     await result.current.createRecipientList('Synthetic');
     await result.current.renameActiveRecipientList('Synthetic renamed');
     await result.current.deleteRecipientList('synthetic-list');
   });
-  expect(runRecipientRuntimeMutation).not.toHaveBeenCalled();
-  expect(onLoadError).toHaveBeenCalledTimes(3);
-  expect(onLoadError).toHaveBeenCalledWith(expect.stringContaining('No se pudieron cargar'));
+  expect(result.current.recipients).toEqual(initialRecipients);
+  expect(result.current.recipientsSyncError).toContain('No se pudieron cargar');
+  expect(result.current.isRecipientsSyncing).toBe(false);
 });

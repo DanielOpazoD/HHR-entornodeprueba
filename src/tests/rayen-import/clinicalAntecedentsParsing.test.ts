@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatClinicalAntecedentDate } from '@/features/census/components/patient-row/clinicalAntecedentDate';
 import { uniqueClinicalAntecedentEntries } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
 import { decodeClinicalAntecedentDetail } from '@/features/rayen-import/bridge/clinicalAntecedentDetail';
-import type { ClinicalAntecedentEntry } from '@/features/rayen-import';
+import type { ClinicalAntecedentEntry } from '@/features/rayen-import/bridge/clinicalActionsBridge';
 import '~/eloisa-extension/clinical-antecedents-fields.js';
 
 const { project } = (

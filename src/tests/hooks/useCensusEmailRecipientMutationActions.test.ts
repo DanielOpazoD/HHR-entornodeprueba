@@ -1,18 +1,24 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCensusEmailRecipientMutationActions } from '@/features/census/email/hooks/useCensusEmailRecipientMutationActions';
+import { useCensusEmailRecipientMutationActions } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
 import {
   buildCreateRecipientListMutationSpec,
   buildDeleteRecipientListMutationSpec,
   buildRenameRecipientListMutationSpec,
-} from '@/features/census/email/controllers/censusEmailRecipientMutationActionController';
+} from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
-vi.mock('@/features/census/email/controllers/censusEmailRecipientMutationActionController', () => ({
-  buildCreateRecipientListMutationSpec: vi.fn(),
-  buildRenameRecipientListMutationSpec: vi.fn(),
-  buildDeleteRecipientListMutationSpec: vi.fn(),
-}));
+vi.mock(
+  '@/features/census/email/controllers/censusEmailRecipientRuntimeController',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/census/email/controllers/censusEmailRecipientRuntimeController')
+    >()),
+    buildCreateRecipientListMutationSpec: vi.fn(),
+    buildRenameRecipientListMutationSpec: vi.fn(),
+    buildDeleteRecipientListMutationSpec: vi.fn(),
+  })
+);
 
 describe('useCensusEmailRecipientMutationActions', () => {
   const runRecipientRuntimeMutation = vi.fn();
@@ -45,7 +51,6 @@ describe('useCensusEmailRecipientMutationActions', () => {
         activeRecipientListId: 'census-default',
         user: { uid: 'user-1', email: 'admin@test.com' },
         runRecipientRuntimeMutation,
-        onLoadError: vi.fn(),
       })
     );
 

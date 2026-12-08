@@ -5,7 +5,7 @@ import {
   downloadCudyrEssential,
 } from '@/features/cudyr/export/cudyrEssentialWorkbook';
 import { confirmedReportInput } from './reportFixtures';
-import type { CudyrSourceSheet } from '@/features/cudyr/export/cudyrSourceTypes';
+import type { CudyrSourceSheet } from '@/features/cudyr/export/cudyrExportSupport';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 vi.mock('@/features/cudyr/export/cudyrSourceLoader', () => ({ loadCudyrSourceSheets: mocks.load }));

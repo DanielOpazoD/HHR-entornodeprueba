@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isCmaBedLabel, isCmaLocation, mapRayenBed } from '@/features/rayen-import';
+import {
+  isCmaBedLabel,
+  isCmaLocation,
+  mapRayenBed,
+} from '@/features/rayen-import/mapping/bedMapping';
 
 describe('isCmaBedLabel', () => {
   it.each(['CMA R1', 'CMA-R2', 'CMAR3', 'CMA R4', 'CMA NEO1', 'CMA Neo 2', 'CMAN1'])(

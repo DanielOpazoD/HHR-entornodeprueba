@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import type { CensusImportDiff } from '@/features/rayen-import';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { RayenImportFlowStatus } from '@/features/rayen-import/components/RayenImportFlowStatus';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';

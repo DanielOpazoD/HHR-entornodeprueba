@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-  reconcileCensus,
-  requiresReview,
-  rayenToPatientData,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

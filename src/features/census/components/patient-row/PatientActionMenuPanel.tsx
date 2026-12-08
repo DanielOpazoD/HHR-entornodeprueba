@@ -5,7 +5,7 @@ import { PatientRowMenuPortal } from './PatientRowMenuPortal';
 import type { PatientActionMenuBinding } from '@/features/census/components/patient-row/patientRowContracts';
 import type { UtilityActionConfig } from '@/features/census/components/patient-row/patientActionMenuConfig';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import { resolvePatientActionMenuPanelModel } from '@/features/census/controllers/patientActionMenuPanelController';
+import { resolvePatientActionMenuPanelModel } from '@/features/census/controllers/patientActionMenuController';
 import { PatientActionMenuClinicalSection } from '@/features/census/components/patient-row/PatientActionMenuClinicalSection';
 
 interface PatientActionMenuUtilityGridProps {

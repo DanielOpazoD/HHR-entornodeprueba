@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveBootstrapRecipientSelection,
   resolveStoredRecipientSelection,
-} from '@/features/census/email/controllers/censusEmailRecipientSelectionController';
+} from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   type GlobalEmailRecipientList,

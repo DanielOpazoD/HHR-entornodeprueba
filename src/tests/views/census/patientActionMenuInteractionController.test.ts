@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildPatientActionMenuInteractionHandlers } from '@/features/census/controllers/patientActionMenuInteractionController';
+import { buildPatientActionMenuInteractionHandlers } from '@/features/census/controllers/patientActionMenuController';
 
-describe('patientActionMenuInteractionController', () => {
+describe('patientActionMenuController', () => {
   it('closes after action and after each clinical callback', () => {
     const close = vi.fn();
     const onAction = vi.fn();

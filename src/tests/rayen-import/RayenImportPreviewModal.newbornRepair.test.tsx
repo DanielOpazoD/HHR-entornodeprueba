@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { planRayenCensusImport, applyCensusImportDiff } from '@/features/rayen-import';
+import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import { getActiveDischarges } from '@/domain/movements/movementTombstonePolicy';
 import { DischargeDataSchema } from '@/schemas/zod/movements';

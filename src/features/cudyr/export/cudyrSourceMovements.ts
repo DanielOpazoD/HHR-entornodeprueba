@@ -1,11 +1,11 @@
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrSourceColumns';
+import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrExportSupport';
 import type { Worksheet } from 'exceljs';
 import type { CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementPatient } from '@/types/domain/cudyrSupplement';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
-import type { CudyrSourceSheet } from './cudyrSourceTypes';
+import type { CudyrSourceSheet } from './cudyrExportSupport';
 import {
   cudyrSourceAdmissionInstant,
   cudyrSourceNonHospitalAdmission,

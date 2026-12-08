@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { EgresoReportRow } from '@/features/rayen-import';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import {
   bradenHistoryEvent,
   captureFor,

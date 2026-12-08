@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDischargeIntent, type RayenEncounter } from '@/features/rayen-import';
+import { resolveDischargeIntent } from '@/features/rayen-import/mapping/dischargeMapping';
+import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 
 const encounter = (overrides: Partial<RayenEncounter> = {}): RayenEncounter => ({
   encounterId: 'E1',

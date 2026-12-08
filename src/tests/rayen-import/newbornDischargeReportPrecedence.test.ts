@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  applyEgresoReport,
-  applyCensusImportDiff,
-  type CensusImportDiff,
-  type EgresoReportRow,
-} from '@/features/rayen-import';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import { hasIndependentClinicalCribOutcome } from '@/features/rayen-import/domain/censusDischargeHistory';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

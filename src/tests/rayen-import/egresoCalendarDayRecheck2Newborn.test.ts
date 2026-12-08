@@ -9,7 +9,7 @@ import {
   REFERENCE,
 } from './clinicalCribDischargePromotion.fixtures';
 import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
-import { applyCensusImportDiff } from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import {
   getRecordForDateStrict,
   saveRecordStrict,

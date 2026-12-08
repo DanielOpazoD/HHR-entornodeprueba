@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { useCensusEmailRecipientBootstrapEffect } from '@/features/census/email/hooks/useCensusEmailRecipientBootstrapEffect';
-import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientUseCaseLoader';
+import { useCensusEmailRecipientBootstrapEffect } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
+import { withRecipientListUseCases } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
-vi.mock('@/features/census/email/controllers/censusEmailRecipientUseCaseLoader', () => ({
-  withRecipientListUseCases: vi.fn(),
-}));
+vi.mock(
+  '@/features/census/email/controllers/censusEmailRecipientRuntimeController',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/census/email/controllers/censusEmailRecipientRuntimeController')
+    >()),
+    withRecipientListUseCases: vi.fn(),
+  })
+);
 
 describe('useCensusEmailRecipientBootstrapEffect', () => {
   beforeEach(() => {

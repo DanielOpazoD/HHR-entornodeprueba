@@ -100,7 +100,7 @@ describe('retired legacy surfaces governance', () => {
       .map(toPosix)
       .filter(
         relative =>
-          !/\.test\./.test(relative) && relative !== 'src/features/clinical-documents/public.ts'
+          !/\.test\./.test(relative) && relative !== 'src/features/clinical-documents/index.ts'
       )
       .filter(relative => {
         const content = readCachedFile(relative);

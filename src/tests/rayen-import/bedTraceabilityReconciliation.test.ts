@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import {
-  applyCensusImportDiff,
-  rayenToPatientData,
-  reconcileCensus,
   resolveOccupiedBedTraceability,
   resolveOccupiedBedTraceabilityChain,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/bedTraceabilityResolver';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 

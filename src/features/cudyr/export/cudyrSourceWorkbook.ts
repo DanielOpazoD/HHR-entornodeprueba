@@ -1,13 +1,13 @@
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import type { Workbook } from 'exceljs';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
-import type { CudyrSourceSheet } from './cudyrSourceTypes';
-export type { CudyrSourceSheet } from './cudyrSourceTypes';
+import type { CudyrSourceSheet } from './cudyrExportSupport';
+export type { CudyrSourceSheet } from './cudyrExportSupport';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import { prepareCudyrSourceTable } from './cudyrSourceTable';
 import { markCudyrSourceMovements } from './cudyrSourceMovements';
 import { validateCudyrSourceSheet } from './cudyrSourceValidation';
-import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrSourceColumns';
+import { CUDYR_SOURCE_COLUMNS as columns } from './cudyrExportSupport';
 import { fitCudyrSourceSheet } from './cudyrSourceSheetLayout';
 
 /** Complete calendar-day source view with explicitly linked HHR exclusions annotated. */

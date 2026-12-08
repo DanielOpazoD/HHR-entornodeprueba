@@ -5,7 +5,7 @@ import {
   createApplicationPartial,
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
-import { resolveCensusEmailSendOutcomePresentation } from '@/features/census/email/controllers/censusEmailOutcomeController';
+import { resolveCensusEmailSendOutcomePresentation } from '@/features/census/email/controllers/censusEmailDeliveryRuntime';
 
 describe('censusEmailOutcomeController', () => {
   it('maps success outcome to success state without alert', () => {

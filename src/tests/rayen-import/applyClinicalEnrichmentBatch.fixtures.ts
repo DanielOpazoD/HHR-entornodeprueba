@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { ClinicalFillPatchOperation } from '@/features/rayen-import';
+import type { ClinicalFillPatchOperation } from '@/features/rayen-import/clinicalFillRunner';
 import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 

@@ -61,11 +61,9 @@ describe('authenticated shell delivery boundaries', () => {
     const service = 'src/services/email/emailRecipientListService.ts';
     const graph = await bundleDelivery(
       [
-        'src/features/census/email/hooks/useCensusEmailRecipientRuntimeState.ts',
-        'src/features/census/email/controllers/censusEmailRecipientSelectionController.ts',
-        'src/features/census/email/controllers/censusEmailRecipientListController.ts',
-        'src/features/census/email/controllers/censusEmailRecipientSyncController.ts',
-        'src/features/census/email/controllers/censusEmailRecipientUseCaseLoader.ts',
+        'src/features/census/email/hooks/useCensusEmailRecipientLists.ts',
+        'src/features/census/email/controllers/censusEmailRecipientListDomain.ts',
+        'src/features/census/email/controllers/censusEmailRecipientRuntimeController.ts',
       ],
       [
         service,
@@ -183,7 +181,7 @@ describe('laboratory loading boundaries', () => {
     expect(
       readSource('src/features/census/components/clinical-explorer/ClinicalExplorerLab.tsx')
     ).toContain("from '@/features/laboratory/hospitalization-reports'");
-    expect(readSource('src/features/laboratory/public.ts')).not.toContain(
+    expect(readSource('src/features/laboratory/index.ts')).not.toContain(
       'useSyslabHospitalizationReports'
     );
   });

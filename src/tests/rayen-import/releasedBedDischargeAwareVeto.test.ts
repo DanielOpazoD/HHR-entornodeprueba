@@ -4,8 +4,8 @@ import type {
   AdmissionEntry,
   ConflictEntry,
   DischargeEntry,
-  RayenEncounter,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/contracts/censusImportDiff';
+import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { resolveReleasedBedPlacements } from '@/features/rayen-import/domain/resolveReleasedBedPlacements';
 
 // Revisión adversarial de #314: al darle cama al conflicto de fecha inválida, una

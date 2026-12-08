@@ -3,9 +3,9 @@ import {
   executeToggleBedModeController,
   executeToggleClinicalCribController,
   executeToggleCompanionCribController,
-} from '@/features/census/controllers/patientRowBedConfigRuntimeController';
+} from '@/features/census/controllers/patientRowBedConfigController';
 
-describe('patientRowBedConfigRuntimeController', () => {
+describe('patientRowBedConfigController', () => {
   it('updates bed mode directly when no confirmation is needed', async () => {
     const updatePatient = vi.fn();
     const result = await executeToggleBedModeController({

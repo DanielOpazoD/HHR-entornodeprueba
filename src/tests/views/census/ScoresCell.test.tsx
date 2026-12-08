@@ -5,10 +5,6 @@ import { ScoresCell } from '@/features/census/components/patient-row/ScoresCell'
 import { NursingScalesVisibleContext } from '@/features/census/hooks/useNursingScalesVisible';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
-vi.mock('@/features/rayen-import', () => ({
-  useRayenFillStatus: () => false,
-}));
-
 describe('ScoresCell', () => {
   afterEach(() => {
     vi.useRealTimers();

@@ -3,10 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FormEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { HandoffChecklistNight } from '@/features/handoff/components/HandoffChecklistNight';
-import { HandoffChecklistDay } from '@/features/handoff/components/HandoffChecklistDay';
+import {
+  HandoffChecklistDay,
+  HandoffChecklistNight,
+  HandoffShiftSwitcher,
+} from '@/features/handoff/components/HandoffChecklistSection';
 import { HandoffNovedades } from '@/features/handoff/components/HandoffNovedades';
-import { HandoffShiftSwitcher } from '@/features/handoff/components/HandoffShiftSwitcher';
 
 describe('Nursing handoff controls', () => {
   it.each([

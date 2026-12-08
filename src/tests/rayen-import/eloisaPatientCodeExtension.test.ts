@@ -1,7 +1,8 @@
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseEloisaPatientCode } from '@/features/rayen-import/domain/eloisaPatientCode';
-import { mapRayenInvasiveDeviceEntries, mergeReportDevices } from '@/features/rayen-import';
+import { mapRayenInvasiveDeviceEntries } from '@/features/rayen-import/mapping/mapDeviceToInstance';
+import { mergeReportDevices } from '@/features/rayen-import/domain/mergeReportDevices';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import '~/eloisa-extension/eloisa-patient-code-contract.js';
 

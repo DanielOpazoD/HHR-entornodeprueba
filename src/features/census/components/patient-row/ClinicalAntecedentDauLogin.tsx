@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClinicalActionResult } from '@/features/rayen-import';
+import type { ClinicalActionResult } from '@/features/rayen-import/clinical-panel';
 
 export const ClinicalAntecedentDauLogin = ({
   auth,

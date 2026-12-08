@@ -1,39 +1,279 @@
 /**
  * BaseModal Component
  *
- * A reusable modal wrapper that provides consistent styling and behavior
- * across all modals in the application. Includes:
- * - Semi-transparent backdrop with blur effect
- * - Glass morphism container with animations
- * - Consistent header with title and close button
- * - Scrollable content area
- *
- * @example
- * ```tsx
- * <BaseModal
- *     isOpen={showSettings}
- *     onClose={() => setShowSettings(false)}
- *     title="Configuración"
- *     icon={<Settings size={18} />}
- * >
- *     <ModalContent />
- * </BaseModal>
- * ```
+ * Reusable modal shell providing consistent styling, backdrop/Escape/Confirm
+ * handling, header with title & close button, scrollable body, and ModalSection.
  */
 
-import type React from 'react';
-import type { BaseModalProps } from '@/components/shared/baseModalContracts';
-import { BaseModalContent } from '@/components/shared/baseModalContent';
-export { ModalSection, type ModalSectionProps } from '@/components/shared/baseModalSection';
-export type { BaseModalProps } from '@/components/shared/baseModalContracts';
+import React from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import clsx from 'clsx';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
+import {
+  PANEL_HEADER_CLASS,
+  PANEL_ICON_CLASS,
+  PANEL_TITLE_CLASS,
+} from '@/components/ui/base/panelStyles';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 
-/**
- * BaseModal Component
- *
- * Provides a consistent modal layout with header, body, and styling.
- * Uses an opaque light surface by default so clinical information keeps stable contrast over the
- * modal backdrop. Glass remains available as an explicit variant for decorative surfaces.
- */
-export const BaseModal: React.FC<BaseModalProps> = props => <BaseModalContent {...props} />;
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '5xl' | 'full';
+
+const sizeClasses: Record<ModalSize, string> = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-lg',
+  xl: 'max-w-xl',
+  '2xl': 'max-w-2xl',
+  '3xl': 'max-w-3xl',
+  '5xl': 'max-w-5xl',
+  full: 'max-w-[95vw]',
+};
+
+type ModalSectionVariant = 'default' | 'success' | 'warning' | 'info' | 'danger';
+
+const modalSectionVariantClasses: Record<
+  ModalSectionVariant,
+  { border: string; title: string; desc: string }
+> = {
+  default: { border: 'border-white/60', title: 'text-slate-800', desc: 'text-slate-600/80' },
+  success: { border: 'border-emerald-200', title: 'text-emerald-800', desc: 'text-emerald-600/80' },
+  warning: { border: 'border-orange-200', title: 'text-orange-800', desc: 'text-orange-600/80' },
+  info: { border: 'border-blue-200', title: 'text-blue-800', desc: 'text-blue-600/80' },
+  danger: { border: 'border-red-200', title: 'text-red-800', desc: 'text-red-600/80' },
+};
+
+export interface BaseModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  /** Optional: Enter (outside a textarea/button/select) confirms — "grabar/aceptar". */
+  onConfirm?: () => void;
+  title: React.ReactNode;
+  icon?: React.ReactNode;
+  size?: ModalSize;
+  children: React.ReactNode;
+  className?: string;
+  closeOnBackdrop?: boolean;
+  showCloseButton?: boolean;
+  headerIconColor?: string;
+  variant?: 'glass' | 'white';
+  printable?: boolean;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
+  headerActions?: React.ReactNode;
+  bodyClassName?: string;
+  /** Raise a modal opened over a drawer without changing the default modal stack. */
+  backdropZIndex?: number;
+  scrollableBody?: boolean;
+  dataModule?: string;
+  dataTestId?: string;
+}
+
+export interface ModalSectionProps {
+  title: React.ReactNode;
+  icon?: React.ReactNode;
+  description?: React.ReactNode;
+  children: React.ReactNode;
+  variant?: ModalSectionVariant;
+  className?: string;
+}
+
+export const ModalSection: React.FC<ModalSectionProps> = ({
+  title,
+  icon,
+  description,
+  children,
+  variant = 'default',
+  className,
+}) => {
+  const colors = modalSectionVariantClasses[variant];
+
+  return (
+    <div className={clsx('bg-white/80 border p-4 rounded-xl shadow-sm', colors.border, className)}>
+      <h4 className={clsx('font-display font-bold flex items-center gap-2 mb-2', colors.title)}>
+        {icon}
+        {title}
+      </h4>
+      {description && (
+        <p className={clsx('text-xs mb-4 leading-relaxed', colors.desc)}>{description}</p>
+      )}
+      {children}
+    </div>
+  );
+};
+
+export const shouldCloseBaseModalFromBackdropClick = ({
+  closeOnBackdrop,
+  target,
+  currentTarget,
+}: {
+  closeOnBackdrop: boolean;
+  target: EventTarget | null;
+  currentTarget: EventTarget | null;
+}): boolean => closeOnBackdrop && target === currentTarget;
+
+export const resolveBaseModalContainerClassName = ({
+  scrollableBody,
+  variant,
+  size,
+  className,
+}: {
+  scrollableBody: boolean;
+  variant: 'glass' | 'white';
+  size: ModalSize;
+  className?: string;
+}): string =>
+  clsx(
+    'rounded-2xl shadow-2xl w-full animate-scale-in overflow-hidden',
+    !scrollableBody && 'mx-auto my-4',
+    variant === 'white' ? 'bg-white border border-slate-200' : 'glass border border-white/40',
+    sizeClasses[size],
+    className
+  );
+
+interface BaseModalBackdropProps {
+  printable: boolean;
+  scrollableBody: boolean;
+  zIndex?: number;
+  onClick: (event: React.MouseEvent<HTMLDivElement>) => void;
+  children: React.ReactNode;
+}
+
+export const BaseModalBackdrop: React.FC<BaseModalBackdropProps> = ({
+  printable,
+  scrollableBody,
+  zIndex,
+  onClick,
+  children,
+}) => (
+  <div
+    data-printable-modal-root={printable ? '' : undefined}
+    className={clsx(
+      'fixed inset-0 bg-slate-900/60 z-[100] backdrop-blur-sm animate-fade-in',
+      scrollableBody ? 'flex items-center justify-center p-4' : 'overflow-y-auto p-4',
+      !printable && 'print:hidden'
+    )}
+    style={{ isolation: 'isolate', zIndex }}
+    onClick={onClick}
+  >
+    {children}
+  </div>
+);
+
+export const BaseModal: React.FC<BaseModalProps> = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  icon,
+  size = 'md',
+  children,
+  className,
+  closeOnBackdrop = true,
+  showCloseButton = true,
+  headerIconColor = 'text-accent-600',
+  variant = 'white',
+  printable = false,
+  initialFocusRef,
+  headerActions,
+  bodyClassName,
+  backdropZIndex,
+  scrollableBody = true,
+  dataModule,
+  dataTestId,
+}) => {
+  const titleId = React.useId();
+  const { modalRef } = useBaseModalLifecycle({ isOpen, onClose, onConfirm, initialFocusRef });
+
+  if (!isOpen) return null;
+
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (
+      shouldCloseBaseModalFromBackdropClick({
+        closeOnBackdrop,
+        target: e.target,
+        currentTarget: e.currentTarget,
+      })
+    ) {
+      onClose();
+    }
+  };
+
+  const modalContent = (
+    <BaseModalBackdrop
+      printable={printable}
+      scrollableBody={scrollableBody}
+      zIndex={backdropZIndex}
+      onClick={handleBackdropClick}
+    >
+      <div
+        ref={modalRef}
+        data-module={dataModule}
+        data-testid={dataTestId}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={resolveBaseModalContainerClassName({
+          scrollableBody,
+          variant,
+          size,
+          className,
+        })}
+        onMouseDown={event => event.stopPropagation()}
+        onClick={event => event.stopPropagation()}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+      >
+        <div
+          className={clsx(
+            PANEL_HEADER_CLASS,
+            'px-4 sticky top-0 z-10',
+            variant === 'white' ? 'bg-white border-slate-100' : 'bg-white/30 border-white/20'
+          )}
+        >
+          <h3 id={titleId} className={`${PANEL_TITLE_CLASS} flex items-center gap-2`}>
+            {/* One header pattern: the tool's icon, in its own colour, on a neutral badge. */}
+            {icon && <span className={clsx(PANEL_ICON_CLASS, headerIconColor)}>{icon}</span>}
+            <span className="min-w-0 break-words">{title}</span>
+          </h3>
+          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+            {headerActions && (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">{headerActions}</div>
+            )}
+            {showCloseButton && (
+              <button
+                onClick={onClose}
+                type="button"
+                className={buttonClassName('ghost', 'icon', 'shrink-0')}
+                aria-label="Cerrar modal"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+        <div
+          className={clsx(
+            scrollableBody ? 'max-h-[70vh] overflow-y-auto' : 'overflow-visible',
+            bodyClassName || 'p-6 space-y-6'
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </BaseModalBackdrop>
+  );
+
+  if (typeof document === 'undefined' || !document.body) {
+    return null;
+  }
+
+  return createPortal(modalContent, document.body);
+};
 
 export default BaseModal;

@@ -3,7 +3,7 @@ import { X, Heart, MapPin, Activity, UploadCloud, CheckCircle, Clock } from 'luc
 import type { MasterPatient, HospitalizationEvent } from '@/types/domain/patientMaster';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import clsx from 'clsx';
-import { BaseModalBackdrop } from '@/components/shared/baseModalLayout';
+import { BaseModalBackdrop } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import {
   PANEL_HEADER_CLASS,

@@ -2,8 +2,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { HandoffBedCell } from '@/features/handoff/components/HandoffBedCell';
-import { HandoffObservationsCell } from '@/features/handoff/components/HandoffObservationsCell';
+import { HandoffBedCell } from '@/features/handoff/components/HandoffRow';
+import { HandoffObservationsCell } from '@/features/handoff/components/HandoffRow';
 
 const renderTableCell = (cell: React.ReactNode) =>
   render(

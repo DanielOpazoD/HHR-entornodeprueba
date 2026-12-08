@@ -130,8 +130,7 @@ it.each([
   'DateStripYearNavigator',
   'DateStripMonthNavigator',
   'FunctionsRecoveryNotice',
-  'NursingHandoffLogoutDialog',
-  'NursingHandoffSessionNotice',
+  'NursingHandoffOverlays',
   'UpcClassificationWindow',
   'StaffProvider',
 ])('protects %s and its static dependencies across dynamic boot boundaries', name => {
@@ -177,8 +176,7 @@ const bootRoots = [
   'DateStripYearNavigator',
   'DateStripMonthNavigator',
   'FunctionsRecoveryNotice',
-  'NursingHandoffLogoutDialog',
-  'NursingHandoffSessionNotice',
+  'NursingHandoffOverlays',
   'UpcClassificationWindow',
   'StaffProvider',
 ];

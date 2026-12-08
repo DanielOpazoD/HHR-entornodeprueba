@@ -4,23 +4,21 @@ import {
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListService';
 import { getSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
-import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailBrowserRuntimeController';
+import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import { resolveCensusRecipientsBootstrap } from '@/features/census/email/controllers/censusEmailRecipientsBootstrapController';
-import { resolveBootstrapRecipientSelection } from '@/features/census/email/controllers/censusEmailRecipientSelectionController';
 import {
   buildCreatedRecipientList,
   buildRecipientListSavePayload,
+  buildRecipientSyncPayload,
+  resolveActiveRecipientListForSync,
+  resolveBootstrapRecipientSelection,
   resolveCreateRecipientListError,
   resolveDeleteRecipientListError,
   resolveRecipientListFallback,
   resolveRenamedRecipientListName,
   resolveRenameRecipientListError,
-} from '@/features/census/email/controllers/censusEmailRecipientListController';
-import {
-  buildRecipientSyncPayload,
-  resolveActiveRecipientListForSync,
   shouldSkipRecipientSync,
-} from '@/features/census/email/controllers/censusEmailRecipientSyncController';
+} from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
   resolveBootstrapRecipientFallbackMessage,
   resolveBootstrapRecipientRuntimeState,

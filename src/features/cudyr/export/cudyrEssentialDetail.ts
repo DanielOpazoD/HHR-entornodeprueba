@@ -1,4 +1,4 @@
-import { cudyrExcelMoment, cudyrExcelDateText } from './cudyrExcelDates';
+import { cudyrExcelMoment, cudyrExcelDateText } from './cudyrExportSupport';
 import type { Worksheet } from 'exceljs';
 import type { CudyrReportRow } from '@/types/domain/cudyrReport';
 import { cudyrControlStatus } from '../report/cudyrDailyControl';

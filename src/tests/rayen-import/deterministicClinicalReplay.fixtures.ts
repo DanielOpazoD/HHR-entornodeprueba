@@ -1,15 +1,15 @@
+import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import type {
-  EgresoReportRow,
   RayenCensusSnapshot,
   RayenEncounter,
   RayenSyncBundle,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import {
   cancelRayenSyncBundleRequest,
-  rayenToPatientData,
   requestRayenSyncBundle,
   subscribeToRayenSnapshots,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/bridge/rayenSnapshotBridge';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 export const REPLAY_NOW = new Date('2026-08-16T01:05:00.000Z');

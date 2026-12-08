@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
-import {
-  applyCensusImportDiff,
-  reconcileCensus,
-  rayenToPatientData,
-  mapRayenBed,
-  type RayenCensusSnapshot,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import { mapRayenBed } from '@/features/rayen-import/mapping/bedMapping';
+import type {
+  RayenCensusSnapshot,
+  RayenEncounter,
+} from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { Specialty } from '@/types/domain/patientClassification';
 import { CLINICAL_CRIB_PARENT_BEDS } from '@/features/rayen-import/mapping/bedMapping';

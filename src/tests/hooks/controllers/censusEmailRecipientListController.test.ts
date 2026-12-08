@@ -5,7 +5,7 @@ import {
   resolveDeleteRecipientListError,
   resolveRecipientListFallback,
   resolveRenamedRecipientListName,
-} from '@/features/census/email/controllers/censusEmailRecipientListController';
+} from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 
 describe('censusEmailRecipientListController', () => {
   it('validates create permissions and name', () => {

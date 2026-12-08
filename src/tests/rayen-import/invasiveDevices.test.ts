@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseInvasiveDevices,
-  mapInvasiveDevices,
-  mapRayenInvasiveDeviceEntries,
   type DeviceTextItem,
   type InvasiveDeviceRow,
-} from '@/features/rayen-import';
+} from '@/features/rayen-import/mapping/parseInvasiveDevices';
+import {
+  mapInvasiveDevices,
+  mapRayenInvasiveDeviceEntries,
+} from '@/features/rayen-import/mapping/mapDeviceToInstance';
 
 const item = (x: number, y: number, str: string): DeviceTextItem => ({ x, y, str });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prepareClinicalEnrichmentBatchPayload } from '@/features/rayen-import/hooks/clinicalEnrichmentBatchPayload';
-import type { ClinicalFillPatchOperation } from '@/features/rayen-import';
+import type { ClinicalFillPatchOperation } from '@/features/rayen-import/clinicalFillRunner';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const record = asStoredDailyRecordShape({

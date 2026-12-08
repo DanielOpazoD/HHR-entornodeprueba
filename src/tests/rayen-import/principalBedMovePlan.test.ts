@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  feasiblePrincipalMoveSourceBedIds,
-  rayenToPatientData,
-  type RayenEncounter,
-} from '@/features/rayen-import';
+import { feasiblePrincipalMoveSourceBedIds } from '@/features/rayen-import/domain/principalBedMovePlan';
+import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import {
   blockedPrincipalMoveConflict,
   finalizeAdmissionsAgainstAcceptedMoves,

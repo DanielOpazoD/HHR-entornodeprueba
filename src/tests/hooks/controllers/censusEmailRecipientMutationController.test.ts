@@ -6,7 +6,7 @@ import {
   resolveRecipientListsAfterDelete,
   resolveRecipientListsAfterRename,
   resolveRecipientSelectionAfterDelete,
-} from '@/features/census/email/controllers/censusEmailRecipientMutationController';
+} from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 
 describe('censusEmailRecipientMutationController', () => {
   const lists: GlobalEmailRecipientList[] = [

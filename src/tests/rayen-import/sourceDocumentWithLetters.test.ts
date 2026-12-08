@@ -1,7 +1,8 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { describe, expect, it } from 'vitest';
-import { applyCensusImportDiff, reconcileCensus } from '@/features/rayen-import';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { findManualPatientDuplicate } from '@/features/rayen-import/domain/manualPatientImportPolicy';
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';

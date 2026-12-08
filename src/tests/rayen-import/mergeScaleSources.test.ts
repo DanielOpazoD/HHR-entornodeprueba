@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { mergeScaleSources, evaluationScalesForCensusDay } from '@/features/rayen-import';
-import type { EvaluationScale } from '@/features/rayen-import';
+import { mergeScaleSources } from '@/features/rayen-import/mapping/mergeScaleSources';
+import { evaluationScalesForCensusDay } from '@/features/rayen-import/mapping/parseEvaluationScales';
+import type { EvaluationScale } from '@/features/rayen-import/mapping/parseEvaluationScales';
 
 const scale = (over: Partial<EvaluationScale>): EvaluationScale => ({
   code: 'BRADEN',

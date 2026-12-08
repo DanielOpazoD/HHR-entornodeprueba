@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import { reconcileCensus, applyEgresoReport, applyCensusImportDiff } from '@/features/rayen-import';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 

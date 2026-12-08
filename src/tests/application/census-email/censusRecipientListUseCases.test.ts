@@ -10,7 +10,7 @@ import {
 import * as emailRecipientListService from '@/services/email/emailRecipientListService';
 import * as indexedDbSettingsService from '@/services/storage/indexeddb/indexedDbSettingsService';
 import * as bootstrapController from '@/features/census/email/controllers/censusEmailRecipientsBootstrapController';
-import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailBrowserRuntimeController';
+import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
 vi.mock('@/services/email/emailRecipientListService', () => ({
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST: {
