@@ -193,7 +193,7 @@ export const useClinicalAttachments = ({
         });
 
         if (activeSelection.current?.scope.key !== scope.key) return null;
-        if (outcome.status === 'failed' || !outcome.data?.downloadUrl) {
+        if (outcome.status === 'failed' || !outcome.data) {
           if (activeSelection.current === selection)
             notifyRef.current.error('No se pudo subir la imagen', outcome.userSafeMessage);
           return null;
@@ -204,9 +204,14 @@ export const useClinicalAttachments = ({
           ...current.filter(item => item.id !== outcome.data!.id),
         ]);
         if (activeSelection.current !== selection) return null;
+        const previewUrl =
+          outcome.data.downloadUrl ||
+          (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+            ? URL.createObjectURL(file)
+            : '');
         return {
           attachmentId: outcome.data.id,
-          imageUrl: outcome.data.downloadUrl,
+          imageUrl: previewUrl,
           storagePath: outcome.data.storagePath,
         };
       } finally {

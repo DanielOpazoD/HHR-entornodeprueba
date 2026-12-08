@@ -74,7 +74,8 @@ export const executeUploadWoundCareConsent = async (
       episodeKey: input.episodeContext.episodeKey,
       status: 'signed',
       consentFileStoragePath: storagePath,
-      consentFileDownloadUrl: uploadResult.data as string,
+      // New uploads never persist bearer download URLs (Ley 20.584); readers load via getBlob(storagePath).
+      consentFileDownloadUrl: '',
       consentFileMimeType: input.file.type || 'application/pdf',
       consentFileSize: input.file.size,
       signedAt: now,
@@ -82,8 +83,13 @@ export const executeUploadWoundCareConsent = async (
       uploadedBy: input.actor,
     };
 
-    const saved = await consentPort.create(consent, input.hospitalId);
-    return createApplicationSuccess(saved);
+    try {
+      const saved = await consentPort.create(consent, input.hospitalId);
+      return createApplicationSuccess(saved);
+    } catch (createError) {
+      await Promise.allSettled([storagePort.deleteFile(storagePath)]);
+      throw createError;
+    }
   } catch (error) {
     return createApplicationFailed(null, [
       {

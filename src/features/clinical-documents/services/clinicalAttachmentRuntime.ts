@@ -1,5 +1,6 @@
 import {
   deleteObject,
+  getBlob,
   getDownloadURL,
   listAll,
   ref,
@@ -16,6 +17,7 @@ export interface ClinicalAttachmentStorageRuntime {
   getStorage: () => Promise<FirebaseStorage>;
   ref: typeof ref;
   uploadBytes: typeof uploadBytes;
+  getBlob: typeof getBlob;
   getDownloadURL: typeof getDownloadURL;
   deleteObject: typeof deleteObject;
   listAll: typeof listAll;
@@ -27,6 +29,7 @@ export const createClinicalAttachmentStorageRuntime = (
   getStorage: () => adapter.getStorage(),
   ref,
   uploadBytes,
+  getBlob,
   getDownloadURL,
   deleteObject,
   listAll,

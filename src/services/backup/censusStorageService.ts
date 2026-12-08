@@ -96,6 +96,7 @@ export const createCensusStorageService = (
       const user = runtime.auth.currentUser;
       const metadata = {
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        cacheControl: 'private, no-store',
         customMetadata: {
           date,
           uploadedBy: user?.email || 'unknown',

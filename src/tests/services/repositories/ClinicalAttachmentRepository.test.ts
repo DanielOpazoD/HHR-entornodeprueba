@@ -34,6 +34,7 @@ const buildRuntime = (): ClinicalAttachmentStorageRuntime =>
     getStorage: vi.fn(async () => ({ bucket: 'storage' }) as never),
     ref: vi.fn((_storage: unknown, path: string) => ({ path })),
     uploadBytes: vi.fn(async () => undefined),
+    getBlob: vi.fn(async () => new Blob(['bytes'], { type: 'application/pdf' })),
     getDownloadURL: vi.fn(async (ref: { path: string }) => `https://storage.test/${ref.path}`),
     deleteObject: vi.fn(async () => undefined),
     listAll: vi.fn(async () => ({ items: [], prefixes: [] })),
@@ -70,6 +71,7 @@ describe('ClinicalAttachmentRepository', () => {
       expect.any(File),
       expect.objectContaining({
         contentType: 'application/pdf',
+        cacheControl: 'private, no-store',
         customMetadata: expect.objectContaining({
           hospitalId: 'hhr',
           patientRut: '10.000.117-9',
@@ -78,6 +80,7 @@ describe('ClinicalAttachmentRepository', () => {
         }),
       })
     );
+    expect(runtime.getDownloadURL).not.toHaveBeenCalled();
     expect(db.setDoc).toHaveBeenCalledWith(
       'hospitals/hhr/clinicalAttachments',
       'att_1',
@@ -88,7 +91,20 @@ describe('ClinicalAttachmentRepository', () => {
         status: 'active',
       })
     );
-    expect(result.downloadUrl).toContain('https://storage.test/clinical-attachments/hhr');
+    expect(result.downloadUrl).toBeUndefined();
+  });
+
+  it('loads attachment blobs via authenticated Storage getBlob', async () => {
+    const db = buildDb();
+    const runtime = buildRuntime();
+    const repository = createClinicalAttachmentRepository({ db, storageRuntime: runtime });
+
+    const blob = await repository.loadBlob('clinical-attachments/hhr/rut/ep/att_1/informe.pdf');
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(runtime.getBlob).toHaveBeenCalledWith({
+      path: 'clinical-attachments/hhr/rut/ep/att_1/informe.pdf',
+    });
   });
 
   it('does not create metadata when Storage upload fails', async () => {

@@ -219,10 +219,10 @@ service firebase.storage {
 
     match /clinical-attachments/{hospitalId}/{patientRutKey}/{episodeKey}/{attachmentId}/{fileName} {
       allow read: if canReadClinicalAttachments();
-      allow create, update: if canWriteClinicalAttachments()
-                      && request.resource.size < 15 * 1024 * 1024
-                      && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      allow delete: if canWriteClinicalAttachments();
+      allow create: if canWriteClinicalAttachments()
+                    && request.resource.size < 15 * 1024 * 1024
+                    && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      allow update, delete: if isAdmin();
     }
 
     // Prescription-photo backup blobs are created/updated only by server-side Cloud Functions.
@@ -237,10 +237,10 @@ service firebase.storage {
     // Wound care: clinical photography and informed consent documents.
     match /wound-care/{allPaths=**} {
       allow read: if canReadClinicalStorage();
-      allow create, update: if canWriteWoundCare()
-                      && request.resource.size < 15 * 1024 * 1024
-                      && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)|application/pdf');
-      allow delete: if canWriteWoundCare();
+      allow create: if canWriteWoundCare()
+                    && request.resource.size < 15 * 1024 * 1024
+                    && request.resource.contentType.matches('image/(png|jpeg|webp|gif|heic|heif)|application/pdf');
+      allow update, delete: if isAdmin();
     }
 
     // Default: deny all other access

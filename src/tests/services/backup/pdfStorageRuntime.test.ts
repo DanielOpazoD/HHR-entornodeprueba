@@ -85,6 +85,23 @@ describe('pdfStorageService runtime resilience', () => {
     expect(result.status).toBe('permission_denied');
   });
 
+  it('uploads PDF handoff backups with private no-store cacheControl', async () => {
+    vi.mocked(uploadBytes).mockResolvedValueOnce({} as never);
+    vi.mocked(getDownloadURL).mockResolvedValueOnce('https://storage.test/handoff.pdf');
+
+    const result = await uploadPdfWithResult(new Blob(['pdf']), '2026-02-19', 'day');
+
+    expect(result.status).toBe('success');
+    expect(uploadBytes).toHaveBeenCalledWith(
+      undefined,
+      expect.any(Blob),
+      expect.objectContaining({
+        contentType: 'application/pdf',
+        cacheControl: 'private, no-store',
+      })
+    );
+  });
+
   it('returns structured invalid-date delete failures', async () => {
     const result = await deletePdfWithResult('19-02-2026', 'day');
 

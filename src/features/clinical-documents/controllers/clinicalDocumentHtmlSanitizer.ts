@@ -196,7 +196,10 @@ export const preserveElementAttributes = (
     const alt = source.getAttribute('alt');
     const attachmentId = source.getAttribute('data-clinical-attachment-id');
     const storagePath = source.getAttribute('data-clinical-document-storage-path');
-    if (safeSrc) clone.setAttribute('src', safeSrc);
+    // Ephemeral `blob:` URLs backing a Storage-persisted attachment are rehydrated on load via getBlob.
+    if (safeSrc && !(storagePath && /^blob:/i.test(safeSrc))) {
+      clone.setAttribute('src', safeSrc);
+    }
     if (alt) clone.setAttribute('alt', alt);
     if (attachmentId) clone.setAttribute('data-clinical-attachment-id', attachmentId);
     if (storagePath) clone.setAttribute('data-clinical-document-storage-path', storagePath);

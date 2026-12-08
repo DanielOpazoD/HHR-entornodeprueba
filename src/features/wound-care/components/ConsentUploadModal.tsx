@@ -13,6 +13,9 @@ import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import { useWoundCareUpload } from '../hooks/useWoundCareUpload';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
+import { woundCareStorageService } from '@/features/wound-care/services/woundCareStorageService';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 // Guard against concurrent duplicate consent uploads for the same hospitalization episode,
 // even if the modal is closed and reopened or remounted on another bed while a write is in flight.
@@ -214,6 +217,37 @@ export const ConsentUploadModal: React.FC<ConsentUploadModalProps> = ({
 
   // A verified signed consent always supersedes any local unsent draft.
   const isViewingExisting = hasSignedConsent && !isBusy;
+  const isExistingImageConsent = Boolean(
+    isViewingExisting && existingConsent?.consentFileMimeType.startsWith('image/')
+  );
+  const { url: existingConsentUrl } = useAuthenticatedStorageUrl({
+    storagePath: isExistingImageConsent ? existingConsent?.consentFileStoragePath : null,
+    fallbackUrl: isExistingImageConsent ? existingConsent?.consentFileDownloadUrl : null,
+    loadBlob: woundCareStorageService.loadBlob,
+  });
+
+  const handleOpenExistingConsentPdf = async () => {
+    if (!existingConsent) return;
+    setError(null);
+    if (existingConsent.consentFileStoragePath) {
+      try {
+        const blob = await woundCareStorageService.loadBlob(existingConsent.consentFileStoragePath);
+        const objectUrl = URL.createObjectURL(blob);
+        defaultBrowserWindowRuntime.open(objectUrl, '_blank', 'noopener,noreferrer');
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      } catch {
+        setError('No se pudo abrir el consentimiento informado.');
+      }
+      return;
+    }
+    if (existingConsent.consentFileDownloadUrl) {
+      defaultBrowserWindowRuntime.open(
+        existingConsent.consentFileDownloadUrl,
+        '_blank',
+        'noopener,noreferrer'
+      );
+    }
+  };
 
   return (
     <BaseModal
@@ -257,20 +291,19 @@ export const ConsentUploadModal: React.FC<ConsentUploadModalProps> = ({
             </p>
             {existingConsent.consentFileMimeType.startsWith('image/') ? (
               <img
-                src={existingConsent.consentFileDownloadUrl}
+                src={existingConsentUrl || undefined}
                 alt="Consentimiento firmado"
                 className="mt-2 rounded-lg max-h-64 object-contain w-full"
               />
             ) : (
-              <a
-                href={existingConsent.consentFileDownloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => void handleOpenExistingConsentPdf()}
                 className="mt-2 inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline"
               >
                 <FileText className="w-4 h-4" />
                 Ver documento PDF
-              </a>
+              </button>
             )}
           </div>
         )}

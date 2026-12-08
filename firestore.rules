@@ -120,6 +120,12 @@ service cloud.firestore {
       let value = author.get(field, legacyValue);
       return value is string && !value.matches('^\\s*$') ? value : legacyValue;
     }
+    function canCreateClinicalDocument() {
+      return isAdmin() || (
+        canWriteClinicalDocument() &&
+        clinicalDocumentAuthor(request.resource.data).get('uid', '') == request.auth.uid
+      );
+    }
     function preservesClinicalDocumentAuthority() {
       let before = clinicalDocumentAuthor(resource.data);
       let after = clinicalDocumentAuthor(request.resource.data);
@@ -127,11 +133,10 @@ service cloud.firestore {
                clinicalDocumentAuthorIdentity(after, 'uid', 'legacy-unknown') &&
              clinicalDocumentAuthorIdentity(before, 'email', 'legacy@unknown.local') ==
                clinicalDocumentAuthorIdentity(after, 'email', 'legacy@unknown.local') &&
-             (resource.data.get('isActiveEpisodeDocument', true) != false ||
-               request.resource.data.get('isActiveEpisodeDocument', true) == false) &&
-             (resource.data.get('lockedReason', '') == '' ||
-               (request.resource.data.get('isLocked', false) == true &&
-                request.resource.data.get('lockedReason', '') == resource.data.lockedReason));
+             resource.data.get('isActiveEpisodeDocument', true) == true &&
+             (resource.data.get('isLocked', false) == false ||
+               (resource.data.get('lockedReason', '') == '' &&
+                 request.resource.data.get('isLocked', false) == false));
     }
     function canUpdateClinicalDocument() {
       return isAdmin() || (canWriteClinicalDocument() && preservesClinicalDocumentAuthority());
@@ -609,7 +614,7 @@ service cloud.firestore {
       }
       match /clinicalDocuments/{documentId} {
         allow read: if canReadClinicalData();
-        allow create: if canWriteClinicalDocument();
+        allow create: if canCreateClinicalDocument();
         allow update: if canUpdateClinicalDocument();
         allow delete: if canDeleteClinicalDocument();
       }

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
+import { WoundCareStorageImage } from './WoundCareStorageImage';
 
 interface PhotoDeleteConfirmProps {
   photo: WoundCarePhoto;
@@ -78,8 +79,9 @@ export const PhotoDeleteConfirm: React.FC<PhotoDeleteConfirmProps> = ({
     >
       <div className="space-y-4">
         <div className="flex gap-3">
-          <img
-            src={photo.thumbnailDownloadUrl}
+          <WoundCareStorageImage
+            storagePath={photo.thumbnailStoragePath}
+            fallbackUrl={photo.thumbnailDownloadUrl}
             alt="Foto a eliminar"
             className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
           />

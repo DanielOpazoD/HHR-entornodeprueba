@@ -116,6 +116,7 @@ export const createClinicalAttachmentRepository = ({
 
     await storageRuntime.uploadBytes(storageRef, input.file, {
       contentType: input.file.type,
+      cacheControl: 'private, no-store',
       customMetadata: {
         module: 'clinical-attachments',
         hospitalId,
@@ -125,7 +126,8 @@ export const createClinicalAttachmentRepository = ({
       },
     });
 
-    const downloadUrl = await storageRuntime.getDownloadURL(storageRef);
+    // New clinical attachments never persist public bearer download URLs (Ley 20.584);
+    // readers open them through authenticated Storage `getBlob(storagePath)`.
     const record = parseClinicalAttachmentRecord({
       id: input.id,
       hospitalId,
@@ -140,7 +142,6 @@ export const createClinicalAttachmentRepository = ({
       documentType: input.documentType,
       sectionId: input.sectionId,
       storagePath,
-      downloadUrl,
       originalFileName: input.file.name,
       displayName: input.displayName || input.file.name,
       contentType: input.file.type,
@@ -201,6 +202,12 @@ export const createClinicalAttachmentRepository = ({
       updatedAt: input.now,
       updatedBy: input.actor,
     });
+  },
+
+  async loadBlob(storagePath: string): Promise<Blob> {
+    const storage = await storageRuntime.getStorage();
+    const storageRef = storageRuntime.ref(storage, storagePath);
+    return storageRuntime.getBlob(storageRef);
   },
 
   async regenerateAccess(input: RegenerateClinicalAttachmentAccessInput): Promise<string> {

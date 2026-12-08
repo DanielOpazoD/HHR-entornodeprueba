@@ -21,7 +21,7 @@ export function registerFirestoreRulesDomainGroups({
 }: FirestoreRulesHarness): void {
   describe('Clinical Documents Collection', () => {
     const clinicalDocumentPath = 'hospitals/H1/clinicalDocuments/doc-1';
-    const clinicalDocumentPayload = {
+    const buildClinicalDocumentPayload = (uid: string, email: string) => ({
       id: 'doc-1',
       documentType: 'epicrisis',
       templateId: 'epicrisis',
@@ -29,19 +29,44 @@ export function registerFirestoreRulesDomainGroups({
       episodeKey: '157894824__2026-03-04',
       patientRut: '15.789.482-4',
       status: 'draft',
+      isActiveEpisodeDocument: true,
+      isLocked: false,
       currentVersion: 1,
       audit: {
         createdAt: new Date(NOW_MS).toISOString(),
+        createdBy: { uid, email },
         updatedAt: new Date(NOW_MS).toISOString(),
       },
-    };
+    });
+    const clinicalDocumentPayload = buildClinicalDocumentPayload(
+      'user_doctor',
+      'doctor@example.com'
+    );
 
-    it('Doctors can create clinical documents', async () => {
+    it('Doctors can create clinical documents with their own author uid and cannot forge another uid', async () => {
+      await assertFails(
+        doctor()
+          .doc(clinicalDocumentPath)
+          .set(buildClinicalDocumentPayload('forged_uid', 'other@example.com'))
+      );
+      await assertFails(
+        doctor()
+          .doc(clinicalDocumentPath)
+          .set({
+            ...clinicalDocumentPayload,
+            audit: { createdAt: new Date(NOW_MS).toISOString() },
+          })
+      );
       await assertSucceeds(doctor().doc(clinicalDocumentPath).set(clinicalDocumentPayload));
     });
 
-    it('Specialists can create and update draft clinical documents', async () => {
-      await assertSucceeds(specialist().doc(clinicalDocumentPath).set(clinicalDocumentPayload));
+    it('Specialists can create and update draft clinical documents with their own author uid', async () => {
+      const specialistPayload = buildClinicalDocumentPayload(
+        'user_specialist',
+        'specialist@example.com'
+      );
+      await assertFails(specialist().doc(clinicalDocumentPath).set(clinicalDocumentPayload));
+      await assertSucceeds(specialist().doc(clinicalDocumentPath).set(specialistPayload));
       await assertSucceeds(
         specialist()
           .doc(clinicalDocumentPath)
@@ -54,8 +79,12 @@ export function registerFirestoreRulesDomainGroups({
     });
 
     it('Specialists resolved via config/roles can create and update draft clinical documents', async () => {
+      const dynamicSpecialistPayload = buildClinicalDocumentPayload(
+        'user_specialist_dynamic',
+        'specialist.dynamic@example.com'
+      );
       await assertSucceeds(
-        specialistWithoutClaim().doc(clinicalDocumentPath).set(clinicalDocumentPayload)
+        specialistWithoutClaim().doc(clinicalDocumentPath).set(dynamicSpecialistPayload)
       );
       await assertSucceeds(
         specialistWithoutClaim()
@@ -99,12 +128,24 @@ export function registerFirestoreRulesDomainGroups({
     });
 
     it('Regular authenticated users cannot create clinical documents', async () => {
-      await assertFails(authed().doc(clinicalDocumentPath).set(clinicalDocumentPayload));
+      await assertFails(
+        authed()
+          .doc(clinicalDocumentPath)
+          .set(buildClinicalDocumentPayload('user_basic', 'user@example.com'))
+      );
     });
 
     it('Nurses and editors cannot create clinical documents', async () => {
-      await assertFails(nurse().doc(clinicalDocumentPath).set(clinicalDocumentPayload));
-      await assertFails(editor().doc(clinicalDocumentPath).set(clinicalDocumentPayload));
+      await assertFails(
+        nurse()
+          .doc(clinicalDocumentPath)
+          .set(buildClinicalDocumentPayload('user_nurse', 'hospitalizados@hospitalhangaroa.cl'))
+      );
+      await assertFails(
+        editor()
+          .doc(clinicalDocumentPath)
+          .set(buildClinicalDocumentPayload('user_editor', 'editor@example.com'))
+      );
     });
 
     it('Doctors resolved via config/roles can create clinical documents', async () => {
@@ -114,7 +155,11 @@ export function registerFirestoreRulesDomainGroups({
       });
 
       await assertSucceeds(
-        doctorWithoutClaim().doc(clinicalDocumentPath).set(clinicalDocumentPayload)
+        doctorWithoutClaim()
+          .doc(clinicalDocumentPath)
+          .set(
+            buildClinicalDocumentPayload('user_doctor_allowed_only', 'doctor.allowed@example.com')
+          )
       );
     });
 

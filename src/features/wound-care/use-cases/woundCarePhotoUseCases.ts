@@ -86,12 +86,16 @@ export const executeUploadWoundCarePhoto = async (
     ]);
 
     if (photoUpload.status !== 'success') {
+      if (thumbUpload.status === 'success') {
+        await Promise.allSettled([storagePort.deleteFile(thumbPath)]);
+      }
       return createApplicationFailed(null, [
         { kind: 'unknown', message: 'Error al subir la fotografía.' },
       ]);
     }
 
     if (thumbUpload.status !== 'success') {
+      await Promise.allSettled([storagePort.deleteFile(photoPath)]);
       return createApplicationFailed(null, [
         { kind: 'unknown', message: 'Error al subir la miniatura.' },
       ]);
@@ -106,8 +110,9 @@ export const executeUploadWoundCarePhoto = async (
       consentId: undefined,
       storagePath: photoPath,
       thumbnailStoragePath: thumbPath,
-      downloadUrl: photoUpload.data as string,
-      thumbnailDownloadUrl: thumbUpload.data as string,
+      // New uploads never persist bearer download URLs (Ley 20.584); readers load via getBlob(storagePath).
+      downloadUrl: '',
+      thumbnailDownloadUrl: '',
       mimeType: compressed.blob.type,
       originalFileSize: compressed.originalSize,
       compressedFileSize: compressed.compressedSize,
@@ -121,8 +126,16 @@ export const executeUploadWoundCarePhoto = async (
       isDeleted: false,
     };
 
-    const saved = await photoPort.create(photo, input.hospitalId);
-    return createApplicationSuccess(saved);
+    try {
+      const saved = await photoPort.create(photo, input.hospitalId);
+      return createApplicationSuccess(saved);
+    } catch (createError) {
+      await Promise.allSettled([
+        storagePort.deleteFile(photoPath),
+        storagePort.deleteFile(thumbPath),
+      ]);
+      throw createError;
+    }
   } catch (error) {
     return createApplicationFailed(null, [
       {

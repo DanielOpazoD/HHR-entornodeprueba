@@ -127,6 +127,7 @@ export const createPdfStorageService = (
       const user = runtime.auth.currentUser;
       const metadata = {
         contentType: 'application/pdf',
+        cacheControl: 'private, no-store',
         customMetadata: {
           date,
           shiftType,
