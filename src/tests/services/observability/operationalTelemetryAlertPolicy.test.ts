@@ -54,6 +54,23 @@ describe('who gets an email for an operational event', () => {
     ).toBe(false);
   });
 
+  it('only logs expected unauthorized login refusals without paging as an outage', () => {
+    expect(
+      shouldAlertOperationalTelemetry({
+        status: 'failed',
+        operation: 'resolve_general_login_access',
+        runtimeState: 'unauthorized',
+      })
+    ).toBe(false);
+    expect(
+      shouldAlertOperationalTelemetry({
+        status: 'failed',
+        operation: 'resolve_general_login_access',
+        runtimeState: 'blocked',
+      })
+    ).toBe(true);
+  });
+
   it.each([
     ['a partial Eloísa sync', 'partial', 'rayen_sync_run'],
     ['a freshness check that recovers by itself', 'degraded', 'daily_record_resume_refresh_failed'],

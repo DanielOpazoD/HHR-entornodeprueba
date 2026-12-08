@@ -1,5 +1,7 @@
 import {
   createOperationalError,
+  extractOperationalErrorCode,
+  extractOperationalErrorName,
   type OperationalError,
 } from '@/services/observability/operationalError';
 
@@ -13,23 +15,15 @@ type StorageErrorLike = {
 };
 
 export type StorageErrorCategory =
-  | 'not_found'
-  | 'permission_denied'
-  | 'unauthenticated'
-  | 'timeout'
-  | 'unknown';
+  'not_found' | 'permission_denied' | 'unauthenticated' | 'timeout' | 'unavailable' | 'unknown';
 
 export type StorageLookupStatus =
-  | 'available'
-  | 'missing'
-  | 'restricted'
-  | 'invalid_date'
-  | 'timeout'
-  | 'error';
+  'available' | 'missing' | 'restricted' | 'invalid_date' | 'timeout' | 'error';
 
 const NOT_FOUND_CODES = new Set(['storage/object-not-found', 'storage/invalid-root-operation']);
 const PERMISSION_CODES = new Set(['storage/unauthorized', 'storage/permission-denied']);
 const UNAUTHENTICATED_CODES = new Set(['storage/unauthenticated']);
+const UNAVAILABLE_CODES = new Set(['storage/retry-limit-exceeded', 'storage/canceled']);
 
 const HTTP_STATUS_PATTERN = /\b(403|404)\b/;
 
@@ -50,6 +44,18 @@ const hasPermissionSignals = (text: string): boolean => {
 const hasTimeoutSignals = (text: string): boolean => {
   return (
     text.includes('timeout') || text.includes('timed out') || text.includes('deadline exceeded')
+  );
+};
+
+const hasUnavailableSignals = (text: string): boolean => {
+  return (
+    text.includes('failed to fetch') ||
+    text.includes('load failed') ||
+    text.includes('network') ||
+    text.includes('offline') ||
+    text.includes('unavailable') ||
+    text.includes('err_internet_disconnected') ||
+    /\b(502|503|504)\b/.test(text)
   );
 };
 
@@ -79,6 +85,10 @@ export const classifyStorageError = (error: unknown): StorageErrorCategory => {
 
   if (hasTimeoutSignals(mergedText)) {
     return 'timeout';
+  }
+
+  if (UNAVAILABLE_CODES.has(code) || hasUnavailableSignals(mergedText)) {
+    return 'unavailable';
   }
 
   return 'unknown';
@@ -130,6 +140,8 @@ export const toStorageOperationalError = (
 ): OperationalError => {
   const category = classifyStorageError(error);
   const lookupStatus = resolveStorageLookupStatus(error);
+  const errorName = extractOperationalErrorName(error);
+  const errorCode = extractOperationalErrorCode(error);
 
   return createOperationalError({
     code: options.code || `storage_${category}`,
@@ -147,10 +159,14 @@ export const toStorageOperationalError = (
           ? 'El archivo solicitado no se encuentra disponible.'
           : lookupStatus === 'timeout'
             ? 'La consulta al respaldo tardó demasiado.'
-            : 'No fue posible completar la consulta de respaldo.'),
+            : category === 'unavailable'
+              ? 'El almacenamiento de respaldos no está disponible temporalmente.'
+              : 'No fue posible completar la consulta de respaldo.'),
     context: {
       storageCategory: category,
       lookupStatus,
+      ...(errorName ? { errorName } : {}),
+      ...(errorCode ? { errorCode } : {}),
       ...options.context,
     },
   });

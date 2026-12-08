@@ -252,4 +252,52 @@ describe('useResolvedAuthBootstrap session resolution', () => {
       })
     );
   });
+
+  it('suppresses the duplicate initial observer auth_error echo so the same error is not alerted twice', async () => {
+    const authErrorState: AuthSessionState = {
+      status: 'auth_error',
+      user: null,
+      error: {
+        code: 'auth_role_unavailable',
+        message: 'Role lookup failed',
+        userSafeMessage: 'No se pudo validar tu sesión.',
+        retryable: true,
+      },
+    };
+    const onAuthSessionStateChange = vi.fn(
+      (callback: (state: AuthSessionState) => void | Promise<void>) => {
+        void callback(authErrorState);
+        return () => {};
+      }
+    );
+    const resolveRedirectAuthSessionOutcome = vi
+      .fn()
+      .mockResolvedValue({ status: 'success', data: null, issues: [] });
+    const resolveCurrentAuthSessionOutcome = vi.fn().mockResolvedValue({
+      status: 'failed',
+      data: authErrorState,
+      issues: [{ kind: 'unknown', message: 'No se pudo validar tu sesión.' }],
+    });
+
+    renderResolvedAuthBootstrap({
+      resolveRedirectAuthSessionOutcome,
+      resolveCurrentAuthSessionOutcome,
+      onAuthSessionStateChange,
+    });
+
+    await act(async () => {
+      await flushBootstrapSetup();
+    });
+
+    expect(authBootstrapTestMocks.mockRecordOperationalOutcome).toHaveBeenCalledWith(
+      'auth',
+      'current_session_resolution',
+      expect.objectContaining({ status: 'failed' }),
+      expect.objectContaining({ allowSuccess: true })
+    );
+    expect(authBootstrapTestMocks.mockRecordOperationalTelemetry).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'session_state_change' }),
+      expect.anything()
+    );
+  });
 });

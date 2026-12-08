@@ -1,6 +1,7 @@
 import { getTabOwnerKey } from '@/services/session/authoringSession';
 import type { UserRole } from '@/types/authRoleTypes';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { extractOperationalErrorName } from '@/services/observability/operationalError';
 import {
   getLogoutGeneration,
   getSessionGeneration,
@@ -341,13 +342,14 @@ export const clearSessionScopedClientState = (
   }).catch(async error => {
     failedCleanupGeneration = expectedGeneration;
     setSessionCleanupFailed(true);
+    const errorName = extractOperationalErrorName(error);
     recordOperationalTelemetry({
       category: 'auth',
       operation: 'session_cleanup_failed',
       status: 'failed',
       runtimeState: 'blocked',
       issues: ['La limpieza de la sesión quedó pendiente; no se confirma un cierre completo.'],
-      context: { logoutReason: reason },
+      context: { logoutReason: reason, ...(errorName ? { errorName } : {}) },
     });
     // Blocked Web Storage must not leave Firebase signed in. Admission still
     // fails closed until shared storage can be prepared successfully.

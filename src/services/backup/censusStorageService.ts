@@ -144,7 +144,7 @@ export const createCensusStorageService = (
                 context: { date },
                 userSafeMessage: 'No fue posible verificar la disponibilidad del censo.',
               }),
-              { context: { date } }
+              { date, context: { date } }
             );
           }
           return createStorageLookupResult(false, resolveStorageLookupStatus(error));

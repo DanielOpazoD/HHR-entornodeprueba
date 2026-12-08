@@ -153,17 +153,23 @@ const isRetryableSyncFailure = (operation: string, issues: readonly string[] = [
  */
 const RESOLVED_IN_PLACE_OPERATIONS: ReadonlySet<string> = new Set(['chunk_load_recovery']);
 
+/** An access gate refusing an unlisted email did its job: log it, do not page as an outage. */
+const isExpectedAccessRefusal = (operation: string, runtimeState?: string): boolean =>
+  operation === 'resolve_general_login_access' && runtimeState === 'unauthorized';
+
 /** Only outcomes that need a human are mailed; everything else is just logged. */
 export const shouldAlertOperationalTelemetry = (
   event: Pick<SanitizedOperationalTelemetryEvent, 'status' | 'operation'> & {
     issues?: readonly string[];
+    runtimeState?: string;
   }
 ): boolean =>
   event.status === 'failed' &&
   !RESOLVED_IN_PLACE_OPERATIONS.has(event.operation) &&
   // A timing summary only counts; even a hand-made `failed` one never reaches the alert queue.
   !isDailyActionOperation(event.operation) &&
-  !isRetryableSyncFailure(event.operation, event.issues);
+  !isRetryableSyncFailure(event.operation, event.issues) &&
+  !isExpectedAccessRefusal(event.operation, event.runtimeState);
 
 const PRIVACY_NOTE =
   'Por privacidad, los mensajes de error detallados NO salen del dispositivo: quedan solo en el ' +

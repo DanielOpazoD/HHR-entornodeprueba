@@ -239,13 +239,18 @@ export const subscribeToResolvedAuthState = async (
   markPerf('auth-bootstrap:observer-subscribe');
   return input.onAuthSessionStateChange(async sessionState => {
     if (input.isActive?.() === false) return;
-    const isInitialEcho =
+    const isInitialAuthorizedEcho =
       isInitialObserverEvent &&
       directChecks.sessionState?.status === 'authorized' &&
       sessionState.status === 'authorized' &&
       isSameAuthorizedUser(directChecks.sessionState.user, sessionState.user);
+    const isInitialAuthErrorEcho =
+      isInitialObserverEvent &&
+      directChecks.sessionState?.status === 'auth_error' &&
+      sessionState.status === 'auth_error' &&
+      directChecks.sessionState.error.code === sessionState.error.code;
     isInitialObserverEvent = false;
-    if (isInitialEcho) return;
+    if (isInitialAuthorizedEcho || isInitialAuthErrorEcho) return;
     markPerf('auth-bootstrap:observer-event', sessionState.status);
     recordOperationalTelemetry(
       {
@@ -254,6 +259,7 @@ export const subscribeToResolvedAuthState = async (
         status: sessionState.status === 'auth_error' ? 'failed' : 'success',
         context: {
           sessionStatus: sessionState.status,
+          ...(sessionState.status === 'auth_error' ? { errorCode: sessionState.error.code } : {}),
         },
         issues:
           sessionState.status === 'auth_error' && sessionState.error.userSafeMessage

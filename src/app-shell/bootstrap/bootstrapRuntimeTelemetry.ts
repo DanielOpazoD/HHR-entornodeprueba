@@ -3,6 +3,25 @@ import { isChunkLoadError } from '@/utils/chunkLoadError';
 import type { AppBootstrapRuntimeResult } from '@/app-shell/bootstrap/bootstrapAppRuntime.types';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import {
+  extractOperationalErrorName,
+  isExternalBrowserNoiseErrorEvent,
+} from '@/services/observability/operationalError';
+
+const isBrowserOffline = (): boolean =>
+  typeof navigator !== 'undefined' && navigator.onLine === false;
+
+const buildBootstrapErrorContext = (
+  error: unknown,
+  extra: Record<string, unknown> = {}
+): Record<string, unknown> => {
+  const errorName = extractOperationalErrorName(error);
+  return {
+    ...extra,
+    ...(errorName ? { errorName } : {}),
+    ...(isBrowserOffline() ? { offline: true } : {}),
+  };
+};
 
 type ErrorLikeEventTarget = {
   addEventListener: (
@@ -90,25 +109,30 @@ export const recordBootstrapRuntimeResult = (result: AppBootstrapRuntimeResult):
   }
 
   const failureMessage = String(result.message || 'La app no pudo iniciar correctamente.');
-  const operation = isChunkLoadFailureMessage(getErrorMessage(result.error))
-    ? 'bootstrap_chunk_load_failed'
-    : 'bootstrap_runtime_failed';
+  const isChunkFailure = isChunkLoadFailureMessage(getErrorMessage(result.error));
+  const operation = isChunkFailure ? 'bootstrap_chunk_load_failed' : 'bootstrap_runtime_failed';
+  const runtimeState = isChunkFailure && isBrowserOffline() ? 'recoverable' : 'blocked';
 
-  recordBootstrapIssue(operation, 'blocked', failureMessage, {
-    stage: result.stage,
-    reason: result.clientRecovery.reason,
-  });
+  recordBootstrapIssue(
+    operation,
+    runtimeState,
+    failureMessage,
+    buildBootstrapErrorContext(result.error, {
+      stage: result.stage,
+      reason: result.clientRecovery.reason,
+    })
+  );
 };
 
 export const recordBootstrapRuntimeError = (error: unknown): void => {
   const message = getErrorMessage(error);
-  const operation = isChunkLoadFailureMessage(message)
-    ? 'bootstrap_chunk_load_failed'
-    : 'bootstrap_runtime_failed';
+  const isChunkFailure = isChunkLoadFailureMessage(message);
+  const operation = isChunkFailure ? 'bootstrap_chunk_load_failed' : 'bootstrap_runtime_failed';
   const dedupeKey = `${operation}:${message}`;
   if (!rememberEventKey(dedupeKey)) {
     return;
   }
+  const offlineChunkFailure = isChunkFailure && isBrowserOffline();
 
   recordOperationalErrorTelemetry(
     'auth',
@@ -117,16 +141,16 @@ export const recordBootstrapRuntimeError = (error: unknown): void => {
     {
       code: operation,
       message,
-      severity: 'error',
-      runtimeState: 'blocked',
-      userSafeMessage: isChunkLoadFailureMessage(message)
+      severity: offlineChunkFailure ? 'warning' : 'error',
+      runtimeState: offlineChunkFailure ? 'recoverable' : 'blocked',
+      userSafeMessage: isChunkFailure
         ? 'No se pudo cargar una parte critica de la aplicacion.'
         : 'La aplicacion no pudo iniciar correctamente.',
     },
     {
-      context: {
+      context: buildBootstrapErrorContext(error, {
         phase: 'bootstrap',
-      },
+      }),
     }
   );
 };
@@ -136,29 +160,42 @@ export const installBootstrapRuntimeErrorListeners = (
 ): (() => void) => {
   const errorListener: EventListener = event => {
     const runtimeErrorEvent = event as ErrorEvent;
+    if (isExternalBrowserNoiseErrorEvent(runtimeErrorEvent)) {
+      return;
+    }
     const error = runtimeErrorEvent.error || runtimeErrorEvent.message || 'window error';
     const message = getErrorMessage(error);
-    const operation = isChunkLoadFailureMessage(message)
-      ? 'bootstrap_chunk_load_failed'
-      : 'bootstrap_window_error';
+    const isChunkFailure = isChunkLoadFailureMessage(message);
+    const operation = isChunkFailure ? 'bootstrap_chunk_load_failed' : 'bootstrap_window_error';
 
-    recordBootstrapIssue(operation, 'blocked', message, {
-      source: 'window.onerror',
-      filename: runtimeErrorEvent.filename,
-    });
+    recordBootstrapIssue(
+      operation,
+      isChunkFailure && isBrowserOffline() ? 'recoverable' : 'blocked',
+      message,
+      buildBootstrapErrorContext(runtimeErrorEvent.error ?? error, {
+        source: 'window.onerror',
+        filename: runtimeErrorEvent.filename,
+      })
+    );
   };
 
   const rejectionListener: EventListener = event => {
     const rejectionEvent = event as PromiseRejectionEvent;
     const reason = rejectionEvent.reason || 'unhandled rejection';
     const message = getErrorMessage(reason);
-    const operation = isChunkLoadFailureMessage(message)
+    const isChunkFailure = isChunkLoadFailureMessage(message);
+    const operation = isChunkFailure
       ? 'bootstrap_chunk_load_failed'
       : 'bootstrap_unhandled_rejection';
 
-    recordBootstrapIssue(operation, 'blocked', message, {
-      source: 'window.unhandledrejection',
-    });
+    recordBootstrapIssue(
+      operation,
+      isChunkFailure && isBrowserOffline() ? 'recoverable' : 'blocked',
+      message,
+      buildBootstrapErrorContext(reason, {
+        source: 'window.unhandledrejection',
+      })
+    );
   };
 
   target.addEventListener('error', errorListener);

@@ -436,4 +436,26 @@ describe('WoundCarePhotoCountProvider', () => {
     });
     expect(result.current).toEqual({ status: 'ready', count: 2 });
   });
+
+  it('skips batch polling while offline and refreshes when connectivity returns', async () => {
+    const onlineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.mocked(WoundCarePhotoRepository.countByEpisodeKeys).mockResolvedValue({ 'ep-1': 3 });
+
+    const { result } = renderHook(() => useWoundCarePhotoCount('ep-1'), {
+      wrapper: ({ children }) =>
+        React.createElement(WoundCarePhotoCountProvider, { episodeKeys: ['ep-1'] }, children),
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300_000);
+    });
+    expect(WoundCarePhotoRepository.countByEpisodeKeys).not.toHaveBeenCalled();
+
+    onlineSpy.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(WoundCarePhotoRepository.countByEpisodeKeys).toHaveBeenCalledTimes(1);
+    expect(result.current).toEqual({ status: 'ready', count: 3 });
+  });
 });
