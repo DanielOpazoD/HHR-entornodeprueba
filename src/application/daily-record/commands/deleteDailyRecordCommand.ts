@@ -8,7 +8,7 @@
  *
  * Residual: if the audit succeeds but the delete then fails, a "phantom" audit (deletion recorded
  * but not performed) can result. That is the accepted trade-off vs. an unaudited deletion — the same
- * posture as executeDeletePrescription. See docs/CLINICAL_MUTATION_AUDIT_POLICY.md.
+ * posture as executeDeletePrescription. See scripts/clinical-mutation-audit-policy.json.
  */
 import {
   loadExecuteWriteAuditEvent,

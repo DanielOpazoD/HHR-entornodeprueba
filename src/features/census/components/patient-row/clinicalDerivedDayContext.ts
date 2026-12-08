@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo } from 'react';
 import { CLINICAL_DERIVED_LAYOUT_VERSION } from '@/constants/clinicalDerived';
 
 /**
- * The census day's clinicalDerived marker (docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md,
+ * The census day's clinicalDerived marker (phase 1a clinical-derived split,
  * D10), for row cells that read an episode document on demand: its generation and the episode ids
  * active more than once that day, which no holder reads (D4). Undefined on an unmarked day, outside
  * the census table or for a marker version this client does not understand (cells keep the

@@ -1,7 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 export interface ClinicalFillDerivedView {
-  /** Combined view (docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md, D10): rebuild input only. */
+  /** Combined view (phase 1a clinical-derived split, D10): rebuild input only. */
   record: DailyRecord;
   /** The un-overlaid day `record` was built from: the only valid write base, retry or audit input. */
   day: DailyRecord;

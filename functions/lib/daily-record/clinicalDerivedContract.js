@@ -1,6 +1,6 @@
 /**
  * Shared contract for the per-episode clinical data moved out of the daily record (phase 1a,
- * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md).
+ * phase 1a clinical-derived split).
  *
  * Single source compiled from `src/services/storage/clinicalDerivedContract.ts` by
  * `scripts/build-shared-functions-contracts.mjs` into `generated/sharedDailyRecordContracts.cjs`.

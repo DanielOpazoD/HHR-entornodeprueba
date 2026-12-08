@@ -11,7 +11,7 @@
  *    (or threaded through a fail-closed helper).
  *
  * This makes "how is this clinical mutation audited" an explicit, reviewed decision AND prevents the
- * silent-drop bug class. See docs/CLINICAL_MUTATION_AUDIT_POLICY.md.
+ * silent-drop bug class. See scripts/clinical-mutation-audit-policy.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';

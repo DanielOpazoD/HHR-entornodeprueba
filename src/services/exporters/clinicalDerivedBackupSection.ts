@@ -4,7 +4,7 @@ import type { ApplicationIssue } from '@/shared/contracts/applicationOutcomeType
 import { isPlainObject } from '@/utils/recordGuards';
 
 /**
- * JSON backups of split days (docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md, D10): the day
+ * JSON backups of split days (phase 1a clinical-derived split, D10): the day
  * no longer holds each episode's moved fields, so the backup carries a `clinicalDerived` section
  * (`CLINICAL_DERIVED_BACKUP_SECTION`) with the episode documents of every marked day, read from
  * the server and keyed by date. A day that could not be read is listed as `unavailable`, never left

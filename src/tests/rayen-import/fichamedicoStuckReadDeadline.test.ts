@@ -145,7 +145,7 @@ describe('Ficha Médico tabs that pass the ping but stall on read', () => {
     const hhrDeadline = capture.onHhrTimeout.mock.results[0].value as number;
     expect(hhrDeadline).toBeGreaterThan(TAB_MESSAGE_TIMEOUT_MS);
     expect(hhrDeadline).toBeLessThan(2 * TAB_MESSAGE_TIMEOUT_MS);
-    // The 50 s / 75 s figures are documented in docs/SYNC_PERFORMANCE_REGRESSION_CHECKS.md.
+    // The 50 s / 75 s figures enforce the stuck-read regression budget.
     expect([TAB_MESSAGE_TIMEOUT_MS, hhrDeadline]).toEqual([50_000, 75_000]);
     expect(bridge.cancel).toHaveBeenCalledWith('synthetic-sync-request');
 

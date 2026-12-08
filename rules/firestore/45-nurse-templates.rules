@@ -1,7 +1,7 @@
 
     // Plantillas personales de enfermería de la extensión de Eloísa (decisión del responsable, 28-11-2026).
     // Cada cuenta individual activa lee y escribe solo las suyas. Es la única excepción al plazo de
-    // doce horas de la sesión (docs/AUTH_ACCESS_MODEL.md): la extensión vincula la cuenta una vez por
+    // doce horas de la sesión (ver roleAccessMatrix.ts): la extensión vincula la cuenta una vez por
     // equipo. Cuenta, versión de credenciales y proveedor se exigen igual; cambiar la clave o retirar la
     // cuenta corta el acceso. Las plantillas no llevan datos de pacientes: sus campos ({PA}, {fecha})
     // se rellenan en la ficha al insertarlas.

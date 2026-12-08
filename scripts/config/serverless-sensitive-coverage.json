@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "contractsDoc": "docs/SERVERLESS_SENSITIVE_CONTRACTS.md",
   "entries": [
     {
       "id": "mmrad_dicom_santiago",

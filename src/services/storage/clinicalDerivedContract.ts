@@ -1,7 +1,7 @@
 import { isPlainObject } from '@/utils/recordGuards';
 /**
  * Shared contract for the per-episode clinical data moved out of the daily record (phase 1a,
- * docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md).
+ * phase 1a clinical-derived split).
  *
  * On a marked day the moved fields of each bed patient and clinical crib live in
  * `hospitals/{hospitalId}/dailyRecords/{date}/clinicalDerived/{clinicalEpisodeId}`, one small

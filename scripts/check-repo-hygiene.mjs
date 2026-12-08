@@ -185,6 +185,37 @@ for (const file of trackedFiles) {
   }
 }
 
+// Prevent stale docs/*.md pointers in production code/config/scripts (deleted docs mislead agents and humans).
+const DEAD_DOC_REF_PATTERN = /\bdocs\/[A-Za-z0-9_./-]+\.md\b/g;
+const isDeadDocRefCheckedFile = file =>
+  !file.endsWith('.md') &&
+  !file.startsWith('src/tests/') &&
+  !file.startsWith('scripts/tests/') &&
+  !/\.(?:test|spec)\./.test(file) &&
+  (file.startsWith('src/') ||
+    file.startsWith('functions/lib/') ||
+    file.startsWith('scripts/') ||
+    file.startsWith('rules/firestore/') ||
+    file.startsWith('.github/workflows/') ||
+    file === '.env.example');
+for (const file of trackedFiles) {
+  if (!isDeadDocRefCheckedFile(file)) continue;
+  const fullPath = path.join(root, file);
+  if (!fs.existsSync(fullPath)) continue;
+  const content = fs.readFileSync(fullPath, 'utf8');
+  for (const docPath of new Set(content.match(DEAD_DOC_REF_PATTERN) || [])) {
+    if (!fs.existsSync(path.join(root, docPath))) {
+      failures.push({
+        file,
+        rule: {
+          id: 'dead-doc-reference',
+          description: `Referencia a documento inexistente "${docPath}": enlaza a código/runbook vigente o explica la invariante en una línea.`,
+        },
+      });
+    }
+  }
+}
+
 const ownerProtectedConfig = JSON.parse(
   fs.readFileSync(path.join(root, OWNER_PROTECTED_FILES_CONFIG), 'utf8')
 );

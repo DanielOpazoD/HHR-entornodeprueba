@@ -14,7 +14,7 @@ import type {
 } from '@/services/storage/firestore/clinicalDerivedEpisodeReader';
 
 /**
- * Combined read view of a split day (docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md, D10).
+ * Combined read view of a split day (phase 1a clinical-derived split, D10).
  * The result is for reading and rebuilding only: it must never reach a write's base record,
  * IndexedDB, the sync queue, the TanStack cache or a conflict copy.
  *

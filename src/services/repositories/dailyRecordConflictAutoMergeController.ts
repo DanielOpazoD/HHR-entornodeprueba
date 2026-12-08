@@ -62,7 +62,7 @@ export const attemptConflictAutoMergeRecovery = async (
 
     // Capture both pre-merge versions (cloud + incoming) so an admin can later restore either.
     // Best-effort and placed before the merge so it covers every conflict path that reaches here
-    // (auto-merge AND the unrecoverable block). See docs/ADR_CONFLICT_VERSION_RECOVERY.md.
+    // (auto-merge AND the unrecoverable block).
     const conflictId = buildConflictId(date, remoteRecord, localRecord);
     const snapshotRecovery = await saveConflictVersionSnapshots(date, conflictId, {
       remote: remoteRecord,

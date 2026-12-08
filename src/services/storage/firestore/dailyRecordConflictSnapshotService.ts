@@ -20,7 +20,7 @@ import { recordOperationalErrorTelemetry } from '@/services/observability/operat
 /**
  * Recoverable conflict snapshots auto-expire ~48h after creation via a Firestore TTL policy on the
  * `expireAt` field. The audit trail (logRepositoryConflictAutoMerged / ...VersionRestored) is
- * permanent and independent of these blobs. See docs/ADR_CONFLICT_VERSION_RECOVERY.md.
+ * permanent and independent of these blobs.
  */
 export const CONFLICT_SNAPSHOT_TTL_MS = 48 * 60 * 60 * 1000;
 

@@ -57,7 +57,7 @@ Abrir en este orden:
 1. `rules/firestore/` y `storage.rules`
 2. `firebase.json` y `.firebaserc` (`hhr-pruebas`)
 3. [RUNBOOK_SYNC_RESILIENCE.md](./RUNBOOK_SYNC_RESILIENCE.md)
-4. [SERVERLESS_SENSITIVE_CONTRACTS.md](./SERVERLESS_SENSITIVE_CONTRACTS.md) si el cambio toca functions/endpoints sensibles
+4. `scripts/config/serverless-sensitive-coverage.json` y `src/shared/contracts/serverless.ts` si el cambio toca functions/endpoints sensibles
 
 Comandos mínimos:
 
@@ -77,7 +77,7 @@ Abrir en este orden:
 
 1. [RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md](./RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md)
 2. [CI_GATES_AND_FAILURE_RUNBOOKS.md](./CI_GATES_AND_FAILURE_RUNBOOKS.md)
-3. [SERVERLESS_SENSITIVE_CONTRACTS.md](./SERVERLESS_SENSITIVE_CONTRACTS.md)
+3. `scripts/config/serverless-sensitive-coverage.json` y `src/shared/contracts/serverless.ts`
 
 ### Recetas, respaldo mensual o eliminación manual
 
@@ -118,7 +118,7 @@ Abrir en este orden:
 
 1. [RUNBOOK_AI_PROVIDER_OPERATIONS.md](./RUNBOOK_AI_PROVIDER_OPERATIONS.md)
 2. [RUNBOOK_SECRET_ROTATION.md](./RUNBOOK_SECRET_ROTATION.md)
-3. [SERVERLESS_SENSITIVE_CONTRACTS.md](./SERVERLESS_SENSITIVE_CONTRACTS.md)
+3. `scripts/config/serverless-sensitive-coverage.json` y `src/shared/contracts/serverless.ts`
 
 ### E2E local con emuladores
 

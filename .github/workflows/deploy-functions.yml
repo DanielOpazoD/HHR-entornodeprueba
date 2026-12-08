@@ -141,7 +141,7 @@ jobs:
           # These are non-secret rollout switches; the provider credential stays
           # in Firebase Secret Manager and is never written by this workflow.
           # HHR_CLINICAL_DERIVED_SPLIT_FROM starts the phase 1a per-episode split on that
-          # target date (docs/DESIGN_DAILY_RECORD_PHASE1_CLINICAL_DERIVED.md, Activación).
+          # target date (contract in functions/lib/daily-record/clinicalDerivedContract.js).
           printf '%s\n' \
             'HHR_SPECIALTY_EPISODE_ASSIGNMENT=enabled' \
             'HHR_JEV_CLINICAL_APPROVED=enabled' \

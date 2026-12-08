@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
-import { collectCurrentUnitShardBalanceIssues } from './unitShardBalanceSupport.mjs';
 
 const testRoots = new Set(['it', 'test', 'describe']);
 const HAS_MODIFIER_CANDIDATE = /(?:\.|\[)\s*['"]?(?:only|skip)\b/;
@@ -102,10 +101,7 @@ export const runTestGovernanceCheck = (projectRoot = process.cwd()) => {
     }
   };
 
-  const shardConfigPath = path.join(projectRoot, 'scripts/config/unit-shard-balance.json');
-  const hasShardConfig = fs.existsSync(shardConfigPath);
-
-  if (!fs.existsSync(testsRoot) && !hasShardConfig) {
+  if (!fs.existsSync(testsRoot)) {
     return {
       status: 0,
       stdout: '[test-governance] src/tests not found, skipping check.\n',
@@ -113,24 +109,19 @@ export const runTestGovernanceCheck = (projectRoot = process.cwd()) => {
     };
   }
 
-  if (fs.existsSync(testsRoot)) {
-    walk(testsRoot);
-  }
+  walk(testsRoot);
 
-  const runtimeIssues = hasShardConfig ? collectCurrentUnitShardBalanceIssues(projectRoot) : [];
-
-  if (violations.length > 0 || runtimeIssues.length > 0) {
+  if (violations.length > 0) {
     const lines = [
       '[test-governance] Found test governance violations:',
       ...violations.map(v => `- ${v.relative}:${v.line} [${v.rule}] ${v.source}`),
-      ...runtimeIssues.map(issue => `- ${issue}`),
     ];
     return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
   }
 
   return {
     status: 0,
-    stdout: '[test-governance] OK (skip/only markers and unit shard balance)\n',
+    stdout: '[test-governance] OK (skip/only markers)\n',
     stderr: '',
   };
 };

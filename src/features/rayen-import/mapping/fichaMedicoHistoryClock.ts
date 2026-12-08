@@ -4,7 +4,7 @@
  *
  * That JSON writes its times without an offset, and each field keeps its own clock. Measured
  * 2026-11-02 against Eloísa's official history, which prints Rapa Nui time (52 stay-days, chance
- * 2.7 %), and recorded in docs/DOMAIN_RULES.md (TIME-02):
+ * 2.7 %), enforced by scripts/check-clinical-clock.mjs (TIME-02):
  * - mainland Chile: scale labels (100 % at -2 h), evolutions (66 %), medication administration
  *   records (56 %), diagnoses, general orders and shift changes;
  * - already Rapa Nui: vital signs (unchanged in 66 % of 2001);

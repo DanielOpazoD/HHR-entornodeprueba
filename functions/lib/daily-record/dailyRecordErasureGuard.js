@@ -6,7 +6,6 @@
  *
  * Single source compiled from `src/services/repositories/dailyRecordErasureGuard.ts` by
  * `scripts/build-shared-functions-contracts.mjs` into `generated/sharedDailyRecordContracts.cjs`.
- * See `docs/SYNC_CONCURRENCY_MODEL.md`.
  */
 
 /**

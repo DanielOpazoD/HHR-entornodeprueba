@@ -2,7 +2,6 @@
  * The printed laboratory request of one patient: a replica of the paper form, with the marked
  * exams, origin and insurance. Several forms print together, one page each.
  *
- * @see /docs/LABORATORY_FORM_GUIDE.md for design specifications
  */
 
 import React from 'react';

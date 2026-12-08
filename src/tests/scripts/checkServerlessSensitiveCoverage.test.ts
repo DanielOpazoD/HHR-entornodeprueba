@@ -35,12 +35,10 @@ const runGuard = (
     'netlify.toml': '[build.environment]\nNODE_VERSION = "22"\n',
     'docs/RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md': '',
     'docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md': '',
-    'docs/SERVERLESS_SENSITIVE_CONTRACTS.md': '',
     [entry.functionFile]: 'export const handler = () => {};',
     [entry.testFiles[0]]: '// synthetic behavior test',
-    'docs/contracts.md': '`clinical`',
     ...files,
-    [CONFIG]: JSON.stringify({ contractsDoc: 'docs/contracts.md', ...config }),
+    [CONFIG]: JSON.stringify(config),
   };
   for (const [file, content] of Object.entries(tree)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -139,7 +137,7 @@ describe('check-serverless-sensitive-coverage', () => {
   it.each([
     { functionFile: 'netlify/functions/deleted.ts' },
     { testFiles: ['src/tests/missing.test.ts'] },
-    { endpoint: 'undocumented' },
+    { endpoint: '' },
   ])('preserves rejection of invalid sensitive entries: %j', change => {
     expect(runGuard({ entries: [{ ...entry, ...change }], exempt: [] }).status).toBe(1);
   });

@@ -2,7 +2,7 @@
   "entryMaxBytes": 700000,
   "chunkMaxBytes": 1250000,
   "precacheMaxBytes": 3532800,
-  "_precacheMaxBytesComment": "Install-time precache cap lowered from 3891200 (3800 KB) to 3532800 (3450 KB) after scoping the offline precache allowlist to Census + Handoff critical path and removing online-only chrome/storage/laboratory leaks (measured 3037.2 KB / 150 files, ~88.0% of ceiling). Every raise, with its owner, measure and rollback, is in docs/BUNDLE_RISK_LEDGER.md («Historia del tope de precarga»).",
+  "_precacheMaxBytesComment": "Install-time precache cap lowered from 3891200 (3800 KB) to 3532800 (3450 KB) after scoping the offline precache allowlist to Census + Handoff critical path and removing online-only chrome/storage/laboratory leaks (measured 3037.2 KB / 150 files, ~88.0% of ceiling). Track any raise, measure and rollback directly in the PR description.",
   "_precacheIgnoredAssetPatternsComment": "Derived at run time from scripts/config/onlineOnlyAssets.mjs (ONLINE_ONLY_PRECACHE_PATTERNS), the single list of online-only assets shared with vite.config.ts.",
   "forbiddenAssetPatterns": ["^assets/exceljs\\.min-.*\\.js$"],
   "assetPatternBudgets": [
@@ -36,7 +36,7 @@
     {
       "label": "app-authenticated-shell",
       "pattern": "^app-authenticated-shell-.*\\.js$",
-      "_comment": "Lowered from 305000 on 2026-12-02 after removing ConcurrencyError/integrityGuard/dexieSyncQueueStore static leaks into app-authenticated-shell: measured 217636 B (−30341 B vs 247977 B); ~14.7% headroom. See docs/BUNDLE_RISK_LEDGER.md.",
+      "_comment": "Lowered from 305000 on 2026-12-02 after removing ConcurrencyError/integrityGuard/dexieSyncQueueStore static leaks into app-authenticated-shell: measured 217636 B (−30341 B vs 247977 B); ~14.7% headroom.",
       "maxBytes": 255000,
       "severity": "error"
     }
@@ -44,7 +44,7 @@
   "chunkPatternBudgets": [
     {
       "pattern": "^vendor-zod-.*\\.js$",
-      "_comment": "PR #1010: Zod 4.6.7 fixes GHSA-mrhx-c7xc-m3w5. Measured vendor size 94434 bytes; keep validation available offline with a dedicated 96000-byte ceiling. The bounded 40960-byte precache allowance and rollback are documented in docs/BUNDLE_RISK_LEDGER.md.",
+      "_comment": "PR #1010: Zod 4.6.7 fixes GHSA-mrhx-c7xc-m3w5. Measured vendor size 94434 bytes; keep validation available offline with a dedicated 96000-byte ceiling.",
       "maxBytes": 96000
     },
     {

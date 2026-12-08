@@ -14,13 +14,6 @@ export const buildServerlessSensitiveCoverageReport = root => {
   }
 
   const config = readJson(absoluteConfigPath);
-  const contractsDoc = String(config.contractsDoc || '').trim();
-  const contractsDocPath = contractsDoc ? path.join(root, contractsDoc) : null;
-  const contractsDocContent =
-    contractsDocPath && fs.existsSync(contractsDocPath)
-      ? fs.readFileSync(contractsDocPath, 'utf8')
-      : '';
-
   const entries = Array.isArray(config.entries) ? config.entries : [];
   const issues = [];
   if (entries.length === 0) {
@@ -76,14 +69,6 @@ export const buildServerlessSensitiveCoverageReport = root => {
       missing.push(`missing tests ${missingTests.join(', ')}`);
     }
 
-    const documentedInContracts =
-      Boolean(contractsDocContent) && endpoint
-        ? contractsDocContent.includes(`\`${endpoint}\``)
-        : false;
-    if (!documentedInContracts) {
-      missing.push(`contracts doc missing endpoint ${endpoint}`);
-    }
-
     const entryIssues = missing.map(
       message => `${CONFIG_PATH}: ${id || functionFile || 'unknown'}: ${message}`
     );
@@ -95,7 +80,6 @@ export const buildServerlessSensitiveCoverageReport = root => {
       functionFile,
       functionExists,
       testFiles: tests,
-      documentedInContracts,
       status: entryIssues.length === 0 ? 'ok' : 'invalid',
       issues: entryIssues,
     };
@@ -143,7 +127,6 @@ export const buildServerlessSensitiveCoverageReport = root => {
   return {
     generatedAt: new Date().toISOString(),
     version: config.version ?? null,
-    contractsDoc,
     checkedEntries: normalizedEntries.length,
     entries: normalizedEntries,
     functionFiles,
@@ -158,11 +141,10 @@ export const formatServerlessSensitiveCoverageMarkdown = report => {
     '',
     `Generated at: ${report.generatedAt}`,
     `Version: ${String(report.version ?? 'unknown')}`,
-    `Contracts doc: \`${report.contractsDoc || 'missing'}\``,
     `Checked entries: ${report.checkedEntries}`,
     '',
-    '| Id | Endpoint | Function file | Tests | Contracts doc | Status |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Id | Endpoint | Function file | Tests | Status |',
+    '| --- | --- | --- | --- | --- |',
   ];
 
   for (const entry of report.entries) {
@@ -173,7 +155,7 @@ export const formatServerlessSensitiveCoverageMarkdown = report => {
               .map(test => `${test.exists ? 'ok' : 'missing'}:${test.file}`)
               .join('<br/>')
           : '-'
-      } | ${entry.documentedInContracts ? 'ok' : 'missing'} | ${entry.status} |`
+      } | ${entry.status} |`
     );
   }
 
