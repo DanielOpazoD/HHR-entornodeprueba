@@ -475,4 +475,43 @@ describe('operational telemetry privacy: ingest and alert surface', () => {
     expect(body).not.toContain('Structural persist timeout');
     expectNoLeak(body, 'run-1');
   });
+
+  it('preserves browser-reported droppedContextKeys across ingest validation while ignoring hostile tokens', () => {
+    const clientSanitized = sanitizeOperationalTelemetryEvent({
+      category: 'indexeddb',
+      status: 'failed',
+      operation: 'indexeddb_save_records',
+      timestamp: '2026-12-08T01:39:49.653Z',
+      date: '2026-12-07',
+      runtimeState: 'blocked',
+      issues: ['No fue posible guardar registros locales.'],
+      context: { count: 1, errorCode: 'indexeddb_save_records_failed', originalName: 'Error' },
+    });
+    const parsed = parseOperationalTelemetryBody(
+      JSON.stringify({ source: 'hhr_operational_telemetry', event: clientSanitized })
+    );
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.event.droppedContextKeys).toEqual([
+      OPERATIONAL_TELEMETRY_DROPPED_KEY_TOKEN,
+      OPERATIONAL_TELEMETRY_DROPPED_KEY_TOKEN,
+    ]);
+    const alert = buildOperationalTelemetryAlert(parsed.event, 'https://hhr.test');
+    expect(alert.body).toContain('claves de contexto descartadas: 2');
+
+    const hostile = parseOperationalTelemetryBody(
+      JSON.stringify({
+        source: 'hhr_operational_telemetry',
+        event: {
+          ...clientSanitized,
+          droppedContextKeys: [OPERATIONAL_TELEMETRY_DROPPED_KEY_TOKEN, PATIENT],
+        },
+      })
+    );
+    expect(hostile.ok).toBe(true);
+    if (!hostile.ok) return;
+    expect(hostile.event.droppedContextKeys).toEqual([OPERATIONAL_TELEMETRY_DROPPED_KEY_TOKEN]);
+    expectNoLeak(hostile.event);
+  });
 });

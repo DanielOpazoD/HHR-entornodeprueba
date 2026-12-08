@@ -185,4 +185,37 @@ describe('an error-service alert says what failed without the message', () => {
     expect(body).toContain('- errorName: other_error');
     expect(body).not.toContain('Juan');
   });
+
+  it('ignores browser-extension errors, opaque Script error., stale ChunkLoadError, and benign session aborts', async () => {
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        message: 'Uncaught TypeError: extension crash',
+        filename: 'chrome-extension://abcdef/content.js',
+        error: new TypeError('extension crash'),
+      })
+    );
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        message: 'Script error.',
+      })
+    );
+    rejectUnhandled(
+      Object.assign(new Error('Failed to fetch dynamically imported module'), {
+        name: 'ChunkLoadError',
+      })
+    );
+    rejectUnhandled(
+      Object.assign(new Error('La sesión o la observación cambió durante la admisión.'), {
+        name: 'IndexedDbAdmissionSupersededError',
+      })
+    );
+    rejectUnhandled(
+      Object.assign(new Error('La sesión cambió durante la lectura de pendientes.'), {
+        name: 'SyncSessionChangedError',
+      })
+    );
+
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(dispatchOperationalTelemetryExternally).not.toHaveBeenCalled();
+  });
 });

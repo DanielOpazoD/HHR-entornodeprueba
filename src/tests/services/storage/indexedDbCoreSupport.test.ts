@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  attachIndexedDbResumeWakeup,
   isDatabaseClosedError,
   isRecoverableIndexedDbConnectionError,
   openIndexedDbWithRetries,
@@ -7,6 +8,7 @@ import {
   resolveIndexedDbOpenHealth,
   resolveIndexedDbRecoveryDelay,
   runIndexedDbOperationWithTimeout,
+  runWithIndexedDbConnectionRecovery,
   waitForIndexedDbOpenResolution,
 } from '@/services/storage/indexeddb/indexedDbCoreSupport';
 
@@ -218,5 +220,102 @@ describe('indexedDbCoreSupport', () => {
       settings: { get: vi.fn(() => Promise.reject({ name: 'QuotaExceededError' })) },
     };
     await expect(resolveIndexedDbOpenHealth(quota)).resolves.toBe('ready');
+  });
+
+  it('retries exactly once via forceHealthCheck on recoverable connection errors and respects canRetry', async () => {
+    const ensureReady = vi.fn().mockResolvedValue(undefined);
+    let attempts = 0;
+    const value = await runWithIndexedDbConnectionRecovery(
+      async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw Object.assign(new Error('closed'), { name: 'DatabaseClosedError' });
+        }
+        return 'ok';
+      },
+      { ensureReady }
+    );
+    expect(value).toBe('ok');
+    expect(ensureReady).toHaveBeenNthCalledWith(1, {});
+    expect(ensureReady).toHaveBeenNthCalledWith(2, {
+      forceHealthCheck: true,
+      allowRecoveryWhenMock: true,
+    });
+
+    ensureReady.mockClear();
+    await expect(
+      runWithIndexedDbConnectionRecovery(
+        async () => {
+          throw Object.assign(new Error('closed'), { name: 'DatabaseClosedError' });
+        },
+        { ensureReady, canRetry: () => false }
+      )
+    ).rejects.toThrow('closed');
+    expect(ensureReady).toHaveBeenCalledTimes(1);
+
+    ensureReady.mockClear();
+    await expect(
+      runWithIndexedDbConnectionRecovery(
+        async () => {
+          throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+        },
+        { ensureReady }
+      )
+    ).rejects.toThrow('full');
+    expect(ensureReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('wakes fallback IndexedDB on foreground visibility and bfcache pageshow without polling', () => {
+    const listeners = new Map<string, Set<EventListener>>();
+    const makeTarget = () => ({
+      addEventListener: (type: string, fn: EventListener) => {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: EventListener) => {
+        listeners.get(type)?.delete(fn);
+      },
+    });
+    const fakeDoc = { ...makeTarget(), visibilityState: 'hidden' };
+    const fakeWin = makeTarget();
+    const origDoc = globalThis.document;
+    const origWin = globalThis.window;
+    Object.defineProperty(globalThis, 'document', { value: fakeDoc, configurable: true });
+    Object.defineProperty(globalThis, 'window', { value: fakeWin, configurable: true });
+
+    let fallback = false;
+    const onInvalidateHealth = vi.fn();
+    const onForegroundFallbackRecover = vi.fn();
+
+    try {
+      const detach = attachIndexedDbResumeWakeup({
+        isFallbackMode: () => fallback,
+        onInvalidateHealth,
+        onForegroundFallbackRecover,
+      });
+
+      fakeDoc.visibilityState = 'visible';
+      listeners.get('visibilitychange')?.forEach(fn => fn(new Event('visibilitychange')));
+      expect(onForegroundFallbackRecover).not.toHaveBeenCalled();
+
+      fallback = true;
+      listeners.get('visibilitychange')?.forEach(fn => fn(new Event('visibilitychange')));
+      expect(onForegroundFallbackRecover).toHaveBeenCalledTimes(1);
+
+      listeners.get('pageshow')?.forEach(fn => fn({ persisted: false } as PageTransitionEvent));
+      expect(onInvalidateHealth).not.toHaveBeenCalled();
+
+      listeners.get('pageshow')?.forEach(fn => fn({ persisted: true } as PageTransitionEvent));
+      expect(onInvalidateHealth).toHaveBeenCalledTimes(1);
+      expect(onForegroundFallbackRecover).toHaveBeenCalledTimes(2);
+
+      detach();
+      listeners.get('visibilitychange')?.forEach(fn => fn(new Event('visibilitychange')));
+      expect(onForegroundFallbackRecover).toHaveBeenCalledTimes(2);
+    } finally {
+      Object.defineProperty(globalThis, 'document', { value: origDoc, configurable: true });
+      Object.defineProperty(globalThis, 'window', { value: origWin, configurable: true });
+    }
   });
 });

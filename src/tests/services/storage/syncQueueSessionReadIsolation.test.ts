@@ -11,6 +11,7 @@ import {
   getSyncQueueTelemetry,
   listRecentSyncQueueOperations,
 } from '@/services/storage/sync';
+import * as telemetryRecorder from '@/services/observability/operationalTelemetryRecorder';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 const OWNER_A = 'user:synthetic-reader-a';
@@ -116,5 +117,24 @@ describe('sync queue reads across session changes', () => {
     );
     expect(metrics.byContext.clinical.failed).toBe(0);
     expect((await getSyncQueueDomainMetrics()).byContext.staffing.pending).toBe(1);
+  });
+
+  it('does not emit failed operational telemetry alerts when any sync queue read sees a session change', async () => {
+    const telemetrySpy = vi.spyOn(telemetryRecorder, 'recordOperationalTelemetry');
+
+    await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueStats);
+    enter(OWNER_A, 'synthetic-session-a');
+    await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueTelemetry);
+    enter(OWNER_A, 'synthetic-session-a');
+    await expect(
+      duringRead(
+        () => enter(OWNER_B, 'synthetic-session-b'),
+        () => listRecentSyncQueueOperations(5)
+      )
+    ).rejects.toThrow('sesión');
+    enter(OWNER_A, 'synthetic-session-a');
+    await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueDomainMetrics);
+
+    expect(telemetrySpy).not.toHaveBeenCalled();
   });
 });

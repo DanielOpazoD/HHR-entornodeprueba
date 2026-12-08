@@ -42,6 +42,11 @@ const eventSchema = z.object({
       .check(z.maxLength(OPERATIONAL_TELEMETRY_MAX_ISSUES))
   ),
   context: z.optional(z.record(z.string(), z.unknown())),
+  droppedContextKeys: z.optional(
+    z
+      .array(z.string().check(z.maxLength(40)))
+      .check(z.maxLength(OPERATIONAL_TELEMETRY_MAX_CONTEXT_KEYS))
+  ),
 });
 
 const envelopeSchema = z.object({

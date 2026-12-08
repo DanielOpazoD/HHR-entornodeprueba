@@ -1,6 +1,8 @@
 import type { OperationalTelemetryOperation } from '@/shared/observability/operationalTelemetryOperations';
 import type { CudyrArchiveOutboxPayload } from '@/types/domain/cudyrHistory';
 import { ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
+import { runWithIndexedDbConnectionRecovery } from '@/services/storage/indexeddb/indexedDbCoreSupport';
+import { extractOperationalErrorName } from '@/services/observability/operationalError';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createBrowserSyncRuntime } from '@/services/storage/sync/browserSyncRuntime';
@@ -39,34 +41,52 @@ const syncQueueStore = createDexieSyncQueueStore();
 const syncRuntime = createBrowserSyncRuntime();
 const getSyncOwnerKey = (): string | null => syncRuntime.getOwnerKey();
 
-const captureReadSession = (): (() => void) => {
+class SyncSessionChangedError extends Error {
+  constructor() {
+    super('La sesión cambió durante la lectura de pendientes.');
+    this.name = 'SyncSessionChangedError';
+  }
+}
+
+const captureReadSession = (): { isCurrent: () => boolean; assertCurrent: () => void } => {
   const ownerKey = getSyncOwnerKey();
   const generation = syncRuntime.getSessionGeneration?.() ?? null;
-  return () => {
-    if (
-      ownerKey !== getSyncOwnerKey() ||
-      generation !== (syncRuntime.getSessionGeneration?.() ?? null)
-    ) {
-      throw new Error('La sesión cambió durante la lectura de pendientes.');
-    }
+  const isCurrent = () =>
+    ownerKey === getSyncOwnerKey() && generation === (syncRuntime.getSessionGeneration?.() ?? null);
+  return {
+    isCurrent,
+    assertCurrent: () => {
+      if (!isCurrent()) {
+        throw new SyncSessionChangedError();
+      }
+    },
   };
 };
 
 const toSyncIssueMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message.trim().length > 0 ? error.message : fallback;
 
+const withErrorName = (
+  error: unknown,
+  context: Record<string, unknown> = {}
+): Record<string, unknown> => {
+  const errorName = extractOperationalErrorName(error);
+  return errorName ? { ...context, errorName } : context;
+};
+
 const recordSyncRuntimeReadFailure = (
   operation: OperationalTelemetryOperation,
   error: unknown,
   context: Record<string, unknown> = {}
 ): void => {
+  if (error instanceof SyncSessionChangedError) return;
   recordOperationalTelemetry({
     category: 'sync',
     operation,
     status: 'failed',
     runtimeState: 'blocked',
     issues: [toSyncIssueMessage(error, 'La cola de sincronizacion no pudo leerse.')],
-    context,
+    context: withErrorName(error, context),
   });
 };
 
@@ -126,28 +146,41 @@ export const getSyncQueueStats = async (): Promise<{
   conflict: number;
 }> => {
   try {
-    const assertCurrentSession = captureReadSession();
-    await ensureDbReady();
-    const { pending, failed, conflict } = await syncQueueEngine.getTelemetry();
-    assertCurrentSession();
+    const session = captureReadSession();
+    const { pending, failed, conflict } = await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const stats = await syncQueueEngine.getTelemetry();
+        session.assertCurrent();
+        return stats;
+      },
+      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
+    );
     return { pending, failed, conflict };
   } catch (error) {
-    syncObservability.logger.warn('Failed to read queue stats', error);
-    recordSyncRuntimeReadFailure('sync_queue_stats_unavailable', error, {
-      source: 'public_sync_queue',
-    });
+    if (!(error instanceof SyncSessionChangedError)) {
+      syncObservability.logger.warn('Failed to read queue stats', error);
+      recordSyncRuntimeReadFailure('sync_queue_stats_unavailable', error, {
+        source: 'public_sync_queue',
+      });
+    }
     return { pending: 0, failed: 0, conflict: 0 };
   }
 };
 
 export const getSyncQueueTelemetry = async (): Promise<SyncQueueTelemetry> => {
   try {
-    const assertCurrentSession = captureReadSession();
-    await ensureDbReady();
-    const telemetry = await syncQueueEngine.getTelemetry();
+    const session = captureReadSession();
+    const telemetry = await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const snapshot = await syncQueueEngine.getTelemetry();
+        session.assertCurrent();
+        return snapshot;
+      },
+      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
+    );
     const ownerKey = getSyncOwnerKey();
     const { orphanedTasks } = telemetry;
-    assertCurrentSession();
+    session.assertCurrent();
     recordSyncQueueBudgetTelemetry(telemetry, {
       source: 'public_sync_queue',
       batchSize: SYNC_QUEUE_BATCH_SIZE,
@@ -162,12 +195,14 @@ export const getSyncQueueTelemetry = async (): Promise<SyncQueueTelemetry> => {
       readState: 'ok',
     };
   } catch (error) {
-    syncObservability.logger.warn('Failed to read queue telemetry', error);
-    recordSyncRuntimeReadFailure('sync_queue_telemetry_unavailable', error, {
-      source: 'public_sync_queue',
-      batchSize: SYNC_QUEUE_BATCH_SIZE,
-      maxRetries: MAX_RETRIES,
-    });
+    if (!(error instanceof SyncSessionChangedError)) {
+      syncObservability.logger.warn('Failed to read queue telemetry', error);
+      recordSyncRuntimeReadFailure('sync_queue_telemetry_unavailable', error, {
+        source: 'public_sync_queue',
+        batchSize: SYNC_QUEUE_BATCH_SIZE,
+        maxRetries: MAX_RETRIES,
+      });
+    }
     return buildUnavailableSyncQueueTelemetry(error);
   }
 };
@@ -176,33 +211,46 @@ export const listRecentSyncQueueOperations = async (
   limit: number
 ): Promise<SyncQueueOperationSnapshot[]> => {
   try {
-    const assertCurrentSession = captureReadSession();
-    await ensureDbReady();
-    const operations = await syncQueueEngine.listRecentOperations(limit);
-    assertCurrentSession();
-    return operations;
+    const session = captureReadSession();
+    return await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const operations = await syncQueueEngine.listRecentOperations(limit);
+        session.assertCurrent();
+        return operations;
+      },
+      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
+    );
   } catch (error) {
-    syncObservability.logger.warn('Failed to list recent operations', error);
-    recordSyncRuntimeReadFailure('sync_queue_recent_operations_unavailable', error, {
-      source: 'public_sync_queue',
-      limit,
-    });
+    if (!(error instanceof SyncSessionChangedError)) {
+      syncObservability.logger.warn('Failed to list recent operations', error);
+      recordSyncRuntimeReadFailure('sync_queue_recent_operations_unavailable', error, {
+        source: 'public_sync_queue',
+        limit,
+      });
+    }
     throw error;
   }
 };
 
 export const getSyncQueueDomainMetrics = async (): Promise<SyncQueueDomainMetrics> => {
   try {
-    const assertCurrentSession = captureReadSession();
-    await ensureDbReady();
-    const tasks = await syncQueueStore.listAll(getSyncOwnerKey());
-    assertCurrentSession();
+    const session = captureReadSession();
+    const tasks = await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const all = await syncQueueStore.listAll(getSyncOwnerKey());
+        session.assertCurrent();
+        return all;
+      },
+      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
+    );
     return buildSyncQueueDomainMetrics(tasks);
   } catch (error) {
-    syncObservability.logger.warn('Failed to read domain metrics', error);
-    recordSyncRuntimeReadFailure('sync_queue_domain_metrics_unavailable', error, {
-      source: 'public_sync_queue',
-    });
+    if (!(error instanceof SyncSessionChangedError)) {
+      syncObservability.logger.warn('Failed to read domain metrics', error);
+      recordSyncRuntimeReadFailure('sync_queue_domain_metrics_unavailable', error, {
+        source: 'public_sync_queue',
+      });
+    }
     return {
       byContext: {
         clinical: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
@@ -227,8 +275,10 @@ export const queueSyncTask = async (
   // Captured before the first wait: the task belongs to whoever asked, never to a later owner.
   const authored = authoredOptions(options);
   try {
-    await ensureDbReady();
-    const result = await syncQueueEngine.queueTask(type, payload, meta, authored);
+    const result = await runWithIndexedDbConnectionRecovery(
+      () => syncQueueEngine.queueTask(type, payload, meta, authored),
+      { ensureReady: ensureDbReady }
+    );
     if (!result.accepted && result.mode === 'rejected_backpressure') {
       recordOperationalTelemetry({
         category: 'sync',
@@ -257,12 +307,12 @@ export const queueSyncTask = async (
       status: 'failed',
       runtimeState: 'blocked',
       issues: [toSyncIssueMessage(error, 'La cola de sincronizacion no pudo recibir la tarea.')],
-      context: {
+      context: withErrorName(error, {
         type,
         contexts: meta?.contexts,
         origin: meta?.origin,
         recoveryPolicy: meta?.recoveryPolicy,
-      },
+      }),
     });
     return {
       accepted: false,
@@ -277,10 +327,11 @@ export const queueSyncTask = async (
 export const queueCudyrArchiveTask = async (
   payload: CudyrArchiveOutboxPayload,
   options: SyncQueueEnqueueOptions
-): Promise<SyncQueueEnqueueResult> => {
-  await ensureDbReady();
-  return syncQueueEngine.queueTask('ARCHIVE_CUDYR', payload, { contexts: ['clinical'] }, options);
-};
+): Promise<SyncQueueEnqueueResult> =>
+  runWithIndexedDbConnectionRecovery(
+    () => syncQueueEngine.queueTask('ARCHIVE_CUDYR', payload, { contexts: ['clinical'] }, options),
+    { ensureReady: ensureDbReady }
+  );
 export const queueDailyRecordSyncTaskWithLocalRecord = async (
   record: DailyRecord,
   meta: Pick<SyncTask, 'contexts' | 'origin' | 'recoveryPolicy' | 'syncContract'> | undefined,
@@ -288,14 +339,17 @@ export const queueDailyRecordSyncTaskWithLocalRecord = async (
 ): Promise<SyncQueueEnqueueResult> => {
   const type = 'UPDATE_DAILY_RECORD';
   try {
-    await ensureDbReady();
-    const result = await syncQueueEngine.queueDailyRecordTaskWithLocalRecord(record, meta, options);
+    const result = await runWithIndexedDbConnectionRecovery(
+      () => syncQueueEngine.queueDailyRecordTaskWithLocalRecord(record, meta, options),
+      { ensureReady: ensureDbReady }
+    );
     if (result.mode === 'retained_for_owner') {
       recordOperationalTelemetry({
         category: 'sync',
         operation: 'sync_queue_write_retained_for_owner',
         status: 'degraded',
         runtimeState: 'recoverable',
+        date: record.date,
         issues: ['La sesión cambió antes de guardar; el cambio quedó para su usuario original.'],
         context: {
           type,
@@ -312,6 +366,7 @@ export const queueDailyRecordSyncTaskWithLocalRecord = async (
         operation: 'sync_queue_backpressure_rejected',
         status: 'failed',
         runtimeState: 'blocked',
+        date: record.date,
         issues: [
           'La cola de sincronizacion alcanzo su limite operativo y no acepto una nueva tarea.',
         ],
@@ -335,19 +390,20 @@ export const queueDailyRecordSyncTaskWithLocalRecord = async (
       operation: 'sync_queue_transactional_enqueue_failure',
       status: 'failed',
       runtimeState: 'blocked',
+      date: record.date,
       issues: [
         toSyncIssueMessage(
           error,
           'La cola de sincronizacion no pudo guardar el registro y la tarea.'
         ),
       ],
-      context: {
+      context: withErrorName(error, {
         type,
         date: record.date,
         contexts: meta?.contexts,
         origin: meta?.origin,
         recoveryPolicy: meta?.recoveryPolicy,
-      },
+      }),
     });
     return {
       accepted: false,
@@ -364,8 +420,10 @@ const runQuarantinedSyncTaskAction = async (
   action: () => Promise<boolean> | undefined
 ): Promise<boolean> => {
   try {
-    await ensureDbReady();
-    const applied = (await action()) === true;
+    const applied = await runWithIndexedDbConnectionRecovery(
+      async () => (await action()) === true,
+      { ensureReady: ensureDbReady }
+    );
     recordOperationalTelemetry({
       category: 'sync',
       operation,
@@ -397,8 +455,9 @@ export const discardQuarantinedSyncTask = (taskId: number): Promise<boolean> =>
 
 export const processSyncQueue = async (options?: ProcessSyncQueueOptions): Promise<void> => {
   try {
-    await ensureDbReady();
-    await syncQueueEngine.processQueue(options);
+    await runWithIndexedDbConnectionRecovery(() => syncQueueEngine.processQueue(options), {
+      ensureReady: ensureDbReady,
+    });
   } catch (error) {
     syncObservability.logger.error('Failed to process queue', error);
     recordOperationalTelemetry({
@@ -407,9 +466,9 @@ export const processSyncQueue = async (options?: ProcessSyncQueueOptions): Promi
       status: 'failed',
       runtimeState: 'blocked',
       issues: [toSyncIssueMessage(error, 'La cola de sincronizacion no pudo procesarse.')],
-      context: {
+      context: withErrorName(error, {
         source: 'public_sync_queue',
-      },
+      }),
     });
   }
 };

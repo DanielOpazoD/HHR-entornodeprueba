@@ -3,7 +3,7 @@ import { localPersistence } from '@/services/storage/localpersistence/localPersi
 import { buildMonthRecordPrefix } from '@/utils/dateCoreUtils';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
-import { isRecoverableIndexedDbConnectionError } from './indexedDbCoreSupport';
+import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
 import {
   admitsPointRead,
@@ -162,58 +162,49 @@ export const saveRecordStrict = async (
     | { preserveUnresolvedWrites?: false }
     | { preserveUnresolvedWrites: true; expectedBase?: LocalRecordBase } = {}
 ): Promise<LocalRecordWriteResult> => {
-  const runSaveAttempt = async (forceHealthCheck: boolean): Promise<LocalRecordWriteResult> => {
-    await ensureDbReady(
-      forceHealthCheck ? { forceHealthCheck: true, allowRecoveryWhenMock: true } : {}
-    );
-    const store = resolveActiveWriteStore();
-    const result = {
-      ok: true,
-      operation: 'save',
-      store,
-      dates: [record.date],
-    } satisfies LocalRecordWriteResult;
-    if (isDatabaseInFallbackMode()) {
-      const stored = localPersistence.records.getForDate(record.date);
-      if (
-        options.preserveUnresolvedWrites &&
-        options.expectedBase &&
-        !admitsPointRead(options.expectedBase, stored, record)
-      ) {
-        return { ...result, superseded: { stored } };
-      }
-      localPersistence.records.save(record);
-    } else if (options.preserveUnresolvedWrites) {
-      const admission = await db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
-        const admission = await inspectIndexedDbAdmission(
-          record.date,
-          options.expectedBase,
-          record
-        );
-        if (admission.status === 'admitted') await db.dailyRecords.put(record);
-        return admission;
-      });
-      if (admission.status === 'retained_pending')
-        return { ...result, retainedRecord: admission.record };
-      if (admission.status === 'superseded')
-        return { ...result, superseded: { stored: admission.stored } };
-    } else {
-      await db.dailyRecords.put(record);
-    }
-    syncE2ERuntimeRecordMirror(record);
-    dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
-    return result;
-  };
-
   try {
-    try {
-      return await runSaveAttempt(false);
-    } catch (firstError) {
-      if (!isRecoverableIndexedDbConnectionError(firstError)) {
-        throw firstError;
-      }
-      return await runSaveAttempt(true);
-    }
+    return await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const store = resolveActiveWriteStore();
+        const result = {
+          ok: true,
+          operation: 'save',
+          store,
+          dates: [record.date],
+        } satisfies LocalRecordWriteResult;
+        if (isDatabaseInFallbackMode()) {
+          const stored = localPersistence.records.getForDate(record.date);
+          if (
+            options.preserveUnresolvedWrites &&
+            options.expectedBase &&
+            !admitsPointRead(options.expectedBase, stored, record)
+          ) {
+            return { ...result, superseded: { stored } };
+          }
+          localPersistence.records.save(record);
+        } else if (options.preserveUnresolvedWrites) {
+          const admission = await db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
+            const admission = await inspectIndexedDbAdmission(
+              record.date,
+              options.expectedBase,
+              record
+            );
+            if (admission.status === 'admitted') await db.dailyRecords.put(record);
+            return admission;
+          });
+          if (admission.status === 'retained_pending')
+            return { ...result, retainedRecord: admission.record };
+          if (admission.status === 'superseded')
+            return { ...result, superseded: { stored: admission.stored } };
+        } else {
+          await db.dailyRecords.put(record);
+        }
+        syncE2ERuntimeRecordMirror(record);
+        dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
+        return result;
+      },
+      { ensureReady: ensureDbReady }
+    );
   } catch (error) {
     recordOperationalErrorTelemetry(
       'indexeddb',
@@ -242,30 +233,21 @@ export const saveRecord = async (record: DailyRecord): Promise<void> => {
 };
 
 export const deleteRecordStrict = async (date: string): Promise<LocalRecordWriteResult> => {
-  const runDeleteAttempt = async (forceHealthCheck: boolean): Promise<LocalRecordWriteResult> => {
-    await ensureDbReady(
-      forceHealthCheck ? { forceHealthCheck: true, allowRecoveryWhenMock: true } : {}
-    );
-    const store = resolveActiveWriteStore();
-    if (isDatabaseInFallbackMode()) {
-      localPersistence.records.deleteForDate(date);
-      dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
-      return { ok: true, operation: 'delete', store, dates: [date] };
-    }
-    await db.dailyRecords.delete(date);
-    dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
-    return { ok: true, operation: 'delete', store, dates: [date] };
-  };
-
   try {
-    try {
-      return await runDeleteAttempt(false);
-    } catch (firstError) {
-      if (!isRecoverableIndexedDbConnectionError(firstError)) {
-        throw firstError;
-      }
-      return await runDeleteAttempt(true);
-    }
+    return await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const store = resolveActiveWriteStore();
+        if (isDatabaseInFallbackMode()) {
+          localPersistence.records.deleteForDate(date);
+          dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
+          return { ok: true, operation: 'delete', store, dates: [date] };
+        }
+        await db.dailyRecords.delete(date);
+        dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
+        return { ok: true, operation: 'delete', store, dates: [date] };
+      },
+      { ensureReady: ensureDbReady }
+    );
   } catch (error) {
     recordOperationalErrorTelemetry(
       'indexeddb',

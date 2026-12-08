@@ -16,6 +16,7 @@ import {
 } from '@/hooks/controllers/createDayCopyAvailabilityController';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { extractOperationalErrorName } from '@/services/observability/operationalError';
 import { executeDeleteDailyRecord } from '@/application/daily-record/commands/deleteDailyRecordCommand';
 import { getCurrentUserEmail } from '@/services/admin/utils/auditUtils';
 
@@ -69,11 +70,6 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
           copyFromDate: sourceDate,
           repository: dailyRecord,
         });
-        recordOperationalOutcome('create_day', 'initialize_daily_record', initOutcome, {
-          date: currentDateString,
-          context: { sourceDate },
-          allowSuccess: true,
-        });
         const initResult = initOutcome.data?.initialization;
         const newRecord = initOutcome.data?.record;
         if (!initResult || !newRecord) {
@@ -89,6 +85,11 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
           notifyError(failureNotice.title, failureNotice.message);
           return false;
         }
+        recordOperationalOutcome('create_day', 'initialize_daily_record', initOutcome, {
+          date: currentDateString,
+          context: { sourceDate },
+          allowSuccess: true,
+        });
         setRecord(newRecord);
 
         const notifications = buildCreateDayNotifications({
@@ -109,13 +110,14 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
         logDailyRecordCreated(currentDateString, sourceDate);
         return true;
       } catch (error) {
+        const errorName = extractOperationalErrorName(error);
         recordOperationalTelemetry({
           category: 'create_day',
           status: 'failed',
           operation: 'initialize_daily_record',
           date: currentDateString,
           issues: [getUserFriendlyErrorMessage(error)],
-          context: { sourceDate },
+          context: { sourceDate, ...(errorName ? { errorName } : {}) },
         });
         notifyError('No se pudo crear el día', getUserFriendlyErrorMessage(error));
         return false;
