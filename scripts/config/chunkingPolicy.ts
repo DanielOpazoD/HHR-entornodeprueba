@@ -197,6 +197,14 @@ const ONLINE_ONLY_SHARED_MODULE_FRAGMENTS = [
   '/nursingAccount',
   '/nursingPassword',
   '/userSignature',
+  '/signatureImageUtils',
+  '/signaturePlacementUtils',
+  '/DraggableSignatureBox',
+  '/DraggableInlineSignatureItem',
+  '/excelValidation',
+  '/domain/clinical-documents/versionHistory',
+  '/domain/clinical-documents/runtimeContracts',
+  '/domain/clinical-documents/compatibility',
 ] as const;
 
 const isOnlineOnlyIconImporter = (importerId: string): boolean => {
