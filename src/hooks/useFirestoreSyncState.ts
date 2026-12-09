@@ -84,5 +84,19 @@ export const useFirestoreSyncState = (remoteSyncState: FirestoreSyncState): Fire
   }, [mode, reason]);
 
   // Session restrictions take effect during render, including while the publisher is catching up.
-  return remoteSyncState.mode === 'enabled' ? repositoryState : remoteSyncState;
+  if (remoteSyncState.mode !== 'enabled') {
+    return remoteSyncState;
+  }
+
+  // Before the sync effect runs on the first render after login, repositoryState still holds the
+  // initial 'local_only' default. Derive the live state synchronously so sticky post-remote
+  // startup gates never unlock prematurely on transient bootstrapping renders.
+  if (repositoryState.mode === 'local_only' && repositoryState.reason !== 'runtime_unavailable') {
+    return resolveSyncedFirestoreState(
+      remoteSyncState,
+      defaultFirebaseConfigRuntimeAdapter.getOptionalDb() !== null
+    );
+  }
+
+  return repositoryState;
 };
