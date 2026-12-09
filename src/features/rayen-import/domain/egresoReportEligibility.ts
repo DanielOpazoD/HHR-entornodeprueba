@@ -9,6 +9,7 @@ import {
   normalizeRut,
 } from '@/utils/rutUtils';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
+import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
 import { eligibleExactEpisodes, findPlannedPatientByEpisode } from './egresoReportEvidence';
 import {
   correctedStamp,
@@ -17,11 +18,13 @@ import {
   hasRecordedMovement,
   occupiedBedsByRun,
   occupiedClinicalCribsByRun,
+  parsePrintedReportStamp,
   reportPredatesAdmission,
   reportPredatesActiveAdmission,
   resolveActiveEpisode,
   toIsoDay,
   type OccupiedBedEvidence,
+  type OccupiedClinicalCrib,
   type ReportEgresoStamp,
 } from './egresoReportPolicy';
 import { appendReportConflict } from './egresoReportConflicts';
@@ -105,36 +108,160 @@ const resolveLocalBedTurnoverEgreso = ({
 
 const CLOCK_STAMP = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 
+interface ActiveEpisodeEvidence {
+  bedId: string;
+  clinicalEpisodeId?: string;
+  admissionDate?: string;
+  admissionTime?: string;
+  isNested: boolean;
+}
+
 /**
  * Bulk cells may mix clock conventions, so the row counts under its printed clock or the converted
- * one. The order against the admission uses only the stored times, which are exact evidence.
+ * one (including mainland/Rapa Nui midnight rollovers). The order against the admission uses only
+ * the stored times, which are exact evidence. Covers discharges, transfers and CMA outcomes.
  */
 const isAppliedDischargeOfEarlierEpisode = (
   record: DailyRecord,
   row: EgresoReportRow,
-  stamp: { hhmm: string },
-  current?: OccupiedBedEvidence
+  stamp: ReportEgresoStamp,
+  activeSubject?: ActiveEpisodeEvidence
 ): boolean => {
-  const activeEpisode = current?.clinicalEpisodeId?.trim();
-  const admission = `${current?.admissionDate?.slice(0, 10)}T${current?.admissionTime}`;
-  const printed = row.fechaEgreso.match(/^\s*(\d{2})[-/](\d{2})[-/](\d{4})[\sT]+(\d{2}:\d{2})/);
-  if (!activeEpisode || !CLOCK_STAMP.test(admission) || !printed) return false;
-  const printedDay = `${printed[3]}-${printed[2]}-${printed[1]}`;
-  return (record.discharges ?? []).some(discharge => {
-    const episode = String(discharge.clinicalEpisodeId ?? '').trim();
-    const applied = `${discharge.movementDate}T${discharge.time}`;
+  const activeEpisode = activeSubject?.clinicalEpisodeId?.trim();
+  const admission = `${toIsoDay(activeSubject?.admissionDate ?? '')}T${activeSubject?.admissionTime ?? ''}`;
+  const printed = parsePrintedReportStamp(row.fechaEgreso);
+  if (!activeSubject?.bedId || !activeEpisode || !CLOCK_STAMP.test(admission) || !printed) {
+    return false;
+  }
+  const recordDay = toIsoDay(record.date);
+  const convertedDay = stamp.calendarIso ?? calendarDateForMovement(stamp.iso, stamp.hhmm);
+  const recordedMovements = [
+    ...(record.discharges ?? []).map(movement => ({
+      deletedAt: movement.deletedAt,
+      rut: movement.rut,
+      bedId: movement.bedId,
+      episode: recordedOutcomeEpisodeId(movement)?.trim() ?? '',
+      movementDate: movement.movementDate,
+      time: movement.time,
+      isNested: movement.isNested === true,
+    })),
+    ...(record.transfers ?? []).map(movement => ({
+      deletedAt: movement.deletedAt,
+      rut: movement.rut,
+      bedId: movement.bedId,
+      episode: recordedOutcomeEpisodeId(movement)?.trim() ?? '',
+      movementDate: movement.movementDate,
+      time: movement.time,
+      isNested: movement.isNested === true,
+    })),
+    ...(record.cma ?? []).map(movement => ({
+      deletedAt: movement.deletedAt,
+      rut: movement.rut,
+      bedId: movement.originalBedId ?? '',
+      episode: recordedOutcomeEpisodeId(movement)?.trim() ?? '',
+      movementDate:
+        recordDay && movement.dischargeTime
+          ? calendarDateForMovement(recordDay, movement.dischargeTime)
+          : undefined,
+      time: movement.dischargeTime,
+      isNested: false,
+    })),
+  ];
+
+  return recordedMovements.some(movement => {
+    const applied = `${movement.movementDate}T${movement.time}`;
+    const matchesPrintedClock =
+      movement.movementDate === printed.day && movement.time === printed.time;
+    const matchesConvertedClock =
+      movement.movementDate === convertedDay && movement.time === stamp.hhmm;
     return (
-      !discharge.deletedAt &&
-      isSameDocumentBeforeLetterRule(discharge.rut, row.run) &&
-      discharge.bedId === current?.bedId &&
-      Boolean(episode) &&
-      episode !== activeEpisode &&
+      !movement.deletedAt &&
+      movement.isNested === activeSubject.isNested &&
+      isSameDocumentBeforeLetterRule(movement.rut, row.run) &&
+      movement.bedId === activeSubject.bedId &&
+      Boolean(movement.episode) &&
+      movement.episode !== activeEpisode &&
       CLOCK_STAMP.test(applied) &&
-      discharge.movementDate === printedDay &&
-      (discharge.time === printed[4] || discharge.time === stamp.hhmm) &&
+      (matchesPrintedClock || matchesConvertedClock) &&
       applied < admission
     );
   });
+};
+
+const resolveActiveEpisodeEvidence = ({
+  row,
+  current,
+  currentCrib,
+  provisional,
+  activeCrib,
+  reportedBedId,
+}: {
+  row: EgresoReportRow;
+  current?: OccupiedBedEvidence;
+  currentCrib?: OccupiedClinicalCrib;
+  provisional?: CensusImportDiff['admissions'][number];
+  activeCrib?: NonNullable<CensusImportDiff['activeClinicalCribs']>[number];
+  reportedBedId?: string;
+}): ActiveEpisodeEvidence | undefined => {
+  if (current && currentCrib) {
+    const rowName = normalizedName(row.patientName);
+    if (!rowName) return undefined;
+    const matchesPrincipal = normalizedName(current.patientName) === rowName;
+    const matchesCrib = normalizedName(currentCrib.patient.patientName) === rowName;
+    if (matchesPrincipal === matchesCrib) return undefined;
+    return matchesCrib
+      ? {
+          bedId: currentCrib.parentBedId,
+          clinicalEpisodeId: currentCrib.patient.clinicalEpisodeId,
+          admissionDate: currentCrib.patient.admissionDate,
+          admissionTime: currentCrib.patient.admissionTime,
+          isNested: true,
+        }
+      : {
+          bedId: current.bedId,
+          clinicalEpisodeId: current.clinicalEpisodeId,
+          admissionDate: current.admissionDate,
+          admissionTime: current.admissionTime,
+          isNested: false,
+        };
+  }
+  if (current) {
+    return {
+      bedId: current.bedId,
+      clinicalEpisodeId: current.clinicalEpisodeId,
+      admissionDate: current.admissionDate,
+      admissionTime: current.admissionTime,
+      isNested: false,
+    };
+  }
+  if (currentCrib) {
+    return {
+      bedId: currentCrib.parentBedId,
+      clinicalEpisodeId: currentCrib.patient.clinicalEpisodeId,
+      admissionDate: currentCrib.patient.admissionDate,
+      admissionTime: currentCrib.patient.admissionTime,
+      isNested: true,
+    };
+  }
+  if (provisional && reportedBedId) {
+    return {
+      bedId: reportedBedId,
+      clinicalEpisodeId: provisional.source?.encounterId ?? provisional.patient.clinicalEpisodeId,
+      admissionDate: provisional.patient.admissionDate,
+      admissionTime: provisional.patient.admissionTime,
+      isNested: false,
+    };
+  }
+  if (activeCrib && reportedBedId) {
+    return {
+      bedId: reportedBedId,
+      clinicalEpisodeId: activeCrib.source.encounterId ?? activeCrib.patient.clinicalEpisodeId,
+      admissionDate: activeCrib.patient.admissionDate,
+      admissionTime: activeCrib.patient.admissionTime,
+      isNested: true,
+    };
+  }
+  return undefined;
 };
 
 /**
@@ -156,32 +283,9 @@ export const selectEligibleEgresoRows = (
   // Recorded crib discharge -> the administrative event it explains. Jasper repeats one event per
   // principal diagnosis, so its repeated rows share the movement; another event never does.
   const explainedCribMovements = new Map<number, string>();
-  // Filas del RUN que este mismo bucle NO descarta (estampa válida y dentro del
-  // día): una fila D+1 real o inválida no debe retener la etiqueta de redundancia.
-  const stampedRowsByRun = new Map<string, number>();
-  const stampedRowsByBed = new Map<string, number>();
-  const runsWithUnknownBed = new Set<string>();
-  for (const row of reportRows) {
-    const rowRun = normalizeRut(row.run);
-    const stamped = correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime);
-    const withinDay =
-      Boolean(stamped.correctedDay && stamped.correctedTime) &&
-      Boolean(recordDay && stamped.correctedDay && stamped.correctedDay <= recordDay);
-    if (rowRun && withinDay) {
-      stampedRowsByRun.set(rowRun, (stampedRowsByRun.get(rowRun) ?? 0) + 1);
-      const bedId = resolveReportBedId(row.bedLabel);
-      if (bedId && record.beds[bedId]) {
-        const key = `${rowRun}|${bedId}`;
-        stampedRowsByBed.set(key, (stampedRowsByBed.get(key) ?? 0) + 1);
-      } else runsWithUnknownBed.add(rowRun);
-    }
-  }
-
-  for (const row of reportRows) {
+  const resolveRowContext = (row: EgresoReportRow) => {
     const run = normalizeRut(row.run);
     const reportedEpisode = String(row.encounterId ?? '').trim();
-    if (!run && !reportedEpisode) continue;
-
     const reportedBedId = resolveReportBedId(row.bedLabel);
     const unverifiedWithoutEpisode =
       row.exactEpisodeVerification === 'unverified' && !reportedEpisode;
@@ -218,6 +322,75 @@ export const selectEligibleEgresoRows = (
             calendarIso: normalized.correctedCalendarDay,
           }
         : null;
+    const activeCrib = diff.activeClinicalCribs?.find(
+      crib =>
+        (Boolean(reportedEpisode) && crib.source.encounterId === reportedEpisode) ||
+        (Boolean(run) && isSameDocumentBeforeLetterRule(crib.patient.rut, row.run))
+    );
+    const provisional = diff.admissions.find(
+      entry =>
+        (Boolean(reportedEpisode) && entry.source?.encounterId === reportedEpisode) ||
+        (Boolean(run) && isSameDocumentBeforeLetterRule(entry.patient.rut, row.run))
+    );
+    const activeSubject = resolveActiveEpisodeEvidence({
+      row,
+      current,
+      currentCrib,
+      provisional,
+      activeCrib,
+      reportedBedId,
+    });
+    return {
+      run,
+      reportedEpisode,
+      reportedBedId,
+      unverifiedWithoutEpisode,
+      current,
+      currentCrib,
+      stamp,
+      activeCrib,
+      provisional,
+      activeSubject,
+    };
+  };
+
+  // Filas del RUN que este mismo bucle NO descarta (estampa válida, dentro del día y que no
+  // corresponden a un egreso ya aplicado de un episodio anterior): una fila D+1, inválida o
+  // histórica ya aplicada no debe retener la etiqueta de redundancia de un egreso nuevo.
+  const stampedRowsByRun = new Map<string, number>();
+  const stampedRowsByBed = new Map<string, number>();
+  const runsWithUnknownBed = new Set<string>();
+  for (const row of reportRows) {
+    const context = resolveRowContext(row);
+    const withinDay = Boolean(context.stamp && recordDay && context.stamp.iso <= recordDay);
+    if (!context.run || !withinDay || !context.stamp) continue;
+    if (
+      !context.reportedEpisode &&
+      isAppliedDischargeOfEarlierEpisode(record, row, context.stamp, context.activeSubject)
+    ) {
+      continue;
+    }
+    stampedRowsByRun.set(context.run, (stampedRowsByRun.get(context.run) ?? 0) + 1);
+    if (context.reportedBedId && record.beds[context.reportedBedId]) {
+      const key = `${context.run}|${context.reportedBedId}`;
+      stampedRowsByBed.set(key, (stampedRowsByBed.get(key) ?? 0) + 1);
+    } else runsWithUnknownBed.add(context.run);
+  }
+
+  for (const row of reportRows) {
+    const {
+      run,
+      reportedEpisode,
+      reportedBedId,
+      unverifiedWithoutEpisode,
+      current,
+      currentCrib,
+      stamp,
+      activeCrib,
+      provisional,
+      activeSubject,
+    } = resolveRowContext(row);
+    if (!run && !reportedEpisode) continue;
     if (!stamp) {
       // Con cama conocida el conflicto se aísla a esa cama; sin cama ni episodio, la
       // convergencia clínica bloquea todo el censo a propósito (no puede aislarse).
@@ -232,16 +405,6 @@ export const selectEligibleEgresoRows = (
     // The D+1 query compensates Rayen's offset; genuine next-day discharges stay excluded.
     if (!recordDay || stamp.iso > recordDay) continue;
 
-    const activeCrib = diff.activeClinicalCribs?.find(
-      crib =>
-        (Boolean(reportedEpisode) && crib.source.encounterId === reportedEpisode) ||
-        (Boolean(run) && isSameDocumentBeforeLetterRule(crib.patient.rut, row.run))
-    );
-    const provisional = diff.admissions.find(
-      entry =>
-        (Boolean(reportedEpisode) && entry.source?.encounterId === reportedEpisode) ||
-        (Boolean(run) && isSameDocumentBeforeLetterRule(entry.patient.rut, row.run))
-    );
     // A prior-census orphan is outside this request. Keep prior-day correction
     // handling when the patient still has local or planned presence.
     if (
@@ -292,9 +455,9 @@ export const selectEligibleEgresoRows = (
         explainedCribMovements.set(recordedCribIndex, administrativeEvent);
       continue;
     }
-    // Same-day readmission: this row is a discharge already applied to an earlier episode, so it
-    // no longer describes the active one. Unapplied rows still ask for review.
-    if (!reportedEpisode && isAppliedDischargeOfEarlierEpisode(record, row, stamp, current))
+    // Same-day readmission: this row is an exit (alta, traslado or CMA) already applied to an
+    // earlier episode, so it no longer describes the active one. Unapplied rows still ask for review.
+    if (!reportedEpisode && isAppliedDischargeOfEarlierEpisode(record, row, stamp, activeSubject))
       continue;
     // Etiqueta estable de los conflictos de FILA: applyEgresoReport descarta esa
     // revisión si el pipeline termina construyendo el egreso de esa cama/RUN por

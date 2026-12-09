@@ -81,6 +81,20 @@ export const toIsoDay = (raw: string): string => {
   return '';
 };
 
+/** Reads the unzoned calendar day and HH:MM literally printed in a Gestión de Camas cell. */
+export const parsePrintedReportStamp = (raw: string): { day: string; time: string } | null => {
+  const dmy = raw.match(/^\s*(\d{2})[-/](\d{2})[-/](\d{4})[\sT]+(\d{2}:\d{2})/);
+  if (dmy?.[1] && dmy[2] && dmy[3] && dmy[4]) {
+    return { day: `${dmy[3]}-${dmy[2]}-${dmy[1]}`, time: dmy[4] };
+  }
+  // clinical-clock-allow raw-offset-clock: Unzoned bulk report cell compared strictly against stored hospital wall clocks.
+  const iso = raw.match(/^\s*(\d{4})-(\d{2})-(\d{2})[\sT]+(\d{2}:\d{2})/);
+  if (iso?.[1] && iso[2] && iso[3] && iso[4]) {
+    return { day: `${iso[1]}-${iso[2]}-${iso[3]}`, time: iso[4] };
+  }
+  return null;
+};
+
 const timeFrom = (raw?: string): string | undefined => {
   // clinical-clock-allow raw-offset-clock: Report scale and discharge clocks are already unzoned hospital-local evidence.
   const match = (raw ?? '').match(/(?:^|[T\s])(\d{1,2}):(\d{2})/);

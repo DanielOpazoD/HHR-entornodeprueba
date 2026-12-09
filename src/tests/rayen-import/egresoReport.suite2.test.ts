@@ -492,9 +492,18 @@ describe('egresoReportSameDayReadmission', () => {
   });
 
   describe('reingreso el mismo día', () => {
-    const readmission = (discharges: unknown[]) =>
+    const readmission = (
+      discharges: unknown[],
+      options: {
+        date?: string;
+        transfers?: unknown[];
+        cma?: unknown[];
+        admissionDate?: string;
+        admissionTime?: string;
+      } = {}
+    ) =>
       asStoredDailyRecordShape({
-        date: '2026-11-01',
+        date: options.date ?? '2026-11-01',
         beds: {
           R2: {
             ...EMPTY_PATIENT,
@@ -502,15 +511,15 @@ describe('egresoReportSameDayReadmission', () => {
             patientName: 'Paciente Sintético',
             rut: '11.111.111-1',
             clinicalEpisodeId: 'synthetic-new',
-            admissionDate: '2026-11-01',
-            admissionTime: '20:24',
+            admissionDate: options.admissionDate ?? options.date ?? '2026-11-01',
+            admissionTime: options.admissionTime ?? '20:24',
           },
         },
         discharges,
-        transfers: [],
-        cma: [],
+        transfers: options.transfers ?? [],
+        cma: options.cma ?? [],
       });
-    const row = (fechaEgreso: string) =>
+    const row = (fechaEgreso: string, over: Record<string, unknown> = {}) =>
       ({
         encounterId: '',
         run: '11.111.111-1',
@@ -520,6 +529,7 @@ describe('egresoReportSameDayReadmission', () => {
         destino: 'Domicilio',
         motivo: 'Alta hospitalaria',
         exactEpisodeVerification: 'unverified',
+        ...over,
       }) as never;
     const applied = {
       rut: '11.111.111-1',
@@ -537,6 +547,131 @@ describe('egresoReportSameDayReadmission', () => {
       );
       expect(result.rows).toEqual([]);
       expect(result.diff.conflicts).toEqual([]);
+    });
+
+    it.each([
+      ['hora local coincidente (>= 2026-09-23)', '2026-11-01', '01-11-2026 16:13', '16:13'],
+      [
+        'hora continental convertida a Rapa Nui (< 2026-09-23)',
+        '2026-09-10',
+        '10-09-2026 16:13',
+        '14:13',
+      ],
+    ])(
+      'no reabre un traslado ya aplicado anterior al reingreso del mismo día (%s)',
+      (_label, censusDay, fechaEgreso, transferTime) => {
+        const result = selectEligibleEgresoRows(
+          emptyDiff(),
+          [row(fechaEgreso, { destino: 'Otro establecimiento', motivo: 'Traslado' })],
+          readmission([], {
+            date: censusDay,
+            admissionDate: censusDay,
+            transfers: [
+              {
+                ...applied,
+                movementDate: censusDay,
+                time: transferTime,
+                evacuationMethod: 'Avión comercial',
+                receivingCenter: 'Hospital del Salvador',
+              },
+            ],
+          })
+        );
+        expect(result.rows).toEqual([]);
+        expect(result.diff.conflicts).toEqual([]);
+      }
+    );
+
+    it('no reabre una salida CMA ya aplicada anterior al reingreso del mismo día', () => {
+      const result = selectEligibleEgresoRows(
+        emptyDiff(),
+        [row('01-11-2026 14:15')],
+        readmission([], {
+          cma: [
+            {
+              id: 'cma-old',
+              rut: '11.111.111-1',
+              patientName: 'Paciente Sintético',
+              clinicalEpisodeId: 'synthetic-old',
+              originalBedId: 'R2',
+              dischargeTime: '14:15',
+            },
+          ],
+        })
+      );
+      expect(result.rows).toEqual([]);
+      expect(result.diff.conflicts).toEqual([]);
+    });
+
+    it('reconoce traslado nocturno con cruce de medianoche continental previo al reingreso de madrugada', () => {
+      const result = selectEligibleEgresoRows(
+        emptyDiff(),
+        [row('11-09-2026 00:30', { destino: 'Otro establecimiento', motivo: 'Traslado' })],
+        readmission([], {
+          date: '2026-09-10',
+          admissionDate: '2026-09-11',
+          admissionTime: '01:15',
+          transfers: [
+            {
+              ...applied,
+              movementDate: '2026-09-10',
+              time: '22:30',
+            },
+          ],
+        })
+      );
+      expect(result.rows).toEqual([]);
+      expect(result.diff.conflicts).toEqual([]);
+    });
+
+    it('preserva la etiqueta unverified-report-row del segundo egreso cuando el primero ya fue aplicado', () => {
+      const result = selectEligibleEgresoRows(
+        emptyDiff(),
+        [
+          row('01-11-2026 16:13', { destino: 'Otro establecimiento', motivo: 'Traslado' }),
+          row('01-11-2026 23:30'),
+        ],
+        readmission([], {
+          transfers: [{ ...applied, time: '16:13' }],
+        })
+      );
+      expect(result.rows).toEqual([]);
+      expect(result.diff.conflicts).toHaveLength(1);
+      expect(result.diff.conflicts[0]).toMatchObject({
+        bedId: 'R2',
+        code: 'unverified-report-row',
+      });
+    });
+
+    it.each([
+      ['traslado posterior al ingreso activo', '01-11-2026 21:30', [{ ...applied, time: '21:30' }]],
+      [
+        'traslado del episodio activo',
+        '01-11-2026 16:13',
+        [{ ...applied, time: '16:13', clinicalEpisodeId: 'synthetic-new' }],
+      ],
+      [
+        'traslado registrado en otra cama',
+        '01-11-2026 16:13',
+        [{ ...applied, time: '16:13', bedId: 'R1' }],
+      ],
+      [
+        'traslado anulado (tombstone)',
+        '01-11-2026 16:13',
+        [{ ...applied, time: '16:13', deletedAt: '2026-11-01T17:00:00.000Z' }],
+      ],
+      [
+        'traslado anidado de cuna no suprime la cama principal',
+        '01-11-2026 16:13',
+        [{ ...applied, time: '16:13', isNested: true }],
+      ],
+    ])('pide revisión en traslado si %s', (_case, fechaEgreso, transfers) => {
+      const result = selectEligibleEgresoRows(
+        emptyDiff(),
+        [row(fechaEgreso, { destino: 'Otro establecimiento', motivo: 'Traslado' })],
+        readmission([], { transfers })
+      );
+      expect(result.rows.length + result.diff.conflicts.length).toBe(1);
     });
 
     it.each([
