@@ -8,6 +8,7 @@ import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 interface ClinicalPanelHistoryPrintButtonProps {
   patientName: string;
   patientRun?: string;
+  patientDocumentType?: 'RUT' | 'Pasaporte';
   clinicalEpisodeId: string;
   admissionDate?: string;
   censusDate?: string;
@@ -16,6 +17,7 @@ interface ClinicalPanelHistoryPrintButtonProps {
 export const ClinicalPanelHistoryPrintButton: React.FC<ClinicalPanelHistoryPrintButtonProps> = ({
   patientName,
   patientRun = '',
+  patientDocumentType,
   clinicalEpisodeId,
   admissionDate,
   censusDate,
@@ -30,6 +32,7 @@ export const ClinicalPanelHistoryPrintButton: React.FC<ClinicalPanelHistoryPrint
       // Equivale directamente a Historial -> Imprimir reporte de historial en Eloísa.
       const result = await requestRayenHospitalizationDocument({
         patientRun,
+        ...(patientDocumentType ? { patientDocumentType } : {}),
         ...(admissionDate ? { admissionDate } : {}),
         censusDate,
         clinicalEpisodeId,

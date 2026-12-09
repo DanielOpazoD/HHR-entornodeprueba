@@ -409,6 +409,37 @@ describe('ClinicalAttachmentRepository', () => {
       expect(db.getDocs).toHaveBeenCalledWith('hospitals/hhr/clinicalAttachments', {
         where: [{ field: 'patientRutKey', operator: '==', value: '10000117-9' }],
       });
+
+      db.getDocs.mockClear();
+      const passportModern = {
+        ...activeRecord,
+        id: 'att_pas_new',
+        patientRut: 'C6XXXVHG5',
+        patientRutKey: 'c6xxxvhg5',
+      };
+      const passportLegacy = {
+        ...activeRecord,
+        id: 'att_pas_legacy',
+        patientRut: 'C6XXXVHG5',
+        patientRutKey: '65',
+      };
+      const collidingOtherPassport = {
+        ...activeRecord,
+        id: 'att_pas_other',
+        patientRut: 'A6B5',
+        patientRutKey: '65',
+      };
+      db.getDocs.mockResolvedValue([passportModern, passportLegacy, collidingOtherPassport]);
+      await expect(repository.listByPatient('C6XXXVHG5', 'hhr')).resolves.toEqual({
+        records: [
+          expect.objectContaining({ id: 'att_pas_new' }),
+          expect.objectContaining({ id: 'att_pas_legacy' }),
+        ],
+        omittedCount: 0,
+      });
+      expect(db.getDocs).toHaveBeenCalledWith('hospitals/hhr/clinicalAttachments', {
+        where: [{ field: 'patientRutKey', operator: 'in', value: ['c6xxxvhg5', '65'] }],
+      });
     });
 
     it.each(['episode', 'patient'] as const)(

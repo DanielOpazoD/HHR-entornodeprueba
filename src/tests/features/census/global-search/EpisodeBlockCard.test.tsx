@@ -110,4 +110,52 @@ describe('EpisodeBlockCard', () => {
 
     expect(onOpenClinicalDocument).toHaveBeenCalledWith(doc);
   });
+
+  it('re-fetches documents when canonical clinicalEpisodeId arrives after an empty legacy read', () => {
+    const onLoadDocuments = vi.fn();
+    const episodeKey = 'C6XXXVHG5__2026-12-06';
+    const passportEpisode: GroupedEpisode = {
+      ...closedEpisode,
+      id: 'ep-passport',
+      admission: { ...closedEpisode.admission, date: '2026-12-06' },
+      discharge: null,
+    };
+
+    const { rerender } = render(
+      <EpisodeBlockCard
+        episode={passportEpisode}
+        rut="C6XXXVHG5"
+        episodeDocuments={{
+          [episodeKey]: {
+            episodeKey,
+            docs: [],
+            isLoading: false,
+          },
+        }}
+        onLoadDocuments={onLoadDocuments}
+        onDownloadPdf={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Documentos clinicos/i }));
+    expect(onLoadDocuments).not.toHaveBeenCalled();
+
+    rerender(
+      <EpisodeBlockCard
+        episode={{ ...passportEpisode, clinicalEpisodeId: 'ep-rayen-991' }}
+        rut="C6XXXVHG5"
+        episodeDocuments={{
+          [episodeKey]: {
+            episodeKey,
+            docs: [],
+            isLoading: false,
+          },
+        }}
+        onLoadDocuments={onLoadDocuments}
+        onDownloadPdf={vi.fn()}
+      />
+    );
+
+    expect(onLoadDocuments).toHaveBeenCalledWith(episodeKey, 'ep-rayen-991');
+  });
 });

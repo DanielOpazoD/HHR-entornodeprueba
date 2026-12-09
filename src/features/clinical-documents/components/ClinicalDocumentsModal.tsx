@@ -13,6 +13,7 @@ interface ClinicalDocumentsModalProps {
   patient: ClinicalDocumentsWorkspacePatientContract;
   currentDateString: string;
   bedId: string;
+  initialDocumentId?: string | null;
 }
 
 export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
@@ -21,6 +22,7 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
   patient,
   currentDateString,
   bedId,
+  initialDocumentId,
 }) => {
   const headerActionsId = React.useId();
   const ui = useOptionalUI();
@@ -78,6 +80,7 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
         currentDateString={currentDateString}
         bedId={bedId}
         isActive={isOpen}
+        initialDocumentId={initialDocumentId}
         headerActionsContainerId={headerActionsId}
         onUnsavedStateChange={handleUnsavedStateChange}
       />

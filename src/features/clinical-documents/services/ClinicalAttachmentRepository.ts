@@ -8,7 +8,9 @@ import type {
 import {
   buildClinicalAttachmentStoragePath,
   normalizeClinicalAttachmentRutKey,
+  resolveClinicalAttachmentPatientLookupKeys,
 } from '@/features/clinical-documents/controllers/clinicalAttachmentPathController';
+import { doesClinicalDocumentMatchPatientIdentity } from '@/domain/clinical-episode/clinicalEpisode';
 import { parseClinicalAttachmentRecord } from '@/features/clinical-documents/contracts/clinicalAttachmentRuntimeContracts';
 import { resolveClinicalAttachmentFilePolicy } from '@/features/clinical-documents/controllers/clinicalAttachmentFilePolicy';
 import {
@@ -183,16 +185,27 @@ export const createClinicalAttachmentRepository = ({
     patientRut: string,
     hospitalId: string = getActiveHospitalId()
   ): Promise<ClinicalAttachmentListResult> {
+    const lookupKeys = resolveClinicalAttachmentPatientLookupKeys(patientRut);
+    if (lookupKeys.length === 0) {
+      return { records: [], omittedCount: 0 };
+    }
+    const whereConstraint =
+      lookupKeys.length === 1
+        ? { field: 'patientRutKey', operator: '==' as const, value: lookupKeys[0] }
+        : { field: 'patientRutKey', operator: 'in' as const, value: lookupKeys };
     const records = await db.getDocs<unknown>(getClinicalAttachmentsCollectionPath(hospitalId), {
-      where: [
-        {
-          field: 'patientRutKey',
-          operator: '==',
-          value: normalizeClinicalAttachmentRutKey(patientRut),
-        },
-      ],
+      where: [whereConstraint],
     });
-    return filterActiveClinicalAttachments(records);
+    const parsed = filterActiveClinicalAttachments(records);
+    if (lookupKeys.length === 1) {
+      return parsed;
+    }
+    return {
+      records: parsed.records.filter(record =>
+        doesClinicalDocumentMatchPatientIdentity({ patientRut: record.patientRut }, patientRut)
+      ),
+      omittedCount: parsed.omittedCount,
+    };
   },
 
   async rename(input: RenameClinicalAttachmentInput): Promise<void> {

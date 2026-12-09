@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   setQuery: vi.fn(),
   setSelectedIndex: vi.fn(),
   reset: vi.fn(),
+  modalProps: vi.fn(),
 }));
 
 const sampleDoc: ClinicalDocSummary = {
@@ -58,7 +59,14 @@ vi.mock('@/features/census/components/global-search/PatientEpisodeTimeline', () 
 }));
 
 vi.mock('@/features/clinical-documents', () => ({
-  ClinicalDocumentsModal: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
+  ClinicalDocumentsModal: (props: {
+    isOpen: boolean;
+    onClose: () => void;
+    patient: Record<string, unknown>;
+    initialDocumentId?: string | null;
+  }) => {
+    mocks.modalProps(props);
+    const { isOpen, onClose } = props;
     // Mirror BaseModal's document-level Escape listener to verify sibling modal coordination.
     useEffect(() => {
       if (!isOpen) return undefined;
@@ -172,5 +180,52 @@ describe('GlobalPatientSearchModal keyboard and backdrop dismissal', () => {
     view.rerender(<GlobalPatientSearchModal isOpen={false} onClose={onClose} />);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('forwards initialDocumentId, passport documentType, and closed-episode metadata to ClinicalDocumentsModal', async () => {
+    mocks.search.mockReturnValue(
+      buildSearchState({
+        selectedPatient: {
+          ...sampleSelectedPatient,
+          master: {
+            ...sampleSelectedPatient.master,
+            rut: 'C6XXXVHG5',
+            fullName: 'VAN ACKERN ULRICH',
+          },
+          timelineState: {
+            episodeCount: 1,
+            hasEpisodes: true,
+            groupedEpisodes: [
+              {
+                id: 'ep-1',
+                clinicalEpisodeId: sampleDoc.episodeKey,
+                admission: { id: 'ev-adm', type: 'Ingreso', date: '2026-10-20', bedName: 'R3' },
+                discharge: { id: 'ev-dis', type: 'Egreso', date: '2026-10-25', bedName: 'R3' },
+                diagnosis: 'Observación',
+                bedName: 'R3',
+                daysOfStay: 5,
+              },
+            ],
+          },
+        },
+      })
+    );
+
+    render(<GlobalPatientSearchModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir documento' }));
+    expect(await screen.findByTestId('clinical-documents-viewer')).toBeInTheDocument();
+
+    expect(mocks.modalProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialDocumentId: 'doc-1',
+        patient: expect.objectContaining({
+          rut: 'C6XXXVHG5',
+          documentType: 'Pasaporte',
+          episodeClosureKind: 'discharge',
+          episodeClosureDate: '2026-10-25',
+          dischargeDate: '2026-10-25',
+        }),
+      })
+    );
   });
 });

@@ -49,8 +49,8 @@ const ieehPanelLogger = logger.child('ClinicalDocumentIeehPanel');
 interface ClinicalDocumentIeehPanelProps {
   /** The parent epicrisis document (needed for patient data when printing). */
   document: ClinicalDocumentRecord;
-  /** Workspace patient data (provides birthDate for IEEH PDF). */
-  workspacePatient?: { birthDate?: string };
+  /** Workspace patient data (provides birthDate and documentType for IEEH PDF). */
+  workspacePatient?: { birthDate?: string; documentType?: 'RUT' | 'Pasaporte' };
   /** Current saved draft (undefined when panel not yet opened). */
   draft: ClinicalDocumentIeehDraft | undefined;
   /** Whether the user can modify the draft. */

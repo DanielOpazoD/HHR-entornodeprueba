@@ -6,6 +6,7 @@ import {
 } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import type { ClinicalDocumentPort } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { queryClient, queryKeys } from '@/config/queryClient';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import type {
   ClinicalDocumentRecord,
   ClinicalDocumentVersionMeta,
@@ -487,7 +488,23 @@ describe('clinicalDocumentUseCases', () => {
         ]);
 
         unsubscribe();
+
+        // Local-only mode must never overwrite Firestore presence cache with empty localStorage.
+        setFirestoreEnabled(false);
+        const localUnsubscribe = subscribeClinicalDocumentsByEpisodeKeys(
+          [draft.episodeKey],
+          received,
+          'hhr',
+          { clinicalDocumentPort }
+        );
+        emitSnapshot?.([], true);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
+          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
+          { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
+        ]);
+        localUnsubscribe();
       } finally {
+        setFirestoreEnabled(true);
         queryClient.clear();
       }
     });

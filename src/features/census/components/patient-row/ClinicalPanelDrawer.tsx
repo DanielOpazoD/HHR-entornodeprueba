@@ -72,6 +72,7 @@ interface ClinicalPanelDrawerProps {
   bedId: string;
   patientName: string;
   patientRun?: string;
+  patientDocumentType?: 'RUT' | 'Pasaporte';
   patientAge?: string;
   diagnosis?: string;
   clinicalEpisodeId: string;
@@ -112,6 +113,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   bedId,
   patientName,
   patientRun = '',
+  patientDocumentType,
   patientAge,
   diagnosis,
   clinicalEpisodeId,
@@ -389,6 +391,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             <ClinicalPanelHistoryPrintButton
               patientName={patientName}
               patientRun={patientRun}
+              patientDocumentType={patientDocumentType}
               clinicalEpisodeId={clinicalEpisodeId}
               admissionDate={admissionDate}
               censusDate={censusDate}

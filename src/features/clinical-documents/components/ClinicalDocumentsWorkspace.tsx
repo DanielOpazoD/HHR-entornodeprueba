@@ -17,6 +17,7 @@ import { ClinicalDocumentMMRADCopyDialog } from '@/features/clinical-documents/c
 import { useClinicalDocumentsWorkspaceModel } from '@/features/clinical-documents/hooks/useClinicalDocumentsWorkspaceModel';
 import { useClinicalDocumentSheetState } from '@/features/clinical-documents/hooks/useClinicalDocumentSheetState';
 import { escapeHtml } from '@/utils/htmlEscape';
+import { isValidRut } from '@/utils/rutUtils';
 
 const ZOOM_STEP = 10;
 const ZOOM_MIN = 60;
@@ -71,6 +72,7 @@ interface ClinicalDocumentsWorkspaceProps {
   currentDateString: string;
   bedId: string;
   isActive?: boolean;
+  initialDocumentId?: string | null;
   headerActionsContainerId?: string;
   onUnsavedStateChange?: (hasUnsavedOrError: boolean) => void;
 }
@@ -80,6 +82,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
   currentDateString,
   bedId,
   isActive = true,
+  initialDocumentId,
   headerActionsContainerId,
   onUnsavedStateChange,
 }) => {
@@ -88,6 +91,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
     currentDateString,
     bedId,
     isActive,
+    initialDocumentId,
   });
   const sheetState = useClinicalDocumentSheetState(sheetModel.selectedDocument);
   const { flushPendingAutosave } = sheetModel.chrome;
@@ -104,8 +108,16 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
   const [isCompactViewport, setIsCompactViewport] = useState(false);
   const zoomBeforeSidebarCollapseRef = useRef(ZOOM_DEFAULT);
   const [externalDialog, setExternalDialog] = useState<ExternalDialogSelection | null>(null);
+  const canQueryChileanExternalSystems =
+    Boolean(patient.rut?.trim()) &&
+    patient.documentType !== 'Pasaporte' &&
+    isValidRut(patient.rut!.trim());
   const externalDialogContextKey =
-    isActive && canRead && sheetModel.canEdit && patient.rut && sheetModel.selectedDocument
+    isActive &&
+    canRead &&
+    sheetModel.canEdit &&
+    canQueryChileanExternalSystems &&
+    sheetModel.selectedDocument
       ? JSON.stringify([patient.rut, episodeKey, sheetModel.selectedDocument.id])
       : null;
   const visibleExternalDialog =

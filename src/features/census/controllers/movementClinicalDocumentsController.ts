@@ -1,6 +1,12 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import type { CMAData, DischargeData } from '@/types/domain/movements';
+import {
+  resolveCmaHistoricalAdmissionDate,
+  resolveMovementDocumentType,
+  resolveMovementHistoricalAdmissionDate,
+  type CMAData,
+  type DischargeData,
+} from '@/types/domain/movements';
 
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 
@@ -20,18 +26,22 @@ export const buildDischargeClinicalDocumentsPatientSnapshot = (
     return applyMovementEpisodeId(item.originalData, item.clinicalEpisodeId);
   }
 
+  const admissionDate =
+    resolveMovementHistoricalAdmissionDate(item) || item.movementDate || recordDate;
   return {
     ...createEmptyPatient(item.bedId),
     bedName: item.bedName,
     patientName: item.patientName,
     rut: item.rut,
+    documentType: resolveMovementDocumentType(item),
     age: item.age || '',
     insurance: item.insurance as PatientData['insurance'],
     origin: item.origin as PatientData['origin'],
     isRapanui: item.isRapanui,
     pathology: item.diagnosis,
     specialty: item.specialty as PatientData['specialty'],
-    admissionDate: item.admissionDate || item.movementDate || recordDate,
+    admissionDate,
+    firstSeenDate: item.admissionDate ? admissionDate : undefined,
     clinicalEpisodeId: item.clinicalEpisodeId,
   };
 };
@@ -44,11 +54,13 @@ export const buildCmaClinicalDocumentsPatientSnapshot = (
     return applyMovementEpisodeId(item.originalData, item.clinicalEpisodeId);
   }
 
+  const admissionDate = resolveCmaHistoricalAdmissionDate(item) || recordDate;
   return {
     ...createEmptyPatient(item.originalBedId || item.id),
     bedName: item.bedName,
     patientName: item.patientName,
     rut: item.rut,
+    documentType: resolveMovementDocumentType(item),
     age: item.age,
     birthDate: item.birthDate,
     biologicalSex: item.biologicalSex,
@@ -61,7 +73,7 @@ export const buildCmaClinicalDocumentsPatientSnapshot = (
     cie10Code: item.cie10Code,
     cie10Description: item.cie10Description,
     specialty: item.specialty as PatientData['specialty'],
-    admissionDate: recordDate,
+    admissionDate,
     clinicalEpisodeId: item.clinicalEpisodeId,
   };
 };

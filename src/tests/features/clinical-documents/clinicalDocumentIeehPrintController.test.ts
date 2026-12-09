@@ -105,6 +105,21 @@ describe('buildIeehPatientFromEpicrisis', () => {
     expect(patient.documentType).toBe('RUT');
   });
 
+  it('resolves Pasaporte documentType from workspacePatient or alphanumeric passport identifier', () => {
+    const passportDoc = {
+      ...baseDoc,
+      patientRut: 'C6XXXVHG5',
+      patientFields: baseDoc.patientFields.map(field =>
+        field.id === 'rut' ? { ...field, value: 'C6XXXVHG5' } : field
+      ),
+    };
+
+    expect(buildIeehPatientFromEpicrisis(passportDoc).documentType).toBe('Pasaporte');
+    expect(buildIeehPatientFromEpicrisis(baseDoc, { documentType: 'Pasaporte' }).documentType).toBe(
+      'Pasaporte'
+    );
+  });
+
   it('prefers visible edited patient fields over immutable document metadata', () => {
     const editedDoc = {
       ...baseDoc,

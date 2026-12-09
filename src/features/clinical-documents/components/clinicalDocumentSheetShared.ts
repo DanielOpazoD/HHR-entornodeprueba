@@ -132,8 +132,8 @@ export interface ClinicalDocumentSheetAnnexBinding {
 export interface ClinicalDocumentSheetIeehBinding {
   onPatchDraft: (draft: ClinicalDocumentIeehDraft) => void;
   onClearDraft: () => void;
-  /** Workspace patient data (provides birthDate for IEEH printing). */
-  workspacePatient?: { birthDate?: string };
+  /** Workspace patient data (provides birthDate and documentType for IEEH printing). */
+  workspacePatient?: { birthDate?: string; documentType?: 'RUT' | 'Pasaporte' };
 }
 
 export interface ClinicalDocumentSheetSignatureBinding {

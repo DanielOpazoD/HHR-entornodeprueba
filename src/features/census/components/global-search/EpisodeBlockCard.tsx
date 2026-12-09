@@ -6,7 +6,7 @@
  * days of stay, and expandable clinical documents.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BedDouble,
   FileText,
@@ -92,6 +92,7 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
   onNavigateToDate,
 }) => {
   const [isDocsExpanded, setIsDocsExpanded] = useState(false);
+  const loadedCanonicalEpisodeIdRef = useRef<string | undefined>(undefined);
 
   const episodeKey =
     episode.admission.type === 'Ingreso' ? buildEpisodeKey(rut, episode.admission.date) : null;
@@ -104,11 +105,29 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
   const requestEpisodeDocuments = useCallback(() => {
     if (!episodeKey) return;
     if (episode.clinicalEpisodeId) {
+      loadedCanonicalEpisodeIdRef.current = episode.clinicalEpisodeId;
       onLoadDocuments(episodeKey, episode.clinicalEpisodeId);
     } else {
       onLoadDocuments(episodeKey);
     }
   }, [episode.clinicalEpisodeId, episodeKey, onLoadDocuments]);
+
+  // If the user expanded documents before history finished loading `episode.clinicalEpisodeId`,
+  // re-query once the canonical episode id arrives so Rayen-synced documents are not stuck empty.
+  useEffect(() => {
+    if (
+      !isDocsExpanded ||
+      !episodeKey ||
+      !episode.clinicalEpisodeId ||
+      loadedCanonicalEpisodeIdRef.current === episode.clinicalEpisodeId
+    ) {
+      return;
+    }
+    if (docsState && !docsState.isLoading && !docsState.loadFailed && docsState.docs.length === 0) {
+      loadedCanonicalEpisodeIdRef.current = episode.clinicalEpisodeId;
+      onLoadDocuments(episodeKey, episode.clinicalEpisodeId);
+    }
+  }, [docsState, episode.clinicalEpisodeId, episodeKey, isDocsExpanded, onLoadDocuments]);
 
   const handleToggleDocs = useCallback(() => {
     if (!episodeKey) return;

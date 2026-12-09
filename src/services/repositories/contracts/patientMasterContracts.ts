@@ -1,13 +1,24 @@
 import type { MasterPatient } from '@/types/domain/patientMaster';
-import { formatRut, isValidRut } from '@/utils/rutUtils';
+import { formatRut, hasNonRutLetter, isValidRut, normalizeForeignDocument } from '@/utils/rutUtils';
 import { removeAccents } from '@/utils/stringUtils';
 
 const MAX_QUERY_LIMIT = 1000;
 const DEFAULT_QUERY_LIMIT = 20;
+const MASTER_PASSPORT_ID_PATTERN = /^[A-Z0-9]{5,24}$/;
 
 export const normalizeMasterPatientRut = (rut: string): string | null => {
-  if (!rut || !isValidRut(rut)) return null;
-  return formatRut(rut).toUpperCase();
+  const trimmed = String(rut || '').trim();
+  if (!trimmed) return null;
+  if (isValidRut(trimmed)) {
+    return formatRut(trimmed).toUpperCase();
+  }
+  if (hasNonRutLetter(trimmed) && /\d/.test(trimmed)) {
+    const normalizedPassport = normalizeForeignDocument(trimmed);
+    if (MASTER_PASSPORT_ID_PATTERN.test(normalizedPassport)) {
+      return normalizedPassport;
+    }
+  }
+  return null;
 };
 
 export const sanitizePatientQueryLimit = (limitCount?: number): number => {

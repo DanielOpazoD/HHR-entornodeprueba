@@ -465,4 +465,104 @@ describe('ClinicalDocumentsWorkspace behavior', () => {
       expect(screen.queryByText('Cambio remoto definitivo')).not.toBeInTheDocument();
     });
   });
+
+  it('transitions stalled unconfirmed initial reads to error with retry instead of loading forever, and keeps loaded docs ready during local write echoes', async () => {
+    vi.useFakeTimers();
+    try {
+      const subscribe = vi.mocked(ClinicalDocumentRepository.subscribeByEpisodeKeys);
+      let emitSnapshot: ((docs: ClinicalDocumentRecord[], confirmed?: boolean) => void) | undefined;
+      subscribe.mockImplementation((_keys, callback) => {
+        emitSnapshot = callback;
+        return () => {};
+      });
+
+      render(
+        <ClinicalDocumentsWorkspace
+          patient={workspacePatient}
+          currentDateString="2026-03-06"
+          bedId="R1"
+        />
+      );
+
+      expect(screen.getByText(/Cargando documentos del episodio/)).toBeInTheDocument();
+      act(() => {
+        emitSnapshot?.([], false);
+      });
+      act(() => {
+        vi.advanceTimersByTime(10_100);
+      });
+
+      expect(screen.getByText(/No se pudieron actualizar los documentos/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      act(() => {
+        emitSnapshot?.([clinicalDocument], true);
+      });
+      expect(screen.queryByText(/Cargando documentos del episodio/)).toBeNull();
+
+      // Local autosave write echo (`hasPendingWrites: true` -> confirmed=false) must not flash loading.
+      act(() => {
+        emitSnapshot?.([clinicalDocument], false);
+      });
+      expect(screen.queryByText(/Cargando documentos del episodio/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('hides Lab and MMRAD external insert dialogs for Pasaporte patients while keeping them for valid Chilean RUTs', async () => {
+    const passportDocument: ClinicalDocumentRecord = {
+      ...clinicalDocument,
+      id: 'doc-passport-1',
+      patientRut: 'C6XXXVHG5',
+      episodeKey: 'C6XXXVHG5__2026-12-06',
+    };
+    vi.mocked(ClinicalDocumentRepository.subscribeByEpisodeKeys).mockImplementation(
+      (_keys, callback) => {
+        callback([passportDocument], true);
+        return () => {};
+      }
+    );
+
+    const { rerender } = render(
+      <ClinicalDocumentsWorkspace
+        patient={{
+          ...workspacePatient,
+          patientName: 'Van Ackern Ulrich',
+          rut: 'C6XXXVHG5',
+          documentType: 'Pasaporte',
+          admissionDate: '2026-12-06',
+        }}
+        currentDateString="2026-12-09"
+        bedId="R3"
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Doctor Test')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: /Insertar contenido/i })).toBeNull();
+
+    vi.mocked(ClinicalDocumentRepository.subscribeByEpisodeKeys).mockImplementation(
+      (_keys, callback) => {
+        callback([clinicalDocument], true);
+        return () => {};
+      }
+    );
+    rerender(
+      <ClinicalDocumentsWorkspace
+        patient={{
+          ...workspacePatient,
+          rut: '11.111.111-1',
+          documentType: 'RUT',
+        }}
+        currentDateString="2026-03-06"
+        bedId="R1"
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Insertar contenido/i })).toBeInTheDocument();
+    });
+  });
 });

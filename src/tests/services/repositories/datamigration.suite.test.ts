@@ -593,12 +593,13 @@ describe('patientMasterContracts', () => {
   });
 
   describe('patientMasterContracts', () => {
-    it('normalizes valid RUT', () => {
+    it('normalizes valid RUT and foreign passport identifiers while rejecting invalid inputs', () => {
       expect(normalizeMasterPatientRut('12345678-5')).toBe('12.345.678-5');
-    });
-
-    it('returns null for invalid RUT', () => {
+      expect(normalizeMasterPatientRut('C6XXXVHG5')).toBe('C6XXXVHG5');
+      expect(normalizeMasterPatientRut('c6xxx-vhg5')).toBe('C6XXXVHG5');
       expect(normalizeMasterPatientRut('invalid')).toBeNull();
+      expect(normalizeMasterPatientRut('SIN RUT')).toBeNull();
+      expect(normalizeMasterPatientRut('12345678-9')).toBeNull();
     });
 
     it('sanitizes query limit within allowed range', () => {

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useClinicalDocumentRichTextEditorController } from '@/features/clinical-documents/hooks/useClinicalDocumentRichTextEditorController';
 import { CLINICAL_ATTACHMENT_INLINE_IMAGE_MAX_BYTES } from '@/features/clinical-documents/controllers/clinicalAttachmentFilePolicy';
+import { ClinicalAttachmentRepository } from '@/features/clinical-documents/services/ClinicalAttachmentRepository';
 import type { ClinicalDocumentRichTextEditorActivationApi } from '@/features/clinical-documents/hooks/clinicalDocumentRichTextEditorTypes';
 
 const applyEditorCommandMock = vi.fn();
@@ -474,6 +475,59 @@ describe('useClinicalDocumentRichTextEditorController', () => {
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('keeps hydrated Storage-backed pasted image ObjectURLs alive across typing echoes and revokes on unmount', async () => {
+    const loadBlobSpy = vi
+      .spyOn(ClinicalAttachmentRepository, 'loadBlob')
+      .mockResolvedValue(new Blob(['img-bytes'], { type: 'image/png' }));
+    const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:storage-1');
+    const revokeObjectURLSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    try {
+      const editorRef = createRef<HTMLDivElement>() as MutableRefObject<HTMLDivElement | null>;
+      const editor = document.createElement('div');
+      editorRef.current = editor;
+      const initialHtml =
+        '<p>Nota inicial</p><img data-clinical-document-storage-path="clinical-attachments/hhr/c6xxxvhg5/ep1/a1.png" alt="RX">';
+
+      const { rerender, unmount } = renderHook(
+        ({ value }) =>
+          useClinicalDocumentRichTextEditorController({
+            sectionId: 'section-1',
+            value,
+            disabled: false,
+            editorRef,
+            onChange: vi.fn(),
+          }),
+        { initialProps: { value: initialHtml } }
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      const img = editor.querySelector('img');
+      expect(img?.getAttribute('src')).toBe('blob:storage-1');
+      expect(loadBlobSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURLSpy).not.toHaveBeenCalled();
+
+      // Simulate local typing echo changing `normalizedValue` while the image stays mounted.
+      rerender({
+        value:
+          '<p>Nota inicial editada</p><img data-clinical-document-storage-path="clinical-attachments/hhr/c6xxxvhg5/ep1/a1.png" alt="RX">',
+      });
+
+      expect(revokeObjectURLSpy).not.toHaveBeenCalled();
+      expect(editor.querySelector('img')?.getAttribute('src')).toBe('blob:storage-1');
+
+      unmount();
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:storage-1');
+    } finally {
+      loadBlobSpy.mockRestore();
+      createObjectURLSpy.mockRestore();
+      revokeObjectURLSpy.mockRestore();
     }
   });
 });

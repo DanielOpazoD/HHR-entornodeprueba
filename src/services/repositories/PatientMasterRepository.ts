@@ -45,16 +45,26 @@ const getCollectionPath = (): string => {
 };
 
 export const createPatientMasterRepository = (
-  runtime: Pick<FirestoreServiceRuntimePort, 'getDb'> = defaultFirestoreServiceRuntime
+  runtime: Pick<FirestoreServiceRuntimePort, 'getDb'> &
+    Partial<Pick<FirestoreServiceRuntimePort, 'ready'>> = defaultFirestoreServiceRuntime
 ) => {
-  const getDb = () => runtime.getDb();
+  const resolveDb = async () => {
+    try {
+      return runtime.getDb();
+    } catch {
+      if (runtime.ready) {
+        await runtime.ready;
+      }
+      return runtime.getDb();
+    }
+  };
 
   const getPatientByRut = async (rut: string): Promise<MasterPatient | null> => {
     const normalizedRut = normalizeMasterPatientRut(rut);
     if (!normalizedRut) return null;
 
     const path = getCollectionPath();
-    const docRef = doc(getDb(), path, normalizedRut);
+    const docRef = doc(await resolveDb(), path, normalizedRut);
 
     try {
       const snap = await getDoc(docRef);
@@ -78,7 +88,7 @@ export const createPatientMasterRepository = (
     }
 
     const path = getCollectionPath();
-    const docRef = doc(getDb(), path, command.rut);
+    const docRef = doc(await resolveDb(), path, command.rut);
 
     const dataToSave: Partial<MasterPatient> & { updatedAt: number } = {
       ...command,
@@ -102,12 +112,13 @@ export const createPatientMasterRepository = (
     let successes = 0;
     let errors = patients.length - normalizedPatients.length;
 
+    const db = await resolveDb();
     for (let i = 0; i < normalizedPatients.length; i += batchSize) {
       const chunk = normalizedPatients.slice(i, i + batchSize);
-      const batch = writeBatch(getDb());
+      const batch = writeBatch(db);
 
       chunk.forEach(patient => {
-        const docRef = doc(getDb(), path, patient.rut);
+        const docRef = doc(db, path, patient.rut);
         batch.set(docRef, { ...patient, rut: patient.rut }, { merge: true });
       });
 
@@ -157,7 +168,11 @@ export const createPatientMasterRepository = (
     const safeLimit = sanitizePatientQueryLimit(limitCount);
     const path = getCollectionPath();
     try {
-      let q = query(collection(getDb(), path), orderBy('updatedAt', 'desc'), limit(safeLimit));
+      let q = query(
+        collection(await resolveDb(), path),
+        orderBy('updatedAt', 'desc'),
+        limit(safeLimit)
+      );
 
       if (lastDoc) {
         q = query(q, startAfter(lastDoc));
@@ -198,7 +213,7 @@ export const createPatientMasterRepository = (
 
       if (searchTokens.length === 1) {
         const q = query(
-          collection(getDb(), path),
+          collection(await resolveDb(), path),
           orderBy('fullName'),
           where('fullName', '>=', normalizedTerm),
           where('fullName', '<=', normalizedTerm + '\uf8ff'),
@@ -254,7 +269,7 @@ export const createPatientMasterRepository = (
     if (!command) return;
 
     const path = getCollectionPath();
-    const docRef = doc(getDb(), path, command.rut);
+    const docRef = doc(await resolveDb(), path, command.rut);
 
     try {
       // Ensure the document exists with basic data first

@@ -5,6 +5,7 @@ export type ClinicalDocumentsEpisodeClosureKind = 'discharge' | 'transfer';
 export interface ClinicalDocumentsWorkspacePatientContract extends PatientEpisodeContract {
   patientName?: string;
   rut?: string;
+  documentType?: 'RUT' | 'Pasaporte';
   age?: string;
   birthDate?: string;
   admissionDate?: string;
