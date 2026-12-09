@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { buildJevEvidence } = require('../../../functions/lib/specialty/specialtyJevEvidence.js');
-const { getCie10Label } = require('../../../functions/lib/specialty/specialtyCie10Catalog.js');
 const { OPTIONS } = require('../../../functions/lib/specialty/specialtyJevAdapter.js');
 const policy = {
   revision: 4,
@@ -37,8 +36,8 @@ describe('Jev evidence scoping', () => {
     );
   });
 
-  it('uses catalog labels where available and code only for unknown codes, never record text', () => {
-    expect(buildJevEvidence(base).request.state.diagnosis.label).toBe(getCie10Label('J18.9'));
+  it('sends only canonical CIE-10 code labels and never recorded patient text', () => {
+    expect(buildJevEvidence(base).request.state.diagnosis.label).toBe('CIE-10 J18.9');
     const unknown = buildJevEvidence({
       ...base,
       patient: {

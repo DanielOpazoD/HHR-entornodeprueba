@@ -7,9 +7,7 @@ import {
   subscribeDailyRecordFreshness,
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import React from 'react';
-import { ErrorBoundary } from 'react-error-boundary';
 import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query';
-import { FlaskConical } from 'lucide-react';
 import { AppContent } from '@/components/layout/AppContent';
 import { AppProviders } from '@/components/AppProviders';
 import { AppRouter } from '@/app-shell/routing/AppRouter';
@@ -27,29 +25,15 @@ import { DeferredSystemHealthReporter } from '@/app-shell/runtime/DeferredSystem
 import { useClinicalChecklistBridge } from './useClinicalChecklistBridge';
 import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
-import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
-import { DATE_STRIP_QUICK_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickActionStyles';
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
-
-const LaboratoryQuickAction = lazyWithRetry(() =>
-  import('@/features/laboratory/quick-action').then(module => ({
-    default: module.LaboratoryQuickAction,
-  }))
-);
 
 const ClinicalLibraryQuickAction = lazyWithRetry(() =>
   import('@/features/clinical-library/quick-action').then(module => ({
     default: module.ClinicalLibraryQuickAction,
-  }))
-);
-
-const RadiologyViewerModal: DateStripRadiologyViewer = lazyWithRetry(() =>
-  import('@/features/radiology/components/RadiologyViewerModal').then(module => ({
-    default: module.RadiologyViewerModal,
   }))
 );
 
@@ -99,20 +83,6 @@ const CensusConflictQuickActionFallback = () => (
     className="flex items-center gap-2 rounded-md text-slate-400 opacity-60"
   >
     Conflictos HHR
-  </button>
-);
-
-const LaboratoryQuickActionFallback = () => (
-  <button
-    type="button"
-    disabled
-    aria-disabled="true"
-    tabIndex={-1}
-    className={`${DATE_STRIP_QUICK_ACTION_BASE_CLASS} border-emerald-200 bg-emerald-50 text-emerald-700 opacity-50`}
-    title="Laboratorio / Exámenes Syslab (cargando...)"
-  >
-    <FlaskConical size={13} />
-    <span className="hidden sm:inline">Lab</span>
   </button>
 );
 
@@ -190,17 +160,6 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     markPerf('auth-shell:mounted');
   }, []);
 
-  const renderFeatureQuickActions = React.useCallback(
-    (patients: CensusQuickActionPatient[]) => (
-      <ErrorBoundary fallback={<LaboratoryQuickActionFallback />}>
-        <React.Suspense fallback={<LaboratoryQuickActionFallback />}>
-          <LaboratoryQuickAction patients={patients} />
-        </React.Suspense>
-      </ErrorBoundary>
-    ),
-    []
-  );
-
   const renderCensusTrailingActions = React.useCallback(
     (patients: CensusQuickActionPatient[]) => (
       <React.Suspense fallback={<ClinicalLibraryToolbarFallback />}>
@@ -255,8 +214,6 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           ui={ui}
           renderModuleRouter={renderAuthenticatedModuleRouter}
           overlayViews={AUTHENTICATED_OVERLAY_VIEWS}
-          renderFeatureQuickActions={renderFeatureQuickActions}
-          radiologyViewer={RadiologyViewerModal}
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
           renderConflictQuickAction={renderConflictQuickAction}

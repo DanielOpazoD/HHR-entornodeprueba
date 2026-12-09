@@ -71,10 +71,7 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
   const RULES = [
     {
       rule: 'raw-offset-clock',
-      files: [
-        ...walk('src/features/rayen-import', file => !isTestFile(file)),
-        ...walk('extension', file => !isTestFile(file) && !file.endsWith('.min.js')),
-      ],
+      files: walk('src/features/rayen-import', file => !isTestFile(file)),
       find: rawOffsetClockLines,
       hint: 'use encounterWallClockInRapaNui() or hora de Rapa Nui con Intl (timeZone: Pacific/Easter); document unzoned local history with clinical-clock-allow raw-offset-clock: <reason>',
     },

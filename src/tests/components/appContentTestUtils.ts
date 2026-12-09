@@ -189,7 +189,6 @@ export const createShellRuntimeMock = (
   overrides: Partial<AppContentRuntime> = {}
 ): AppContentRuntime => ({
   auth: createShellAuthMock(),
-  record: null,
   dateNav: createShellDateNavMock(),
   censusEmail: createShellCensusEmailMock(),
   fileOps: createShellFileOpsMock(),

@@ -7,7 +7,6 @@ import {
   useDailyRecordRecordReader,
   useDailyRecordSyncStateReader,
 } from '@/context/DailyRecordContext';
-import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { useExportManager, type UseExportManagerReturn } from '@/hooks/useExportManager';
 import { useCensusMasterExcelExport } from '@/hooks/useCensusMasterExcelExport';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
@@ -23,7 +22,6 @@ import {
 
 export interface AppContentRuntime {
   auth: AuthContextType;
-  record: DailyRecordContextType['record'];
   dateNav: CensusContextType['dateNav'];
   censusEmail: CensusContextType['censusEmail'];
   fileOps: CensusContextType['fileOps'];
@@ -171,7 +169,6 @@ export const useAppContentRuntime = ({
   return React.useMemo(
     () => ({
       auth,
-      record: null,
       dateNav,
       censusEmail,
       fileOps,

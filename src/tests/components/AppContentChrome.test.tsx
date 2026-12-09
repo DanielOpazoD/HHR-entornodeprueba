@@ -93,7 +93,6 @@ describe('AppContentChrome', () => {
 
     expect(mockDateStrip).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        onOpenBedManager: expect.any(Function),
         onExportExcel: expect.any(Function),
         onConfigureEmail: expect.any(Function),
       })
@@ -109,7 +108,6 @@ describe('AppContentChrome', () => {
 
     expect(mockDateStrip).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        onOpenBedManager: undefined,
         onExportExcel: undefined,
         onConfigureEmail: undefined,
       })
@@ -148,60 +146,20 @@ describe('AppContentChrome', () => {
     expect(readTrailing()).toBeUndefined();
   });
 
-  it('keeps MMRAD and Laboratorio out of the census options menu', () => {
-    const renderFeatureQuickActions = vi.fn(() => <button type="button">Laboratorio</button>);
-    render(
-      <AppContentChrome
-        ui={ui}
-        runtime={runtime}
-        onOpenCensusDate={vi.fn()}
-        renderFeatureQuickActions={renderFeatureQuickActions}
-      />
-    );
+  it('renders Camas inside the census options menu and keeps MMRAD/Laboratorio out', () => {
+    render(<AppContentChrome ui={ui} runtime={runtime} onOpenCensusDate={vi.fn()} />);
     const trailing = (mockDateStrip.mock.lastCall?.[0] as { trailingActions?: React.ReactNode })
       .trailingActions;
     render(<>{trailing}</>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Más opciones del censo' }));
     const menu = screen.getByRole('group', { name: 'Opciones del censo' });
-    expect(within(menu).getByText('Camas')).toBeInTheDocument();
+    const bedsButton = within(menu).getByRole('button', { name: 'Camas' });
+    expect(bedsButton).toBeInTheDocument();
+    fireEvent.click(bedsButton);
+    expect(ui.bedManagerModal.open).toHaveBeenCalledTimes(1);
     expect(within(menu).queryByText('MMRAD')).not.toBeInTheDocument();
     expect(within(menu).queryByText('Laboratorio')).not.toBeInTheDocument();
     expect(within(menu).queryByTitle('Lab (cargando...)')).not.toBeInTheDocument();
-    expect(renderFeatureQuickActions).not.toHaveBeenCalled();
-  });
-
-  it('preserves censusQuickActionPatients identity across non-bed record updates', () => {
-    const sharedBeds = {
-      R1: {
-        bedId: 'R1',
-        patientName: 'Paciente Sintético',
-        rut: '11.111.111-1',
-        pathology: 'Diagnóstico',
-      },
-    };
-    const record1 = {
-      date: '2026-03-27',
-      beds: sharedBeds,
-      lastUpdated: 't1',
-    } as unknown as NonNullable<typeof runtime.record>;
-    const record2 = {
-      ...record1,
-      lastUpdated: 't2',
-    };
-
-    const { rerender } = render(
-      <AppContentChrome ui={ui} runtime={createShellRuntimeMock({ record: record1 })} />
-    );
-    const firstPatients = (
-      mockDateStrip.mock.lastCall?.[0] as { censusQuickActionPatients?: unknown }
-    ).censusQuickActionPatients;
-
-    rerender(<AppContentChrome ui={ui} runtime={createShellRuntimeMock({ record: record2 })} />);
-    const secondPatients = (
-      mockDateStrip.mock.lastCall?.[0] as { censusQuickActionPatients?: unknown }
-    ).censusQuickActionPatients;
-
-    expect(firstPatients).toBe(secondPatients);
   });
 });

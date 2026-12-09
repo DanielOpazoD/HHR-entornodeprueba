@@ -3,7 +3,7 @@ import {
   buildDateStripProps,
   buildAppRouterShellState,
   buildNavbarProps,
-  buildCensusQuickActionPatients,
+  buildCensusQuickActionPatientsFromBeds,
   canUseCensusDateStripActions,
   resolveBookmarkToggleAction,
   resolveDateStripCensusActions,
@@ -157,7 +157,7 @@ describe('appContentChromeController', () => {
   });
 
   it('offers the quick actions only the occupied beds', () => {
-    const result = buildCensusQuickActionPatients(
+    const result = buildCensusQuickActionPatientsFromBeds(
       DataFactory.createMockDailyRecord('2026-04-22', {
         beds: {
           R1: DataFactory.createMockPatient('R1', {
@@ -172,7 +172,7 @@ describe('appContentChromeController', () => {
             patientName: '   ',
           }),
         },
-      })
+      }).beds
     );
 
     expect(result).toHaveLength(1);
@@ -217,7 +217,6 @@ describe('appContentChromeController', () => {
     expect(handleExportExcel).toHaveBeenCalledTimes(1);
     expect(handleBackupExcel).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(actions.onBackupExcel).toBe(handleBackupExcel);
   });
 
   it('returns no-op actions as undefined when census exports are unavailable', () => {
@@ -232,7 +231,6 @@ describe('appContentChromeController', () => {
       onExportExcel: undefined,
       onConfigureEmail: undefined,
       onSendEmail: undefined,
-      onBackupExcel: undefined,
     });
   });
 
@@ -269,18 +267,12 @@ describe('appContentChromeController', () => {
       censusAccessProfile: 'default',
     });
 
-    const props = buildDateStripProps({
-      ui,
-      runtime,
-      censusQuickActionPatients: [],
-    });
+    const props = buildDateStripProps({ ui, runtime });
 
     expect(props).toMatchObject({
       currentModule: 'CENSUS',
       currentDateString: '2026-04-22',
-      onOpenBedManager: ui.bedManagerModal.open,
       onExportExcel: runtime.handleExportExcel,
-      onBackupExcel: runtime.exportManager.handleBackupExcel,
       onBackupPDF: runtime.exportManager.handleBackupHandoff,
       accessProfile: 'default',
       showBookmarks: true,
@@ -365,14 +357,11 @@ describe('appContentChromeController', () => {
         dateNav: createDateNav({ existingDaysInMonth: [] }),
         censusAccessProfile: 'default',
       }),
-      censusQuickActionPatients: [],
     });
 
-    expect(props.onOpenBedManager).toBeUndefined();
     expect(props.onExportExcel).toBeUndefined();
     expect(props.onConfigureEmail).toBeUndefined();
     expect(props.onSendEmail).toBeUndefined();
-    expect(props.onBackupExcel).toBeUndefined();
     expect(props.onToggleBookmarks).toBeUndefined();
   });
 
@@ -399,12 +388,10 @@ describe('appContentChromeController', () => {
     const nursingProps = buildDateStripProps({
       ui: { ...baseUi, currentModule: 'NURSING_HANDOFF' },
       runtime: baseRuntime,
-      censusQuickActionPatients: [],
     });
     const censusProps = buildDateStripProps({
       ui: { ...baseUi, currentModule: 'CENSUS' },
       runtime: baseRuntime,
-      censusQuickActionPatients: [],
     });
 
     expect(nursingProps.onPrintWithBrowserOptions).toBe(handlePrintWithBrowserOptions);

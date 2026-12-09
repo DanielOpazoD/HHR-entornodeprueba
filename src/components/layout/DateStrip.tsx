@@ -11,8 +11,6 @@ import {
   resolveMonthLandingDay,
 } from '@/components/layout/date-strip/dateStripNavigationController';
 import { DateStripDayButtons } from '@/components/layout/date-strip/DateStripDayButtons';
-import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
-import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 import { useDateStripWheelNavigation } from '@/components/layout/date-strip/useDateStripWheelNavigation';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
@@ -37,11 +35,6 @@ const HandoffSaveDropdown = lazyWithRetry(() =>
 const EmailDropdown = lazyWithRetry(() =>
   import('./date-strip/actions/EmailDropdown').then(module => ({
     default: module.EmailDropdown,
-  }))
-);
-const DateStripQuickActions = lazyWithRetry(() =>
-  import('@/components/layout/date-strip/DateStripQuickActions').then(module => ({
-    default: module.DateStripQuickActions,
   }))
 );
 const DateStripYearNavigator = lazyWithRetry(() =>
@@ -82,26 +75,17 @@ export interface DateNavigationProps {
 export interface DateStripActionsProps {
   onExportPDF?: () => void;
   onPrintWithBrowserOptions?: () => void;
-  onOpenBedManager?: () => void;
   onExportExcel?: () => void;
-  onBackupExcel?: () => Promise<void>;
   onBackupPDF?: () => Promise<void>;
   isArchived?: boolean;
-  onBackupExcelStatus?: boolean;
 }
 
 export interface EmailConfigProps {
   onConfigureEmail?: () => void;
   onSendEmail?: () => void;
-  onCopyShareLink?: () => void;
   emailStatus?: 'idle' | 'loading' | 'success' | 'error';
   emailErrorMessage?: string | null;
   emailBlockedReason?: string | null;
-}
-
-export interface SyncConfigProps {
-  syncStatus?: import('@/context/dailyRecordContextContracts').SyncStatus;
-  lastSyncTime?: Date | null;
 }
 
 export interface BookmarkConfigProps {
@@ -111,18 +95,10 @@ export interface BookmarkConfigProps {
 }
 
 export interface DateStripProps
-  extends
-    DateNavigationProps,
-    DateStripActionsProps,
-    EmailConfigProps,
-    SyncConfigProps,
-    BookmarkConfigProps {
+  extends DateNavigationProps, DateStripActionsProps, EmailConfigProps, BookmarkConfigProps {
   isBackingUp: boolean;
   currentModule: ModuleType;
   accessProfile?: CensusAccessProfile;
-  censusQuickActionPatients?: CensusQuickActionPatient[];
-  renderFeatureQuickActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
-  radiologyViewer?: DateStripRadiologyViewer;
   onOpenPatientSearch?: () => void;
   hideQuickActions?: boolean;
   isLoading?: boolean;
@@ -149,28 +125,20 @@ export const DateStrip: React.FC<DateStripProps> = ({
   existingDaysInMonth,
   onExportPDF,
   onPrintWithBrowserOptions,
-  onOpenBedManager,
   onExportExcel,
-  onBackupExcel: _onBackupExcel,
   onBackupPDF,
   isArchived = false,
   onConfigureEmail,
   onSendEmail,
-  onCopyShareLink,
   emailStatus = 'idle',
   emailErrorMessage,
   emailBlockedReason,
-  syncStatus: _syncStatus,
-  lastSyncTime: _lastSyncTime,
   onToggleBookmarks,
   showBookmarks,
   role,
   isBackingUp,
   currentModule,
   accessProfile = 'default',
-  censusQuickActionPatients = [],
-  renderFeatureQuickActions,
-  radiologyViewer,
   onOpenPatientSearch,
 }) => {
   const daysContainerRef = useRef<HTMLDivElement>(null);
@@ -230,10 +198,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
     showCensusPdfAction;
 
   const showPatientSearch = !isHandoffModule && Boolean(onOpenPatientSearch);
-  const showClinicalQuickActions = currentModule === 'CENSUS';
-  const bedManagerAction = specialistCensusAccess ? undefined : onOpenBedManager;
-  const mountQuickActions = showClinicalQuickActions || Boolean(bedManagerAction);
-  const showQuickActionsSection = !hideQuickActions && (showPatientSearch || mountQuickActions);
+  const showQuickActionsSection = !hideQuickActions && showPatientSearch;
 
   // Keep the census shortcut visible, including on today, so the toolbar
   // retains its layout across day changes and refresh bootstrap.
@@ -308,7 +273,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
                     >
                       <EmailDropdown
                         onSendEmail={onSendEmail}
-                        onCopyShareLink={onCopyShareLink}
                         onConfigureEmail={onConfigureEmail}
                         emailStatus={emailStatus}
                         emailErrorMessage={emailErrorMessage}
@@ -417,27 +381,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
                     <Search size={13} />
                     <span className="hidden sm:inline">Buscar</span>
                   </button>
-                )}
-
-                {mountQuickActions && (
-                  <React.Suspense
-                    fallback={
-                      <div
-                        className="hhr-toolbar-control w-[168px] shrink-0 rounded-lg border border-slate-100 bg-slate-50/70"
-                        aria-hidden="true"
-                      />
-                    }
-                  >
-                    <DateStripQuickActions
-                      onOpenBedManager={bedManagerAction}
-                      renderFeatureQuickActions={renderFeatureQuickActions}
-                      radiologyViewer={radiologyViewer}
-                      hideClinicalQuickActions={!showClinicalQuickActions}
-                      censusQuickActionPatients={
-                        showClinicalQuickActions ? censusQuickActionPatients : []
-                      }
-                    />
-                  </React.Suspense>
                 )}
               </div>
             </>

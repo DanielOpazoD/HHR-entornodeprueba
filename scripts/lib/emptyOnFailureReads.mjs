@@ -36,7 +36,6 @@ const AREAS = [
   'src/services/cudyr',
   'src/services/email',
   'src/services/handoff',
-  'src/services/patient',
   'src/services/records',
   'src/services/repositories',
   'src/services/session',

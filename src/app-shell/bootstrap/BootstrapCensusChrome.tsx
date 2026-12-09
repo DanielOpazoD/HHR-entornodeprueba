@@ -301,14 +301,12 @@ export const BootstrapRouteChrome: React.FC<{
               navigateDays={noop}
               onExportPDF={canUseHandoffPrintActions ? noop : undefined}
               onExportExcel={canUseCensusChromeActions ? noop : undefined}
-              onBackupExcel={canUseCensusChromeActions ? noopAsync : undefined}
               onBackupPDF={canUseHandoffPrintActions ? noopAsync : undefined}
               onConfigureEmail={canUseCensusChromeActions ? noop : undefined}
               onSendEmail={canUseCensusChromeActions ? noop : undefined}
               emailStatus="idle"
               isBackingUp={false}
               currentModule={bootstrapModule}
-              onOpenBedManager={bootstrapModule === 'CENSUS' ? noop : undefined}
               onOpenPatientSearch={noop}
               onToggleBookmarks={bootstrapModule === 'CENSUS' ? noop : undefined}
               showBookmarks={false}

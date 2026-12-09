@@ -16,7 +16,6 @@ describe('DateStrip', () => {
     await Promise.all([
       import('@/components/layout/date-strip/actions/HandoffSaveDropdown'),
       import('@/components/layout/date-strip/actions/EmailDropdown'),
-      import('@/components/layout/date-strip/DateStripQuickActions'),
       import('@/components/layout/date-strip/DateStripYearNavigator'),
       import('@/components/layout/date-strip/DateStripMonthNavigator'),
     ]);
@@ -33,19 +32,14 @@ describe('DateStrip', () => {
     daysInMonth: 31,
     existingDaysInMonth: [1, 2, 3],
     onExportPDF: vi.fn(),
-    onOpenBedManager: vi.fn(),
     onExportExcel: vi.fn(),
     onConfigureEmail: vi.fn(),
     onSendEmail: vi.fn(),
-    onCopyShareLink: vi.fn(),
-    onBackupExcel: vi.fn(),
     isArchived: false,
     isBackingUp: false,
     currentModule: 'CENSUS' as ModuleType,
     emailStatus: 'idle' as const,
     emailErrorMessage: null,
-    syncStatus: 'idle' as const,
-    lastSyncTime: null,
     onToggleBookmarks: vi.fn(),
     showBookmarks: true,
     role: 'admin',
@@ -111,7 +105,6 @@ describe('DateStrip', () => {
     await waitFor(() => expect(screen.getByTitle('Descargar PDF (rápido)')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByTitle('Descargar Excel')).toBeInTheDocument());
     expect(screen.queryByText('Guardar')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTitle('Bloqueo de camas')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByTitle('Enviar censo')).toBeInTheDocument());
   });
 
@@ -129,14 +122,10 @@ describe('DateStrip', () => {
   });
 
   it('hides specific buttons when currentModule is not CENSUS', () => {
-    render(
-      <DateStrip {...defaultProps} currentModule="NURSING_HANDOFF" onOpenBedManager={undefined} />
-    );
+    render(<DateStrip {...defaultProps} currentModule="NURSING_HANDOFF" />);
     expect(screen.queryByTitle('Bloqueo de camas')).not.toBeInTheDocument();
     expect(screen.queryByTitle('Exportar Excel')).not.toBeInTheDocument();
     expect(screen.queryByTitle('Buscar paciente (Ctrl+K)')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Radiología / Imagenología')).not.toBeInTheDocument();
-    expect(screen.queryByTitle(/Lab/)).not.toBeInTheDocument();
   });
 
   it('shows email status indicators', async () => {
@@ -214,9 +203,6 @@ describe('DateStrip', () => {
     await clickReadyControl('Descargar PDF (rápido)');
     expect(defaultProps.onExportPDF).toHaveBeenCalled();
 
-    await clickReadyControl('Bloqueo de camas');
-    expect(defaultProps.onOpenBedManager).toHaveBeenCalled();
-
     // Initial showBookmarks is true, so title is "Ocultar Marcadores"
     await clickReadyControl('Ocultar Marcadores');
     expect(defaultProps.onToggleBookmarks).toHaveBeenCalled();
@@ -264,24 +250,19 @@ describe('DateStrip', () => {
     expect(nextYearUpdate(2024)).toBe(2025);
   });
 
-  it('omits dead clinical quick actions and orphan leading divider in CUDYR while keeping patient search', async () => {
+  it('omits orphan leading divider in CUDYR while keeping patient search', async () => {
     render(
       <DateStrip
         {...defaultProps}
         currentModule="CUDYR"
         onToggleBookmarks={undefined}
         onSendEmail={undefined}
-        onOpenBedManager={undefined}
         onOpenPatientSearch={vi.fn()}
-        renderFeatureQuickActions={() => <button data-testid="lab-quick-action">Lab</button>}
       />
     );
 
     await screen.findByText('Febrero');
     expect(screen.getByTitle('Buscar paciente (Ctrl+K)')).toBeInTheDocument();
-    expect(screen.queryByTitle('MMRAD (cargando...)')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Lab (cargando...)')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('lab-quick-action')).not.toBeInTheDocument();
     expect(screen.queryByTestId('date-strip-leading-divider')).not.toBeInTheDocument();
     expect(screen.getByTestId('date-strip-quick-actions-divider')).toBeInTheDocument();
   });
@@ -293,7 +274,6 @@ describe('DateStrip', () => {
         currentModule="NURSING_HANDOFF"
         onToggleBookmarks={undefined}
         onSendEmail={undefined}
-        onOpenBedManager={undefined}
         onOpenPatientSearch={vi.fn()}
         role="nurse_hospital"
       />
@@ -302,7 +282,6 @@ describe('DateStrip', () => {
     await screen.findByText('Febrero');
     expect(screen.getByTestId('date-strip-leading-divider')).toBeInTheDocument();
     expect(screen.queryByTestId('date-strip-quick-actions-divider')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('MMRAD (cargando...)')).not.toBeInTheDocument();
 
     rerender(
       <DateStrip
@@ -310,7 +289,6 @@ describe('DateStrip', () => {
         currentModule="NURSING_HANDOFF"
         onToggleBookmarks={undefined}
         onSendEmail={undefined}
-        onOpenBedManager={undefined}
         onOpenPatientSearch={vi.fn()}
         role="viewer"
       />

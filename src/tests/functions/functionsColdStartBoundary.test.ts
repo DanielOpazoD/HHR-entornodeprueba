@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('Firebase Functions cold-start boundary', () => {
-  it('keeps optional Drive, PDF, SheetJS and CIE-10 catalog out of the cold-start module graph', () => {
+  it('keeps optional Drive, PDF and SheetJS out of the cold-start module graph', () => {
     const root = process.cwd();
     const probe = [
       "require('./functions/index.js');",
@@ -12,7 +12,6 @@ describe('Firebase Functions cold-start boundary', () => {
       "  googleapis: loaded.some(file => file.includes('/googleapis/')),",
       "  pdfLib: loaded.some(file => file.includes('/pdf-lib/')),",
       "  xlsx: loaded.some(file => file.includes('/node_modules/xlsx/')),",
-      "  cie10Catalog: loaded.some(file => file.endsWith('/clinicalCie10Catalog.json')),",
       "  firebaseFunctionsV1: loaded.some(file => file.includes('/firebase-functions/lib/v1/'))",
       '}));',
     ].join('\n');
@@ -26,7 +25,6 @@ describe('Firebase Functions cold-start boundary', () => {
       googleapis: false,
       pdfLib: false,
       xlsx: false,
-      cie10Catalog: false,
       firebaseFunctionsV1: false,
     });
   });

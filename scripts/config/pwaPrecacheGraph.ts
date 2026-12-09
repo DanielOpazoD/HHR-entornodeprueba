@@ -62,7 +62,6 @@ export const OFFLINE_BOOT_CHUNKS = [
   'CensusModals',
   'EmptyDayPrompt',
   'AppContentOverlays',
-  'DateStripQuickActions',
   'clinical-library-quick-action',
   'DateStripYearNavigator',
   'DateStripMonthNavigator',

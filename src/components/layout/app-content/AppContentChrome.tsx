@@ -3,8 +3,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Navbar } from '@/components/layout/Navbar';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { Search, BarChart3 } from 'lucide-react';
+import { Lock, Search, BarChart3 } from 'lucide-react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
 import { CensusOptionsMenu } from '@/components/layout/date-strip/CensusOptionsMenu';
@@ -13,12 +12,6 @@ import {
   canAccessAppModuleRoute,
   canManageClinicalConflictCenter,
 } from '@/shared/access/operationalAccessPolicy';
-
-const CensusQuickActions = lazyWithRetry(() =>
-  import('@/components/layout/date-strip/DateStripQuickActions').then(module => ({
-    default: module.DateStripQuickActions,
-  }))
-);
 import {
   shouldRenderBookmarkBar,
   shouldRenderDateStrip,
@@ -33,19 +26,16 @@ import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
-import type { DateStripRadiologyViewer } from '@/components/layout/date-strip/dateStripRadiologyViewer';
 import type { ModuleType } from '@/constants/navigationConfig';
 
 /** Isolates bed subscriptions to the census trailing actions slot so bed edits never re-render AppContentChrome or DateStrip. */
 const CensusTrailingActionsSlot: React.FC<{
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
-  fallbackBeds: NonNullable<AppContentRuntime['record']>['beds'] | undefined;
-}> = React.memo(function CensusTrailingActionsSlot({ renderCensusTrailingActions, fallbackBeds }) {
+}> = React.memo(function CensusTrailingActionsSlot({ renderCensusTrailingActions }) {
   const contextBeds = useOptionalDailyRecordBeds();
-  const effectiveBeds = contextBeds ?? fallbackBeds;
   const patients = React.useMemo(
-    () => buildCensusQuickActionPatientsFromBeds(effectiveBeds),
-    [effectiveBeds]
+    () => buildCensusQuickActionPatientsFromBeds(contextBeds ?? undefined),
+    [contextBeds]
   );
   return <>{renderCensusTrailingActions?.(patients)}</>;
 });
@@ -55,8 +45,6 @@ export interface AppContentChromeProps {
   runtime: AppContentRuntime;
   onOpenCensusDate?: (date: string) => void;
   renderModuleRouter?: (ui: UseUIStateReturn, shell: AppRouterShellState) => React.ReactNode;
-  renderFeatureQuickActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
-  radiologyViewer?: DateStripRadiologyViewer;
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
   renderBookmarkBar?: () => React.ReactNode;
   renderConflictQuickAction?: () => React.ReactNode;
@@ -70,8 +58,6 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   runtime,
   onOpenCensusDate,
   renderModuleRouter,
-  renderFeatureQuickActions,
-  radiologyViewer,
   renderCensusTrailingActions,
   renderBookmarkBar,
   renderConflictQuickAction,
@@ -82,17 +68,7 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   const { auth } = runtime;
   const [handoffTarget, setHandoffTarget] = React.useState<HTMLDivElement | null>(null);
 
-  const recordBeds = runtime.record?.beds;
-  const censusQuickActionPatients = React.useMemo<CensusQuickActionPatient[]>(() => {
-    return buildCensusQuickActionPatientsFromBeds(recordBeds);
-  }, [recordBeds]);
-  const dateStripProps = buildDateStripProps({
-    ui,
-    runtime,
-    censusQuickActionPatients,
-    renderFeatureQuickActions,
-    radiologyViewer,
-  });
+  const dateStripProps = buildDateStripProps({ ui, runtime });
   const navbarProps = buildNavbarProps({ ui, runtime });
   const appRouterShellState = buildAppRouterShellState({ ui, runtime, onOpenCensusDate });
 
@@ -120,7 +96,6 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                 <>
                   <CensusTrailingActionsSlot
                     renderCensusTrailingActions={renderCensusTrailingActions}
-                    fallbackBeds={recordBeds}
                   />
                   <CensusOptionsMenu>
                     {dateStripProps.onOpenPatientSearch && (
@@ -135,19 +110,20 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                         Buscar paciente
                       </button>
                     )}
-                    <React.Suspense
-                      fallback={<span className="text-xs text-slate-500">Cargando opciones…</span>}
-                    >
-                      <CensusQuickActions
-                        menuLayout
-                        hideClinicalQuickActions
-                        onOpenBedManager={
-                          isSpecialistCensusAccessProfile(dateStripProps.accessProfile ?? 'default')
-                            ? undefined
-                            : dateStripProps.onOpenBedManager
-                        }
-                      />
-                    </React.Suspense>
+                    {!isSpecialistCensusAccessProfile(
+                      dateStripProps.accessProfile ?? 'default'
+                    ) && (
+                      <button
+                        type="button"
+                        data-census-menu-action
+                        onClick={() => ui.bedManagerModal.open()}
+                        title="Bloqueo de camas"
+                        className="flex items-center gap-2 rounded-md text-slate-600"
+                      >
+                        <Lock size={14} />
+                        Camas
+                      </button>
+                    )}
                     {canAccessAppModuleRoute({ role: auth.role, module: 'CUDYR' }) && (
                       <button
                         type="button"
