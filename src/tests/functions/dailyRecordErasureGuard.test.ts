@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { findPatientErasures } =
-  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
+  require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs') as {
     findPatientErasures: (
       remote: Record<string, unknown>,
       local: Record<string, unknown>

@@ -1,10 +1,9 @@
-const { onRequest } = require('firebase-functions/v2/https');
-const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { ADMIN_OR_HOSPITAL_NURSE_ROLES, isAdminRole } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  createSantiagoHttpFunction,
   parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
@@ -264,32 +263,19 @@ const createSendCensusEmailSantiagoHandler = ({
   };
 };
 
-const createSendCensusEmailSantiagoFunction = dependencies => {
-  const handler = createSendCensusEmailSantiagoHandler(dependencies);
-  return onRequest(
-    {
-      region: 'southamerica-west1',
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+const createSendCensusEmailSantiagoFunction = dependencies =>
+  createSantiagoHttpFunction(createSendCensusEmailSantiagoHandler(dependencies), {
+    options: {
       secrets: ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN'],
       memory: '1GiB',
-      cpu: 1,
       concurrency: 4,
-      minInstances: 0,
       maxInstances: 10,
       timeoutSeconds: 120,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) {
-          res.status(500).type('text/plain').send('No se pudo enviar el correo del censo diario.');
-        }
-      }
-    }
-  );
-};
+    onUnhandledError: res => {
+      res.status(500).type('text/plain').send('No se pudo enviar el correo del censo diario.');
+    },
+  });
 
 module.exports = {
   createSendCensusEmailSantiagoFunction,

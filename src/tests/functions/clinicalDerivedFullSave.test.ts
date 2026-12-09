@@ -33,7 +33,7 @@ const save = (
   writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
     data: {
       date: record.date,
-      mode: 'shadow',
+      mode: 'enforced',
       record,
       expectedLastUpdated: record.lastUpdated,
       ...client,

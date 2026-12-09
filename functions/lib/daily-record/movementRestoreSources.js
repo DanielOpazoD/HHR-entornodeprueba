@@ -1,5 +1,5 @@
 const { isDeepStrictEqual } = require('node:util');
-const { RAYEN_CLINICAL_FIELDS } = require('./dailyRecordAuthorityContract');
+const { RAYEN_CLINICAL_FIELDS } = require('../generated/sharedDailyRecordContracts.cjs');
 const text = value => (typeof value === 'string' ? value.trim() : '');
 
 const { HttpsError } = require('firebase-functions/v2/https');

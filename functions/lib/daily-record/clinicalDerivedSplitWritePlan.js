@@ -28,7 +28,7 @@ const {
   CLINICAL_DERIVED_LAYOUT_FIELD,
   CLINICAL_DERIVED_MOVED_FIELDS,
   overlayClinicalDerived,
-} = require('./clinicalDerivedContract');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 
 /** Root field of a run's history copy: each split episode's moved fields before the run (D11). */
 const CLINICAL_DERIVED_PREVIOUS_FIELD = 'clinicalDerivedPrevious';

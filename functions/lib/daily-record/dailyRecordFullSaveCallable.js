@@ -15,7 +15,7 @@ const {
   settleClinicalDerivedFullSave,
 } = require('./clinicalDerivedStore');
 const { sanitizeLogValue } = require('../logging/redaction');
-const { collectClinicalEpisodeCoverage } = require('./dailyRecordClinicalAuthorityPolicy');
+const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
 const { protectSpecialtyDecisions } = require('../specialty/specialtyDecisionContract');
 const { applyPendingSpecialtyRules, isCurrentRapaNuiDay } = require('../specialty/specialtyRules');
 const {

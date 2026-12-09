@@ -1,10 +1,9 @@
-const { onRequest } = require('firebase-functions/v2/https');
-const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { ADMIN_ONLY_ROLES, CLINICAL_DOCUMENT_PDF_RENDER_ROLES } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  createSantiagoHttpFunction,
   parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
@@ -335,30 +334,17 @@ const createClinicalAiSantiagoHandler = ({
   };
 };
 
-const createClinicalAiSantiagoFunction = dependencies => {
-  const handler = createClinicalAiSantiagoHandler(dependencies);
-  return onRequest(
-    {
-      region: 'southamerica-west1',
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+const createClinicalAiSantiagoFunction = dependencies =>
+  createSantiagoHttpFunction(createClinicalAiSantiagoHandler(dependencies), {
+    options: {
       secrets: ['GEMINI_API_KEY'],
       memory: '256MiB',
-      cpu: 1,
       concurrency: 10,
-      minInstances: 0,
       maxInstances: 10,
       timeoutSeconds: 60,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) res.status(500).json({ error: 'AI request failed.' });
-      }
-    }
-  );
-};
+    fallbackError: 'AI request failed.',
+  });
 
 module.exports = {
   createClinicalAiSantiagoFunction,

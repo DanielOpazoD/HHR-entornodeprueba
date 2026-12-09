@@ -5,7 +5,7 @@ const {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
   RAYEN_CLINICAL_FIELDS,
-} = require('./dailyRecordAuthorityContract');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 const { FORBIDDEN_PATCH_PATH_SEGMENTS } = require('./dailyRecordWriteRequest');
 const { setValueAtPath } = require('./dailyRecordWriteRecordState');
 

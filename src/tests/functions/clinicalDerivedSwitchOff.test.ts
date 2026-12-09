@@ -107,13 +107,13 @@ const runSaves = async () => {
     sourceDate: PRIOR_DAY,
   };
   const creation = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
-    data: { date: DAY, mode: 'shadow', record: created },
+    data: { date: DAY, mode: 'enforced', record: created },
     ...makeContext(),
   });
   const update = await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
     data: {
       date: PRIOR_DAY,
-      mode: 'shadow',
+      mode: 'enforced',
       record: prior,
       expectedLastUpdated: prior.lastUpdated,
     },

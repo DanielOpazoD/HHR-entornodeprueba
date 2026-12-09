@@ -1,14 +1,15 @@
 const { createHash } = require('node:crypto');
 const { info, warn } = require('firebase-functions/logger');
 const { defineSecret } = require('firebase-functions/params');
-const { onRequest } = require('firebase-functions/v2/https');
 const { GENERAL_LOGIN_ROLES } = require('../auth/authConfig');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
+  createSantiagoHttpFunction,
   parseSantiagoJsonBody,
+  readResponseWithinLimit,
 } = require('../http/santiagoHttpBoundary');
-const { DEFAULT_HOSPITAL_ID, resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
+const { DEFAULT_HOSPITAL_ID } = require('../runtime/runtimeConfig');
 
 const proxyUrlSecret = defineSecret('SYSLAB_PROXY_URL');
 const apiTokenSecret = defineSecret('SYSLAB_API_TOKEN');
@@ -52,29 +53,7 @@ const createLabProxyFetch =
       signal: AbortSignal.timeout(timeoutMs),
     });
 
-const readLabResponse = async response => {
-  if (Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES) {
-    await response.body?.cancel().catch(() => undefined);
-    return null;
-  }
-  if (!response.body) return Buffer.alloc(0);
-
-  const reader = response.body.getReader();
-  const chunks = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return Buffer.concat(chunks, length);
-      length += value.length;
-      if (length > MAX_RESPONSE_BYTES) return null;
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
-};
+const readLabResponse = response => readResponseWithinLimit(response, MAX_RESPONSE_BYTES);
 
 const readLabJson = async response => {
   const bytes = await readLabResponse(response);
@@ -163,31 +142,20 @@ const writeLabTelemetry = (service, operation, status, startedAt) => {
 };
 
 const createLabSantiagoFunction = handler =>
-  onRequest(
-    {
-      region: 'southamerica-west1',
+  createSantiagoHttpFunction(handler, {
+    options: {
       cors: false,
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
       secrets: [proxyUrlSecret, apiTokenSecret],
       memory: '256MiB',
-      cpu: 1,
       concurrency: 10,
-      minInstances: 0,
       maxInstances: 5,
       timeoutSeconds: 60,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) {
-          res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-          res.status(500).json({ success: false, error: 'Error al consultar laboratorio.' });
-        }
-      }
-    }
-  );
+    onUnhandledError: res => {
+      res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      res.status(500).json({ success: false, error: 'Error al consultar laboratorio.' });
+    },
+  });
 
 module.exports = {
   MAX_LAB_LINK_LENGTH,

@@ -19,7 +19,7 @@ import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 const require = createRequire(import.meta.url);
 const serverPolicy =
-  require('../../../../functions/lib/daily-record/dailyRecordClinicalAuthorityPolicy.js') as {
+  require('../../../../functions/lib/generated/sharedDailyRecordContracts.cjs') as {
     evaluateDailyRecordClinicalAuthority: (record: DailyRecord) => {
       status: 'ok' | 'blocked';
       violations: Array<{

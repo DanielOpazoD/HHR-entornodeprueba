@@ -27,6 +27,28 @@ const policy = (revision = 1) => ({
   },
 });
 
+let publicationSequence = 0;
+
+const publishPolicyV2 = async (
+  db: ReturnType<FirestoreRulesHarness['admin']>,
+  data: Omit<ReturnType<typeof policy>, 'destinations'> & { destinations: Record<string, unknown> },
+  omitPack = ''
+) => {
+  const validationId = 'test-publication-' + String(++publicationSequence).padStart(8, '0');
+  for (const pack of transferPaperworkPacks) {
+    if (pack.id === omitPack) continue;
+    await db.doc(`${policyPath}/versions/${validationId}/destinations/${pack.id}`).set({
+      schemaVersion: 1,
+      revision: data.revision,
+      documents: data.destinations[pack.id] ?? {},
+      updatedAt: serverTimestamp(),
+      updatedByUid: data.updatedByUid,
+    });
+  }
+  await db.doc(policyPath).set({ ...data, validationVersion: 2, validationId });
+  return validationId;
+};
+
 export const registerTransferPaperworkRules = ({
   admin,
   authed,
@@ -61,30 +83,14 @@ export const registerTransferPaperworkRules = ({
           ),
         ])
       );
-      let sequence = 0;
-      const publish = async (
-        db: ReturnType<typeof admin>,
-        data: Omit<ReturnType<typeof policy>, 'destinations'> & { destinations: object },
-        omitPack = ''
-      ) => {
-        const validationId = 'test-publication-' + String(++sequence).padStart(8, '0');
-        for (const pack of transferPaperworkPacks) {
-          if (pack.id === omitPack) continue;
-          await db.doc(`${policyPath}/versions/${validationId}/destinations/${pack.id}`).set({
-            schemaVersion: 1,
-            revision: data.revision,
-            documents: (data.destinations as Record<string, unknown>)[pack.id] ?? {},
-            updatedAt: serverTimestamp(),
-            updatedByUid: data.updatedByUid,
-          });
-        }
-        await db.doc(policyPath).set({ ...data, validationVersion: 2, validationId });
-        return validationId;
-      };
-      await assertFails(publish(nurse(), { ...policy(), destinations }));
-      await assertFails(publish(admin(), { ...policy(), destinations }, 'instituto-neurocirugia'));
+      await assertFails(publishPolicyV2(nurse(), { ...policy(), destinations }));
+      await assertFails(
+        publishPolicyV2(admin(), { ...policy(), destinations }, 'instituto-neurocirugia')
+      );
       expect((await admin().doc(policyPath).get()).exists).toBe(false);
-      const publication = await assertSucceeds(publish(admin(), { ...policy(), destinations }));
+      const publication = await assertSucceeds(
+        publishPolicyV2(admin(), { ...policy(), destinations })
+      );
       await assertFails(
         admin()
           .doc(policyPath)
@@ -104,19 +110,21 @@ export const registerTransferPaperworkRules = ({
             { hidden: ['patientName'], fixed: {} },
           ])
             await assertFails(
-              publish(admin(), {
+              publishPolicyV2(admin(), {
                 ...policy(2),
                 destinations: { ...destinations, [pack.id]: { [document.id]: invalid } },
               })
             );
         }
-      await assertSucceeds(publish(admin(), { ...policy(2), destinations }));
+      await assertSucceeds(publishPolicyV2(admin(), { ...policy(2), destinations }));
     });
 
     it('permits admin publication and revisioned edits; census staff have read-only access', async () => {
-      await assertFails(nurse().doc(policyPath).set(policy()));
-      await assertFails(editor().doc(policyPath).set(policy()));
-      await assertSucceeds(admin().doc(policyPath).set(policy()));
+      // Legacy single-document v1 publication is retired; all writes must pass v2 pack validation.
+      await assertFails(admin().doc(policyPath).set(policy()));
+      await assertFails(publishPolicyV2(nurse(), policy()));
+      await assertFails(publishPolicyV2(editor(), policy()));
+      await assertSucceeds(publishPolicyV2(admin(), policy()));
 
       const nursingRead = await assertSucceeds(nurse().doc(policyPath).get());
       expect(nursingRead.data()?.revision).toBe(1);
@@ -124,45 +132,37 @@ export const registerTransferPaperworkRules = ({
       await assertSucceeds(editor().doc(policyPath).get());
       await assertFails(unauth().doc(policyPath).get());
       await assertFails(unauthorizedAuthed().doc(policyPath).get());
-      await assertFails(nurse().doc(policyPath).set(policy(2)));
+      await assertFails(publishPolicyV2(nurse(), policy(2)));
       await assertFails(editor().doc(policyPath).update({ revision: 2 }));
       await assertFails(editor().doc(policyPath).delete());
 
-      await assertSucceeds(admin().doc(policyPath).set(policy(2)));
-      await assertFails(admin().doc(policyPath).set(policy(2)));
-      await assertFails(admin().doc(policyPath).set(policy(4)));
+      await assertSucceeds(publishPolicyV2(admin(), policy(2)));
+      await assertFails(publishPolicyV2(admin(), policy(2)));
+      await assertFails(publishPolicyV2(admin(), policy(4)));
       await assertFails(admin().doc(policyPath).delete());
     });
 
     it('rejects personal defaults, hiding a protected field and attributing a different author', async () => {
+      await assertFails(publishPolicyV2(admin(), { ...policy(), updatedByUid: 'someone-else' }));
       await assertFails(
-        admin()
-          .doc(policyPath)
-          .set({ ...policy(), updatedByUid: 'someone-else' })
+        publishPolicyV2(admin(), {
+          ...policy(),
+          destinations: {
+            'hospital-salvador': {
+              'salvador-iaas': { hidden: ['rut'], fixed: {} },
+            },
+          },
+        })
       );
       await assertFails(
-        admin()
-          .doc(policyPath)
-          .set({
-            ...policy(),
-            destinations: {
-              'hospital-salvador': {
-                'salvador-iaas': { hidden: ['rut'], fixed: {} },
-              },
+        publishPolicyV2(admin(), {
+          ...policy(),
+          destinations: {
+            'hospital-salvador': {
+              'salvador-ambulance': { hidden: [], fixed: { ambulanceOxygen: 'No' } },
             },
-          })
-      );
-      await assertFails(
-        admin()
-          .doc(policyPath)
-          .set({
-            ...policy(),
-            destinations: {
-              'hospital-salvador': {
-                'salvador-ambulance': { hidden: [], fixed: { ambulanceOxygen: 'No' } },
-              },
-            },
-          })
+          },
+        })
       );
       for (const malformed of [
         null,
@@ -177,28 +177,24 @@ export const registerTransferPaperworkRules = ({
         { hidden: ['iaasUgcEmail'], fixed: { iaasUgcEmail: 'equipo@example.test' } },
       ]) {
         await assertFails(
-          admin()
-            .doc(policyPath)
-            .set({
-              ...policy(),
-              destinations: {
-                'hospital-salvador': { 'salvador-iaas': malformed },
-              },
-            })
+          publishPolicyV2(admin(), {
+            ...policy(),
+            destinations: {
+              'hospital-salvador': { 'salvador-iaas': malformed },
+            },
+          })
         );
       }
       for (const invalid of [null, '   ', '', 42, {}, [], 'a\nb', 'a'.repeat(31)]) {
         await assertFails(
-          admin()
-            .doc(policyPath)
-            .set({
-              ...policy(),
-              destinations: {
-                'hospital-salvador': {
-                  'salvador-covid': { hidden: [], fixed: { covidPreparedRole: invalid } },
-                },
+          publishPolicyV2(admin(), {
+            ...policy(),
+            destinations: {
+              'hospital-salvador': {
+                'salvador-covid': { hidden: [], fixed: { covidPreparedRole: invalid } },
               },
-            })
+            },
+          })
         );
       }
     });

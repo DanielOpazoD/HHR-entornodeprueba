@@ -7,6 +7,7 @@ const {
   isCalendarDay,
 } = require('../hospitalCalendarDay');
 const { redactError } = require('../logging/redaction');
+const { resolveStorageDownloadUrl } = require('../runtime/storageDownloadUrl');
 
 const getPrescriptionsRef = firestore => getHospitalRef(firestore).collection('prescriptions');
 const getAccessConfigRef = firestore =>
@@ -245,51 +246,15 @@ const createdAtMatchesIsoDate = (createdAt, isoDate) => {
   return hospitalCalendarDay(created) === isoDate;
 };
 
-const buildFirebaseStorageDownloadUrl = (bucketName, storagePath, token) =>
-  `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(
-    storagePath
-  )}?alt=media&token=${encodeURIComponent(token)}`;
-
-const resolveDownloadUrlForStoragePath = async (storage, storagePath) => {
-  if (!storagePath) return null;
-  const bucket = storage.bucket();
-  const file = bucket.file(storagePath);
-  const isEmulator =
-    process.env.FUNCTIONS_EMULATOR === 'true' ||
-    Boolean(process.env.FIREBASE_STORAGE_EMULATOR_HOST);
-
-  // Prefer short-lived signed URLs (15 min) so QR+PIN phones never receive permanent download tokens.
-  if (!isEmulator && typeof file.getSignedUrl === 'function') {
-    try {
-      const [signedUrl] = await file.getSignedUrl({
-        action: 'read',
-        expires: Date.now() + 15 * 60 * 1000,
-      });
-      return signedUrl;
-    } catch (error) {
-      console.error('[prescriptions/readonly] failed to sign URL:', redactError(error));
-    }
-  }
-
-  // Local Storage emulator (or test doubles without getSignedUrl) fall back to metadata token URL.
-  if (isEmulator || typeof file.getSignedUrl !== 'function') {
-    try {
-      const [metadata] = await file.getMetadata();
-      const tokenValue = metadata?.metadata?.firebaseStorageDownloadTokens;
-      const token = String(tokenValue || '')
-        .split(',')
-        .find(Boolean);
-      const bucketName = bucket.name || metadata?.bucket;
-      if (token && bucketName) {
-        return buildFirebaseStorageDownloadUrl(bucketName, storagePath, token);
-      }
-    } catch (error) {
-      console.error('[prescriptions/readonly] failed to resolve metadata:', redactError(error));
-    }
-  }
-
-  return null;
-};
+const resolveDownloadUrlForStoragePath = (storage, storagePath) =>
+  resolveStorageDownloadUrl(storage, storagePath, {
+    ensureEmulatorToken: true,
+    fallbackToMetadataWithoutSignedUrl: true,
+    onSignError: error =>
+      console.error('[prescriptions/readonly] failed to sign URL:', redactError(error)),
+    onMetadataError: error =>
+      console.error('[prescriptions/readonly] failed to resolve metadata:', redactError(error)),
+  });
 
 const attachReadonlyImageUrls = async (storage, record) => {
   const fullDownloadUrl = await resolveDownloadUrlForStoragePath(

@@ -1,10 +1,9 @@
-const { onRequest } = require('firebase-functions/v2/https');
-const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { MMRAD_ALLOWED_ROLES } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  createSantiagoHttpFunction,
   parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
@@ -192,30 +191,17 @@ const createMmradSearchSantiagoHandler = ({
   };
 };
 
-const createMmradSearchSantiagoFunction = dependencies => {
-  const handler = createMmradSearchSantiagoHandler(dependencies);
-  return onRequest(
-    {
-      region: 'southamerica-west1',
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+const createMmradSearchSantiagoFunction = dependencies =>
+  createSantiagoHttpFunction(createMmradSearchSantiagoHandler(dependencies), {
+    options: {
       secrets: ['MMRAD_USERNAME', 'MMRAD_PASSWORD'],
       memory: '512MiB',
-      cpu: 1,
       concurrency: 4,
-      minInstances: 0,
       maxInstances: 10,
       timeoutSeconds: 60,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) res.status(500).json({ error: 'No se pudo consultar MMRAD.' });
-      }
-    }
-  );
-};
+    fallbackError: 'No se pudo consultar MMRAD.',
+  });
 
 module.exports = {
   createMmradSearchSantiagoFunction,

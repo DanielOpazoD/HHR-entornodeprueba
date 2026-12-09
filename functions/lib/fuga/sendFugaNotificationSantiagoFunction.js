@@ -1,10 +1,9 @@
-const { onRequest } = require('firebase-functions/v2/https');
-const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { ADMIN_OR_HOSPITAL_NURSE_ROLES, isAdminRole } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  createSantiagoHttpFunction,
   parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
@@ -239,32 +238,17 @@ const createSendFugaNotificationSantiagoHandler = ({
   };
 };
 
-const createSendFugaNotificationSantiagoFunction = dependencies => {
-  const handler = createSendFugaNotificationSantiagoHandler(dependencies);
-  return onRequest(
-    {
-      region: 'southamerica-west1',
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+const createSendFugaNotificationSantiagoFunction = dependencies =>
+  createSantiagoHttpFunction(createSendFugaNotificationSantiagoHandler(dependencies), {
+    options: {
       secrets: ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN'],
       memory: '256MiB',
-      cpu: 1,
       concurrency: 10,
-      minInstances: 0,
       maxInstances: 5,
       timeoutSeconds: 30,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) {
-          res.status(500).json({ error: 'Error enviando notificación de fuga.' });
-        }
-      }
-    }
-  );
-};
+    fallbackError: 'Error enviando notificación de fuga.',
+  });
 
 module.exports = {
   buildFugaNotificationBody,

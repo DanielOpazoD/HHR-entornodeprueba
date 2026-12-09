@@ -8,15 +8,9 @@
  * `scripts/build-shared-functions-contracts.mjs` into `generated/sharedDailyRecordContracts.cjs`.
  */
 
-/**
- * @typedef {{
- *   seedClinicalCarryover: (source: unknown, destination: unknown, sourceDate: string, date: string) => unknown,
- * }} ClinicalCarryoverBundle
- */
-
-const { seedClinicalCarryover: seedPatient } = /** @type {ClinicalCarryoverBundle} */ (
-  require('../generated/sharedDailyRecordContracts.cjs')
-);
+const {
+  seedClinicalCarryover: seedPatient,
+} = require('../generated/sharedDailyRecordContracts.cjs');
 
 const clone = value => JSON.parse(JSON.stringify(value));
 

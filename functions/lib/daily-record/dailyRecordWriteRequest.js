@@ -14,8 +14,6 @@ const assertStringField = (value, fieldName) => {
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const normalizeMode = value => (value === 'shadow' ? 'shadow' : 'enforced');
-
 const normalizeOrigin = (value, fallback = 'direct_save') =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : fallback;
 
@@ -124,7 +122,7 @@ const parsePayload = data => {
   return {
     date,
     record,
-    mode: normalizeMode(data?.mode),
+    mode: 'enforced',
     origin: normalizeOrigin(data?.origin),
     dryRun: data?.dryRun === true,
     syncContract: isPlainObject(data?.syncContract) ? data.syncContract : undefined,
@@ -152,7 +150,7 @@ const parsePatchPayload = data => {
   return {
     date,
     patch,
-    mode: normalizeMode(data?.mode),
+    mode: 'enforced',
     origin: normalizeOrigin(data?.origin, 'direct_partial_update'),
     dryRun: data?.dryRun === true,
     syncContract,

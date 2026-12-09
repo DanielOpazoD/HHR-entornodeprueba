@@ -39,12 +39,6 @@
             transferPaperworkPackAfter(hospitalId, 'hospital-calvo-mackenna', policy) &&
             transferPaperworkPackAfter(hospitalId, 'instituto-neurocirugia', policy) &&
             transferPaperworkPackAfter(hospitalId, 'hospital-asistencia-publica', policy)
-          ) : policy.get('validationVersion', 1) == 1 && (
-            (!('hospital-salvador' in policy.destinations) || transferPaperworkHospitalSalvadorPolicy(policy.destinations['hospital-salvador'])) &&
-            (!('instituto-nacional-torax' in policy.destinations) || transferPaperworkInstitutoNacionalToraxPolicy(policy.destinations['instituto-nacional-torax'])) &&
-            (!('hospital-calvo-mackenna' in policy.destinations) || transferPaperworkHospitalCalvoMackennaPolicy(policy.destinations['hospital-calvo-mackenna'])) &&
-            (!('instituto-neurocirugia' in policy.destinations) || transferPaperworkInstitutoNeurocirugiaPolicy(policy.destinations['instituto-neurocirugia'])) &&
-            (!('hospital-asistencia-publica' in policy.destinations) || transferPaperworkHospitalAsistenciaPublicaPolicy(policy.destinations['hospital-asistencia-publica']))
-          )
+          ) : false
         );
     }

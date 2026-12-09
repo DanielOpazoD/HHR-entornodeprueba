@@ -266,7 +266,7 @@ describe('split counters describe the attempt that answered', () => {
         return writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
           data: {
             date: DAY,
-            mode: 'shadow',
+            mode: 'enforced',
             record: makeDay(),
             syncContract: { mutationId: 'mutation-save-1' },
             clientRuntimeContractVersion: 3,

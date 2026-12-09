@@ -25,7 +25,7 @@ import { CLINICAL_CENSUS_EDITABLE_FIELDS } from '@/services/repositories/explici
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 
 const require = createRequire(import.meta.url);
-const serverContract = require('../../../functions/lib/daily-record/dailyRecordAuthorityContract.js');
+const serverContract = require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs');
 const serverPreservation = require('../../../functions/lib/daily-record/dailyRecordClinicalFieldPreservation.js');
 const serverEnrichmentPolicy = require('../../../functions/lib/rayen/rayenClinicalEnrichmentPolicy.js');
 

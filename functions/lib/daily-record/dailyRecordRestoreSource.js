@@ -4,7 +4,7 @@ const {
   readClinicalDerivedLayout,
   findStaleClinicalDerivedEpisodeIds,
   collectClinicalDerivedEpisodes,
-} = require('./clinicalDerivedContract');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 
 const TTL_MS = 48 * 60 * 60 * 1000;
 const fail = (code, message) => {

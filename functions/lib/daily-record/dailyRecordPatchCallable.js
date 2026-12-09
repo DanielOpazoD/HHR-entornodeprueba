@@ -10,7 +10,7 @@ const {
 const { getHospitalRef } = require('../runtime/runtimeConfig');
 const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
 const { sanitizeLogValue } = require('../logging/redaction');
-const { collectClinicalEpisodeCoverage } = require('./dailyRecordClinicalAuthorityPolicy');
+const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
 const {
   protectSpecialtyDecisions,
   getPatient,

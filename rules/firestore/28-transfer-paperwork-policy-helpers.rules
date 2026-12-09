@@ -31,6 +31,8 @@
       return transferPaperworkDocumentShape(document, 'ambulancePhysician,ambulanceReceivingService,ambulanceLying,ambulanceSeated,ambulanceAccompanied,ambulanceOxygen,ambulanceOtherConditions,ambulanceAirline,ambulanceFlightOrigin,ambulanceFlightDestination,ambulanceDepartureTime,ambulanceArrivalTime,ambulanceContactPhone,ambulanceNotes,ambulancePreparedBy'.split(','), []);
     }
 
+    // Keep per-hospital bed helpers non-shared: sharing a helper that calls
+    // transferPaperworkDocumentShape across branches degrades Firestore Rules evaluation ~40x.
     function transferPaperworkSalvadorBedPolicy(document) {
       return transferPaperworkDocumentShape(document, 'patientAddress,insuranceDetail,sourceService,bedRequestReason,bedRequestPriority,bedRequestRecipient,bedRequestUnit,preparedBy,formPreparedRole,originPhone,originEmail'.split(','), ['sourceService', 'bedRequestUnit', 'formPreparedRole', 'originPhone', 'originEmail']) &&
       document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&

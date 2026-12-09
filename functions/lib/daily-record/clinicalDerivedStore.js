@@ -42,7 +42,7 @@ const {
   isClinicalDerivedDocId,
   meetsClinicalDerivedClientVersion,
   readClinicalDerivedLayout,
-} = require('./clinicalDerivedContract');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 const {
   CLINICAL_DERIVED_PREVIOUS_FIELD,
   buildSplitWrite,

@@ -17,7 +17,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const require = createRequire(import.meta.url);
-const server = require('../../../functions/lib/daily-record/clinicalDerivedContract.js');
+const server = require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs');
 
 const DATE = '2026-11-02';
 const GENERATION = 'gen_synthetic_a';

@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { DOCUMENTARY_FIELD_CONTRACT_VERSION } = require('./rayenDocumentaryCudyrPolicy');
-const { RAYEN_CLINICAL_FIELDS } = require('../daily-record/dailyRecordAuthorityContract');
+const { RAYEN_CLINICAL_FIELDS } = require('../generated/sharedDailyRecordContracts.cjs');
 const { addCalendarDays } = require('../hospitalCalendarDay');
 
 const MAX_BATCH_TARGETS = 32;

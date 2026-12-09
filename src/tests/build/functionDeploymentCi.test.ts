@@ -234,7 +234,7 @@ describe('validated Functions deployment', () => {
     const diffs: Record<string, string[]> = {
       [`${failedDeploy}..${sha}`]: ['src/tests/build/ciSummaryGovernance.test.ts'],
       [`${lastSuccess}..${sha}`]: [
-        'functions/lib/daily-record/dailyRecordErasureGuard.js',
+        'functions/lib/generated/sharedDailyRecordContracts.cjs',
         'src/tests/build/ciSummaryGovernance.test.ts',
       ],
       [`${sha}..${sha}`]: [],

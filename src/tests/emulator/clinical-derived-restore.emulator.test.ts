@@ -134,7 +134,7 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
               expectedVersion: expected ?? record.lastUpdated,
               changedPaths: ['*'],
             }),
-            mode: 'shadow',
+            mode: 'enforced',
             origin: options.writeOrigin,
             clientRuntimeContractVersion: 3,
           },
@@ -388,7 +388,7 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
           data: {
             date: DAY,
             record: JSON.parse(JSON.stringify(restore.record)),
-            mode: 'shadow',
+            mode: 'enforced',
             origin: 'backup_restore',
             clientRuntimeContractVersion: 2,
           },

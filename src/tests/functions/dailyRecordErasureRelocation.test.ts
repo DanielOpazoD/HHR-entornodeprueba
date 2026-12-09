@@ -7,7 +7,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 
 const require = createRequire(import.meta.url);
 const { findPatientErasures: serverGuard } =
-  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
+  require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs') as {
     findPatientErasures: typeof findPatientErasures;
   };
 const patient = (fields: Partial<PatientData> = {}) =>

@@ -1,10 +1,9 @@
-const { onRequest } = require('firebase-functions/v2/https');
-const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { PRESCRIPTION_STORAGE_READ_ROLES } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  createSantiagoHttpFunction,
   parseSantiagoJsonBody,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
@@ -310,31 +309,16 @@ const createPrescriptionImageProxySantiagoHandler = ({
   };
 };
 
-const createPrescriptionImageProxySantiagoFunction = dependencies => {
-  const handler = createPrescriptionImageProxySantiagoHandler(dependencies);
-  return onRequest(
-    {
-      region: 'southamerica-west1',
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+const createPrescriptionImageProxySantiagoFunction = dependencies =>
+  createSantiagoHttpFunction(createPrescriptionImageProxySantiagoHandler(dependencies), {
+    options: {
       memory: '512MiB',
-      cpu: 1,
       concurrency: 4,
-      minInstances: 0,
       maxInstances: 10,
       timeoutSeconds: 60,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) {
-          res.status(500).json({ error: 'No se pudo optimizar la imagen de receta.' });
-        }
-      }
-    }
-  );
-};
+    fallbackError: 'No se pudo optimizar la imagen de receta.',
+  });
 
 module.exports = {
   PRESCRIPTION_STORAGE_READ_ROLES,
