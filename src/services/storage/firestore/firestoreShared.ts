@@ -1,4 +1,4 @@
-import { collection, doc, type DocumentReference, Timestamp } from 'firebase/firestore';
+import { collection, doc, type DocumentReference, FieldValue, Timestamp } from 'firebase/firestore';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import { COLLECTIONS, getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
 import {
@@ -23,6 +23,11 @@ export const getRecordDocRef = (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
 ): DocumentReference => doc(getRecordsCollection(runtime), date);
 
+const isFirestorePreservedValue = (value: unknown): boolean =>
+  value instanceof Date ||
+  (typeof Timestamp === 'function' && value instanceof Timestamp) ||
+  (typeof FieldValue === 'function' && value instanceof FieldValue);
+
 export const sanitizeForFirestore = (obj: unknown): unknown => {
   if (obj === undefined) {
     return null;
@@ -30,12 +35,7 @@ export const sanitizeForFirestore = (obj: unknown): unknown => {
   if (Array.isArray(obj)) {
     return obj.map(sanitizeForFirestore);
   }
-  if (
-    obj !== null &&
-    typeof obj === 'object' &&
-    !(obj instanceof Date) &&
-    !(obj instanceof Timestamp)
-  ) {
+  if (obj !== null && typeof obj === 'object' && !isFirestorePreservedValue(obj)) {
     const result: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(obj)) {
       result[k] = sanitizeForFirestore(v);
@@ -59,8 +59,7 @@ export const flattenObject = (obj: object, prefix = ''): Record<string, unknown>
       typeof val === 'object' &&
       val !== null &&
       !Array.isArray(val) &&
-      !(val instanceof Date) &&
-      !(val instanceof Timestamp)
+      !isFirestorePreservedValue(val)
     ) {
       Object.assign(acc, flattenObject(val, pre + k));
     } else {

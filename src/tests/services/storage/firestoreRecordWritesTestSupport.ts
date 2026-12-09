@@ -27,9 +27,11 @@ vi.mock('firebase/firestore', async () => {
   return {
     ...actual,
     getDoc: vi.fn(),
+    getDocFromServer: vi.fn(),
     collection: vi.fn(),
     deleteDoc: vi.fn(),
     doc: vi.fn(),
+    serverTimestamp: vi.fn(() => ({ _sentinel: 'serverTimestamp' })),
     setDoc: vi.fn(),
     Timestamp: MockTimestamp,
     updateDoc: vi.fn(),

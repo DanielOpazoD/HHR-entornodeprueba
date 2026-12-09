@@ -8,6 +8,7 @@ import {
 import { initializeApp, deleteApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { serverTimestamp } from 'firebase/firestore';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { getTodayISO } from '@/utils/dateCoreUtils';
@@ -162,7 +163,12 @@ const enabled = Boolean(
       const before = await history.get();
       const viewer = rules.authenticatedContext(uid, rulesToken(viewerContext.auth.token));
       await assertSucceeds(viewer.firestore().doc(history.path).get());
-      await assertFails(viewer.firestore().doc(history.path).update({ notes: 'forbidden' }));
+      await assertFails(
+        viewer.firestore().doc(history.path).update({
+          notes: 'forbidden',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       await expect(administration.listAccounts({}, viewerContext)).rejects.toThrow();
       const manage = (action: string, extra = {}) =>
         administration.manageAccount({ uid, action, ...extra }, adminContext);
@@ -275,7 +281,12 @@ const enabled = Boolean(
         rulesToken(unmanagedContext.auth.token)
       );
       await assertFails(unmanagedRules.firestore().doc(history.path).get());
-      await assertFails(unmanagedRules.firestore().doc(today.path).update({ notes: 'denied' }));
+      await assertFails(
+        unmanagedRules.firestore().doc(today.path).update({
+          notes: 'denied',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       await assertFails(
         Promise.resolve(
           unmanagedRules
@@ -338,7 +349,12 @@ const enabled = Boolean(
         code: 'permission-denied',
       });
       await assertSucceeds(nurse.firestore().doc(history.path).get());
-      await assertSucceeds(nurse.firestore().doc(today.path).update({ notes: 'active nurse' }));
+      await assertSucceeds(
+        nurse.firestore().doc(today.path).update({
+          notes: 'active nurse',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       await assertFails(nurse.firestore().doc(`hhr_account_private/${invitation.uid}`).get());
       await assertFails(
         nurse
@@ -373,7 +389,12 @@ const enabled = Boolean(
         'unauthorized'
       );
       await assertFails(nurse.firestore().doc(history.path).get());
-      await assertFails(nurse.firestore().doc(today.path).update({ notes: 'stale version' }));
+      await assertFails(
+        nurse.firestore().doc(today.path).update({
+          notes: 'stale version',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       await assertFails(avatar.getMetadata());
       await assertFails(clinicalFile(nurse).getMetadata());
       await assertFails(writeClinicalFile(nurse));
@@ -395,22 +416,40 @@ const enabled = Boolean(
         rulesToken(currentContext.auth.token)
       );
       await assertSucceeds(
-        currentNurse.firestore().doc(today.path).update({ notes: 'new session' })
+        currentNurse.firestore().doc(today.path).update({
+          notes: 'new session',
+          lastUpdated: serverTimestamp(),
+        })
       );
       const expiredNurse = rules.authenticatedContext(invitation.uid, {
         ...rulesToken(currentContext.auth.token),
         auth_time: Math.floor(Date.now() / 1000) - 43201,
       });
-      await assertFails(expiredNurse.firestore().doc(today.path).update({ notes: 'expired' }));
+      await assertFails(
+        expiredNurse.firestore().doc(today.path).update({
+          notes: 'expired',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       await assertFails(clinicalFile(expiredNurse).getMetadata());
       const accountRef = firestore.doc(`hhr_account_access/${invitation.uid}`);
       for (const status of ['pending', 'provisioning', 'setting_password', 'retired']) {
         await accountRef.update({ status });
-        await assertFails(currentNurse.firestore().doc(today.path).update({ notes: status }));
+        await assertFails(
+          currentNurse.firestore().doc(today.path).update({
+            notes: status,
+            lastUpdated: serverTimestamp(),
+          })
+        );
         await assertFails(clinicalFile(currentNurse).getMetadata());
       }
       await accountRef.update({ status: 'active', credentialOperation: 'synthetic-pending-write' });
-      await assertFails(currentNurse.firestore().doc(today.path).update({ notes: 'locked' }));
+      await assertFails(
+        currentNurse.firestore().doc(today.path).update({
+          notes: 'locked',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       await assertFails(writeClinicalFile(currentNurse));
       await accountRef.update({ credentialOperation: null });
       await administration.manageAccount({ uid: invitation.uid, action: 'suspend' }, adminContext);
@@ -424,7 +463,12 @@ const enabled = Boolean(
           .doc(history.path)
           .get()
       );
-      await assertFails(currentNurse.firestore().doc(today.path).update({ notes: 'suspended' }));
+      await assertFails(
+        currentNurse.firestore().doc(today.path).update({
+          notes: 'suspended',
+          lastUpdated: serverTimestamp(),
+        })
+      );
       expect((await today.get()).data()?.notes).toBe('new session');
       await assertFails(clinicalFile(currentNurse).getMetadata());
       await administration.enableIndividualOnly({}, adminContext);

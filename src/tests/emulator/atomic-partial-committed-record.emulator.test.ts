@@ -8,6 +8,7 @@ import {
   doc,
   getDocFromServer,
   onSnapshot,
+  serverTimestamp,
   setDoc,
   Timestamp,
   type DocumentData,
@@ -267,7 +268,7 @@ describeEmulator('Firestore emulator atomic partial committed record', () => {
         clinicalEventsOnlyPatch: false,
         intentionalBedClear: undefined,
       }),
-      lastUpdated: Timestamp.now(),
+      lastUpdated: serverTimestamp(),
     }) as DocumentData;
 
     const [first, second] = await Promise.allSettled([
@@ -295,8 +296,13 @@ describeEmulator('Firestore emulator atomic partial committed record', () => {
       expect(record.handoffNovedadesDayShift).toBe('Edición A');
     } else {
       const committedBase = (second as PromiseFulfilledResult<DocumentData>).value;
-      const committed = projectFirestoreUpdate(committedBase, otherPayload);
-      expect(committed).toStrictEqual(await readServerData());
+      const serverData = await readServerData();
+      expect(serverData.lastUpdated).toBeInstanceOf(Timestamp);
+      const committed = projectFirestoreUpdate(committedBase, {
+        ...otherPayload,
+        lastUpdated: serverData.lastUpdated,
+      });
+      expect(committed).toStrictEqual(serverData);
       expect(committed.handoffNovedadesDayShift).toBe('Edición B');
     }
   });

@@ -4,9 +4,9 @@ export const CRITICAL_FIRESTORE_ACCESS_MATRIX = [
     matchPath: '/dailyRecords/{date}',
     read: 'canReadClinicalData()',
     create:
-      'canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout()',
+      'canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout() && createsWithoutServerOwnedDailyRecordMeta() && hasValidDailyRecordTopLevelShape(date)',
     update:
-      'canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout()',
+      'canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout() && preservesServerOwnedDailyRecordMeta() && hasValidDailyRecordTopLevelShape(date)',
     delete: 'isAdmin()',
   },
   {
