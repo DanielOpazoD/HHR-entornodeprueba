@@ -13,6 +13,10 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 // Patient Input
 // ============================================================================
 
+const PATIENT_NAME_MAX_LENGTH = 100;
+const PATIENT_AGE_MAX_LENGTH = 8;
+const PATIENT_AGE_PATTERN = /^(?:\d+|\d+[adm]|\d+a\s+\d+m|\d+m\s+\d+d)?$/i;
+
 const hasValidClinicalAgeParts = (value: string): boolean => {
   if (!value) return true;
 
@@ -41,6 +45,18 @@ const hasValidClinicalAgeParts = (value: string): boolean => {
   return false;
 };
 
+export const isValidPatientNameInput = (value: string): boolean =>
+  value.length >= 1 && value.length <= PATIENT_NAME_MAX_LENGTH && value.trim().length > 0;
+
+export const isValidPatientAgeInput = (value: string | undefined): boolean => {
+  if (!value) return true;
+  return (
+    value.length <= PATIENT_AGE_MAX_LENGTH &&
+    PATIENT_AGE_PATTERN.test(value) &&
+    hasValidClinicalAgeParts(value)
+  );
+};
+
 export const PatientInputSchema = z.object({
   firstName: z.union([
     z.optional(z.string().check(z.maxLength(60, 'Primer nombre demasiado largo'))),
@@ -59,7 +75,7 @@ export const PatientInputSchema = z.object({
 
   patientName: z.string().check(
     z.minLength(1, 'El nombre es requerido'),
-    z.maxLength(100, 'Nombre demasiado largo (máx 100 caracteres)'),
+    z.maxLength(PATIENT_NAME_MAX_LENGTH, 'Nombre demasiado largo (máx 100 caracteres)'),
     z.refine(val => val.trim().length > 0, 'El nombre no puede estar vacío')
   ),
 
@@ -85,11 +101,8 @@ export const PatientInputSchema = z.object({
       z
         .string()
         .check(
-          z.regex(
-            /^(?:\d+|\d+[adm]|\d+a\s+\d+m|\d+m\s+\d+d)?$/i,
-            'Formato de edad inválido (ej: 20d, 3m 8d, 18m, 2a 4m, 45)'
-          ),
-          z.maxLength(8, 'Edad demasiado larga'),
+          z.regex(PATIENT_AGE_PATTERN, 'Formato de edad inválido (ej: 20d, 3m 8d, 18m, 2a 4m, 45)'),
+          z.maxLength(PATIENT_AGE_MAX_LENGTH, 'Edad demasiado larga'),
           z.refine(hasValidClinicalAgeParts, 'Los componentes de la edad están fuera de rango')
         )
     ),

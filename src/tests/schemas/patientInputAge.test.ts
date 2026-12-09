@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
+import {
+  isValidPatientAgeInput,
+  isValidPatientNameInput,
+  PatientInputSchema,
+} from '@/features/census/validation/inputSchemas';
 
 const patient = (age: string) => ({
   patientName: 'Paciente prueba',
@@ -13,6 +17,7 @@ describe('PatientInputSchema pediatric age', () => {
     'accepts the clinical age format %s',
     age => {
       expect(PatientInputSchema.safeParse(patient(age)).success).toBe(true);
+      expect(isValidPatientAgeInput(age)).toBe(true);
     }
   );
 
@@ -34,5 +39,14 @@ describe('PatientInputSchema pediatric age', () => {
     '99999999',
   ])('rejects unsupported or out-of-range age %s', age => {
     expect(PatientInputSchema.safeParse(patient(age)).success).toBe(false);
+    expect(isValidPatientAgeInput(age)).toBe(false);
+  });
+
+  it('keeps fast name predicate aligned with PatientInputSchema', () => {
+    for (const candidate of ['', '   ', 'Juan Pérez', 'A'.repeat(100), 'A'.repeat(101)]) {
+      expect(isValidPatientNameInput(candidate)).toBe(
+        PatientInputSchema.shape.patientName.safeParse(candidate).success
+      );
+    }
   });
 });
