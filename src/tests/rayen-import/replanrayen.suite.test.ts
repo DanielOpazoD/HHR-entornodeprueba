@@ -468,6 +468,287 @@ describe('replanRayenStructurePreviousMotherCrib', () => {
       expect(repair.diff.conflicts).toEqual([]);
     });
   });
+
+  describe('same-day transfer and readmission full preparation chain', () => {
+    const PATIENT_RUN = '11.111.111-1';
+    const PATIENT_NAME = 'Paciente Reingresado Traslado';
+    const CENSUS_DAY = '2026-12-08';
+    const PRIOR_DAY = '2026-12-07';
+
+    const statisticalPdf = (dischargeHhMm: string) => `
+Informe Estadístico de Egreso Hospitalario
+1.RUN:
+1 1 1 1 1 1 1 1 - 1
+24 INGRESO 0 9 - 0 0 0 7 - 1 2 - 2 6 Área Médico Quirúrgico Cuidados Medios 4 0 4
+29 EGRESO ${dischargeHhMm
+      .replace(':', '-')
+      .split('')
+      .join(' ')} 0 8 - 1 2 - 2 6 Otro Establecimiento 4 0 4
+30 DÍAS ESTADIA 0 0 0 1 31 1) VIVO 2) FALLECIDO 1
+`;
+
+    const buildReadmittedRecord = (): DailyRecord =>
+      ({
+        date: CENSUS_DAY,
+        beds: {
+          H5C1: {
+            ...EMPTY_PATIENT,
+            bedId: 'H5C1',
+            patientName: PATIENT_NAME,
+            rut: PATIENT_RUN,
+            clinicalEpisodeId: '2002',
+            admissionDate: CENSUS_DAY,
+            admissionTime: '19:10',
+          },
+        },
+        discharges: [],
+        transfers: [
+          {
+            id: 'transfer-2001',
+            movementDate: CENSUS_DAY,
+            movementDateSource: 'official',
+            admissionDate: PRIOR_DAY,
+            clinicalEpisodeId: '2001',
+            bedName: 'H5C1',
+            bedId: 'H5C1',
+            bedType: 'Básica',
+            patientName: PATIENT_NAME,
+            rut: PATIENT_RUN,
+            diagnosis: 'Diagnóstico previo',
+            time: '16:13',
+            evacuationMethod: 'Avión comercial',
+            receivingCenter: 'Hospital del Salvador',
+            originalData: {
+              ...EMPTY_PATIENT,
+              bedId: 'H5C1',
+              patientName: PATIENT_NAME,
+              rut: PATIENT_RUN,
+              clinicalEpisodeId: '2001',
+              admissionDate: PRIOR_DAY,
+              admissionTime: '09:00',
+            },
+          },
+        ],
+        cma: [],
+        activeExtraBeds: [],
+        lastUpdated: '2026-12-08T22:00:00.000Z',
+      }) as DailyRecord;
+
+    const priorDayRecord = (): DailyRecord =>
+      ({
+        date: PRIOR_DAY,
+        beds: {
+          H5C1: {
+            ...EMPTY_PATIENT,
+            bedId: 'H5C1',
+            patientName: PATIENT_NAME,
+            rut: PATIENT_RUN,
+            clinicalEpisodeId: '2001',
+            admissionDate: PRIOR_DAY,
+            admissionTime: '09:00',
+          },
+        },
+        discharges: [],
+        transfers: [],
+        cma: [],
+        activeExtraBeds: [],
+        lastUpdated: '2026-12-07T22:00:00.000Z',
+      }) as DailyRecord;
+
+    const liveSnapshot = (): RayenCensusSnapshot => ({
+      capturedAt: '2026-12-09T01:39:00-05:00',
+      facilityId: 1342,
+      encounters: [
+        {
+          encounterId: '2002',
+          run: PATIENT_RUN,
+          firstGivenName: 'Paciente',
+          firstFamilyName: 'Reingresado',
+          secondFamilyName: 'Traslado',
+          service: 'Área Médico Quirúrgica',
+          room: 'H5',
+          bed: 'C1',
+          admissionDatetime: '2026-12-08T19:10:00-05:00',
+        } as never,
+      ],
+      isComplete: true,
+    });
+
+    const transferReportRow: EgresoReportRow = {
+      run: PATIENT_RUN,
+      patientName: PATIENT_NAME,
+      bedLabel: 'H5C1',
+      servicio: 'Área Médico Quirúrgica',
+      edad: '64 años',
+      destino: 'Otro establecimiento',
+      motivo: 'Traslado',
+      fechaEgreso: '08-12-2026 16:13',
+      diagnostico: 'Diagnóstico previo',
+    };
+
+    const runSync = async ({
+      previous,
+      lookupMode,
+    }: {
+      previous: DailyRecord | null;
+      lookupMode: 'exact-verified' | 'unavailable';
+    }) => {
+      const dailyRecord = {
+        getForDate: vi.fn().mockResolvedValue(previous),
+        getAuthoritativeForDate: vi
+          .fn()
+          .mockImplementation(async (day: string) =>
+            previous && day === previous.date ? previous : null
+          ),
+      } as unknown as DailyRecordRepositoryPort;
+      const lookupEgresos = vi.fn().mockImplementation(async (targets: EgresoLookupTarget[]) => {
+        if (lookupMode === 'unavailable') return [];
+        return targets.map(target => ({
+          run: target.run,
+          encounterId: target.encounterId || '2001',
+          egreso:
+            target.encounterId === '2002'
+              ? { id: '2002', hasAdministrativeDischarge: false }
+              : {
+                  id: '2001',
+                  hasAdministrativeDischarge: true,
+                  dateDischarge: '2026-12-08T16:13:00-05:00',
+                },
+        }));
+      });
+      return prepareRayenStructuralPlan({
+        baseRecord: buildReadmittedRecord(),
+        planningSnapshot: liveSnapshot(),
+        bundle: {
+          snapshot: liveSnapshot(),
+          egresoRows: [transferReportRow],
+          reportRange: { dateStart: CENSUS_DAY, dateEnd: '2026-12-09' },
+        } as never,
+        isHistoricalDay: false,
+        reportDate: CENSUS_DAY,
+        dailyRecord,
+        isAdmin: false,
+        counters: { requests: 0, cacheHits: 0, timeouts: 0 },
+        measureEvidence: async operation => operation(),
+        invalidEpisodeIds: new Set<string>(),
+        evidenceClient: {
+          lookupEgresos,
+          lookupHospitalizations: vi.fn().mockResolvedValue([]),
+          fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
+          fetchStatisticalDischarge: vi
+            .fn()
+            .mockResolvedValue(
+              lookupMode === 'unavailable'
+                ? { base64: '', error: 'unavailable' }
+                : { base64: 'cGRm' }
+            ),
+        },
+        extractStatisticalText: vi.fn().mockResolvedValue(statisticalPdf('16:13')),
+      });
+    };
+
+    it.each([
+      ['con episodio previo en censo D-1 y verificación Eloísa', true, 'exact-verified' as const],
+      ['con episodio previo en censo D-1 y lookup degradado', true, 'unavailable' as const],
+      [
+        'con ingreso, traslado y reingreso en el mismo día y verificación Eloísa',
+        false,
+        'exact-verified' as const,
+      ],
+      [
+        'con ingreso, traslado y reingreso en el mismo día y lookup degradado',
+        false,
+        'unavailable' as const,
+      ],
+    ])(
+      'mantiene el reingreso activo sin conflicto unverified-report-row (%s)',
+      async (_label, withPriorCensus, lookupMode) => {
+        const plan = await runSync({
+          previous: withPriorCensus ? priorDayRecord() : null,
+          lookupMode,
+        });
+
+        expect(plan.diff.conflicts).toEqual([]);
+        expect(plan.diff.discharges).toEqual([]);
+        expect(plan.diff.reportEgresos ?? []).toEqual([]);
+      }
+    );
+
+    it('aplica el segundo egreso del mismo día por lookup exacto sin dejar conflicto del traslado previo', async () => {
+      const previous = priorDayRecord();
+      const emptyLiveSnapshot: RayenCensusSnapshot = {
+        capturedAt: '2026-12-09T01:39:00-05:00',
+        facilityId: 1342,
+        encounters: [],
+        isComplete: true,
+      };
+      const secondDischargeRow: EgresoReportRow = {
+        ...transferReportRow,
+        destino: 'Domicilio',
+        motivo: 'Alta hospitalaria',
+        fechaEgreso: '08-12-2026 23:30',
+      };
+      const dailyRecord = {
+        getForDate: vi.fn().mockResolvedValue(previous),
+        getAuthoritativeForDate: vi
+          .fn()
+          .mockImplementation(async (day: string) => (day === PRIOR_DAY ? previous : null)),
+      } as unknown as DailyRecordRepositoryPort;
+      const lookupEgresos = vi.fn().mockImplementation(async (targets: EgresoLookupTarget[]) =>
+        targets
+          .filter(target => target.encounterId === '2002')
+          .map(target => ({
+            run: target.run,
+            encounterId: '2002',
+            egreso: {
+              id: '2002',
+              hasAdministrativeDischarge: true,
+              hasMedicalDischarge: true,
+              hasNurseDischarge: true,
+              dateDischarge: '2026-12-08T21:30:00-05:00',
+              dischargeDestinationName: 'Domicilio',
+            },
+          }))
+      );
+
+      const plan = await prepareRayenStructuralPlan({
+        baseRecord: buildReadmittedRecord(),
+        planningSnapshot: emptyLiveSnapshot,
+        bundle: {
+          snapshot: emptyLiveSnapshot,
+          egresoRows: [transferReportRow, secondDischargeRow],
+          reportRange: { dateStart: CENSUS_DAY, dateEnd: '2026-12-09' },
+        } as never,
+        isHistoricalDay: false,
+        reportDate: CENSUS_DAY,
+        dailyRecord,
+        isAdmin: false,
+        counters: { requests: 0, cacheHits: 0, timeouts: 0 },
+        measureEvidence: async operation => operation(),
+        invalidEpisodeIds: new Set<string>(),
+        evidenceClient: {
+          lookupEgresos,
+          lookupHospitalizations: vi.fn().mockResolvedValue([]),
+          fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
+          fetchStatisticalDischarge: vi
+            .fn()
+            .mockResolvedValue({ base64: '', error: 'unavailable' }),
+        },
+        extractStatisticalText: vi.fn(),
+      });
+
+      expect(plan.diff.conflicts).toEqual([]);
+      expect(plan.diff.discharges).toEqual([
+        expect.objectContaining({
+          bedId: 'H5C1',
+          encounterId: '2002',
+          kind: 'alta',
+          correctedDay: CENSUS_DAY,
+          correctedTime: '21:30',
+        }),
+      ]);
+    });
+  });
 });
 
 describe('reportDateHelpers', () => {

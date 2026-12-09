@@ -18,6 +18,7 @@ import {
 export {
   correctedStamp,
   isLaterEgresoRow,
+  parsePrintedReportStamp,
   reportEgresoFromRow,
   reportPredatesAdmission,
   resolveReportDischarge,

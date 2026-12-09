@@ -43,20 +43,28 @@ export const previousCensusEgresoRowIdentity = (row: EgresoReportRow): string =>
   return previousCensusEgresoIdentity(row.run, row.patientName, day);
 };
 
+type PreviousOccupantPatient = Pick<
+  PatientData,
+  'clinicalEpisodeId' | 'patientName' | 'rut' | 'documentType' | 'neonatalMaternalRut'
+> & { bedMode?: PatientData['bedMode'] };
+
 interface PreviousOccupant {
-  patient: PatientData;
+  patient: PreviousOccupantPatient;
   fromClinicalCrib: boolean;
   lookupRun: string;
+  isActive: boolean;
 }
 
-const occupantIdentityWithoutDay = (patient: PatientData): string =>
-  `${normalizePatientRut(patient.rut)}|${normalizedName(patient.patientName)}`;
+const occupantIdentityWithoutDay = (
+  patient: Pick<PreviousOccupantPatient, 'rut' | 'patientName'>
+): string => `${normalizePatientRut(patient.rut)}|${normalizedName(patient.patientName)}`;
 
 /**
- * Builds exact lookup targets only when one report row maps to one identified D-1 occupant.
+ * Builds exact lookup targets for identified D-1/selected-census occupants so the exact API lookup
+ * can disambiguate rows sharing RUN/day (mother + newborn, or same-day exit + readmission).
  * The lookup still has to confirm the exact episode's administrative discharge; absence alone
- * never creates a movement. Shared maternal RUNs are safe because the row name separates mother
- * and newborn before the exact episode query is issued.
+ * never creates a movement. Duplicate active occupants or legacy rows without exact episode IDs
+ * still fail closed.
  */
 export const previousCensusEgresoCandidates = (
   previous: DailyRecord | null | undefined,
@@ -82,7 +90,7 @@ export const previousCensusEgresoCandidates = (
 
   const activeOccupants: PreviousOccupant[] = Object.values(previous.beds).flatMap(patient => [
     ...(patient?.patientName?.trim()
-      ? [{ patient, fromClinicalCrib: false, lookupRun: patient.rut ?? '' }]
+      ? [{ patient, fromClinicalCrib: false, lookupRun: patient.rut ?? '', isActive: true }]
       : []),
     ...(patient?.clinicalCrib?.patientName?.trim()
       ? [
@@ -101,25 +109,37 @@ export const previousCensusEgresoCandidates = (
                 patient.rut
               ) ||
               '',
+            isActive: true,
           },
         ]
       : []),
   ]);
-  const recordedOccupants: PreviousOccupant[] = previous.discharges
-    .filter(movement => !movement.deletedAt && movement.originalData)
+  const recordedOccupants: PreviousOccupant[] = [
+    ...(previous.discharges ?? []),
+    ...(previous.transfers ?? []),
+    ...(previous.cma ?? []),
+  ]
+    .filter(
+      movement =>
+        !movement.deletedAt && Boolean(movement.originalData || movement.clinicalEpisodeId)
+    )
     .map(movement => {
-      const patient = {
-        ...movement.originalData!,
-        clinicalEpisodeId: movement.clinicalEpisodeId || movement.originalData!.clinicalEpisodeId,
+      const patient: PreviousOccupantPatient = {
+        clinicalEpisodeId: movement.clinicalEpisodeId || movement.originalData?.clinicalEpisodeId,
         patientName: movement.patientName,
-        rut: movement.rut ?? movement.originalData!.rut,
+        rut: movement.rut ?? movement.originalData?.rut ?? '',
+        bedMode: movement.originalData?.bedMode,
+        documentType: movement.originalData?.documentType,
+        neonatalMaternalRut: movement.originalData?.neonatalMaternalRut,
       };
       return {
         patient,
-        fromClinicalCrib: movement.isNested === true || patient.bedMode === 'Cuna',
+        fromClinicalCrib:
+          ('isNested' in movement && movement.isNested === true) || patient.bedMode === 'Cuna',
         lookupRun:
           patient.rut ||
           (isValidRut(patient.neonatalMaternalRut ?? '') ? patient.neonatalMaternalRut! : ''),
+        isActive: false,
       };
     });
   const occupants = [
@@ -135,11 +155,27 @@ export const previousCensusEgresoCandidates = (
       ])
     ).values(),
   ];
-  const occupantIdentityCount = new Map<string, number>();
+  const occupantsByIdentity = new Map<string, PreviousOccupant[]>();
   for (const occupant of occupants) {
     const identity = occupantIdentityWithoutDay({ ...occupant.patient, rut: occupant.lookupRun });
-    occupantIdentityCount.set(identity, (occupantIdentityCount.get(identity) ?? 0) + 1);
+    const existing = occupantsByIdentity.get(identity) ?? [];
+    occupantsByIdentity.set(identity, [...existing, occupant]);
   }
+  // One identity may legitimately hold one active episode plus earlier recorded outcomes (alta,
+  // traslado or CMA) on a same-day readmission, provided at most one bed is active and every
+  // episode carries a distinct numeric encounter ID so exact lookup can separate them safely.
+  const canDisambiguateIdentity = (identity: string): boolean => {
+    const group = occupantsByIdentity.get(identity) ?? [];
+    if (group.length === 0) return false;
+    if (group.length === 1) return true;
+    const activeCount = group.filter(item => item.isActive).length;
+    if (activeCount > 1) return false;
+    const episodeIds = group.map(item => item.patient.clinicalEpisodeId?.trim() ?? '');
+    return (
+      episodeIds.every(episodeId => /^\d+$/.test(episodeId)) &&
+      new Set(episodeIds).size === group.length
+    );
+  };
 
   return occupants.flatMap(({ patient, fromClinicalCrib, lookupRun }) => {
     const encounterId = patient.clinicalEpisodeId?.trim() ?? '';
@@ -147,7 +183,7 @@ export const previousCensusEgresoCandidates = (
     if (
       !normalizePatientRut(lookupRun) ||
       !/^\d+$/.test(encounterId) ||
-      occupantIdentityCount.get(patientIdentity) !== 1
+      !canDisambiguateIdentity(patientIdentity)
     )
       return [];
     const matchingRows = eligibleRows.filter(

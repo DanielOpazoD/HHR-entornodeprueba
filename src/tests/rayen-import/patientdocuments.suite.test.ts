@@ -598,4 +598,80 @@ describe('previousCensusEgresoCandidates', () => {
       }),
     ]);
   });
+
+  it('includes recorded transfers and CMA alongside an active same-day readmission with distinct episodes', () => {
+    const selected = previousRecord();
+    selected.date = reportDate;
+    selected.beds = {
+      H5C1: {
+        ...selected.beds.H5C1,
+        clinicalEpisodeId: '2002',
+        clinicalCrib: undefined,
+      },
+    };
+    selected.transfers = [
+      {
+        id: 'transfer-1',
+        clinicalEpisodeId: '2001',
+        patientName: baseRow.patientName,
+        rut: RUN,
+        bedId: 'H5C1',
+        originalData: { ...selected.beds.H5C1, clinicalEpisodeId: '2001' },
+      } as never,
+    ];
+
+    const candidates = previousCensusEgresoCandidates(
+      selected,
+      [{ ...baseRow, fechaEgreso: '13-09-2026 16:13' }],
+      reportDate
+    );
+    expect(candidates.map(candidate => candidate.encounterId).sort()).toEqual(['2001', '2002']);
+
+    selected.transfers = [];
+    selected.cma = [
+      {
+        id: 'cma-1',
+        clinicalEpisodeId: '2003',
+        patientName: baseRow.patientName,
+        rut: RUN,
+        originalBedId: 'H5C1',
+      } as never,
+    ];
+    const cmaCandidates = previousCensusEgresoCandidates(
+      selected,
+      [{ ...baseRow, fechaEgreso: '13-09-2026 16:13' }],
+      reportDate
+    );
+    expect(cmaCandidates.map(candidate => candidate.encounterId).sort()).toEqual(['2002', '2003']);
+  });
+
+  it('fails closed when a recorded transfer lacks an episode ID alongside an active readmission', () => {
+    const selected = previousRecord();
+    selected.date = reportDate;
+    selected.beds = {
+      H5C1: {
+        ...selected.beds.H5C1,
+        clinicalEpisodeId: '2002',
+        clinicalCrib: undefined,
+      },
+    };
+    selected.transfers = [
+      {
+        id: 'legacy-transfer',
+        clinicalEpisodeId: '',
+        patientName: baseRow.patientName,
+        rut: RUN,
+        bedId: 'H5C1',
+        originalData: { ...selected.beds.H5C1, clinicalEpisodeId: '' },
+      } as never,
+    ];
+
+    expect(
+      previousCensusEgresoCandidates(
+        selected,
+        [{ ...baseRow, fechaEgreso: '13-09-2026 16:13' }],
+        reportDate
+      )
+    ).toEqual([]);
+  });
 });

@@ -7,6 +7,7 @@ import {
   normalizeRut,
 } from '@/utils/rutUtils';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
+import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { EgresoReportRow } from '../contracts/egresoReport';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
@@ -16,7 +17,7 @@ import {
   parseStatisticalEgresoInstant,
 } from '../mapping/reportEgresoDateTime';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
-import { correctedStamp } from './egresoReportPolicy';
+import { correctedStamp, parsePrintedReportStamp } from './egresoReportPolicy';
 import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 import {
@@ -54,6 +55,40 @@ const exactDay = (timestamp: string): string => timestamp.slice(0, 10);
 const exactTime = (timestamp: string): string => timestamp.slice(11, 16);
 const censusDay = (timestamp: string): string | undefined =>
   resolveClinicalDayForDateTime(exactDay(timestamp), exactTime(timestamp));
+
+/** Matches a verified candidate's Rapa Nui clock against a bulk row's printed or converted clock. */
+const matchesRowReportClock = (row: EgresoReportRow, candidate: EgresoReportRow): boolean => {
+  const candidateTime = candidate.correctedTime;
+  const candidateCalendarDay =
+    candidate.correctedCalendarDay ??
+    (candidate.correctedDay && candidateTime
+      ? calendarDateForMovement(candidate.correctedDay, candidateTime)
+      : undefined);
+  if (!candidateCalendarDay || !candidateTime) return false;
+
+  const printed = parsePrintedReportStamp(row.fechaEgreso);
+  if (printed && candidateCalendarDay === printed.day && candidateTime === printed.time) {
+    return true;
+  }
+
+  const stamped = correctedStamp(
+    row.fechaEgreso,
+    row.correctedDay,
+    row.correctedTime,
+    row.correctedCalendarDay
+  );
+  const convertedCalendarDay =
+    stamped.correctedCalendarDay ??
+    (stamped.correctedDay && stamped.correctedTime
+      ? calendarDateForMovement(stamped.correctedDay, stamped.correctedTime)
+      : undefined);
+  return Boolean(
+    convertedCalendarDay &&
+    stamped.correctedTime &&
+    candidateCalendarDay === convertedCalendarDay &&
+    candidateTime === stamped.correctedTime
+  );
+};
 
 // Jasper repeats one administrative event for each principal diagnosis. This only groups
 // lookup work: a unique source episode and the official PDF must still verify every row.
@@ -110,32 +145,39 @@ const enrichFromGestionCamas = async (
   // A letter other than the final K makes the document a passport: its digits never query a RUN.
   const rowKey = (row: EgresoReportRow): string =>
     hasNonRutLetter(row.run) ? '' : digitRowKey(row);
-  const exactCandidatesByIdentity = new Map(
-    (dependencies.previousCensusCandidates ?? []).map(candidate => [
-      previousCensusEgresoIdentity(
-        candidate.run,
-        candidate.patientName,
-        candidate.dischargeDay ?? reportDate
-      ),
-      candidate,
-    ])
-  );
-  const exactCandidateByRow = new Map<EgresoReportRow, PreviousCensusEgresoCandidate>();
+  const exactCandidatesByIdentity = new Map<string, PreviousCensusEgresoCandidate[]>();
+  for (const candidate of dependencies.previousCensusCandidates ?? []) {
+    const identity = previousCensusEgresoIdentity(
+      candidate.run,
+      candidate.patientName,
+      candidate.dischargeDay ?? reportDate
+    );
+    if (!identity) continue;
+    const existing = exactCandidatesByIdentity.get(identity) ?? [];
+    if (!existing.some(entry => entry.encounterId === candidate.encounterId)) {
+      exactCandidatesByIdentity.set(identity, [...existing, candidate]);
+    }
+  }
+  const exactCandidatesByRow = new Map<EgresoReportRow, PreviousCensusEgresoCandidate[]>();
   for (const row of rows) {
     // The census's own episode for this person (digits, name and day) is asked by episode, not
     // by digits: a document with a letter in the middle keeps this route.
-    if (hasPassportShapeBeforeLetterRule(row.run)) continue;
+    if (hasPassportShapeBeforeLetterRule(row.run) || row.encounterId) continue;
     const identity = previousCensusEgresoRowIdentity(row);
-    const candidate = exactCandidatesByIdentity.get(identity);
-    if (candidate && !row.encounterId && !dependencies.alreadyApplied?.(row, candidate)) {
-      exactCandidateByRow.set(row, candidate);
+    const candidates = exactCandidatesByIdentity.get(identity);
+    if (!candidates?.length) continue;
+    const pendingCandidates = candidates.filter(
+      candidate => !dependencies.alreadyApplied?.(row, candidate)
+    );
+    if (pendingCandidates.length > 0) {
+      exactCandidatesByRow.set(row, pendingCandidates);
     }
   }
 
   const keys = new Map<string, EgresoReportRow>();
   const ambiguousKeys = new Set<string>();
   for (const row of rows) {
-    if (exactCandidateByRow.has(row)) continue;
+    if (exactCandidatesByRow.has(row)) continue;
     const key = rowKey(row);
     if (!key || ambiguousKeys.has(key) || dependencies.alreadyApplied?.(row)) continue;
     if (keys.has(key) && !sameDischargeEvent(keys.get(key)!, row)) {
@@ -146,7 +188,7 @@ const enrichFromGestionCamas = async (
     }
   }
   const enrichedByKey = new Map<string, EgresoReportRow>();
-  const enrichedByRow = new Map<EgresoReportRow, EgresoReportRow>();
+  const verifiedByRow = new Map<EgresoReportRow, EgresoReportRow[]>();
   // Such a row used to be looked up by its digits. It no longer is, and unless the census's own
   // episode confirms the discharge it waits for review, exactly where that lookup applied (a row
   // of this report's day): rows it never covered keep their previous handling.
@@ -156,16 +198,23 @@ const enrichFromGestionCamas = async (
     ...row,
     exactEpisodeVerification: 'unverified',
   });
+  const resolveVerifiedRow = (row: EgresoReportRow): EgresoReportRow | undefined => {
+    const matches = verifiedByRow.get(row) ?? [];
+    if (matches.length === 1) return matches[0];
+    if (matches.length <= 1) return undefined;
+    // Two verified discharges of the same person on one day only resolve when one uniquely
+    // matches this row's printed or island-converted calendar clock; ties stay unverified.
+    const clockMatches = matches.filter(candidate => matchesRowReportClock(row, candidate));
+    return clockMatches.length === 1 ? clockMatches[0] : undefined;
+  };
   const withVerificationState = (row: EgresoReportRow): EgresoReportRow => {
-    if (exactCandidateByRow.has(row)) {
-      return enrichedByRow.get(row) ?? { ...row, exactEpisodeVerification: 'unverified' };
+    if (exactCandidatesByRow.has(row)) {
+      return resolveVerifiedRow(row) ?? unverified(row);
     }
     const key = rowKey(row);
     if (!key) return needsReviewAsForeignLetterDocument(row) ? unverified(row) : row;
     const enriched = enrichedByKey.get(key);
-    return enriched
-      ? { ...enriched, diagnostico: row.diagnostico }
-      : { ...row, exactEpisodeVerification: 'unverified' };
+    return enriched ? { ...enriched, diagnostico: row.diagnostico } : unverified(row);
   };
 
   const keyedTargets = [...keys.entries()].map(([key, row]) => ({
@@ -177,17 +226,31 @@ const enrichFromGestionCamas = async (
       dischargeDay: key.split('|')[1],
     },
   }));
-  const exactTargets = [...exactCandidateByRow.entries()].map(([row, candidate]) => ({
-    key: `episode:${candidate.encounterId}`,
-    row,
-    target: candidate,
-  }));
+  const exactTargets = [...exactCandidatesByRow.entries()].flatMap(([row, candidates]) =>
+    candidates.map(candidate => ({
+      key: `episode:${candidate.encounterId}`,
+      row,
+      target: candidate,
+    }))
+  );
+  const uniqueExactLookupTargets = [
+    ...new Map(
+      exactTargets.map(({ target }) => [
+        `${target.encounterId}|${target.run}|${target.dischargeDay ?? ''}`,
+        target,
+      ])
+    ).values(),
+  ];
   const targets = [...keyedTargets, ...exactTargets];
   if (targets.length === 0) return rows.map(withVerificationState);
 
   let lookupResults: EgresoLookupResult[];
   try {
-    lookupResults = (await dependencies.lookupEgresos(targets.map(item => item.target))) ?? [];
+    lookupResults =
+      (await dependencies.lookupEgresos([
+        ...keyedTargets.map(item => item.target),
+        ...uniqueExactLookupTargets,
+      ])) ?? [];
   } catch {
     return rows.map(withVerificationState);
   }
@@ -290,8 +353,14 @@ const enrichFromGestionCamas = async (
             ? {}
             : { dischargeStatus: evidence.isDead ? ('Fallecido' as const) : ('Vivo' as const) }),
         };
-        if (target.encounterId) enrichedByRow.set(row, enriched);
-        else enrichedByKey.set(key, enriched);
+        if (target.encounterId) {
+          const verified = verifiedByRow.get(row) ?? [];
+          if (!verified.some(entry => entry.encounterId === enriched.encounterId)) {
+            verifiedByRow.set(row, [...verified, enriched]);
+          }
+        } else {
+          enrichedByKey.set(key, enriched);
+        }
       } catch {
         // Preserve discovery evidence, but never let it mutate an episode without exact proof.
       }

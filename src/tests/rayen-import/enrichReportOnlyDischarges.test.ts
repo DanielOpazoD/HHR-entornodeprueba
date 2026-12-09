@@ -488,3 +488,122 @@ it('does not accept a personal maternal report as the blank-RUN newborn discharg
   });
   expect(result).toEqual([{ ...row, exactEpisodeVerification: 'unverified' }]);
 });
+
+describe('same-day readmission multi-candidate exact verification', () => {
+  it('queries both episodes sharing identity instead of overwriting the discharged one with the active readmission', async () => {
+    const lookupEgresos = vi.fn().mockResolvedValue([
+      {
+        run: row.run,
+        encounterId: '143321',
+        egreso: { id: '143321', hasAdministrativeDischarge: true },
+      },
+      {
+        run: row.run,
+        encounterId: '143322',
+        egreso: { id: '143322', hasAdministrativeDischarge: false },
+      },
+    ]);
+    const result = await enrichReportOnlyDischarges([row], '2026-08-13', {
+      lookupEgresos,
+      fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: 'cGRm' }),
+      extractText: vi.fn().mockResolvedValue(statisticalText),
+      previousCensusCandidates: [
+        {
+          run: row.run,
+          patientName: row.patientName,
+          encounterId: '143321',
+          dischargeDay: '2026-08-13',
+          fromClinicalCrib: false,
+        },
+        {
+          run: row.run,
+          patientName: row.patientName,
+          encounterId: '143322',
+          dischargeDay: '2026-08-13',
+          fromClinicalCrib: false,
+        },
+      ],
+    });
+
+    expect(lookupEgresos).toHaveBeenCalledWith([
+      expect.objectContaining({ encounterId: '143321' }),
+      expect.objectContaining({ encounterId: '143322' }),
+    ]);
+    expect(result[0]).toMatchObject({
+      encounterId: '143321',
+      exactEpisodeVerification: 'verified',
+      correctedDay: '2026-08-13',
+      correctedTime: '20:29',
+    });
+  });
+
+  it('disambiguates two verified same-day discharges by exact clock and fails closed on ties', async () => {
+    const firstPdf = statisticalText.replace(
+      '29 EGRESO 2 0 - 2 9 1 3 - 0 8 - 2 6',
+      '29 EGRESO 1 4 - 1 3 1 3 - 0 8 - 2 6'
+    );
+    const secondPdf = statisticalText; // 20:29 Rapa Nui (22:29 mainland)
+    const fetchStatisticalDischarge = vi.fn().mockImplementation(async (encounterId: string) => ({
+      base64: Buffer.from(encounterId).toString('base64'),
+    }));
+    const extractText = vi.fn().mockImplementation(async (buffer: ArrayBuffer) => {
+      const id = Buffer.from(buffer).toString('utf8');
+      return id === '143321' ? firstPdf : secondPdf;
+    });
+    const candidates = [
+      {
+        run: row.run,
+        patientName: row.patientName,
+        encounterId: '143321',
+        dischargeDay: '2026-08-13',
+        fromClinicalCrib: false,
+      },
+      {
+        run: row.run,
+        patientName: row.patientName,
+        encounterId: '143322',
+        dischargeDay: '2026-08-13',
+        fromClinicalCrib: false,
+      },
+    ];
+    const lookupEgresos = vi.fn().mockResolvedValue([
+      { run: row.run, encounterId: '143321', egreso: { id: '143321' } },
+      { run: row.run, encounterId: '143322', egreso: { id: '143322' } },
+    ]);
+
+    const resolved = await enrichReportOnlyDischarges(
+      [{ ...row, fechaEgreso: '13-08-2026 16:13' }, row],
+      '2026-08-13',
+      {
+        lookupEgresos,
+        fetchStatisticalDischarge,
+        extractText,
+        previousCensusCandidates: candidates,
+      }
+    );
+    expect(resolved[0]).toMatchObject({
+      encounterId: '143321',
+      exactEpisodeVerification: 'verified',
+      correctedTime: '14:13',
+    });
+    expect(resolved[1]).toMatchObject({
+      encounterId: '143322',
+      exactEpisodeVerification: 'verified',
+      correctedTime: '20:29',
+    });
+
+    const ambiguous = await enrichReportOnlyDischarges(
+      [{ ...row, fechaEgreso: '13-08-2026 18:00' }],
+      '2026-08-13',
+      {
+        lookupEgresos,
+        fetchStatisticalDischarge,
+        extractText,
+        previousCensusCandidates: candidates,
+      }
+    );
+    expect(ambiguous).toEqual([
+      { ...row, fechaEgreso: '13-08-2026 18:00', exactEpisodeVerification: 'unverified' },
+    ]);
+  });
+});
