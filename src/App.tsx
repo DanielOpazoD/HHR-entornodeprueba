@@ -55,7 +55,7 @@ const preparePostLogin = () =>
   );
 
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
-  <VersionProvider>
+  <VersionProvider deferInitialCheck>
     <VersionMismatchOverlay />
     {children}
   </VersionProvider>

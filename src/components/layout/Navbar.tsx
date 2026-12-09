@@ -15,6 +15,7 @@ import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { getVisibleAppModules } from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
+import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import { useNotification } from '@/context/UIContext';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
@@ -75,7 +76,10 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   const { currentUser, role, remoteSyncStatus } = useAuth();
   const visibleModules = getVisibleAppModules(role);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
-  const userAvatar = useUserAvatarProfile(currentUser, { enabled: !hideRuntimeIndicators });
+  const postRemoteStartupReady = usePostRemoteStartupReady();
+  const userAvatar = useUserAvatarProfile(currentUser, {
+    enabled: !hideRuntimeIndicators && postRemoteStartupReady,
+  });
   const { success, error: notifyError } = useNotification();
 
   const fileInputRef = useRef<HTMLInputElement>(null);

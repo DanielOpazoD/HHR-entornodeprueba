@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import { CURRENT_SCHEMA_VERSION } from '@/constants/version';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import {
   assessRemoteRuntimeContract,
@@ -37,7 +38,10 @@ interface VersionContextType {
 const VersionContext = createContext<VersionContextType | undefined>(undefined);
 const versionLogger = createScopedLogger('VersionContext');
 
-export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export const VersionProvider: React.FC<{
+  children: ReactNode;
+  deferInitialCheck?: boolean;
+}> = ({ children, deferInitialCheck = false }) => {
   const [isOutdated, setIsOutdated] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState<number | null>(null);
   const [runtimeContract, setRuntimeContract] = useState<RemoteRuntimeContract | null>(null);
@@ -130,7 +134,14 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   useEffect(() => {
     mounted.current = true;
-    void checkRuntimeContract();
+    const cancelInitialCheck = deferInitialCheck
+      ? scheduleWhenIdle(() => {
+          void checkRuntimeContract();
+        }, 2_000)
+      : (() => {
+          void checkRuntimeContract();
+          return () => undefined;
+        })();
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       void checkRuntimeContract();
@@ -157,13 +168,14 @@ export const VersionProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     return () => {
       mounted.current = false;
+      cancelInitialCheck();
       checkController.current?.abort();
       checkController.current = null;
       window.clearInterval(interval);
       window.removeEventListener('focus', checkRuntimeContractOnResume);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [checkRuntimeContract]);
+  }, [checkRuntimeContract, deferInitialCheck]);
 
   const contextValue = useMemo<VersionContextType>(
     () => ({

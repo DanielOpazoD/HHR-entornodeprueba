@@ -11,6 +11,7 @@ import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRun
 import { canReadClinicalDocuments } from '@/shared/access/clinicalDocumentAccessPolicy';
 import { useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
+import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { useDeferredCensusEnhancement } from '@/features/census/hooks/useDeferredCensusEnhancement';
 
@@ -58,10 +59,14 @@ export const useCensusTableBindingsModel = ({
   accessProfile = 'default',
 }: UseCensusTableBindingsModelParams) => {
   const { remoteSyncStatus } = useAuth();
+  const postRemoteStartupReady = usePostRemoteStartupReady();
   const tableViewModel = useCensusTableRuntime({ currentDateString });
   const canReadClinical = canReadClinicalDocuments(tableViewModel.role);
   const canResolveClinicalDocumentPresence = useDeferredCensusEnhancement(
-    Boolean(tableViewModel.beds) && canReadClinical && remoteSyncStatus === 'ready'
+    Boolean(tableViewModel.beds) &&
+      canReadClinical &&
+      remoteSyncStatus === 'ready' &&
+      postRemoteStartupReady
   );
   const clinicalDocumentCountsByBedId = useClinicalDocumentPresenceByBed({
     unifiedRows: tableViewModel.unifiedRows,

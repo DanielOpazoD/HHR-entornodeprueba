@@ -122,19 +122,22 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     () => false
   );
   const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isGenuineLocalOnly = auth.remoteSyncState
+    ? auth.remoteSyncState.mode === 'local_only'
+    : auth.remoteSyncStatus === 'local_only';
   const isRemoteSettled =
     ui.currentModule !== 'CENSUS' ||
     hasOpeningDayRemoteConfirmed ||
     dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
     dailyRecordHook.bootstrapPhase === 'remote_record_timeout' ||
-    auth.remoteSyncStatus === 'local_only' ||
+    isGenuineLocalOnly ||
     (isCensusSettled && isBrowserOffline);
   const isPostRemoteStartupReady = useCensusStartupReady(isRemoteSettled, 2_000);
   const isAppCheckReady =
     hasOpeningDayRemoteConfirmed ||
     dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
     dailyRecordHook.bootstrapPhase === 'remote_record_timeout' ||
-    auth.remoteSyncStatus === 'local_only';
+    isGenuineLocalOnly;
   useDeferredAppCheckActivation({
     enabled: true,
     ready: isAppCheckReady,

@@ -17,6 +17,7 @@ import { broadcastLogout } from '@/services/auth/authBroadcastChannel';
 import { clearCachedUserAvatarProfiles } from '@/services/user-profile/userAvatarProfileCache';
 import { flushPendingAuditEvents } from '@/services/admin/auditPendingEvents';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 
 export const getE2EBootstrapUser = (): AuthUser | null => {
   if (typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
@@ -126,7 +127,10 @@ const settleWithin = (task: Promise<unknown>, budgetMs: number): Promise<void> =
  */
 export const useLogoutAuditPreload = (userId: string | undefined): void => {
   useEffect(() => {
-    if (userId) void loadAuditPort().catch(() => undefined);
+    if (!userId) return undefined;
+    return scheduleWhenIdle(() => {
+      void loadAuditPort().catch(() => undefined);
+    }, 1_500);
   }, [userId]);
 };
 

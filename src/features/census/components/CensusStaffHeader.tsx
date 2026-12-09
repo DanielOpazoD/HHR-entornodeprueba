@@ -17,6 +17,7 @@ import {
 import { useCensusToolbarMenuTarget } from '@/context/CensusToolbarMenuTargetContext';
 import { useCensusStaffActions } from '../hooks/useCensusStaffActions';
 import { useStaffContext } from '@/context/StaffContext';
+import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import { buildCensusStaffHeaderReadModel } from '@/features/census/controllers/censusStaffHeaderReadModel';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { DetailedStaffingRole } from '@/types/domain/dailyRecordStaffingDetails';
@@ -83,6 +84,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
 
   const { updateShiftStaff, updateDetailedStaffing } = useCensusStaffActions();
   const { nursesList, tensList, professionalsCatalog = [] } = useStaffContext();
+  const postRemoteStartupReady = usePostRemoteStartupReady();
   const [activeDetail, setActiveDetail] = React.useState<{
     role: DetailedStaffingRole;
     date: string;
@@ -150,13 +152,17 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
 
           {!readOnly && !readModel.specialistAccess && (
             <div className="census-toolbar-sync w-60 max-w-full shrink-0 self-stretch">
-              <Suspense fallback={<RayenOperationsLoadingCard />}>
-                <RayenImportButton
-                  selectedDate={selectedDate}
-                  autoStartRequestId={rayenBootstrapRequestId}
-                  onAutoStartHandled={onRayenBootstrapHandled}
-                />
-              </Suspense>
+              {postRemoteStartupReady || Boolean(rayenBootstrapRequestId) ? (
+                <Suspense fallback={<RayenOperationsLoadingCard />}>
+                  <RayenImportButton
+                    selectedDate={selectedDate}
+                    autoStartRequestId={rayenBootstrapRequestId}
+                    onAutoStartHandled={onRayenBootstrapHandled}
+                  />
+                </Suspense>
+              ) : (
+                <RayenOperationsLoadingCard />
+              )}
             </div>
           )}
 
