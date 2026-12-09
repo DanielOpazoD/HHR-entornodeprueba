@@ -298,13 +298,13 @@ describe('MoaHelpButton', () => {
       const character = within(companion).getByRole('button', { name: 'Jugar con Moa' });
       expect(character).toHaveAttribute('data-gesture', 'welcome');
       const welcome = companion.querySelector('.moa-scene-frames')!;
-      expect(welcome).toHaveAttribute('src', '/images/moa/moa-wave-v2.png');
+      expect(welcome).toHaveAttribute('src', '/images/moa/moa-wave-v2.webp');
       fireEvent.load(welcome);
       fireEvent.animationEnd(welcome);
       expect(character).toHaveAttribute('data-gesture', 'idle');
       expect(within(companion).getByTestId('moa-mascot')).toHaveAttribute(
         'src',
-        '/images/moa/moa-wave-v2.png'
+        '/images/moa/moa-wave-v2.webp'
       );
     });
 

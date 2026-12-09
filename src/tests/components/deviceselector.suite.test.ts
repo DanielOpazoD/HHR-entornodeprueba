@@ -349,10 +349,10 @@ describe('moaSceneAssets', () => {
     it('provides six distinct transparent retina frames per scene within a bounded payload', async () => {
       let totalBytes = 0;
       for (const scene of moaScenes) {
-        const file = `public/images/moa/moa-${scene}-v2.png`;
+        const file = `public/images/moa/moa-${scene}-v2.webp`;
         const bytes = (await fs.stat(file)).size;
         totalBytes += bytes;
-        expect(bytes, scene).toBeLessThan(300_000);
+        expect(bytes, scene).toBeLessThan(100_000);
         const metadata = await sharp(file).metadata();
         expect([metadata.width, metadata.height, metadata.hasAlpha], scene).toEqual([
           1728,
@@ -375,7 +375,7 @@ describe('moaSceneAssets', () => {
         }
         expect(frames.size, scene).toBe(6);
       }
-      expect(totalBytes).toBeLessThan(4 * 1024 * 1024);
+      expect(totalBytes).toBeLessThan(1.2 * 1024 * 1024);
     });
   });
 });
