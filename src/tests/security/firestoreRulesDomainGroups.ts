@@ -561,7 +561,7 @@ export function registerFirestoreRulesDomainGroups({
     const transferPath = 'hospitals/H1/transferRequests/TR-1';
 
     it('Allows clinical staff to read historical transfer requests', async () => {
-      await setupDoc(admin(), transferPath, { status: 'REQUESTED' });
+      await setupDocBypass(transferPath, { status: 'REQUESTED' });
 
       await assertSucceeds(nurse().doc(transferPath).get());
       await assertSucceeds(admin().doc(transferPath).get());
@@ -569,7 +569,7 @@ export function registerFirestoreRulesDomainGroups({
     });
 
     it('Blocks all client creates, updates and deletes on transfer requests (including admin)', async () => {
-      await setupDoc(admin(), transferPath, { status: 'REQUESTED' });
+      await setupDocBypass(transferPath, { status: 'REQUESTED' });
 
       await assertFails(
         nurse().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
@@ -591,7 +591,7 @@ export function registerFirestoreRulesDomainGroups({
     const lockoutPath = 'hospitals/H1/prescriptionPinLockouts/source-hash-1';
 
     it('Denies all client reads and writes even for admins', async () => {
-      await setupDoc(admin(), lockoutPath, { failedAttempts: 3 });
+      await setupDocBypass(lockoutPath, { failedAttempts: 3 });
 
       await assertFails(admin().doc(lockoutPath).get());
       await assertFails(nurse().doc(lockoutPath).get());
