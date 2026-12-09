@@ -26,7 +26,7 @@ export const resolveCensusEmailRecipients = (recipients?: string[]): string[] =>
 
 interface TriggerEmailParams {
   date: string;
-  records: CensusExportRecord[];
+  records?: CensusExportRecord[];
   recipients?: string[];
   nursesSignature?: string;
   body?: string;
@@ -43,23 +43,14 @@ export const triggerCensusEmail = async (
     allowDevEmailSendRaw: import.meta.env.VITE_ALLOW_DEV_EMAIL_SEND,
     endpointRaw: import.meta.env.VITE_CENSUS_EMAIL_ENDPOINT,
   });
-  const {
-    date,
-    records,
-    recipients,
-    nursesSignature,
-    body,
-    userEmail,
-    userRole,
-    sheetDescriptors,
-  } = params;
+  const { date, records, recipients, nursesSignature, body, userEmail, userRole } = params;
 
   assertCensusEmailSendingAllowed({
     isDevelopment: import.meta.env.DEV,
     allowDevelopmentEmailSend,
     date,
     recipients,
-    recordCount: records.length,
+    recordCount: records?.length ?? 0,
     disabledMessage: getDevelopmentSendDisabledMessage(),
     endpoint,
   });
@@ -72,11 +63,9 @@ export const triggerCensusEmail = async (
     userRole,
     body: buildCensusEmailRequestBody({
       date,
-      records,
       recipients: finalRecipients,
       nursesSignature,
       body,
-      sheetDescriptors,
     }),
   });
 

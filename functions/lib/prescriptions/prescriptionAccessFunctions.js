@@ -32,6 +32,7 @@ const {
 } = require('./prescriptionUploadReadSupport');
 const {
   PIN_HASH_ALGORITHM,
+  PIN_POLICY_VERSION,
   PIN_SCRYPT_PARAMS,
   generatePinSalt,
   hashPin,
@@ -253,7 +254,11 @@ const createListUploadPatientOptionsHandler =
     const date = resolveIsoDate(payload.date);
     assertReadonlyUploadDateAllowed(date);
     const optionsResult = await resolveUploadPatientOptionsForDate(firestore, date);
-    const tokenSecret = access.pinSalt || (await readPickerTokenSecret(firestore));
+    const tokenSecret =
+      access.pinSalt ||
+      (await readPickerTokenSecret(firestore, {
+        requireConfiguredSecret: !access.isAuthenticatedStaff,
+      }));
     return {
       date,
       ...sanitizePickerOptionsForTransport(optionsResult, {
@@ -269,11 +274,18 @@ const createListUploadReadonlyRecordsHandler =
   /** @param {JsonRecord | null | undefined} data @param {CallableContextLike} [context] */
   async (data, context) => {
     const payload = data || {};
-    await resolveUploadPickerAccess({ firestore, context, payload, resolveRoleForEmail });
+    const access = await resolveUploadPickerAccess({
+      firestore,
+      context,
+      payload,
+      resolveRoleForEmail,
+    });
 
     const date = resolveIsoDate(payload.date);
     assertReadonlyUploadDateAllowed(date);
-    const records = await listPrescriptionRecordsForDate(firestore, storage, date);
+    const records = await listPrescriptionRecordsForDate(firestore, storage, date, {
+      includeSensitiveData: access.isAuthenticatedStaff,
+    });
     return { date, records };
   };
 
@@ -449,8 +461,12 @@ const createSetPinHandler =
         pinSalt: salt,
         pinHashAlgorithm: PIN_HASH_ALGORITHM,
         pinHashParams: PIN_SCRYPT_PARAMS,
+        pinPolicyVersion: PIN_POLICY_VERSION,
         failedAttempts: 0,
         lockedUntil: null,
+        globalFailedAttempts: 0,
+        globalFailureWindowStartedAt: null,
+        globalLockedUntil: null,
         pinUpdatedAt: new Date().toISOString(),
         pinUpdatedBy: String(context?.auth?.token?.email || '') || null,
       },

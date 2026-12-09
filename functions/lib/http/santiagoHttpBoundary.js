@@ -82,6 +82,26 @@ const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1
  */
 
 /**
+ * Resolves the canonical CORS origin list shared by Santiago HTTP and Callable functions.
+ * Deploy previews stay blocked unless `HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS === 'true'`;
+ * local dev origins are enabled in the Firebase Emulator or when explicitly opted in.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Array<string | RegExp>}
+ */
+const resolveAllowedCorsOrigins = (env = process.env) => {
+  /** @type {Array<string | RegExp>} */
+  const origins = [...ALLOWED_ORIGINS];
+  if (env.HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS === 'true') {
+    origins.push(PREVIEW_ORIGIN);
+  }
+  if (env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS === 'true' || env.FUNCTIONS_EMULATOR === 'true') {
+    origins.push(LOCAL_DEV_ORIGIN);
+  }
+  return origins;
+};
+
+/**
  * @param {string | null | undefined} origin
  * @returns {boolean}
  */
@@ -91,7 +111,11 @@ const isOriginAllowed = origin => {
   if (process.env.HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin)) {
     return true;
   }
-  return process.env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS === 'true' && LOCAL_DEV_ORIGIN.test(origin);
+  return (
+    (process.env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS === 'true' ||
+      process.env.FUNCTIONS_EMULATOR === 'true') &&
+    LOCAL_DEV_ORIGIN.test(origin)
+  );
 };
 
 /**
@@ -381,5 +405,6 @@ module.exports = {
   isOriginAllowed,
   parseSantiagoJsonBody,
   readResponseWithinLimit,
+  resolveAllowedCorsOrigins,
   resolveRequestClientKey,
 };

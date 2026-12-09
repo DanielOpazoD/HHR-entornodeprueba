@@ -105,6 +105,11 @@
         allow delete: if canEdit();
       }
       
+      // Server-only per-source QR PIN lockout buckets (auto-expire 24h via Firestore TTL on expireAt).
+      match /prescriptionPinLockouts/{sourceKey} {
+        allow read, write: if false;
+      }
+
       match /exportPasswords/{passwordId} {
         allow read, write: if isAdmin();
       }
@@ -116,10 +121,10 @@
         allow update, delete: if false;
       }
       
+      // Legacy read-only collection (no active client or server writers).
       match /transferRequests/{transferId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canEdit() && isValidTransferRequestWrite();
-        allow delete: if isAdmin();
+        allow create, update, delete: if false;
       }
       
       match /transferHistory/{transferId} {

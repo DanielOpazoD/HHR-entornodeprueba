@@ -45,42 +45,65 @@ const getUploadQuotaRef = firestore =>
       getHospitalRef(firestore).collection('config').doc('prescriptionsUploadQuota')
     )
   );
+/** @param {PrescriptionFirestore} firestore @returns {FirestoreCollectionRefLike} */
+const getFunctionsTelemetryRef = firestore =>
+  /** @type {FirestoreCollectionRefLike} */ (
+    /** @type {unknown} */ (getHospitalRef(firestore).collection('functionsTelemetry'))
+  );
 /** @param {PrescriptionFirestore} firestore @param {string} date @returns {FirestoreDocumentRefLike} */
 const getDailyRecordRef = (firestore, date) =>
   /** @type {FirestoreDocumentRefLike} */ (
     /** @type {unknown} */ (getHospitalRef(firestore).collection('dailyRecords').doc(date))
   );
 
-const PICKER_TOKEN_FALLBACK_SECRET = 'hhr-picker-identity-v1';
+// Process-local fallback for authenticated staff when no PIN salt exists yet.
+const EPHEMERAL_PICKER_TOKEN_SECRET = crypto.randomBytes(32).toString('hex');
 
 /** @param {{ sourceDate?: string; key?: string; patientRut?: string; secret?: string | null }} params */
-const createPatientIdentityToken = ({ sourceDate, key, patientRut, secret }) =>
-  crypto
-    .createHmac('sha256', String(secret || PICKER_TOKEN_FALLBACK_SECRET))
+const createPatientIdentityToken = ({ sourceDate, key, patientRut, secret }) => {
+  const resolvedSecret = typeof secret === 'string' ? secret.trim() : '';
+  if (!resolvedSecret) {
+    throw new HttpsError(
+      'failed-precondition',
+      'No hay clave configurada para validar la selección de paciente.'
+    );
+  }
+  return crypto
+    .createHmac('sha256', resolvedSecret)
     .update(
       `${String(sourceDate || '')}|${String(key || '')}|${patientDocumentIdentityKey(patientRut)}`
     )
     .digest('hex')
     .slice(0, 24);
+};
 
 /** @param {unknown} candidate @param {unknown} expected */
 const tokensMatchTimingSafe = (candidate, expected) => {
   if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
   const left = Buffer.from(candidate, 'utf8');
   const right = Buffer.from(expected, 'utf8');
-  if (left.length !== right.length) return false;
-  return crypto.timingSafeEqual(left, right);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
-/** @param {PrescriptionFirestore} firestore */
-const readPickerTokenSecret = async firestore => {
+/** @param {PrescriptionFirestore} firestore @param {{ requireConfiguredSecret?: boolean }} [options] @returns {Promise<string>} */
+const readPickerTokenSecret = async (firestore, { requireConfiguredSecret = false } = {}) => {
   try {
     const snap = await getAccessConfigRef(firestore).get();
     const salt = snap?.exists ? snap.data()?.pinSalt : null;
-    return typeof salt === 'string' && salt.trim() ? salt : PICKER_TOKEN_FALLBACK_SECRET;
-  } catch {
-    return PICKER_TOKEN_FALLBACK_SECRET;
+    if (typeof salt === 'string' && salt.trim()) return salt;
+  } catch (error) {
+    if (requireConfiguredSecret) {
+      throw new HttpsError('unavailable', 'No se pudo verificar la configuración de acceso.');
+    }
+    console.error('[prescriptions/picker] failed to read pinSalt:', redactError(error));
   }
+  if (requireConfiguredSecret) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Acceso de recetas no configurado. Pide al administrador que defina un PIN.'
+    );
+  }
+  return EPHEMERAL_PICKER_TOKEN_SECRET;
 };
 
 /**
@@ -90,7 +113,7 @@ const readPickerTokenSecret = async firestore => {
  */
 const sanitizePickerOptionsForTransport = (
   optionsResult,
-  { includeRut = false, tokenSecret = PICKER_TOKEN_FALLBACK_SECRET } = {}
+  { includeRut = false, tokenSecret = EPHEMERAL_PICKER_TOKEN_SECRET } = {}
 ) => ({
   ...optionsResult,
   patientOptions: (optionsResult.patientOptions || []).map(option => ({
@@ -472,8 +495,42 @@ const attachReadonlyImageUrls = async (storage, record) => {
   });
 };
 
-/** @param {PrescriptionFirestore} firestore @param {PrescriptionStorage} storage @param {string} date @returns {Promise<JsonRecord[]>} */
-const listPrescriptionRecordsForDate = async (firestore, storage, date) => {
+/** Minimized readonly projection for QR + PIN callers (no RUT, email/uid, notes, paths or image URLs). @param {JsonRecord | null | undefined} record @returns {JsonRecord} */
+const sanitizeReadonlyRecordForPin = record => {
+  const image =
+    record?.image && typeof record.image === 'object'
+      ? /** @type {JsonRecord} */ (record.image)
+      : {};
+  const uploader =
+    record?.uploader && typeof record.uploader === 'object'
+      ? /** @type {JsonRecord} */ (record.uploader)
+      : {};
+  return omitUndefined({
+    id: record?.id,
+    hospitalId: record?.hospitalId,
+    prescriptionType: record?.prescriptionType,
+    assignmentScope: record?.assignmentScope,
+    bedId: record?.bedId,
+    patientName: record?.patientName,
+    image: omitUndefined({
+      byteSize: image.byteSize,
+      width: image.width,
+      height: image.height,
+      contentType: image.contentType,
+    }),
+    uploader: omitUndefined({ source: uploader.source, displayName: uploader.displayName }),
+    createdAt: record?.createdAt,
+    expiresAt: record?.expiresAt,
+  });
+};
+
+/** @param {PrescriptionFirestore} firestore @param {PrescriptionStorage} storage @param {string} date @param {{ includeSensitiveData?: boolean }} [options] @returns {Promise<JsonRecord[]>} */
+const listPrescriptionRecordsForDate = async (
+  firestore,
+  storage,
+  date,
+  { includeSensitiveData = false } = {}
+) => {
   const collectionRef = getPrescriptionsRef(firestore);
   const startMs = hospitalDayStart(date);
   const endMs = hospitalDayStart(addCalendarDays(date, 1));
@@ -495,6 +552,9 @@ const listPrescriptionRecordsForDate = async (firestore, storage, date) => {
   records.sort((left, right) =>
     String(right.createdAt || '').localeCompare(String(left.createdAt || ''))
   );
+  if (!includeSensitiveData) {
+    return records.map(sanitizeReadonlyRecordForPin);
+  }
   return Promise.all(records.map(record => attachReadonlyImageUrls(storage, record)));
 };
 
@@ -502,6 +562,7 @@ module.exports = {
   assertReadonlyUploadDateAllowed,
   createPatientIdentityToken,
   getAccessConfigRef,
+  getFunctionsTelemetryRef,
   getPinLockoutRef,
   getPrescriptionsRef,
   getUploadQuotaRef,
@@ -514,4 +575,5 @@ module.exports = {
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,
   sanitizePickerOptionsForTransport,
+  sanitizeReadonlyRecordForPin,
 };

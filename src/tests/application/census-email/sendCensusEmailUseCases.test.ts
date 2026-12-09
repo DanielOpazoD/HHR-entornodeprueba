@@ -255,11 +255,20 @@ describe('sendCensusEmailUseCases', () => {
       expect(initializeDay).not.toHaveBeenCalled();
       expect(getMonthRecords).toHaveBeenCalledExactlyOnceWith(2026, 2, through);
       expect(port.sendEmailWithResult).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ records: fullMonth.slice(0, 7) })
+        expect.objectContaining({
+          date: through,
+          recipients: ['a@test.com'],
+        })
+      );
+      expect(port.sendEmailWithResult.mock.calls[0]?.[0]).not.toHaveProperty('records');
+      expect(port.sendEmailWithResult.mock.calls[0]?.[0]).not.toHaveProperty('sheetDescriptors');
+      expect(buildCensusMasterBinaryMock).toHaveBeenCalledWith(
+        fullMonth.slice(0, 7),
+        expect.anything()
       );
     });
 
-    it('initializes only the missing days, in order, then sends the re-read month', async () => {
+    it('initializes only the missing days, in order, then sends and backs up the re-read month', async () => {
       const initializeDay = vi.fn().mockResolvedValue(undefined);
       const withGaps = month.filter(r => r.date !== '2026-03-03' && r.date !== '2026-03-04');
       const getMonthRecords = vi.fn().mockResolvedValueOnce(withGaps).mockResolvedValueOnce(month);
@@ -278,8 +287,11 @@ describe('sendCensusEmailUseCases', () => {
         [2026, 2, '2026-03-06'],
         [2026, 2, '2026-03-06'],
       ]);
-      const sent = port.sendEmailWithResult.mock.calls[0]?.[0] as { records: DailyRecord[] };
-      expect(sent.records.map(r => r.date)).toContain('2026-03-04');
+      expect(port.sendEmailWithResult).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ date: '2026-03-06' })
+      );
+      const backedUpRecords = buildCensusMasterBinaryMock.mock.calls[0]?.[0] as DailyRecord[];
+      expect(backedUpRecords.map(r => r.date)).toContain('2026-03-04');
     });
 
     it('creates no day and sends nothing when the month cannot be read', async () => {

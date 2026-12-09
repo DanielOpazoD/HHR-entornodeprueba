@@ -557,38 +557,47 @@ export function registerFirestoreRulesDomainGroups({
     });
   });
 
-  describe('Transfer Requests', () => {
+  describe('Transfer Requests (legacy read-only)', () => {
     const transferPath = 'hospitals/H1/transferRequests/TR-1';
 
-    it('Nurses can create and update valid transfer requests', async () => {
-      await assertSucceeds(
-        nurse().doc(transferPath).set({
-          status: 'pending',
-          patientRut: '11.111.111-1',
-          patientName: 'Paciente Sintético',
-          bedId: 'R1',
-          destinationHospital: 'Hospital Salvador',
-        })
-      );
-      await assertSucceeds(nurse().doc(transferPath).update({ status: 'REQUESTED' }));
-    });
-
-    it('Rejects malformed transfer request payloads', async () => {
-      await assertFails(nurse().doc(transferPath).set({}));
-      await assertFails(nurse().doc(transferPath).set({ status: '' }));
-      await assertFails(nurse().doc(transferPath).set({ status: 123 }));
-      await assertFails(nurse().doc(transferPath).set({ status: 'pending', bedId: 42 }));
-    });
-
-    it('Restricts transfer request deletion to admins', async () => {
+    it('Allows clinical staff to read historical transfer requests', async () => {
       await setupDoc(admin(), transferPath, { status: 'REQUESTED' });
 
-      await assertFails(nurse().doc(transferPath).delete());
-      await assertSucceeds(admin().doc(transferPath).delete());
+      await assertSucceeds(nurse().doc(transferPath).get());
+      await assertSucceeds(admin().doc(transferPath).get());
+      await assertFails(unauth().doc(transferPath).get());
     });
 
-    it('Non-nurse users cannot create transfer requests', async () => {
-      await assertFails(authed().doc(transferPath).set({ status: 'pending' }));
+    it('Blocks all client creates, updates and deletes on transfer requests (including admin)', async () => {
+      await setupDoc(admin(), transferPath, { status: 'REQUESTED' });
+
+      await assertFails(
+        nurse().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
+      );
+      await assertFails(
+        admin().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
+      );
+      await assertFails(
+        authed().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
+      );
+      await assertFails(nurse().doc(transferPath).update({ status: 'COMPLETED' }));
+      await assertFails(admin().doc(transferPath).update({ status: 'COMPLETED' }));
+      await assertFails(nurse().doc(transferPath).delete());
+      await assertFails(admin().doc(transferPath).delete());
+    });
+  });
+
+  describe('Prescription PIN Lockouts (server-only)', () => {
+    const lockoutPath = 'hospitals/H1/prescriptionPinLockouts/source-hash-1';
+
+    it('Denies all client reads and writes even for admins', async () => {
+      await setupDoc(admin(), lockoutPath, { failedAttempts: 3 });
+
+      await assertFails(admin().doc(lockoutPath).get());
+      await assertFails(nurse().doc(lockoutPath).get());
+      await assertFails(unauth().doc(lockoutPath).get());
+      await assertFails(admin().doc(lockoutPath).set({ failedAttempts: 0 }));
+      await assertFails(admin().doc(lockoutPath).delete());
     });
   });
 

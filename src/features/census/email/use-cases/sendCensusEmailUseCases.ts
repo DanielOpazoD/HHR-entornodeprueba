@@ -176,8 +176,6 @@ export const executeSendCensusEmail = async (
 
     const sendResult = await censusEmailDeliveryPort.sendEmailWithResult({
       date: input.currentDateString,
-      records: workbookPlan.records,
-      sheetDescriptors: workbookPlan.sheetDescriptors,
       recipients: recipientsResult.recipients,
       nursesSignature: input.nurseSignature || undefined,
       body: finalMessage,

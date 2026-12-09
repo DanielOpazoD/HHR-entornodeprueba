@@ -163,6 +163,21 @@ Señal de regresión típica:
 - usuario removido:
   - no rehidrata shell al recargar.
 
+## Variables operativas de borde (Cloud Functions Gen 2 Santiago)
+
+Las funciones HTTP (`functions/lib/http/santiagoHttpBoundary.js`) y callables
+(`functions/lib/runtime/santiagoCallable.js`) comparten estos controles explícitos:
+
+- `HHR_ENFORCE_APP_CHECK`: apagado por defecto (`false`) para no bloquear turnos
+  detrás de proxies hospitalarios mientras se verifica cobertura de tokens en
+  Firebase Console → App Check. Solo activar (`true`) en los callables tras confirmar
+  tráfico legítimo con token válido.
+- `HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS`: apagado por defecto (`false`). Los orígenes
+  `deploy-preview-*--testinghhr.netlify.app` y `deploy-preview-*--hhr-entorno-prueba.netlify.app`
+  solo reciben CORS si se habilita explícitamente en un entorno sin datos reales.
+- `HHR_ALLOW_LOCAL_FUNCTION_ORIGINS`: apagado por defecto (`false`) fuera del emulador
+  (`FUNCTIONS_EMULATOR=true`). Solo activar para depuración local controlada.
+
 ## Archivos clave
 
 - [src/services/auth/authPolicy.ts](../src/services/auth/authPolicy.ts)

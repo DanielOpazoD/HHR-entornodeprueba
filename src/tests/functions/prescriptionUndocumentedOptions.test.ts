@@ -19,10 +19,10 @@ const options = async (rut: string, name: string, active: boolean, pin: boolean)
     firestore: harness.admin.firestore(),
     resolveRoleForEmail: async () => 'nurse_hospital',
   });
-  if (pin) await seedPin(harness.accessConfig, '7351');
+  if (pin) await seedPin(harness.accessConfig, '735192');
   return (
     await handler(
-      pin ? { date, pin: '7351' } : { date },
+      pin ? { date, pin: '735192' } : { date },
       pin ? undefined : { auth: { token: { email: 'synthetic@example.test' } } }
     )
   ).patientOptions;

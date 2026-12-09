@@ -72,7 +72,7 @@ const ScannerPinGate = ({
       className="space-y-4"
       onSubmit={event => {
         event.preventDefault();
-        if (pin.trim().length >= 4) void onSubmit(pin.trim());
+        if (pin.trim().length >= 6) void onSubmit(pin.trim());
       }}
     >
       <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-teal-50 text-teal-700">
@@ -90,6 +90,7 @@ const ScannerPinGate = ({
           type="password"
           inputMode="numeric"
           autoComplete="off"
+          minLength={6}
           maxLength={12}
           value={pin}
           onChange={event => setPin(event.target.value)}
@@ -108,7 +109,7 @@ const ScannerPinGate = ({
       ) : null}
       <button
         type="submit"
-        disabled={busy || pin.trim().length < 4}
+        disabled={busy || pin.trim().length < 6}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 font-bold text-white disabled:bg-slate-300"
       >
         {busy ? <Loader2 size={20} className="animate-spin" /> : <LockKeyhole size={19} />}

@@ -14,7 +14,7 @@ describe('submitPrescriptionPhoto', () => {
   ]).toString('base64');
 
   const validPayload = (overrides: Record<string, unknown> = {}) => ({
-    pin: '7351',
+    pin: '735192',
     prescriptionType: 'comun',
     bedId: 'H5C1',
     patientName: 'Paciente Test',
@@ -29,7 +29,7 @@ describe('submitPrescriptionPhoto', () => {
 
   it('writes Storage blobs + Firestore record on the QR-PIN path', async () => {
     const { admin, accessConfig, writtenPrescriptions, storedBlobs } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
@@ -68,7 +68,7 @@ describe('submitPrescriptionPhoto', () => {
     const { admin, accessConfig, uploadQuota, storedBlobs } = buildAdminHarness({
       failPrescriptionWrite: true,
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
@@ -138,7 +138,7 @@ describe('submitPrescriptionPhoto', () => {
         },
       },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
@@ -168,7 +168,7 @@ describe('submitPrescriptionPhoto', () => {
 
     it('still accepts a valid PIN, as a QR upload', async () => {
       const { admin, accessConfig, writtenPrescriptions, storedBlobs } = buildAdminHarness();
-      await seedPin(accessConfig, '7351');
+      await seedPin(accessConfig, '735192');
       const handler = createSubmitHandler({
         firestore: admin.firestore(),
         storage: admin.storage(),
@@ -183,14 +183,14 @@ describe('submitPrescriptionPhoto', () => {
 
     it('still rejects a wrong PIN and stores nothing', async () => {
       const { admin, accessConfig, storedBlobs } = buildAdminHarness();
-      await seedPin(accessConfig, '7351');
+      await seedPin(accessConfig, '735192');
       const handler = createSubmitHandler({
         firestore: admin.firestore(),
         storage: admin.storage(),
         resolveRoleForEmail: vi.fn().mockRejectedValue(rolesReadError),
       });
 
-      await expect(handler(validPayload({ pin: '0000' }), session)).rejects.toMatchObject({
+      await expect(handler(validPayload({ pin: '000000' }), session)).rejects.toMatchObject({
         code: 'permission-denied',
       });
       expect(storedBlobs).toEqual({});
@@ -198,14 +198,14 @@ describe('submitPrescriptionPhoto', () => {
 
     it('still lets a valid PIN open the readonly list', async () => {
       const { admin, accessConfig } = buildAdminHarness();
-      await seedPin(accessConfig, '7351');
+      await seedPin(accessConfig, '735192');
       const handler = createListUploadReadonlyRecordsHandler({
         firestore: admin.firestore(),
         storage: admin.storage(),
         resolveRoleForEmail: vi.fn().mockRejectedValue(rolesReadError),
       });
 
-      await expect(handler({ pin: '7351', date: '2026-05-04' }, session)).resolves.toMatchObject({
+      await expect(handler({ pin: '735192', date: '2026-05-04' }, session)).resolves.toMatchObject({
         date: '2026-05-04',
       });
       await expect(handler({ date: '2026-05-04' }, session)).rejects.toBe(rolesReadError);
@@ -228,7 +228,7 @@ describe('submitPrescriptionPhoto', () => {
 
   it('rejects an unsupported prescription type', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
       storage: admin.storage(),
@@ -242,7 +242,7 @@ describe('submitPrescriptionPhoto', () => {
 
   it('persists Stock de Hospitalizados as a non-patient assignment category', async () => {
     const { admin, accessConfig, writtenPrescriptions } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
       storage: admin.storage(),
@@ -270,7 +270,7 @@ describe('submitPrescriptionPhoto', () => {
 
   it('rejects oversized image payloads', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
       storage: admin.storage(),
@@ -285,7 +285,7 @@ describe('submitPrescriptionPhoto', () => {
 
   it('rejects non-JPEG bytes (HTML, SVG, PNG, text) and malformed base64 without storing blobs or consuming quota', async () => {
     const { admin, accessConfig, uploadQuota, storedBlobs } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createSubmitHandler({
       firestore: admin.firestore(),
       storage: admin.storage(),
@@ -314,7 +314,7 @@ describe('submitPrescriptionPhoto', () => {
 
   it('enforces the hourly upload quota and prunes expired slots', async () => {
     const { admin, accessConfig, uploadQuota, storedBlobs } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const nowMs = Date.now();
     uploadQuota.data = {
       recentSlots: Array.from({ length: 120 }, (_, index) => ({
@@ -373,8 +373,12 @@ describe('setPrescriptionAccessPin', () => {
       pinHash: expect.any(String),
       pinSalt: expect.any(String),
       pinHashAlgorithm: 'scrypt',
+      pinPolicyVersion: 2,
       failedAttempts: 0,
       lockedUntil: null,
+      globalFailedAttempts: 0,
+      globalFailureWindowStartedAt: null,
+      globalLockedUntil: null,
     });
   });
 

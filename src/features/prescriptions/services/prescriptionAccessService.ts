@@ -9,8 +9,8 @@ import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRunt
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import type {
   PrescriptionAssignmentScope,
-  PrescriptionRecord,
   PrescriptionType,
+  ReadonlyPrescriptionRecord,
 } from '@/features/prescriptions/types/prescriptionTypes';
 
 interface ValidatePinPayload {
@@ -53,7 +53,7 @@ interface ListReadonlyRecordsPayload {
 
 interface ListReadonlyRecordsResult {
   date: string;
-  records: PrescriptionRecord[];
+  records: ReadonlyPrescriptionRecord[];
 }
 
 interface SubmitPrescriptionPayload {

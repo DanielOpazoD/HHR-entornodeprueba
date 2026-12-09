@@ -3,7 +3,7 @@ import { CalendarDays, Eye, Loader2 } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { PrescriptionDetailModal } from '@/features/prescriptions/components/PrescriptionDetailModal';
 import { PrescriptionListItem } from '@/features/prescriptions/components/PrescriptionListItem';
-import type { PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
+import type { ReadonlyPrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 import { listPrescriptionUploadReadonlyRecords } from '@/features/prescriptions/services/prescriptionAccessService';
 import {
   buildPrescriptionUploadViewerDayOptions,
@@ -25,9 +25,9 @@ export const PrescriptionUploadReadonlyViewer: React.FC<PrescriptionUploadReadon
   accessPin,
 }) => {
   const [selectedDayKey, setSelectedDayKey] = useState<PrescriptionUploadViewerDayKey>('today');
-  const [selectedRecord, setSelectedRecord] = useState<PrescriptionRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<ReadonlyPrescriptionRecord | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [records, setRecords] = useState<PrescriptionRecord[]>([]);
+  const [records, setRecords] = useState<ReadonlyPrescriptionRecord[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const dayOptions = buildPrescriptionUploadViewerDayOptions();
@@ -111,6 +111,12 @@ export const PrescriptionUploadReadonlyViewer: React.FC<PrescriptionUploadReadon
                 {selectedDay.displayDate}
               </span>
             </div>
+            {accessPin && (
+              <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                Modo QR + PIN: se muestra confirmación de carga sin RUT ni imagen. Inicia sesión
+                clínica para ver la foto completa.
+              </p>
+            )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5">

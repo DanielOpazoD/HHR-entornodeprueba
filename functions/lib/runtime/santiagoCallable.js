@@ -1,4 +1,5 @@
 const { onCall } = require('firebase-functions/v2/https');
+const { resolveAllowedCorsOrigins } = require('../http/santiagoHttpBoundary');
 const { resolveFirebaseProjectId } = require('./runtimeConfig');
 
 const SANTIAGO_REGION = 'southamerica-west1';
@@ -29,6 +30,7 @@ const resolveEnforceAppCheck = override =>
  *   timeoutSeconds?: number;
  *   secrets?: string[];
  *   enforceAppCheck?: boolean;
+ *   cors?: Array<string | RegExp> | string | RegExp | boolean;
  * }} [options]
  */
 const createSantiagoCallable = (handler, options = {}) => {
@@ -41,6 +43,7 @@ const createSantiagoCallable = (handler, options = {}) => {
     timeoutSeconds = 60,
     secrets,
     enforceAppCheck: enforceAppCheckOption,
+    cors = resolveAllowedCorsOrigins(),
   } = options;
   const enforceAppCheck = resolveEnforceAppCheck(enforceAppCheckOption);
 
@@ -48,6 +51,7 @@ const createSantiagoCallable = (handler, options = {}) => {
     {
       region: SANTIAGO_REGION,
       serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+      cors,
       memory,
       cpu,
       concurrency,
@@ -64,5 +68,6 @@ const createSantiagoCallable = (handler, options = {}) => {
 module.exports = {
   SANTIAGO_REGION,
   createSantiagoCallable,
+  resolveAllowedCorsOrigins,
   resolveEnforceAppCheck,
 };

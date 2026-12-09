@@ -1,21 +1,37 @@
 const crypto = require('crypto');
+const net = require('net');
 const { promisify } = require('util');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { resolveCallerRole } = require('../auth/authEmailUtils');
 const { isClinicalStaffRole } = require('../auth/rolePredicates');
-const { getAccessConfigRef, getPinLockoutRef } = require('./prescriptionUploadReadSupport');
+const { redactError } = require('../logging/redaction');
+const {
+  getAccessConfigRef,
+  getFunctionsTelemetryRef,
+  getPinLockoutRef,
+} = require('./prescriptionUploadReadSupport');
 
-// Existing configured PINs down to 4 digits remain valid until rotated;
-// newly configured PINs must be at least 6 digits.
-const MIN_PIN_LENGTH = 4;
+// All QR access PINs must be at least 6 characters; legacy 4-digit or pre-v2
+// PIN configurations must be rotated by an administrator.
+const MIN_PIN_LENGTH = 6;
 const MIN_NEW_PIN_LENGTH = 6;
 const MAX_PIN_LENGTH = 12;
+const PIN_POLICY_VERSION = 2;
 
-// Brute-force protection. Tracked per hashed caller IP so one anonymous client
-// cannot lock out the entire hospital.
+// Two-layer brute-force protection:
+// 1. Per-source lockout (5 failures / 15 min) prevents one anonymous client from locking out the ward.
+// 2. Global circuit-breaker (25 failures across all sources / 15 min) caps distributed IP rotation
+//    and emits a structured security alert without PII or PIN data.
 const MAX_PIN_FAILED_ATTEMPTS = 5;
 const PIN_LOCKOUT_MINUTES = 15;
 const PIN_LOCKOUT_MS = PIN_LOCKOUT_MINUTES * 60 * 1000;
+const PIN_LOCKOUT_TTL_MS = 24 * 60 * 60 * 1000;
+
+const MAX_GLOBAL_PIN_FAILED_ATTEMPTS = 25;
+const GLOBAL_PIN_WINDOW_MINUTES = 15;
+const GLOBAL_PIN_WINDOW_MS = GLOBAL_PIN_WINDOW_MINUTES * 60 * 1000;
+const GLOBAL_PIN_LOCKOUT_MINUTES = 15;
+const GLOBAL_PIN_LOCKOUT_MS = GLOBAL_PIN_LOCKOUT_MINUTES * 60 * 1000;
 
 /**
  * @typedef {import('./prescriptionUploadReadSupport').PrescriptionFirestore} PrescriptionFirestore
@@ -42,6 +58,8 @@ const PIN_LOCKOUT_MS = PIN_LOCKOUT_MINUTES * 60 * 1000;
 /**
  * @typedef {{ kind: 'locked'; minutesLeft: number }
  *   | { kind: 'lockedNow' }
+ *   | { kind: 'globalLocked'; minutesLeft: number }
+ *   | { kind: 'globalLockedNow'; sourceKeyPrefix: string; attempts: number }
  *   | { kind: 'invalid' }
  *   | { kind: 'valid'; pinSalt: string }} PinValidationTxOutcome
  */
@@ -61,16 +79,88 @@ const PIN_LOCKOUT_MS = PIN_LOCKOUT_MINUTES * 60 * 1000;
  */
 
 /**
+ * Validates and normalizes an IPv4/IPv6 address (unwrapping IPv4-mapped IPv6).
+ *
+ * @param {unknown} candidate
+ * @returns {string}
+ */
+const normalizeIpAddress = candidate => {
+  const raw = String(candidate || '').trim();
+  if (!raw) return '';
+  const unwrapped = raw.toLowerCase().startsWith('::ffff:') ? raw.slice(7) : raw;
+  return net.isIP(unwrapped) ? unwrapped.toLowerCase() : '';
+};
+
+/**
+ * Extracts the client IP from the rightmost valid hop appended by the trusted proxy
+ * (Cloud Run / Google Front End), preventing callers from spoofing leftmost
+ * `X-Forwarded-For` entries to evade per-source lockout.
+ *
+ * @param {HttpRequestLike | null | undefined} rawRequest
+ * @returns {string}
+ */
+const extractTrustedClientIp = rawRequest => {
+  if (!rawRequest) return '';
+  const forwardedRaw =
+    typeof rawRequest.get === 'function'
+      ? rawRequest.get('x-forwarded-for')
+      : rawRequest.headers?.['x-forwarded-for'];
+  const forwardedList = Array.isArray(forwardedRaw)
+    ? forwardedRaw.join(',')
+    : typeof forwardedRaw === 'string'
+      ? forwardedRaw
+      : '';
+  const validHops = forwardedList.split(',').map(normalizeIpAddress).filter(Boolean);
+  if (validHops.length > 0) {
+    return validHops[validHops.length - 1] || '';
+  }
+  return (
+    normalizeIpAddress(rawRequest.socket?.remoteAddress) || normalizeIpAddress(rawRequest.ip) || ''
+  );
+};
+
+/**
  * @param {CallableContextLike | null | undefined} context
  * @returns {string}
  */
 const resolvePinCallerSourceKey = context => {
-  const rawIp = String(
-    context?.rawRequest?.ip || context?.rawRequest?.socket?.remoteAddress || ''
-  ).trim();
+  const rawIp = extractTrustedClientIp(context?.rawRequest);
   const uid = String(context?.auth?.uid || '').trim();
   const source = rawIp ? `ip:${rawIp}` : uid ? `uid:${uid}` : 'ip:unknown';
   return crypto.createHash('sha256').update(source).digest('hex');
+};
+
+/**
+ * Emits a structured security alert (Cloud Logging + best-effort Firestore telemetry)
+ * when the global QR PIN brute-force circuit-breaker trips. Never includes PII, PIN, or raw IP.
+ *
+ * @param {FirestoreLike} db
+ * @param {{ sourceKeyPrefix: string; attempts: number; nowMs: number }} details
+ * @returns {Promise<void>}
+ */
+const recordGlobalCircuitBreakerAlert = async (db, { sourceKeyPrefix, attempts, nowMs }) => {
+  const createdAt = new Date(nowMs).toISOString();
+  const alertPayload = {
+    severity: 'ALERT',
+    service: 'prescriptions',
+    event: 'PRESCRIPTION_PIN_GLOBAL_CIRCUIT_BREAKER_TRIPPED',
+    attempts,
+    threshold: MAX_GLOBAL_PIN_FAILED_ATTEMPTS,
+    windowMinutes: GLOBAL_PIN_WINDOW_MINUTES,
+    lockoutMinutes: GLOBAL_PIN_LOCKOUT_MINUTES,
+    triggerSourceHashPrefix: sourceKeyPrefix,
+    createdAt,
+  };
+  console.error(JSON.stringify(alertPayload));
+  try {
+    const telemetryId = `pin_cb_${nowMs}_${crypto.randomBytes(4).toString('hex')}`;
+    await getFunctionsTelemetryRef(db).doc(telemetryId).set(alertPayload);
+  } catch (error) {
+    console.error(
+      '[prescriptions/pin] failed to write circuit-breaker telemetry:',
+      redactError(error)
+    );
+  }
 };
 const PIN_HASH_ALGORITHM = 'scrypt';
 const PIN_SCRYPT_PARAMS = Object.freeze({
@@ -197,12 +287,12 @@ const validatePinAgainstConfig = async (firestore, providedPin, context = undefi
   const trimmed = requirePinString(providedPin);
   const db = /** @type {FirestoreLike} */ (/** @type {unknown} */ (firestore));
   const configRef = getAccessConfigRef(db);
-  const lockoutRef = getPinLockoutRef(db, resolvePinCallerSourceKey(context));
+  const sourceKey = resolvePinCallerSourceKey(context);
+  const lockoutRef = getPinLockoutRef(db, sourceKey);
   /** @type {Map<string, string>} */
   const scryptCache = new Map();
-  // The per-source lock check, hash comparison and counter update share one
-  // transaction so every failed attempt counts against fresh state without
-  // blocking unrelated hospital callers.
+  // Global circuit-breaker check, per-source lock check, hash comparison and counter
+  // updates share one transaction so concurrent attempts always see fresh state.
   /** @type {PinValidationTxOutcome} */
   const outcome = await db.runTransaction(
     /** @returns {Promise<PinValidationTxOutcome>} */
@@ -221,8 +311,28 @@ const validatePinAgainstConfig = async (firestore, providedPin, context = undefi
         throw new HttpsError('failed-precondition', 'Acceso de recetas no configurado.');
       }
 
-      const lockoutData = lockoutSnap.exists ? lockoutSnap.data() || {} : {};
+      if (
+        data.pinHashAlgorithm !== PIN_HASH_ALGORITHM ||
+        Number(data.pinPolicyVersion || 0) < PIN_POLICY_VERSION
+      ) {
+        throw new HttpsError(
+          'failed-precondition',
+          'El PIN configurado requiere rotación por un administrador a un código de al menos 6 dígitos.'
+        );
+      }
+
       const now = Date.now();
+      const nowIso = new Date(now).toISOString();
+      const expireAt = new Date(now + PIN_LOCKOUT_TTL_MS);
+
+      const globalLockedUntil =
+        typeof data.globalLockedUntil === 'string' ? data.globalLockedUntil : '';
+      if (globalLockedUntil && Date.parse(globalLockedUntil) > now) {
+        const minutesLeft = Math.max(1, Math.ceil((Date.parse(globalLockedUntil) - now) / 60_000));
+        return { kind: 'globalLocked', minutesLeft };
+      }
+
+      const lockoutData = lockoutSnap.exists ? lockoutSnap.data() || {} : {};
       const lockedUntil =
         typeof lockoutData.lockedUntil === 'string' ? lockoutData.lockedUntil : '';
       if (lockedUntil && Date.parse(lockedUntil) > now) {
@@ -230,41 +340,75 @@ const validatePinAgainstConfig = async (firestore, providedPin, context = undefi
         return { kind: 'locked', minutesLeft };
       }
 
-      let candidate;
-      if (data.pinHashAlgorithm === PIN_HASH_ALGORITHM) {
-        const rawParams =
-          data.pinHashParams && typeof data.pinHashParams === 'object'
-            ? /** @type {ScryptParamsInput} */ (data.pinHashParams)
-            : undefined;
-        const params = normalizeScryptParams(rawParams);
-        const cacheKey = `${pinSalt}:${params.N}:${params.r}:${params.p}:${params.keyLength}`;
-        candidate = scryptCache.get(cacheKey);
-        if (!candidate) {
-          candidate = await hashPin(trimmed, pinSalt, params);
-          scryptCache.set(cacheKey, candidate);
-        }
-      } else {
-        candidate = hashPinLegacySha256(trimmed, pinSalt);
-      }
-      // Failed attempts are committed and reported after the transaction;
-      // throwing here would roll the counter update back.
-      if (!hashesMatchTimingSafe(candidate, pinHash)) {
-        const failedAttempts = Number(lockoutData.failedAttempts || 0) + 1;
-        /** @type {{ failedAttempts: number; lockedUntil?: string; updatedAt: string }} */
-        const update = { failedAttempts, updatedAt: new Date(now).toISOString() };
-        if (failedAttempts >= MAX_PIN_FAILED_ATTEMPTS) {
-          update.lockedUntil = new Date(now + PIN_LOCKOUT_MS).toISOString();
-          update.failedAttempts = 0; // Reset counter when entering lockout.
-        }
-        tx.set(lockoutRef, update, { merge: true });
-        return update.lockedUntil ? { kind: 'lockedNow' } : { kind: 'invalid' };
+      const rawParams =
+        data.pinHashParams && typeof data.pinHashParams === 'object'
+          ? /** @type {ScryptParamsInput} */ (data.pinHashParams)
+          : undefined;
+      const params = normalizeScryptParams(rawParams);
+      const cacheKey = `${pinSalt}:${params.N}:${params.r}:${params.p}:${params.keyLength}`;
+      let candidate = scryptCache.get(cacheKey);
+      if (!candidate) {
+        candidate = await hashPin(trimmed, pinSalt, params);
+        scryptCache.set(cacheKey, candidate);
       }
 
-      // Successful PIN: clear any in-flight failure counter / lockout marker for this source.
+      // Failed attempts are committed and reported after the transaction;
+      // throwing here would roll the counter updates back.
+      if (!hashesMatchTimingSafe(candidate, pinHash)) {
+        const failedAttempts = Number(lockoutData.failedAttempts || 0) + 1;
+        /** @type {{ failedAttempts: number; lockedUntil?: string; updatedAt: string; expireAt: Date }} */
+        const sourceUpdate = { failedAttempts, updatedAt: nowIso, expireAt };
+        if (failedAttempts >= MAX_PIN_FAILED_ATTEMPTS) {
+          sourceUpdate.lockedUntil = new Date(now + PIN_LOCKOUT_MS).toISOString();
+          sourceUpdate.failedAttempts = 0; // Reset counter when entering lockout.
+        }
+        tx.set(lockoutRef, sourceUpdate, { merge: true });
+
+        const windowStartedMs =
+          typeof data.globalFailureWindowStartedAt === 'string'
+            ? Date.parse(data.globalFailureWindowStartedAt)
+            : Number.NaN;
+        const windowActive =
+          Number.isFinite(windowStartedMs) && now - windowStartedMs < GLOBAL_PIN_WINDOW_MS;
+        const globalAttempts = (windowActive ? Number(data.globalFailedAttempts || 0) : 0) + 1;
+        const nextWindowStartedAt = windowActive ? data.globalFailureWindowStartedAt : nowIso;
+
+        if (globalAttempts >= MAX_GLOBAL_PIN_FAILED_ATTEMPTS) {
+          tx.set(
+            configRef,
+            {
+              globalFailedAttempts: 0,
+              globalFailureWindowStartedAt: null,
+              globalLockedUntil: new Date(now + GLOBAL_PIN_LOCKOUT_MS).toISOString(),
+              globalLockoutTrippedAt: nowIso,
+            },
+            { merge: true }
+          );
+          return {
+            kind: 'globalLockedNow',
+            sourceKeyPrefix: sourceKey.slice(0, 12),
+            attempts: globalAttempts,
+          };
+        }
+
+        tx.set(
+          configRef,
+          {
+            globalFailedAttempts: globalAttempts,
+            globalFailureWindowStartedAt: nextWindowStartedAt,
+            globalLockedUntil: null,
+          },
+          { merge: true }
+        );
+        return sourceUpdate.lockedUntil ? { kind: 'lockedNow' } : { kind: 'invalid' };
+      }
+
+      // Successful PIN: clear any in-flight failure counter / lockout marker for this source
+      // while preserving TTL so stale lockout documents expire automatically.
       if (lockoutData.failedAttempts || lockoutData.lockedUntil) {
         tx.set(
           lockoutRef,
-          { failedAttempts: 0, lockedUntil: null, updatedAt: new Date(now).toISOString() },
+          { failedAttempts: 0, lockedUntil: null, updatedAt: nowIso, expireAt },
           { merge: true }
         );
       }
@@ -272,6 +416,23 @@ const validatePinAgainstConfig = async (firestore, providedPin, context = undefi
     }
   );
 
+  if (outcome.kind === 'globalLockedNow') {
+    await recordGlobalCircuitBreakerAlert(db, {
+      sourceKeyPrefix: outcome.sourceKeyPrefix,
+      attempts: outcome.attempts,
+      nowMs: Date.now(),
+    });
+    throw new HttpsError(
+      'permission-denied',
+      `Acceso QR pausado temporalmente por seguridad (${GLOBAL_PIN_LOCKOUT_MINUTES} minutos) tras múltiples intentos fallidos. Usa sesión clínica o contacta a administración.`
+    );
+  }
+  if (outcome.kind === 'globalLocked') {
+    throw new HttpsError(
+      'permission-denied',
+      `Acceso QR pausado temporalmente por seguridad. Reintenta en ${outcome.minutesLeft} minuto(s) o usa sesión clínica.`
+    );
+  }
   if (outcome.kind === 'locked') {
     throw new HttpsError(
       'permission-denied',
@@ -357,8 +518,17 @@ const resolveUploaderIdentity = async ({ firestore, context, payload, resolveRol
 module.exports = {
   MIN_PIN_LENGTH,
   MIN_NEW_PIN_LENGTH,
+  MAX_PIN_LENGTH,
+  PIN_POLICY_VERSION,
+  MAX_PIN_FAILED_ATTEMPTS,
+  PIN_LOCKOUT_MINUTES,
+  PIN_LOCKOUT_TTL_MS,
+  MAX_GLOBAL_PIN_FAILED_ATTEMPTS,
+  GLOBAL_PIN_WINDOW_MINUTES,
+  GLOBAL_PIN_LOCKOUT_MINUTES,
   PIN_HASH_ALGORITHM,
   PIN_SCRYPT_PARAMS,
+  extractTrustedClientIp,
   hashPin,
   hashPinLegacySha256,
   hashesMatchTimingSafe,
