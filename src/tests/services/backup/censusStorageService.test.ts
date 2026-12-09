@@ -27,10 +27,9 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 }));
 
 import {
-  checkCensusExists,
   checkCensusExistsDetailed,
   deleteCensusFile,
-  uploadCensusWithResult,
+  uploadCensus,
 } from '@/services/backup/censusStorageService';
 
 describe('censusStorageService', () => {
@@ -48,7 +47,10 @@ describe('censusStorageService', () => {
     const filePath = 'censo-diario/2026/02/19-02-2026 - Censo Diario.xlsx';
     getMetadataMock.mockResolvedValue({ fullPath: filePath });
 
-    await expect(checkCensusExists('2026-02-19')).resolves.toBe(true);
+    await expect(checkCensusExistsDetailed('2026-02-19')).resolves.toEqual({
+      exists: true,
+      status: 'available',
+    });
 
     expect(refMock).toHaveBeenCalledWith({}, filePath);
     expect(getMetadataMock).toHaveBeenCalledExactlyOnceWith(
@@ -75,24 +77,31 @@ describe('censusStorageService', () => {
     });
   });
 
-  it('returns false for invalid input date without crashing', async () => {
-    const exists = await checkCensusExists('19-02-2026');
-    expect(exists).toBe(false);
+  it('returns invalid_date status for invalid input date without crashing', async () => {
+    await expect(checkCensusExistsDetailed('19-02-2026')).resolves.toEqual({
+      exists: false,
+      status: 'invalid_date',
+    });
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('ignores delete requests with invalid date format', async () => {
+  it('ignores delete requests with invalid date format and rethrows permission errors', async () => {
     await expect(deleteCensusFile('19-02-2026')).resolves.toBeUndefined();
     expect(deleteObject).not.toHaveBeenCalled();
+
+    vi.mocked(deleteObject).mockRejectedValueOnce({ code: 'storage/unauthorized' });
+    await expect(deleteCensusFile('2026-03-15')).rejects.toEqual({
+      code: 'storage/unauthorized',
+    });
   });
 
   it('uploads daily census backups with private no-store cacheControl', async () => {
     vi.mocked(uploadBytes).mockResolvedValueOnce({} as never);
     vi.mocked(getDownloadURL).mockResolvedValueOnce('https://storage.test/census.xlsx');
 
-    const result = await uploadCensusWithResult(new Blob(['xlsx']), '2026-02-19');
+    const url = await uploadCensus(new Blob(['xlsx']), '2026-02-19');
 
-    expect(result.status).toBe('success');
+    expect(url).toBe('https://storage.test/census.xlsx');
     expect(uploadBytes).toHaveBeenCalledWith(
       expect.objectContaining({ fullPath: 'censo-diario/2026/02/19-02-2026 - Censo Diario.xlsx' }),
       expect.any(Blob),

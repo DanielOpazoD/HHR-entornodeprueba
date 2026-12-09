@@ -48,10 +48,10 @@ describe('backup storage services runtime injection', () => {
     );
   });
 
-  it('returns structured mutation results for census uploads through the injected runtime', async () => {
+  it('uploads census files through the injected runtime', async () => {
     const service = createCensusStorageService(runtime as never);
-    await expect(service.uploadCensusWithResult(new Blob(['xlsx']), '2026-04-04')).resolves.toEqual(
-      { status: 'success', data: 'https://example.com/file' }
+    await expect(service.uploadCensus(new Blob(['xlsx']), '2026-04-04')).resolves.toBe(
+      'https://example.com/file'
     );
   });
 

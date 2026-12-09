@@ -20,7 +20,7 @@ import {
   type UpdateData,
   type WithFieldValue,
 } from 'firebase/firestore';
-import { IDatabaseProvider, QueryOptions } from './types';
+import { IDatabaseProvider, QueryOptions } from './databaseProviderTypes';
 
 export interface FirestoreProviderApi {
   collection: typeof collection;

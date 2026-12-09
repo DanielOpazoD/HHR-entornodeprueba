@@ -1,56 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
-import { buildCudyrWorkbook } from '@/services/cudyr/cudyrWorkbookBuilder';
-import type { CudyrMonthlySummary } from '@/services/cudyr/cudyrSummary';
+import {
+  buildCudyrWorkbook,
+  type CudyrWorkbookSummary,
+} from '@/services/cudyr/cudyrWorkbookBuilder';
+import { CATEGORIES } from '@/services/cudyr/cudyrWorkbookSections';
 
-const emptyCategoryCounts = () => ({
-  A1: 0,
-  A2: 0,
-  A3: 0,
-  B1: 0,
-  B2: 0,
-  B3: 0,
-  C1: 0,
-  C2: 0,
-  C3: 0,
-  D1: 0,
-  D2: 0,
-  D3: 0,
-});
+const emptyCategories = () =>
+  Object.fromEntries(CATEGORIES.map(category => [category, { intermedia: 0, media: 0 }]));
+
+const sampleSummary = (): CudyrWorkbookSummary => {
+  const categories = {
+    ...emptyCategories(),
+    A1: { intermedia: 2, media: 0 },
+    B2: { intermedia: 0, media: 1 },
+  };
+  return {
+    totals: { categories, eligible: 4, categorized: 3 },
+    dailySummaries: [
+      {
+        date: '2025-01-01',
+        totals: { categories, eligible: 4, categorized: 3 },
+      },
+    ],
+  };
+};
 
 describe('cudyrWorkbookBuilder', () => {
-  it('opens with the monthly summary before daily worksheets and keeps formulas linked', async () => {
-    const monthlySummary: CudyrMonthlySummary = {
-      year: 2025,
-      month: 1,
-      totals: {
-        uti: { ...emptyCategoryCounts(), A1: 2 },
-        media: { ...emptyCategoryCounts(), B2: 1 },
-      },
-      utiTotal: 2,
-      mediaTotal: 1,
-      totalOccupied: 4,
-      totalCategorized: 3,
-      dailySummaries: [
-        {
-          date: '2025-01-01',
-          counts: {
-            uti: { ...emptyCategoryCounts(), A1: 2 },
-            media: { ...emptyCategoryCounts(), B2: 1 },
-          },
-          utiTotal: 2,
-          mediaTotal: 1,
-          occupiedCount: 4,
-          categorizedCount: 3,
-        },
-      ],
-    };
-
+  it('opens with the monthly summary using canonical INTERMEDIAS/MEDIAS headers and linked formulas', async () => {
     const { workbook, fileName } = await buildCudyrWorkbook({
       year: 2025,
       month: 1,
       endDate: '2025-01-01',
-      monthlySummary,
+      monthlySummary: sampleSummary(),
     });
 
     expect(fileName).toBe(
@@ -60,8 +42,14 @@ describe('cudyrWorkbookBuilder', () => {
       'Resumen CUDYR Mensual',
       '01-01-2025',
     ]);
-    expect(workbook.worksheets[0]?.getCell('A1').value).toContain('Resumen CUDYR mensual');
-    expect(workbook.getWorksheet('Resumen CUDYR Mensual')?.getCell('B4').value).toMatchObject({
+    const summarySheet = workbook.getWorksheet('Resumen CUDYR Mensual');
+    const dailySheet = workbook.getWorksheet('01-01-2025');
+    expect(summarySheet?.getCell('A1').value).toContain('Resumen CUDYR mensual');
+    expect(summarySheet?.getCell('B3').value).toBe('INTERMEDIAS');
+    expect(summarySheet?.getCell('C3').value).toBe('MEDIAS');
+    expect(dailySheet?.getCell('B3').value).toBe('INTERMEDIAS');
+    expect(dailySheet?.getCell('C3').value).toBe('MEDIAS');
+    expect(summarySheet?.getCell('B4').value).toMatchObject({
       formula: "'01-01-2025'!B4",
       result: 2,
     });
@@ -72,45 +60,24 @@ describe('cudyrWorkbookBuilder', () => {
         visibility: 'visible',
       })
     );
-    expect(workbook.getWorksheet('01-01-2025')?.views[0]).toMatchObject({
+    expect(dailySheet?.views[0]).toMatchObject({
       state: 'frozen',
       xSplit: 2,
       ySplit: 3,
     });
   });
 
-  it('serializes a reopenable CUDYR workbook with stable formulas and sheet order', async () => {
-    const monthlySummary: CudyrMonthlySummary = {
-      year: 2025,
-      month: 1,
-      totals: {
-        uti: { ...emptyCategoryCounts(), A1: 2 },
-        media: { ...emptyCategoryCounts(), B2: 1 },
-      },
-      utiTotal: 2,
-      mediaTotal: 1,
-      totalOccupied: 4,
-      totalCategorized: 3,
-      dailySummaries: [
-        {
-          date: '2025-01-01',
-          counts: {
-            uti: { ...emptyCategoryCounts(), A1: 2 },
-            media: { ...emptyCategoryCounts(), B2: 1 },
-          },
-          utiTotal: 2,
-          mediaTotal: 1,
-          occupiedCount: 4,
-          categorizedCount: 3,
-        },
-      ],
-    };
-
+  it('serializes a reopenable CUDYR workbook with stable formulas and custom labels', async () => {
     const { workbook } = await buildCudyrWorkbook({
       year: 2025,
       month: 1,
       endDate: '2025-01-01',
-      monthlySummary,
+      monthlySummary: sampleSummary(),
+      labels: {
+        intermediaHeader: 'Cama intermedia',
+        mediaHeader: 'Cama media',
+        emptyDenominatorBlank: true,
+      },
     });
     const buffer = await workbook.xlsx.writeBuffer();
     const reopened = new ExcelJS.Workbook();
@@ -120,6 +87,9 @@ describe('cudyrWorkbookBuilder', () => {
       'Resumen CUDYR Mensual',
       '01-01-2025',
     ]);
+    expect(reopened.getWorksheet('Resumen CUDYR Mensual')?.getCell('B3').value).toBe(
+      'Cama intermedia'
+    );
     expect(reopened.getWorksheet('Resumen CUDYR Mensual')?.getCell('B4').value).toMatchObject({
       formula: "'01-01-2025'!B4",
       result: 2,
@@ -127,17 +97,8 @@ describe('cudyrWorkbookBuilder', () => {
   });
 
   it('keeps the monthly summary navigable and explicit when the selected period has no CUDYR data', async () => {
-    const monthlySummary: CudyrMonthlySummary = {
-      year: 2025,
-      month: 1,
-      totals: {
-        uti: emptyCategoryCounts(),
-        media: emptyCategoryCounts(),
-      },
-      utiTotal: 0,
-      mediaTotal: 0,
-      totalOccupied: 0,
-      totalCategorized: 0,
+    const monthlySummary: CudyrWorkbookSummary = {
+      totals: { categories: emptyCategories(), eligible: 0, categorized: 0 },
       dailySummaries: [],
     };
 

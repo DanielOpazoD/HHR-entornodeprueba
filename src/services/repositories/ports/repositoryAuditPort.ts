@@ -1,4 +1,7 @@
-import { isAnonymousActor, isClinicalAuditAction } from '@/domain/audit/auditActorPolicy';
+import {
+  assertAttributableClinicalAuditActor,
+  assertAuditEventDelivered,
+} from '@/domain/audit/auditActorPolicy';
 import { getCurrentUserEmail } from '@/services/admin/utils/auditUtils';
 import type { DailyRecordRestoreImpactAnalysis } from '@/services/repositories/dailyRecordRestoreImpactAnalyzer';
 import type { AuditAction } from '@/types/auditActionTypes';
@@ -60,17 +63,11 @@ const writeRepositoryAuditEvent = async (
   fallbackErrorMessage: string
 ): Promise<void> => {
   const userId = getCurrentUserEmail();
-  if (isClinicalAuditAction(action) && isAnonymousActor(userId)) {
-    throw new Error(
-      `No se persistió evento clínico ${action} (entidad ${date}): el actor de auditoría no es atribuible a un usuario autenticado.`
-    );
-  }
+  assertAttributableClinicalAuditActor(action, userId, date);
 
   const { logAuditEvent } = await import('@/services/admin/auditService');
   const delivery = await logAuditEvent(userId, action, entityType, date, details, undefined, date);
-  if (delivery === 'rejected' || delivery === 'failed') {
-    throw new Error(fallbackErrorMessage);
-  }
+  assertAuditEventDelivered(delivery, fallbackErrorMessage);
 };
 
 export const logRepositoryConflictAutoMerged = async (

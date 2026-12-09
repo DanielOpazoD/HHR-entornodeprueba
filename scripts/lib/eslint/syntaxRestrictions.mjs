@@ -3,7 +3,7 @@ export const DATA_ACCESS_RESTRICTION = {
   group: [
     '@/services/repositories/*',
     '@/context/RepositoryContext',
-    '@/services/infrastructure/*',
+    '@/services/storage/firestore/FirestoreProvider',
   ],
   message:
     'Usa controllers/use-cases/ports para acceder a datos. No importes repositorios ni infraestructura directo desde UI/feature shell.',

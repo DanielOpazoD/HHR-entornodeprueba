@@ -622,7 +622,7 @@ describe('chunkingPolicy', () => {
     expect(
       chunkForModule('/repo/src/services/storage/firestore/firestoreDatabaseProvider.ts')
     ).toBe('firestoreDatabaseProvider');
-    expect(chunkForModule('/repo/src/services/infrastructure/db/FirestoreProvider.ts')).toBe(
+    expect(chunkForModule('/repo/src/services/storage/firestore/FirestoreProvider.ts')).toBe(
       'firestoreDatabaseProvider'
     );
     for (const file of [

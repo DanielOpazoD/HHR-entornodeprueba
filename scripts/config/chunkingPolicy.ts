@@ -254,7 +254,7 @@ export const chunkForModule = (
   if (normalizedId.endsWith('/src/components/ui/Time24Input.tsx')) return 'Time24Input';
   if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||
-    normalizedId.endsWith('/src/services/infrastructure/db/FirestoreProvider.ts')
+    normalizedId.endsWith('/src/services/storage/firestore/FirestoreProvider.ts')
   ) {
     return 'firestoreDatabaseProvider';
   }

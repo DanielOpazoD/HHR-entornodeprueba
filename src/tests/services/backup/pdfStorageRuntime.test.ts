@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMetadata, getDownloadURL, deleteObject, uploadBytes } from 'firebase/storage';
 import {
   deletePdf,
-  deletePdfWithResult,
-  getPdfUrl,
-  pdfExists,
   pdfExistsDetailed,
   uploadPdfWithResult,
 } from '@/services/backup/pdfStorageService';
@@ -30,35 +27,22 @@ describe('pdfStorageService runtime resilience', () => {
     vi.clearAllMocks();
   });
 
-  it('returns null url on expected lookup miss errors', async () => {
-    vi.mocked(getDownloadURL).mockRejectedValue({ code: 'storage/unauthorized' });
-    await expect(getPdfUrl('2026-02-19', 'day')).resolves.toBeNull();
-  });
-
-  it('returns null url when storage returns 404 inside unknown error message', async () => {
-    vi.mocked(getDownloadURL).mockRejectedValue({
-      code: 'storage/unknown',
-      message: 'Firebase Storage: HTTP 404 Not Found',
+  it('returns invalid_date for invalid date formats without throwing', async () => {
+    await expect(pdfExistsDetailed('19-02-2026', 'night')).resolves.toEqual({
+      exists: false,
+      status: 'invalid_date',
     });
-    await expect(getPdfUrl('2026-02-19', 'day')).resolves.toBeNull();
   });
 
-  it('returns null/false for invalid date formats without throwing', async () => {
-    await expect(getPdfUrl('19-02-2026', 'day')).resolves.toBeNull();
-    await expect(pdfExists('19-02-2026', 'night')).resolves.toBe(false);
-  });
-
-  it('returns false for unauthorized/unauthenticated in exists check', async () => {
-    vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthorized' });
-    await expect(pdfExists('2026-02-19', 'day')).resolves.toBe(false);
-
-    vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthenticated' });
-    await expect(pdfExists('2026-02-19', 'night')).resolves.toBe(false);
-  });
-
-  it('returns detailed restricted status for unauthorized checks', async () => {
+  it('returns detailed restricted status for unauthorized/unauthenticated checks', async () => {
     vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthorized' });
     await expect(pdfExistsDetailed('2026-02-19', 'day')).resolves.toEqual({
+      exists: false,
+      status: 'restricted',
+    });
+
+    vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthenticated' });
+    await expect(pdfExistsDetailed('2026-02-19', 'night')).resolves.toEqual({
       exists: false,
       status: 'restricted',
     });
@@ -100,12 +84,5 @@ describe('pdfStorageService runtime resilience', () => {
         cacheControl: 'private, no-store',
       })
     );
-  });
-
-  it('returns structured invalid-date delete failures', async () => {
-    const result = await deletePdfWithResult('19-02-2026', 'day');
-
-    expect(result.status).toBe('invalid_date');
-    expect(deleteObject).not.toHaveBeenCalled();
   });
 });

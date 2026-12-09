@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FirestoreProvider,
   type FirestoreProviderApi,
-} from '@/services/infrastructure/db/FirestoreProvider';
+} from '@/services/storage/firestore/FirestoreProvider';
 
 const buildApi = () => {
   const collectionMock = vi.fn(() => 'collection-ref');

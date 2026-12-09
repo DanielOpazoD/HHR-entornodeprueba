@@ -78,3 +78,32 @@ export const CLINICAL_AUDIT_ACTIONS: ReadonlySet<AuditAction> = new Set<AuditAct
 
 export const isClinicalAuditAction = (action: AuditAction): boolean =>
   CLINICAL_AUDIT_ACTIONS.has(action);
+
+export const buildAnonymousClinicalAuditRejectionMessage = (
+  action: AuditAction,
+  entityId: string
+): string =>
+  `No se persistió evento clínico ${action} (entidad ${entityId}): el actor de auditoría no es atribuible a un usuario autenticado.`;
+
+export const assertAttributableClinicalAuditActor = (
+  action: AuditAction,
+  actor: string | null | undefined,
+  entityId: string
+): void => {
+  if (isClinicalAuditAction(action) && isAnonymousActor(actor)) {
+    throw new Error(buildAnonymousClinicalAuditRejectionMessage(action, entityId));
+  }
+};
+
+/**
+ * Fail-closed guard for audit delivery outcomes returned by `logAuditEvent`.
+ * Mutations whose audit trail is mandatory must not proceed when persistence was rejected or failed.
+ */
+export const assertAuditEventDelivered = (
+  delivery: string | void,
+  fallbackMessage = 'No se pudo guardar el evento de auditoría.'
+): void => {
+  if (delivery === 'rejected' || delivery === 'failed') {
+    throw new Error(fallbackMessage);
+  }
+};

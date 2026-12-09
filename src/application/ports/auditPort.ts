@@ -4,6 +4,7 @@ import {
   getAuditLogsInRange,
   logAuditEvent,
 } from '@/services/admin/auditService';
+import { assertAuditEventDelivered } from '@/domain/audit/auditActorPolicy';
 import { getCurrentUserUid } from '@/services/admin/utils/auditUtils';
 import type { AuditAction } from '@/types/auditActionTypes';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
@@ -58,9 +59,7 @@ export const defaultAuditPort: AuditPort = {
       authors
     );
     // Fail-closed mutations (deleting a day, a prescription) must not proceed without their event.
-    if (delivery === 'rejected' || delivery === 'failed') {
-      throw new Error('No se pudo guardar el evento de auditoría.');
-    }
+    assertAuditEventDelivered(delivery);
   },
   fetchLogs: async (limit?: number | null) => getAuditLogs(limit),
   fetchLogsInRange: async range => getAuditLogsInRange(range),

@@ -38,19 +38,6 @@ export interface CudyrDailySummary {
   categorizedCount: number;
 }
 
-/** Monthly aggregation result */
-export interface CudyrMonthlySummary {
-  year: number;
-  month: number;
-  endDate?: string;
-  totals: CategoryCounts;
-  utiTotal: number;
-  mediaTotal: number;
-  totalOccupied: number;
-  totalCategorized: number;
-  dailySummaries: CudyrDailySummary[];
-}
-
 // ============================================================================
 // Helper Functions
 // ============================================================================

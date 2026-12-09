@@ -5,9 +5,15 @@ import {
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
 import { defaultAuditPort, type AuditPort } from '@/application/ports/auditPort';
-import { isAnonymousActor, isClinicalAuditAction } from '@/domain/audit/auditActorPolicy';
+import {
+  buildAnonymousClinicalAuditRejectionMessage,
+  isAnonymousActor,
+  isClinicalAuditAction,
+} from '@/domain/audit/auditActorPolicy';
 import type { AuditAction } from '@/types/auditActionTypes';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
+
+export { buildAnonymousClinicalAuditRejectionMessage };
 
 export interface WriteAuditEventInput {
   userId: string;
@@ -25,12 +31,6 @@ export interface WriteAuditEventDependencies {
 }
 
 export const ANONYMOUS_CLINICAL_AUDIT_REJECTION_KIND = 'permission' as const;
-
-export const buildAnonymousClinicalAuditRejectionMessage = (
-  action: AuditAction,
-  entityId: string
-): string =>
-  `No se persistió evento clínico ${action} (entidad ${entityId}): el actor de auditoría no es atribuible a un usuario autenticado.`;
 
 export const executeWriteAuditEvent = async (
   input: WriteAuditEventInput,
