@@ -79,7 +79,7 @@ export const textChecks = [
     appliesTo: () => true,
     ignores: file =>
       file === 'scripts/lib/secretLeakChecks.mjs' ||
-      file === 'src/tests/build/secretLeakChecks.test.ts',
+      file === 'scripts/tests/secret-leak-checks.test.mjs',
     matches: content => hasPattern(content, /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/),
   },
   {

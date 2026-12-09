@@ -1,22 +1,21 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-
-import { describe, expect, it } from 'vitest';
-
-import { QUALITY_CHECKS, runQualityChecks } from '../../../scripts/check-quality-aggregate.mjs';
+import { describe, it } from 'node:test';
+import { QUALITY_CHECKS, runQualityChecks } from '../check-quality-aggregate.mjs';
 
 describe('quality aggregate support', () => {
   it('keeps real quality checks inline and wired to package.json scripts', () => {
-    const ids = QUALITY_CHECKS.map((entry: { id: string }) => entry.id);
-    expect(ids).toContain('check:repo-hygiene');
-    expect(ids).toContain('check:security');
-    expect(ids).toContain('check:cudyr-source-parser');
-    expect(ids).toContain('check:shared-functions-contracts');
-    expect(ids).not.toContain('check:domain-hotspot-boundary');
+    const ids = QUALITY_CHECKS.map(entry => entry.id);
+    assert.ok(ids.includes('check:repo-hygiene'));
+    assert.ok(ids.includes('check:security'));
+    assert.ok(ids.includes('check:cudyr-source-parser'));
+    assert.ok(ids.includes('check:shared-functions-contracts'));
+    assert.ok(!ids.includes('check:domain-hotspot-boundary'));
     const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;
     for (const id of ids) {
-      expect(scripts[id], `missing package.json script ${id}`).toBeDefined();
+      assert.notEqual(scripts[id], undefined, `missing package.json script ${id}`);
     }
   });
 
@@ -34,10 +33,11 @@ describe('quality aggregate support', () => {
       );
 
       const passing = await runQualityChecks([{ id: 'check:ok-step', group: 'size' }], { root });
-      expect(passing.passed).toBe(true);
-      expect(passing.failures).toEqual([]);
-      expect(passing.results[0]).toMatchObject({ id: 'check:ok-step', status: 'passed' });
-      expect(passing.results[0].stdout).toContain('123456');
+      assert.equal(passing.passed, true);
+      assert.deepEqual(passing.failures, []);
+      assert.equal(passing.results[0].id, 'check:ok-step');
+      assert.equal(passing.results[0].status, 'passed');
+      assert.ok(passing.results[0].stdout.includes('123456'));
 
       const failing = await runQualityChecks(
         [
@@ -46,12 +46,12 @@ describe('quality aggregate support', () => {
         ],
         { root }
       );
-      expect(failing.passed).toBe(false);
-      expect(failing.failures).toEqual(['check:fail-step']);
-      expect(failing.results.map((r: { status: string }) => r.status)).toEqual([
-        'passed',
-        'failed',
-      ]);
+      assert.equal(failing.passed, false);
+      assert.deepEqual(failing.failures, ['check:fail-step']);
+      assert.deepEqual(
+        failing.results.map(r => r.status),
+        ['passed', 'failed']
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

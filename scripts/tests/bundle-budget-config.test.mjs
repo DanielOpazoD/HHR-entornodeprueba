@@ -1,70 +1,49 @@
-import { evaluateBundleBudget } from '../../../scripts/check-bundle-budget.mjs';
-import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
+import { evaluateBundleBudget } from '../check-bundle-budget.mjs';
+import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../config/onlineOnlyAssets.mjs';
 
-interface BundleBudgetConfig {
-  entryMaxBytes: number;
-  chunkMaxBytes: number;
-  precacheMaxBytes: number;
-  forbiddenAssetPatterns: string[];
-  assetPatternBudgets: Array<{
-    pattern: string;
-    maxBytes: number;
-  }>;
-  startupChunkBudgets: Array<{
-    label: string;
-    pattern?: string;
-    source?: string;
-    maxBytes: number;
-    severity?: string;
-  }>;
-  chunkPatternBudgets: Array<{
-    pattern: string;
-    maxBytes: number;
-  }>;
-}
-
-const readBundleBudgetConfig = (): BundleBudgetConfig =>
+const readBundleBudgetConfig = () =>
   JSON.parse(
     fs.readFileSync(path.join(process.cwd(), 'scripts/config/bundle-budget.json'), 'utf8')
-  ) as BundleBudgetConfig;
+  );
 
-const findBudget = (config: BundleBudgetConfig, pattern: string) =>
+const findBudget = (config, pattern) =>
   config.chunkPatternBudgets.find(budget => budget.pattern === pattern);
 
-const expectPositiveByteCeiling = (value: number | undefined, label: string) => {
-  expect(Number.isInteger(value) && (value ?? 0) > 0, label).toBe(true);
+const assertPositiveByteCeiling = (value, label) => {
+  assert.equal(Number.isInteger(value) && (value ?? 0) > 0, true, label);
 };
 
 describe('bundle budget config', () => {
   it('declares valid, deduplicated regex patterns and positive ceilings across all budget groups', () => {
     const config = readBundleBudgetConfig();
 
-    expectPositiveByteCeiling(config.entryMaxBytes, 'entryMaxBytes');
-    expectPositiveByteCeiling(config.chunkMaxBytes, 'chunkMaxBytes');
-    expectPositiveByteCeiling(config.precacheMaxBytes, 'precacheMaxBytes');
+    assertPositiveByteCeiling(config.entryMaxBytes, 'entryMaxBytes');
+    assertPositiveByteCeiling(config.chunkMaxBytes, 'chunkMaxBytes');
+    assertPositiveByteCeiling(config.precacheMaxBytes, 'precacheMaxBytes');
 
     const chunkPatterns = config.chunkPatternBudgets.map(budget => budget.pattern);
-    expect(new Set(chunkPatterns).size).toBe(chunkPatterns.length);
+    assert.equal(new Set(chunkPatterns).size, chunkPatterns.length);
 
     for (const budget of [
       ...config.assetPatternBudgets,
       ...config.chunkPatternBudgets,
       ...config.startupChunkBudgets,
     ]) {
-      expectPositiveByteCeiling(budget.maxBytes, budget.pattern ?? 'startup');
+      assertPositiveByteCeiling(budget.maxBytes, budget.pattern ?? 'startup');
       const { pattern } = budget;
       if (pattern) {
-        expect(() => new RegExp(pattern)).not.toThrow();
+        assert.doesNotThrow(() => new RegExp(pattern));
       }
     }
 
     for (const pattern of config.forbiddenAssetPatterns) {
-      expect(() => new RegExp(pattern)).not.toThrow();
+      assert.doesNotThrow(() => new RegExp(pattern));
     }
   });
 
@@ -74,8 +53,8 @@ describe('bundle budget config', () => {
     const excelAsset = config.assetPatternBudgets.find(
       budget => budget.pattern === '^vendor/exceljs\\.bare\\.min\\.js$'
     );
-    expectPositiveByteCeiling(excelAsset?.maxBytes, 'exceljs.bare.min.js');
-    expect(findBudget(config, '^exceljs\\.min-.*\\.js$')).toBeUndefined();
+    assertPositiveByteCeiling(excelAsset?.maxBytes, 'exceljs.bare.min.js');
+    assert.equal(findBudget(config, '^exceljs\\.min-.*\\.js$'), undefined);
 
     for (const pattern of [
       '^pdf-.*\\.js$',
@@ -90,8 +69,8 @@ describe('bundle budget config', () => {
       '^vendor-excel-(?!core-).*\\.js$',
     ]) {
       const budget = findBudget(config, pattern);
-      expect(budget, pattern).toBeDefined();
-      expectPositiveByteCeiling(budget?.maxBytes, pattern);
+      assert.notEqual(budget, undefined, pattern);
+      assertPositiveByteCeiling(budget?.maxBytes, pattern);
     }
   });
 
@@ -105,57 +84,58 @@ describe('bundle budget config', () => {
       'app-authenticated-shell',
     ]) {
       const budget = config.startupChunkBudgets.find(entry => entry.label === label);
-      expect(budget, label).toMatchObject({ severity: 'error' });
-      expectPositiveByteCeiling(budget?.maxBytes, label);
-      expect(budget!.maxBytes).toBeLessThan(config.chunkMaxBytes);
+      assert.equal(budget?.severity, 'error', label);
+      assertPositiveByteCeiling(budget?.maxBytes, label);
+      assert.ok(budget.maxBytes < config.chunkMaxBytes);
     }
   });
 
   it('keeps the install-time precache policy focused on critical runtime files', () => {
     const config = readBundleBudgetConfig();
 
-    expectPositiveByteCeiling(config.precacheMaxBytes, 'precacheMaxBytes');
-    expect(
-      ONLINE_ONLY_PRECACHE_PATTERNS.some(pattern => /sessionActivity|auth/i.test(pattern))
-    ).toBe(false);
-    expect(ONLINE_ONLY_PRECACHE_PATTERNS.some(pattern => /upc/i.test(pattern))).toBe(false);
-    expect(ONLINE_ONLY_PRECACHE_PATTERNS).toEqual(
-      expect.arrayContaining([
-        '^docs/',
-        '^vendor/exceljs\\.bare\\.min\\.js$',
-        '^assets/exceljs\\.min-.*\\.js$',
-        '^assets/pdf\\.worker-.*\\.mjs$',
-        '^assets/vendor-pdfjs-.*\\.js$',
-        '^assets/pdf-.*\\.js$',
-        '^assets/vendor-pdf-.*\\.js$',
-        '^assets/LineChart-.*\\.js$',
-        '^assets/vendor-excel-.*\\.js$',
-        '^assets/terminologyService-.*\\.js$',
-        '^assets/fonasaDatabase-.*\\.js$',
-        '^assets/vendor-heic2any-.*\\.js$',
-        '^assets/RayenImportButton-.*\\.js$',
-        '^assets/PatientDocumentManagerDialog-.*\\.js$',
-        '^assets/ClinicalPanelDrawer-.*\\.js$',
-      ])
+    assertPositiveByteCeiling(config.precacheMaxBytes, 'precacheMaxBytes');
+    assert.equal(
+      ONLINE_ONLY_PRECACHE_PATTERNS.some(pattern => /sessionActivity|auth/i.test(pattern)),
+      false
     );
+    assert.equal(
+      ONLINE_ONLY_PRECACHE_PATTERNS.some(pattern => /upc/i.test(pattern)),
+      false
+    );
+    for (const expectedPattern of [
+      '^docs/',
+      '^vendor/exceljs\\.bare\\.min\\.js$',
+      '^assets/exceljs\\.min-.*\\.js$',
+      '^assets/pdf\\.worker-.*\\.mjs$',
+      '^assets/vendor-pdfjs-.*\\.js$',
+      '^assets/pdf-.*\\.js$',
+      '^assets/vendor-pdf-.*\\.js$',
+      '^assets/LineChart-.*\\.js$',
+      '^assets/vendor-excel-.*\\.js$',
+      '^assets/terminologyService-.*\\.js$',
+      '^assets/fonasaDatabase-.*\\.js$',
+      '^assets/vendor-heic2any-.*\\.js$',
+      '^assets/RayenImportButton-.*\\.js$',
+      '^assets/PatientDocumentManagerDialog-.*\\.js$',
+      '^assets/ClinicalPanelDrawer-.*\\.js$',
+    ]) {
+      assert.ok(ONLINE_ONLY_PRECACHE_PATTERNS.includes(expectedPattern), expectedPattern);
+    }
   });
 
   it('blocks duplicate bundled ExcelJS runtime assets', () => {
     const config = readBundleBudgetConfig();
-
-    expect(config.forbiddenAssetPatterns).toEqual(
-      expect.arrayContaining(['^assets/exceljs\\.min-.*\\.js$'])
-    );
+    assert.ok(config.forbiddenAssetPatterns.includes('^assets/exceljs\\.min-.*\\.js$'));
   });
 });
 
 describe('bundle budget messages', () => {
-  const roots: string[] = [];
+  const roots = [];
   afterEach(() => {
     roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
   });
 
-  const createBudgetFixture = (size: number, category: string, severity = 'error') => {
+  const createBudgetFixture = (size, category, severity = 'error') => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-message-'));
     roots.push(root);
     fs.mkdirSync(path.join(root, 'scripts/config'), { recursive: true });
@@ -185,10 +165,10 @@ describe('bundle budget messages', () => {
     return root;
   };
 
-  const runBudget = (size: number, category: string, severity = 'error') =>
+  const runBudget = (size, category, severity = 'error') =>
     evaluateBundleBudget(createBudgetFixture(size, category, severity));
 
-  const runBudgetCli = (root: string) =>
+  const runBudgetCli = root =>
     spawnSync(process.execPath, [path.resolve('scripts/check-bundle-budget.mjs')], {
       cwd: root,
       encoding: 'utf8',
@@ -203,27 +183,30 @@ describe('bundle budget messages', () => {
     ['assetPattern', 'assetPatternBudgets[0].maxBytes'],
   ];
 
-  it.each(categories)('reports exact small and large excess for %s', (category, key) => {
-    for (const excess of [1, 100000]) {
-      const result = runBudget(635136 + excess, category);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`${635136 + excess} B`);
-      expect(result.stderr).toContain('635136 B');
-      expect(result.stderr).toContain(`+${excess} B`);
-      const line = result.stderr.split('\n').find(line => line.includes(`+${excess} B`));
-      expect(line).toContain(category === 'precache' ? 'service-worker.js' : 'entry.js');
-      expect(line).toContain(`${635136 + excess} B`);
-      expect(line).toContain('635136 B');
-      expect(line).toContain(`scripts/config/bundle-budget.json.${key}`);
-      expect(result.stderr).toContain('Do not raise limits without the responsible owner');
-    }
-  });
+  for (const [category, key] of categories) {
+    it(`reports exact small and large excess for ${category}`, () => {
+      for (const excess of [1, 100000]) {
+        const result = runBudget(635136 + excess, category);
+        assert.equal(result.status, 1);
+        assert.ok(result.stderr.includes(`${635136 + excess} B`));
+        assert.ok(result.stderr.includes('635136 B'));
+        assert.ok(result.stderr.includes(`+${excess} B`));
+        const line = result.stderr.split('\n').find(l => l.includes(`+${excess} B`));
+        assert.ok(line?.includes(category === 'precache' ? 'service-worker.js' : 'entry.js'));
+        assert.ok(line?.includes(`${635136 + excess} B`));
+        assert.ok(line?.includes('635136 B'));
+        assert.ok(line?.includes(`scripts/config/bundle-budget.json.${key}`));
+        assert.ok(result.stderr.includes('Do not raise limits without the responsible owner'));
+      }
+    });
+  }
 
   it('preserves the CLI success output and exit code below the limits', () => {
     const result = runBudgetCli(createBudgetFixture(1024, 'entry'));
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toBe(
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, '');
+    assert.equal(
+      result.stderr,
       '[bundle-budget] OK\n' +
         '[bundle-budget] Entry budget: 620.3 KB | Chunk budget: 1953.1 KB\n' +
         '[bundle-budget] Precache payload: 1.0 KB (1 files, limit 1953.1 KB)\n' +
@@ -235,8 +218,8 @@ describe('bundle budget messages', () => {
 
   it('preserves non-zero CLI exit code on violation', () => {
     const result = runBudgetCli(createBudgetFixture(635137, 'entry'));
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('+1 B');
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes('+1 B'));
   });
 
   it('reports transitive pre-login static JS bytes while excluding dynamic imports', () => {
@@ -258,7 +241,7 @@ describe('bundle budget messages', () => {
       path.join(root, 'dist/index.html'),
       '<script type="module" src="/assets/entry.js"></script>'
     );
-    const padTo = (content: string, totalBytes: number) =>
+    const padTo = (content, totalBytes) =>
       content + ' '.repeat(Math.max(0, totalBytes - Buffer.byteLength(content)));
     fs.writeFileSync(
       path.join(root, 'dist/assets/entry.js'),
@@ -274,38 +257,40 @@ describe('bundle budget messages', () => {
 
     const result = evaluateBundleBudget(root);
 
-    expect(result.status).toBe(0);
-    expect(result.stderr).toContain('[bundle-budget] Pre-login static JS: 7.0 KB (3 files)');
+    assert.equal(result.status, 0);
+    assert.ok(result.stderr.includes('[bundle-budget] Pre-login static JS: 7.0 KB (3 files)'));
   });
 
-  it.each(categories)('accepts equality for %s', category => {
-    const result = runBudget(635136, category);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toContain('near');
-    expect(result.stderr).not.toContain('+0 B');
-  });
+  for (const [category] of categories) {
+    it(`accepts equality for ${category}`, () => {
+      const result = runBudget(635136, category);
+      assert.equal(result.status, 0);
+      assert.ok(result.stderr.includes('near'));
+      assert.ok(!result.stderr.includes('+0 B'));
+    });
 
-  it.each(categories)('accepts one byte below the limit for %s', category => {
-    expect(runBudget(635135, category).status).toBe(0);
-  });
+    it(`accepts one byte below the limit for ${category}`, () => {
+      assert.equal(runBudget(635135, category).status, 0);
+    });
+  }
 
   it('reports a one-byte forbidden asset against its implicit zero-byte allowance', () => {
     const result = runBudget(1, 'forbidden');
-    expect(result.status).toBe(1);
-    const line = result.stderr.split('\n').find(line => line.includes('Forbidden'));
-    expect(line).toContain('assets/entry.js');
-    expect(line).toContain('actual 1 B, limit 0 B, excess +1 B');
-    expect(line).toContain('scripts/config/bundle-budget.json.forbiddenAssetPatterns[0]');
+    assert.equal(result.status, 1);
+    const line = result.stderr.split('\n').find(l => l.includes('Forbidden'));
+    assert.ok(line?.includes('assets/entry.js'));
+    assert.ok(line?.includes('actual 1 B, limit 0 B, excess +1 B'));
+    assert.ok(line?.includes('scripts/config/bundle-budget.json.forbiddenAssetPatterns[0]'));
   });
 
   it('still rejects an empty forbidden asset because the policy forbids its presence', () => {
-    expect(runBudget(0, 'forbidden').status).toBe(1);
+    assert.equal(runBudget(0, 'forbidden').status, 1);
   });
 
   it('keeps startup warn severity successful while explaining the excess', () => {
     const result = runBudget(635137, 'startup', 'warn');
-    expect(result.status).toBe(0);
-    expect(result.stderr).toContain('+1 B');
+    assert.equal(result.status, 0);
+    assert.ok(result.stderr.includes('+1 B'));
   });
 
   it('enforces chunk pattern budgets on .mjs worker chunks as well as .js chunks', () => {
@@ -317,8 +302,8 @@ describe('bundle budget messages', () => {
     fs.writeFileSync(path.join(root, 'dist/assets/pdf.worker-abc.mjs'), Buffer.alloc(4097));
 
     const result = evaluateBundleBudget(root);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('pdf.worker-abc.mjs');
-    expect(result.stderr).toContain('+1 B');
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes('pdf.worker-abc.mjs'));
+    assert.ok(result.stderr.includes('+1 B'));
   });
 });

@@ -1,12 +1,13 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
 import {
   analyzeFolderDependencies,
   checkFolderDependencies,
-} from '../../../scripts/check-folder-dependencies.mjs';
+} from '../check-folder-dependencies.mjs';
 
 const POLICY = 'scripts/folder-dependency-matrix.json';
 const livePolicy = JSON.parse(readFileSync(POLICY, 'utf8'));
@@ -17,13 +18,13 @@ const policyText = () =>
     dataAccess: livePolicy.dataAccess,
     netlifyBoundary: livePolicy.netlifyBoundary,
   });
-const roots: string[] = [];
+const roots = [];
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-const createRepository = (files: Record<string, string>) => {
+const createRepository = files => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-folder-dependencies-'));
   roots.push(root);
   const policy = policyText();
@@ -35,19 +36,18 @@ const createRepository = (files: Record<string, string>) => {
   return root;
 };
 
-const check = (files: Record<string, string>) => {
+const check = files => {
   const result = checkFolderDependencies(createRepository(files));
   return { ...result, output: `${result.stdout}${result.stderr}` };
 };
 
-const target = (file: string) => ({ [file]: 'export const x = 1;' });
-const relativeFrom = (from: string, to: string) => {
+const target = file => ({ [file]: 'export const x = 1;' });
+const relativeFrom = (from, to) => {
   const relative = path.posix.relative(path.posix.dirname(from), to.replace(/\.tsx?$/, ''));
   return relative.startsWith('.') ? relative : `./${relative}`;
 };
 
-// Every spelling of one reference. All of them are the same relation.
-const spellings = (from: string, to: string) => {
+const spellings = (from, to) => {
   const alias = `@/${to.replace(/^src\//, '').replace(/\.tsx?$/, '')}`;
   const relative = relativeFrom(from, to);
   return {
@@ -57,10 +57,8 @@ const spellings = (from: string, to: string) => {
     'relativa .ts': `import { x } from '${relative}.ts';`,
     reexportación: `export { x } from '${alias}';`,
     'sin nombres': `import '${relative}';`,
-    // Built in two parts so check:declared-dependencies does not read it as an import.
     'import()': `export const load = () => import(${`'${alias}'`});`,
     'new URL (worker)': `export const w = new URL('${relative}.ts', import.meta.url);`,
-    // Spellings Vite compiles to the same file.
     'reexportación .js': `export { x } from '${relative}.js';`,
     'absoluta /src/': `export * from '/${to}';`,
     '?worker': `import W from '${relative}.ts?worker';\nexport { W };`,
@@ -68,15 +66,7 @@ const spellings = (from: string, to: string) => {
   };
 };
 
-// What eslint-plugin-boundaries prohibited, measured on 3d96acba9 (W15-A1 probe-table.md:
-// only relative spellings with an explicit `.ts`), and what decides each case now.
-const formerBoundaryCases: {
-  name: string;
-  from: string;
-  to: string;
-  content?: string;
-  now: 'rejected' | 'allowed';
-}[] = [
+const formerBoundaryCases = [
   {
     name: 'servicios → feature',
     from: 'src/services/admin/probe.ts',
@@ -101,7 +91,6 @@ const formerBoundaryCases: {
     to: 'src/features/census/public.ts',
     now: 'rejected',
   },
-  // Prohibitions the boundaries block had and the design retires on purpose (see the PR).
   {
     name: 'servicios → servicios (otra subcarpeta)',
     from: 'src/services/admin/probe.ts',
@@ -132,7 +121,6 @@ const formerBoundaryCases: {
     to: 'src/services/session/sessionOwnerKey.ts',
     now: 'allowed',
   },
-  // Kept on purpose, now in every spelling: shared UI opens no data (dataAccess).
   {
     name: 'components/<sub> → servicio de datos',
     from: 'src/components/layout/probe.tsx',
@@ -140,7 +128,6 @@ const formerBoundaryCases: {
     content: "import { getFirestore } from 'firebase/firestore';\nexport const x = getFirestore;",
     now: 'rejected',
   },
-  // Never seen by boundaries in any spelling; the folder rule sees them in all.
   {
     name: 'utils → servicios',
     from: 'src/utils/probe.ts',
@@ -182,13 +169,13 @@ describe('one direction rule between the folders of src/', () => {
             [fixture.from]: code,
             [fixture.to]: fixture.content ?? 'export const x = 1;',
           });
-          expect(result.status, result.output).toBe(fixture.now === 'rejected' ? 1 : 0);
+          assert.equal(result.status, fixture.now === 'rejected' ? 1 : 0, result.output);
         });
       }
     }
   });
 
-  it.each([
+  for (const [from, to] of [
     ['utils', 'services'],
     ['shared', 'services'],
     ['schemas', 'services'],
@@ -207,15 +194,17 @@ describe('one direction rule between the folders of src/', () => {
     ['hooks', 'app-shell'],
     ['features', 'app-shell'],
     ['features', 'views'],
-  ])('rejects a new value import %s → %s', (from, to) => {
-    const result = check({
-      [`src/${from}/probe.ts`]: `import { x } from '@/${to}/target';`,
-      ...target(`src/${to}/target.ts`),
+  ]) {
+    it(`rejects a new value import ${from} → ${to}`, () => {
+      const result = check({
+        [`src/${from}/probe.ts`]: `import { x } from '@/${to}/target';`,
+        ...target(`src/${to}/target.ts`),
+      });
+      assert.equal(result.status, 1, result.output);
     });
-    expect(result.status, result.output).toBe(1);
-  });
+  }
 
-  it.each([
+  for (const [from, to] of [
     ['types', 'domain'],
     ['domain', 'shared'],
     ['utils', 'schemas'],
@@ -228,20 +217,24 @@ describe('one direction rule between the folders of src/', () => {
     ['features', 'application'],
     ['features', 'components'],
     ['app-shell', 'features'],
-  ])('accepts %s → %s', (from, to) => {
-    const result = check({
-      [`src/${from}/probe.ts`]: `import { x } from '@/${to}/target';`,
-      ...target(`src/${to}/target.ts`),
+  ]) {
+    it(`accepts ${from} → ${to}`, () => {
+      const result = check({
+        [`src/${from}/probe.ts`]: `import { x } from '@/${to}/target';`,
+        ...target(`src/${to}/target.ts`),
+      });
+      assert.equal(result.status, 0, result.output);
     });
-    expect(result.status, result.output).toBe(0);
-  });
+  }
 
   it('rejects a file of services that imports one directly in src/', () => {
     const result = check({
       'src/services/probe.ts': "import { x } from '../firebaseConfig';",
       ...target('src/firebaseConfig.ts'),
     });
-    expect(result.stderr).toContain('services está en la capa 1 (servicios) y (raíz) en la capa 6');
+    assert.ok(
+      result.stderr.includes('services está en la capa 1 (servicios) y (raíz) en la capa 6')
+    );
   });
 
   it('names origin, line, destination, class, both layers and the fix', () => {
@@ -249,79 +242,91 @@ describe('one direction rule between the folders of src/', () => {
       'src/services/probe.ts': "// synthetic\nimport { x } from '@/application/target';",
       ...target('src/application/target.ts'),
     });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      '- src/services/probe.ts:2 → src/application/target.ts (valor, «@/application/target»)'
+    assert.equal(result.status, 1);
+    assert.ok(
+      result.stderr.includes(
+        '- src/services/probe.ts:2 → src/application/target.ts (valor, «@/application/target»)'
+      )
     );
-    expect(result.stderr).toContain(
-      'services está en la capa 1 (servicios) y application en la capa 2 (casos de uso compartidos)'
+    assert.ok(
+      result.stderr.includes(
+        'services está en la capa 1 (servicios) y application en la capa 2 (casos de uso compartidos)'
+      )
     );
-    expect(result.stderr).toContain('mueve hacia abajo lo que comparten');
-    expect(result.stderr).toContain('«import type»');
+    assert.ok(result.stderr.includes('mueve hacia abajo lo que comparten'));
+    assert.ok(result.stderr.includes('«import type»'));
   });
 
-  it.each(['?worker', '?sharedworker'])('counts a %s import as a deferred load', query => {
-    const result = check({
-      'src/utils/probe.ts': `import W from '../services/target.ts${query}';\nexport { W };`,
-      ...target('src/services/target.ts'),
+  for (const query of ['?worker', '?sharedworker']) {
+    it(`counts a ${query} import as a deferred load`, () => {
+      const result = check({
+        'src/utils/probe.ts': `import W from '../services/target.ts${query}';\nexport { W };`,
+        ...target('src/services/target.ts'),
+      });
+      assert.ok(
+        result.stderr.includes('→ src/services/target.ts (carga diferida, «../services/target.ts»)')
+      );
     });
-    expect(result.stderr).toContain(
-      '→ src/services/target.ts (carga diferida, «../services/target.ts»)'
-    );
-  });
+  }
 
-  // Vite brings these as text or a URL: no code of the file runs, so they are not references.
-  it.each(['?raw', '?url', '?inline'])('does not count a %s import as a dependency', query => {
-    const result = check({
-      'src/utils/probe.ts': `import text from '../services/target.ts${query}';\nexport { text };`,
-      ...target('src/services/target.ts'),
+  for (const query of ['?raw', '?url', '?inline']) {
+    it(`does not count a ${query} import as a dependency`, () => {
+      const result = check({
+        'src/utils/probe.ts': `import text from '../services/target.ts${query}';\nexport { text };`,
+        ...target('src/services/target.ts'),
+      });
+      assert.equal(result.status, 0, result.output);
     });
-    expect(result.status, result.output).toBe(0);
-  });
+  }
 
-  // Vite serves `.mts` for `.mjs` and `.cts` for `.cjs`, as `.ts` for `.js`.
-  it.each([
+  for (const [written, actual] of [
     ['.mjs', '.mts'],
     ['.cjs', '.cts'],
     ['.js', '.ts'],
-  ])('resolves a %s specifier to the %s module', (written, actual) => {
-    const result = check({
-      'src/utils/entry.ts': `export { x } from '../services/target${written}';`,
-      [`src/services/target${actual}`]: 'export const x = 1;',
+  ]) {
+    it(`resolves a ${written} specifier to the ${actual} module`, () => {
+      const result = check({
+        'src/utils/entry.ts': `export { x } from '../services/target${written}';`,
+        [`src/services/target${actual}`]: 'export const x = 1;',
+      });
+      assert.equal(result.status, 1);
+      assert.ok(
+        result.stderr.includes(
+          `- src/utils/entry.ts:1 → src/services/target${actual} (valor, «../services/target${written}»)`
+        )
+      );
     });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      `- src/utils/entry.ts:1 → src/services/target${actual} (valor, «../services/target${written}»)`
-    );
-  });
+  }
 
   it('rejects a deferred upward load and names its class', () => {
     const result = check({
       'src/components/probe.tsx': "export const load = () => import('@/features/census/public');",
       ...target('src/features/census/public.ts'),
     });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('(carga diferida, «@/features/census/public»)');
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes('(carga diferida, «@/features/census/public»)'));
   });
 
-  it.each([
+  for (const code of [
     "import type { x } from '@/hooks/target';",
     "import { type x } from '@/hooks/target';",
     "import { type x, type y } from '@/hooks/target';",
     "export type { x } from '@/hooks/target';",
     "export type T = import('@/hooks/target').X;",
-  ])('lets a type-only reference cross upward: %s', code => {
-    const result = check({ 'src/services/probe.ts': code, ...target('src/hooks/target.ts') });
-    expect(result.status, result.output).toBe(0);
-    expect(result.stdout).toContain('1 de tipo permitidas');
-  });
+  ]) {
+    it(`lets a type-only reference cross upward: ${code}`, () => {
+      const result = check({ 'src/services/probe.ts': code, ...target('src/hooks/target.ts') });
+      assert.equal(result.status, 0, result.output);
+      assert.ok(result.stdout.includes('1 de tipo permitidas'));
+    });
+  }
 
   it('treats a mixed type and value import as a value import', () => {
     const result = check({
       'src/services/probe.ts': "import { type x, y } from '@/hooks/target';",
       ...target('src/hooks/target.ts'),
     });
-    expect(result.status).toBe(1);
+    assert.equal(result.status, 1);
   });
 
   it('suggests the feature only when that feature is the only consumer', () => {
@@ -330,16 +335,18 @@ describe('one direction rule between the folders of src/', () => {
       'src/features/census/view.ts': "import { x } from '@/services/onlyCensus';\nexport { x };",
       ...target('src/features/census/model.ts'),
     };
-    expect(check(files).stderr).toContain(
-      'src/services/onlyCensus.ts solo lo usa features/census: muévelo a src/features/census/.'
+    assert.ok(
+      check(files).stderr.includes(
+        'src/services/onlyCensus.ts solo lo usa features/census: muévelo a src/features/census/.'
+      )
     );
     const shared = check({
       ...files,
       'netlify/functions/fn.ts':
         "import { x } from '../../src/services/onlyCensus';\nexport { x };",
     });
-    expect(shared.stderr).not.toContain('muévelo a');
-    expect(shared.stderr).toContain('mueve hacia abajo lo que comparten');
+    assert.ok(!shared.stderr.includes('muévelo a'));
+    assert.ok(shared.stderr.includes('mueve hacia abajo lo que comparten'));
   });
 
   describe('intra-layer architecture rules (AST)', () => {
@@ -352,12 +359,16 @@ describe('one direction rule between the folders of src/', () => {
         'src/features/alpha/hooks/useAlpha.ts':
           "export const load = () => import('@/features/beta/domain/betaHelper');\n",
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        '[controllers-must-not-import-component-implementation] src/features/alpha/controllers/alphaController.ts -> src/features/alpha/components/AlphaCard.tsx'
+      assert.equal(result.status, 1);
+      assert.ok(
+        result.stderr.includes(
+          '[controllers-must-not-import-component-implementation] src/features/alpha/controllers/alphaController.ts -> src/features/alpha/components/AlphaCard.tsx'
+        )
       );
-      expect(result.stderr).toContain(
-        '[feature-restricted-layers-must-not-cross-import] src/features/alpha/hooks/useAlpha.ts -> src/features/beta/domain/betaHelper.ts'
+      assert.ok(
+        result.stderr.includes(
+          '[feature-restricted-layers-must-not-cross-import] src/features/alpha/hooks/useAlpha.ts -> src/features/beta/domain/betaHelper.ts'
+        )
       );
     });
 
@@ -373,63 +384,67 @@ describe('one direction rule between the folders of src/', () => {
           'export const note = example;',
         ].join('\n'),
       });
-      expect(result.status, result.output).toBe(0);
+      assert.equal(result.status, 0, result.output);
     });
   });
 
   it('rejects a top-level folder without a layer', () => {
     const result = check({ 'src/platform/probe.ts': 'export const x = 1;' });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('src/platform/ no tiene capa');
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes('src/platform/ no tiene capa'));
   });
 
-  it.each([
+  for (const [name, file] of [
     ['test', 'src/services/probe.test.ts'],
     ['spec', 'src/services/probe.spec.ts'],
     ['story', 'src/services/probe.stories.tsx'],
     ['declaration', 'src/services/probe.d.ts'],
     ['test tree', 'src/tests/services/probe.ts'],
-  ])('leaves out a %s file', (_name, file) => {
-    const result = check({
-      [file]: "import { x } from '@/hooks/target';",
-      ...target('src/hooks/target.ts'),
+  ]) {
+    it(`leaves out a ${name} file`, () => {
+      const result = check({
+        [file]: "import { x } from '@/hooks/target';",
+        ...target('src/hooks/target.ts'),
+      });
+      assert.equal(result.status, 0, result.output);
     });
-    expect(result.status, result.output).toBe(0);
-  });
+  }
 
-  it.each([
+  for (const [name, code] of [
     ['unresolved', "import('@/hooks/missing');"],
     ['package', "import('react');"],
     ['non-literal', 'import(target);'],
     ['comment', "// import('@/hooks/target');"],
     ['string', 'export const s = "import(\'@/hooks/target\')";'],
     ['same folder', "import { x } from './local';"],
-  ])('ignores a %s reference', (_name, code) => {
-    const result = check({
-      'src/services/probe.ts': code,
-      ...target('src/hooks/target.ts'),
-      ...target('src/services/local.ts'),
+  ]) {
+    it(`ignores a ${name} reference`, () => {
+      const result = check({
+        'src/services/probe.ts': code,
+        ...target('src/hooks/target.ts'),
+        ...target('src/services/local.ts'),
+      });
+      assert.equal(result.status, 0, result.output);
     });
-    expect(result.status, result.output).toBe(0);
-  });
+  }
 
   it('leaves feature to feature imports to the feature matrix in ESLint', () => {
     const result = check({
       'src/features/reminders/probe.ts': "import { x } from '@/features/census/controllers/x';",
       ...target('src/features/census/controllers/x.ts'),
     });
-    expect(result.status, result.output).toBe(0);
+    assert.equal(result.status, 0, result.output);
   });
 
   describe('ownership report', () => {
-    const consumers = (files: Record<string, string>, module: string) => {
+    const consumers = (files, module) => {
       const analysis = analyzeFolderDependencies(createRepository(files));
       return [...(analysis.consumersOf?.get(module) ?? [])].sort();
     };
     const module = { 'src/services/m.ts': 'export const x = 1;' };
 
     it('names the single feature that reaches a shared module through shared layers', () => {
-      expect(
+      assert.deepEqual(
         consumers(
           {
             ...module,
@@ -437,12 +452,13 @@ describe('one direction rule between the folders of src/', () => {
             'src/features/census/view.ts': "import { x } from '@/hooks/useM';\nexport { x };",
           },
           'src/services/m.ts'
-        )
-      ).toEqual(['features/census']);
+        ),
+        ['features/census']
+      );
     });
 
     it('counts workers, Netlify, composition and declared server entries as consumers', () => {
-      expect(
+      assert.deepEqual(
         consumers(
           {
             'src/services/m.worker.ts': 'export {};',
@@ -450,9 +466,10 @@ describe('one direction rule between the folders of src/', () => {
               "export const w = new URL('../../services/m.worker.ts', import.meta.url);",
           },
           'src/services/m.worker.ts'
-        )
-      ).toEqual(['features/cudyr']);
-      expect(
+        ),
+        ['features/cudyr']
+      );
+      assert.deepEqual(
         consumers(
           {
             ...module,
@@ -461,9 +478,10 @@ describe('one direction rule between the folders of src/', () => {
             'src/app-shell/boot.ts': "import type { x } from '@/services/m';",
           },
           'src/services/m.ts'
-        )
-      ).toEqual(['Netlify Functions', 'composición', 'features/cudyr']);
-      expect(
+        ),
+        ['Netlify Functions', 'composición', 'features/cudyr']
+      );
+      assert.deepEqual(
         consumers(
           {
             ...module,
@@ -473,8 +491,9 @@ describe('one direction rule between the folders of src/', () => {
             }),
           },
           'src/services/m.ts'
-        )
-      ).toEqual(['entrada: scripts/build.mjs', 'features/cudyr']);
+        ),
+        ['entrada: scripts/build.mjs', 'features/cudyr']
+      );
     });
 
     it('is a report: the command passes whatever it finds', () => {
@@ -487,43 +506,49 @@ describe('one direction rule between the folders of src/', () => {
         [path.resolve('scripts/check-folder-dependencies.mjs'), '--ownership'],
         { cwd: root, encoding: 'utf8' }
       );
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain('features/census (1):\n- src/services/m.ts');
+      assert.equal(result.status, 0);
+      assert.ok(result.stdout.includes('features/census (1):\n- src/services/m.ts'));
     });
   });
 
   describe('shared UI opens no data', () => {
     const firestore =
       "import { getFirestore } from 'firebase/firestore';\nexport const x = getFirestore;";
-    const component = (code: string) => ({ 'src/components/probe.tsx': code });
+    const component = code => ({ 'src/components/probe.tsx': code });
 
     it('rejects a component that imports a service which imports Firestore', () => {
       const result = check({
         ...component("import { x } from '@/services/bookmarks/bookmarkService';"),
         'src/services/bookmarks/bookmarkService.ts': firestore,
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        '- src/components/probe.tsx:1 → src/services/bookmarks/bookmarkService.ts (valor'
+      assert.equal(result.status, 1);
+      assert.ok(
+        result.stderr.includes(
+          '- src/components/probe.tsx:1 → src/services/bookmarks/bookmarkService.ts (valor'
+        )
       );
-      expect(result.stderr).toContain(
-        'components es interfaz compartida sin acceso a datos, y src/services/bookmarks/bookmarkService.ts abre datos: usa firebase/firestore.'
+      assert.ok(
+        result.stderr.includes(
+          'components es interfaz compartida sin acceso a datos, y src/services/bookmarks/bookmarkService.ts abre datos: usa firebase/firestore.'
+        )
       );
-      expect(result.stderr).toContain('sube la lectura o la escritura a un hook o contexto');
+      assert.ok(result.stderr.includes('sube la lectura o la escritura a un hook o contexto'));
     });
 
-    it.each([
+    for (const [name, content] of [
       ['Storage', "import { ref } from 'firebase/storage';\nexport const x = ref;"],
       ['Dexie', "import Dexie from 'dexie';\nexport const x = Dexie;"],
       ['a lazy Firestore load', "export const x = () => import('firebase/firestore');"],
       ['the raw indexedDB global', 'export const x = () => indexedDB.deleteDatabase("db");'],
-    ])('treats a service that opens %s as data', (_name, content) => {
-      const result = check({
-        ...component("import { x } from '@/services/bookmarks/bookmarkService';"),
-        'src/services/bookmarks/bookmarkService.ts': content,
+    ]) {
+      it(`treats a service that opens ${name} as data`, () => {
+        const result = check({
+          ...component("import { x } from '@/services/bookmarks/bookmarkService';"),
+          'src/services/bookmarks/bookmarkService.ts': content,
+        });
+        assert.equal(result.status, 1, result.output);
       });
-      expect(result.status, result.output).toBe(1);
-    });
+    }
 
     it('follows services that reach data through other services, and names the path', () => {
       const result = check({
@@ -532,30 +557,31 @@ describe('one direction rule between the folders of src/', () => {
         'src/services/patient/loader.ts': "export { x } from '@/services/storage/db';",
         'src/services/storage/db.ts': "import Dexie from 'dexie';\nexport const x = Dexie;",
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain('(carga diferida');
-      expect(result.stderr).toContain(
-        'abre datos: llega a dexie por src/services/patient/loader.ts.'
+      assert.equal(result.status, 1);
+      assert.ok(result.stderr.includes('(carga diferida'));
+      assert.ok(
+        result.stderr.includes('abre datos: llega a dexie por src/services/patient/loader.ts.')
       );
     });
 
-    it.each([
+    for (const [name, code] of [
       ['a type-only import', "import type { x } from '@/services/bookmarks/bookmarkService';"],
       ['a service without data', "import { y } from '@/services/bookmarks/format';"],
       ['a mention of indexedDB in a comment', "import { z } from '@/services/bookmarks/note';"],
-    ])('accepts %s', (_name, code) => {
-      const result = check({
-        ...component(code),
-        'src/services/bookmarks/bookmarkService.ts': firestore,
-        'src/services/bookmarks/format.ts': 'export const y = 1;',
-        'src/services/bookmarks/note.ts':
-          '// indexedDB is opened elsewhere\nexport const z = "indexedDB";',
+    ]) {
+      it(`accepts ${name}`, () => {
+        const result = check({
+          ...component(code),
+          'src/services/bookmarks/bookmarkService.ts': firestore,
+          'src/services/bookmarks/format.ts': 'export const y = 1;',
+          'src/services/bookmarks/note.ts':
+            '// indexedDB is opened elsewhere\nexport const z = "indexedDB";',
+        });
+        assert.equal(result.status, 0, result.output);
       });
-      expect(result.status, result.output).toBe(0);
-    });
+    }
 
-    // The raw global, by syntax: the free identifier or a member of window, globalThis or self.
-    it.each([
+    for (const [name, leaf, status] of [
       ['window.indexedDB', "export const x = () => window.indexedDB.open('db');", 1],
       ["window['indexedDB']", "export const x = () => window['indexedDB'].open('db');", 1],
       ['globalThis.indexedDB', "export const x = () => globalThis.indexedDB.open('db');", 1],
@@ -569,38 +595,42 @@ describe('one direction rule between the folders of src/', () => {
         0,
       ],
       ['self.indexedDB', "export const x = () => self.indexedDB.open('db');", 1],
-    ])('reads %s through an intermediate service as %s', (_name, leaf, status) => {
-      const result = check({
-        ...component("import { x } from '@/services/bookmarks/bookmarkService';"),
-        'src/services/bookmarks/bookmarkService.ts': "export { x } from '@/services/storage/leaf';",
-        'src/services/storage/leaf.ts': leaf,
+    ]) {
+      it(`reads ${name} through an intermediate service as ${status}`, () => {
+        const result = check({
+          ...component("import { x } from '@/services/bookmarks/bookmarkService';"),
+          'src/services/bookmarks/bookmarkService.ts':
+            "export { x } from '@/services/storage/leaf';",
+          'src/services/storage/leaf.ts': leaf,
+        });
+        assert.equal(result.status, status, result.output);
       });
-      expect(result.status, result.output).toBe(status);
-    });
+    }
 
-    // Readers no package reveals are listed by path in dataAccess.modules.
-    it.each([
+    for (const [file, label] of [
       [
         'src/services/storage/firestore/firestoreServerDocumentRead.ts',
         'the Firestore REST reader',
       ],
       ['src/services/storage/localpersistence/localPersistenceService.ts', 'the local backup'],
-    ])('treats %s (%s) as data', file => {
-      const alias = `@/${file.replace(/^src\//, '').replace(/\.ts$/, '')}`;
-      const result = check({
-        ...component(`import { x } from '${alias}';`),
-        [file]: 'export const x = 1;',
-        'src/services/storage/format.ts': 'export const y = 1;',
+    ]) {
+      it(`treats ${file} (${label}) as data`, () => {
+        const alias = `@/${file.replace(/^src\//, '').replace(/\.ts$/, '')}`;
+        const result = check({
+          ...component(`import { x } from '${alias}';`),
+          [file]: 'export const x = 1;',
+          'src/services/storage/format.ts': 'export const y = 1;',
+        });
+        assert.equal(result.status, 1);
+        assert.ok(result.stderr.includes(`${file} abre datos: figura en "dataAccess.modules".`));
+        const helper = check({
+          ...component("import { y } from '@/services/storage/format';"),
+          [file]: 'export const x = 1;',
+          'src/services/storage/format.ts': 'export const y = 1;',
+        });
+        assert.equal(helper.status, 0, helper.output);
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`${file} abre datos: figura en "dataAccess.modules".`);
-      const helper = check({
-        ...component("import { y } from '@/services/storage/format';"),
-        [file]: 'export const x = 1;',
-        'src/services/storage/format.ts': 'export const y = 1;',
-      });
-      expect(helper.status, helper.output).toBe(0);
-    });
+    }
 
     it('binds shared UI only: hooks and features may read data', () => {
       for (const from of ['src/hooks/useProbe.ts', 'src/features/census/probe.ts']) {
@@ -608,17 +638,17 @@ describe('one direction rule between the folders of src/', () => {
           [from]: "import { x } from '@/services/bookmarks/bookmarkService';",
           'src/services/bookmarks/bookmarkService.ts': firestore,
         });
-        expect(result.status, result.output).toBe(0);
+        assert.equal(result.status, 0, result.output);
       }
     });
   });
 
   describe('Netlify Functions import only Layer 0 from src/', () => {
     it('enforces netlifyBoundary with allowedMaxLayer 0 in the live matrix', () => {
-      expect(livePolicy.netlifyBoundary?.allowedMaxLayer).toBe(0);
+      assert.equal(livePolicy.netlifyBoundary?.allowedMaxLayer, 0);
     });
 
-    it.each([
+    for (const [label, code, targetFile] of [
       [
         'features (value)',
         "import { x } from '../../src/features/census/policy';",
@@ -634,16 +664,18 @@ describe('one direction rule between the folders of src/', () => {
         "export const load = () => import('../../src/services/exporters/helper');",
         'src/services/exporters/helper.ts',
       ],
-    ])('rejects a Netlify import above Layer 0: %s', (_label, code, targetFile) => {
-      const result = check({
-        'netlify/functions/probe.ts': code,
-        ...target(targetFile),
+    ]) {
+      it(`rejects a Netlify import above Layer 0: ${label}`, () => {
+        const result = check({
+          'netlify/functions/probe.ts': code,
+          ...target(targetFile),
+        });
+        assert.equal(result.status, 1);
+        assert.ok(result.stderr.includes('Funciones de Netlify importando capas no puras de src/'));
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain('Funciones de Netlify importando capas no puras de src/');
-    });
+    }
 
-    it.each([
+    for (const [label, code, targetFile] of [
       [
         'domain',
         "import { x } from '../../src/domain/census/policy';",
@@ -665,13 +697,15 @@ describe('one direction rule between the folders of src/', () => {
         "import type { x } from '../../src/services/exporters/helper';\nexport type T = typeof x;",
         'src/services/exporters/helper.ts',
       ],
-    ])('accepts Layer 0 and type-only Netlify imports: %s', (_label, code, targetFile) => {
-      const result = check({
-        'netlify/functions/probe.ts': code,
-        ...target(targetFile),
+    ]) {
+      it(`accepts Layer 0 and type-only Netlify imports: ${label}`, () => {
+        const result = check({
+          'netlify/functions/probe.ts': code,
+          ...target(targetFile),
+        });
+        assert.equal(result.status, 0, result.output);
       });
-      expect(result.status, result.output).toBe(0);
-    });
+    }
   });
 
   it('prints and exits as the command exactly what it decides in process', () => {
@@ -684,7 +718,7 @@ describe('one direction rule between the folders of src/', () => {
         },
         1,
       ],
-    ] as const) {
+    ]) {
       const root = createRepository(files);
       const env = { ...process.env };
       delete env.FOLDER_BOOK_BASE;
@@ -693,9 +727,10 @@ describe('one direction rule between the folders of src/', () => {
         [path.resolve('scripts/check-folder-dependencies.mjs')],
         { cwd: root, encoding: 'utf8', env }
       );
-      expect(result.error).toBeUndefined();
-      expect(result.status).toBe(status);
-      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual(
+      assert.equal(result.error, undefined);
+      assert.equal(result.status, status);
+      assert.deepEqual(
+        { status: result.status, stdout: result.stdout, stderr: result.stderr },
         checkFolderDependencies(root)
       );
     }

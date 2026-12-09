@@ -1,17 +1,16 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
 
 const GUARD = path.resolve('scripts/check-unreachable-modules.mjs');
 const CONFIG = 'scripts/config/unreachable-modules.json';
 const INDEX_HTML = '<script type="module" src="/src/index.tsx"></script>\n';
-const roots: string[] = [];
+const roots = [];
 
-/** Runs the guard on a synthetic repository made of `files`. */
-const runGuard = (files: Record<string, string>) => {
+const runGuard = files => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-unreachable-modules-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries(files)) {
@@ -37,10 +36,10 @@ describe('check-unreachable-modules', () => {
       'src/orphan.stories.tsx': "import { orphan } from './orphan';\nexport default orphan;\n",
     });
 
-    expect(status).toBe(1);
-    expect(output).toContain('- src/orphan.ts');
-    expect(output).not.toContain('- src/used.ts');
-    expect(output).toContain('Delete each one with the tests that only test it');
+    assert.equal(status, 1);
+    assert.ok(output.includes('- src/orphan.ts'));
+    assert.ok(!output.includes('- src/used.ts'));
+    assert.ok(output.includes('Delete each one with the tests that only test it'));
   });
 
   it('follows lazy imports, type-only imports, re-exports and worker URLs', () => {
@@ -61,8 +60,8 @@ describe('check-unreachable-modules', () => {
       'src/parse.worker.ts': 'export {};\n',
     });
 
-    expect(output).toContain('Unreachable module check passed (6 modules');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Unreachable module check passed (6 modules'));
+    assert.equal(status, 0);
   });
 
   it('treats Netlify functions and declared entry points as roots', () => {
@@ -78,7 +77,7 @@ describe('check-unreachable-modules', () => {
       }),
     });
 
-    expect(status).toBe(0);
+    assert.equal(status, 0);
   });
 
   it('accepts a module retained on purpose and names every stale entry of that list', () => {
@@ -88,20 +87,20 @@ describe('check-unreachable-modules', () => {
       'src/used.ts': 'export {};\n',
       'src/kept.ts': 'export const kept = 1;\n',
     };
-    const config = (kept: string[]) =>
+    const config = kept =>
       JSON.stringify({ retained: [{ reason: 'owner decision pending', files: kept }] });
 
-    expect(runGuard({ ...files, [CONFIG]: config(['src/kept.ts']) }).status).toBe(0);
+    assert.equal(runGuard({ ...files, [CONFIG]: config(['src/kept.ts']) }).status, 0);
 
     const stale = runGuard({
       ...files,
       [CONFIG]: config(['src/kept.ts', 'src/used.ts', 'src/gone.ts']),
     });
-    expect(stale.status).toBe(1);
-    expect(stale.output).toContain('Listed as retained, but reachable again or no longer there:');
-    expect(stale.output).toContain('- src/gone.ts');
-    expect(stale.output).toContain('- src/used.ts');
-    expect(stale.output).not.toContain('- src/kept.ts');
+    assert.equal(stale.status, 1);
+    assert.ok(stale.output.includes('Listed as retained, but reachable again or no longer there:'));
+    assert.ok(stale.output.includes('- src/gone.ts'));
+    assert.ok(stale.output.includes('- src/used.ts'));
+    assert.ok(!stale.output.includes('- src/kept.ts'));
   });
 
   it('fails when a declared entry point does not exist', () => {
@@ -113,8 +112,8 @@ describe('check-unreachable-modules', () => {
       }),
     });
 
-    expect(status).toBe(1);
-    expect(output).toContain('Declared entry points that do not exist:');
-    expect(output).toContain('- src/missing-entry.ts');
+    assert.equal(status, 1);
+    assert.ok(output.includes('Declared entry points that do not exist:'));
+    assert.ok(output.includes('- src/missing-entry.ts'));
   });
 });

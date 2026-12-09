@@ -2,10 +2,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import MarkdownIt from 'markdown-it';
 
 const workspaceRoot = process.cwd();
-const markdown = new MarkdownIt();
 
 const fail = message => {
   console.error(`[operational-runbooks] ${message}`);
@@ -31,11 +29,19 @@ const readJson = relativePath => {
 
 const getLocalLinks = filePath => {
   const content = fs.readFileSync(filePath, 'utf8');
-  return markdown
-    .parse(content, {})
-    .flatMap(token => token.children || [])
-    .filter(token => token.type === 'link_open')
-    .map(token => token.attrGet('href'))
+  const stripped = content
+    .replace(/^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, '')
+    .replace(/`[^`\n]+`/g, 'code');
+  const hrefs = [];
+  for (const match of stripped.matchAll(
+    /(?<!!)\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)\n]+))(?:\s+[^)\n]*)?\)/g
+  )) {
+    hrefs.push(match[1] || match[2]);
+  }
+  for (const match of stripped.matchAll(/^[ \t]{0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))/gm)) {
+    hrefs.push(match[1] || match[2]);
+  }
+  return hrefs
     .filter(Boolean)
     .filter(target => !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target))
     .map(target => decodeURIComponent(target.split(/[?#]/)[0]))

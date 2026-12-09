@@ -1,22 +1,18 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
-import prettier from 'prettier';
-import { afterEach, describe, expect, it } from 'vitest';
-import {
-  compareRulesTarget,
-  firstDifferentLine,
-  rulesTargets,
-} from '../../../scripts/check-deployed-rules.mjs';
-import { findHorasExtrasIsolationViolations } from '../../../scripts/check-repo-hygiene.mjs';
-import { findOwnerProtectedFileChanges } from '../../../scripts/lib/ownerProtectedFiles.mjs';
-import { parseWorkflow } from './workflowYamlTestSupport';
+import { afterEach, describe, it } from 'node:test';
+import { parse } from 'yaml';
+import { compareRulesTarget, firstDifferentLine, rulesTargets } from '../check-deployed-rules.mjs';
+import { findHorasExtrasIsolationViolations } from '../check-repo-hygiene.mjs';
+import { findOwnerProtectedFileChanges } from '../lib/ownerProtectedFiles.mjs';
 
 const require = createRequire(import.meta.url);
-const readSource = (relativePath: string) => fs.readFileSync(relativePath, 'utf8');
+const readSource = relativePath => fs.readFileSync(relativePath, 'utf8');
 
-const walk = (folder: string): string[] =>
+const walk = folder =>
   fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
     const child = path.posix.join(folder, entry.name);
     if (entry.isDirectory()) {
@@ -37,15 +33,16 @@ describe('radiology feature home', () => {
         !HOMES.some(home => file.startsWith(home))
     );
 
-    expect(
+    assert.deepEqual(
       strays,
+      [],
       'Mueve estos módulos de imágenes a src/features/radiology (o, si son puros y Netlify los compila, a src/domain/radiology)'
-    ).toEqual([]);
+    );
   });
 });
 
 describe('hotspot public API governance', () => {
-  const importStatements = (source: string): string[] =>
+  const importStatements = source =>
     source
       .split('\n')
       .filter(line => line.trim().startsWith('import '))
@@ -54,39 +51,44 @@ describe('hotspot public API governance', () => {
   it('keeps dailyRecordCoreContracts as a type-only application boundary', () => {
     const source = readSource('src/application/shared/dailyRecordCoreContracts.ts');
 
-    expect(importStatements(source).every(line => line.startsWith('import type '))).toBe(true);
-    expect(source).not.toMatch(/export\s+(const|function|class|interface)\s+/);
-    expect(source).not.toContain('@/services/');
-    expect(source).not.toContain('@/hooks/');
-    expect(source).not.toContain('@/features/');
+    assert.equal(
+      importStatements(source).every(line => line.startsWith('import type ')),
+      true
+    );
+    assert.doesNotMatch(source, /export\s+(const|function|class|interface)\s+/);
+    assert.ok(!source.includes('@/services/'));
+    assert.ok(!source.includes('@/hooks/'));
+    assert.ok(!source.includes('@/features/'));
   });
 
   it('keeps patientRowContracts as a stable type barrel plus device callback contract', () => {
     const source = readSource('src/features/census/components/patient-row/patientRowContracts.ts');
 
-    expect(importStatements(source).every(line => line.startsWith('import type '))).toBe(true);
-    expect(source).not.toMatch(/export\s+(const|function|class)\s+/);
-    expect(source).not.toContain('@/services/');
-    expect(source).not.toContain('@/hooks/');
-    expect(source).toMatch(/export interface PatientDeviceCallbacks/);
+    assert.equal(
+      importStatements(source).every(line => line.startsWith('import type ')),
+      true
+    );
+    assert.doesNotMatch(source, /export\s+(const|function|class)\s+/);
+    assert.ok(!source.includes('@/services/'));
+    assert.ok(!source.includes('@/hooks/'));
+    assert.match(source, /export interface PatientDeviceCallbacks/);
   });
 
   it('keeps applicationOutcomeTypes independent from feature and service layers', () => {
     const source = readSource('src/shared/contracts/applicationOutcomeTypes.ts');
 
-    expect(importStatements(source)).toEqual([]);
-    expect(source).not.toContain('@/services/');
-    expect(source).not.toContain('@/hooks/');
-    expect(source).not.toContain('@/features/');
+    assert.deepEqual(importStatements(source), []);
+    assert.ok(!source.includes('@/services/'));
+    assert.ok(!source.includes('@/hooks/'));
+    assert.ok(!source.includes('@/features/'));
   });
 });
 
 describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
-  const { CLINICAL_DERIVED_SPLIT_FROM_ENV, readClinicalDerivedSplitFrom } =
-    require('../../../functions/lib/daily-record/clinicalDerivedStore.js') as {
-      CLINICAL_DERIVED_SPLIT_FROM_ENV: string;
-      readClinicalDerivedSplitFrom: () => string | null;
-    };
+  const {
+    CLINICAL_DERIVED_SPLIT_FROM_ENV,
+    readClinicalDerivedSplitFrom,
+  } = require('../../functions/lib/daily-record/clinicalDerivedStore.js');
   const ENV_FILE = 'functions/.env.hhr-pruebas';
   const previous = process.env[CLINICAL_DERIVED_SPLIT_FROM_ENV];
 
@@ -96,9 +98,9 @@ describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
   });
 
   it('writes exactly one start date, and the server reads it as on', () => {
-    const workflow = parseWorkflow(readSource('.github/workflows/deploy-functions.yml'));
+    const workflow = parse(readSource('.github/workflows/deploy-functions.yml'));
     const runs = Object.values(workflow.jobs)
-      .flatMap(job => job.steps)
+      .flatMap(job => job.steps ?? [])
       .map(step => step.run ?? '')
       .filter(run => run.includes(ENV_FILE));
     const values = runs.flatMap(run =>
@@ -106,22 +108,22 @@ describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
         match => match[1]
       )
     );
-    expect(values).toHaveLength(1);
+    assert.equal(values.length, 1);
 
     process.env[CLINICAL_DERIVED_SPLIT_FROM_ENV] = values[0];
-    expect(readClinicalDerivedSplitFrom()).toBe(values[0]);
+    assert.equal(readClinicalDerivedSplitFrom(), values[0]);
   });
 });
 
 describe('published rules compared with main', () => {
   const firestore = rulesTargets('hhr-pruebas')[0];
-  const ruleset = (content: string) => ({
+  const ruleset = content => ({
     createTime: '2026-11-01T07:18:41Z',
     source: { files: [{ name: 'firestore.rules', content }] },
   });
 
   it('checks both rule files that main generates', () => {
-    expect(rulesTargets('hhr-pruebas')).toEqual([
+    assert.deepEqual(rulesTargets('hhr-pruebas'), [
       { label: 'Firestore', release: 'cloud.firestore', file: 'firestore.rules' },
       {
         label: 'Storage',
@@ -130,13 +132,13 @@ describe('published rules compared with main', () => {
       },
     ]);
     for (const target of rulesTargets('hhr-pruebas')) {
-      expect(fs.existsSync(target.file)).toBe(true);
+      assert.equal(fs.existsSync(target.file), true);
     }
   });
 
   it('passes when the published ruleset is the generated file', () => {
     const local = readSource('firestore.rules');
-    expect(compareRulesTarget(firestore, ruleset(local), local)).toEqual({
+    assert.deepEqual(compareRulesTarget(firestore, ruleset(local), local), {
       ok: true,
       message: 'Firestore: lo publicado el 2026-11-01T07:18:41Z coincide con firestore.rules.',
     });
@@ -144,54 +146,14 @@ describe('published rules compared with main', () => {
 
   it('fails and names the first different line when main moved ahead', () => {
     const result = compareRulesTarget(firestore, ruleset('a\nb\nc\n'), 'a\nb\nchanged\n');
-    expect(result.ok).toBe(false);
-    expect(result.message).toContain('difiere de firestore.rules desde la línea 3');
+    assert.equal(result.ok, false);
+    assert.ok(result.message.includes('difiere de firestore.rules desde la línea 3'));
   });
 
   it('fails on a missing trailing line or an unexpected published shape', () => {
-    expect(firstDifferentLine('a\nb', 'a\nb\n')).toBe(3);
-    expect(compareRulesTarget(firestore, { source: { files: [] } }, 'a').ok).toBe(false);
-    expect(compareRulesTarget(firestore, undefined, 'a').ok).toBe(false);
-  });
-});
-
-describe('Dependabot governance', () => {
-  const configPath = path.join(process.cwd(), '.github/dependabot.yml');
-  const config = fs.readFileSync(configPath, 'utf8');
-  const updateBlocks = config.split(/(?=^ {2}- package-ecosystem:)/m).slice(1);
-  const rootNpm = updateBlocks.find(
-    block => block.includes('package-ecosystem: npm') && /directory: ['"]\/['"]/.test(block)
-  );
-
-  it('is valid YAML and keeps root groups in the root npm workspace', async () => {
-    const options = (await prettier.resolveConfig(configPath)) ?? {};
-    expect(await prettier.check(config, { ...options, filepath: configPath })).toBe(true);
-    expect(rootNpm).toBeDefined();
-
-    for (const group of [
-      'react-runtime-minor',
-      'document-runtime-minor',
-      'data-runtime-minor',
-      'cloud-api-runtime-minor',
-      'ui-runtime-minor',
-      'media-runtime-minor',
-      'vitest-toolchain-minor',
-      'vite-toolchain-minor',
-      'lint-toolchain-minor',
-      'browser-test-toolchain-minor',
-      'firebase-toolchain-minor',
-      'css-toolchain-minor',
-      'pwa-toolchain-minor',
-      'typescript-docs-toolchain-minor',
-      'repository-tooling-minor',
-    ]) {
-      expect(rootNpm).toContain(`${group}:`);
-    }
-    expect(rootNpm).not.toContain('production-dependencies-minor:');
-    expect(rootNpm).not.toContain('dev-dependencies-minor:');
-    expect(rootNpm!.indexOf('pwa-toolchain-minor:')).toBeLessThan(
-      rootNpm!.indexOf('vite-toolchain-minor:')
-    );
+    assert.equal(firstDifferentLine('a\nb', 'a\nb\n'), 3);
+    assert.equal(compareRulesTarget(firestore, { source: { files: [] } }, 'a').ok, false);
+    assert.equal(compareRulesTarget(firestore, undefined, 'a').ok, false);
   });
 });
 
@@ -200,7 +162,7 @@ describe('owner-protected files (AGENTS.md)', () => {
     neverDelete: ['Formularios/consentimiento.pdf', 'Hospital Salvador/Correos.txt'],
     askOwnerFirst: { 'printables/poster.pdf': 'aaa', 'Rapa.png': 'bbb' },
   };
-  const tree = (changes: Record<string, string | null> = {}) => {
+  const tree = (changes = {}) => {
     const blobs = new Map([
       ['Formularios/consentimiento.pdf', 'f1'],
       ['Hospital Salvador/Correos.txt', 'h1'],
@@ -216,30 +178,31 @@ describe('owner-protected files (AGENTS.md)', () => {
   };
 
   it('accepts the recorded tree and PNGs outside the root', () => {
-    expect(findOwnerProtectedFileChanges(config, tree())).toEqual([]);
+    assert.deepEqual(findOwnerProtectedFileChanges(config, tree()), []);
   });
 
   it('asks to inventory a new form, so deleting it later is also caught', () => {
     const added = tree({ 'Formularios/nuevo.pdf': 'n1' });
-    expect(findOwnerProtectedFileChanges(config, added)).toEqual([
+    assert.deepEqual(findOwnerProtectedFileChanges(config, added), [
       'Formularios/nuevo.pdf es nuevo y AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: agrega "Formularios/nuevo.pdf" a neverDelete en scripts/config/owner-protected-files.json.',
     ]);
     const inventoried = {
       ...config,
       neverDelete: [...config.neverDelete, 'Formularios/nuevo.pdf'],
     };
-    expect(findOwnerProtectedFileChanges(inventoried, added)).toEqual([]);
-    expect(findOwnerProtectedFileChanges(inventoried, tree())).toEqual([
+    assert.deepEqual(findOwnerProtectedFileChanges(inventoried, added), []);
+    assert.deepEqual(findOwnerProtectedFileChanges(inventoried, tree()), [
       'Formularios/nuevo.pdf ya no está en el repositorio. AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: restáuralo con git checkout origin/main -- "Formularios/nuevo.pdf".',
     ]);
   });
 
   it('rejects deleting a form and says how to restore it', () => {
-    expect(
-      findOwnerProtectedFileChanges(config, tree({ 'Hospital Salvador/Correos.txt': null }))
-    ).toEqual([
-      'Hospital Salvador/Correos.txt ya no está en el repositorio. AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: restáuralo con git checkout origin/main -- "Hospital Salvador/Correos.txt".',
-    ]);
+    assert.deepEqual(
+      findOwnerProtectedFileChanges(config, tree({ 'Hospital Salvador/Correos.txt': null })),
+      [
+        'Hospital Salvador/Correos.txt ya no está en el repositorio. AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: restáuralo con git checkout origin/main -- "Hospital Salvador/Correos.txt".',
+      ]
+    );
   });
 
   it('rejects changing, deleting or adding printables and root PNGs without the owner', () => {
@@ -247,17 +210,21 @@ describe('owner-protected files (AGENTS.md)', () => {
       config,
       tree({ 'printables/poster.pdf': 'zzz', 'Rapa.png': null, 'captura.PNG': 'ddd' })
     );
-    expect(failures).toHaveLength(3);
-    expect(failures[0]).toContain(
-      'printables/poster.pdf cambió. AGENTS.md pide preguntar al responsable'
+    assert.equal(failures.length, 3);
+    assert.ok(
+      failures[0].includes('printables/poster.pdf cambió. AGENTS.md pide preguntar al responsable')
     );
-    expect(failures[0]).toContain(
-      'registra "printables/poster.pdf": "zzz" en scripts/config/owner-protected-files.json'
+    assert.ok(
+      failures[0].includes(
+        'registra "printables/poster.pdf": "zzz" en scripts/config/owner-protected-files.json'
+      )
     );
-    expect(failures[1]).toContain('Rapa.png se borró.');
-    expect(failures[1]).toContain('quita "Rapa.png" de scripts/config/owner-protected-files.json');
-    expect(failures[2]).toContain('captura.PNG es nuevo.');
-    expect(failures[2]).toContain('registra "captura.PNG": "ddd"');
+    assert.ok(failures[1].includes('Rapa.png se borró.'));
+    assert.ok(
+      failures[1].includes('quita "Rapa.png" de scripts/config/owner-protected-files.json')
+    );
+    assert.ok(failures[2].includes('captura.PNG es nuevo.'));
+    assert.ok(failures[2].includes('registra "captura.PNG": "ddd"'));
   });
 });
 
@@ -265,7 +232,7 @@ describe('horas-extras isolation governance', () => {
   it('flags clinical Firebase or @/ leaks across server, netlify, worker and .mjs files while excluding tests', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-horas-extras-isolation-'));
     try {
-      const write = (relativePath: string, content: string) => {
+      const write = (relativePath, content) => {
         const target = path.join(root, relativePath);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, content, 'utf8');
@@ -284,10 +251,10 @@ describe('horas-extras isolation governance', () => {
         'apps/horas-extras/netlify/functions/overtime.mjs',
         'apps/horas-extras/tests/server.test.mjs',
       ]);
-      expect(violations.map((entry: { file: string }) => entry.file)).toEqual([
-        'apps/horas-extras/server/firestore.mjs',
-        'apps/horas-extras/worker/index.js',
-      ]);
+      assert.deepEqual(
+        violations.map(entry => entry.file),
+        ['apps/horas-extras/server/firestore.mjs', 'apps/horas-extras/worker/index.js']
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

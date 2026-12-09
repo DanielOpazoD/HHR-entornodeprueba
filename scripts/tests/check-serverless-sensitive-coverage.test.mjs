@@ -1,15 +1,16 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { checkServerlessRuntimeGovernance } from '../../../scripts/check-serverless-runtime-governance.mjs';
+import { afterEach, describe, it } from 'node:test';
+import { checkServerlessRuntimeGovernance } from '../check-serverless-runtime-governance.mjs';
 
-const roots: string[] = [];
+const roots = [];
 
-const runGuard = (files: Record<string, string> = {}) => {
+const runGuard = (files = {}) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-serverless-gov-'));
   roots.push(root);
-  const tree: Record<string, string> = {
+  const tree = {
     '.nvmrc': '22\n',
     'package.json': JSON.stringify({ engines: { node: '22.x' } }),
     'functions/package.json': JSON.stringify({ engines: { node: '22' } }),
@@ -33,27 +34,27 @@ afterEach(() => {
 
 describe('check-serverless-runtime-governance', () => {
   it('passes when Node runtimes, runbooks and retired endpoints are aligned', () => {
-    expect(runGuard().status).toBe(0);
-    expect(checkServerlessRuntimeGovernance(process.cwd()).status).toBe(0);
+    assert.equal(runGuard().status, 0);
+    assert.equal(checkServerlessRuntimeGovernance(process.cwd()).status, 0);
   });
 
   it('rejects Node major drift between .nvmrc, package.json and netlify.toml', () => {
     const result = runGuard({
       'netlify.toml': '[build.environment]\nNODE_VERSION = "20"\n',
     });
-    expect(result.status).toBe(1);
-    expect(result.output).toContain('Root runtime drift');
+    assert.equal(result.status, 1);
+    assert.ok(result.output.includes('Root runtime drift'));
   });
 
   it('rejects missing functions engines.node', () => {
     const result = runGuard({ 'functions/package.json': JSON.stringify({}) });
-    expect(result.status).toBe(1);
-    expect(result.output).toContain('functions/package.json must declare engines.node');
+    assert.equal(result.status, 1);
+    assert.ok(result.output.includes('functions/package.json must declare engines.node'));
   });
 
   it('rejects reopening endpoints retired by the owner', () => {
     const result = runGuard({ 'netlify/functions/clinical-ai-summary.ts': '' });
-    expect(result.status).toBe(1);
-    expect(result.output).toContain('el endpoint clinical-ai-summary se retiró a propósito');
+    assert.equal(result.status, 1);
+    assert.ok(result.output.includes('el endpoint clinical-ai-summary se retiró a propósito'));
   });
 });

@@ -1,18 +1,17 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
 
 const GUARD = path.resolve('scripts/check-declared-dependencies.mjs');
-const roots: string[] = [];
+const roots = [];
 
-/** Runs the guard on a synthetic repository declaring `declared` and holding `files`. */
-const runGuard = (declared: Record<string, string>, files: Record<string, string>) => {
+const runGuard = (declared, files) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-declared-deps-'));
   roots.push(root);
-  const write = (relativePath: string, content: string) => {
+  const write = (relativePath, content) => {
     mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
     writeFileSync(path.join(root, relativePath), content);
   };
@@ -42,14 +41,14 @@ describe('check-declared-dependencies', () => {
       }
     );
 
-    expect(status).toBe(1);
-    expect(output).toContain('src/view.tsx:2 imports undeclared "@kitware/vtk.js"');
-    expect(output).toContain('scripts/build.mjs:2 imports undeclared "esbuild"');
-    expect(output).toContain('e2e/fixture.ts:1 imports undeclared "@firebase/util"');
-    expect(output).toContain(
-      'src/tests/view.test.ts:1 imports undeclared "@tanstack/react-virtual"'
+    assert.equal(status, 1);
+    assert.ok(output.includes('src/view.tsx:2 imports undeclared "@kitware/vtk.js"'));
+    assert.ok(output.includes('scripts/build.mjs:2 imports undeclared "esbuild"'));
+    assert.ok(output.includes('e2e/fixture.ts:1 imports undeclared "@firebase/util"'));
+    assert.ok(
+      output.includes('src/tests/view.test.ts:1 imports undeclared "@tanstack/react-virtual"')
     );
-    expect(output).not.toContain('"react"');
+    assert.ok(!output.includes('"react"'));
   });
 
   it('accepts declared packages, Node built-ins, aliases, relative paths and fixture text', () => {
@@ -69,7 +68,7 @@ describe('check-declared-dependencies', () => {
       }
     );
 
-    expect(output).toContain('Declared dependency check passed');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Declared dependency check passed'));
+    assert.equal(status, 0);
   });
 });

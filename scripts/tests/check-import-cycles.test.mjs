@@ -1,15 +1,15 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vitest';
-import { checkImportCycles } from '../../../scripts/check-import-cycles.mjs';
+import { afterEach, describe, it } from 'node:test';
+import { checkImportCycles } from '../check-import-cycles.mjs';
 
 const GUARD = path.resolve('scripts/check-import-cycles.mjs');
-const roots: string[] = [];
+const roots = [];
 
-const createFixtureRoot = (files: Record<string, string>) => {
+const createFixtureRoot = files => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-import-cycles-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries(files)) {
@@ -19,8 +19,7 @@ const createFixtureRoot = (files: Record<string, string>) => {
   return root;
 };
 
-/** Runs the guard in-process on a synthetic repository made of `files`. */
-const runGuard = (files: Record<string, string>) => {
+const runGuard = files => {
   const result = checkImportCycles(createFixtureRoot(files));
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
@@ -37,8 +36,8 @@ describe('check-import-cycles', () => {
       'src/c.ts': "import {\n  a,\n} from './a';\nexport const c = a;\n",
     });
 
-    expect(status).toBe(1);
-    expect(output).toContain('[3 files] src/a.ts ↔ src/b.ts ↔ src/c.ts');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[3 files] src/a.ts ↔ src/b.ts ↔ src/c.ts'));
   });
 
   it('counts re-exports, namespace imports and mixed type/value specifiers as runtime edges', () => {
@@ -50,8 +49,8 @@ describe('check-import-cycles', () => {
         "import { type Model, service } from '@/feature';\nexport const read = service;\n",
     });
 
-    expect(status).toBe(1);
-    expect(output).toContain('[3 files]');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[3 files]'));
   });
 
   it('ignores type-only imports, dynamic import() and test files', () => {
@@ -65,26 +64,27 @@ describe('check-import-cycles', () => {
       'src/tests/loop.test.ts': "import './a.test';\n",
     });
 
-    expect(output).toContain('Import cycle check passed');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Import cycle check passed'));
+    assert.equal(status, 0);
   });
 
-  // Vite brings `?raw`, `?url` and `?inline` imports as text or a URL: no code of the file runs.
-  it.each(['raw', 'url', 'inline'])('does not count a ?%s import as a runtime edge', query => {
-    const { status, output } = runGuard({
-      'src/a.ts': `import text from './b.ts?${query}';\nexport const a = text;\n`,
-      'src/b.ts': "import { a } from './a';\nexport const b = a;\n",
+  for (const query of ['raw', 'url', 'inline']) {
+    it(`does not count a ?${query} import as a runtime edge`, () => {
+      const { status, output } = runGuard({
+        'src/a.ts': `import text from './b.ts?${query}';\nexport const a = text;\n`,
+        'src/b.ts': "import { a } from './a';\nexport const b = a;\n",
+      });
+      assert.ok(output.includes('Import cycle check passed'));
+      assert.equal(status, 0);
     });
-    expect(output).toContain('Import cycle check passed');
-    expect(status).toBe(0);
-  });
+  }
 
   it('still reports the same pair with a static import', () => {
     const { status } = runGuard({
       'src/a.ts': "import { b } from './b';\nexport const a = b;\n",
       'src/b.ts': "import { a } from './a';\nexport const b = a;\n",
     });
-    expect(status).toBe(1);
+    assert.equal(status, 1);
   });
 
   it('covers Functions and Netlify code, where a require() inside a function still closes a cycle', () => {
@@ -99,13 +99,13 @@ describe('check-import-cycles', () => {
       'netlify/functions/lib/b.ts': "import { a } from '../a';\nexport const b = () => a;\n",
     });
 
-    expect(functionsCycle.status).toBe(1);
-    expect(functionsCycle.output).toContain(
-      '[2 files] functions/lib/restore.js ↔ functions/lib/store.js'
+    assert.equal(functionsCycle.status, 1);
+    assert.ok(
+      functionsCycle.output.includes('[2 files] functions/lib/restore.js ↔ functions/lib/store.js')
     );
-    expect(netlifyCycle.status).toBe(1);
-    expect(netlifyCycle.output).toContain(
-      '[2 files] netlify/functions/a.ts ↔ netlify/functions/lib/b.ts'
+    assert.equal(netlifyCycle.status, 1);
+    assert.ok(
+      netlifyCycle.output.includes('[2 files] netlify/functions/a.ts ↔ netlify/functions/lib/b.ts')
     );
   });
 
@@ -116,7 +116,7 @@ describe('check-import-cycles', () => {
     const result = spawnSync(process.execPath, [GUARD], { cwd: root, encoding: 'utf8' });
     const output = `${result.stdout}${result.stderr}`;
 
-    expect(result.status).toBe(1);
-    expect(output).toContain('[1 files] src/self/index.ts');
+    assert.equal(result.status, 1);
+    assert.ok(output.includes('[1 files] src/self/index.ts'));
   });
 });
