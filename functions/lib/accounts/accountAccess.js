@@ -9,6 +9,18 @@ const { ACCESS, POLICY, hasCurrentAccountSession, protectedRole } = require('./a
 const resolveCurrentIndividualAccountRole = (account, context, now = Date.now()) =>
   hasCurrentAccountSession(account, context, now) ? account.role : 'unauthorized';
 
+/**
+ * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
+ * @returns {boolean}
+ */
+const isIndividualAccountCaller = context =>
+  Boolean(
+    context?.auth?.uid &&
+    (context.auth.uid.startsWith('hhrn_') ||
+      context.auth.token?.hhrAccountVersion !== undefined ||
+      context.auth.token?.firebase?.sign_in_provider === 'password')
+  );
+
 // null means the legacy policy applies; unauthorized is a definitive denial.
 /**
  * @param {import('./accountPolicy').AccountFirestore} firestore
@@ -17,19 +29,24 @@ const resolveCurrentIndividualAccountRole = (account, context, now = Date.now())
  */
 const resolveIndividualAccountRole = async (firestore, context) => {
   if (!context?.auth?.uid) return null;
-  const account = await firestore.collection(ACCESS).doc(context.auth.uid).get();
+  if (isIndividualAccountCaller(context)) {
+    const account = await firestore.collection(ACCESS).doc(context.auth.uid).get();
+    return account.exists
+      ? resolveCurrentIndividualAccountRole(account.data(), context)
+      : 'unauthorized';
+  }
+  const [account, policy] = await Promise.all([
+    firestore.collection(ACCESS).doc(context.auth.uid).get(),
+    firestore.doc(POLICY).get(),
+  ]);
   if (account.exists) {
     return resolveCurrentIndividualAccountRole(account.data(), context);
   }
-  if (
-    context.auth.uid.startsWith('hhrn_') ||
-    context.auth.token?.hhrAccountVersion !== undefined ||
-    context.auth.token?.firebase?.sign_in_provider === 'password'
-  ) {
-    return 'unauthorized';
-  }
-  const policy = await firestore.doc(POLICY).get();
   return policy.data()?.enabled ? protectedRole(policy.data(), context) || 'unauthorized' : null;
 };
 
-module.exports = { resolveIndividualAccountRole, resolveCurrentIndividualAccountRole };
+module.exports = {
+  isIndividualAccountCaller,
+  resolveIndividualAccountRole,
+  resolveCurrentIndividualAccountRole,
+};

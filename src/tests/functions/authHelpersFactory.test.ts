@@ -110,4 +110,85 @@ describe('functions authHelpersFactory', () => {
       helpers.hasCallableClinicalAccess({ auth: { token: { email: 'doctor@example.com' } } })
     ).resolves.toBe(false);
   });
+
+  it('fetches account access, individual policy and config/roles in parallel for Google callers', async () => {
+    let activeReads = 0;
+    let maxConcurrentReads = 0;
+    const readDoc = async (exists: boolean, data: Record<string, unknown>) => {
+      activeReads += 1;
+      maxConcurrentReads = Math.max(maxConcurrentReads, activeReads);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      activeReads -= 1;
+      return { exists, data: () => data };
+    };
+    const firestore = {
+      doc: (path: string) => ({
+        get: () =>
+          path === 'config/individualAccounts'
+            ? readDoc(true, { enabled: false })
+            : readDoc(false, {}),
+      }),
+      collection: (name: string) => ({
+        doc: (id: string) => ({
+          get: () =>
+            name === 'config' && id === 'roles'
+              ? readDoc(true, { 'doctor@example.com': 'admin' })
+              : readDoc(false, {}),
+        }),
+      }),
+    };
+    const helpers = createAuthHelpers({ firestore });
+
+    await expect(
+      helpers.resolveRoleForEmail('doctor@example.com', {
+        auth: {
+          uid: 'google-uid-1',
+          token: { email: 'doctor@example.com', firebase: { sign_in_provider: 'google.com' } },
+        },
+      })
+    ).resolves.toBe('admin');
+    expect(maxConcurrentReads).toBe(3);
+  });
+
+  it('reads only hhr_account_access for individual RUT callers without reading legacy policies', async () => {
+    const readPaths: string[] = [];
+    const firestore = {
+      doc: (path: string) => ({
+        get: async () => {
+          readPaths.push(path);
+          return { exists: false, data: () => ({}) };
+        },
+      }),
+      collection: (name: string) => ({
+        doc: (id: string) => ({
+          get: async () => {
+            readPaths.push(`${name}/${id}`);
+            if (name === 'hhr_account_access' && id === 'hhrn_123') {
+              return {
+                exists: true,
+                data: () => ({ status: 'active', version: 1, role: 'nurse_hospital' }),
+              };
+            }
+            return { exists: false, data: () => ({}) };
+          },
+        }),
+      }),
+    };
+    const helpers = createAuthHelpers({ firestore });
+
+    await expect(
+      helpers.resolveRoleForEmail('hhrn_123@accounts.hhr.invalid', {
+        auth: {
+          uid: 'hhrn_123',
+          token: {
+            email: 'hhrn_123@accounts.hhr.invalid',
+            hhrAccountVersion: 1,
+            auth_time: Math.floor(Date.now() / 1000),
+            firebase: { sign_in_provider: 'password' },
+          },
+        },
+      })
+    ).resolves.toBe('nurse_hospital');
+    expect(readPaths).toEqual(['hhr_account_access/hhrn_123']);
+  });
 });

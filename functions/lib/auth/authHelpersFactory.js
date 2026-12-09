@@ -1,18 +1,41 @@
 const { POLICY } = require('../accounts/accountPolicy');
-const { resolveIndividualAccountRole } = require('../accounts/accountAccess');
+const {
+  isIndividualAccountCaller,
+  resolveIndividualAccountRole,
+} = require('../accounts/accountAccess');
 const { GENERAL_LOGIN_ROLES } = require('./authConfig');
 const { normalizeEmail } = require('./authEmailUtils');
 const { sanitizeLogValue } = require('../logging/redaction');
 
 const createAuthHelpers = ({ firestore }) => {
   const resolveRoleForEmail = async (email, context) => {
+    const cleanEmail = normalizeEmail(email);
+    const shouldPrefetchRoles =
+      Boolean(cleanEmail) && Boolean(context?.auth?.uid) && !isIndividualAccountCaller(context);
+    const prefetchedRolesPromise = shouldPrefetchRoles
+      ? firestore
+          .collection('config')
+          .doc('roles')
+          .get()
+          .then(
+            doc => ({ ok: true, doc }),
+            error => ({ ok: false, error })
+          )
+      : null;
+
     const individualRole = await resolveIndividualAccountRole(firestore, context);
     if (individualRole !== null) return individualRole;
-    const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) return 'unauthorized';
 
     try {
-      const roleDoc = await firestore.collection('config').doc('roles').get();
+      let roleDoc;
+      if (prefetchedRolesPromise) {
+        const prefetched = await prefetchedRolesPromise;
+        if (!prefetched.ok) throw prefetched.error;
+        roleDoc = prefetched.doc;
+      } else {
+        roleDoc = await firestore.collection('config').doc('roles').get();
+      }
       if (roleDoc.exists) {
         const rolesMap = roleDoc.data() || {};
         const resolvedRole = rolesMap[cleanEmail];
