@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  loadGoogleIdentityButton,
-  mountGoogleIdentityButton,
-} from '@/features/auth/services/googleIdentityButton';
 
 import { LoginPageCard } from '@/features/auth/components/LoginPageCard';
 import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
@@ -16,10 +12,6 @@ vi.mock('@/services/auth/nursingAccountService', () => ({
   callAccount: vi.fn(),
   establishNursingSession: vi.fn(),
   accountErrorMessage: () => 'No se pudo ingresar.',
-}));
-vi.mock('@/features/auth/services/googleIdentityButton', () => ({
-  loadGoogleIdentityButton: vi.fn(),
-  mountGoogleIdentityButton: vi.fn(),
 }));
 
 beforeEach(() => vi.clearAllMocks());
@@ -42,7 +34,6 @@ describe('LoginPageCard', () => {
     error: null,
     errorCode: null,
     onGoogleSignIn: vi.fn(),
-    onGoogleCredential: vi.fn().mockResolvedValue(undefined),
   };
 
   it('shows username, password and recovery immediately while Google stays a separate action', async () => {
@@ -102,34 +93,22 @@ describe('LoginPageCard', () => {
     expect(screen.getByRole('button', { name: 'Volver al ingreso' })).toBeVisible();
   });
 
-  it('shows only the new access in production and disposes it on unmount', async () => {
+  it('renders a single lazy Google button without injecting GSI scripts even when OAuth client ID is configured', () => {
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', 'test-client');
-    vi.mocked(loadGoogleIdentityButton).mockResolvedValue({} as never);
-    const dispose = vi.fn();
-    vi.mocked(mountGoogleIdentityButton).mockReturnValue(dispose);
-    const { unmount } = render(<LoginPageCard {...identityProps} />);
-    await waitFor(() => expect(mountGoogleIdentityButton).toHaveBeenCalled());
-    expect(screen.getByTestId('google-identity-sign-in')).toBeInTheDocument();
-    expect(screen.queryByTestId('login-google-button')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Piloto/)).not.toBeInTheDocument();
-    unmount();
-    expect(dispose).toHaveBeenCalledOnce();
-  });
-
-  it('replaces a failed selector with one fallback without starting a popup', async () => {
-    vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', 'test-client');
-    vi.mocked(loadGoogleIdentityButton).mockRejectedValue(new Error('Network unavailable'));
     const signIn = vi.fn();
     render(<LoginPageCard {...identityProps} onGoogleSignIn={signIn} />);
-    await waitFor(() => expect(screen.getByTestId('login-google-button')).toBeInTheDocument());
+
+    expect(screen.getAllByTestId('login-google-button')).toHaveLength(1);
     expect(screen.queryByTestId('google-identity-sign-in')).not.toBeInTheDocument();
+    expect(document.getElementById('google-identity-services')).toBeNull();
     expect(signIn).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByTestId('login-google-button'));
     expect(signIn).toHaveBeenCalledOnce();
   });
 
-  it('retains a single working fallback when OAuth is not configured', () => {
+  it('retains a single working Google button when OAuth is not configured', () => {
     vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');
     render(<LoginPageCard {...identityProps} />);
     expect(screen.getAllByTestId('login-google-button')).toHaveLength(1);

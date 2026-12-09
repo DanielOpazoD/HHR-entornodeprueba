@@ -1,4 +1,4 @@
-import { getRedirectResult, signInWithRedirect } from 'firebase/auth';
+import { browserPopupRedirectResolver, getRedirectResult, signInWithRedirect } from 'firebase/auth';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import { googleProvider } from '@/services/auth/authShared';
 import {
@@ -92,7 +92,11 @@ export const signInWithGoogleRedirect = async (options?: GoogleRedirectOptions):
     }
 
     markAuthBootstrapPending('redirect');
-    await signInWithRedirect(authRuntime.auth, googleProvider);
+    if (browserPopupRedirectResolver) {
+      await signInWithRedirect(authRuntime.auth, googleProvider, browserPopupRedirectResolver);
+    } else {
+      await signInWithRedirect(authRuntime.auth, googleProvider);
+    }
   } catch (error) {
     const operationalError = recordOperationalErrorTelemetry(
       'auth',
@@ -137,7 +141,9 @@ export const handleSignInRedirectResult = async (
       return null;
     }
 
-    const result = await getRedirectResult(authRuntime.auth);
+    const result = browserPopupRedirectResolver
+      ? await getRedirectResult(authRuntime.auth, browserPopupRedirectResolver)
+      : await getRedirectResult(authRuntime.auth);
     if (!result) {
       if (!hadRecentGoogleLoginAttempt && hadPendingRedirect) {
         // Keep observability for the quiet path (e.g. a redirect whose

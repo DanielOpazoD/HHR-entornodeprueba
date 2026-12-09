@@ -1,5 +1,4 @@
-import React, { useCallback, useState } from 'react';
-import { GoogleIdentitySignIn } from './GoogleIdentitySignIn';
+import React, { useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 import { useConfirmDialog } from '@/context/UIContext';
@@ -19,7 +18,6 @@ interface LoginPageCardProps {
   errorCode: string | null;
   canRetryGoogleSignIn?: boolean;
   onGoogleSignIn: () => void | Promise<void>;
-  onGoogleCredential?: (idToken: string, isCurrent: () => boolean) => Promise<void>;
 }
 
 const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -53,16 +51,11 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
   errorCode,
   canRetryGoogleSignIn = false,
   onGoogleSignIn,
-  onGoogleCredential,
 }) => {
   const { confirm } = useConfirmDialog();
   const [isReloading, setIsReloading] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
   const locked = isAnyLoading || isGoogleLoading || isReloading;
-  const [showIdentity, setShowIdentity] = useState(
-    Boolean(onGoogleCredential && import.meta.env.VITE_GOOGLE_SIGN_IN_CLIENT_ID)
-  );
-  const useFallback = useCallback(() => setShowIdentity(false), []);
   const handleReload = async () => {
     if (locked) return;
     setIsReloading(true);
@@ -101,27 +94,19 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
 
           <div className="flex items-start gap-4 border-t border-stone-200 pt-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center">
-              {showIdentity && onGoogleCredential ? (
-                <GoogleIdentitySignIn
-                  disabled={locked}
-                  onCredential={onGoogleCredential}
-                  onUnavailable={useFallback}
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void onGoogleSignIn();
-                  }}
-                  disabled={locked}
-                  data-testid="login-google-button"
-                  aria-label={isGoogleLoading ? 'Conectando con Google...' : 'Ingresar con Google'}
-                  title="Ingresar con Google"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-60"
-                >
-                  <GoogleIcon className="h-5 w-5" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  void onGoogleSignIn();
+                }}
+                disabled={locked}
+                data-testid="login-google-button"
+                aria-label={isGoogleLoading ? 'Conectando con Google...' : 'Ingresar con Google'}
+                title="Ingresar con Google"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-60"
+              >
+                <GoogleIcon className="h-5 w-5" />
+              </button>
             </div>
 
             <details className="group min-w-0 flex-1 text-xs text-stone-600">
@@ -161,8 +146,8 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
           <div className="mt-4">
             <LoginAccessPending
               testId="login-google-pending"
-              title={showIdentity ? undefined : AUTH_UI_COPY.popupPendingTitle}
-              hint={showIdentity ? undefined : AUTH_UI_COPY.popupPendingHint}
+              title={AUTH_UI_COPY.popupPendingTitle}
+              hint={AUTH_UI_COPY.popupPendingHint}
             />
           </div>
         )}

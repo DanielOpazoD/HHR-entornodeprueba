@@ -93,7 +93,7 @@ export const establishNursingSession = async (
     }
     return response;
   }
-  await runSessionStorageTransition(async () => {
+  const signedIn = await runSessionStorageTransition(async () => {
     if (
       !isRequestCurrent() ||
       auth.currentUser !== initialUser ||
@@ -119,17 +119,24 @@ export const establishNursingSession = async (
       const isResultCurrent = () => auth.currentUser === result.user && isRequestCurrent();
       if (isResultCurrent()) {
         const role = getCredentialSignInRole(result.user);
-        if (role) await rememberConfirmedAuthRole(result.user, role, isResultCurrent);
         captureSessionProfessionalIdentity({
           uid: result.user.uid,
           name: result.user.displayName ?? '',
           rut: data.rut,
         });
+        return { user: result.user, role, isResultCurrent };
       }
+      return null;
     } finally {
       finishRole();
     }
   });
+  // Persist the confirmed F5 role outside the storage transition Web Lock so
+  // onAuthStateChanged's reconcileAuthorizedSessionOwner does not stall behind
+  // getIdTokenResult() during login admission.
+  if (signedIn?.role && signedIn.isResultCurrent()) {
+    await rememberConfirmedAuthRole(signedIn.user, signedIn.role, signedIn.isResultCurrent);
+  }
 };
 
 export const accountErrorMessage = (

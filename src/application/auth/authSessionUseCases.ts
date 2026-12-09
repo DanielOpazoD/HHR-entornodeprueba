@@ -8,7 +8,7 @@ import type {
 } from '@/shared/contracts/applicationOutcomeTypes';
 
 import type { AuthSessionState } from '@/types/authSessionTypes';
-import { signInWithGoogle, warmGoogleSignInRuntime } from '@/services/auth/authGoogleFlow';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { resolveCurrentAuthSessionState } from '@/services/auth/authSession';
 import { handleSignInRedirectResult } from '@/services/auth/authFallback';
 import {
@@ -100,7 +100,7 @@ const buildAuthFailure = (
 };
 
 export const executeGoogleSignInWarmup = (): void => {
-  warmGoogleSignInRuntime();
+  void defaultAuthRuntime.ready.catch(() => {});
 };
 
 export const executeGoogleSignIn = async (
@@ -108,6 +108,7 @@ export const executeGoogleSignIn = async (
   perfAttemptId?: string
 ): Promise<ApplicationOutcome<AuthSessionState>> => {
   try {
+    const { signInWithGoogle } = await import('@/services/auth/authGoogleFlow');
     const user = await (perfAttemptId !== undefined
       ? signInWithGoogle({ ...(googleCredential ? { googleCredential } : {}), perfAttemptId })
       : googleCredential

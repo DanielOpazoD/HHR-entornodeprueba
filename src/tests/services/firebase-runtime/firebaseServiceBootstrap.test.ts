@@ -131,14 +131,13 @@ describe('firebaseServiceBootstrap', () => {
       expect(initializeAppMock).toHaveBeenCalledWith(TEST_CONFIG);
     });
 
-    it('initializes Auth directly with tab-scoped session persistence and memory fallback', async () => {
+    it('initializes Auth directly with tab-scoped session persistence and memory fallback without proactive popupRedirectResolver', async () => {
       await initializeFirebaseServices(TEST_CONFIG);
 
       expect(initializeAuthMock).toHaveBeenCalledWith(
         { name: 'test-app' },
         {
           persistence: [{ type: 'SESSION' }, { type: 'MEMORY' }],
-          popupRedirectResolver: { type: 'POPUP_REDIRECT_RESOLVER' },
         }
       );
       expect(getAuthMock).not.toHaveBeenCalled();

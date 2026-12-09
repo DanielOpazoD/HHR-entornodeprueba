@@ -27,6 +27,7 @@ import {
 } from '@/services/auth/authFallback';
 
 vi.mock('firebase/auth', () => ({
+  browserPopupRedirectResolver: { type: 'POPUP_REDIRECT_RESOLVER' },
   signInWithPopup: vi.fn(),
   signInWithCredential: vi.fn(),
   signOut: vi.fn(),
@@ -104,7 +105,11 @@ describe('auth runtime injection', () => {
 
     await signInWithGoogle({ authRuntime });
 
-    expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(authRuntime.auth, expect.anything());
+    expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
+      authRuntime.auth,
+      expect.anything(),
+      firebaseAuth.browserPopupRedirectResolver
+    );
     expect(mockRecordAuthPerfEvent).not.toHaveBeenCalled();
   });
 
@@ -304,7 +309,8 @@ describe('auth runtime injection', () => {
 
     expect(firebaseAuth.signInWithRedirect).toHaveBeenCalledWith(
       authRuntime.auth,
-      expect.anything()
+      expect.anything(),
+      firebaseAuth.browserPopupRedirectResolver
     );
   });
 
@@ -321,9 +327,13 @@ describe('auth runtime injection', () => {
 
     expect(firebaseAuth.signInWithRedirect).toHaveBeenCalledWith(
       authRuntime.auth,
-      expect.anything()
+      expect.anything(),
+      firebaseAuth.browserPopupRedirectResolver
     );
-    expect(firebaseAuth.getRedirectResult).toHaveBeenCalledWith(authRuntime.auth);
+    expect(firebaseAuth.getRedirectResult).toHaveBeenCalledWith(
+      authRuntime.auth,
+      firebaseAuth.browserPopupRedirectResolver
+    );
   });
 
   it('skips getRedirectResult on startup when no redirect or Google login attempt is pending', async () => {

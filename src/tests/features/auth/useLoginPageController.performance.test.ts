@@ -15,10 +15,6 @@ import {
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import { createCensusPerfModel } from '@/shared/runtime/censusPerfModel';
-import {
-  mountGoogleIdentityButton,
-  type GoogleIdentityApi,
-} from '@/features/auth/services/googleIdentityButton';
 import { useLoginPageController } from '@/features/auth/components/useLoginPageController';
 
 describe('useLoginPageController performance', () => {
@@ -54,52 +50,36 @@ describe('useLoginPageController performance', () => {
     expect(auditCalls).not.toContain('test@hospital.cl');
   });
 
-  it.each([true, false])(
-    'correlates GIS delivery with the real metrics model (observed click: %s)',
-    async clicked => {
-      let sequence = 0;
-      const model = createCensusPerfModel({
-        now: () => 10,
-        id: () => 'attempt-' + ++sequence,
-        timeOrigin: 0,
-        environment: 'development',
-      });
-      mockBeginAuthPerfAttempt.mockImplementation(model.begin);
-      mockReceiveAuthPerfCredential.mockImplementation(model.receiveCredential);
-      mockRecordAuthPerfEvent.mockImplementation(model.auth);
-      const onLoginSuccess = vi.fn();
-      const { result } = renderHook(() => useLoginPageController(onLoginSuccess));
-      const api = { initialize: vi.fn(), renderButton: vi.fn(), cancel: vi.fn() };
-      const dispose = mountGoogleIdentityButton(
-        api,
-        document.createElement('div'),
-        'test-client',
-        (idToken, isCurrent) => result.current.handleGoogleSignIn({ idToken, isCurrent })
-      );
-      const config = api.initialize.mock.calls[0][0] as Parameters<
-        GoogleIdentityApi['initialize']
-      >[0];
-      const button = api.renderButton.mock.calls[0][1] as Parameters<
-        GoogleIdentityApi['renderButton']
-      >[1];
-      await act(async () => {
-        if (clicked) button.click_listener?.();
-        config.callback({ credential: 'synthetic-sensitive-token' });
-      });
-      dispose();
-      expect(onLoginSuccess).toHaveBeenCalledOnce();
-      const attempts = model.snapshot().authAttempts;
-      expect(attempts).toEqual([
-        {
-          id: 'attempt-2',
-          boundary: clicked ? 'google_button' : 'credential_received',
-          events: { started: 10, credential_received: 10, authorized: 10 },
-        },
-      ]);
-      expect(JSON.stringify(model.snapshot())).not.toContain('synthetic-sensitive-token');
-      expect(JSON.stringify(model.snapshot())).not.toContain('test@hospital.cl');
-    }
-  );
+  it('correlates direct credential delivery with the real metrics model', async () => {
+    let sequence = 0;
+    const model = createCensusPerfModel({
+      now: () => 10,
+      id: () => 'attempt-' + ++sequence,
+      timeOrigin: 0,
+      environment: 'development',
+    });
+    mockBeginAuthPerfAttempt.mockImplementation(model.begin);
+    mockReceiveAuthPerfCredential.mockImplementation(model.receiveCredential);
+    mockRecordAuthPerfEvent.mockImplementation(model.auth);
+    const onLoginSuccess = vi.fn();
+    const { result } = renderHook(() => useLoginPageController(onLoginSuccess));
+    await act(() =>
+      result.current.handleGoogleSignIn({
+        idToken: 'synthetic-sensitive-token',
+        isCurrent: () => true,
+      })
+    );
+    expect(onLoginSuccess).toHaveBeenCalledOnce();
+    expect(model.snapshot().authAttempts).toEqual([
+      {
+        id: 'attempt-2',
+        boundary: 'credential_received',
+        events: { started: 10, credential_received: 10, authorized: 10 },
+      },
+    ]);
+    expect(JSON.stringify(model.snapshot())).not.toContain('synthetic-sensitive-token');
+    expect(JSON.stringify(model.snapshot())).not.toContain('test@hospital.cl');
+  });
 
   it.each([false, true])(
     'preserves legacy arguments with metrics disabled (credential: %s)',
