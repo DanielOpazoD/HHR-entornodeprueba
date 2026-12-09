@@ -21,8 +21,8 @@ type DailyRecordInitializationService =
   typeof import('@/services/repositories/dailyRecordRepositoryInitializationService');
 type DailyRecordWriteService =
   typeof import('@/services/repositories/dailyRecordRepositoryWriteService');
-type DailyRecordSyncService =
-  typeof import('@/services/repositories/dailyRecordRepositorySyncService');
+type DailyRecordAdoptionService =
+  typeof import('@/services/repositories/dailyRecordRepositoryAdoptionService');
 type DailyRecordDeletionService =
   typeof import('@/services/repositories/dailyRecordDeletionService');
 
@@ -41,6 +41,10 @@ export const loadDailyRecordWriteService = createRecoverableRuntimeLoader(
 
 const loadDailyRecordSyncService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRepositorySyncService')
+);
+
+const loadDailyRecordAdoptionService = createCachedRuntimeLoader(
+  () => import('@/services/repositories/dailyRecordRepositoryAdoptionService')
 );
 
 /** Load the read code and warm IndexedDB while credentials are checked. Each actual read still requires admission. */
@@ -72,9 +76,9 @@ const withWriteService = <T>(
   operation: (service: DailyRecordWriteService) => Promise<T> | T
 ): Promise<T> => loadDailyRecordWriteService().then(operation);
 
-const withSyncService = <T>(
-  operation: (service: DailyRecordSyncService) => Promise<T> | T
-): Promise<T> => loadDailyRecordSyncService().then(operation);
+const withAdoptionService = <T>(
+  operation: (service: DailyRecordAdoptionService) => Promise<T> | T
+): Promise<T> => loadDailyRecordAdoptionService().then(operation);
 
 const withDeletionService = <T>(
   operation: (service: DailyRecordDeletionService) => Promise<T> | T
@@ -138,7 +142,7 @@ const adoptAuthoritativeDailyRecord = (
   record: DailyRecord,
   alreadyAppliedPatch?: DailyRecordPatch
 ): Promise<DailyRecord> =>
-  withSyncService(service => service.adoptAuthoritativeRecord(record, alreadyAppliedPatch));
+  withAdoptionService(service => service.adoptAuthoritativeRecord(record, alreadyAppliedPatch));
 
 export interface DailyRecordReadPort {
   getPreviousDay: (date: string) => Promise<DailyRecord | null>;

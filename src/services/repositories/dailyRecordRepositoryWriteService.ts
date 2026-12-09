@@ -57,7 +57,7 @@ import {
   buildGuardedDailyRecordRemoteWriteOptions,
   canRebaseManualSpecialtyIntent,
 } from '@/services/repositories/dailyRecordGuardedCommandPolicy';
-import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositorySyncService';
+import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { resolveUnsentDayBase } from '@/services/storage/sync/plainDayFieldReplay';
 import { isValidRemoteAuthorityRecord } from '@/services/repositories/dailyRecordRemotePersistenceState';

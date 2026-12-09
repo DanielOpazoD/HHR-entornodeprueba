@@ -1,6 +1,6 @@
 import type { AppBootstrapState } from '@/app-shell/bootstrap/useAppBootstrapState';
 import { resolveInitialLoadingScreenVariant } from '@/components/ui/InitialLoadingScreen';
-import { hasActiveFirebaseSession } from '@/services/auth/authFallback';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { hasRecentManualLogout } from '@/services/auth/authLogoutState';
 import {
   hasPersistedFirebaseAuthHint,
@@ -33,7 +33,8 @@ export const resolvePreMountLoadingScreenDecision = ({
     providedRecentAuthenticatedSessionHint ?? hasRecentAuthenticatedSessionHint();
   const persistedFirebaseAuthHint =
     providedPersistedFirebaseAuthHint ?? hasPersistedFirebaseAuthHint();
-  const activeFirebaseSession = providedActiveFirebaseSession ?? hasActiveFirebaseSession();
+  const activeFirebaseSession =
+    providedActiveFirebaseSession ?? defaultAuthRuntime.getCurrentUser() !== null;
   const recentManualLogout = providedRecentManualLogout ?? hasRecentManualLogout();
   // A recent manual logout overrides stale storage hints: the user chose to
   // leave, so refreshes must land on the login shell, never the app chrome.
@@ -76,7 +77,8 @@ export const resolveRuntimeLoadingScreenMode = ({
     providedRecentAuthenticatedSessionHint ?? hasRecentAuthenticatedSessionHint();
   const persistedFirebaseAuthHint =
     providedPersistedFirebaseAuthHint ?? hasPersistedFirebaseAuthHint();
-  const activeFirebaseSession = providedActiveFirebaseSession ?? hasActiveFirebaseSession();
+  const activeFirebaseSession =
+    providedActiveFirebaseSession ?? defaultAuthRuntime.getCurrentUser() !== null;
   const recentManualLogout = providedRecentManualLogout ?? hasRecentManualLogout();
   const rehydratingAuthenticatedSession =
     bootstrapState.auth.sessionState.status === 'authenticating';

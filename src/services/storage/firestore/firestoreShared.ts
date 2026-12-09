@@ -7,6 +7,7 @@ import {
 } from '@/services/storage/firestore/firestoreRecordNormalizer';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
+import { flattenPlainObject } from '@/utils/objectFlatten';
 
 export const getRecordsCollection = (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
@@ -47,27 +48,8 @@ export const sanitizeForFirestore = (obj: unknown): unknown => {
 
 export { ensureArray };
 
-export const flattenObject = (obj: object, prefix = ''): Record<string, unknown> => {
-  const entries: [string, unknown][] = Object.entries(obj);
-  if (entries.length === 0) {
-    return prefix ? { [prefix]: {} } : {};
-  }
-
-  return entries.reduce((acc: Record<string, unknown>, [k, val]) => {
-    const pre = prefix.length ? `${prefix}.` : '';
-    if (
-      typeof val === 'object' &&
-      val !== null &&
-      !Array.isArray(val) &&
-      !isFirestorePreservedValue(val)
-    ) {
-      Object.assign(acc, flattenObject(val, pre + k));
-    } else {
-      acc[pre + k] = val;
-    }
-    return acc;
-  }, {});
-};
+export const flattenObject = (obj: object, prefix = ''): Record<string, unknown> =>
+  flattenPlainObject(obj, prefix, isFirestorePreservedValue);
 
 export const docToRecord = (docData: Record<string, unknown>, docId: string): DailyRecord =>
   normalizeFirestoreDailyRecordDoc(docData, docId);
