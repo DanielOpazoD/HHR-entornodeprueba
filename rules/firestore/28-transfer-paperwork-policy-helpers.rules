@@ -8,15 +8,6 @@
              !document.hidden.hasAny(document.fixed.keys());
     }
 
-    // Shared by Salvador, Calvo Mackenna, and Instituto de Neurocirugía bed-request forms.
-    function transferPaperworkStandardBedPolicy(document) {
-      return transferPaperworkDocumentShape(document, 'patientAddress,insuranceDetail,sourceService,bedRequestReason,bedRequestPriority,bedRequestRecipient,bedRequestUnit,preparedBy,formPreparedRole,originPhone,originEmail'.split(','), ['sourceService', 'bedRequestUnit', 'formPreparedRole', 'originPhone', 'originEmail']) &&
-      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-      document.fixed.get('bedRequestUnit', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-      document.fixed.get('formPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,39}$') &&
-      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
-      document.fixed.get('originEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
-    }
 
     function transferPaperworkSalvadorIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'iaasBasicBed,iaasIntermediateIcu,iaasMicrobiology,iaasMicrobiologySample1,iaasMicrobiologySample2,iaasMicrobiologySample3,iaasCarriageStudy,iaasVre,iaasCarbapenemase,iaasOtherOrganisms,iaasPrecautions,iaasContactPrecautions,iaasAirbornePrecautions,iaasDropletPrecautions,iaasProtectedEnvironment,iaasUgcName,iaasUgcPhone,iaasUgcEmail,iaasInfectionControlName,iaasInfectionControlPhone,iaasInfectionControlEmail,iaasMicrobiologyName,iaasMicrobiologyPhone,iaasMicrobiologyEmail,iaasTreatingTeamName,iaasTreatingTeamPhone,iaasTreatingTeamEmail,iaasPreparedBy,iaasPreparedDate'.split(','), ['iaasUgcName', 'iaasUgcPhone', 'iaasUgcEmail', 'iaasInfectionControlName', 'iaasInfectionControlPhone', 'iaasInfectionControlEmail', 'iaasMicrobiologyName', 'iaasMicrobiologyPhone', 'iaasMicrobiologyEmail']) &&
@@ -40,13 +31,22 @@
       return transferPaperworkDocumentShape(document, 'ambulancePhysician,ambulanceReceivingService,ambulanceLying,ambulanceSeated,ambulanceAccompanied,ambulanceOxygen,ambulanceOtherConditions,ambulanceAirline,ambulanceFlightOrigin,ambulanceFlightDestination,ambulanceDepartureTime,ambulanceArrivalTime,ambulanceContactPhone,ambulanceNotes,ambulancePreparedBy'.split(','), []);
     }
 
+    function transferPaperworkSalvadorBedPolicy(document) {
+      return transferPaperworkDocumentShape(document, 'patientAddress,insuranceDetail,sourceService,bedRequestReason,bedRequestPriority,bedRequestRecipient,bedRequestUnit,preparedBy,formPreparedRole,originPhone,originEmail'.split(','), ['sourceService', 'bedRequestUnit', 'formPreparedRole', 'originPhone', 'originEmail']) &&
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('bedRequestUnit', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('formPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,39}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('originEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
+    }
+
     function transferPaperworkHospitalSalvadorPolicy(documents) {
       return documents is map &&
         documents.keys().hasOnly(['salvador-iaas', 'salvador-covid', 'salvador-ambulance', 'salvador-bed']) &&
         (!('salvador-iaas' in documents) || transferPaperworkSalvadorIaasPolicy(documents['salvador-iaas'])) &&
         (!('salvador-covid' in documents) || transferPaperworkSalvadorCovidPolicy(documents['salvador-covid'])) &&
         (!('salvador-ambulance' in documents) || transferPaperworkSalvadorAmbulancePolicy(documents['salvador-ambulance'])) &&
-        (!('salvador-bed' in documents) || transferPaperworkStandardBedPolicy(documents['salvador-bed']));
+        (!('salvador-bed' in documents) || transferPaperworkSalvadorBedPolicy(documents['salvador-bed']));
     }
 
     function transferPaperworkToraxBedPolicy(document) {
@@ -80,6 +80,15 @@
         (!('torax-ambulance' in documents) || transferPaperworkToraxAmbulancePolicy(documents['torax-ambulance']));
     }
 
+    function transferPaperworkCalvoBedPolicy(document) {
+      return transferPaperworkDocumentShape(document, 'patientAddress,insuranceDetail,sourceService,bedRequestReason,bedRequestPriority,bedRequestRecipient,bedRequestUnit,preparedBy,formPreparedRole,originPhone,originEmail'.split(','), ['sourceService', 'bedRequestUnit', 'formPreparedRole', 'originPhone', 'originEmail']) &&
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('bedRequestUnit', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('formPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,39}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('originEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
+    }
+
     function transferPaperworkCalvoIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'iaasMicrobiology,iaasPrecautions,iaasContactPrecautions,iaasDropletPrecautions,iaasAirbornePrecautions,iaasProtectedEnvironment,iaasAgentSummary,organismAcinetobacterColonization,organismAcinetobacterInfection,organismAcinetobacterSite,organismAcinetobacterTreatment,organismPseudomonasColonization,organismPseudomonasInfection,organismPseudomonasSite,organismPseudomonasTreatment,organismSamrColonization,organismSamrInfection,organismSamrSite,organismSamrTreatment,organismVreColonization,organismVreInfection,organismVreSite,organismVreTreatment,organismCdiffColonization,organismCdiffInfection,organismCdiffSite,organismCdiffTreatment,organismKlebsiellaColonization,organismKlebsiellaInfection,organismKlebsiellaSite,organismKlebsiellaTreatment,organismEnterobacterColonization,organismEnterobacterInfection,organismEnterobacterSite,organismEnterobacterTreatment,organismProteusColonization,organismProteusInfection,organismProteusSite,organismProteusTreatment,organismEcoliColonization,organismEcoliInfection,organismEcoliSite,organismEcoliTreatment,organismSerratiaColonization,organismSerratiaInfection,organismSerratiaSite,organismSerratiaTreatment,organismOtherName,organismOtherColonization,organismOtherInfection,organismOtherSite,organismOtherTreatment,iaasUgcName,iaasUgcPhone,iaasUgcEmail,iaasInfectionControlName,iaasInfectionControlPhone,iaasInfectionControlEmail,iaasMicrobiologyName,iaasMicrobiologyPhone,iaasMicrobiologyEmail,iaasTreatingTeamName,iaasTreatingTeamPhone,iaasTreatingTeamEmail,preparedBy'.split(','), ['iaasUgcName', 'iaasUgcPhone', 'iaasUgcEmail', 'iaasInfectionControlName', 'iaasInfectionControlPhone', 'iaasInfectionControlEmail', 'iaasMicrobiologyName', 'iaasMicrobiologyPhone', 'iaasMicrobiologyEmail']) &&
       document.fixed.get('iaasUgcName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
@@ -96,8 +105,17 @@
     function transferPaperworkHospitalCalvoMackennaPolicy(documents) {
       return documents is map &&
         documents.keys().hasOnly(['calvo-bed', 'calvo-iaas']) &&
-        (!('calvo-bed' in documents) || transferPaperworkStandardBedPolicy(documents['calvo-bed'])) &&
+        (!('calvo-bed' in documents) || transferPaperworkCalvoBedPolicy(documents['calvo-bed'])) &&
         (!('calvo-iaas' in documents) || transferPaperworkCalvoIaasPolicy(documents['calvo-iaas']));
+    }
+
+    function transferPaperworkIncaBedPolicy(document) {
+      return transferPaperworkDocumentShape(document, 'patientAddress,insuranceDetail,sourceService,bedRequestReason,bedRequestPriority,bedRequestRecipient,bedRequestUnit,preparedBy,formPreparedRole,originPhone,originEmail'.split(','), ['sourceService', 'bedRequestUnit', 'formPreparedRole', 'originPhone', 'originEmail']) &&
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('bedRequestUnit', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('formPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,39}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('originEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
     }
 
     function transferPaperworkIncaIaasPolicy(document) {
@@ -109,7 +127,7 @@
     function transferPaperworkInstitutoNeurocirugiaPolicy(documents) {
       return documents is map &&
         documents.keys().hasOnly(['inca-bed', 'inca-iaas']) &&
-        (!('inca-bed' in documents) || transferPaperworkStandardBedPolicy(documents['inca-bed'])) &&
+        (!('inca-bed' in documents) || transferPaperworkIncaBedPolicy(documents['inca-bed'])) &&
         (!('inca-iaas' in documents) || transferPaperworkIncaIaasPolicy(documents['inca-iaas']));
     }
 
