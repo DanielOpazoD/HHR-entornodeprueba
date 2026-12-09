@@ -1,5 +1,5 @@
 const { iso } = require('./dailyRecordRestoreSource');
-const { readClinicalDerivedLayout } = require('./clinicalDerivedContract');
+const { readClinicalDerivedLayout } = require('../generated/sharedDailyRecordContracts.cjs');
 const text = value => (typeof value === 'string' ? value : '');
 const identity = (patient, bedId) => ({
   bedId,

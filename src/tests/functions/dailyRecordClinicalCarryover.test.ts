@@ -58,7 +58,7 @@ const run = async (
   await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
     data: {
       date: '2026-05-13',
-      mode: 'shadow',
+      mode: 'enforced',
       record: request(),
       expectedLastUpdated: remoteData?.lastUpdated,
     },

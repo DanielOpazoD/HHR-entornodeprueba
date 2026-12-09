@@ -77,7 +77,7 @@ const enabled =
       },
     };
     await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
-      data: { date: today, mode: 'shadow', record: request },
+      data: { date: today, mode: 'enforced', record: request },
       ...makeContext(),
     });
     const destination = db.doc(`${hospital}/dailyRecords/${today}`);
@@ -94,7 +94,7 @@ const enabled =
     await api.saveDailyRecordWithClinicalAuthoritySantiago.run({
       data: {
         date: today,
-        mode: 'shadow',
+        mode: 'enforced',
         record: request,
         syncContract: { baseRevision: saved.meta.revision },
       },

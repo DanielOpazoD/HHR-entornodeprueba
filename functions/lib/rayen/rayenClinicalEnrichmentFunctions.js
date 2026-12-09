@@ -6,7 +6,7 @@ const { isAdminOrHospitalNurseRole } = require('../auth/rolePredicates');
 const { sanitizeLogValue } = require('../logging/redaction');
 const {
   evaluateDailyRecordClinicalAuthority,
-} = require('../daily-record/dailyRecordClinicalAuthorityPolicy');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 const {
   assertAuthorizedDailyRecordWriter,
 } = require('../daily-record/dailyRecordWriteAuthorityFunctions');

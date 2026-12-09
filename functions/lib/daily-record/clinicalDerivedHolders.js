@@ -7,7 +7,7 @@
 const {
   CLINICAL_DERIVED_MOVED_FIELDS,
   collectClinicalDerivedEpisodes,
-} = require('./clinicalDerivedContract');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 
 const MOVED_FIELDS = new Set(CLINICAL_DERIVED_MOVED_FIELDS);
 

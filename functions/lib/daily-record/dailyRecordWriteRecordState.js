@@ -1,7 +1,7 @@
 // The record an authority write persists and returns: patch application, meta, history snapshot.
 const { HttpsError } = require('firebase-functions/v2/https');
 const { resolveCurrentRevision, toIsoTimestamp } = require('./dailyRecordWriteVersionGuards');
-const { CLINICAL_DERIVED_MOVED_FIELDS } = require('./clinicalDerivedContract');
+const { CLINICAL_DERIVED_MOVED_FIELDS } = require('../generated/sharedDailyRecordContracts.cjs');
 const { isStillWrittenBy, nextFieldWrites } = require('./dailyRecordFieldWrites');
 const {
   FORBIDDEN_PATCH_PATH_SEGMENTS,

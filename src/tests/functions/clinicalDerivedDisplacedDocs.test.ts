@@ -189,7 +189,7 @@ describe('displaced episode documents (D14)', () => {
     await writeApi(fake, 'admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
       data: {
         date: DAY,
-        mode: 'shadow',
+        mode: 'enforced',
         origin: 'backup_restore',
         record: recreatedDay({ clinicalDerivedLayout: marker('gen-deleted-day') }),
         clientRuntimeContractVersion: 3,

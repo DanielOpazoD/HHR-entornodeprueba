@@ -1,11 +1,11 @@
-const { onRequest } = require('firebase-functions/v2/https');
-const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { normalizeEmail } = require('../auth/authEmailUtils');
 const { MMRAD_ALLOWED_ROLES, canAccessMmradRole } = require('../auth/rolePredicates');
 const {
   ALLOWED_ORIGINS,
   applySantiagoCors,
   createRateLimiter,
+  createSantiagoHttpFunction,
+  readResponseWithinLimit,
 } = require('../http/santiagoHttpBoundary');
 const {
   InstanceTicketExpiredError,
@@ -43,21 +43,9 @@ const TRANSIENT_UPSTREAM = new Set([408, 429, 500, 502, 503, 504]);
 
 const readBoundedBody = async (response, limit) => {
   if (!response.body) throw new Error('MMRAD no entregó el original.');
-  const reader = response.body.getReader();
-  const chunks = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > limit) throw new BoundedResponseTooLargeError();
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-  }
-  return Buffer.concat(chunks, length);
+  const buffer = await readResponseWithinLimit(response, limit);
+  if (!buffer) throw new BoundedResponseTooLargeError();
+  return buffer;
 };
 
 const retryAfterSeconds = value => {
@@ -321,32 +309,17 @@ const createMmradDicomSantiagoHandler = ({
   };
 };
 
-const createMmradDicomSantiagoFunction = dependencies => {
-  const handler = createMmradDicomSantiagoHandler(dependencies);
-  return onRequest(
-    {
-      region: 'southamerica-west1',
-      invoker: 'public',
-      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+const createMmradDicomSantiagoFunction = dependencies =>
+  createSantiagoHttpFunction(createMmradDicomSantiagoHandler(dependencies), {
+    options: {
       secrets: ['MMRAD_USERNAME', 'MMRAD_PASSWORD'],
       memory: '1GiB',
-      cpu: 1,
       concurrency: 4,
-      minInstances: 0,
       maxInstances: 10,
       timeoutSeconds: 180,
     },
-    async (req, res) => {
-      try {
-        await handler(req, res);
-      } catch {
-        if (!res.headersSent) {
-          res.status(500).json({ error: 'No se pudo descargar el original DICOM.' });
-        }
-      }
-    }
-  );
-};
+    fallbackError: 'No se pudo descargar el original DICOM.',
+  });
 
 module.exports = {
   ALLOWED_ORIGINS,

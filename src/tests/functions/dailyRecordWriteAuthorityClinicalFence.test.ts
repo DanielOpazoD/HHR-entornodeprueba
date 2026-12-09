@@ -51,7 +51,7 @@ describe('daily-record authoritative clinical field fence', () => {
         data: {
           expectedLastUpdated: remote.lastUpdated,
           date: remote.date,
-          mode: 'shadow',
+          mode: 'enforced',
           record: incoming,
         },
         ...makeContext(),
@@ -245,7 +245,7 @@ describe('daily-record authoritative clinical field fence', () => {
           data: {
             expectedLastUpdated: remote.lastUpdated,
             date: remote.date,
-            mode: 'shadow',
+            mode: 'enforced',
             patch: { 'beds.R1.vitalSigns': { systolic: 60 } },
           },
           ...makeContext(),

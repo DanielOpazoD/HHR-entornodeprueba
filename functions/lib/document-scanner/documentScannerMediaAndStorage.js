@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { resolveStorageDownloadUrl } = require('../runtime/storageDownloadUrl');
 
 const MAX_PDF_BYTES = 6 * 1024 * 1024;
 const MAX_SOURCE_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -199,37 +200,11 @@ const requireMatchingSubmissionPayload = (record, submissionPayloadHash) => {
   );
 };
 
-const resolvePdfDownloadUrl = async (storage, storagePath) => {
-  const bucket = storage.bucket();
-  const file = bucket.file(storagePath);
-  const emulatorHost = optionalString(process.env.FIREBASE_STORAGE_EMULATOR_HOST, 255);
-  if (process.env.FUNCTIONS_EMULATOR === 'true' || emulatorHost) {
-    const effectiveHost = emulatorHost || '127.0.0.1:9199';
-    const normalizedHost = effectiveHost.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const [metadata = {}] = await file.getMetadata();
-    let downloadCapability = optionalString(metadata.metadata?.firebaseStorageDownloadTokens, 128);
-    if (!downloadCapability) {
-      downloadCapability = crypto.randomUUID();
-      await file.setMetadata({
-        metadata: {
-          ...(metadata.metadata || {}),
-          firebaseStorageDownloadTokens: downloadCapability,
-        },
-      });
-    }
-    return `http://${normalizedHost}/v0/b/${encodeURIComponent(bucket.name)}/o/${encodeURIComponent(
-      storagePath
-    )}?alt=media&token=${encodeURIComponent(downloadCapability)}`;
-  }
-  if (typeof file.getSignedUrl !== 'function') return null;
-  try {
-    const [url] = await file.getSignedUrl({ action: 'read', expires: Date.now() + 15 * 60 * 1000 });
-    return url;
-  } catch (_error) {
-    console.warn('[document-scanner] failed to create temporary download URL');
-    return null;
-  }
-};
+const resolvePdfDownloadUrl = (storage, storagePath) =>
+  resolveStorageDownloadUrl(storage, storagePath, {
+    ensureEmulatorToken: true,
+    onSignError: () => console.warn('[document-scanner] failed to create temporary download URL'),
+  });
 
 module.exports = {
   SUBMIT_TIMEOUT_SECONDS,

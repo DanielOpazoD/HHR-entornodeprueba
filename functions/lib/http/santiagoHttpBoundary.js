@@ -1,4 +1,6 @@
+const { onRequest } = require('firebase-functions/v2/https');
 const { normalizeEmail } = require('../auth/authEmailUtils');
+const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 
 // HHR's published sites and deploy previews (aligned with mmradDicomSantiagoFunction.js).
 const ALLOWED_ORIGINS = new Set([
@@ -157,34 +159,83 @@ const readResponseWithinLimit = async (response, maxBytes) => {
     return null;
   }
   if (!response.body || typeof response.body.getReader !== 'function') {
+    if (typeof response.arrayBuffer !== 'function') {
+      return Buffer.alloc(0);
+    }
     const buffer = Buffer.from(await response.arrayBuffer());
     return buffer.length > maxBytes ? null : buffer;
   }
   const reader = response.body.getReader();
   const chunks = [];
   let length = 0;
+  let completed = false;
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        completed = true;
+        break;
+      }
       length += value.length;
       if (length > maxBytes) {
-        await reader.cancel().catch(() => undefined);
         return null;
       }
       chunks.push(value);
     }
   } finally {
+    if (!completed) {
+      await reader.cancel().catch(() => undefined);
+    }
     reader.releaseLock();
   }
   return Buffer.concat(chunks, length);
 };
+
+/**
+ * Shared Gen 2 HTTPS wrapper for Santiago (`southamerica-west1`) functions.
+ * Applies standard region/invoker/service-account defaults and catches unhandled handler throws.
+ *
+ * @param {(req: any, res: any) => Promise<any> | any} handler
+ * @param {{
+ *   options?: Record<string, unknown>,
+ *   fallbackError?: string,
+ *   onUnhandledError?: (res: any) => void,
+ * }} [config]
+ */
+const createSantiagoHttpFunction = (
+  handler,
+  { options = {}, fallbackError = 'Request failed.', onUnhandledError } = {}
+) =>
+  onRequest(
+    {
+      region: 'southamerica-west1',
+      invoker: 'public',
+      serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
+      cpu: 1,
+      minInstances: 0,
+      ...options,
+    },
+    async (req, res) => {
+      try {
+        await handler(req, res);
+      } catch {
+        if (!res.headersSent) {
+          if (onUnhandledError) {
+            onUnhandledError(res);
+          } else {
+            res.status(500).json({ error: fallbackError });
+          }
+        }
+      }
+    }
+  );
 
 module.exports = {
   ALLOWED_ORIGINS,
   applySantiagoCors,
   authenticateSantiagoRequest,
   createRateLimiter,
+  createSantiagoHttpFunction,
   isOriginAllowed,
   parseSantiagoJsonBody,
   readResponseWithinLimit,

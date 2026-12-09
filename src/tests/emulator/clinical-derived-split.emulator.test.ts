@@ -246,7 +246,7 @@ const enabled =
     await api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
       data: {
         date: DAY,
-        mode: 'shadow',
+        mode: 'enforced',
         record: stale,
         syncContract: { baseRevision: base.meta.revision },
       },
@@ -284,7 +284,7 @@ const enabled =
     await api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
       data: {
         date: DAY,
-        mode: 'shadow',
+        mode: 'enforced',
         origin: 'backup_restore',
         record: backupDay,
         clientRuntimeContractVersion: 3,
@@ -363,7 +363,7 @@ const enabled =
     r2.clinicalCarryover = { sourceDate: PRIOR_DAY };
 
     await api('admin').saveDailyRecordWithClinicalAuthoritySantiago.run({
-      data: { date: DAY, mode: 'shadow', record: request },
+      data: { date: DAY, mode: 'enforced', record: request },
       ...makeContext(),
     });
 

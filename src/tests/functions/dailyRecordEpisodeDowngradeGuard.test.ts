@@ -35,7 +35,7 @@ const findPersistedEpisodeDowngrades: (
   remote: RecordEvidence,
   local: RecordEvidence
 ) => Downgrade[] =
-  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js').findPersistedEpisodeDowngrades;
+  require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs').findPersistedEpisodeDowngrades;
 
 const patient = (changes: Partial<Evidence> = {}): Evidence => ({
   patientName: 'Persona Sintética',

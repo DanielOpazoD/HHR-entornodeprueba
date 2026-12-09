@@ -8,22 +8,19 @@ const {
   isAdminRole,
   isHospitalNurseRole,
 } = require('../auth/rolePredicates');
-const { evaluateDailyRecordClinicalAuthority } = require('./dailyRecordClinicalAuthorityPolicy');
 const {
+  CLINICAL_AUTHORITY_BED_FIELDS,
+  SERVER_ONLY_CLINICAL_PATCH_FIELDS,
+  evaluateDailyRecordClinicalAuthority,
   findPatientErasures,
   findPersistedEpisodeDowngrades,
-} = require('./dailyRecordErasureGuard');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 const {
   RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
   isRayenClinicalWriteFenceActive,
 } = require('./dailyRecordClinicalFieldPreservation');
 const { FORBIDDEN_PATCH_PATH_SEGMENTS, isPlainObject } = require('./dailyRecordWriteRequest');
 
-// Fuente de verdad: contrato único de autoridad + campos exclusivos del server.
-const {
-  CLINICAL_AUTHORITY_BED_FIELDS,
-  SERVER_ONLY_CLINICAL_PATCH_FIELDS,
-} = require('./dailyRecordAuthorityContract');
 const ALLOWED_DAILY_RECORD_PATCH_FIELDS = new Set([
   ...CLINICAL_AUTHORITY_BED_FIELDS,
   ...SERVER_ONLY_CLINICAL_PATCH_FIELDS,

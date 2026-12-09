@@ -7,7 +7,7 @@ import { findPatientErasures as clientFindPatientErasures } from '@/services/rep
 // client one. This test runs a shared battery through BOTH and fails on any behavioural drift.
 const require = createRequire(import.meta.url);
 const { findPatientErasures: serverFindPatientErasures } =
-  require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
+  require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs') as {
     findPatientErasures: (
       remote: Record<string, unknown>,
       local: Record<string, unknown>

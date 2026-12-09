@@ -7,7 +7,7 @@ const { isAdminRole } = require('../auth/rolePredicates');
 const {
   readClinicalDerivedLayout,
   buildClinicalDerivedLayout,
-} = require('./clinicalDerivedContract');
+} = require('../generated/sharedDailyRecordContracts.cjs');
 const { resolveCurrentRevision } = require('./dailyRecordWriteVersionGuards');
 const { summarizeRestoreState } = require('./dailyRecordRestoreSummary');
 const {
