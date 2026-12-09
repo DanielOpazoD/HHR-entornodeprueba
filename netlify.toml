@@ -141,6 +141,41 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Cache-Control: Public non-hashed static assets (no PHI). Long browser/CDN cache
+# with stale-while-revalidate avoids repeated round-trips on high-RTT Rapa Nui links
+# while still picking up new deploys cleanly.
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/images/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/avatars/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/moa-library/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+# Blank clinical reference templates (PDF/DOCX/PNG, never patient data): shorter max-age
+# so template hash updates propagate quickly while eliminating repeated shift-time fetches.
+[[headers]]
+  for = "/docs/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, stale-while-revalidate=86400"
+
 # Cache-Control: Service workers and the registration script must never be cached.
 # Older deployments used /sw.js, while the current VitePWA build registers
 # /service-worker.js via /registerSW.js. All three must stay revalidated to

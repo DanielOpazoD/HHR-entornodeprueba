@@ -5,7 +5,7 @@
 
 import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from 'workbox-precaching';
 import { registerRoute, setCatchHandler } from 'workbox-routing';
-import { CacheFirst, NetworkFirst, NetworkOnly } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { createScopedLogger } from '@/services/utils/loggerScope';
@@ -78,7 +78,14 @@ cleanupOutdatedCaches();
 
 const CACHE_VERSION = 'v2.4.0';
 const OFFLINE_PAGE = '/offline.html';
-const RUNTIME_CACHE_PREFIXES = ['images-', 'fonts-', 'firebase-', 'pages-', 'offline-'] as const;
+const RUNTIME_CACHE_PREFIXES = [
+  'images-',
+  'fonts-',
+  'static-assets-',
+  'firebase-',
+  'pages-',
+  'offline-',
+] as const;
 const ONE_DAY_SECONDS = 24 * 60 * 60;
 const serviceWorkerLogger = createScopedLogger('ServiceWorker');
 
@@ -139,6 +146,28 @@ registerRoute(
       new ExpirationPlugin({
         maxEntries: 20,
         maxAgeSeconds: 365 * ONE_DAY_SECONDS,
+        purgeOnQuotaError: true,
+      }),
+    ],
+  })
+);
+
+// Public static reference data and vendor runtime assets (/data/cie10_spanish.json,
+// /vendor/exceljs.bare.min.js): kept out of install-time precache to protect first load,
+// then cached on first use with StaleWhileRevalidate so reloads avoid re-downloading
+// hundreds of KB over high-RTT links. Never matches APIs or private Storage objects.
+registerRoute(
+  ({ url, request }) =>
+    url.origin === self.location.origin &&
+    request.method === 'GET' &&
+    (url.pathname.startsWith('/data/') || url.pathname.startsWith('/vendor/')),
+  new StaleWhileRevalidate({
+    cacheName: `static-assets-${CACHE_VERSION}`,
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      new ExpirationPlugin({
+        maxEntries: 20,
+        maxAgeSeconds: 30 * ONE_DAY_SECONDS,
         purgeOnQuotaError: true,
       }),
     ],
