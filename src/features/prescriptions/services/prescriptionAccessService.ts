@@ -26,6 +26,7 @@ export interface PrescriptionUploadPatientOption {
   bedId: string;
   patientName: string;
   patientRut: string;
+  patientIdentityToken?: string;
   patientStatus?: 'active' | 'discharge' | 'transfer';
 }
 
@@ -61,6 +62,8 @@ interface SubmitPrescriptionPayload {
   prescriptionType: PrescriptionType;
   assignmentScope?: PrescriptionAssignmentScope;
   bedId?: string;
+  patientOptionKey?: string;
+  patientIdentityToken?: string;
   patientName?: string;
   patientRut?: string;
   notes?: string;

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { getHospitalRef } = require('../runtime/runtimeConfig');
 const {
@@ -12,10 +13,61 @@ const { resolveStorageDownloadUrl } = require('../runtime/storageDownloadUrl');
 const getPrescriptionsRef = firestore => getHospitalRef(firestore).collection('prescriptions');
 const getAccessConfigRef = firestore =>
   getHospitalRef(firestore).collection('config').doc('prescriptionsAccess');
+const getPinLockoutRef = (firestore, sourceKey) =>
+  getHospitalRef(firestore).collection('prescriptionPinLockouts').doc(sourceKey);
 const getUploadQuotaRef = firestore =>
   getHospitalRef(firestore).collection('config').doc('prescriptionsUploadQuota');
 const getDailyRecordRef = (firestore, date) =>
   getHospitalRef(firestore).collection('dailyRecords').doc(date);
+
+const PICKER_TOKEN_FALLBACK_SECRET = 'hhr-picker-identity-v1';
+
+const createPatientIdentityToken = ({ sourceDate, key, patientRut, secret }) =>
+  crypto
+    .createHmac('sha256', String(secret || PICKER_TOKEN_FALLBACK_SECRET))
+    .update(
+      `${String(sourceDate || '')}|${String(key || '')}|${patientDocumentIdentityKey(patientRut)}`
+    )
+    .digest('hex')
+    .slice(0, 24);
+
+const tokensMatchTimingSafe = (candidate, expected) => {
+  if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
+  const left = Buffer.from(candidate, 'utf8');
+  const right = Buffer.from(expected, 'utf8');
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+};
+
+const readPickerTokenSecret = async firestore => {
+  try {
+    const snap = await getAccessConfigRef(firestore).get();
+    const salt = snap?.exists ? snap.data()?.pinSalt : null;
+    return typeof salt === 'string' && salt.trim() ? salt : PICKER_TOKEN_FALLBACK_SECRET;
+  } catch {
+    return PICKER_TOKEN_FALLBACK_SECRET;
+  }
+};
+
+const sanitizePickerOptionsForTransport = (
+  optionsResult,
+  { includeRut = false, tokenSecret = PICKER_TOKEN_FALLBACK_SECRET } = {}
+) => ({
+  ...optionsResult,
+  patientOptions: (optionsResult.patientOptions || []).map(option => ({
+    key: option.key,
+    bedId: option.bedId,
+    patientName: option.patientName,
+    patientRut: includeRut ? option.patientRut : '',
+    patientIdentityToken: createPatientIdentityToken({
+      sourceDate: optionsResult.sourceDate,
+      key: option.key,
+      patientRut: option.patientRut,
+      secret: tokenSecret,
+    }),
+    patientStatus: option.patientStatus,
+  })),
+});
 
 const optionalString = (value, maxLength = 512) =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : undefined;
@@ -172,7 +224,9 @@ const resolveUploadPatientOptionForExactDate = async (
   requestDate,
   sourceDate,
   patientOptionKey,
-  expectedPatientRut
+  expectedPatientRut,
+  expectedPatientToken = undefined,
+  tokenSecret = undefined
 ) => {
   const resolvedRequestDate = resolveIsoDate(requestDate);
   const resolvedSourceDate = resolveIsoDate(sourceDate);
@@ -195,9 +249,32 @@ const resolveUploadPatientOptionForExactDate = async (
       'La cama o el paciente ya no están disponibles en el censo seleccionado.'
     );
   }
-  const expectedRut = patientDocumentIdentityKey(expectedPatientRut);
   const currentRut = patientDocumentIdentityKey(selected.patientRut);
-  if (!expectedRut || !currentRut || expectedRut !== currentRut) {
+  if (!currentRut) {
+    throw new HttpsError(
+      'failed-precondition',
+      'El paciente asociado a la cama cambió. Actualiza el selector antes de subir.'
+    );
+  }
+  const normalizedToken = optionalString(expectedPatientToken, 64);
+  if (normalizedToken) {
+    const resolvedSecret = tokenSecret || (await readPickerTokenSecret(firestore));
+    const expectedToken = createPatientIdentityToken({
+      sourceDate: resolvedSourceDate,
+      key: selected.key,
+      patientRut: selected.patientRut,
+      secret: resolvedSecret,
+    });
+    if (!tokensMatchTimingSafe(normalizedToken, expectedToken)) {
+      throw new HttpsError(
+        'failed-precondition',
+        'El paciente asociado a la cama cambió. Actualiza el selector antes de subir.'
+      );
+    }
+    return { sourceDate: resolvedSourceDate, patient: selected };
+  }
+  const expectedRut = patientDocumentIdentityKey(expectedPatientRut);
+  if (!expectedRut || expectedRut !== currentRut) {
     throw new HttpsError(
       'failed-precondition',
       'El paciente asociado a la cama cambió. Actualiza el selector antes de subir.'
@@ -206,25 +283,48 @@ const resolveUploadPatientOptionForExactDate = async (
   return { sourceDate: resolvedSourceDate, patient: selected };
 };
 
-const resolveCanonicalPatientForSubmission = async (firestore, payload) => {
+const resolveCanonicalPatientForSubmission = async (
+  firestore,
+  payload,
+  tokenSecret = undefined
+) => {
   const bedId = optionalString(payload?.bedId, 32);
   const patientName = optionalString(payload?.patientName, 256);
   const patientRut = optionalString(payload?.patientRut, 32);
+  const patientOptionKey = optionalString(payload?.patientOptionKey, 128);
+  const patientIdentityToken = optionalString(payload?.patientIdentityToken, 64);
 
   const canonical = await resolveUploadPatientOptionsForDate(firestore, resolveIsoDate(undefined));
   if (!canonical.patientOptions.length) {
     return { bedId, patientName, patientRut };
   }
 
-  const submittedRutKey = patientDocumentIdentityKey(patientRut);
-  const matched = canonical.patientOptions.find(option => {
-    if (!bedId || option.bedId !== bedId) return false;
-    const optionRutKey = patientDocumentIdentityKey(option.patientRut);
-    if (optionRutKey) {
-      return Boolean(submittedRutKey) && optionRutKey === submittedRutKey;
-    }
-    return true;
-  });
+  let matched = null;
+  if (patientIdentityToken) {
+    const resolvedSecret = tokenSecret || (await readPickerTokenSecret(firestore));
+    matched = canonical.patientOptions.find(option => {
+      if (patientOptionKey && option.key !== patientOptionKey) return false;
+      if (!patientOptionKey && bedId && option.bedId !== bedId) return false;
+      const expectedToken = createPatientIdentityToken({
+        sourceDate: canonical.sourceDate,
+        key: option.key,
+        patientRut: option.patientRut,
+        secret: resolvedSecret,
+      });
+      return tokensMatchTimingSafe(patientIdentityToken, expectedToken);
+    });
+  } else {
+    const submittedRutKey = patientDocumentIdentityKey(patientRut);
+    matched = canonical.patientOptions.find(option => {
+      if (patientOptionKey && option.key !== patientOptionKey) return false;
+      if (!bedId || option.bedId !== bedId) return false;
+      const optionRutKey = patientDocumentIdentityKey(option.patientRut);
+      if (optionRutKey) {
+        return Boolean(submittedRutKey) && optionRutKey === submittedRutKey;
+      }
+      return true;
+    });
+  }
 
   if (!matched) {
     throw new HttpsError(
@@ -302,14 +402,18 @@ const listPrescriptionRecordsForDate = async (firestore, storage, date) => {
 
 module.exports = {
   assertReadonlyUploadDateAllowed,
+  createPatientIdentityToken,
   getAccessConfigRef,
+  getPinLockoutRef,
   getPrescriptionsRef,
   getUploadQuotaRef,
   listPrescriptionRecordsForDate,
   omitUndefined,
   optionalString,
+  readPickerTokenSecret,
   resolveCanonicalPatientForSubmission,
   resolveIsoDate,
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,
+  sanitizePickerOptionsForTransport,
 };

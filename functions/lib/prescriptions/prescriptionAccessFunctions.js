@@ -23,10 +23,12 @@ const {
   listPrescriptionRecordsForDate,
   omitUndefined,
   optionalString,
+  readPickerTokenSecret,
   resolveCanonicalPatientForSubmission,
   resolveIsoDate,
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,
+  sanitizePickerOptionsForTransport,
 } = require('./prescriptionUploadReadSupport');
 const {
   PIN_HASH_ALGORITHM,
@@ -35,7 +37,7 @@ const {
   hashPin,
   hashPinLegacySha256,
   requireAuthentication,
-  requirePinString,
+  requireNewPinString,
   resolveCallerRole,
   resolveUploadPickerAccess,
   resolveUploaderIdentity,
@@ -196,8 +198,8 @@ const cleanupUploadedPrescriptionBlobs = async ({ storage, fullPath, thumbPath }
 
 const createValidatePinHandler =
   ({ firestore }) =>
-  async (data, _context) => {
-    await validatePinAgainstConfig(firestore, data?.pin);
+  async (data, context) => {
+    await validatePinAgainstConfig(firestore, data?.pin, context);
     return { valid: true };
   };
 
@@ -205,14 +207,23 @@ const createListUploadPatientOptionsHandler =
   ({ firestore, resolveRoleForEmail }) =>
   async (data, context) => {
     const payload = data || {};
-    await resolveUploadPickerAccess({ firestore, context, payload, resolveRoleForEmail });
+    const access = await resolveUploadPickerAccess({
+      firestore,
+      context,
+      payload,
+      resolveRoleForEmail,
+    });
 
     const date = resolveIsoDate(payload.date);
     assertReadonlyUploadDateAllowed(date);
     const optionsResult = await resolveUploadPatientOptionsForDate(firestore, date);
+    const tokenSecret = access.pinSalt || (await readPickerTokenSecret(firestore));
     return {
       date,
-      ...optionsResult,
+      ...sanitizePickerOptionsForTransport(optionsResult, {
+        includeRut: access.isAuthenticatedStaff,
+        tokenSecret,
+      }),
     };
   };
 
@@ -245,7 +256,9 @@ const resolveAssignmentScope = payload => {
   }
   return optionalString(payload.bedId, 32) ||
     optionalString(payload.patientName, 256) ||
-    optionalString(payload.patientRut, 32)
+    optionalString(payload.patientRut, 32) ||
+    optionalString(payload.patientOptionKey, 128) ||
+    optionalString(payload.patientIdentityToken, 64)
     ? 'patient'
     : 'unassigned';
 };
@@ -308,7 +321,11 @@ const createSubmitHandler =
     });
     const resolvedPatient =
       assignmentScope === 'patient'
-        ? await resolveCanonicalPatientForSubmission(firestore, payload)
+        ? await resolveCanonicalPatientForSubmission(
+            firestore,
+            payload,
+            uploaderIdentity.pinSalt || undefined
+          )
         : null;
     const { fullBuffer, thumbBuffer, width, height } = decodeAndValidateImagePayload(payload);
     const uploadSlotId = await reservePrescriptionUploadSlot(firestore);
@@ -363,7 +380,7 @@ const createSetPinHandler =
     if (!isAdminRole(role)) {
       throw new HttpsError('permission-denied', 'Solo administradores pueden cambiar el PIN.');
     }
-    const newPin = requirePinString(data?.newPin);
+    const newPin = requireNewPinString(data?.newPin);
     const salt = generatePinSalt();
     const hash = await hashPin(newPin, salt);
     await getAccessConfigRef(firestore).set(

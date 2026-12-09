@@ -20,7 +20,8 @@ interface SubmitScannedDocumentPayload {
   requestDate: string;
   sourceDate: string;
   patientOptionKey: string;
-  expectedPatientRut: string;
+  expectedPatientRut?: string;
+  expectedPatientToken?: string;
   pageCount: number;
   pageImagesBase64: string[];
 }

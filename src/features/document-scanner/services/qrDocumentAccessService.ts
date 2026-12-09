@@ -8,6 +8,7 @@ export interface QrDocumentPatientOption {
   bedId: string;
   patientName: string;
   patientRut: string;
+  patientIdentityToken?: string;
   patientStatus?: 'active' | 'discharge' | 'transfer';
 }
 

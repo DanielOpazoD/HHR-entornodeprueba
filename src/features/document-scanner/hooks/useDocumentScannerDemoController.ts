@@ -262,9 +262,13 @@ export const useDocumentScannerDemoController = () => {
         const result = await listPatientOptionsWithPrescriptionPin(pin);
         if (!mountedRef.current || operationGenerationRef.current !== operationGeneration) return;
         applyPatientOptionsResult(result);
-        const refreshedPatient = result.patientOptions.find(
-          option => option.key === selectedPatientKey && option.patientRut === patient?.patientRut
-        );
+        const refreshedPatient = result.patientOptions.find(option => {
+          if (option.key !== selectedPatientKey) return false;
+          if (patient?.patientIdentityToken && option.patientIdentityToken) {
+            return option.patientIdentityToken === patient.patientIdentityToken;
+          }
+          return option.patientRut === patient?.patientRut;
+        });
         if (!refreshedPatient) {
           setSelectedPatientKey('');
           throw new Error(
@@ -283,7 +287,10 @@ export const useDocumentScannerDemoController = () => {
         requestDate,
         sourceDate,
         patientOptionKey: patient.key,
-        expectedPatientRut: patient.patientRut,
+        ...(patient.patientIdentityToken
+          ? { expectedPatientToken: patient.patientIdentityToken }
+          : {}),
+        ...(patient.patientRut ? { expectedPatientRut: patient.patientRut } : {}),
         pageCount: session.pages.length,
         pageImagesBase64: pageImages.map(arrayBufferToBase64),
       });

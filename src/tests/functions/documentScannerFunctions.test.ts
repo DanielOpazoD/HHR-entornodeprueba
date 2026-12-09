@@ -66,13 +66,15 @@ describe('document scanner temporary queue', () => {
       pageImagesBase64: [validJpegBase64, validJpegBase64],
     });
 
-    expect(validatePin).toHaveBeenCalledWith(firestore, '1313');
+    expect(validatePin).toHaveBeenCalledWith(firestore, '1313', undefined);
     expect(resolvePatientOption).toHaveBeenCalledWith(
       firestore,
       '2026-07-22',
       '2026-07-22',
       'H1C2',
-      '11.111.111-1'
+      '11.111.111-1',
+      undefined,
+      undefined
     );
     expect(result.id).toMatch(/^scan_/);
     expect(records[result.id]).toMatchObject({

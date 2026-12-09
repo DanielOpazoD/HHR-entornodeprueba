@@ -108,52 +108,63 @@ describe('validatePrescriptionAccessPin', () => {
     });
   });
 
-  it('locks the PIN endpoint for 15 min after 5 consecutive wrong attempts', async () => {
-    const { admin, accessConfig } = buildAdminHarness();
+  it('locks only the offending caller source for 15 min after 5 consecutive wrong attempts without locking other hospital callers', async () => {
+    const { admin, accessConfig, pinLockouts } = buildAdminHarness();
     await seedPin(accessConfig, '7351');
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
+    const attackerContext = { rawRequest: { ip: '203.0.113.10' } };
+    const wardContext = { rawRequest: { ip: '198.51.100.25' } };
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      await expect(handler({ pin: '0000' }, undefined)).rejects.toMatchObject({
+      await expect(handler({ pin: '0000' }, attackerContext)).rejects.toMatchObject({
         code: 'permission-denied',
       });
     }
 
-    await expect(handler({ pin: '7351' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '7351' }, attackerContext)).rejects.toMatchObject({
       code: 'permission-denied',
     });
-    expect(accessConfig.data?.lockedUntil).toBeTruthy();
+    // Another hospital IP is NOT locked out (no global DoS).
+    await expect(handler({ pin: '7351' }, wardContext)).resolves.toEqual({ valid: true });
+    expect(accessConfig.data?.lockedUntil).toBeFalsy();
+    expect(Array.from(pinLockouts.values()).some(bucket => Boolean(bucket.data?.lockedUntil))).toBe(
+      true
+    );
   });
 
-  it('clears the failure counter when the PIN finally matches', async () => {
-    const { admin, accessConfig } = buildAdminHarness();
+  it('clears the per-source failure counter when the PIN finally matches', async () => {
+    const { admin, accessConfig, pinLockouts } = buildAdminHarness();
     await seedPin(accessConfig, '7351');
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
+    const callerContext = { rawRequest: { ip: '198.51.100.40' } };
 
-    await expect(handler({ pin: '0000' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '0000' }, callerContext)).rejects.toMatchObject({
       code: 'permission-denied',
     });
-    await expect(handler({ pin: '0001' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '0001' }, callerContext)).rejects.toMatchObject({
       code: 'permission-denied',
     });
-    expect(accessConfig.data?.failedAttempts).toBe(2);
+    const bucket = Array.from(pinLockouts.values())[0];
+    expect(bucket?.data?.failedAttempts).toBe(2);
 
-    await handler({ pin: '7351' }, undefined);
-    expect(accessConfig.data?.failedAttempts).toBe(0);
-    expect(accessConfig.data?.lockedUntil).toBeNull();
+    await handler({ pin: '7351' }, callerContext);
+    expect(bucket?.data?.failedAttempts).toBe(0);
+    expect(bucket?.data?.lockedUntil).toBeNull();
   });
 
   it('allows retries again once the lockout window has elapsed', async () => {
     const { admin, accessConfig } = buildAdminHarness();
     await seedPin(accessConfig, '7351');
-    accessConfig.data = {
-      ...accessConfig.data,
-      failedAttempts: 0,
-      lockedUntil: '2026-05-04T11:59:00.000Z',
-    };
-
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
-    await expect(handler({ pin: '7351' }, undefined)).resolves.toEqual({ valid: true });
+    const callerContext = { rawRequest: { ip: '198.51.100.55' } };
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(handler({ pin: '0000' }, callerContext)).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    }
+    vi.setSystemTime(new Date('2026-05-04T12:16:00.000Z'));
+    await expect(handler({ pin: '7351' }, callerContext)).resolves.toEqual({ valid: true });
   });
 });
 
@@ -276,7 +287,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
     ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
-  it('returns active bed-patient options for a valid QR PIN', async () => {
+  it('returns active bed-patient options without raw RUT and with opaque identity tokens for a valid QR PIN', async () => {
     const { admin, accessConfig } = buildAdminHarness({
       dailyRecords: { '2026-05-04': dailyRecord },
     });
@@ -297,14 +308,16 @@ describe('listPrescriptionUploadPatientOptions', () => {
           key: 'H5C1',
           bedId: 'H5C1',
           patientName: 'Paciente Uno',
-          patientRut: '11.111.111-1',
+          patientRut: '',
+          patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
         },
         {
           key: 'H5C2',
           bedId: 'H5C2',
           patientName: 'Paciente Dos',
-          patientRut: '22.222.222-2',
+          patientRut: '',
+          patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
         },
       ],
@@ -362,14 +375,16 @@ describe('listPrescriptionUploadPatientOptions', () => {
           key: 'H5C1',
           bedId: 'H5C1',
           patientName: 'Paciente Uno',
-          patientRut: '11.111.111-1',
+          patientRut: '',
+          patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
         },
         {
           key: 'H5C2',
           bedId: 'H5C2',
           patientName: 'Paciente Dos',
-          patientRut: '22.222.222-2',
+          patientRut: '',
+          patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
         },
       ],
@@ -417,20 +432,20 @@ describe('listPrescriptionUploadPatientOptions', () => {
       sourceDate: '2026-05-04',
       isFallbackFromPreviousDay: false,
       patientOptions: expect.arrayContaining([
-        {
+        expect.objectContaining({
           key: 'discharge:discharge-1',
           bedId: 'H5C5',
           patientName: 'Paciente Alta',
-          patientRut: '44.444.444-4',
+          patientRut: '',
           patientStatus: 'discharge',
-        },
-        {
+        }),
+        expect.objectContaining({
           key: 'transfer:transfer-1',
           bedId: 'H5C6',
           patientName: 'Paciente Traslado',
-          patientRut: '55.555.555-5',
+          patientRut: '',
           patientStatus: 'transfer',
-        },
+        }),
       ]),
     });
   });
