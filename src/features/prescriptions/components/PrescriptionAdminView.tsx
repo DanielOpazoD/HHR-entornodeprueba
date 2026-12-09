@@ -26,7 +26,7 @@ const QR_PIXEL_SIZE = 360;
 type PinPhase = 'idle' | 'submitting' | 'success' | 'error';
 
 const validatePinShape = (pin: string): string | null => {
-  if (pin.length < 4) return 'El PIN debe tener al menos 4 caracteres.';
+  if (pin.length < 6) return 'El PIN debe tener al menos 6 caracteres.';
   if (pin.length > 12) return 'El PIN debe tener como máximo 12 caracteres.';
   if (!/^\d+$/.test(pin))
     return 'El PIN debe contener solo dígitos (mejor para entrada en celular).';

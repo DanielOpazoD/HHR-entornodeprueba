@@ -14,7 +14,10 @@ const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1
 
 const isOriginAllowed = origin => {
   if (!origin) return true;
-  if (ALLOWED_ORIGINS.has(origin) || PREVIEW_ORIGIN.test(origin)) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (process.env.HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin)) {
+    return true;
+  }
   return process.env.HHR_ALLOW_LOCAL_FUNCTION_ORIGINS === 'true' && LOCAL_DEV_ORIGIN.test(origin);
 };
 

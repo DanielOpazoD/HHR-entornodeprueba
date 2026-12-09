@@ -94,13 +94,15 @@ describe('real mobile dates against server handlers at 22:30 hospital time', () 
     }));
     const options = await listPatientOptionsWithPrescriptionPin('7351');
     const patient = options.patientOptions[0];
+    expect(patient.patientRut).toBe('');
+    expect(patient.patientIdentityToken).toMatch(/^[a-f0-9]{24}$/);
     const result = await submitScannedDocument({
       pin: '7351',
       submissionKey: 'hospital-clock-scan-0001',
       requestDate: options.date,
       sourceDate: options.sourceDate ?? options.date,
       patientOptionKey: patient.key,
-      expectedPatientRut: patient.patientRut,
+      expectedPatientToken: patient.patientIdentityToken,
       pageCount: 1,
       pageImagesBase64: [validJpegBase64],
     });

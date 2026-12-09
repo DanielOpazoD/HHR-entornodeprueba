@@ -64,8 +64,9 @@ describe('Prescription constants TS↔JS drift guard', () => {
     expect(computeExpiresAt('legacy_unknown', createdAtIso)).toBe(expectedIndependentExpiry);
   });
 
-  it('keeps the same PIN length bounds (4–12) on the Cloud Function', () => {
+  it('keeps the same PIN length bounds (4–12 legacy validation, 6–12 new PINs) on the Cloud Function', () => {
     expect(pinAuthSource).toMatch(/MIN_PIN_LENGTH\s*=\s*4\b/);
+    expect(pinAuthSource).toMatch(/MIN_NEW_PIN_LENGTH\s*=\s*6\b/);
     expect(pinAuthSource).toMatch(/MAX_PIN_LENGTH\s*=\s*12\b/);
   });
 

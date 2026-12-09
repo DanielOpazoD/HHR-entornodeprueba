@@ -162,11 +162,7 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
             'Access-Control-Request-Headers': 'authorization,content-type',
           },
         });
-      for (const origin of [
-        ORIGIN,
-        'https://testinghhr.netlify.app',
-        'https://deploy-preview-1186--testinghhr.netlify.app',
-      ]) {
+      for (const origin of [ORIGIN, 'https://testinghhr.netlify.app']) {
         const response = await preflight(origin);
         expect(response.status, origin).toBe(204);
         expect(response.headers.get('access-control-allow-origin')).toBe(origin);
@@ -174,6 +170,7 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
       }
       for (const origin of [
         'https://evil.example',
+        'https://deploy-preview-1186--testinghhr.netlify.app',
         'https://deploy-preview-1--other-site.netlify.app',
         'https://testinghhr.netlify.app.evil.example',
       ]) {
@@ -181,6 +178,13 @@ describe('mmradDicomSantiago: full MMRAD originals from Santiago', () => {
         expect(response.status, origin).toBe(403);
         expect(response.headers.get('access-control-allow-origin')).toBeNull();
       }
+      vi.stubEnv('HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS', 'true');
+      const optedInPreview = await preflight('https://deploy-preview-1186--testinghhr.netlify.app');
+      expect(optedInPreview.status).toBe(204);
+      expect(optedInPreview.headers.get('access-control-allow-origin')).toBe(
+        'https://deploy-preview-1186--testinghhr.netlify.app'
+      );
+      vi.stubEnv('HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS', '');
       const foreign = await post(
         endpoint,
         { ticket: ticketFor() },

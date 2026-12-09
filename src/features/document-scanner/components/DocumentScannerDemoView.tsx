@@ -208,7 +208,8 @@ export const DocumentScannerDemoView: React.FC = () => {
                   <option value="">Seleccionar…</option>
                   {controller.patientOptions.map(option => (
                     <option key={option.key} value={option.key}>
-                      {option.bedId} · {option.patientName} · {option.patientRut}
+                      {option.bedId} · {option.patientName}
+                      {option.patientRut ? ` · ${option.patientRut}` : ''}
                     </option>
                   ))}
                 </select>

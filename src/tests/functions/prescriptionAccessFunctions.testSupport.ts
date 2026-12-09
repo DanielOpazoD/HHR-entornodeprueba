@@ -30,6 +30,7 @@ export const buildAdminHarness = (
 ) => {
   const accessConfig: FakeFirestoreDoc = { data: null };
   const uploadQuota: FakeFirestoreDoc = { data: null };
+  const pinLockouts = new Map<string, FakeFirestoreDoc>();
   const writtenPrescriptions: Record<string, Record<string, unknown>> = {
     ...(harnessOptions.prescriptionRecords || {}),
   };
@@ -40,6 +41,14 @@ export const buildAdminHarness = (
   const docStoreForPath = (path: string): FakeFirestoreDoc | null => {
     if (path === 'config/prescriptionsAccess') return accessConfig;
     if (path === 'config/prescriptionsUploadQuota') return uploadQuota;
+    if (path.startsWith('prescriptionPinLockouts/')) {
+      let bucket = pinLockouts.get(path);
+      if (!bucket) {
+        bucket = { data: null };
+        pinLockouts.set(path, bucket);
+      }
+      return bucket;
+    }
     return null;
   };
 
@@ -217,6 +226,7 @@ export const buildAdminHarness = (
   return {
     admin,
     accessConfig,
+    pinLockouts,
     uploadQuota,
     writtenPrescriptions,
     recordedPrescriptionQueries,

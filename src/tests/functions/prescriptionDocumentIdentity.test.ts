@@ -66,23 +66,23 @@ describe('server prescription document identity', () => {
     const harness = setup(left, right);
     const result = await harness.list();
     expect(result.patientOptions).toEqual([
-      {
+      expect.objectContaining({
         key: 'B1',
         bedId: 'B1',
         patientName: 'Persona sintética A',
         patientRut: left,
         patientStatus: 'active',
-      },
+      }),
       ...(accepted
         ? []
         : [
-            {
+            expect.objectContaining({
               key: 'B2',
               bedId: 'B2',
               patientName: 'Persona sintética B',
               patientRut: right,
               patientStatus: 'active',
-            },
+            }),
           ]),
     ]);
     if (accepted)

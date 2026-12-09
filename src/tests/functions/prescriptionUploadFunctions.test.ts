@@ -406,4 +406,15 @@ describe('setPrescriptionAccessPin', () => {
       code: 'unauthenticated',
     });
   });
+
+  it('rejects newly configured PINs shorter than 6 characters', async () => {
+    const { admin } = buildAdminHarness();
+    const handler = createSetPinHandler({
+      firestore: admin.firestore(),
+      resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
+    });
+    await expect(
+      handler({ newPin: '1234' }, { auth: { uid: 'a-1', token: { email: 'admin@h.cl' } } })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
 });

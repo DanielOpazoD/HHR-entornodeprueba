@@ -3,15 +3,28 @@ const { promisify } = require('util');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { resolveCallerRole } = require('../auth/authEmailUtils');
 const { isClinicalStaffRole } = require('../auth/rolePredicates');
-const { getAccessConfigRef } = require('./prescriptionUploadReadSupport');
+const { getAccessConfigRef, getPinLockoutRef } = require('./prescriptionUploadReadSupport');
 
+// Existing configured PINs down to 4 digits remain valid until rotated;
+// newly configured PINs must be at least 6 digits.
 const MIN_PIN_LENGTH = 4;
+const MIN_NEW_PIN_LENGTH = 6;
 const MAX_PIN_LENGTH = 12;
 
-// Brute-force protection. Tracked in the same `prescriptionsAccess` doc.
+// Brute-force protection. Tracked per hashed caller IP so one anonymous client
+// cannot lock out the entire hospital.
 const MAX_PIN_FAILED_ATTEMPTS = 5;
 const PIN_LOCKOUT_MINUTES = 15;
 const PIN_LOCKOUT_MS = PIN_LOCKOUT_MINUTES * 60 * 1000;
+
+const resolvePinCallerSourceKey = context => {
+  const rawIp = String(
+    context?.rawRequest?.ip || context?.rawRequest?.socket?.remoteAddress || ''
+  ).trim();
+  const uid = String(context?.auth?.uid || '').trim();
+  const source = rawIp ? `ip:${rawIp}` : uid ? `uid:${uid}` : 'ip:unknown';
+  return crypto.createHash('sha256').update(source).digest('hex');
+};
 const PIN_HASH_ALGORITHM = 'scrypt';
 const PIN_SCRYPT_PARAMS = Object.freeze({
   N: 16_384,
@@ -73,47 +86,51 @@ const resolveCallerRoleBeforePin = async (context, payload, resolveRoleForEmail)
   }
 };
 
-const requirePinString = pin => {
+const requirePinString = (pin, minLength = MIN_PIN_LENGTH) => {
   if (typeof pin !== 'string' || !pin.trim()) {
     throw new HttpsError('invalid-argument', 'PIN ausente o inválido.');
   }
   const trimmed = pin.trim();
-  if (trimmed.length < MIN_PIN_LENGTH || trimmed.length > MAX_PIN_LENGTH) {
+  if (trimmed.length < minLength || trimmed.length > MAX_PIN_LENGTH) {
     throw new HttpsError(
       'invalid-argument',
-      `PIN debe tener entre ${MIN_PIN_LENGTH} y ${MAX_PIN_LENGTH} caracteres.`
+      `PIN debe tener entre ${minLength} y ${MAX_PIN_LENGTH} caracteres.`
     );
   }
   return trimmed;
 };
 
-const validatePinAgainstConfig = async (firestore, providedPin) => {
+const requireNewPinString = pin => requirePinString(pin, MIN_NEW_PIN_LENGTH);
+
+const validatePinAgainstConfig = async (firestore, providedPin, context = undefined) => {
   const trimmed = requirePinString(providedPin);
-  const ref = getAccessConfigRef(firestore);
+  const configRef = getAccessConfigRef(firestore);
+  const lockoutRef = getPinLockoutRef(firestore, resolvePinCallerSourceKey(context));
   /** @type {Map<string, string>} */
   const scryptCache = new Map();
-  // The lock check, the hash comparison and the counter update share one
-  // transaction so every failed attempt counts against fresh state.
-  // Memoize scrypt per (salt, params) across transaction retries so contention
-  // does not recompute the KDF.
+  // The per-source lock check, hash comparison and counter update share one
+  // transaction so every failed attempt counts against fresh state without
+  // blocking unrelated hospital callers.
   const outcome = await firestore.runTransaction(async tx => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) {
+    const [configSnap, lockoutSnap] = await Promise.all([tx.get(configRef), tx.get(lockoutRef)]);
+    if (!configSnap.exists) {
       throw new HttpsError(
         'failed-precondition',
         'Acceso de recetas no configurado. Pide al administrador que defina un PIN.'
       );
     }
-    const data = snap.data() || {};
+    const data = configSnap.data() || {};
     if (!data.pinHash || !data.pinSalt) {
       throw new HttpsError('failed-precondition', 'Acceso de recetas no configurado.');
     }
 
-    // Brute-force lockout: if too many recent failures landed us in the
-    // cooldown window, refuse the attempt without even checking the hash.
+    const lockoutData = lockoutSnap.exists ? lockoutSnap.data() || {} : {};
     const now = Date.now();
-    if (data.lockedUntil && Date.parse(data.lockedUntil) > now) {
-      const minutesLeft = Math.max(1, Math.ceil((Date.parse(data.lockedUntil) - now) / 60_000));
+    if (lockoutData.lockedUntil && Date.parse(lockoutData.lockedUntil) > now) {
+      const minutesLeft = Math.max(
+        1,
+        Math.ceil((Date.parse(lockoutData.lockedUntil) - now) / 60_000)
+      );
       return { kind: 'locked', minutesLeft };
     }
 
@@ -132,21 +149,26 @@ const validatePinAgainstConfig = async (firestore, providedPin) => {
     // Failed attempts are committed and reported after the transaction;
     // throwing here would roll the counter update back.
     if (!hashesMatchTimingSafe(candidate, data.pinHash)) {
-      const failedAttempts = Number(data.failedAttempts || 0) + 1;
-      const update = { failedAttempts };
+      const failedAttempts = Number(lockoutData.failedAttempts || 0) + 1;
+      /** @type {{ failedAttempts: number; lockedUntil?: string; updatedAt: string }} */
+      const update = { failedAttempts, updatedAt: new Date(now).toISOString() };
       if (failedAttempts >= MAX_PIN_FAILED_ATTEMPTS) {
         update.lockedUntil = new Date(now + PIN_LOCKOUT_MS).toISOString();
         update.failedAttempts = 0; // Reset counter when entering lockout.
       }
-      tx.set(ref, update, { merge: true });
+      tx.set(lockoutRef, update, { merge: true });
       return { kind: update.lockedUntil ? 'lockedNow' : 'invalid' };
     }
 
-    // Successful PIN: clear any in-flight failure counter / lockout marker.
-    if (data.failedAttempts || data.lockedUntil) {
-      tx.set(ref, { failedAttempts: 0, lockedUntil: null }, { merge: true });
+    // Successful PIN: clear any in-flight failure counter / lockout marker for this source.
+    if (lockoutData.failedAttempts || lockoutData.lockedUntil) {
+      tx.set(
+        lockoutRef,
+        { failedAttempts: 0, lockedUntil: null, updatedAt: new Date(now).toISOString() },
+        { merge: true }
+      );
     }
-    return { kind: 'valid' };
+    return { kind: 'valid', pinSalt: String(data.pinSalt) };
   });
 
   if (outcome.kind === 'locked') {
@@ -164,22 +186,24 @@ const validatePinAgainstConfig = async (firestore, providedPin) => {
   if (outcome.kind === 'invalid') {
     throw new HttpsError('permission-denied', 'PIN inválido.');
   }
+  return { pinSalt: outcome.pinSalt };
 };
 
 const resolveUploadPickerAccess = async ({ firestore, context, payload, resolveRoleForEmail }) => {
   if (context?.auth) {
     const role = await resolveCallerRoleBeforePin(context, payload, resolveRoleForEmail);
-    if (isClinicalStaffRole(role)) return;
+    if (isClinicalStaffRole(role)) return { isAuthenticatedStaff: true, pinSalt: null };
     if (payload.pin) {
-      await validatePinAgainstConfig(firestore, payload.pin);
-      return;
+      const validated = await validatePinAgainstConfig(firestore, payload.pin, context);
+      return { isAuthenticatedStaff: false, pinSalt: validated?.pinSalt || null };
     }
     throw new HttpsError(
       'permission-denied',
       'No tienes permiso para ver el selector de pacientes. Usa el QR + PIN.'
     );
   }
-  await validatePinAgainstConfig(firestore, payload.pin);
+  const validated = await validatePinAgainstConfig(firestore, payload.pin, context);
+  return { isAuthenticatedStaff: false, pinSalt: validated?.pinSalt || null };
 };
 
 /**
@@ -199,8 +223,8 @@ const resolveUploaderIdentity = async ({ firestore, context, payload, resolveRol
       };
     }
     if (payload.pin) {
-      await validatePinAgainstConfig(firestore, payload.pin);
-      return { source: 'qr_pin' };
+      const validated = await validatePinAgainstConfig(firestore, payload.pin, context);
+      return { source: 'qr_pin', pinSalt: validated?.pinSalt || null };
     }
     throw new HttpsError(
       'permission-denied',
@@ -208,11 +232,13 @@ const resolveUploaderIdentity = async ({ firestore, context, payload, resolveRol
     );
   }
 
-  await validatePinAgainstConfig(firestore, payload.pin);
-  return { source: 'qr_pin' };
+  const validated = await validatePinAgainstConfig(firestore, payload.pin, context);
+  return { source: 'qr_pin', pinSalt: validated?.pinSalt || null };
 };
 
 module.exports = {
+  MIN_PIN_LENGTH,
+  MIN_NEW_PIN_LENGTH,
   PIN_HASH_ALGORITHM,
   PIN_SCRYPT_PARAMS,
   hashPin,
@@ -221,7 +247,9 @@ module.exports = {
   generatePinSalt,
   requireAuthentication,
   resolveCallerRole,
+  resolvePinCallerSourceKey,
   requirePinString,
+  requireNewPinString,
   validatePinAgainstConfig,
   resolveUploadPickerAccess,
   resolveUploaderIdentity,

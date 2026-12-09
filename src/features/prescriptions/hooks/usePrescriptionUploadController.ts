@@ -262,6 +262,8 @@ export const usePrescriptionUploadController = ({
         prescriptionType: values.prescriptionType,
         assignmentScope: values.assignmentScope,
         bedId: includePatient ? selectedPatient?.bedId : undefined,
+        patientOptionKey: includePatient ? selectedPatient?.key : undefined,
+        patientIdentityToken: includePatient ? selectedPatient?.patientIdentityToken : undefined,
         patientName: includePatient ? selectedPatient?.patientName || undefined : undefined,
         patientRut: includePatient ? selectedPatient?.patientRut || undefined : undefined,
         fullImageBase64: compressed.full.base64,

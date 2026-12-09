@@ -51,9 +51,9 @@ const requireAllowedClinician = async (context, resolveRoleForEmail) => {
 
 const createSubmitScannedDocumentHandler =
   ({ firestore, storage, validatePin, resolvePatientOption }) =>
-  async data => {
+  async (data, context) => {
     const payload = data || {};
-    await validatePin(firestore, payload.pin);
+    const validatedPin = await validatePin(firestore, payload.pin, context);
     const { id, hash: submissionKeyHash } = resolveSubmissionIdentity(payload.submissionKey);
     const ref = getQueueRef(firestore).doc(id);
     const requestDate = requireString(
@@ -63,11 +63,15 @@ const createSubmitScannedDocumentHandler =
     );
     const sourceDateInput = requireString(payload.sourceDate, 'La fecha de origen', 10);
     const patientOptionKey = requireString(payload.patientOptionKey, 'La cama y paciente', 128);
-    const expectedPatientRut = requireString(
-      payload.expectedPatientRut,
-      'El RUT esperado del paciente',
-      32
-    );
+    const expectedPatientToken =
+      typeof payload.expectedPatientToken === 'string' && payload.expectedPatientToken.trim()
+        ? payload.expectedPatientToken.trim().slice(0, 64)
+        : undefined;
+    const expectedPatientRut = expectedPatientToken
+      ? typeof payload.expectedPatientRut === 'string' && payload.expectedPatientRut.trim()
+        ? payload.expectedPatientRut.trim().slice(0, 32)
+        : undefined
+      : requireString(payload.expectedPatientRut, 'El RUT esperado del paciente', 32);
     const pageCount = Number(payload.pageCount);
     if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 12) {
       throw new HttpsError('invalid-argument', 'La cantidad de páginas es inválida.');
@@ -77,7 +81,7 @@ const createSubmitScannedDocumentHandler =
       requestDate,
       sourceDate: sourceDateInput,
       patientOptionKey,
-      patientRut: expectedPatientRut,
+      patientRut: expectedPatientToken || expectedPatientRut,
       pageCount,
       pageBuffers,
     });
@@ -102,7 +106,9 @@ const createSubmitScannedDocumentHandler =
       requestDate,
       sourceDateInput,
       patientOptionKey,
-      expectedPatientRut
+      expectedPatientRut,
+      expectedPatientToken,
+      validatedPin?.pinSalt
     );
     const createdAt = new Date().toISOString();
     const reservationInput = {
