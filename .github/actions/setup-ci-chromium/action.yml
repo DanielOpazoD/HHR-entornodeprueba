@@ -12,7 +12,7 @@ runs:
           "${RUNNER_ARCH:?}" "$version" '${{ hashFiles('.github/actions/setup-ci-chromium/action.yml') }}' >> "$GITHUB_OUTPUT"
     - name: Restore exact Chromium installation
       id: chromium
-      uses: actions/cache/restore@v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: |
@@ -50,7 +50,7 @@ runs:
     # Publish before any caller executes browser tests, which may mutate profiles or artifacts.
     - name: Save prepared Chromium installation
       if: steps.chromium.outputs.cache-matched-key != format('{0}-{1}', steps.browser.outputs.key, steps.install.outputs.debs)
-      uses: actions/cache/save@v6.1.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: |

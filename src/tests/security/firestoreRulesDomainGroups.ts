@@ -560,18 +560,120 @@ export function registerFirestoreRulesDomainGroups({
   describe('Transfer Requests', () => {
     const transferPath = 'hospitals/H1/transferRequests/TR-1';
 
-    it('Nurses can create transfer requests', async () => {
-      await assertSucceeds(nurse().doc(transferPath).set({ status: 'pending' }));
+    it('Nurses can create and update valid transfer requests', async () => {
+      await assertSucceeds(
+        nurse().doc(transferPath).set({
+          status: 'pending',
+          patientRut: '11.111.111-1',
+          patientName: 'Paciente Sintético',
+          bedId: 'R1',
+          destinationHospital: 'Hospital Salvador',
+        })
+      );
+      await assertSucceeds(nurse().doc(transferPath).update({ status: 'REQUESTED' }));
     });
 
-    it('Nurses can remove active transfer requests when finalizing or correcting the workflow', async () => {
+    it('Rejects malformed transfer request payloads', async () => {
+      await assertFails(nurse().doc(transferPath).set({}));
+      await assertFails(nurse().doc(transferPath).set({ status: '' }));
+      await assertFails(nurse().doc(transferPath).set({ status: 123 }));
+      await assertFails(nurse().doc(transferPath).set({ status: 'pending', bedId: 42 }));
+    });
+
+    it('Restricts transfer request deletion to admins', async () => {
       await setupDoc(admin(), transferPath, { status: 'REQUESTED' });
 
-      await assertSucceeds(nurse().doc(transferPath).delete());
+      await assertFails(nurse().doc(transferPath).delete());
+      await assertSucceeds(admin().doc(transferPath).delete());
     });
 
     it('Non-nurse users cannot create transfer requests', async () => {
       await assertFails(authed().doc(transferPath).set({ status: 'pending' }));
+    });
+  });
+
+  describe('Patients Master Collection', () => {
+    const patientRut = '12.345.678-5';
+    const patientPath = `hospitals/H1/patients/${patientRut}`;
+
+    it('Nurses can upsert valid patient master records and append hospitalizations', async () => {
+      await assertSucceeds(
+        nurse().doc(patientPath).set(
+          {
+            rut: patientRut,
+            fullName: 'Paciente Sintético',
+            birthDate: '1980-05-01',
+            forecast: 'FONASA',
+            gender: 'Femenino',
+            lastClinicalEpisodeId: 'ep-sintetico-1',
+            updatedAt: NOW_MS,
+          },
+          { merge: true }
+        )
+      );
+      await assertSucceeds(
+        nurse()
+          .doc(patientPath)
+          .update({
+            hospitalizations: [
+              {
+                id: '2026-03-01-ingreso-rt',
+                type: 'Ingreso',
+                date: '2026-03-01',
+                diagnosis: 'Dx sintético',
+              },
+            ],
+            vitalStatus: 'Vivo',
+            updatedAt: NOW_MS + 1000,
+          })
+      );
+    });
+
+    it('Rejects mismatched RUT, unexpected fields, and invalid types on patients/{rut}', async () => {
+      await assertFails(
+        nurse().doc(patientPath).set({
+          rut: '99.999.999-9',
+          fullName: 'RUT distinto',
+          updatedAt: NOW_MS,
+        })
+      );
+      await assertFails(
+        nurse().doc(patientPath).set({
+          rut: patientRut,
+          fullName: 'Campo arbitrario',
+          injectedField: true,
+          updatedAt: NOW_MS,
+        })
+      );
+      await assertFails(
+        nurse().doc(patientPath).set({
+          rut: patientRut,
+          fullName: 'Hospitalizaciones inválidas',
+          hospitalizations: 'not-a-list',
+          updatedAt: NOW_MS,
+        })
+      );
+      await assertFails(
+        nurse().doc(patientPath).set({
+          rut: patientRut,
+          fullName: 'Estado vital inválido',
+          vitalStatus: 'Desconocido',
+          updatedAt: NOW_MS,
+        })
+      );
+    });
+
+    it('Restricts patient master deletion to admins and blocks unauthorized writes', async () => {
+      await setupDocBypass(patientPath, {
+        rut: patientRut,
+        fullName: 'Paciente Sintético',
+        createdAt: NOW_MS,
+        updatedAt: NOW_MS,
+      });
+
+      await assertFails(authed().doc(patientPath).set({ rut: patientRut, updatedAt: NOW_MS }));
+      await assertFails(nurse().doc(patientPath).delete());
+      await assertSucceeds(admin().doc(patientPath).delete());
     });
   });
 

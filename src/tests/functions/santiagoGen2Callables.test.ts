@@ -1,9 +1,13 @@
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { HttpsError } = require('firebase-functions/v2/https');
-const { createSantiagoCallable } = require('../../../functions/lib/runtime/santiagoCallable.js');
+const {
+  createSantiagoCallable,
+  resolveEnforceAppCheck,
+} = require('../../../functions/lib/runtime/santiagoCallable.js');
 const {
   createAdminCudyrResultFunctions,
 } = require('../../../functions/lib/cudyr/adminCudyrResultFunctions.js');
@@ -81,6 +85,49 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
     await expect(callable.run({ data: { reject: true }, auth: undefined })).rejects.toThrow(
       'Denied for synthetic test.'
     );
+  });
+
+  it('gates App Check enforcement behind HHR_ENFORCE_APP_CHECK and per-callable overrides', async () => {
+    expect(resolveEnforceAppCheck(undefined)).toBe(false);
+    expect(resolveEnforceAppCheck(true)).toBe(true);
+    expect(resolveEnforceAppCheck(false)).toBe(false);
+
+    vi.stubEnv('HHR_ENFORCE_APP_CHECK', 'true');
+    expect(resolveEnforceAppCheck(undefined)).toBe(true);
+    expect(resolveEnforceAppCheck(false)).toBe(false);
+
+    const handler = vi.fn(async () => ({ ok: true }));
+    const enforcedCallable = createSantiagoCallable(handler);
+    let statusCode = 0;
+    let body: unknown;
+    const req = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      header(name: string) {
+        return this.headers[name.toLowerCase() as keyof typeof this.headers];
+      },
+      body: { data: {} },
+    };
+    const res = Object.assign(new EventEmitter(), {
+      setHeader: vi.fn(),
+      getHeader: vi.fn(),
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      send(payload: unknown) {
+        body = payload;
+        return this;
+      },
+      end: vi.fn(),
+    });
+
+    await enforcedCallable(req, res);
+    expect(statusCode).toBe(401);
+    expect(body).toEqual({
+      error: { message: 'Unauthenticated', status: 'UNAUTHENTICATED' },
+    });
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it.each(['demo-hhr-santiago', 'hhr-pruebas'])(

@@ -260,3 +260,44 @@ describe('horas-extras isolation governance', () => {
     }
   });
 });
+
+describe('CI supply-chain and coverage governance', () => {
+  it('pins every external GitHub Action in workflows and composite actions to a 40-char commit SHA', () => {
+    const workflowFiles = fs
+      .readdirSync('.github/workflows')
+      .filter(name => name.endsWith('.yml') || name.endsWith('.yaml'))
+      .map(name => path.posix.join('.github/workflows', name));
+    const actionFiles = fs
+      .readdirSync('.github/actions', { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => path.posix.join('.github/actions', entry.name, 'action.yml'))
+      .filter(file => fs.existsSync(file));
+
+    const unpinned = [];
+    for (const file of [...workflowFiles, ...actionFiles]) {
+      const lines = readSource(file).split('\n');
+      for (let index = 0; index < lines.length; index += 1) {
+        const match = /^\s*-?\s*uses:\s*([^\s#]+)/.exec(lines[index]);
+        if (!match) continue;
+        const target = match[1];
+        if (target.startsWith('./')) continue;
+        if (!/@[0-9a-f]{40}$/.test(target)) {
+          unpinned.push(`${file}:${index + 1} -> ${target}`);
+        }
+      }
+    }
+
+    assert.deepEqual(unpinned, []);
+  });
+
+  it('runs the unit coverage threshold gate in nightly-test-runtime.yml', () => {
+    const workflow = parse(readSource('.github/workflows/nightly-test-runtime.yml'));
+    const coverageJob = workflow.jobs['nightly-unit-coverage'];
+    assert.ok(coverageJob, 'nightly-unit-coverage job must exist');
+    assert.ok(
+      (coverageJob.steps ?? []).some(step =>
+        String(step.run ?? '').includes('npm run test:coverage')
+      )
+    );
+  });
+});

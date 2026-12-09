@@ -21,6 +21,7 @@ export const RULE_ASSETS = {
       'rules/firestore/28-transfer-paperwork-policy-helpers.rules',
       'rules/firestore/29-transfer-paperwork-publication-helpers.rules',
       'rules/firestore/30-daily-record-write-helpers.rules',
+      'rules/firestore/35-hospital-collection-helpers.rules',
       'rules/firestore/40-hospitals.rules',
       'rules/firestore/45-nurse-templates.rules',
       'rules/firestore/50-global-rules.rules',

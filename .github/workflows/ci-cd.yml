@@ -26,7 +26,7 @@ jobs:
       run_perf: ${{ steps.classify.outputs.run_perf }}
     steps:
       - name: Checkout scope classifier
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           sparse-checkout: |
             scripts/resolve-ci-scope.mjs
@@ -56,7 +56,7 @@ jobs:
         check: [lint, typecheck]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
@@ -75,7 +75,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
 
@@ -98,7 +98,7 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
@@ -115,7 +115,7 @@ jobs:
     if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
@@ -132,13 +132,13 @@ jobs:
     if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Setup Java (Firestore emulator)
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -161,13 +161,13 @@ jobs:
     if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Setup Java (Firestore emulator)
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -188,13 +188,13 @@ jobs:
     if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Setup Java (Firestore emulator)
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -220,13 +220,13 @@ jobs:
         lane: ['1', '2', '3']
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Setup Java (Firestore emulator)
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -278,7 +278,7 @@ jobs:
 
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-critical-diagnostics-${{ github.run_attempt }}-lane-${{ matrix.lane }}
           path: |
@@ -295,7 +295,7 @@ jobs:
     if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
@@ -315,7 +315,7 @@ jobs:
         run: npm run check:chunk-graph
 
       - name: Upload production build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist
           path: dist/
@@ -330,13 +330,13 @@ jobs:
     if: needs.scope.outputs.docs_only != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Download production bundle
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: dist
           path: dist
@@ -352,7 +352,7 @@ jobs:
 
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: preview-smoke-diagnostics-app
           path: |
@@ -372,13 +372,13 @@ jobs:
         lane: [dicom-1, dicom-2, dicom-3]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Download production bundle
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: dist
           path: dist
@@ -394,7 +394,7 @@ jobs:
 
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: preview-smoke-diagnostics-${{ matrix.lane }}
           path: |
@@ -411,7 +411,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
@@ -431,7 +431,7 @@ jobs:
 
       - name: Upload timing report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: census-startup-performance-production
           path: |
@@ -513,7 +513,7 @@ jobs:
       changed: ${{ steps.scope.outputs.changed }}
     steps:
       - name: Checkout validated revision
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

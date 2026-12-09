@@ -118,8 +118,8 @@
       
       match /transferRequests/{transferId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
-        allow delete: if canEdit();
+        allow create, update: if canEdit() && isValidTransferRequestWrite();
+        allow delete: if isAdmin();
       }
       
       match /transferHistory/{transferId} {
@@ -141,7 +141,8 @@
 
       match /patients/{rut} {
         allow read: if canReadClinicalData();
-        allow write: if canEdit();
+        allow create, update: if canEdit() && isValidPatientMasterWrite(rut);
+        allow delete: if isAdmin();
       }
 
       match /woundCareConsents/{consentId} {
