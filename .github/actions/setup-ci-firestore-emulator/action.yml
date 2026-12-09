@@ -9,7 +9,7 @@ runs:
       run: node scripts/setup-firestore-emulator-cache.mjs --metadata
     - name: Restore exact emulator artifact
       id: artifact
-      uses: actions/cache/restore@v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: ${{ steps.emulator.outputs.path }}
@@ -19,7 +19,7 @@ runs:
       run: node scripts/setup-firestore-emulator-cache.mjs
     - name: Save verified emulator before tests
       if: steps.artifact.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6.1.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: ${{ steps.emulator.outputs.path }}

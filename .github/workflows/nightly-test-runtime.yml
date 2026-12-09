@@ -16,13 +16,13 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
       - name: Setup Java (Firestore emulator)
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -57,7 +57,7 @@ jobs:
 
       - name: Upload nightly stability artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: nightly-clinical-stability
           path: |
@@ -77,7 +77,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Reused-evidence main pushes skip rules-emulator, so this nightly main job publishes
       # the ubuntu-24.04 installed-v1 cache for nightly consumers and PR ubuntu-24.04 lanes.
@@ -87,7 +87,7 @@ jobs:
           save-cache: 'true'
 
       - name: Setup Java (Firestore emulator)
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -117,3 +117,32 @@ jobs:
           exit "$status"
         env:
           CI: true
+
+  # Enforces scripts/config/unit-coverage-thresholds.json (lines/functions/branches/statements)
+  # across the unit suite on nightly without adding V8 instrumentation overhead to every PR.
+  nightly-unit-coverage:
+    name: nightly-unit-coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup CI dependencies
+        uses: ./.github/actions/setup-ci-dependencies
+
+      - name: Run unit test coverage gate
+        run: npm run test:coverage
+        env:
+          CI: true
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: nightly-unit-coverage
+          path: coverage/coverage-final.json
+          retention-days: 14
+          if-no-files-found: ignore

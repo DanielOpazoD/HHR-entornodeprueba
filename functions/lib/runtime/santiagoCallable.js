@@ -4,6 +4,17 @@ const { resolveFirebaseProjectId } = require('./runtimeConfig');
 const SANTIAGO_REGION = 'southamerica-west1';
 
 /**
+ * Progressive App Check enforcement for Gen 2 callables. Defaults to `false` so deferred client
+ * App Check activation on strict hospital proxies cannot lock out clinical shifts until Console
+ * metrics confirm valid token coverage and `HHR_ENFORCE_APP_CHECK=true` is enabled.
+ *
+ * @param {boolean | undefined} override
+ * @returns {boolean}
+ */
+const resolveEnforceAppCheck = override =>
+  typeof override === 'boolean' ? override : process.env.HHR_ENFORCE_APP_CHECK === 'true';
+
+/**
  * Wraps an existing `(data, context)` callable handler as a native Gen 2 Cloud Function
  * pinned to Santiago (`southamerica-west1`, colocated with Firestore) while preserving
  * the project's legacy App Engine service identity (`<project>@appspot.gserviceaccount.com`).
@@ -17,6 +28,7 @@ const SANTIAGO_REGION = 'southamerica-west1';
  *   maxInstances?: number;
  *   timeoutSeconds?: number;
  *   secrets?: string[];
+ *   enforceAppCheck?: boolean;
  * }} [options]
  */
 const createSantiagoCallable = (handler, options = {}) => {
@@ -28,7 +40,9 @@ const createSantiagoCallable = (handler, options = {}) => {
     maxInstances = 10,
     timeoutSeconds = 60,
     secrets,
+    enforceAppCheck: enforceAppCheckOption,
   } = options;
+  const enforceAppCheck = resolveEnforceAppCheck(enforceAppCheckOption);
 
   return onCall(
     {
@@ -40,6 +54,7 @@ const createSantiagoCallable = (handler, options = {}) => {
       minInstances,
       maxInstances,
       timeoutSeconds,
+      ...(enforceAppCheck ? { enforceAppCheck: true } : {}),
       ...(secrets ? { secrets } : {}),
     },
     request => handler(request.data, request)
@@ -49,4 +64,5 @@ const createSantiagoCallable = (handler, options = {}) => {
 module.exports = {
   SANTIAGO_REGION,
   createSantiagoCallable,
+  resolveEnforceAppCheck,
 };

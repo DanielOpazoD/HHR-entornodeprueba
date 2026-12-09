@@ -609,6 +609,39 @@ service cloud.firestore {
     function canCreateReadableClinicalDocument() {
       return canReadClinicalData();
     }
+    function isValidPatientMasterWrite(rut) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['rut', 'fullName', 'birthDate', 'commune', 'address', 'phone', 'forecast', 'gender', 'lastAdmission', 'lastDischarge', 'lastClinicalEpisodeId', 'hospitalizations', 'vitalStatus', 'createdAt', 'updatedAt']) &&
+             data.get('rut', '') == rut &&
+             (!('fullName' in data) ||
+               (data.fullName is string && data.fullName.size() <= 200)) &&
+             isOptionalString(data, 'birthDate') &&
+             isOptionalString(data, 'commune') &&
+             isOptionalString(data, 'address') &&
+             isOptionalString(data, 'phone') &&
+             isOptionalString(data, 'forecast') &&
+             isOptionalString(data, 'gender') &&
+             isOptionalString(data, 'lastAdmission') &&
+             isOptionalString(data, 'lastDischarge') &&
+             isOptionalString(data, 'lastClinicalEpisodeId') &&
+             (!('hospitalizations' in data) || data.hospitalizations is list) &&
+             isOptionalEnum(data, 'vitalStatus', ['Vivo', 'Fallecido']) &&
+             (!('createdAt' in data) || data.createdAt is int || data.createdAt is float) &&
+             (!('updatedAt' in data) || data.updatedAt is int || data.updatedAt is float);
+    }
+    function isValidTransferRequestWrite() {
+      let data = request.resource.data;
+      return data.keys().size() > 0 &&
+             data.keys().size() <= 40 &&
+             data.get('status', '') is string &&
+             data.get('status', '').size() > 0 &&
+             data.get('status', '').size() <= 64 &&
+             isOptionalString(data, 'patientRut') &&
+             isOptionalString(data, 'patientName') &&
+             isOptionalString(data, 'bedId') &&
+             isOptionalString(data, 'destinationHospital') &&
+             isOptionalString(data, 'notes');
+    }
     match /hospitals/{hospitalId} {
       allow read: if canReadClinicalData();
       allow write: if isAdmin();
@@ -700,8 +733,8 @@ service cloud.firestore {
       }
       match /transferRequests/{transferId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
-        allow delete: if canEdit();
+        allow create, update: if canEdit() && isValidTransferRequestWrite();
+        allow delete: if isAdmin();
       }
       match /transferHistory/{transferId} {
         allow read: if canReadClinicalData();
@@ -719,7 +752,8 @@ service cloud.firestore {
       }
       match /patients/{rut} {
         allow read: if canReadClinicalData();
-        allow write: if canEdit();
+        allow create, update: if canEdit() && isValidPatientMasterWrite(rut);
+        allow delete: if isAdmin();
       }
       match /woundCareConsents/{consentId} {
         allow read: if canReadClinicalData();

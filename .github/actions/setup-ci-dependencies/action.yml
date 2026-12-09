@@ -9,7 +9,7 @@ runs:
   steps:
     - name: Setup Node.js
       id: node
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: '22'
 
@@ -20,7 +20,7 @@ runs:
 
     - name: Restore installed dependencies
       id: dependencies
-      uses: actions/cache/restore@v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: node_modules
@@ -31,7 +31,7 @@ runs:
     # Keep Node activation mandatory; an optional download-cache outage must not skip npm ci.
     - name: Restore npm downloads for a clean installation
       if: steps.dependencies.outputs.cache-hit != 'true' || steps.dependencies.outcome != 'success'
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       continue-on-error: true
       with:
         node-version: ${{ steps.node.outputs.node-version }}
@@ -45,7 +45,7 @@ runs:
     # Save now, not in a post hook after tests/builds have modified node_modules.
     - name: Save pristine installed dependencies
       if: inputs.save-cache == 'true' && steps.dependencies.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6.1.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: node_modules

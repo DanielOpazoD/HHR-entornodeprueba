@@ -22,7 +22,7 @@
     "pretest:emulator:sync": "npm run build:rules-assets",
     "pretest:emulator:ui": "npm run build:rules-assets",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --config vitest.unit-shard.config.ts --coverage",
     "test:clinical-sync-simulator": "vitest run src/tests/support/clinicalSyncSimulator",
     "test:sync-load": "vitest run src/tests/services/storage/syncQueueLoad.test.ts",
     "test:e2e": "unset NO_COLOR; playwright test",
