@@ -136,16 +136,14 @@ export const initializeFirebaseCore = async (
   if (hasRecentManualLogout()) clearPersistedFirebaseAuthState();
 
   // Initialize Auth directly with tab-scoped session persistence (falling back
-  // to in-memory if sessionStorage is blocked). This ensures closing the tab
-  // closes the session while F5 reloads preserve the session and permissions
-  // without racing against setPersistence or reading legacy localStorage/IDB.
+  // to in-memory if sessionStorage is blocked). Omit popupRedirectResolver here
+  // so Safari/iOS/mobile do not proactively fetch apis.google.com/js/api.js and
+  // mount /__/auth/iframe before authStateReady(); Google flows pass
+  // browserPopupRedirectResolver explicitly on demand.
   if (typeof authRuntime.initializeAuth === 'function') {
     try {
       const auth = authRuntime.initializeAuth(app, {
         persistence: [authRuntime.browserSessionPersistence, authRuntime.inMemoryPersistence],
-        ...(authRuntime.browserPopupRedirectResolver
-          ? { popupRedirectResolver: authRuntime.browserPopupRedirectResolver }
-          : {}),
       });
       // Wire the Auth emulator synchronously before yielding a microtask:
       // browserSessionPersistence reads sessionStorage immediately and can

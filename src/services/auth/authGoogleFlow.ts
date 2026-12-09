@@ -1,4 +1,9 @@
-import { GoogleAuthProvider, signInWithCredential, signInWithPopup } from 'firebase/auth';
+import {
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithPopup,
+} from 'firebase/auth';
 import { runSessionStorageTransition } from '@/services/session/sessionStorageTransition';
 import { waitForPendingLogout } from '@/services/auth/authLogoutState';
 
@@ -93,7 +98,10 @@ const signInWithPopupTimeout = async (
   });
 
   try {
-    return await Promise.race([signInWithPopup(authRuntime.auth, googleProvider), timeoutPromise]);
+    const popupAttempt = browserPopupRedirectResolver
+      ? signInWithPopup(authRuntime.auth, googleProvider, browserPopupRedirectResolver)
+      : signInWithPopup(authRuntime.auth, googleProvider);
+    return await Promise.race([popupAttempt, timeoutPromise]);
   } finally {
     if (timeoutId) {
       clearTimeout(timeoutId);

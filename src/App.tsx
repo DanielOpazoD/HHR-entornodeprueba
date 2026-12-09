@@ -123,11 +123,6 @@ function App({ openingDay }: { openingDay: string }) {
     ready: true,
     immediate: true,
   });
-  useDeferredAppCheckActivation({
-    enabled: !isPublicStandaloneRoute && bootstrapState.status === 'unauthenticated',
-    ready: true,
-    idleTimeoutMs: 2_500,
-  });
 
   const loadingScreenMode =
     bootstrapState.status === 'loading'

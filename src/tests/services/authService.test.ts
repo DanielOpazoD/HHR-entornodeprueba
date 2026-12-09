@@ -20,6 +20,7 @@ vi.mock('firebase/auth', () => {
   ).prototype.setCustomParameters = vi.fn();
 
   return {
+    browserPopupRedirectResolver: { type: 'POPUP_REDIRECT_RESOLVER' },
     signInWithPopup: vi.fn(),
     signOut: vi.fn(),
     onAuthStateChanged: vi.fn(),

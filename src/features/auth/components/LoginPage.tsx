@@ -46,7 +46,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         errorCode={errorCode}
         canRetryGoogleSignIn={canRetryGoogleSignIn}
         onGoogleSignIn={() => handleGoogleSignIn()}
-        onGoogleCredential={(idToken, isCurrent) => handleGoogleSignIn({ idToken, isCurrent })}
       />
     </LoginScreenLayout>
   );

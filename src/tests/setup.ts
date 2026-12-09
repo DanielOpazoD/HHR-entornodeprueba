@@ -135,6 +135,9 @@ vi.mock('firebase/auth', () => ({
   },
   signInAnonymously: vi.fn().mockResolvedValue({ user: { uid: 'anon-123', isAnonymous: true } }),
   signInWithPopup: vi.fn().mockResolvedValue({ user: mockUser }),
+  signInWithRedirect: vi.fn().mockResolvedValue(undefined),
+  getRedirectResult: vi.fn().mockResolvedValue(null),
+  browserPopupRedirectResolver: { type: 'POPUP_REDIRECT_RESOLVER' },
   createUserWithEmailAndPassword: vi.fn().mockResolvedValue({ user: mockUser }),
 }));
 

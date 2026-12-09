@@ -156,4 +156,34 @@ describe('individual login respects session replacement', () => {
       mocks.auth = originalAuth;
     }
   });
+
+  it('releases the session storage transition lock before awaiting rememberConfirmedAuthRole', async () => {
+    mocks.callable.mockResolvedValue({
+      data: {
+        credentialEmail: 'synthetic@accounts.hhr.invalid',
+        uid: 'synthetic-user',
+        role: 'admin',
+      },
+    });
+    mocks.getRole.mockReturnValue('admin');
+    let releaseRemember!: () => void;
+    let lockEnteredWhileRememberPending = false;
+    mocks.rememberRole.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          releaseRemember = resolve;
+        })
+    );
+
+    const pending = establishNursingSession('signInWithRut', { password: 'synthetic-password' });
+    await vi.waitFor(() => expect(mocks.rememberRole).toHaveBeenCalledTimes(1));
+
+    await runSessionStorageTransition(async () => {
+      lockEnteredWhileRememberPending = true;
+    });
+    expect(lockEnteredWhileRememberPending).toBe(true);
+
+    releaseRemember();
+    await pending;
+  });
 });
