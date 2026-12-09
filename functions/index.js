@@ -42,6 +42,18 @@ const FUNCTION_GROUPS = [
     },
   },
   {
+    exports: ['signInWithRutSantiago'],
+    load: () => {
+      const { createSignInWithRutFunction } = require('./lib/accounts/signInWithRutFunction');
+      return {
+        signInWithRutSantiago: createSignInWithRutFunction({
+          getAuth: () => appContext.auth,
+          getFirestore: () => appContext.firestore,
+        }),
+      };
+    },
+  },
+  {
     exports: [
       'createNursingAccountSantiago',
       'listNursingAccountsSantiago',
@@ -51,16 +63,17 @@ const FUNCTION_GROUPS = [
       'requestNursingPasswordRecoverySantiago',
       'deliverNursingPasswordRecoverySantiago',
       'resetNursingPasswordSantiago',
-      'signInWithRutSantiago',
       'changeNursingPasswordSantiago',
     ],
     load: () => {
       const { createAccountFunctions } = require('./lib/accounts/accountFunctions');
-      return createAccountFunctions({
-        auth: appContext.auth,
-        firestore: appContext.firestore,
-        helpers: getRoleHelpers(),
-      });
+      const { signInWithRutSantiago: _isolatedSignIn, ...accountManagementFunctions } =
+        createAccountFunctions({
+          auth: appContext.auth,
+          firestore: appContext.firestore,
+          helpers: getRoleHelpers(),
+        });
+      return accountManagementFunctions;
     },
   },
   {

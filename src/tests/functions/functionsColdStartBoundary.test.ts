@@ -89,6 +89,7 @@ describe('Firebase Functions cold-start boundary', () => {
       'mmradSearchSantiago',
       'sendCensusEmailSantiago',
       'checkUserRoleSantiago',
+      'signInWithRutSantiago',
     ]) {
       const result = runProbe(target);
       expect(result.exports).toEqual([target]);

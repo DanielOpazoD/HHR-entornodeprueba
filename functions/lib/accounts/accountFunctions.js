@@ -1,16 +1,11 @@
 const { createAccountRecovery } = require('./accountRecovery');
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
-const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { HttpsError } = require('firebase-functions/v2/https');
 const { createAccountAdministration } = require('./accountAdministration');
 const { createAccountCredentials } = require('./accountCredentials');
-const { createSantiagoAccountFunction } = require('./accountSantiagoFunction');
+const { createSignInWithRutEndpoint } = require('./signInWithRutFunction');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
-const {
-  SANTIAGO_REGION,
-  createSantiagoCallable,
-  resolveAllowedCorsOrigins,
-  resolveEnforceAppCheck,
-} = require('../runtime/santiagoCallable');
+const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiagoCallable');
 
 /**
  * @typedef {import('./accountAdministration').AccountAdministrationDependencies & {
@@ -56,15 +51,6 @@ const createAccountFunctions = dependencies => {
       maxInstances: 10,
       timeoutSeconds: 60,
     });
-  // Gen 2 callable protocol adapter wrapped by the existing Gen 2 Santiago HTTP endpoint.
-  const wrappedSignInWithRut = wrapAccountHandler(credentials.signInWithRut);
-  const signInWithRutHandler = onCall(
-    {
-      cors: resolveAllowedCorsOrigins(),
-      ...(resolveEnforceAppCheck(undefined) ? { enforceAppCheck: true } : {}),
-    },
-    request => wrappedSignInWithRut(request.data, request)
-  );
   return {
     createNursingAccountSantiago: santiagoCallable(admin.createAccount),
     listNursingAccountsSantiago: santiagoCallable(admin.listAccounts),
@@ -84,7 +70,7 @@ const createAccountFunctions = dependencies => {
       event => recovery.deliverRecovery(event.params.challengeId)
     ),
     resetNursingPasswordSantiago: santiagoCallable(recovery.resetPassword),
-    signInWithRutSantiago: createSantiagoAccountFunction(signInWithRutHandler),
+    signInWithRutSantiago: createSignInWithRutEndpoint(credentials.signInWithRut),
     changeNursingPasswordSantiago: santiagoCallable(credentials.changeAccountPassword),
   };
 };

@@ -27,7 +27,7 @@ describe('functions someone waits for, declared with the real Firebase SDK', () 
     expect(memory).toEqual({ archive: 1024, read: 1024 });
   });
 
-  it('gives the Santiago role check dedicated 512MiB/1CPU concurrency and preserves Wave 4 Santiago account memory', () => {
+  it('gives Santiago role check and RUT sign-in dedicated 512MiB/1CPU concurrency and preserves Wave 4 management memory', () => {
     const memory = declaredMemory(`
       const { createAccountFunctions } = require('./functions/lib/accounts/accountFunctions');
       const { createAuthFunctions } = require('./functions/lib/auth/authFunctionsFactory');
@@ -37,13 +37,15 @@ describe('functions someone waits for, declared with the real Firebase SDK', () 
         role: auth.checkUserRoleSantiago.__endpoint.availableMemoryMb,
         roleConcurrency: auth.checkUserRoleSantiago.__endpoint.concurrency,
         santiago: accounts.signInWithRutSantiago.__endpoint.availableMemoryMb,
+        santiagoConcurrency: accounts.signInWithRutSantiago.__endpoint.concurrency,
         activate: accounts.activateNursingAccountSantiago.__endpoint.availableMemoryMb,
       }));
     `);
     expect(memory).toEqual({
       role: 512,
       roleConcurrency: 20,
-      santiago: 256,
+      santiago: 512,
+      santiagoConcurrency: 10,
       activate: 256,
     });
   });
