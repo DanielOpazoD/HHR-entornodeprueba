@@ -304,11 +304,10 @@ export const updateRecordPartial = async (
       let reconciledOverOtherVersion = false;
       const acceptsOtherVersion = (stored: DocumentData): boolean | DocumentData => {
         const current = docToRecord(stored, date);
-        // An older version is this writer's own edit still on its way, as before.
-        if (
-          !expectedLastUpdated ||
-          Date.parse(current.lastUpdated) <= Date.parse(expectedLastUpdated)
-        ) {
+        // Explicitly unguarded writes have no expected version; any version mismatch with an
+        // expected version must pass the per-field check regardless of clock skew (never trust
+        // `current.lastUpdated <= expectedLastUpdated` to skip conflict detection).
+        if (!expectedLastUpdated) {
           committedPayload = asFirestoreUpdatePayload(sanitizedData);
           reconciledOverOtherVersion = false;
           return true;

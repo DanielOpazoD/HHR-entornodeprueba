@@ -2,6 +2,7 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const {
   resolveCurrentRevision,
+  resolveMonotonicTimestamp,
   assertExpectedRevision,
   assertExpectedVersion,
   assertVerifiableWriteBase,
@@ -286,7 +287,7 @@ const createFullSaveHandler =
           decisions: automaticSpecialtyDecisions,
         });
 
-        const now = Timestamp.now();
+        const now = resolveMonotonicTimestamp(Timestamp, remoteData?.lastUpdated);
         if (snapshot.exists) {
           // El snapshot de historial se escribe DESPUÉS del commit y adelgazado:
           // dentro de la transacción duplicaba el payload del registro completo

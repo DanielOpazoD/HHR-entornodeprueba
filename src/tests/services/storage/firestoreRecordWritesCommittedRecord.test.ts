@@ -412,4 +412,36 @@ describe('updateRecordPartial committed record receipt', () => {
       expect(verdict).toBe(false);
     }
   });
+
+  it('refuses a conflicting plain-field edit even when a skewed client clock makes expectedLastUpdated newer than the server timestamp', async () => {
+    const skewedExpectedVersion = '2026-03-14T10:30:00.000Z';
+    const baseRecord = docToRecord(
+      {
+        date: DATE,
+        lastUpdated: skewedExpectedVersion,
+        beds: {},
+        handoffNovedadesDayShift: 'Base B1',
+      },
+      DATE
+    );
+    const serverWrittenEarlierOnRealClock = {
+      date: DATE,
+      lastUpdated: '2026-03-14T10:00:10.000Z',
+      beds: {},
+      handoffNovedadesDayShift: 'Otro equipo A2',
+    };
+    let verdict: unknown;
+    atomicCommit.mockImplementationOnce(async (_docRef, _partial, _expected, _msg, _ctx, opts) => {
+      verdict = opts?.acceptsOtherVersion?.(serverWrittenEarlierOnRealClock);
+      return serverWrittenEarlierOnRealClock;
+    });
+
+    await updateRecordPartial(
+      DATE,
+      { handoffNovedadesDayShift: 'Edición B2' } as never,
+      skewedExpectedVersion,
+      { historyPolicy: 'skip', baseRecord }
+    );
+    expect(verdict).toBe(false);
+  });
 });

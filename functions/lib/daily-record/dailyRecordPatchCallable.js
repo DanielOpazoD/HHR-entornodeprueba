@@ -2,6 +2,7 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const {
   resolveCurrentRevision,
+  resolveMonotonicTimestamp,
   assertExpectedRevision,
   assertExpectedVersion,
   assertVerifiableWriteBase,
@@ -263,7 +264,7 @@ const createPatchHandler =
           data,
         });
         clinicalDerivedTelemetry = derivedSplit?.telemetry;
-        const now = Timestamp.now();
+        const now = resolveMonotonicTimestamp(Timestamp, remoteData.lastUpdated);
         const patchedCandidate = applyPatchToRecord({
           date,
           remoteData,

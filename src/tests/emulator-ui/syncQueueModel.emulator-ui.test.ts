@@ -544,12 +544,21 @@ const readmitOnServer = command(
   'el servidor reingresa al paciente con otro episodio',
   m => m.occupant !== '',
   async m => {
+    const before = await admin.doc(dayPath).get();
+    const previousLastUpdated = before.data()?.lastUpdated;
+    const previousMs =
+      previousLastUpdated instanceof Timestamp
+        ? previousLastUpdated.toMillis()
+        : typeof previousLastUpdated === 'string'
+          ? Date.parse(previousLastUpdated) || 0
+          : 0;
+    const nextMs = Math.max(realNow(), previousMs + 1);
     await admin.doc(dayPath).update({
       [`beds.${BED}.clinicalEpisodeId`]: `synthetic-episode-${++m.count}`,
       [`beds.${BED}.admissionTime`]: '23:59',
       [`beds.${BED}.pathology`]: '',
       'meta.revision': FieldValue.increment(1),
-      lastUpdated: new Date(Date.now()).toISOString(),
+      lastUpdated: Timestamp.fromMillis(nextMs),
     });
   }
 );
@@ -866,9 +875,16 @@ const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
     app = initializeApp({ projectId }, 'queue-state-model');
     admin = getFirestore(app);
     admin.settings({ ignoreUndefinedProperties: true });
+    // Keep server authority functions aligned with the Firestore emulator's real wall clock
+    // (`serverTimestamp()`), while Computer B's stubbed `ModelDate` simulates skewed client clocks.
+    const serverTimestamp = Object.assign(Object.create(Timestamp), {
+      now: () => Timestamp.fromMillis(realNow()),
+      fromDate: Timestamp.fromDate.bind(Timestamp),
+      fromMillis: Timestamp.fromMillis.bind(Timestamp),
+    }) as typeof Timestamp;
     api = createDailyRecordWriteAuthorityFunctions({
       firestore: admin,
-      Timestamp,
+      Timestamp: serverTimestamp,
       resolveRoleForEmail: async () => 'nurse_hospital',
     });
     const signedIn = (uid: string) =>

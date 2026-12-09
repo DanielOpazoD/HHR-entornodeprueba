@@ -361,7 +361,16 @@ const updatePartialDetailedWithinLock = async (
     clinicalEventsOnlyPatch
       ? undefined
       : await resolveUnsentDayBase(command.date, current, semanticChangedPaths);
-  if (unsentBase) remoteWriteOptions.baseRecord = unsentBase.baseRecord;
+  if (unsentBase) {
+    remoteWriteOptions.baseRecord = unsentBase.baseRecord;
+    if (remoteWriteOptions.syncContract) {
+      remoteWriteOptions.syncContract = {
+        ...remoteWriteOptions.syncContract,
+        expectedVersion: unsentBase.expectedVersion,
+        baseRevision: unsentBase.baseRevision,
+      };
+    }
+  }
   // The outbox applies this patch again on the day's stored projection (#1024).
   const patchWrite = {
     baseRecord: current,

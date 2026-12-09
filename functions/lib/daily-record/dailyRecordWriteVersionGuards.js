@@ -110,8 +110,17 @@ const assertExactExpectedVersion = ({ snapshot, expectedLastUpdated }) => {
   }
 };
 
+const resolveMonotonicTimestamp = (Timestamp, previousLastUpdated) => {
+  const now = Timestamp.now();
+  if (typeof Timestamp.fromMillis !== 'function') return now;
+  const nowMs = toMillis(now);
+  const previousMs = toMillis(previousLastUpdated);
+  return previousMs >= nowMs ? Timestamp.fromMillis(previousMs + 1) : now;
+};
+
 module.exports = {
   resolveCurrentRevision,
+  resolveMonotonicTimestamp,
   assertExpectedRevision,
   toMillis,
   toIsoTimestamp,

@@ -91,10 +91,24 @@ export const resolveUnsentDayBase = async (
   date: string,
   shown: DailyRecord,
   paths: string[]
-): Promise<{ baseRecord: DailyRecord; expectedVersion: string } | undefined> => {
+): Promise<
+  { baseRecord: DailyRecord; expectedVersion: string; baseRevision: number | undefined } | undefined
+> => {
   if (!paths.length || isDatabaseInFallbackMode()) return undefined;
   const values = new Map<string, unknown>();
   let version: string | undefined;
+  let baseRevision: number | undefined;
+  let hasBaseRevision = false;
+  let revisionConflict = false;
+  const recordRevision = (revision: number | undefined) => {
+    if (!hasBaseRevision) {
+      baseRevision = revision;
+      hasBaseRevision = true;
+    } else if (baseRevision !== revision) {
+      revisionConflict = true;
+      baseRevision = undefined;
+    }
+  };
   for (const task of await hospitalDB.syncQueue.where('key').equals(`daily:${date}`).toArray()) {
     if (!holdsDailyRecordProjection(task, date)) continue;
     const taskVersion = task.syncContract?.expectedVersion;
@@ -104,14 +118,29 @@ export const resolveUnsentDayBase = async (
         ? (taskVersion ?? UNKNOWN_SERVER_VERSION)
         : UNKNOWN_SERVER_VERSION;
     const held = normalizeChangedPaths(task.syncContract?.changedPaths);
-    for (const path of paths)
-      if (held.includes(path) && Object.hasOwn(task.patchBaseValues ?? {}, path))
-        if (!values.has(path)) values.set(path, task.patchBaseValues?.[path]);
+    let matchedHeldPath = false;
+    for (const path of paths) {
+      if (held.includes(path) || held.includes('*')) {
+        matchedHeldPath = true;
+        if (Object.hasOwn(task.patchBaseValues ?? {}, path) && !values.has(path)) {
+          values.set(path, task.patchBaseValues?.[path]);
+        }
+        recordRevision(
+          Object.hasOwn(task.patchBaseRevisions ?? {}, path)
+            ? task.patchBaseRevisions?.[path]
+            : task.syncContract?.baseRevision
+        );
+      }
+    }
+    if (!matchedHeldPath) {
+      recordRevision(task.syncContract?.baseRevision);
+    }
   }
   if (version === undefined) return undefined;
   return {
     baseRecord: applyPatches(shown, Object.fromEntries(values) as DailyRecordPatch),
     expectedVersion: version,
+    baseRevision: revisionConflict ? undefined : baseRevision,
   };
 };
 
