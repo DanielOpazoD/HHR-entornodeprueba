@@ -113,6 +113,50 @@ describe('clinicalDocumentWorkspaceBootstrapSupport', () => {
         }).map(document => document.id)
       ).toEqual(['current-patient-doc']);
     });
+
+    it('matches foreign passports by full alphanumeric identity and excludes archived or mismatched documents', () => {
+      const passportDoc = {
+        ...buildDocument('passport-doc'),
+        episodeKey: 'ep_passport_r3',
+        patientRut: 'c6-xxxvhg5',
+      };
+      const collidingPassportDoc = {
+        ...buildDocument('colliding-passport-doc'),
+        episodeKey: 'ep_passport_r3',
+        patientRut: 'A6B5',
+      };
+      const collidingRutDoc = {
+        ...buildDocument('colliding-rut-doc'),
+        episodeKey: 'ep_passport_r3',
+        patientRut: '6-5',
+      };
+      const archivedDoc = {
+        ...buildDocument('archived-doc'),
+        episodeKey: 'ep_passport_r3',
+        patientRut: 'C6XXXVHG5',
+        status: 'archived' as const,
+      };
+      const placeholderWithPassportFieldDoc = {
+        ...buildDocument('placeholder-field-doc'),
+        episodeKey: 'ep_passport_r3',
+        patientRut: 'SIN RUT',
+        patientFields: [{ id: 'rut', label: 'RUT', value: 'C6XXXVHG5', type: 'text' as const }],
+      };
+
+      expect(
+        filterClinicalDocumentsForCurrentEpisode({
+          documents: [
+            passportDoc,
+            collidingPassportDoc,
+            collidingRutDoc,
+            archivedDoc,
+            placeholderWithPassportFieldDoc,
+          ],
+          currentEpisodeKey: 'ep_passport_r3',
+          currentPatientRut: 'C6XXXVHG5',
+        }).map(document => document.id)
+      ).toEqual(['passport-doc', 'placeholder-field-doc']);
+    });
   });
 });
 

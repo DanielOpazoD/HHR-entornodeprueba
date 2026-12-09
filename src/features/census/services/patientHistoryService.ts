@@ -28,6 +28,7 @@ export interface PatientMovement {
   type: MovementType;
   details?: string;
   time?: string;
+  clinicalEpisodeId?: string;
 }
 
 export interface PatientHistoryResult {
@@ -118,6 +119,7 @@ function collectPatientMovementHistory(
           type: 'stay', // Default
           details: patient.admissionOrigin || undefined,
           time: patient.admissionTime,
+          ...(patient.clinicalEpisodeId ? { clinicalEpisodeId: patient.clinicalEpisodeId } : {}),
         };
 
         // Identify if it's the first time, a new admission, or a bed change.
@@ -135,6 +137,8 @@ function collectPatientMovementHistory(
           currentMove.type = 'internal_move';
           currentMove.details = `Desde cama ${lastMove.bedName}`;
           movements.push(currentMove);
+        } else if (patient.clinicalEpisodeId && !lastMove.clinicalEpisodeId) {
+          lastMove.clinicalEpisodeId = patient.clinicalEpisodeId;
         }
       }
 
@@ -159,6 +163,7 @@ function collectPatientMovementHistory(
             bedName: `Cuna (${getBedName(bedId)})`,
             bedType: 'CUNA',
             type: 'admission',
+            ...(crib.clinicalEpisodeId ? { clinicalEpisodeId: crib.clinicalEpisodeId } : {}),
           });
           openEpisodeAdmissionDate = cribAdmissionDate;
           isEpisodeOpen = true;
@@ -170,7 +175,10 @@ function collectPatientMovementHistory(
             bedType: 'CUNA',
             type: 'internal_move',
             details: `Desde cama ${lastMove.bedName}`,
+            ...(crib.clinicalEpisodeId ? { clinicalEpisodeId: crib.clinicalEpisodeId } : {}),
           });
+        } else if (crib.clinicalEpisodeId && !lastMove.clinicalEpisodeId) {
+          lastMove.clinicalEpisodeId = crib.clinicalEpisodeId;
         }
       }
     }
@@ -186,6 +194,7 @@ function collectPatientMovementHistory(
         type: 'discharge',
         details: discharge.status === 'Fallecido' ? 'Fallecimiento' : discharge.dischargeType,
         time: discharge.time,
+        ...(discharge.clinicalEpisodeId ? { clinicalEpisodeId: discharge.clinicalEpisodeId } : {}),
       });
       isEpisodeOpen = false;
       openEpisodeAdmissionDate = '';
@@ -201,6 +210,7 @@ function collectPatientMovementHistory(
         type: 'transfer',
         details: `${transfer.evacuationMethod} → ${transfer.receivingCenter}`,
         time: transfer.time,
+        ...(transfer.clinicalEpisodeId ? { clinicalEpisodeId: transfer.clinicalEpisodeId } : {}),
       });
       isEpisodeOpen = false;
       openEpisodeAdmissionDate = '';

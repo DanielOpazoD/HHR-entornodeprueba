@@ -1,11 +1,21 @@
+import { hasNonRutLetter } from '@/utils/rutUtils';
+
 const FALLBACK_ATTACHMENT_FILE_NAME = 'archivo';
 
-export const normalizeClinicalAttachmentRutKey = (rut: string): string =>
-  rut
-    .trim()
+export const normalizeClinicalAttachmentRutKey = (rut: string): string => {
+  const trimmed = rut.trim();
+  if (hasNonRutLetter(trimmed)) {
+    return trimmed
+      .toLowerCase()
+      .replace(/\./g, '')
+      .replace(/[^a-z0-9-]/g, '');
+  }
+
+  return trimmed
     .toLowerCase()
     .replace(/\./g, '')
     .replace(/[^0-9k-]/g, '');
+};
 
 export const sanitizeClinicalAttachmentFileName = (fileName: string): string => {
   const sanitized = fileName

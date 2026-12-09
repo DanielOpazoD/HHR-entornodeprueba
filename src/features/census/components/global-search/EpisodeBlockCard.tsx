@@ -39,7 +39,7 @@ interface EpisodeBlockCardProps {
   rut: string;
   lastSeenDate?: string | null;
   episodeDocuments: Record<string, EpisodeDocuments>;
-  onLoadDocuments: (key: string) => void;
+  onLoadDocuments: (key: string, clinicalEpisodeId?: string) => void;
   onDownloadPdf: (docId: string, docType: string) => Promise<void>;
   onOpenClinicalDocument?: (doc: ClinicalDocSummary) => void;
   onNavigateToDate?: (isoDate: string) => void;
@@ -101,14 +101,23 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
   const censusTargetDate = resolveEpisodeCensusTargetDate(episode, lastSeenDate);
   const showDiagnosis = hasMeaningfulDiagnosis(episode.diagnosis);
 
+  const requestEpisodeDocuments = useCallback(() => {
+    if (!episodeKey) return;
+    if (episode.clinicalEpisodeId) {
+      onLoadDocuments(episodeKey, episode.clinicalEpisodeId);
+    } else {
+      onLoadDocuments(episodeKey);
+    }
+  }, [episode.clinicalEpisodeId, episodeKey, onLoadDocuments]);
+
   const handleToggleDocs = useCallback(() => {
     if (!episodeKey) return;
     // Reopening after a failed read retries; closing the section asks for nothing.
     if (!docsState || (docsState.loadFailed && !isDocsExpanded)) {
-      onLoadDocuments(episodeKey);
+      requestEpisodeDocuments();
     }
     setIsDocsExpanded(prev => !prev);
-  }, [episodeKey, docsState, isDocsExpanded, onLoadDocuments]);
+  }, [episodeKey, docsState, isDocsExpanded, requestEpisodeDocuments]);
 
   return (
     <div className="relative pl-5 pb-2">
@@ -214,7 +223,7 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
                   No se pudieron cargar los documentos.
                   <button
                     type="button"
-                    onClick={() => onLoadDocuments(episodeKey)}
+                    onClick={requestEpisodeDocuments}
                     className="font-medium underline hover:text-amber-900"
                   >
                     Reintentar

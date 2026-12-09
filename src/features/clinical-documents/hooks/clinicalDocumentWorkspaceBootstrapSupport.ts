@@ -2,7 +2,7 @@ import type {
   ClinicalDocumentRecord,
   ClinicalDocumentTemplate,
 } from '@/domain/clinical-documents/entities';
-import { normalizeRut } from '@/utils/rutUtils';
+import { doesClinicalDocumentMatchPatientIdentity } from '@/domain/clinical-episode/clinicalEpisode';
 
 export const resolveSelectedClinicalTemplateId = (
   templates: ClinicalDocumentTemplate[],
@@ -15,33 +15,6 @@ export const resolveSelectedClinicalTemplateId = (
   return templates[0]?.id || 'epicrisis';
 };
 
-const resolveDocumentRut = (document: ClinicalDocumentRecord): string => {
-  const explicitRut = normalizeRut(document.patientRut);
-  if (explicitRut) {
-    return explicitRut;
-  }
-
-  const fieldRut = document.patientFields.find(
-    field => field.id === 'rut' || field.id === 'patientRut'
-  );
-  return normalizeRut(fieldRut?.value);
-};
-
-const filterDocumentsForCurrentPatientIdentity = (
-  documents: ClinicalDocumentRecord[],
-  currentPatientRut?: string
-): ClinicalDocumentRecord[] => {
-  const normalizedCurrentRut = normalizeRut(currentPatientRut);
-  if (!normalizedCurrentRut) {
-    return documents;
-  }
-
-  return documents.filter(document => {
-    const documentRut = resolveDocumentRut(document);
-    return !documentRut || documentRut === normalizedCurrentRut;
-  });
-};
-
 export const filterClinicalDocumentsForCurrentEpisode = ({
   documents,
   currentEpisodeKey,
@@ -51,9 +24,11 @@ export const filterClinicalDocumentsForCurrentEpisode = ({
   currentEpisodeKey: string;
   currentPatientRut?: string;
 }): ClinicalDocumentRecord[] =>
-  filterDocumentsForCurrentPatientIdentity(
-    documents.filter(document => document.episodeKey === currentEpisodeKey),
-    currentPatientRut
+  documents.filter(
+    document =>
+      document.status !== 'archived' &&
+      document.episodeKey === currentEpisodeKey &&
+      doesClinicalDocumentMatchPatientIdentity(document, currentPatientRut)
   );
 
 export const resolveNextSelectedClinicalDocumentId = (

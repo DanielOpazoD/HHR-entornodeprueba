@@ -1,22 +1,33 @@
-import { buildPatientPresenceSnapshot } from '@/domain/clinical-episode/clinicalEpisode';
+import {
+  buildPatientPresenceSnapshot,
+  doesClinicalDocumentMatchPatientIdentity,
+  resolveClinicalDocumentPatientIdentifier,
+  type ClinicalDocumentIdentitySource,
+} from '@/domain/clinical-episode/clinicalEpisode';
 import type {
   ClinicalDocumentCountsByBed,
   UnifiedBedRow,
 } from '@/features/census/types/censusTableTypes';
-import { normalizeRut } from '@/utils/rutUtils';
 
 /** Lightweight projection of a clinical-document record for presence checks. */
-type ClinicalDocumentPresenceRecord = {
+export type ClinicalDocumentPresenceRecord = {
   status: string;
   episodeKey: string;
   patientRut?: string;
 };
 
+type ClinicalDocumentPresenceSourceRecord = ClinicalDocumentPresenceRecord &
+  ClinicalDocumentIdentitySource;
+
 /** Retain only badge inputs in the polling cache; full records remain repository-owned. */
 export const projectClinicalDocumentPresence = (
-  records: ClinicalDocumentPresenceRecord[]
+  records: ClinicalDocumentPresenceSourceRecord[]
 ): ClinicalDocumentPresenceRecord[] =>
-  records.map(({ status, episodeKey, patientRut }) => ({ status, episodeKey, patientRut }));
+  records.map(record => ({
+    status: record.status,
+    episodeKey: record.episodeKey,
+    patientRut: resolveClinicalDocumentPatientIdentifier(record),
+  }));
 
 /** Maps a bed to its patient's clinical episode key. */
 export interface BedEpisodeBinding {
@@ -51,23 +62,15 @@ export const buildBedEpisodeBindings = (unifiedRows: UnifiedBedRow[]): BedEpisod
     });
 
 const recordMatchesPatientRut = (
-  record: ClinicalDocumentPresenceRecord,
+  record: ClinicalDocumentPresenceSourceRecord,
   binding: BedEpisodeBinding
-): boolean => {
-  const currentPatientRut = normalizeRut(binding.currentPatientRut);
-  if (!currentPatientRut) {
-    return true;
-  }
-
-  const documentRut = normalizeRut(record.patientRut);
-  return !documentRut || documentRut === currentPatientRut;
-};
+): boolean => doesClinicalDocumentMatchPatientIdentity(record, binding.currentPatientRut);
 
 export const countActiveClinicalDocumentsByBed = (
   bindings: BedEpisodeBinding[],
-  records: ClinicalDocumentPresenceRecord[]
+  records: ClinicalDocumentPresenceSourceRecord[]
 ): ClinicalDocumentCountsByBed => {
-  const byEpisode = new Map<string, ClinicalDocumentPresenceRecord[]>();
+  const byEpisode = new Map<string, ClinicalDocumentPresenceSourceRecord[]>();
   for (const record of records) {
     if (record.status === 'archived') continue;
     const entries = byEpisode.get(record.episodeKey);

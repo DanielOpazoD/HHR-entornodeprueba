@@ -2,6 +2,7 @@ import {
   executeCreateClinicalDocumentDraft,
   executeDeleteClinicalDocument,
   executePersistClinicalDocumentDraft,
+  subscribeClinicalDocumentsByEpisodeKeys,
 } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import type { ClinicalDocumentPort } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { queryClient, queryKeys } from '@/config/queryClient';
@@ -432,6 +433,62 @@ describe('clinicalDocumentUseCases', () => {
         expect(JSON.stringify(current).length).toBeLessThan(650_000);
       } finally {
         vi.useRealTimers();
+      }
+    });
+
+    it('reconciles cached census presence badges on confirmed viewer snapshots without altering unconfirmed reads', () => {
+      const draft = buildDraft();
+      const presenceQueryKey = [
+        ...queryKeys.clinicalDocuments.presence,
+        '2026-12-09',
+        draft.episodeKey,
+        'other-episode',
+      ];
+      queryClient.setQueryData(presenceQueryKey, [
+        { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
+        { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
+      ]);
+
+      let emitSnapshot: ((docs: ClinicalDocumentRecord[], confirmed?: boolean) => void) | undefined;
+      const clinicalDocumentPort = {
+        subscribeByEpisodeKeys: vi.fn((_keys, callback) => {
+          emitSnapshot = callback;
+          return () => {};
+        }),
+      } as unknown as ClinicalDocumentPort;
+      const received = vi.fn();
+
+      try {
+        const unsubscribe = subscribeClinicalDocumentsByEpisodeKeys(
+          [draft.episodeKey],
+          received,
+          'hhr',
+          { clinicalDocumentPort }
+        );
+
+        // Unconfirmed cache empty snapshot must not wipe the census badge cache.
+        emitSnapshot?.([], false);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
+          { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
+          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
+        ]);
+
+        // Confirmed empty server snapshot clears only the target episode from presence cache.
+        emitSnapshot?.([], true);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
+          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
+        ]);
+
+        // Confirmed non-empty snapshot restores the episode entry with resolved identity.
+        emitSnapshot?.([draft], true);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
+          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
+          { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
+        ]);
+
+        unsubscribe();
+      } finally {
+        queryClient.clear();
       }
     });
   });

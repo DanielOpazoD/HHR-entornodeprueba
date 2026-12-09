@@ -31,7 +31,7 @@ interface PatientEpisodeTimelineProps {
   onRetryHistory?: () => void;
   timelineState: PatientEpisodeTimelineState;
   episodeDocuments: Record<string, EpisodeDocuments>;
-  onLoadDocuments: (episodeKey: string) => void;
+  onLoadDocuments: (episodeKey: string, clinicalEpisodeId?: string) => void;
   onDownloadPdf: (docId: string, docType: string) => Promise<void>;
   onOpenClinicalDocument?: (doc: ClinicalDocSummary) => void;
   onNavigateToDate?: (isoDate: string) => void;
