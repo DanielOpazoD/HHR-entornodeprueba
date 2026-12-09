@@ -10,6 +10,7 @@ const { sanitizeLogValue } = require('../logging/redaction');
 const createAuthHelpers = ({ firestore }) => {
   const resolveRoleForEmail = async (email, context) => {
     const cleanEmail = normalizeEmail(email);
+    const individualRolePromise = resolveIndividualAccountRole(firestore, context);
     const shouldPrefetchRoles =
       Boolean(cleanEmail) && Boolean(context?.auth?.uid) && !isIndividualAccountCaller(context);
     const prefetchedRolesPromise = shouldPrefetchRoles
@@ -23,7 +24,7 @@ const createAuthHelpers = ({ firestore }) => {
           )
       : null;
 
-    const individualRole = await resolveIndividualAccountRole(firestore, context);
+    const individualRole = await individualRolePromise;
     if (individualRole !== null) return individualRole;
     if (!cleanEmail) return 'unauthorized';
 
