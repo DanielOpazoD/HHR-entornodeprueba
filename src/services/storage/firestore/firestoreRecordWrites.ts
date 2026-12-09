@@ -51,6 +51,10 @@ import {
   type DailyRecordAuthorityCallableResponse,
 } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import {
+  canRequestAuthorityPatchDelta,
+  reconstructAuthorityPatchResponse,
+} from '@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor';
+import {
   assertDailyRecordClinicalAuthority,
   extractDailyRecordBedTreePatch,
   extractClinicalAuthorityPatch,
@@ -227,7 +231,18 @@ export const updateRecordPartial = async (
           : isClinicalPatchForAuthority
             ? authorityPatch
             : structuralBedPatch;
-        return withRetry(
+        const authoritySyncContract = buildAuthorityPatchSyncContract(
+          options.syncContract,
+          callablePatch
+        );
+        const requestDeltaResponse =
+          Boolean(options.allowDeltaResponse) &&
+          canRequestAuthorityPatchDelta(
+            options.baseRecord,
+            authoritySyncContract,
+            expectedLastUpdated
+          );
+        const authorityResponse = await withRetry(
           () =>
             patchDailyRecordWithClinicalAuthorityCallable(
               {
@@ -236,9 +251,10 @@ export const updateRecordPartial = async (
                 expectedLastUpdated,
                 mode: 'enforced',
                 origin: 'direct_partial_update',
+                ...(requestDeltaResponse ? { responseMode: 'delta' as const } : {}),
                 intentionalBedClear,
                 specialtyIntent: options.specialtyIntent,
-                syncContract: buildAuthorityPatchSyncContract(options.syncContract, callablePatch),
+                syncContract: authoritySyncContract,
               },
               options.assertCanPublish
             ),
@@ -248,6 +264,9 @@ export const updateRecordPartial = async (
             shouldRetry: unlessSessionChanged(options, shouldRetryDailyRecordAuthorityError),
           }
         );
+        return requestDeltaResponse
+          ? reconstructAuthorityPatchResponse(authorityResponse, options.baseRecord)
+          : authorityResponse;
       }
 
       const isStaffingPatch = Object.keys(sanitizedPatch).some(path => STAFFING_PATH.test(path));

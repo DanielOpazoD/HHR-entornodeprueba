@@ -53,6 +53,12 @@ export interface DailyRecordAuthorityCallablePayload {
   dryRun?: boolean;
 }
 
+export interface DailyRecordAuthorityRecordDelta {
+  baseRevision: number;
+  baseLastUpdated: string;
+  values: Record<string, unknown>;
+}
+
 export interface DailyRecordAuthorityCallableResponse {
   success: boolean;
   date: string;
@@ -63,7 +69,8 @@ export interface DailyRecordAuthorityCallableResponse {
   recordState?: {
     lastUpdated: string;
     meta: Record<string, unknown>;
-    record: DailyRecord;
+    record?: DailyRecord;
+    delta?: DailyRecordAuthorityRecordDelta;
   };
   coverage?: {
     activePatients: number;
@@ -88,6 +95,7 @@ export interface DailyRecordAuthorityPatchCallablePayload {
   origin?: string;
   syncContract?: SyncTaskContract;
   historyPolicy?: 'snapshot' | 'skip';
+  responseMode?: 'full' | 'delta';
   intentionalBedClear?: IntentionalBedClearRequest;
   specialtyIntent?: SpecialtyManualIntent;
   dryRun?: boolean;

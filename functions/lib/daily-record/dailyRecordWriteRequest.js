@@ -211,6 +211,7 @@ const parsePayload = data => {
  *   specialtyIntent: import('../specialty/specialtyDecisionContract').ParsedSpecialtyIntent | null,
  *   intentionalBedClear: ParsedIntentionalBedClear | null,
  *   historyPolicy: 'skip' | 'snapshot',
+ *   responseMode: 'full' | 'delta',
  *   expectedLastUpdated: string | undefined,
  * }}
  */
@@ -243,6 +244,7 @@ const parsePatchPayload = data => {
     specialtyIntent: parseSpecialtyIntent(input.specialtyIntent),
     intentionalBedClear: parseIntentionalBedClear(input.intentionalBedClear),
     historyPolicy: input.historyPolicy === 'skip' ? 'skip' : 'snapshot',
+    responseMode: input.responseMode === 'delta' ? 'delta' : 'full',
     expectedLastUpdated:
       typeof input.expectedLastUpdated === 'string'
         ? input.expectedLastUpdated

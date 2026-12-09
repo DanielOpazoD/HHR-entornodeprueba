@@ -6,7 +6,7 @@ export interface RemoteAuthorityWriteResult {
   recordState?: {
     lastUpdated: string;
     meta: Record<string, unknown>;
-    record: DailyRecord;
+    record?: DailyRecord;
   };
 }
 

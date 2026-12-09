@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { reconstructAuthorityPatchResponse } from '@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor';
+import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import {
   createAdminMock,
   createDailyRecordWriteAuthorityFunctions,
@@ -94,5 +96,90 @@ describe('ordinary authority patch requires a verifiable base', () => {
     );
     expect(update).not.toHaveBeenCalled();
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('returns compact recordState.delta when responseMode is delta and reconstructs the exact full record', async () => {
+    const baseRecord = {
+      ...makeRecord(),
+      lastUpdated: currentVersion,
+      meta: { revision: 2, lastMutationId: 'synthetic-other' },
+    };
+    // Add realistic extra beds so the full-vs-delta wire difference is exercised directly.
+    for (let i = 2; i <= 18; i += 1) {
+      baseRecord.beds[`R${i}`] = {
+        ...baseRecord.beds.R1,
+        bedId: `R${i}`,
+        patientName: `PACIENTE SINTETICO ${i}`,
+        rut: `${10 + i}.111.111-1`,
+        clinicalEpisodeId: `ep-synthetic-${i}`,
+        pathology: `DIAGNOSTICO CLINICO EXTENSO DE PRUEBA ${i} `.repeat(8),
+      };
+    }
+
+    const fullSetup = setup({ beds: structuredClone(baseRecord.beds) });
+    const deltaSetup = setup({ beds: structuredClone(baseRecord.beds) });
+    const commonInput = {
+      expectedLastUpdated: currentVersion,
+      syncContract: {
+        baseRevision: 2,
+        expectedVersion: currentVersion,
+        mutationId: 'synthetic-delta-1',
+        changedPaths: ['beds.R1.pathology'],
+      },
+    };
+
+    const fullResponse = await fullSetup.write(commonInput);
+    const deltaResponse = await deltaSetup.write({ ...commonInput, responseMode: 'delta' });
+
+    expect(fullResponse.recordState?.record).toBeDefined();
+    expect(deltaResponse.recordState?.record).toBeUndefined();
+    expect(deltaResponse.recordState?.delta).toEqual({
+      baseRevision: 2,
+      baseLastUpdated: currentVersion,
+      values: { 'beds.R1.pathology': 'CAMBIO SINTETICO' },
+    });
+
+    const fullBytes = Buffer.byteLength(JSON.stringify(fullResponse), 'utf8');
+    const deltaBytes = Buffer.byteLength(JSON.stringify(deltaResponse), 'utf8');
+    expect(deltaBytes).toBeLessThan(fullBytes * 0.35);
+
+    const reconstructed = reconstructAuthorityPatchResponse(
+      deltaResponse,
+      asStoredDailyRecordShape(baseRecord)
+    );
+    expect(reconstructed.recordState?.record).toEqual({
+      ...fullResponse.recordState?.record,
+      lastUpdated: deltaResponse.recordState?.lastUpdated,
+      meta: deltaResponse.recordState?.meta,
+    });
+  });
+
+  it('falls back to full recordState.record on dryRun, idempotent replay, or timestamp-only base', async () => {
+    const dryRunSetup = setup();
+    const dryRunResponse = await dryRunSetup.write({
+      dryRun: true,
+      responseMode: 'delta',
+      expectedLastUpdated: currentVersion,
+      syncContract: { baseRevision: 2, mutationId: 'synthetic-dry-1' },
+    });
+    expect(dryRunResponse.recordState?.record).toBeDefined();
+    expect(dryRunResponse.recordState?.delta).toBeUndefined();
+
+    const replaySetup = setup();
+    const replayResponse = await replaySetup.write({
+      responseMode: 'delta',
+      syncContract: { mutationId: 'synthetic-other' },
+    });
+    expect(replayResponse.authorityStatus).toBe('idempotent');
+    expect(replayResponse.recordState?.record).toBeDefined();
+    expect(replayResponse.recordState?.delta).toBeUndefined();
+
+    const timestampOnlySetup = setup();
+    const timestampOnlyResponse = await timestampOnlySetup.write({
+      responseMode: 'delta',
+      expectedLastUpdated: currentVersion,
+    });
+    expect(timestampOnlyResponse.recordState?.record).toBeDefined();
+    expect(timestampOnlyResponse.recordState?.delta).toBeUndefined();
   });
 });

@@ -28,9 +28,16 @@ const { collectChangedPaths } = require('./dailyRecordWriteRecordState');
  * }} ClinicalEpisodeCoverage
  *
  * @typedef {{
+ *   baseRevision: number,
+ *   baseLastUpdated: string,
+ *   values: JsonRecord,
+ * }} AuthorityRecordDelta
+ *
+ * @typedef {{
  *   lastUpdated: string,
  *   meta: JsonRecord,
- *   record: unknown,
+ *   record?: unknown,
+ *   delta?: AuthorityRecordDelta,
  * }} AuthorityRecordState
  *
  * @typedef {{

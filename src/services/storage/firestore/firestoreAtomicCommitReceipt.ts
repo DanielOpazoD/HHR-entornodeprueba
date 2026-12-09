@@ -7,10 +7,13 @@ import {
 } from '@/services/storage/firestore/firestoreUpdateProjection';
 import { createOperationalError } from '@/services/observability/operationalError';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import type { DailyRecordAuthorityCallableResponse } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 
 export interface DirectFirestoreWriteReceipt {
-  recordState: NonNullable<DailyRecordAuthorityCallableResponse['recordState']>;
+  recordState: {
+    lastUpdated: string;
+    meta: Record<string, unknown>;
+    record: DailyRecord;
+  };
 }
 
 /** Builds a receipt for the exact record submitted by a completed direct Firestore transaction. */

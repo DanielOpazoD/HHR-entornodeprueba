@@ -45,6 +45,11 @@ export interface DailyRecordPartialWriteOptions {
   /** Explicit create-only command whose empty Rayen fields must not overwrite server authority. */
   clinicalCribCreate?: ClinicalCribCreateRequest;
   specialtyIntent?: SpecialtyManualIntent;
+  /**
+   * Opts into compact delta responses (`recordState.delta`) when `baseRecord` matches the exact
+   * remote base revision and no unsent local outbox divergence exists.
+   */
+  allowDeltaResponse?: boolean;
 }
 
 export interface DailyRecordSaveWriteOptions {
