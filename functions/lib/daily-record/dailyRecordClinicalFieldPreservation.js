@@ -9,25 +9,54 @@ const {
 const { FORBIDDEN_PATCH_PATH_SEGMENTS } = require('./dailyRecordWriteRequest');
 const { setValueAtPath } = require('./dailyRecordWriteRecordState');
 
+/**
+ * @param {unknown} value
+ * @returns {value is JsonRecord}
+ */
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
 const clonePlainValue = value => {
-  if (Array.isArray(value)) return value.map(clonePlainValue);
-  if (value instanceof Date || typeof value?.toDate === 'function') return value;
+  if (Array.isArray(value)) return /** @type {T} */ (value.map(clonePlainValue));
+  if (
+    value instanceof Date ||
+    (typeof value === 'object' &&
+      value !== null &&
+      'toDate' in value &&
+      typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function')
+  ) {
+    return value;
+  }
   if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, nested]) => [key, clonePlainValue(nested)])
+    return /** @type {T} */ (
+      Object.fromEntries(
+        Object.entries(value).map(([key, nested]) => [key, clonePlainValue(nested)])
+      )
     );
   }
   return value;
 };
 
+/**
+ * @param {JsonRecord | null | undefined} patient
+ * @param {boolean} clinicalCrib
+ * @returns {string | null}
+ */
 const episodeKey = (patient, clinicalCrib) => {
   const clinicalEpisodeId = String(patient?.clinicalEpisodeId || '').trim();
   return clinicalEpisodeId ? `${clinicalCrib ? 'crib' : 'patient'}:${clinicalEpisodeId}` : null;
 };
 
+/**
+ * @param {JsonRecord | null | undefined} record
+ * @returns {Map<string, JsonRecord>}
+ */
 const collectRemotePatients = record => {
+  /** @type {Map<string, JsonRecord>} */
   const patients = new Map();
   Object.values(isPlainObject(record?.beds) ? record.beds : {}).forEach(bed => {
     if (!isPlainObject(bed)) return;
@@ -41,8 +70,17 @@ const collectRemotePatients = record => {
   return patients;
 };
 
+/**
+ * @template {JsonRecord} T
+ * @param {T} incomingPatient
+ * @param {Map<string, JsonRecord>} remotePatients
+ * @param {boolean} clinicalCrib
+ * @param {readonly string[]} fields
+ * @returns {T}
+ */
 const preservePatientClinicalFields = (incomingPatient, remotePatients, clinicalCrib, fields) => {
   if (!isPlainObject(incomingPatient)) return incomingPatient;
+  /** @type {JsonRecord} */
   const nextPatient = clonePlainValue(incomingPatient);
   const key = episodeKey(incomingPatient, clinicalCrib);
   const remotePatient = key ? remotePatients.get(key) : null;
@@ -55,14 +93,24 @@ const preservePatientClinicalFields = (incomingPatient, remotePatients, clinical
     }
   });
 
-  return nextPatient;
+  return /** @type {T} */ (nextPatient);
 };
 
 const MANUAL_DEVICE_FIELDS = new Set(RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS);
 
 // The value at a dot path, through own properties only: a segment never reaches a prototype.
+/**
+ * @param {unknown} record
+ * @param {string[]} parts
+ * @returns {unknown}
+ */
 const ownValueAtPath = (record, parts) =>
   parts.reduce(
+    /**
+     * @param {unknown} node
+     * @param {string} key
+     * @returns {unknown}
+     */
     (node, key) =>
       isPlainObject(node) && Object.prototype.hasOwnProperty.call(node, key)
         ? node[key]
@@ -74,6 +122,12 @@ const ownValueAtPath = (record, parts) =>
 // writes the incoming value at exactly that path, with the setter the patch callable applies its
 // paths with: sibling entries the path does not name keep the stored value. It never creates a bed
 // or crib, and a path with a forbidden segment has no effect.
+/**
+ * @param {JsonRecord} nextRecord
+ * @param {JsonRecord} incomingRecord
+ * @param {string} path
+ * @returns {void}
+ */
 const applyNamedDevicePath = (nextRecord, incomingRecord, path) => {
   const parts = String(path)
     .split('.')
@@ -95,8 +149,15 @@ const applyNamedDevicePath = (nextRecord, incomingRecord, path) => {
  * own change (`editedPaths`, from its sync contract) takes the incoming value at exactly that path,
  * as the patch callable writes it online. The queue publishes an offline edit as a full save, so
  * without this the edit was replaced by the stored devices and acknowledged as saved (SAVE-01).
+ *
+ * @param {{
+ *   remoteRecord: DailyRecordDoc,
+ *   incomingRecord: DailyRecordDoc,
+ *   fields?: readonly string[],
+ *   editedPaths?: string[],
+ * }} params
+ * @returns {DailyRecordDoc}
  */
-/** @param {{ remoteRecord: any, incomingRecord: any, fields?: readonly string[], editedPaths?: string[] }} params */
 const preserveRayenClinicalFields = ({
   remoteRecord,
   incomingRecord,
@@ -109,6 +170,7 @@ const preserveRayenClinicalFields = ({
     ...collectRemotePatients(movementRestoreRecord(remoteRecord, incomingRecord)),
     ...collectRemotePatients(remoteRecord),
   ]);
+  /** @type {Record<string, DailyRecordPatientDoc | undefined>} */
   const incomingBeds = isPlainObject(nextRecord?.beds) ? nextRecord.beds : {};
 
   Object.entries(incomingBeds).forEach(([bedId, bed]) => {
@@ -130,6 +192,10 @@ const preserveRayenClinicalFields = ({
   return nextRecord;
 };
 
+/**
+ * @param {FirestoreDocumentSnapshotLike | null | undefined} policySnapshot
+ * @returns {boolean}
+ */
 const isRayenClinicalWriteFenceActive = policySnapshot => {
   if (!policySnapshot?.exists) return false;
   const policy = policySnapshot.data?.() || {};
@@ -144,10 +210,26 @@ const BACKUP_RESTORE_ORIGIN = 'backup_restore';
  * protect: stripping the fields would silently discard the only surviving copy of the vitals,
  * devices and scales. Every other create path (blank day, copy from previous day, nurse writes)
  * keeps the fence so the Rayen batch remains the single clinical authority.
+ *
+ * @param {{
+ *   snapshot: FirestoreDocumentSnapshotLike | null | undefined,
+ *   origin: string,
+ *   role: string | null | undefined,
+ * }} params
+ * @returns {boolean}
  */
 const isAdminBackupRestoreOfMissingDay = ({ snapshot, origin, role }) =>
   snapshot?.exists !== true && origin === BACKUP_RESTORE_ORIGIN && isAdminRole(role);
 
+/**
+ * @param {{
+ *   policySnapshot: FirestoreDocumentSnapshotLike | null | undefined,
+ *   snapshot: FirestoreDocumentSnapshotLike | null | undefined,
+ *   origin: string,
+ *   role: string | null | undefined,
+ * }} params
+ * @returns {boolean}
+ */
 const shouldPreserveRayenClinicalFields = ({ policySnapshot, snapshot, origin, role }) =>
   isRayenClinicalWriteFenceActive(policySnapshot) &&
   !isAdminBackupRestoreOfMissingDay({ snapshot, origin, role });

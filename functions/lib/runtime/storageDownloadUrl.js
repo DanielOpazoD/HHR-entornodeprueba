@@ -3,16 +3,38 @@ const crypto = require('node:crypto');
 const DEFAULT_SIGNED_URL_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_STORAGE_EMULATOR_HOST = '127.0.0.1:9199';
 
+/**
+ * @param {unknown} value
+ * @param {number} [maxLength]
+ * @returns {string | undefined}
+ */
 const trimOptional = (value, maxLength = 255) =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : undefined;
 
+/**
+ * @param {{
+ *   origin: string;
+ *   bucketName: string;
+ *   storagePath: string;
+ *   token: string;
+ * }} params
+ * @returns {string}
+ */
 const buildFirebaseStorageTokenUrl = ({ origin, bucketName, storagePath, token }) =>
   `${origin}/v0/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(
     storagePath
   )}?alt=media&token=${encodeURIComponent(token)}`;
 
+/**
+ * @param {JsonRecord | null | undefined} metadata
+ * @returns {string}
+ */
 const readFirstDownloadToken = metadata => {
-  const tokenValue = metadata?.metadata?.firebaseStorageDownloadTokens;
+  const customMetadata =
+    metadata?.metadata && typeof metadata.metadata === 'object'
+      ? /** @type {JsonRecord} */ (metadata.metadata)
+      : undefined;
+  const tokenValue = customMetadata?.firebaseStorageDownloadTokens;
   return (
     String(tokenValue || '')
       .split(',')
@@ -29,7 +51,7 @@ const readFirstDownloadToken = metadata => {
  *   permanent download tokens.
  * - For test doubles without `getSignedUrl` outside the emulator: optional metadata-token fallback.
  *
- * @param {any} storage
+ * @param {FirebaseStorageLike | import('firebase-admin/storage').Storage} storage
  * @param {string | null | undefined} storagePath
  * @param {{
  *   ttlMs?: number,
@@ -38,6 +60,7 @@ const readFirstDownloadToken = metadata => {
  *   onSignError?: (error: unknown) => void,
  *   onMetadataError?: (error: unknown) => void,
  * }} [options]
+ * @returns {Promise<string | null>}
  */
 const resolveStorageDownloadUrl = async (
   storage,
@@ -65,14 +88,19 @@ const resolveStorageDownloadUrl = async (
       let token = readFirstDownloadToken(metadata);
       if (!token && ensureEmulatorToken && typeof file.setMetadata === 'function') {
         token = crypto.randomUUID();
+        const existingCustomMetadata =
+          metadata.metadata && typeof metadata.metadata === 'object'
+            ? /** @type {JsonRecord} */ (metadata.metadata)
+            : {};
         await file.setMetadata({
           metadata: {
-            ...(metadata.metadata || {}),
+            ...existingCustomMetadata,
             firebaseStorageDownloadTokens: token,
           },
         });
       }
-      const bucketName = bucket.name || metadata?.bucket;
+      const metadataBucket = typeof metadata?.bucket === 'string' ? metadata.bucket : '';
+      const bucketName = bucket.name || metadataBucket;
       if (token && bucketName) {
         return buildFirebaseStorageTokenUrl({
           origin: `http://${normalizedHost}`,
@@ -104,7 +132,8 @@ const resolveStorageDownloadUrl = async (
     try {
       const [metadata = {}] = await file.getMetadata();
       const token = readFirstDownloadToken(metadata);
-      const bucketName = bucket.name || metadata?.bucket;
+      const metadataBucket = typeof metadata?.bucket === 'string' ? metadata.bucket : '';
+      const bucketName = bucket.name || metadataBucket;
       if (token && bucketName) {
         return buildFirebaseStorageTokenUrl({
           origin: 'https://firebasestorage.googleapis.com',

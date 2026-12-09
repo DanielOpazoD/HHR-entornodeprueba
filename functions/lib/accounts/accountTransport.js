@@ -1,22 +1,53 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, genericFailure } = require('./accountPolicy');
 
+/**
+ * @typedef {{ count: number; until: number }} RateLimitCounterDoc
+ * @typedef {{ attempts?: number, beforeReadMs?: number, readMs?: number, afterReadMs?: number }} RateLimitTimings
+ * @typedef {{ passwordRequestMs: number; revocationCheckMs: number }} VerifyPasswordTimings
+ * @typedef {{
+ *   uid: string;
+ *   token: import('firebase-admin/auth').DecodedIdToken;
+ *   timings: VerifyPasswordTimings;
+ * }} VerifiedPasswordSession
+ * @typedef {{
+ *   auth: import('./accountPolicy').AccountAuth;
+ *   email: string;
+ *   password: unknown;
+ *   apiKey: unknown;
+ *   fetchImpl?: typeof fetch;
+ *   returnVerifiedSession?: boolean;
+ * }} VerifyPasswordParams
+ * @typedef {{
+ *   (params: VerifyPasswordParams & { returnVerifiedSession: true }): Promise<VerifiedPasswordSession>;
+ *   (params: VerifyPasswordParams & { returnVerifiedSession?: false }): Promise<string>;
+ * }} PasswordVerifierFn
+ */
+
+/**
+ * @param {RateLimitCounterDoc | undefined} data
+ * @param {number} limit
+ * @param {number} now
+ * @returns {RateLimitCounterDoc | null}
+ */
 const nextLimitCounter = (data, limit, now) => {
-  const fresh = data && data.until > now;
-  const count = fresh ? data.count : 0;
-  return count >= limit ? null : { count: count + 1, until: fresh ? data.until : now + 5 * 60000 };
+  const fresh = Boolean(data && data.until > now);
+  const count = fresh && data ? data.count : 0;
+  return count >= limit
+    ? null
+    : { count: count + 1, until: fresh && data ? data.until : now + 5 * 60000 };
 };
 
 const limitFailure = () =>
   new HttpsError('resource-exhausted', 'Espera unos minutos antes de volver a intentar.');
 
 /**
- * @typedef {{ attempts?: number, beforeReadMs?: number, readMs?: number, afterReadMs?: number }} RateLimitTimings
- */
-
-/**
+ * @param {import('./accountPolicy').AccountFirestore} firestore
+ * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
+ * @param {string} key
  * @param {import('firebase-admin/firestore').DocumentReference} [readRef]
  * @param {RateLimitTimings} [timings]
+ * @returns {Promise<import('firebase-admin/firestore').DocumentSnapshot | undefined>}
  */
 const rateLimit = async (firestore, context, key, readRef, timings) => {
   // Express supplies the platform-normalized address; never trust a body/header address.
@@ -42,10 +73,18 @@ const rateLimit = async (firestore, context, key, readRef, timings) => {
       readMs += lastReadEndedAt - readStartedAt;
     }
     const [ipSnapshot, accountSnapshot, readSnapshot] = snapshots;
-    const nextIp = nextLimitCounter(ipSnapshot.data(), 100, now);
+    const nextIp = nextLimitCounter(
+      /** @type {RateLimitCounterDoc | undefined} */ (ipSnapshot?.data()),
+      100,
+      now
+    );
     if (!nextIp) return { allowed: false };
     tx.set(ipRef, nextIp);
-    const nextAccount = nextLimitCounter(accountSnapshot.data(), 10, now);
+    const nextAccount = nextLimitCounter(
+      /** @type {RateLimitCounterDoc | undefined} */ (accountSnapshot?.data()),
+      10,
+      now
+    );
     // Account rejection still consumes the IP attempt; commit before throwing.
     if (!nextAccount) return { allowed: false };
     tx.set(accountRef, nextAccount);
@@ -62,14 +101,28 @@ const rateLimit = async (firestore, context, key, readRef, timings) => {
   return result.readSnapshot;
 };
 
-const verifyPassword = async ({
+/**
+ * @overload
+ * @param {VerifyPasswordParams & { returnVerifiedSession: true }} params
+ * @returns {Promise<VerifiedPasswordSession>}
+ */
+/**
+ * @overload
+ * @param {VerifyPasswordParams & { returnVerifiedSession?: false }} params
+ * @returns {Promise<string>}
+ */
+/**
+ * @param {VerifyPasswordParams} params
+ * @returns {Promise<string | VerifiedPasswordSession>}
+ */
+async function verifyPassword({
   auth,
   email,
   password,
   apiKey,
   fetchImpl = fetch,
   returnVerifiedSession = false,
-}) => {
+}) {
   if (
     typeof password !== 'string' ||
     password.length > 128 ||
@@ -95,7 +148,7 @@ const verifyPassword = async ({
       }
     );
     if (!response.ok) throw genericFailure();
-    const result = await response.json();
+    const result = /** @type {{ idToken: string }} */ (await response.json());
     const tokenReceivedAt = performance.now();
     // A client API key is public, but never an authority for project/UID selection.
     const verified = await auth.verifyIdToken(result.idToken, true);
@@ -113,6 +166,6 @@ const verifyPassword = async ({
     // Do not propagate SDK/fetch errors: they can contain credentials or tokens.
     throw genericFailure();
   }
-};
+}
 
 module.exports = { rateLimit, verifyPassword };

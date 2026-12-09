@@ -1,10 +1,29 @@
 const { addCalendarDays, hospitalCalendarDay, isCalendarDay } = require('../hospitalCalendarDay');
 
-const isValidCalendarDay = value => isCalendarDay(value) && value >= '0001-01-01';
+/**
+ * @typedef {{ seconds: number, nanoseconds: number }} SnapshotInstant
+ * @typedef {{ id: string, snapshotTimestamp?: unknown }} HistorySnapshotSummary
+ */
 
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+const isValidCalendarDay = value =>
+  typeof value === 'string' && isCalendarDay(value) && value >= '0001-01-01';
+
+/**
+ * @param {Date} [now]
+ * @returns {string}
+ */
 const historyRetentionCutoff = (now = new Date()) => addCalendarDays(hospitalCalendarDay(now), -30);
 
-// Preserve nanoseconds when Firestore timestamps or ISO strings differ within a millisecond.
+/**
+ * Preserve nanoseconds when Firestore timestamps or ISO strings differ within a millisecond.
+ *
+ * @param {unknown} value
+ * @returns {SnapshotInstant | null}
+ */
 const snapshotInstant = value => {
   if (value instanceof Date) {
     const milliseconds = value.getTime();
@@ -13,10 +32,14 @@ const snapshotInstant = value => {
     return { seconds, nanoseconds: (milliseconds - seconds * 1000) * 1e6 };
   }
   if (value && typeof value === 'object') {
-    const { seconds, nanoseconds } = value;
-    return Number.isInteger(seconds) &&
+    const { seconds, nanoseconds } = /** @type {{ seconds?: unknown, nanoseconds?: unknown }} */ (
+      value
+    );
+    return typeof seconds === 'number' &&
+      Number.isInteger(seconds) &&
       seconds >= -62135596800 &&
       seconds <= 253402300799 &&
+      typeof nanoseconds === 'number' &&
       Number.isInteger(nanoseconds) &&
       nanoseconds >= 0 &&
       nanoseconds < 1e9
@@ -49,14 +72,26 @@ const snapshotInstant = value => {
   };
 };
 
-/** Invalid/missing timestamps are retained outside the two dated copies. */
+/**
+ * Invalid/missing timestamps are retained outside the two dated copies.
+ *
+ * @param {{
+ *   dayId: string,
+ *   cutoffDay: string,
+ *   snapshots: HistorySnapshotSummary[],
+ * }} params
+ * @returns {{ deleteIds: string[], keepIds: string[] }}
+ */
 const selectDailyRecordHistory = ({ dayId, cutoffDay, snapshots }) => {
   if (!isValidCalendarDay(dayId) || !isValidCalendarDay(cutoffDay) || dayId >= cutoffDay) {
     return { deleteIds: [], keepIds: snapshots.map(snapshot => snapshot.id) };
   }
   const dated = snapshots
     .map(snapshot => ({ id: snapshot.id, instant: snapshotInstant(snapshot.snapshotTimestamp) }))
-    .filter(snapshot => snapshot.instant !== null)
+    .filter(
+      /** @returns {snapshot is { id: string, instant: SnapshotInstant }} */
+      snapshot => snapshot.instant !== null
+    )
     .sort(
       (a, b) =>
         b.instant.seconds - a.instant.seconds ||

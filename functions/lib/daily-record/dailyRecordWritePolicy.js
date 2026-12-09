@@ -21,26 +21,40 @@ const {
 } = require('./dailyRecordClinicalFieldPreservation');
 const { FORBIDDEN_PATCH_PATH_SEGMENTS, isPlainObject } = require('./dailyRecordWriteRequest');
 
+/** @typedef {import('./dailyRecordWriteRequest').ParsedIntentionalBedClear} ParsedIntentionalBedClear */
+/** @typedef {{ bedId: string, target?: string }} IntentionalBedClearRef */
+/**
+ * @typedef {{
+ *   kind: 'structuralField' | 'patientField' | 'bedTypeOverride',
+ *   bedId: string,
+ *   field: string,
+ * }} ParsedAuthorizedPatchPath
+ */
+
 const ALLOWED_DAILY_RECORD_PATCH_FIELDS = new Set([
   ...CLINICAL_AUTHORITY_BED_FIELDS,
   ...SERVER_ONLY_CLINICAL_PATCH_FIELDS,
 ]);
 
+/** @type {Set<unknown>} */
 const ALLOWED_DAILY_RECORD_BED_TYPE_OVERRIDE_VALUES = new Set(['UTI', 'UCI', 'MEDIA', null]);
 const STRUCTURAL_DAILY_RECORD_PATCH_ROLES = ADMIN_OR_HOSPITAL_NURSE_ROLES;
 
 const specialtyEpisodeEnabled = () => process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT === 'enabled';
 
 /**
- * @param {any} path
- * @param {any} role
- * @param {any} [intentionalBedClear]
+ * @param {string} path
+ * @param {string | null | undefined} role
+ * @param {ParsedIntentionalBedClear | IntentionalBedClearInput | IntentionalBedClearRef | null} [intentionalBedClear]
+ * @returns {ParsedAuthorizedPatchPath}
  */
 const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
   const parts = String(path)
     .split('.')
     .map(part => part.trim())
     .filter(Boolean);
+  const hasStructuralRole =
+    typeof role === 'string' && STRUCTURAL_DAILY_RECORD_PATCH_ROLES.has(role);
 
   if (
     intentionalBedClear &&
@@ -48,7 +62,7 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
       (intentionalBedClear.target === 'clinicalCrib'
         ? `beds.${intentionalBedClear.bedId}.clinicalCrib`
         : `beds.${intentionalBedClear.bedId}`) &&
-    STRUCTURAL_DAILY_RECORD_PATCH_ROLES.has(role)
+    hasStructuralRole
   ) {
     return {
       kind: 'structuralField',
@@ -57,17 +71,19 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
     };
   }
 
+  const bedId = parts[1];
   const patientField = parts[2];
   if (
     parts.length === 3 &&
     parts[0] === 'beds' &&
+    typeof bedId === 'string' &&
     typeof patientField === 'string' &&
     !parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part)) &&
     ALLOWED_DAILY_RECORD_PATCH_FIELDS.has(patientField)
   ) {
     return {
       kind: 'patientField',
-      bedId: parts[1],
+      bedId,
       field: patientField,
     };
   }
@@ -75,11 +91,12 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
   if (
     parts.length === 2 &&
     parts[0] === 'bedTypeOverrides' &&
+    typeof bedId === 'string' &&
     !parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part))
   ) {
     return {
       kind: 'bedTypeOverride',
-      bedId: parts[1],
+      bedId,
       field: 'bedTypeOverride',
     };
   }
@@ -87,16 +104,19 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
   // Once policy schema v2 is active, Firestore deliberately fences the whole beds tree.
   // Admin/nurse structural edits are therefore authorized here and later merged while preserving
   // every server-owned clinical field. Other roles retain the narrow allowlist above.
+  const lastSegment = parts[parts.length - 1];
   if (
     parts.length >= 3 &&
     parts[0] === 'beds' &&
+    typeof bedId === 'string' &&
+    typeof lastSegment === 'string' &&
     !parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part)) &&
-    STRUCTURAL_DAILY_RECORD_PATCH_ROLES.has(role)
+    hasStructuralRole
   ) {
     return {
       kind: 'structuralField',
-      bedId: parts[1],
-      field: parts[parts.length - 1],
+      bedId,
+      field: lastSegment,
     };
   }
 
@@ -106,6 +126,15 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
   );
 };
 
+/**
+ * @param {{
+ *   path: string,
+ *   value: unknown,
+ *   parsedPath: ParsedAuthorizedPatchPath,
+ *   patchPaths: Set<string>,
+ * }} params
+ * @returns {void}
+ */
 const assertAuthorizedPatchValue = ({ path, value, parsedPath, patchPaths }) => {
   if (parsedPath.kind !== 'bedTypeOverride') {
     return;
@@ -129,14 +158,25 @@ const assertAuthorizedPatchValue = ({ path, value, parsedPath, patchPaths }) => 
   }
 };
 
-/** @param {{ remoteData: any, patch: any, role: any, intentionalBedClear?: any }} params */
+/**
+ * @param {{
+ *   remoteData: DailyRecordDoc | JsonRecord | null | undefined,
+ *   patch: JsonRecord,
+ *   role: string | null | undefined,
+ *   intentionalBedClear?: ParsedIntentionalBedClear | IntentionalBedClearInput | IntentionalBedClearRef | null,
+ * }} params
+ * @returns {{ requiresStructuralAuthority: boolean }}
+ */
 const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear = null }) => {
   const patchPaths = new Set(Object.keys(patch));
+  const remoteBeds = isPlainObject(remoteData?.beds)
+    ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (remoteData.beds)
+    : null;
   let requiresStructuralAuthority = false;
   Object.entries(patch).forEach(([path, value]) => {
     const parsedPath = parseAuthorizedPatchPath(path, role, intentionalBedClear);
     if (parsedPath.kind === 'structuralField') {
-      const patient = remoteData?.beds?.[parsedPath.bedId];
+      const patient = remoteBeds?.[parsedPath.bedId];
       if (!isPlainObject(patient)) {
         throw new HttpsError(
           'failed-precondition',
@@ -151,11 +191,11 @@ const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear =
           `Daily record patch target bed is blocked: ${parsedPath.bedId}`
         );
       }
+      const crib = isPlainObject(patient.clinicalCrib) ? patient.clinicalCrib : null;
       if (
         parsedPath.field === 'isBlocked' &&
         value === true &&
-        (String(patient.patientName ?? '').trim() ||
-          String(patient.clinicalCrib?.patientName ?? '').trim())
+        (String(patient.patientName ?? '').trim() || String(crib?.patientName ?? '').trim())
       ) {
         throw new HttpsError(
           'failed-precondition',
@@ -167,7 +207,7 @@ const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear =
     }
     assertAuthorizedPatchValue({ path, value, parsedPath, patchPaths });
     const { bedId } = parsedPath;
-    const patient = remoteData?.beds?.[bedId];
+    const patient = remoteBeds?.[bedId];
     if (!isPlainObject(patient)) {
       throw new HttpsError(
         'failed-precondition',
@@ -202,6 +242,10 @@ const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear =
 // local y perdiéndose al recargar (verificado en vivo 31-08).
 const RAYEN_FENCED_PATCH_FIELDS = new Set(RAYEN_BATCH_ONLY_CLINICAL_FIELDS);
 
+/**
+ * @param {string} path
+ * @returns {boolean}
+ */
 const isRayenClinicalOwnedPatchPath = path => {
   const parts = String(path)
     .split('.')
@@ -214,6 +258,10 @@ const isRayenClinicalOwnedPatchPath = path => {
   return field === 'clinicalCrib' && Boolean(cribField && RAYEN_FENCED_PATCH_FIELDS.has(cribField));
 };
 
+/**
+ * @param {JsonRecord} patch
+ * @returns {void}
+ */
 const assertNoRayenClinicalOwnedPatch = patch => {
   if (!Object.keys(patch).some(isRayenClinicalOwnedPatchPath)) return;
   throw new HttpsError(
@@ -225,6 +273,10 @@ const assertNoRayenClinicalOwnedPatch = patch => {
 // From 24 hours before to 48 hours after the day's hospital midnight (TIME-02), as the Firestore
 // rules allow. The Admin SDK skips those rules, so the day's date sets that midnight: never a
 // dateTimestamp, which the client sends and a full save stores as sent.
+/**
+ * @param {string} date
+ * @returns {boolean}
+ */
 const isWithinNurseEditingWindow = date => {
   const dayStart = hospitalDayStart(date);
   const now = Date.now();
@@ -233,6 +285,10 @@ const isWithinNurseEditingWindow = date => {
 
 // Every non-admin patch keeps to the editing window (SAVE-04), clinical fields included,
 // preventing doctors/editors from mutating closed historical days. Only admin has no window.
+/**
+ * @param {{ date: string, role: string | null | undefined }} params
+ * @returns {void}
+ */
 const assertNursePatchWindow = ({ date, role }) => {
   if (isAdminRole(role) || isWithinNurseEditingWindow(date)) return;
   throw new HttpsError(
@@ -241,6 +297,10 @@ const assertNursePatchWindow = ({ date, role }) => {
   );
 };
 
+/**
+ * @param {{ policySnapshot: FirestoreDocumentSnapshotLike | null | undefined }} params
+ * @returns {void}
+ */
 const assertStructuralPatchPolicy = ({ policySnapshot }) => {
   if (!isRayenClinicalWriteFenceActive(policySnapshot)) {
     throw new HttpsError(
@@ -250,6 +310,15 @@ const assertStructuralPatchPolicy = ({ policySnapshot }) => {
   }
 };
 
+/**
+ * @param {{
+ *   date: string,
+ *   snapshot: FirestoreDocumentSnapshotLike,
+ *   record: DailyRecordDoc | JsonRecord | null | undefined,
+ *   role: string | null | undefined,
+ * }} params
+ * @returns {void}
+ */
 const assertFullRecordWritePolicy = ({ date, snapshot, record, role }) => {
   if (!snapshot.exists) {
     if (isAdminRole(role)) return;
@@ -279,11 +348,22 @@ const assertFullRecordWritePolicy = ({ date, snapshot, record, role }) => {
   );
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord} record
+ */
 const assertClinicalAuthority = record => {
   const result = evaluateDailyRecordClinicalAuthority(record);
   return result;
 };
 
+/**
+ * @param {{
+ *   context: CallableContextLike,
+ *   resolveRoleForEmail: ResolveRoleForEmailFn,
+ *   requiredRole?: string,
+ * }} params
+ * @returns {Promise<{ email: string, role: string }>}
+ */
 const assertAuthorizedDailyRecordWriter = async ({
   context,
   resolveRoleForEmail,
@@ -308,7 +388,14 @@ const assertAuthorizedDailyRecordWriter = async ({
   return { email, role: resolvedRole };
 };
 
-/** @param {{ snapshot: any, record: any, intentionalBedClear?: any }} params */
+/**
+ * @param {{
+ *   snapshot: FirestoreDocumentSnapshotLike,
+ *   record: DailyRecordDoc | JsonRecord,
+ *   intentionalBedClear?: ParsedIntentionalBedClear | IntentionalBedClearInput | IntentionalBedClearRef | null,
+ * }} params
+ * @returns {void}
+ */
 const assertNoPatientErasures = ({ snapshot, record, intentionalBedClear = null }) => {
   if (!snapshot.exists) {
     return;
@@ -336,6 +423,13 @@ const assertNoPatientErasures = ({ snapshot, record, intentionalBedClear = null 
   );
 };
 
+/**
+ * @param {{
+ *   snapshot: FirestoreDocumentSnapshotLike,
+ *   record: DailyRecordDoc | JsonRecord,
+ * }} params
+ * @returns {void}
+ */
 const assertNoPersistedEpisodeDowngrades = ({ snapshot, record }) => {
   if (!snapshot.exists) return;
   const downgrades = findPersistedEpisodeDowngrades(snapshot.data() || {}, record);

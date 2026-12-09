@@ -56,11 +56,21 @@ const STRICT_BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 const MIN_DIMENSION = 32;
 const MAX_DIMENSION = 4096;
 
+/**
+ * @typedef {import('./prescriptionUploadReadSupport').PrescriptionFirestore} PrescriptionFirestore
+ * @typedef {import('./prescriptionUploadReadSupport').PrescriptionStorage} PrescriptionStorage
+ * @typedef {{ firestore: PrescriptionFirestore; resolveRoleForEmail: ResolveRoleForEmailFn }} PrescriptionAuthDeps
+ * @typedef {{ firestore: PrescriptionFirestore; storage: PrescriptionStorage; resolveRoleForEmail: ResolveRoleForEmailFn }} PrescriptionAccessDeps
+ */
+
+/** @returns {string} */
 const generatePrescriptionId = () => `rx_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
 
+/** @param {unknown} _prescriptionType @param {string} createdAtIso */
 const computeExpiresAt = (_prescriptionType, createdAtIso) =>
   new Date(new Date(createdAtIso).getTime() + MONTHLY_BACKUP_REVIEW_DAYS * DAY_MS).toISOString();
 
+/** @param {unknown} value @param {string} fieldName */
 const positiveInteger = (value, fieldName) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed <= 0) {
@@ -75,12 +85,14 @@ const positiveInteger = (value, fieldName) => {
   return parsed;
 };
 
+/** @param {Buffer} buffer @param {string} fieldName */
 const assertJpegMagicBytes = (buffer, fieldName) => {
   if (buffer.length < 3 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
     throw new HttpsError('invalid-argument', `${fieldName} must be a valid JPEG image.`);
   }
 };
 
+/** @param {unknown} value @param {string} fieldName */
 const decodeBase64 = (value, fieldName) => {
   if (typeof value !== 'string' || !value.trim()) {
     throw new HttpsError('invalid-argument', `Missing required field: ${fieldName}`);
@@ -107,17 +119,28 @@ const decodeBase64 = (value, fieldName) => {
   return buffer;
 };
 
+/** @param {PrescriptionFirestore} firestore @param {number} [nowMs] */
 const reservePrescriptionUploadSlot = async (firestore, nowMs = Date.now()) => {
-  const quotaRef = getUploadQuotaRef(firestore);
+  const db = /** @type {FirestoreLike} */ (/** @type {unknown} */ (firestore));
+  const quotaRef = getUploadQuotaRef(db);
   const slotId = `${nowMs}_${crypto.randomBytes(4).toString('hex')}`;
   const cutoff = nowMs - UPLOAD_QUOTA_WINDOW_MS;
 
-  await firestore.runTransaction(async tx => {
+  await db.runTransaction(async tx => {
     const snap = await tx.get(quotaRef);
     const data = snap.exists ? snap.data() || {} : {};
+    /** @type {unknown[]} */
     const existingSlots = Array.isArray(data.recentSlots) ? data.recentSlots : [];
     const activeSlots = existingSlots.filter(
-      slot => slot && typeof slot.id === 'string' && typeof slot.at === 'number' && slot.at > cutoff
+      /** @param {unknown} slot @returns {slot is { id: string; at: number }} */
+      slot =>
+        Boolean(
+          slot &&
+          typeof slot === 'object' &&
+          typeof (/** @type {JsonRecord} */ (slot).id) === 'string' &&
+          typeof (/** @type {JsonRecord} */ (slot).at) === 'number' &&
+          Number(/** @type {JsonRecord} */ (slot).at) > cutoff
+        )
     );
 
     if (activeSlots.length >= MAX_PRESCRIPTION_UPLOADS_PER_HOUR) {
@@ -140,16 +163,22 @@ const reservePrescriptionUploadSlot = async (firestore, nowMs = Date.now()) => {
   return slotId;
 };
 
+/** @param {PrescriptionFirestore} firestore @param {string | null | undefined} slotId */
 const releasePrescriptionUploadSlot = async (firestore, slotId) => {
   if (!slotId) return;
-  const quotaRef = getUploadQuotaRef(firestore);
+  const db = /** @type {FirestoreLike} */ (/** @type {unknown} */ (firestore));
+  const quotaRef = getUploadQuotaRef(db);
   try {
-    await firestore.runTransaction(async tx => {
+    await db.runTransaction(async tx => {
       const snap = await tx.get(quotaRef);
       if (!snap.exists) return;
       const data = snap.data() || {};
+      /** @type {unknown[]} */
       const existingSlots = Array.isArray(data.recentSlots) ? data.recentSlots : [];
-      const nextSlots = existingSlots.filter(slot => slot?.id !== slotId);
+      const nextSlots = existingSlots.filter(
+        slot =>
+          !(slot && typeof slot === 'object' && /** @type {JsonRecord} */ (slot).id === slotId)
+      );
       if (nextSlots.length === existingSlots.length) return;
       tx.set(
         quotaRef,
@@ -165,6 +194,7 @@ const releasePrescriptionUploadSlot = async (firestore, slotId) => {
   }
 };
 
+/** @param {{ storage: PrescriptionStorage; path: string; buffer: Buffer; contentType: string }} params */
 const saveImageBufferToStorage = async ({ storage, path, buffer, contentType }) => {
   const bucket = storage.bucket();
   const token = crypto.randomUUID();
@@ -180,6 +210,7 @@ const saveImageBufferToStorage = async ({ storage, path, buffer, contentType }) 
   return token;
 };
 
+/** @param {{ storage: PrescriptionStorage; path: string | null | undefined }} params */
 const deleteImageBlobIfPresent = async ({ storage, path }) => {
   if (!path) return;
   try {
@@ -189,6 +220,7 @@ const deleteImageBlobIfPresent = async ({ storage, path }) => {
   }
 };
 
+/** @param {{ storage: PrescriptionStorage; fullPath: string | null | undefined; thumbPath: string | null | undefined }} params */
 const cleanupUploadedPrescriptionBlobs = async ({ storage, fullPath, thumbPath }) => {
   await Promise.all([
     deleteImageBlobIfPresent({ storage, path: fullPath }),
@@ -196,15 +228,19 @@ const cleanupUploadedPrescriptionBlobs = async ({ storage, fullPath, thumbPath }
   ]);
 };
 
+/** @param {{ firestore: PrescriptionFirestore }} deps */
 const createValidatePinHandler =
   ({ firestore }) =>
+  /** @param {JsonRecord | null | undefined} data @param {CallableContextLike} [context] */
   async (data, context) => {
     await validatePinAgainstConfig(firestore, data?.pin, context);
     return { valid: true };
   };
 
+/** @param {PrescriptionAuthDeps} deps */
 const createListUploadPatientOptionsHandler =
   ({ firestore, resolveRoleForEmail }) =>
+  /** @param {JsonRecord | null | undefined} data @param {CallableContextLike} [context] */
   async (data, context) => {
     const payload = data || {};
     const access = await resolveUploadPickerAccess({
@@ -227,8 +263,10 @@ const createListUploadPatientOptionsHandler =
     };
   };
 
+/** @param {PrescriptionAccessDeps} deps */
 const createListUploadReadonlyRecordsHandler =
   ({ firestore, storage, resolveRoleForEmail }) =>
+  /** @param {JsonRecord | null | undefined} data @param {CallableContextLike} [context] */
   async (data, context) => {
     const payload = data || {};
     await resolveUploadPickerAccess({ firestore, context, payload, resolveRoleForEmail });
@@ -239,6 +277,7 @@ const createListUploadReadonlyRecordsHandler =
     return { date, records };
   };
 
+/** @param {JsonRecord} payload */
 const decodeAndValidateImagePayload = payload => ({
   fullBuffer: decodeBase64(payload.fullImageBase64, 'fullImageBase64'),
   thumbBuffer: decodeBase64(payload.thumbnailBase64, 'thumbnailBase64'),
@@ -246,6 +285,7 @@ const decodeAndValidateImagePayload = payload => ({
   height: positiveInteger(payload.fullImageHeight, 'fullImageHeight'),
 });
 
+/** @param {JsonRecord} payload */
 const resolveAssignmentScope = payload => {
   const explicitScope = optionalString(payload.assignmentScope, 64);
   if (explicitScope) {
@@ -263,6 +303,19 @@ const resolveAssignmentScope = payload => {
     : 'unassigned';
 };
 
+/**
+ * @param {{
+ *   prescriptionId: string;
+ *   payload: JsonRecord;
+ *   uploaderIdentity: Awaited<ReturnType<typeof resolveUploaderIdentity>>;
+ *   fullPath: string;
+ *   thumbPath: string;
+ *   fullByteSize: number;
+ *   width: number;
+ *   height: number;
+ *   createdAt: string;
+ * }} params
+ */
 const buildPrescriptionRecord = ({
   prescriptionId,
   payload,
@@ -304,11 +357,16 @@ const buildPrescriptionRecord = ({
   });
 };
 
+/** @param {PrescriptionAccessDeps} deps */
 const createSubmitHandler =
   ({ firestore, storage, resolveRoleForEmail }) =>
+  /** @param {JsonRecord | null | undefined} data @param {CallableContextLike} [context] */
   async (data, context) => {
     const payload = data || {};
-    if (!PRESCRIPTION_TYPES.has(payload.prescriptionType)) {
+    if (
+      typeof payload.prescriptionType !== 'string' ||
+      !PRESCRIPTION_TYPES.has(payload.prescriptionType)
+    ) {
       throw new HttpsError('invalid-argument', 'Tipo de receta inválido.');
     }
     const assignmentScope = resolveAssignmentScope(payload);
@@ -372,8 +430,10 @@ const createSubmitHandler =
     }
   };
 
+/** @param {PrescriptionAuthDeps} deps */
 const createSetPinHandler =
   ({ firestore, resolveRoleForEmail }) =>
+  /** @param {JsonRecord | null | undefined} data @param {CallableContextLike} [context] */
   async (data, context) => {
     requireAuthentication(context);
     const role = await resolveCallerRole(context, resolveRoleForEmail);
@@ -399,6 +459,7 @@ const createSetPinHandler =
     return { ok: true };
   };
 
+/** @param {PrescriptionAccessDeps} deps */
 const createPrescriptionAccessFunctions = ({ firestore, storage, resolveRoleForEmail }) => {
   const validatePinHandler = createValidatePinHandler({ firestore });
   const listPatientOptionsHandler = createListUploadPatientOptionsHandler({

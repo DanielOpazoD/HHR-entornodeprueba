@@ -2,6 +2,9 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { normalizeRecoveryEmail } = require('./accountPolicy');
 const { getGmailRestConfig, sendGmailMessage } = require('../mail/gmailRestClient');
 
+/**
+ * @returns {import('../mail/gmailRestClient').GmailRestCredentials}
+ */
 const assertRecoveryMailConfigured = () => {
   const config = getGmailRestConfig();
   if (!config) {
@@ -13,6 +16,10 @@ const assertRecoveryMailConfigured = () => {
   return config;
 };
 
+/**
+ * @param {{ email: string; code: string }} params
+ * @returns {Promise<void>}
+ */
 const sendRecoveryMail = async ({ email, code }) => {
   assertRecoveryMailConfigured();
   const recipient = normalizeRecoveryEmail(email);

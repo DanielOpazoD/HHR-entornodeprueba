@@ -59,27 +59,69 @@ const CLINICAL_DERIVED_PARTIAL_PATH_UNSUPPORTED = 'clinical_derived_partial_path
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * @typedef {import('./clinicalDerivedHolders').ClinicalDerivedEpisodeRef} ClinicalDerivedEpisodeRef
+ * @typedef {import('./clinicalDerivedSplitWritePlan').ClinicalDerivedLayout} ClinicalDerivedLayout
+ * @typedef {import('./clinicalDerivedSplitWritePlan').ResolvedWriteLayoutState} ResolvedWriteLayoutState
+ * @typedef {import('./clinicalDerivedSplitWritePlan').SupportedWriteLayoutState} SupportedWriteLayoutState
+ * @typedef {import('./clinicalDerivedSplitWritePlan').ClinicalDerivedTelemetry} ClinicalDerivedTelemetry
+ * @typedef {import('./clinicalDerivedSplitWritePlan').DocumentGetterFn} DocumentGetterFn
+ * @typedef {{
+ *   bedId: string,
+ *   clinicalCrib?: boolean,
+ *   fields: JsonRecord,
+ * }} ClinicalBatchTargetLike
+ * @typedef {{
+ *   date: string,
+ *   mutationId?: string | null,
+ *   targets: ClinicalBatchTargetLike[],
+ * }} ClinicalBatchPayloadLike
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
 const isIsoCalendarDay = value => {
   if (typeof value !== 'string' || !ISO_DAY.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00.000Z`);
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 };
 
-/** D5: start date of the split, read on every call. Anything but a strict date leaves it off. */
+/**
+ * D5: start date of the split, read on every call. Anything but a strict date leaves it off.
+ *
+ * @returns {string | null}
+ */
 const readClinicalDerivedSplitFrom = () => {
   const value = process.env[CLINICAL_DERIVED_SPLIT_FROM_ENV];
   return isIsoCalendarDay(value) ? value : null;
 };
 
-/** Decided by the target date, never by the run's authority or source date. */
+/**
+ * Decided by the target date, never by the run's authority or source date.
+ *
+ * @param {unknown} date
+ * @returns {boolean}
+ */
 const isClinicalDerivedSplitDate = date => {
   const from = readClinicalDerivedSplitFrom();
   return typeof from === 'string' && isIsoCalendarDay(date) && date >= from;
 };
 
-/** Day carries a marker, supported or not: its writes follow the split layout, never the switch. */
+/**
+ * Day carries a marker, supported or not: its writes follow the split layout, never the switch.
+ *
+ * @param {unknown} record
+ * @returns {boolean}
+ */
 const isClinicalDerivedSplitDay = record => readClinicalDerivedLayout(record).status !== 'unmarked';
 
+/**
+ * @param {string} reason
+ * @param {string} message
+ * @returns {HttpsError}
+ */
 const failedPrecondition = (reason, message) => {
   const error = new HttpsError('failed-precondition', `${reason}: ${message}`);
   // Closed enum for functionsTelemetry (e.g. `client_outdated`); the message never goes there.
@@ -87,12 +129,16 @@ const failedPrecondition = (reason, message) => {
   return error;
 };
 
+/** @returns {ClinicalDerivedLayout} */
 const freshLayout = () => buildClinicalDerivedLayout(crypto.randomUUID());
 
 /**
  * Layout a moved-field write applies to its target day: the day's own marker (`marked`), a fresh
  * one when this write marks the day (`marking`: unmarked and dated on or after the start), a
  * marker this code does not understand (`unsupported`), or null: embedded, as before the split.
+ *
+ * @param {{ record: unknown, date: string }} params
+ * @returns {ResolvedWriteLayoutState | null}
  */
 const resolveWriteLayout = ({ record, date }) => {
   const current = readClinicalDerivedLayout(record);
@@ -101,6 +147,10 @@ const resolveWriteLayout = ({ record, date }) => {
   return isClinicalDerivedSplitDate(date) ? { status: 'marking', layout: freshLayout() } : null;
 };
 
+/**
+ * @param {ResolvedWriteLayoutState} state
+ * @returns {SupportedWriteLayoutState}
+ */
 const assertLayoutSupported = state => {
   if (state.status === 'unsupported') {
     throw failedPrecondition(
@@ -108,11 +158,17 @@ const assertLayoutSupported = state => {
       'this day uses a clinical data layout this server does not support.'
     );
   }
+  return state;
 };
 
 // D7: the published minimum client version is only advice; this per-request check is the fence.
+/**
+ * @param {unknown} data
+ * @returns {void}
+ */
 const assertClientVersion = data => {
-  if (!meetsClinicalDerivedClientVersion(data?.[CLIENT_RUNTIME_CONTRACT_VERSION_FIELD])) {
+  const version = isPlainObject(data) ? data[CLIENT_RUNTIME_CONTRACT_VERSION_FIELD] : undefined;
+  if (!meetsClinicalDerivedClientVersion(version)) {
     throw failedPrecondition(
       CLINICAL_DERIVED_CLIENT_OUTDATED,
       'reload the app before writing clinical data on this day.'
@@ -120,13 +176,19 @@ const assertClientVersion = data => {
   }
 };
 
-/** Runs after the idempotency classification, so a confirmed retry never reaches it. */
+/**
+ * Runs after the idempotency classification, so a confirmed retry never reaches it.
+ *
+ * @param {{ state: ResolvedWriteLayoutState, data: unknown }} params
+ * @returns {SupportedWriteLayoutState}
+ */
 const assertSplitWriteAccepted = ({ state, data }) => {
-  assertLayoutSupported(state);
+  const supported = assertLayoutSupported(state);
   assertClientVersion(data);
+  return supported;
 };
 
-/** @param {{ FieldValue?: any }} [options] */
+/** @param {{ FieldValue?: FirestoreFieldValueStaticLike }} [options] */
 const createClinicalDerivedStore = ({ FieldValue } = {}) => {
   const deleteField = () => {
     if (typeof FieldValue?.delete !== 'function') {
@@ -138,6 +200,15 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
   /**
    * Guarded patch (Rayen fill in `off` and `shadow`). Null unless the patch writes a moved field on
    * a marked day or on a day it marks. Call after the idempotency check and before any write.
+   *
+   * @param {{
+   *   transaction: FirestoreTransactionLike,
+   *   dayRef: FirestoreDocumentRefLike,
+   *   date: string,
+   *   remoteData: DailyRecordDoc,
+   *   patch: JsonRecord,
+   *   data: unknown,
+   * }} params
    */
   const preparePatchSplit = async ({ transaction, dayRef, date, remoteData, patch, data }) => {
     const writes = Object.keys(patch).flatMap(path => {
@@ -147,7 +218,7 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
     if (writes.length === 0) return null;
     const state = resolveWriteLayout({ record: remoteData, date });
     if (!state) return null;
-    assertSplitWriteAccepted({ state, data });
+    const supportedState = assertSplitWriteAccepted({ state, data });
     if (writes.some(({ moved }) => !moved.whole)) {
       // Unreachable today: guarded patches take whole fields, and other paths to these fields need
       // the schema-v2 fence, which refuses them. Fail closed with its own reason if that changes.
@@ -159,7 +230,12 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
 
     const holders = splittableHolders(remoteData);
     const writtenKeys = new Set(writes.map(({ moved }) => moved.key));
-    const episodes = [...writtenKeys].map(key => holders.get(key)).filter(Boolean);
+    const episodes = [...writtenKeys]
+      .map(key => holders.get(key))
+      .filter(
+        /** @returns {episode is ClinicalDerivedEpisodeRef} */
+        episode => Boolean(episode)
+      );
     const splitKeys = new Set(episodes.map(({ bedId, target }) => holderKey(bedId, target)));
     const patchedFields = new Set(writes.map(({ moved }) => `${moved.key}|${moved.field}`));
     const docs = await readEpisodeDocs({
@@ -168,11 +244,18 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
       episodeIds: episodes.map(episode => episode.clinicalEpisodeId),
     });
     const view = combinedView(remoteData, docs);
-    const displaced = displacedDocsOf({ docs, episodes, date, layout: state.layout });
+    const displaced = displacedDocsOf({ docs, episodes, date, layout: supportedState.layout });
 
+    /**
+     * @param {{
+     *   patchedRecord: DailyRecordDoc,
+     *   now: unknown,
+     *   mutationId?: string | null,
+     * }} params
+     */
     const plan = ({ patchedRecord, now, mutationId }) => {
       const write = buildSplitWrite({
-        state,
+        state: supportedState,
         dayRef,
         date,
         remoteData,
@@ -200,13 +283,19 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
       return {
         ...write,
         // D8: the day exactly as this update leaves it.
-        persistedRecord: {
+        persistedRecord: /** @type {DailyRecordDoc} */ ({
           ...mapHolders(patchedRecord, (holder, bedId, target) =>
             splitKeys.has(holderKey(bedId, target)) ? withMovedFieldsOf(holder, null) : holder
           ),
           ...write.marker,
-        },
-        /** Moves the split paths out of the day update and writes the episode documents. */
+        }),
+        /**
+         * Moves the split paths out of the day update and writes the episode documents.
+         *
+         * @param {FirestoreTransactionLike} txn
+         * @param {JsonRecord} txnUpdate
+         * @returns {void}
+         */
         apply: (txn, txnUpdate) => {
           writes
             .filter(({ moved }) => splitKeys.has(moved.key))
@@ -224,7 +313,7 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
 
     return {
       telemetry: splitTelemetry({
-        state,
+        state: supportedState,
         splitEpisodes: episodes.length,
         embeddedEpisodes: writtenKeys.size - episodes.length,
         view,
@@ -239,6 +328,13 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
    * marks. Reads the targets' documents right after the day. After the idempotency classification
    * `assertSupported` fails closed on an unknown marker; `assertAccepted` (D7) runs after the
    * canonical no-op, so a request that writes nothing is never fenced.
+   *
+   * @param {{
+   *   get: DocumentGetterFn,
+   *   dayRef: FirestoreDocumentRefLike,
+   *   remoteData: JsonRecord,
+   *   payload: ClinicalBatchPayloadLike,
+   * }} params
    */
   const prepareBatchSplit = async ({ get, dayRef, remoteData, payload }) => {
     const movedKeys = new Set(
@@ -252,7 +348,12 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
 
     const holders = splittableHolders(remoteData);
     const episodes = state.layout
-      ? [...movedKeys].map(key => holders.get(key)).filter(Boolean)
+      ? [...movedKeys]
+          .map(key => holders.get(key))
+          .filter(
+            /** @returns {episode is ClinicalDerivedEpisodeRef} */
+            episode => Boolean(episode)
+          )
       : [];
     const splitKeys = new Set(episodes.map(({ bedId, target }) => holderKey(bedId, target)));
     const docs = await readEpisodeDocs({
@@ -263,9 +364,13 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
     const view = combinedView(remoteData, docs);
     const displaced = displacedDocsOf({ docs, episodes, date: payload.date, layout: state.layout });
 
+    /**
+     * @param {{ record: JsonRecord, now: unknown }} params
+     */
     const finalize = ({ record, now }) => {
+      const supportedState = assertLayoutSupported(state);
       const write = buildSplitWrite({
-        state,
+        state: supportedState,
         dayRef,
         date: payload.date,
         remoteData,
@@ -289,7 +394,11 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
       });
       return {
         ...write,
-        persistedRecord: { ...persisted, ...write.marker },
+        persistedRecord: /** @type {JsonRecord} */ ({ ...persisted, ...write.marker }),
+        /**
+         * @param {FirestoreTransactionLike} transaction
+         * @returns {void}
+         */
         writeDocs: transaction => docWrites.forEach(({ ref, data }) => transaction.set(ref, data)),
       };
     };
@@ -303,8 +412,13 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
         view,
         displaced,
       }),
-      assertSupported: () => assertLayoutSupported(state),
-      assertAccepted: data => assertSplitWriteAccepted({ state, data }),
+      assertSupported: () => {
+        assertLayoutSupported(state);
+      },
+      /** @param {unknown} data */
+      assertAccepted: data => {
+        assertSplitWriteAccepted({ state, data });
+      },
       finalize,
     };
   };
@@ -312,13 +426,20 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
   return { preparePatchSplit, prepareBatchSplit };
 };
 
+/**
+ * @param {JsonRecord} remoteData
+ * @param {JsonRecord} incoming
+ * @returns {Map<string, JsonRecord>}
+ */
 const remoteHoldersByEpisode = (remoteData, incoming) => {
+  /** @type {Map<string, JsonRecord>} */
   const byEpisode = new Map();
   // Same sources as preserveRayenClinicalFields (a restored movement, then the live census).
   [movementRestoreRecord(remoteData, incoming), remoteData].forEach(source => {
     Object.values(isPlainObject(source?.beds) ? source.beds : {}).forEach(bed => {
       [bed, isPlainObject(bed) ? bed.clinicalCrib : undefined].forEach(holder => {
-        const id = isPlainObject(holder) ? String(holder.clinicalEpisodeId ?? '').trim() : '';
+        if (!isPlainObject(holder)) return;
+        const id = String(holder.clinicalEpisodeId ?? '').trim();
         if (isClinicalDerivedDocId(id)) byEpisode.set(id, holder);
       });
     });
@@ -334,6 +455,17 @@ const remoteHoldersByEpisode = (remoteData, incoming) => {
  * marker and takes the moved fields of every episode from the remote by episode id only (a
  * crib<->bed move keeps the id), with or without the fence. An existing unmarked day is never
  * marked. Runs after the idempotency check.
+ *
+ * @param {{
+ *   snapshotExists: boolean,
+ *   remoteData: DailyRecordDoc,
+ *   incoming: DailyRecordDoc,
+ *   record: DailyRecordDoc,
+ *   date: string,
+ *   data: unknown,
+ *   keepsClientMovedFields: boolean,
+ * }} params
+ * @returns {{ record: DailyRecordDoc, telemetry: ClinicalDerivedTelemetry | null }}
  */
 const settleClinicalDerivedFullSave = ({
   snapshotExists,
@@ -344,6 +476,7 @@ const settleClinicalDerivedFullSave = ({
   data,
   keepsClientMovedFields,
 }) => {
+  /** @type {DailyRecordDoc} */
   const next = { ...record };
   delete next[CLINICAL_DERIVED_LAYOUT_FIELD];
   if (!snapshotExists) {
@@ -351,7 +484,11 @@ const settleClinicalDerivedFullSave = ({
     const beds = Object.values(isPlainObject(next.beds) ? next.beds : {});
     if (
       keepsClientMovedFields &&
-      beds.some(bed => embedsMovedField(bed) || embedsMovedField(bed?.clinicalCrib))
+      beds.some(
+        bed =>
+          embedsMovedField(bed) ||
+          embedsMovedField(isPlainObject(bed) ? bed.clinicalCrib : undefined)
+      )
     ) {
       assertClientVersion(data);
     }
@@ -385,6 +522,13 @@ const settleClinicalDerivedFullSave = ({
 /**
  * Creation: the prior day as the trusted carryover must see it, with its documents overlaid when
  * it is marked. Read before the first write of the transaction.
+ *
+ * @param {{
+ *   transaction: FirestoreTransactionLike,
+ *   priorRef: FirestoreDocumentRefLike,
+ *   priorData: DailyRecordDoc | undefined,
+ * }} params
+ * @returns {Promise<DailyRecordDoc | undefined>}
  */
 const readPriorDayForCarryover = async ({ transaction, priorRef, priorData }) => {
   const layout = readClinicalDerivedLayout(priorData);
@@ -398,11 +542,11 @@ const readPriorDayForCarryover = async ({ transaction, priorRef, priorData }) =>
   const docs = await readEpisodeDocs({
     get: reference => transaction.get(reference),
     dayRef: priorRef,
-    episodeIds: collectClinicalDerivedEpisodes(priorData).episodes.map(
-      episode => episode.clinicalEpisodeId
-    ),
+    episodeIds: /** @type {ClinicalDerivedEpisodeRef[]} */ (
+      collectClinicalDerivedEpisodes(priorData).episodes
+    ).map(episode => episode.clinicalEpisodeId),
   });
-  return combinedView(priorData, docs).record;
+  return /** @type {DailyRecordDoc} */ (combinedView(priorData || {}, docs).record);
 };
 
 module.exports = {

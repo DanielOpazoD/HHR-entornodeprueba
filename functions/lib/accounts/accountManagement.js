@@ -18,12 +18,30 @@ const {
   RECOVERY_DELAY_MS,
 } = require('./accountCredentialOperation');
 
+/**
+ * @typedef {{
+ *   name?: unknown;
+ *   role?: unknown;
+ * }} AccountProfileInput
+ * @typedef {{
+ *   uid?: unknown;
+ *   action?: unknown;
+ *   name?: unknown;
+ *   role?: unknown;
+ * }} ManageAccountInput
+ */
+
+/**
+ * @param {AccountProfileInput | null | undefined} data
+ * @returns {{ name: string; role: string }}
+ */
 const accountProfile = data => {
   const name = typeof data?.name === 'string' ? data.name.trim() : '';
   const role = data?.role ?? 'nurse_hospital';
   if (
     name.length < 3 ||
     name.length > 120 ||
+    typeof role !== 'string' ||
     !MANAGED_ASSIGNABLE_ROLES.has(role) ||
     role === 'unauthorized'
   )
@@ -33,20 +51,40 @@ const accountProfile = data => {
 
 // Old suspensions did not retain their prior state. Only a matching previous Auth
 // version proves that the last operation suspended an established password.
+/**
+ * @param {import('./accountPolicy').AccountAccessDoc} account
+ * @param {import('./accountPolicy').AccountAuthUserRecord | null | undefined} user
+ * @returns {'active' | 'pending' | null}
+ */
 const resumableStatus = (account, user) => {
-  if (['active', 'pending'].includes(account.suspendedFrom)) return account.suspendedFrom;
+  if (account.suspendedFrom === 'active' || account.suspendedFrom === 'pending') {
+    return account.suspendedFrom;
+  }
+  const claimVersion = user?.customClaims?.hhrAccountVersion;
   return user?.disabled === true &&
-    Number.isSafeInteger(user.customClaims?.hhrAccountVersion) &&
-    user.customClaims.hhrAccountVersion === account.version - 1 &&
-    user.customClaims.role === account.role
+    typeof claimVersion === 'number' &&
+    Number.isSafeInteger(claimVersion) &&
+    claimVersion === account.version - 1 &&
+    user.customClaims?.role === account.role
     ? 'active'
     : null;
 };
 
 // Called only after the administration endpoint has verified a recent administrator session.
+/**
+ * @param {{
+ *   auth: import('./accountPolicy').AccountAuth;
+ *   firestore: import('./accountPolicy').AccountFirestore;
+ *   now: () => number;
+ * }} deps
+ * @param {ManageAccountInput} data
+ * @param {import('./accountPolicy').AccountCallableContext} context
+ */
 const manageAccountProfile = async ({ auth, firestore, now }, data, context) => {
   const { uid, action } = data;
   if (typeof uid !== 'string' || !/^hhrn_[a-f0-9-]{36}$/.test(uid)) throw genericFailure();
+  const actorUid = context.auth?.uid;
+  if (typeof action !== 'string' || !actorUid) throw genericFailure();
   const profile = action === 'update' ? accountProfile(data) : null;
   const existingAuth = action === 'enable' ? await auth.getUser(uid) : null;
   if (action === 'repair_reset') await repairCredentialOperation({ auth, firestore, now }, uid);
@@ -54,12 +92,15 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
   const ref = firestore.collection(ACCESS).doc(uid);
   const at = now();
   const transition = await firestore.runTransaction(async tx => {
-    const current = (await tx.get(ref)).data();
+    const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+      (await tx.get(ref)).data()
+    );
     const retryDelete =
       action === 'delete' &&
       current?.status === 'retired' &&
       (!current.credentialOperation ||
-        (Number.isFinite(current.credentialStartedAt) &&
+        (typeof current.credentialStartedAt === 'number' &&
+          Number.isFinite(current.credentialStartedAt) &&
           at >= current.credentialStartedAt + RECOVERY_DELAY_MS));
     if (
       !current ||
@@ -72,6 +113,7 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
     if (action === 'enable' && current.status !== 'suspended') throw genericFailure();
     const version = current.version + 1;
     const reset = action === 'reset' || action === 'repair_reset';
+    /** @type {import('./accountPolicy').AccountStatus} */
     const status =
       action === 'delete'
         ? 'retired'
@@ -96,7 +138,7 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
     });
     const auditRef = firestore.collection('hhr_account_audit').doc();
     tx.create(auditRef, {
-      actorUid: context.auth.uid,
+      actorUid,
       targetUid: uid,
       action,
       at,
@@ -135,7 +177,9 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
   const completedAt = now();
   const initialPasswordExpiresAt = transition.reset ? completedAt + INITIAL_PASSWORD_MS : null;
   const valid = await firestore.runTransaction(async tx => {
-    const current = (await tx.get(ref)).data();
+    const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+      (await tx.get(ref)).data()
+    );
     if (current?.credentialOperation !== operationId) throw genericFailure();
     if (current.version !== transition.version || current.status !== transition.status)
       return false;

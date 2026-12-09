@@ -14,12 +14,72 @@ const SPECIALTIES = new Set([
   'Odontología',
   'Otro',
 ]);
+/** @typedef {'bed' | 'clinicalCrib'} SpecialtyTarget */
+/**
+ * @typedef {{
+ *   schemaVersion: 3,
+ *   episodeId: string,
+ *   decisionId: string,
+ *   recordDate: string,
+ *   source: 'manual' | 'rule' | 'manual_ai',
+ *   actorUid?: string,
+ *   decidedAt?: unknown,
+ *   rule?: { id: string, revision: number, catalogRevision: number },
+ *   ai?: JsonRecord,
+ * }} SpecialtyAssignmentMeta
+ */
+/**
+ * @typedef {{
+ *   kind: 'manual' | 'accept_ai',
+ *   bedId: string,
+ *   target: SpecialtyTarget,
+ *   episodeId: string,
+ *   value: string,
+ *   expectedDecisionId: string | null,
+ *   requestId?: string,
+ * }} ParsedSpecialtyIntent
+ */
+/**
+ * @typedef {{
+ *   bedId: string,
+ *   target: SpecialtyTarget,
+ *   episodeId: string,
+ *   decisionId: string,
+ *   recordDate: string | undefined,
+ *   metadata: JsonRecord,
+ *   previousValue: string,
+ *   value: string,
+ *   source: 'manual' | 'manual_ai',
+ *   actorUid: string,
+ *   decidedAt: unknown,
+ *   ai?: JsonRecord,
+ * }} SpecialtyDecisionAuditEntry
+ */
+
+/** @type {readonly SpecialtyTarget[]} */
 const TARGETS = ['bed', 'clinicalCrib'];
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const text = value => (typeof value === 'string' ? value.trim() : '');
+/**
+ * @param {unknown} value
+ * @returns {value is JsonRecord}
+ */
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
 const isValidSpecialtyDecisionId = value => /^[A-Za-z0-9_-]{1,120}$/.test(text(value));
 
 class SpecialtyDecisionError extends Error {
+  /**
+   * @param {import('firebase-functions/v2/https').FunctionsErrorCode} code
+   * @param {string} message
+   * @param {string} [reason]
+   */
   constructor(code, message, reason) {
     super(message);
     this.name = 'SpecialtyDecisionError';
@@ -28,36 +88,57 @@ class SpecialtyDecisionError extends Error {
   }
 }
 
-const getPatient = (record, bedId, target) =>
-  target === 'clinicalCrib' ? record?.beds?.[bedId]?.clinicalCrib : record?.beds?.[bedId];
+/**
+ * @template {DailyRecordDoc | JsonRecord | null | undefined} T
+ * @param {T} record
+ * @param {string} bedId
+ * @param {string} target
+ * @returns {0 extends 1 & NonNullable<T>['beds'] ? any : DailyRecordPatientDoc | null | undefined}
+ */
+const getPatient = (record, bedId, target) => {
+  const beds = /** @type {Record<string, DailyRecordPatientDoc | undefined> | undefined} */ (
+    record?.beds
+  );
+  return /** @type {any} */ (
+    target === 'clinicalCrib' ? beds?.[bedId]?.clinicalCrib : beds?.[bedId]
+  );
+};
 
+/**
+ * @param {unknown} value
+ * @returns {ParsedSpecialtyIntent | null}
+ */
 const parseSpecialtyIntent = value => {
   if (value === undefined || value === null) return null;
-  if (
-    !object(value) ||
-    !['manual', 'accept_ai'].includes(value.kind) ||
-    !TARGETS.includes(value.target)
-  ) {
+  if (!object(value)) {
+    throw new SpecialtyDecisionError('invalid-argument', 'Invalid specialty intent.');
+  }
+  const kind = value.kind === 'manual' || value.kind === 'accept_ai' ? value.kind : null;
+  const target = value.target === 'bed' || value.target === 'clinicalCrib' ? value.target : null;
+  if (!kind || !target) {
     throw new SpecialtyDecisionError('invalid-argument', 'Invalid specialty intent.');
   }
   const bedId = text(value.bedId);
   const episodeId = text(value.episodeId);
-  const specialty = value.value;
+  const specialty = typeof value.value === 'string' ? value.value : null;
+  const expectedDecisionId =
+    value.expectedDecisionId === null ||
+    (typeof value.expectedDecisionId === 'string' && value.expectedDecisionId.length <= 120)
+      ? value.expectedDecisionId
+      : undefined;
   if (
     !bedId ||
     bedId.includes('.') ||
     !episodeId ||
     episodeId.length > 160 ||
+    specialty === null ||
     !SPECIALTIES.has(specialty) ||
-    !(
-      value.expectedDecisionId === null ||
-      (typeof value.expectedDecisionId === 'string' && value.expectedDecisionId.length <= 120)
-    )
+    expectedDecisionId === undefined
   ) {
     throw new SpecialtyDecisionError('invalid-argument', 'Invalid specialty intent fields.');
   }
   if (
-    value.kind === 'accept_ai' &&
+    kind === 'accept_ai' &&
     (typeof value.requestId !== 'string' ||
       !/^[A-Za-z0-9_-]{12,100}$/.test(value.requestId) ||
       !specialty ||
@@ -66,30 +147,45 @@ const parseSpecialtyIntent = value => {
     throw new SpecialtyDecisionError('invalid-argument', 'Invalid Jev acceptance.');
   }
   return {
-    kind: value.kind,
+    kind,
     bedId,
-    target: value.target,
+    target,
     episodeId,
     value: specialty,
-    expectedDecisionId: value.expectedDecisionId,
-    ...(value.kind === 'accept_ai' ? { requestId: value.requestId } : {}),
+    expectedDecisionId,
+    ...(kind === 'accept_ai' ? { requestId: /** @type {string} */ (value.requestId) } : {}),
   };
 };
 
 // Firestore maps and validated clients may enumerate the same keys differently.
 // Compare values and types; ordering of object keys is not a clinical change.
+/**
+ * @param {unknown} left
+ * @param {unknown} right
+ * @returns {boolean}
+ */
 const sameMeta = (left, right) => isDeepStrictEqual(left ?? null, right ?? null);
+/**
+ * @param {unknown} meta
+ * @param {DailyRecordPatientDoc | JsonRecord | null | undefined} patient
+ * @returns {meta is SpecialtyAssignmentMeta}
+ */
 const validExistingMeta = (meta, patient) =>
   object(meta) &&
   meta.schemaVersion === 3 &&
   text(meta.episodeId) === text(patient?.clinicalEpisodeId) &&
   Boolean(text(meta.decisionId)) &&
   /^\d{4}-\d{2}-\d{2}$/.test(text(meta.recordDate)) &&
-  ['manual', 'rule', 'manual_ai'].includes(meta.source);
+  (meta.source === 'manual' || meta.source === 'rule' || meta.source === 'manual_ai');
 
 // An episode-less record can still be an occupied legacy patient. Preserve its
 // scalar only when the occupant and admission anchor are unchanged; otherwise
 // require a confirmed episode instead of carrying it to a replacement patient.
+/**
+ * @param {DailyRecordPatientDoc | JsonRecord | null | undefined} remote
+ * @param {DailyRecordPatientDoc | JsonRecord | null | undefined} candidate
+ * @returns {boolean}
+ */
 const sameLegacyOccupant = (remote, candidate) => {
   const name = text(remote?.patientName).toLowerCase();
   const candidateName = text(candidate?.patientName).toLowerCase();
@@ -111,6 +207,11 @@ const sameLegacyOccupant = (remote, candidate) => {
   );
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {(entry: { bedId: string, target: SpecialtyTarget, patient: DailyRecordPatientDoc }) => void} fn
+ * @returns {void}
+ */
 const eachTarget = (record, fn) => {
   for (const bedId of Object.keys(record?.beds || {})) {
     for (const target of TARGETS) {
@@ -125,17 +226,18 @@ const eachTarget = (record, fn) => {
  * No metadata supplied by a client is promoted to trusted provenance.
  *
  * @param {{
- *   remoteRecord: any,
- *   priorRecord?: any,
- *   candidate: any,
- *   intent?: any,
- *   patch?: any,
- *   actorUid?: any,
- *   mutationId?: any,
- *   now?: any,
- *   aiDecision?: any,
+ *   remoteRecord: DailyRecordDoc | JsonRecord | null | undefined,
+ *   priorRecord?: DailyRecordDoc | JsonRecord | null | undefined,
+ *   candidate: DailyRecordDoc,
+ *   intent?: ParsedSpecialtyIntent | null,
+ *   patch?: JsonRecord | null,
+ *   actorUid?: string | null,
+ *   mutationId?: string | null,
+ *   now?: unknown,
+ *   aiDecision?: JsonRecord | null,
  *   guardScalarChanges?: boolean,
  * }} params
+ * @returns {SpecialtyDecisionAuditEntry[]}
  */
 const protectSpecialtyDecisions = ({
   remoteRecord,
@@ -150,6 +252,7 @@ const protectSpecialtyDecisions = ({
   guardScalarChanges = true,
 }) => {
   const restoredRecord = movementRestoreRecord(remoteRecord, candidate);
+  /** @type {SpecialtyDecisionAuditEntry[]} */
   const decisions = [];
   let intentApplied = false;
   if (intent) {
@@ -172,14 +275,14 @@ const protectSpecialtyDecisions = ({
     const remote = getPatient(remoteRecord, bedId, target);
     const episodeId = text(patient.clinicalEpisodeId);
     const remoteEpisodeId = text(remote?.clinicalEpisodeId);
-    const sameEpisode = episodeId && episodeId === remoteEpisodeId;
+    const sameEpisode = Boolean(episodeId && episodeId === remoteEpisodeId);
     const isIntentTarget = Boolean(intent && intent.bedId === bedId && intent.target === target);
     const scalarPath =
       target === 'clinicalCrib'
         ? `beds.${bedId}.clinicalCrib.specialty`
         : `beds.${bedId}.specialty`;
 
-    if (isIntentTarget) {
+    if (isIntentTarget && intent) {
       if (!sameEpisode || !object(remote) || !episodeId || intent.episodeId !== episodeId) {
         throw new SpecialtyDecisionError('aborted', 'Specialty episode changed.');
       }
@@ -195,6 +298,7 @@ const protectSpecialtyDecisions = ({
           'Specialty intent does not match patch.'
         );
       }
+      const validActorUid = /** @type {string} */ (actorUid);
       const currentMeta = validExistingMeta(remote.specialtyAssignment, remote)
         ? remote.specialtyAssignment
         : null;
@@ -222,13 +326,15 @@ const protectSpecialtyDecisions = ({
       }
       // Malformed metadata or a legacy scalar is protected but can be corrected
       // by an explicit human action from a fresh authoritative view.
+      /** @type {'manual' | 'manual_ai'} */
+      const source = intent.kind === 'accept_ai' ? 'manual_ai' : 'manual';
       const nextMeta = {
         schemaVersion: 3,
         episodeId,
         decisionId: mutationId,
         recordDate: candidate.date,
-        source: intent.kind === 'accept_ai' ? 'manual_ai' : 'manual',
-        actorUid,
+        source,
+        actorUid: validActorUid,
         decidedAt: now,
         ...(aiDecision ? { ai: aiDecision } : {}),
       };
@@ -255,8 +361,8 @@ const protectSpecialtyDecisions = ({
         metadata: nextMeta,
         previousValue: text(remote.specialty),
         value: intent.value,
-        source: nextMeta.source,
-        actorUid,
+        source,
+        actorUid: validActorUid,
         decidedAt: now,
         ...(aiDecision ? { ai: aiDecision } : {}),
       });
@@ -264,7 +370,7 @@ const protectSpecialtyDecisions = ({
       return;
     }
 
-    if (sameEpisode) {
+    if (sameEpisode && remote) {
       if (remote.specialtyAssignment !== undefined) {
         // Preserve trusted metadata even when an old client submits a full
         // snapshot that omitted it. Reject attempts to alter it.
@@ -332,6 +438,7 @@ const protectSpecialtyDecisions = ({
     }
 
     if (
+      remote &&
       remoteEpisodeId &&
       !episodeId &&
       (text(patient.patientName) || text(patient.rut)) &&
@@ -345,6 +452,7 @@ const protectSpecialtyDecisions = ({
 
     // Movement or day-copy may carry an already confirmed decision. A truly
     // new episode starts pending; a client-supplied scalar is never authority.
+    /** @type {DailyRecordPatientDoc | null} */
     let prior = null;
     let priorFromPreviousDay = false;
     if (episodeId) {
@@ -358,6 +466,7 @@ const protectSpecialtyDecisions = ({
       }
     }
     if (!prior && priorRecord && (text(patient.patientName) || text(patient.rut))) {
+      /** @type {DailyRecordPatientDoc[]} */
       const legacyMatches = [];
       eachTarget(priorRecord, ({ patient: previous }) => {
         // Old censuses may have a human-selected scalar without episode metadata.
@@ -375,7 +484,7 @@ const protectSpecialtyDecisions = ({
         }
       });
       if (legacyMatches.length === 1) {
-        prior = legacyMatches[0];
+        prior = legacyMatches[0] ?? null;
         priorFromPreviousDay = true;
       }
     }

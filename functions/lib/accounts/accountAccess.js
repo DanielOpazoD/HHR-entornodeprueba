@@ -1,9 +1,20 @@
 const { ACCESS, POLICY, hasCurrentAccountSession, protectedRole } = require('./accountPolicy');
 
+/**
+ * @param {import('./accountPolicy').AccountAccessDoc | JsonRecord | null | undefined} account
+ * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
+ * @param {number} [now]
+ * @returns {string}
+ */
 const resolveCurrentIndividualAccountRole = (account, context, now = Date.now()) =>
   hasCurrentAccountSession(account, context, now) ? account.role : 'unauthorized';
 
 // null means the legacy policy applies; unauthorized is a definitive denial.
+/**
+ * @param {import('./accountPolicy').AccountFirestore} firestore
+ * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
+ * @returns {Promise<string | null>}
+ */
 const resolveIndividualAccountRole = async (firestore, context) => {
   if (!context?.auth?.uid) return null;
   const account = await firestore.collection(ACCESS).doc(context.auth.uid).get();

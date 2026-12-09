@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "lib/daily-record/**/*.js",
+    "lib/accounts/**/*.js",
+    "lib/prescriptions/**/*.js",
+    "types/**/*.d.ts"
+  ],
+  "exclude": ["node_modules", "lib/generated/**"]
+}

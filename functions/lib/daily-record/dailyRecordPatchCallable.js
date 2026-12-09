@@ -59,13 +59,23 @@ const {
 } = require('./dailyRecordAuthorityOutcome');
 
 /**
+ * @typedef {import('../specialty/specialtyDecisionContract').ParsedSpecialtyIntent} ParsedSpecialtyIntent
+ */
+
+/**
  * @param {{
- *   firestore: any,
- *   Timestamp: any,
- *   FieldValue: any,
- *   resolveRoleForEmail: any,
- *   assertPatchBase?: (snapshot: any, data: any, transaction: any, context: any) => Promise<void> | void,
+ *   firestore: FirestoreLike,
+ *   Timestamp: FirestoreTimestampStaticLike,
+ *   FieldValue: FirestoreFieldValueStaticLike,
+ *   resolveRoleForEmail: ResolveRoleForEmailFn,
+ *   assertPatchBase?: (
+ *     snapshot: any,
+ *     data: any,
+ *     transaction: FirestoreTransactionLike,
+ *     context: CallableContextLike
+ *   ) => Promise<void> | void,
  * }} deps
+ * @returns {(data: unknown, context: CallableContextLike) => Promise<import('./dailyRecordAuthorityOutcome').AuthorityResponse>}
  */
 const createPatchHandler =
   ({ firestore, Timestamp, FieldValue, resolveRoleForEmail, assertPatchBase }) =>
@@ -80,6 +90,7 @@ const createPatchHandler =
     let txnMs = 0;
     let txnAttempts = 0;
     let historyMs = 0;
+    /** @type {JsonRecord | null} */
     let pendingHistoryData = null;
     const buildTimings = () => ({
       authMs,
@@ -87,17 +98,15 @@ const createPatchHandler =
       txnAttempts,
       historyMs,
     });
-    const {
-      date,
-      patch,
-      mode,
-      origin,
-      dryRun,
-      syncContract,
-      expectedLastUpdated,
-      intentionalBedClear,
-      specialtyIntent,
-    } = parsePatchPayload(data);
+    const parsed = parsePatchPayload(data);
+    const { date, mode, origin, dryRun, expectedLastUpdated } = parsed;
+    const patch = /** @type {JsonRecord} */ (parsed.patch);
+    const syncContract = /** @type {SyncContractInput | undefined} */ (parsed.syncContract);
+    const intentionalBedClear =
+      /** @type {import('./dailyRecordIntentionalBedClear').IntentionalBedClearRequest | null} */ (
+        parsed.intentionalBedClear
+      );
+    const specialtyIntent = /** @type {ParsedSpecialtyIntent | null} */ (parsed.specialtyIntent);
     const db = firestore;
     const hospitalRef = getHospitalRef(db);
     const docRef = hospitalRef.collection('dailyRecords').doc(date);
@@ -107,10 +116,15 @@ const createPatchHandler =
       specialtyIntent?.kind === 'accept_ai'
         ? hospitalRef.collection('specialtyAiRequests').doc(specialtyIntent.requestId)
         : null;
+    /** @type {import('./dailyRecordAuthorityOutcome').ClinicalAuthorityResult | undefined} */
     let authority;
+    /** @type {import('./dailyRecordAuthorityOutcome').ClinicalEpisodeCoverage | undefined} */
     let coverage;
+    /** @type {number | undefined} */
     let revision;
+    /** @type {import('./dailyRecordAuthorityOutcome').AuthorityRecordState | undefined} */
     let recordState;
+    /** @type {import('./clinicalDerivedSplitWritePlan').ClinicalDerivedTelemetry | undefined} */
     let clinicalDerivedTelemetry;
     const clinicalDerived = createClinicalDerivedStore({ FieldValue });
     const mutationId = normalizeShortString(syncContract?.mutationId);
@@ -136,7 +150,7 @@ const createPatchHandler =
         }
 
         if (assertPatchBase) await assertPatchBase(snapshot, data, transaction, context);
-        const remoteData = snapshot.data() || {};
+        const remoteData = /** @type {DailyRecordDoc} */ (snapshot.data() || {});
         if (
           hasAlreadyAppliedMutation({
             snapshot,
@@ -168,7 +182,8 @@ const createPatchHandler =
         const manualDecisionAudit =
           specialtyIntent?.kind === 'manual' &&
           specialtyEpisodeEnabled() &&
-          isValidSpecialtyDecisionId(syncContract?.mutationId)
+          isValidSpecialtyDecisionId(syncContract?.mutationId) &&
+          syncContract?.mutationId
             ? Promise.allSettled([
                 assertUnusedSpecialtyDecisionIds({
                   transaction,
@@ -188,11 +203,13 @@ const createPatchHandler =
             'Specialty policy must be published before clinical decisions.'
           );
         }
+        /** @type {JsonRecord | null} */
         let aiDecision = null;
         if (specialtyIntent?.kind === 'accept_ai') {
           const request = aiRequestSnapshot?.exists ? aiRequestSnapshot.data() : null;
           const policy = specialtyPolicySnapshot?.exists ? specialtyPolicySnapshot.data() : null;
           const patient = getPatient(remoteData, specialtyIntent.bedId, specialtyIntent.target);
+          /** @type {string | null | undefined} */
           let digest = null;
           try {
             digest = buildJevEvidence({
@@ -205,12 +222,18 @@ const createPatchHandler =
           } catch {
             /* Invalid catalog or evidence fails closed. */
           }
+          const expiresAt = String(request?.expiresAt);
+          const requestResult =
+            request?.result && typeof request.result === 'object'
+              ? /** @type {JsonRecord} */ (request.result)
+              : null;
           if (
             !specialtyEpisodeEnabled() ||
             process.env.HHR_JEV_CLINICAL_APPROVED !== 'enabled' ||
             !isCurrentRapaNuiDay(date) ||
             policy?.aiMode !== 'consultative' ||
             !request ||
+            !requestResult ||
             request.status !== 'complete' ||
             request.requesterUid !== context.auth?.uid ||
             request.date !== date ||
@@ -220,17 +243,17 @@ const createPatchHandler =
             request.policyRevision !== policy.revision ||
             request.digest !== digest ||
             !digest ||
-            !Number.isFinite(Date.parse(request.expiresAt)) ||
-            Date.parse(request.expiresAt) <= Date.now() ||
-            request.result?.specialty !== specialtyIntent.value ||
-            request.result?.choice === 'review_required'
+            !Number.isFinite(Date.parse(expiresAt)) ||
+            Date.parse(expiresAt) <= Date.now() ||
+            requestResult.specialty !== specialtyIntent.value ||
+            requestResult.choice === 'review_required'
           ) {
             throw new HttpsError('aborted', 'Jev suggestion is stale or unavailable.');
           }
           aiDecision = {
             requestId: specialtyIntent.requestId,
-            model: request.result.model,
-            promptVersion: request.result.promptVersion,
+            model: requestResult.model,
+            promptVersion: requestResult.promptVersion,
           };
         }
         const canonicalIntentionalBedClearPatch = assertIntentionalBedClearRequest({
@@ -265,11 +288,13 @@ const createPatchHandler =
         });
         clinicalDerivedTelemetry = derivedSplit?.telemetry;
         const now = resolveMonotonicTimestamp(Timestamp, remoteData.lastUpdated);
-        const patchedCandidate = applyPatchToRecord({
-          date,
-          remoteData,
-          patch: authorizedPatch,
-        });
+        const patchedCandidate = /** @type {DailyRecordDoc} */ (
+          applyPatchToRecord({
+            date,
+            remoteData,
+            patch: authorizedPatch,
+          })
+        );
         const patchedRecord =
           isRayenClinicalWriteFenceActive(policySnapshot) && !intentionalBedClear
             ? preserveRayenClinicalFields({
@@ -341,25 +366,32 @@ const createPatchHandler =
             )
             .map(([path]) => path),
         ];
-        patchedRecord.meta = buildNextMeta({
-          remoteData,
-          syncContract,
+        const nextMeta = /** @type {DailyRecordMetaDoc} */ (
+          buildNextMeta({
+            remoteData,
+            syncContract,
+            now,
+            record: patchedRecord,
+            writtenPaths,
+            fenced: isRayenClinicalWriteFenceActive(policySnapshot),
+            writerUid: context.auth?.uid,
+          })
+        );
+        patchedRecord.meta = nextMeta;
+        const derivedWrite = derivedSplit?.plan({
+          patchedRecord,
           now,
-          record: patchedRecord,
-          writtenPaths,
-          fenced: isRayenClinicalWriteFenceActive(policySnapshot),
-          writerUid: context.auth?.uid,
+          mutationId,
         });
-        const derivedWrite = derivedSplit?.plan({ patchedRecord, now, mutationId });
 
         authority = assertClinicalAuthority(patchedRecord);
         coverage = collectClinicalEpisodeCoverage(patchedRecord);
-        revision = patchedRecord.meta.revision;
+        revision = nextMeta.revision;
         recordState = buildAuthorityRecordState({
           // D8: on a split day, the day exactly as persisted (never an overlaid record).
           record: derivedWrite?.persistedRecord ?? patchedRecord,
           lastUpdated: now,
-          meta: patchedRecord.meta,
+          meta: nextMeta,
         });
 
         if (authority.status !== 'ok') {
@@ -380,6 +412,7 @@ const createPatchHandler =
         // canonicalizados en patchedRecord) en lugar de reescribir el registro
         // completo (~0,5MB): el documento resultante es idéntico al set()
         // anterior y el payload de la transacción baja de cientos de KB a KBs.
+        /** @type {JsonRecord} */
         const txnUpdate = { date, meta: patchedRecord.meta, lastUpdated: now };
         writtenPaths.forEach(path => {
           const finalValue = readValueAtPath(patchedRecord, path);
@@ -424,8 +457,12 @@ const createPatchHandler =
       return buildAuthorityResponse({
         date,
         mode,
-        authority,
-        coverage,
+        authority: /** @type {import('./dailyRecordAuthorityOutcome').ClinicalAuthorityResult} */ (
+          authority
+        ),
+        coverage: /** @type {import('./dailyRecordAuthorityOutcome').ClinicalEpisodeCoverage} */ (
+          coverage
+        ),
         revision,
         mutationId,
         recordState,

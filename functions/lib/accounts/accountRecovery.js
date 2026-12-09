@@ -15,12 +15,41 @@ const { credentialLock } = require('./accountCredentialOperation');
 const { sendRecoveryMail } = require('./accountRecoveryMail');
 const RECOVERY = 'hhr_account_recovery';
 
+/**
+ * @typedef {{
+ *   firestore: import('./accountPolicy').AccountFirestore;
+ *   now?: () => number;
+ *   sendMail?: (params: { email: string; code: string }) => Promise<void>;
+ *   finalizePassword: (
+ *     uid: string,
+ *     operationId: string,
+ *     password: string,
+ *     version: number
+ *   ) => Promise<{ credentialEmail: string }>;
+ * }} AccountRecoveryDependencies
+ * @typedef {{ rut?: unknown }} RequestRecoveryInput
+ * @typedef {{
+ *   rut?: unknown;
+ *   password?: unknown;
+ *   challengeId?: unknown;
+ *   code?: unknown;
+ * }} ResetPasswordInput
+ */
+
+/**
+ * @param {AccountRecoveryDependencies} deps
+ */
 const createAccountRecovery = ({
   firestore,
   now = Date.now,
   sendMail = sendRecoveryMail,
   finalizePassword,
 }) => {
+  /**
+   * @param {RequestRecoveryInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   * @returns {Promise<{ challengeId: string }>}
+   */
   const requestRecovery = async (data, context) => {
     const rut = normalizeRut(data?.rut);
     await rateLimit(firestore, context, `recovery-request:${digest(rut)}`);
@@ -37,22 +66,37 @@ const createAccountRecovery = ({
     return { challengeId };
   };
 
+  /**
+   * @param {string} challengeId
+   * @returns {Promise<void>}
+   */
   const deliverRecovery = async challengeId => {
     const code = String(randomInt(0, 100000000)).padStart(8, '0');
     const challengeRef = firestore.collection(RECOVERY).doc(challengeId);
     const delivery = await firestore.runTransaction(async tx => {
-      const challenge = (await tx.get(challengeRef)).data();
+      const challenge = /** @type {import('./accountPolicy').AccountRecoveryDoc | undefined} */ (
+        (await tx.get(challengeRef)).data()
+      );
       if (challenge?.status !== 'requested') return null;
       if (challenge.expiresAt <= now()) {
         tx.update(challengeRef, { status: 'expired' });
         return null;
       }
-      const uid = (await tx.get(firestore.collection(INDEX).doc(challenge.rutHash))).data()?.uid;
-      const current = uid ? (await tx.get(firestore.collection(ACCESS).doc(uid))).data() : null;
+      const uid = /** @type {string | undefined} */ (
+        (await tx.get(firestore.collection(INDEX).doc(challenge.rutHash))).data()?.uid
+      );
+      const current = uid
+        ? /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+            (await tx.get(firestore.collection(ACCESS).doc(uid))).data()
+          )
+        : null;
       const privateData = uid
-        ? (await tx.get(firestore.collection(PRIVATE).doc(uid))).data()
+        ? /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
+            (await tx.get(firestore.collection(PRIVATE).doc(uid))).data()
+          )
         : null;
       if (
+        !uid ||
         current?.status !== 'active' ||
         current.credentialOperation ||
         !privateData?.recoveryEmail
@@ -76,7 +120,9 @@ const createAccountRecovery = ({
     } catch {
       // An uncertain send cannot be represented as a delivered/usable challenge.
       await firestore.runTransaction(async tx => {
-        const challenge = (await tx.get(challengeRef)).data();
+        const challenge = /** @type {import('./accountPolicy').AccountRecoveryDoc | undefined} */ (
+          (await tx.get(challengeRef)).data()
+        );
         if (challenge?.status === 'issued') {
           tx.update(challengeRef, { status: 'delivery_failed' });
           audit(
@@ -92,10 +138,17 @@ const createAccountRecovery = ({
     }
   };
 
+  /**
+   * @param {ResetPasswordInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   * @returns {Promise<{ credentialEmail: string }>}
+   */
   const resetPassword = async (data, context) => {
     const rut = normalizeRut(data?.rut);
     await rateLimit(firestore, context, `recovery-reset:${digest(rut)}`);
     assertPassword(data?.password);
+    const nextPassword = data?.password;
+    if (typeof nextPassword !== 'string') throw genericFailure();
     const id = data?.challengeId;
     const code = data?.code;
     if (
@@ -108,7 +161,9 @@ const createAccountRecovery = ({
     const challengeRef = firestore.collection(RECOVERY).doc(id);
     const operationId = randomUUID();
     const claimed = await firestore.runTransaction(async tx => {
-      const challenge = (await tx.get(challengeRef)).data();
+      const challenge = /** @type {import('./accountPolicy').AccountRecoveryDoc | undefined} */ (
+        (await tx.get(challengeRef)).data()
+      );
       if (
         !challenge ||
         challenge.status === 'consumed' ||
@@ -119,11 +174,16 @@ const createAccountRecovery = ({
       // Unavailable requests perform the same reads and attempt writes as a wrong code.
       const uid = challenge.uid || `recovery-unavailable-${id}`;
       const ref = firestore.collection(ACCESS).doc(uid);
-      const account = (await tx.get(ref)).data();
-      const privateData = (await tx.get(firestore.collection(PRIVATE).doc(uid))).data();
-      const expectedHash = /^[a-f0-9]{64}$/.test(challenge.codeHash || '')
-        ? challenge.codeHash
-        : digest(`${id}:unavailable`);
+      const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+        (await tx.get(ref)).data()
+      );
+      const privateData = /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
+        (await tx.get(firestore.collection(PRIVATE).doc(uid))).data()
+      );
+      const expectedHash =
+        typeof challenge.codeHash === 'string' && /^[a-f0-9]{64}$/.test(challenge.codeHash)
+          ? challenge.codeHash
+          : digest(`${id}:unavailable`);
       const codeMatches = timingSafeEqual(
         Buffer.from(expectedHash),
         Buffer.from(digest(`${id}:${code}`))
@@ -135,7 +195,7 @@ const createAccountRecovery = ({
         account.version === challenge.version &&
         privateData?.rut === rut;
       // Commit failed attempts rather than throwing within the transaction and rolling them back.
-      if (!eligible || !codeMatches) {
+      if (!eligible || !codeMatches || !account || !challenge.uid) {
         tx.update(challengeRef, { attempts: challenge.attempts + 1 });
         return null;
       }
@@ -151,7 +211,7 @@ const createAccountRecovery = ({
       return { uid: challenge.uid, version };
     });
     if (!claimed) throw genericFailure();
-    return finalizePassword(claimed.uid, operationId, data.password, claimed.version);
+    return finalizePassword(claimed.uid, operationId, nextPassword, claimed.version);
   };
   return { requestRecovery, deliverRecovery, resetPassword };
 };

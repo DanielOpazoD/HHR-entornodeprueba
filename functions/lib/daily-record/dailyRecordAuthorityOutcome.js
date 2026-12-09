@@ -6,13 +6,80 @@ const { SpecialtyDecisionError } = require('../specialty/specialtyDecisionContra
 const { normalizeShortString } = require('./dailyRecordWriteRequest');
 const { collectChangedPaths } = require('./dailyRecordWriteRecordState');
 
+/**
+ * @typedef {{
+ *   type: string,
+ *   path: string,
+ *   bedId?: string,
+ *   episodeKey: string,
+ *   message: string,
+ * }} ClinicalAuthorityViolation
+ *
+ * @typedef {{
+ *   status: string,
+ *   violations: ClinicalAuthorityViolation[],
+ * }} ClinicalAuthorityResult
+ *
+ * @typedef {{
+ *   activePatients: number,
+ *   canonicalEpisodeIds: number,
+ *   fallbackEpisodeKeys: number,
+ *   degenerateFallbackEpisodeKeys: number,
+ * }} ClinicalEpisodeCoverage
+ *
+ * @typedef {{
+ *   lastUpdated: string,
+ *   meta: JsonRecord,
+ *   record: unknown,
+ * }} AuthorityRecordState
+ *
+ * @typedef {{
+ *   success: boolean,
+ *   date: string,
+ *   mode: string,
+ *   authorityStatus: string,
+ *   coverage: ClinicalEpisodeCoverage,
+ *   violations: Array<{ type: string, path: string, bedId?: string }>,
+ *   revision?: number,
+ *   mutationId?: string,
+ *   recordState?: AuthorityRecordState,
+ * }} AuthorityResponse
+ *
+ * @typedef {{
+ *   authMs: number,
+ *   txnMs: number,
+ *   txnAttempts: number,
+ *   historyMs: number,
+ * }} AuthorityTimings
+ */
+
+/**
+ * @param {unknown} error
+ * @returns {unknown}
+ */
 const asSpecialtyHttpsError = error => {
   if (error instanceof SpecialtyDecisionError) {
-    return new HttpsError(error.code, error.message, error.details);
+    return new HttpsError(
+      /** @type {import('firebase-functions/v2/https').FunctionsErrorCode} */ (error.code),
+      error.message,
+      error.details
+    );
   }
   return error;
 };
 
+/**
+ * @param {{
+ *   date: string,
+ *   mode: string,
+ *   authority: ClinicalAuthorityResult,
+ *   coverage: ClinicalEpisodeCoverage,
+ *   revision?: number,
+ *   mutationId?: string,
+ *   recordState?: AuthorityRecordState,
+ * }} params
+ * @returns {AuthorityResponse}
+ */
 const buildAuthorityResponse = ({
   date,
   mode,
@@ -22,6 +89,7 @@ const buildAuthorityResponse = ({
   mutationId,
   recordState,
 }) => {
+  /** @type {AuthorityResponse} */
   const response = {
     success: authority.status === 'ok' || authority.status === 'idempotent',
     date,
@@ -35,7 +103,7 @@ const buildAuthorityResponse = ({
     })),
   };
 
-  if (Number.isFinite(revision)) {
+  if (typeof revision === 'number' && Number.isFinite(revision)) {
     response.revision = revision;
   }
   if (mutationId) {
@@ -48,6 +116,7 @@ const buildAuthorityResponse = ({
   return response;
 };
 
+/** @type {ClinicalEpisodeCoverage} */
 const emptyCoverage = {
   activePatients: 0,
   canonicalEpisodeIds: 0,
@@ -55,16 +124,22 @@ const emptyCoverage = {
   degenerateFallbackEpisodeKeys: 0,
 };
 
+/** @type {ClinicalAuthorityResult} */
 const emptyAuthority = {
   status: 'blocked',
   violations: [],
 };
 
+/** @type {ClinicalAuthorityResult} */
 const idempotentAuthority = {
   status: 'idempotent',
   violations: [],
 };
 
+/**
+ * @param {unknown} errorMessage
+ * @returns {string | null}
+ */
 const sanitizeTelemetryErrorMessage = errorMessage => {
   if (typeof errorMessage !== 'string') return null;
   const trimmed = errorMessage.trim();
@@ -79,22 +154,23 @@ const sanitizeTelemetryErrorMessage = errorMessage => {
 
 /**
  * @param {{
- *   firestore: any,
- *   date: any,
- *   mode: any,
- *   origin: any,
- *   dryRun: any,
- *   authority: any,
- *   coverage: any,
- *   syncContract: any,
- *   status: any,
+ *   firestore: FirestoreLike,
+ *   date: string,
+ *   mode: string,
+ *   origin: string,
+ *   dryRun: boolean,
+ *   authority?: ClinicalAuthorityResult,
+ *   coverage?: ClinicalEpisodeCoverage,
+ *   syncContract?: SyncContractInput,
+ *   status: 'success' | 'failure',
  *   operation?: string,
  *   errorCode?: string | null,
  *   errorMessage?: string | null,
  *   startedAt: number,
- *   timings?: any,
- *   clinicalDerived?: any,
+ *   timings?: AuthorityTimings | null,
+ *   clinicalDerived?: JsonRecord | null,
  * }} params
+ * @returns {Promise<void>}
  */
 const recordAuthorityTelemetry = async ({
   firestore,
@@ -164,6 +240,14 @@ const recordAuthorityTelemetry = async ({
   }
 };
 
+/**
+ * @param {{
+ *   docRef: FirestoreDocumentRefLike,
+ *   date: string,
+ *   pendingHistoryData: JsonRecord | null,
+ * }} params
+ * @returns {Promise<number>}
+ */
 const writePostCommitHistorySnapshot = async ({ docRef, date, pendingHistoryData }) => {
   if (!pendingHistoryData) return 0;
   const historyStartedAt = Date.now();

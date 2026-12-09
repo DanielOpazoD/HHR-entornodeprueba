@@ -4,13 +4,33 @@ const { toMillis } = require('./dailyRecordWriteVersionGuards');
 const { isPlainObject, normalizeShortString } = require('./dailyRecordWriteRequest');
 const { STRUCTURAL_DAILY_RECORD_PATCH_ROLES } = require('./dailyRecordWritePolicy');
 
+/**
+ * @typedef {{
+ *   bedId: string,
+ *   target?: string,
+ *   confirmedLastUpdated?: string,
+ *   confirmedOccupant?: JsonRecord | null,
+ *   confirmedAssociatedCrib?: JsonRecord | null,
+ *   [key: string]: unknown,
+ * }} IntentionalBedClearRequest
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const normalizeEpisodeIdentityScalar = value =>
   String(value || '')
     .trim()
     .toLowerCase();
 
+/**
+ * @param {JsonRecord | null | undefined} confirmed
+ * @param {JsonRecord | null | undefined} remote
+ * @returns {boolean}
+ */
 const sameConfirmedBedEpisode = (confirmed, remote) => {
-  if (!isPlainObject(confirmed) || !isPlainObject(remote)) return false;
+  if (!confirmed || !remote || !isPlainObject(confirmed) || !isPlainObject(remote)) return false;
   if (confirmed.presenceOnly === true) {
     return Boolean(
       !normalizeEpisodeIdentityScalar(remote.clinicalEpisodeId) &&
@@ -111,8 +131,16 @@ const EMPTY_BED_ALLOWED_FIELDS = new Set([
   ...EMPTY_BED_OPTIONAL_EMPTY_STRING_FIELDS,
 ]);
 
+/**
+ * @param {{
+ *   bedId: string,
+ *   requestedBed: JsonRecord,
+ *   remoteBed: DailyRecordPatientDoc | null | undefined,
+ * }} params
+ * @returns {DailyRecordPatientDoc}
+ */
 const buildCanonicalEmptyBed = ({ bedId, requestedBed, remoteBed }) => {
-  if (!isPlainObject(remoteBed)) {
+  if (!remoteBed || !isPlainObject(remoteBed)) {
     throw new HttpsError(
       'failed-precondition',
       'Intentional bed clear requires an existing remote bed.'
@@ -127,9 +155,10 @@ const buildCanonicalEmptyBed = ({ bedId, requestedBed, remoteBed }) => {
   const invalidNull = [...EMPTY_BED_NULL_FIELDS].find(
     field => requestedBed[field] !== undefined && requestedBed[field] !== null
   );
-  const invalidArray = [...EMPTY_BED_ARRAY_FIELDS].find(
-    field => !Array.isArray(requestedBed[field]) || requestedBed[field].length !== 0
-  );
+  const invalidArray = [...EMPTY_BED_ARRAY_FIELDS].find(field => {
+    const value = requestedBed[field];
+    return !Array.isArray(value) || value.length !== 0;
+  });
   const invalidOptionalEmptyString = [...EMPTY_BED_OPTIONAL_EMPTY_STRING_FIELDS].find(
     field => requestedBed[field] !== undefined && requestedBed[field] !== ''
   );
@@ -212,6 +241,16 @@ const buildCanonicalEmptyBed = ({ bedId, requestedBed, remoteBed }) => {
   };
 };
 
+/**
+ * @param {{
+ *   patch: JsonRecord,
+ *   role: string | null | undefined,
+ *   expectedLastUpdated: string | undefined,
+ *   intentionalBedClear: IntentionalBedClearRequest | null | undefined,
+ *   remoteData: DailyRecordDoc,
+ * }} params
+ * @returns {JsonRecord | null}
+ */
 const assertIntentionalBedClearRequest = ({
   patch,
   role,
@@ -220,7 +259,7 @@ const assertIntentionalBedClearRequest = ({
   remoteData,
 }) => {
   if (!intentionalBedClear) return null;
-  if (!STRUCTURAL_DAILY_RECORD_PATCH_ROLES.has(role)) {
+  if (!role || !STRUCTURAL_DAILY_RECORD_PATCH_ROLES.has(role)) {
     throw new HttpsError(
       'permission-denied',
       'Only an administrator or hospital nurse can clear an occupied bed.'
@@ -309,7 +348,7 @@ const assertIntentionalBedClearRequest = ({
   }
   const canonicalBed = buildCanonicalEmptyBed({
     bedId: intentionalBedClear.bedId,
-    requestedBed: requestedTarget,
+    requestedBed: /** @type {JsonRecord} */ (requestedTarget),
     remoteBed,
   });
   return { [expectedPath]: canonicalBed };

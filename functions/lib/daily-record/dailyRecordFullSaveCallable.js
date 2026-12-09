@@ -53,9 +53,21 @@ const {
 } = require('./dailyRecordAuthorityOutcome');
 const { changedFieldPaths, requestedValues } = require('./dailyRecordFieldWrites');
 
+/**
+ * @param {string} date
+ * @returns {string | null}
+ */
 const previousIsoDay = date =>
   Number.isFinite(calendarDayAtUtcNoon(date).getTime()) ? addCalendarDays(date, -1) : null;
 
+/**
+ * @param {{
+ *   firestore: FirestoreLike,
+ *   Timestamp: FirestoreTimestampStaticLike,
+ *   resolveRoleForEmail: ResolveRoleForEmailFn,
+ * }} deps
+ * @returns {(data: unknown, context: CallableContextLike) => Promise<import('./dailyRecordAuthorityOutcome').AuthorityResponse>}
+ */
 const createFullSaveHandler =
   ({ firestore, Timestamp, resolveRoleForEmail }) =>
   async (data, context) => {
@@ -69,6 +81,7 @@ const createFullSaveHandler =
     let txnMs = 0;
     let txnAttempts = 0;
     let historyMs = 0;
+    /** @type {JsonRecord | null} */
     let pendingHistoryData = null;
     const buildTimings = () => ({
       authMs,
@@ -77,8 +90,14 @@ const createFullSaveHandler =
       historyMs,
     });
 
-    const { date, record, expectedLastUpdated, mode, origin, dryRun, syncContract } =
-      parsePayload(data);
+    const rawData =
+      data !== null && typeof data === 'object' && !Array.isArray(data)
+        ? /** @type {JsonRecord} */ (data)
+        : undefined;
+    const parsed = parsePayload(data);
+    const { date, expectedLastUpdated, mode, origin, dryRun } = parsed;
+    const record = /** @type {DailyRecordDoc} */ (parsed.record);
+    const syncContract = /** @type {SyncContractInput | undefined} */ (parsed.syncContract);
     const authority = assertClinicalAuthority(record);
     const coverage = collectClinicalEpisodeCoverage(record);
 
@@ -110,10 +129,15 @@ const createFullSaveHandler =
     const specialtyPolicyRef = hospitalRef.collection('specialtyPolicies').doc('active');
     const priorDate = previousIsoDay(date);
     const priorRef = priorDate ? hospitalRef.collection('dailyRecords').doc(priorDate) : null;
+    /** @type {number | undefined} */
     let revision;
+    /** @type {import('./dailyRecordAuthorityOutcome').AuthorityRecordState | undefined} */
     let recordState;
+    /** @type {import('./dailyRecordAuthorityOutcome').ClinicalAuthorityResult} */
     let responseAuthority = authority;
+    /** @type {import('./dailyRecordAuthorityOutcome').ClinicalEpisodeCoverage} */
     let responseCoverage = coverage;
+    /** @type {import('./clinicalDerivedSplitWritePlan').ClinicalDerivedTelemetry | undefined} */
     let clinicalDerivedTelemetry;
 
     try {
@@ -125,14 +149,21 @@ const createFullSaveHandler =
         const snapshot = await transaction.get(docRef);
         // Day bootstrap first writes an empty census, then imports Eloísa. The first
         // occupied write still needs yesterday's confirmed episode decisions.
+        /**
+         * @param {DailyRecordPatientDoc | null | undefined} patient
+         * @returns {boolean}
+         */
         const hasActiveEpisodeIdentity = patient =>
-          patient &&
-          ['clinicalEpisodeId', 'rut', 'patientName', 'admissionDate'].some(field =>
-            String(patient[field] ?? '').trim()
+          Boolean(
+            patient &&
+            ['clinicalEpisodeId', 'rut', 'patientName', 'admissionDate'].some(field =>
+              String(patient[field] ?? '').trim()
+            )
           );
+        const snapshotData = /** @type {DailyRecordDoc | undefined} */ (snapshot.data());
         const isEmptyDay =
           !snapshot.exists ||
-          !Object.values(snapshot.data()?.beds || {}).some(
+          !Object.values(snapshotData?.beds || {}).some(
             patient =>
               hasActiveEpisodeIdentity(patient) || hasActiveEpisodeIdentity(patient?.clinicalCrib)
           );
@@ -145,7 +176,7 @@ const createFullSaveHandler =
             uid: context.auth?.uid,
           })
         ) {
-          const remoteData = snapshot.data() || {};
+          const remoteData = /** @type {DailyRecordDoc} */ (snapshot.data() || {});
           responseAuthority = idempotentAuthority;
           responseCoverage = collectClinicalEpisodeCoverage(remoteData);
           revision = resolveCurrentRevision(remoteData);
@@ -166,7 +197,7 @@ const createFullSaveHandler =
             syncContract,
             expectedLastUpdated,
             requireExactExpectedVersion:
-              data?.expectedLastUpdated !== undefined &&
+              rawData?.expectedLastUpdated !== undefined &&
               (!changedPaths.length || changedPaths.includes('*')),
           });
         }
@@ -179,7 +210,9 @@ const createFullSaveHandler =
         const specialtyPolicySnapshot = specialtyEpisodeEnabled()
           ? await transaction.get(specialtyPolicyRef)
           : null;
-        const remoteData = snapshot.exists ? snapshot.data() || {} : {};
+        const remoteData = /** @type {DailyRecordDoc} */ (
+          snapshot.exists ? snapshot.data() || {} : {}
+        );
         await assertTrustedSpecialtyAssignments({
           transaction,
           hospitalRef,
@@ -202,6 +235,7 @@ const createFullSaveHandler =
           !snapshot.exists &&
           isCurrentRapaNuiDay(date) &&
           priorSnapshot?.exists &&
+          priorRef &&
           shouldPreserveRayenClinicalFields({ policySnapshot, snapshot, origin, role })
         ) {
           recordForPersistence = applyTrustedClinicalCarryover({
@@ -211,7 +245,7 @@ const createFullSaveHandler =
             priorRecord: await readPriorDayForCarryover({
               transaction,
               priorRef,
-              priorData: priorSnapshot.data(),
+              priorData: /** @type {DailyRecordDoc | undefined} */ (priorSnapshot.data()),
             }),
           });
         }
@@ -221,7 +255,7 @@ const createFullSaveHandler =
           incoming: record,
           record: recordForPersistence,
           date,
-          data,
+          data: rawData,
           // With the Rayen fence the server drops or reseeds the client's clinical fields.
           keepsClientMovedFields: !shouldPreserveRayenClinicalFields({
             policySnapshot,
@@ -256,7 +290,7 @@ const createFullSaveHandler =
                       ...new Set(
                         syncContract.changedPaths
                           .filter(path => path.startsWith('beds.'))
-                          .map(path => path.split('.')[1])
+                          .map(path => path.split('.')[1] ?? '')
                       ),
                     ]
                   : undefined,

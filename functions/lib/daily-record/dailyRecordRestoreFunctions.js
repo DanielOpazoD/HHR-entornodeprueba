@@ -21,8 +21,27 @@ const {
   validateRestoreState,
 } = require('./dailyRecordRestoreSource');
 
+/** @typedef {import('./dailyRecordRestoreSource').AdminFirestoreLike} AdminFirestoreLike */
+/** @typedef {import('./dailyRecordRestoreSource').ParsedRestoreSource} ParsedRestoreSource */
+/** @typedef {import('./dailyRecordRestoreSource').RestoreEpisodeDocument} RestoreEpisodeDocument */
+/** @typedef {import('./dailyRecordRestoreSource').RestoreState} RestoreState */
+/**
+ * @typedef {{
+ *   data: JsonRecord,
+ *   context: CallableContextLike,
+ *   email: string,
+ *   source: ParsedRestoreSource,
+ *   hospital: FirestoreDocumentRefLike,
+ *   ref: FirestoreDocumentRefLike,
+ * }} RestoreHandlerContext
+ */
+
 // Refuse large atomic replacements before staging a write. Never split a clinical restore into
 // independently committed batches. Includes backups, payload and headroom for index/protobuf bytes.
+/**
+ * @param {Array<{ ref?: FirestoreDocumentRefLike, data: JsonRecord }>} writes
+ * @returns {void}
+ */
 const assertRestoreSize = writes => {
   if (
     writes.length > 200 ||
@@ -36,6 +55,18 @@ const assertRestoreSize = writes => {
     );
 };
 
+/**
+ * @param {{
+ *   firestore: AdminFirestoreLike,
+ *   Timestamp: FirestoreTimestampStaticLike,
+ *   resolveRoleForEmail: ResolveRoleForEmailFn,
+ *   readHistorical?: (
+ *     ref: FirestoreDocumentRefLike,
+ *     readTime: string
+ *   ) => Promise<{ record?: DailyRecordDoc | null, docs: RestoreEpisodeDocument[] }>,
+ *   clock?: () => number,
+ * }} deps
+ */
 const createDailyRecordRestoreFunctions = ({
   firestore,
   Timestamp,
@@ -47,15 +78,25 @@ const createDailyRecordRestoreFunctions = ({
   }),
   clock = Date.now,
 }) => {
+  const db = /** @type {FirestoreLike} */ (/** @type {unknown} */ (firestore));
+  /**
+   * @template T
+   * @param {(params: RestoreHandlerContext) => Promise<T>} handler
+   * @returns {(data: unknown, context: CallableContextLike) => Promise<T>}
+   */
   const wrapRestoreHandler = handler => async (data, context) => {
     const email = requireAuthenticatedEmail(context);
     if (!isAdminRole(await resolveRoleForEmail(email, context)))
       fail('permission-denied', 'Solo un administrador puede restaurar un censo.');
     const source = parseRestoreSource(data, clock());
-    const hospital = getHospitalRef(firestore);
+    const hospital = getHospitalRef(db);
     const ref = hospital.collection('dailyRecords').doc(source.date);
+    const inputData =
+      data !== null && typeof data === 'object' && !Array.isArray(data)
+        ? /** @type {JsonRecord} */ (data)
+        : {};
     try {
-      return await handler({ data, context, email, source, hospital, ref });
+      return await handler({ data: inputData, context, email, source, hospital, ref });
     } catch (error) {
       if (error instanceof HttpsError) throw error;
       // Never return raw SDK exceptions or clinical payloads.
@@ -65,6 +106,9 @@ const createDailyRecordRestoreFunctions = ({
       );
     }
   };
+  /**
+   * @param {(data: unknown, context: CallableContextLike) => Promise<unknown>} wrapped
+   */
   const santiagoCallable = wrapped =>
     createSantiagoCallable(wrapped, {
       memory: '1GiB',
@@ -73,26 +117,40 @@ const createDailyRecordRestoreFunctions = ({
       maxInstances: 10,
       timeoutSeconds: 540,
     });
+  /**
+   * @param {FirestoreDocumentRefLike} ref
+   * @param {ParsedRestoreSource} source
+   * @returns {Promise<RestoreState>}
+   */
   const selectedState = async (ref, source) =>
     validateRestoreState(
-      source.backupId
-        ? await readRestoreBackup(firestore, ref, source.backupId, clock())
+      source.backupId !== undefined
+        ? await readRestoreBackup(db, ref, source.backupId, clock())
         : await readHistorical(ref, source.readTime),
       source.date
     );
+  /**
+   * @param {FirestoreTransactionLike} transaction
+   * @param {FirestoreDocumentRefLike} ref
+   * @param {string} date
+   * @returns {Promise<RestoreState>}
+   */
   const currentState = async (transaction, ref, date) => {
     const day = await transaction.get(ref);
     if (!day.exists) fail('not-found', 'El censo actual no existe. No se puede reemplazar.');
     const episodes = await transaction.get(ref.collection('clinicalDerived'));
     return validateRestoreState(
-      { record: day.data(), docs: episodes.docs.map(doc => ({ id: doc.id, data: doc.data() })) },
+      {
+        record: /** @type {DailyRecordDoc | undefined} */ (day.data()),
+        docs: episodes.docs.map(doc => ({ id: doc.id, data: doc.data() || {} })),
+      },
       date,
       { requireCoherentEpisodes: false }
     );
   };
   const previewHandler = wrapRestoreHandler(async ({ source, ref }) => {
     const selected = await selectedState(ref, source);
-    const current = await firestore.runTransaction(tx => currentState(tx, ref, source.date), {
+    const current = await db.runTransaction(tx => currentState(tx, ref, source.date), {
       readOnly: true,
     });
     return {
@@ -111,15 +169,17 @@ const createDailyRecordRestoreFunctions = ({
       const backupId = `restore_${randomUUID()}`;
       const snapshots = ref.collection('conflictSnapshots');
       const auditRef = hospital.collection('auditLogs').doc();
-      return firestore.runTransaction(async transaction => {
+      return db.runTransaction(async transaction => {
         const current = await currentState(transaction, ref, source.date);
-        if (iso(current.record.lastUpdated) !== data.expectedLastUpdated)
+        const currentLastUpdatedIso = iso(current.record.lastUpdated);
+        if (!currentLastUpdatedIso || currentLastUpdatedIso !== data.expectedLastUpdated)
           fail('aborted', 'El censo cambió desde la comparación. Consulte y revise nuevamente.');
         const timestamp = Timestamp.fromMillis(
-          Math.max(clock(), Date.parse(iso(current.record.lastUpdated)) + 1)
+          Math.max(clock(), Date.parse(currentLastUpdatedIso) + 1)
         );
         const expireAt = Timestamp.fromMillis(timestamp.toMillis() + TTL_MS);
         const revision = resolveCurrentRevision(current.record) + 1;
+        /** @type {JsonRecord} */
         const next = {
           ...selected.record,
           lastUpdated: timestamp,
@@ -139,6 +199,7 @@ const createDailyRecordRestoreFunctions = ({
         if (layout.status === 'marked')
           next.clinicalDerivedLayout = buildClinicalDerivedLayout(generation);
         const episodeBackupIds = current.docs.map((_, index) => `${backupId}_ep_${index}`);
+        /** @type {Array<{ ref: FirestoreDocumentRefLike, data: JsonRecord }>} */
         const writes = [
           {
             ref: snapshots.doc(backupId),
@@ -155,7 +216,7 @@ const createDailyRecordRestoreFunctions = ({
             },
           },
           ...current.docs.map(({ id, data: document }, index) => ({
-            ref: snapshots.doc(episodeBackupIds[index]),
+            ref: snapshots.doc(episodeBackupIds[index] || `${backupId}_ep_${index}`),
             data: {
               snapshotType: 'daily_restore_episode',
               backupId,
@@ -182,7 +243,7 @@ const createDailyRecordRestoreFunctions = ({
               timestamp: timestamp.toDate().toISOString(),
               userId: email,
               userDisplayName: email,
-              userUid: context.auth.uid,
+              userUid: context.auth?.uid || '',
               action: 'CONFLICT_VERSION_RESTORED',
               entityType: 'dailyRecord',
               entityId: source.date,
