@@ -2,8 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { DeviceDetails } from '@/types/domain/devices';
-
-import { calculateHospitalizedDays } from './handoffPdfUtils';
+import { diffCalendarDays } from '@/utils/clinicalDateUtils';
 
 export const formatPatientDevicesForPdf = (patient: PatientData, recordDate: string): string => {
   if (!patient.devices || !Array.isArray(patient.devices) || patient.devices.length === 0) {
@@ -15,8 +14,10 @@ export const formatPatientDevicesForPdf = (patient: PatientData, recordDate: str
       const detail = patient.deviceDetails?.[device as keyof DeviceDetails];
       let daysStr = '';
       if (detail?.installationDate) {
-        const diffDays = calculateHospitalizedDays(detail.installationDate, recordDate);
-        if (diffDays && diffDays > 0) daysStr = ` (${diffDays}d)`;
+        const calendarDiff = diffCalendarDays(detail.installationDate, recordDate);
+        if (calendarDiff !== null && calendarDiff >= 0) {
+          daysStr = ` (${calendarDiff + 1}d)`;
+        }
       }
       return `${device}${daysStr}`;
     })

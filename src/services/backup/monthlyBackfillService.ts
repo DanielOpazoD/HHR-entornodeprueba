@@ -1,4 +1,3 @@
-import type jsPDF from 'jspdf';
 import type { ShiftType } from '@/types/domain/dailyRecord';
 import { getMonthRecordsFromFirestore } from '@/services/storage/firestore';
 import { generateDateRange } from '@/utils/dateRangeUtils';
@@ -139,15 +138,10 @@ const createTaskProcessor = async (
   monthNumber: number
 ): Promise<(task: BackfillTask) => Promise<void>> => {
   if (backupType === 'handoff') {
-    const [{ default: JsPdfCtor }, autoTableModule, { buildHandoffPdfContent }, { uploadPdf }] =
-      await Promise.all([
-        import('jspdf'),
-        import('jspdf-autotable'),
-        import('@/services/backup/pdfContentBuilder'),
-        import('@/services/backup/pdfStorageService'),
-      ]);
-
-    const autoTable = autoTableModule.default as Parameters<typeof buildHandoffPdfContent>[4];
+    const [{ createHandoffPdfBlob }, { uploadPdf }] = await Promise.all([
+      import('@/services/pdf/handoffPdfGenerator'),
+      import('@/services/backup/pdfStorageService'),
+    ]);
 
     return async task => {
       if (task.type !== 'handoff') return;
@@ -155,9 +149,7 @@ const createTaskProcessor = async (
       if (!record) return;
 
       const schedule = getShiftSchedule(record.date);
-      const doc: jsPDF = new JsPdfCtor();
-      await buildHandoffPdfContent(doc, record, task.shiftType, schedule, autoTable);
-      const pdfBlob = doc.output('blob');
+      const pdfBlob = await createHandoffPdfBlob(record, false, task.shiftType, schedule);
       await uploadPdf(pdfBlob, record.date, task.shiftType);
     };
   }

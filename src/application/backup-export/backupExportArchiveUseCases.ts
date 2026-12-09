@@ -289,28 +289,18 @@ export const executeBackupHandoffPdf = async (
   }
 
   try {
-    const [
-      { default: jsPDF },
-      { default: autoTable },
-      { buildHandoffPdfContent },
-      { uploadPdfWithResult },
-    ] = await Promise.all([
-      import('jspdf'),
-      import('jspdf-autotable'),
-      import('@/services/backup/pdfContentBuilder'),
+    const [{ createHandoffPdfBlob }, { uploadPdfWithResult }] = await Promise.all([
+      import('@/services/pdf/handoffPdfGenerator'),
       import('@/services/backup/pdfStorageService'),
     ]);
 
     const schedule = getShiftSchedule(normalizedInput.record.date);
-    const doc = new jsPDF();
-    await buildHandoffPdfContent(
-      doc,
+    const pdfBlob = await createHandoffPdfBlob(
       normalizedInput.record,
+      false,
       normalizedInput.selectedShift,
-      schedule,
-      autoTable
+      schedule
     );
-    const pdfBlob = doc.output('blob');
     const pdfUploadResult = await uploadPdfWithResult(
       pdfBlob,
       normalizedInput.record.date,

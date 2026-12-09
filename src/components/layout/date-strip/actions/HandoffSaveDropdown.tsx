@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileDown, Loader2, Plus, Save, CheckCircle } from 'lucide-react';
+import { FileDown, Loader2, Printer, Save, CheckCircle, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
 import { resolveSaveButtonUiState } from './dateStripActionStateController';
@@ -13,7 +13,6 @@ export const HandoffSaveDropdown: React.FC<HandoffSaveDropdownProps> = ({
   onBackupPDF,
   isArchived = false,
   isBackingUp,
-  showFirebaseBackupOption = true,
 }) => {
   const { isOpen, menuRef, toggle, close } = useDropdownMenu({
     closeOnOutsideClick: false,
@@ -21,7 +20,7 @@ export const HandoffSaveDropdown: React.FC<HandoffSaveDropdownProps> = ({
   });
   const panelId = React.useId();
 
-  const handleAction = async (action: 'pdf' | 'print-options' | 'backup') => {
+  const handleAction = async (action: 'pdf' | 'print-options') => {
     close();
 
     if (action === 'pdf') {
@@ -30,12 +29,7 @@ export const HandoffSaveDropdown: React.FC<HandoffSaveDropdownProps> = ({
       return;
     }
 
-    if (action === 'print-options') {
-      await onPrintWithBrowserOptions?.();
-      return;
-    }
-
-    await onBackupPDF?.(false);
+    await onPrintWithBrowserOptions?.();
   };
 
   if (!onExportPDF && !onPrintWithBrowserOptions && !onBackupPDF) {
@@ -55,21 +49,26 @@ export const HandoffSaveDropdown: React.FC<HandoffSaveDropdownProps> = ({
         onClick={toggle}
         disabled={isBackingUp}
         className={clsx(
-          'hhr-toolbar-control btn !px-2 !py-0 flex items-center justify-center transition-all',
-          uiState.buttonClassName,
-          uiState.widthClassName
+          'hhr-toolbar-control btn !px-2.5 !py-0 flex items-center justify-center gap-1 text-[10px] transition-all',
+          uiState.buttonClassName
         )}
-        title="Opciones de guardado (PDF/Nube)"
+        title="PDF y respaldo de entrega de turno"
         aria-label={uiState.label}
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
         data-save-status={isBackingUp ? 'loading' : isArchived ? 'archived' : 'idle'}
       >
         {uiState.iconKind === 'loading' && (
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={13} className="animate-spin" aria-hidden="true" />
         )}
-        {uiState.iconKind === 'archived' && <CheckCircle size={14} aria-hidden="true" />}
-        {uiState.iconKind === 'default' && <Save size={14} aria-hidden="true" />}
+        {uiState.iconKind === 'archived' && <CheckCircle size={13} aria-hidden="true" />}
+        {uiState.iconKind === 'default' && <Save size={13} aria-hidden="true" />}
+        <span>PDF</span>
+        <ChevronDown
+          size={12}
+          aria-hidden="true"
+          className={clsx('transition-transform', isOpen && 'rotate-180')}
+        />
       </button>
 
       {isOpen && (
@@ -77,39 +76,28 @@ export const HandoffSaveDropdown: React.FC<HandoffSaveDropdownProps> = ({
           id={panelId}
           anchorRef={menuRef}
           onClose={close}
-          title="Opciones de guardado"
-          widthClassName="w-60"
-          headerAction={
-            onPrintWithBrowserOptions ? (
-              <button
-                type="button"
-                onClick={() => void handleAction('print-options')}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-sky-100 bg-sky-50 text-sky-700 transition-colors hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600"
-                title="Imprimir con opciones: escala, margenes y papel"
-                aria-label="Imprimir con opciones de Chrome"
-              >
-                <Plus size={12} strokeWidth={2.4} aria-hidden="true" />
-              </button>
-            ) : undefined
-          }
+          title="PDF y respaldo"
+          widthClassName="w-64"
         >
-          <DateStripActionItem
-            onClick={() => void handleAction('pdf')}
-            icon={FileDown}
-            title="Descargar PDF"
-            subtitle="Exportacion local"
-            colorClassName="bg-emerald-50 text-emerald-600"
-            iconHoverColorClassName="group-hover:bg-emerald-100"
-          />
-
-          {showFirebaseBackupOption && (
+          {(onExportPDF || onBackupPDF) && (
             <DateStripActionItem
-              onClick={() => void handleAction('backup')}
-              icon={Save}
-              title="Respaldo en Firebase"
-              subtitle="Respaldo seguro en Firebase"
-              colorClassName="bg-amber-50 text-amber-600"
-              iconHoverColorClassName="group-hover:bg-amber-100"
+              onClick={() => void handleAction('pdf')}
+              icon={FileDown}
+              title="Descargar y respaldar PDF"
+              subtitle="Descarga local y archivo en nube"
+              colorClassName="bg-emerald-50 text-emerald-600"
+              iconHoverColorClassName="group-hover:bg-emerald-100"
+            />
+          )}
+
+          {onPrintWithBrowserOptions && (
+            <DateStripActionItem
+              onClick={() => void handleAction('print-options')}
+              icon={Printer}
+              title="Imprimir con opciones…"
+              subtitle="Escala, márgenes y papel en Chrome"
+              colorClassName="bg-sky-50 text-sky-600"
+              iconHoverColorClassName="group-hover:bg-sky-100"
             />
           )}
         </DateStripDropdownPanel>

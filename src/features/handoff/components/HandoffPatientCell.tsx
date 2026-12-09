@@ -3,6 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import React, { useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Baby, Camera, Loader2 } from 'lucide-react';
+import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
@@ -13,9 +14,13 @@ const LazyWoundCareModalWithBoundary = React.lazy(() =>
       patientName,
       ...modalProps
     }: React.ComponentProps<typeof module.WoundCareModal>) => (
-      <module.WoundCareErrorBoundary patientName={patientName}>
+      <SectionErrorBoundary
+        sectionName={
+          patientName ? `el registro fotográfico de ${patientName}` : 'el registro fotográfico'
+        }
+      >
         <module.WoundCareModal patientName={patientName} {...modalProps} />
-      </module.WoundCareErrorBoundary>
+      </SectionErrorBoundary>
     ),
   }))
 );

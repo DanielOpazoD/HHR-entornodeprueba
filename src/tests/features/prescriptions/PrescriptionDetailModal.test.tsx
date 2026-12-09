@@ -96,7 +96,7 @@ describe('PrescriptionDetailModal type editor', () => {
     expect(
       await screen.findByText(/confirme que el respaldo mensual ya fue realizado/i)
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /eliminar respaldo/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /eliminar receta/i })).toBeTruthy();
   });
 
   it('switches to a select on "Cambiar" and persists the new type via onUpdateType', async () => {

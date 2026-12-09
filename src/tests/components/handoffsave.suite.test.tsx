@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('HandoffSaveDropdown', () => {
   describe('HandoffSaveDropdown', () => {
-    it('runs local export first and then triggers firebase backup when clicking "Descargar PDF"', async () => {
+    it('runs local export first and then triggers firebase backup when clicking "Descargar y respaldar PDF"', async () => {
       const onExportPDF = vi.fn();
       const onBackupPDF = vi.fn().mockResolvedValue(undefined);
 
@@ -32,8 +32,8 @@ describe('HandoffSaveDropdown', () => {
         />
       );
 
-      fireEvent.click(screen.getByTitle('Opciones de guardado (PDF/Nube)'));
-      fireEvent.click(screen.getByText('Descargar PDF'));
+      fireEvent.click(screen.getByTitle('PDF y respaldo de entrega de turno'));
+      fireEvent.click(screen.getByText('Descargar y respaldar PDF'));
 
       await waitFor(() => {
         expect(onExportPDF).toHaveBeenCalledTimes(1);
@@ -60,52 +60,12 @@ describe('HandoffSaveDropdown', () => {
         />
       );
 
-      fireEvent.click(screen.getByTitle('Opciones de guardado (PDF/Nube)'));
-      expect(screen.queryByText('Imprimir con opciones')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByLabelText('Imprimir con opciones de Chrome'));
+      fireEvent.click(screen.getByTitle('PDF y respaldo de entrega de turno'));
+      fireEvent.click(screen.getByText('Imprimir con opciones…'));
 
       expect(onPrintWithBrowserOptions).toHaveBeenCalledTimes(1);
       expect(onExportPDF).not.toHaveBeenCalled();
       expect(onBackupPDF).not.toHaveBeenCalled();
-    });
-
-    it('runs only firebase backup when clicking "Respaldo en Firebase"', async () => {
-      const onExportPDF = vi.fn();
-      const onBackupPDF = vi.fn().mockResolvedValue(undefined);
-
-      render(
-        <HandoffSaveDropdown
-          onExportPDF={onExportPDF}
-          onBackupPDF={onBackupPDF}
-          isArchived={false}
-          isBackingUp={false}
-        />
-      );
-
-      fireEvent.click(screen.getByTitle('Opciones de guardado (PDF/Nube)'));
-      fireEvent.click(screen.getByText('Respaldo en Firebase'));
-
-      expect(onBackupPDF).toHaveBeenCalledTimes(1);
-      expect(onBackupPDF).toHaveBeenCalledWith(false);
-      expect(onExportPDF).not.toHaveBeenCalled();
-    });
-
-    it('hides firebase backup action when disabled for nursing users', () => {
-      render(
-        <HandoffSaveDropdown
-          onExportPDF={vi.fn()}
-          onBackupPDF={vi.fn().mockResolvedValue(undefined)}
-          isArchived={false}
-          isBackingUp={false}
-          showFirebaseBackupOption={false}
-        />
-      );
-
-      fireEvent.click(screen.getByTitle('Opciones de guardado (PDF/Nube)'));
-
-      expect(screen.getByText('Descargar PDF')).toBeInTheDocument();
-      expect(screen.getByText('Exportacion local')).toBeInTheDocument();
-      expect(screen.queryByText('Respaldo en Firebase')).not.toBeInTheDocument();
     });
   });
 });

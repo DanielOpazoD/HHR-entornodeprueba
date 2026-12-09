@@ -1,16 +1,19 @@
 /**
- * Client-side Image Compression Utility
+ * Client-side Image Compression Utility (Wound Care)
  *
- * Compresses camera photos before uploading to Firebase Storage.
- * Critical for Rapa Nui's limited connectivity — mobile camera photos
- * can be 5–12 MB; this reduces them to ~200–500 KB.
+ * Compresses camera photos before uploading to Firebase Storage, including
+ * mobile HEIC/HEIF conversion and EXIF orientation handling via the shared
+ * client image decoder.
  */
 
+import {
+  calculateScaledDimensions,
+  decodeBrowserImage,
+  drawScaledImageToCanvas,
+} from '@/services/images/clientImageCompression';
 import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
 
-// ============================================================================
-// Types
-// ============================================================================
+export { calculateScaledDimensions };
 
 export interface CompressedImage {
   blob: Blob;
@@ -26,86 +29,27 @@ export interface CompressionOptions {
   quality?: number;
 }
 
-// ============================================================================
-// Constants
-// ============================================================================
-
-/** Max dimension for compressed photos (pixels). */
-const PHOTO_MAX_DIMENSION = 1920;
-
-/** Max dimension for thumbnails (pixels). */
-const THUMBNAIL_MAX_DIMENSION = 200;
-
-/** Compression quality for photos (0-1). */
-const PHOTO_QUALITY = 0.8;
-
-/** Compression quality for thumbnails (0-1). */
-const THUMBNAIL_QUALITY = 0.6;
-
 const PHOTO_DEFAULTS: Required<CompressionOptions> = {
-  maxWidth: PHOTO_MAX_DIMENSION,
-  maxHeight: PHOTO_MAX_DIMENSION,
-  quality: PHOTO_QUALITY,
+  maxWidth: 1920,
+  maxHeight: 1920,
+  quality: 0.8,
 };
 
 const THUMBNAIL_DEFAULTS: Required<CompressionOptions> = {
-  maxWidth: THUMBNAIL_MAX_DIMENSION,
-  maxHeight: THUMBNAIL_MAX_DIMENSION,
-  quality: THUMBNAIL_QUALITY,
+  maxWidth: 200,
+  maxHeight: 200,
+  quality: 0.6,
 };
 
 const PREFERRED_OUTPUT_TYPE = 'image/webp';
 const FALLBACK_OUTPUT_TYPE = 'image/jpeg';
 
-// ============================================================================
-// Internal helpers
-// ============================================================================
-
-const loadImageFromFile = (file: File): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error(`No se pudo cargar la imagen: ${file.name}`));
-    };
-    img.src = url;
-  });
-
-/**
- * Calculate scaled dimensions preserving aspect ratio.
- */
-export const calculateScaledDimensions = (
-  width: number,
-  height: number,
-  maxWidth: number,
-  maxHeight: number
-): { width: number; height: number } => {
-  if (width <= maxWidth && height <= maxHeight) {
-    return { width, height };
-  }
-
-  const ratio = Math.min(maxWidth / width, maxHeight / height);
-  return {
-    width: Math.round(width * ratio),
-    height: Math.round(height * ratio),
-  };
-};
-
-/**
- * Detect whether the browser supports encoding to the given MIME type.
- */
 const supportsOutputType = (type: string): boolean => {
   try {
     const canvas = document.createElement('canvas');
     canvas.width = 1;
     canvas.height = 1;
-    const dataUrl = canvas.toDataURL(type);
-    return dataUrl.startsWith(`data:${type}`);
+    return canvas.toDataURL(type).startsWith(`data:${type}`);
   } catch {
     return false;
   }
@@ -114,47 +58,37 @@ const supportsOutputType = (type: string): boolean => {
 const resolveOutputType = (): string =>
   supportsOutputType(PREFERRED_OUTPUT_TYPE) ? PREFERRED_OUTPUT_TYPE : FALLBACK_OUTPUT_TYPE;
 
-const canvasToBlob = (canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> =>
-  canvasToBlobOrThrow(canvas, type, quality, 'Canvas toBlob returned null');
-
 const compressWithOptions = async (
   file: File,
   options: Required<CompressionOptions>
 ): Promise<CompressedImage> => {
-  const img = await loadImageFromFile(file);
-  const { width, height } = calculateScaledDimensions(
-    img.width,
-    img.height,
-    options.maxWidth,
-    options.maxHeight
+  const image = await decodeBrowserImage(
+    file,
+    target => new Error(`No se pudo cargar la imagen: ${target.name}`)
   );
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('No se pudo obtener contexto 2D del canvas');
+  try {
+    const { canvas, width, height } = drawScaledImageToCanvas(
+      image,
+      options.maxWidth,
+      options.maxHeight
+    );
+    const blob = await canvasToBlobOrThrow(
+      canvas,
+      resolveOutputType(),
+      options.quality,
+      'Canvas toBlob returned null'
+    );
+    return {
+      blob,
+      width,
+      height,
+      originalSize: file.size,
+      compressedSize: blob.size,
+    };
+  } finally {
+    image.release();
   }
-
-  ctx.drawImage(img, 0, 0, width, height);
-
-  const outputType = resolveOutputType();
-  const blob = await canvasToBlob(canvas, outputType, options.quality);
-
-  return {
-    blob,
-    width,
-    height,
-    originalSize: file.size,
-    compressedSize: blob.size,
-  };
 };
-
-// ============================================================================
-// Public API
-// ============================================================================
 
 /**
  * Compress an image file for upload. Scales to max 1920px, quality 0.8.

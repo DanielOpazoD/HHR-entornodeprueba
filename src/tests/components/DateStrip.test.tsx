@@ -182,18 +182,20 @@ describe('DateStrip', () => {
     expect(screen.queryByText('Respaldo en Firebase')).not.toBeInTheDocument();
   });
 
-  it('offers direct PDF printing for the nursing handoff', () => {
-    render(<DateStrip {...defaultProps} currentModule="NURSING_HANDOFF" />);
-    fireEvent.click(screen.getByTitle('Descargar PDF (rápido)'));
-    expect(defaultProps.onExportPDF).toHaveBeenCalledTimes(1);
-  });
+  it('offers unified PDF/backup menu in nursing handoff without duplicate quick PDF button', async () => {
+    render(
+      <DateStrip
+        {...defaultProps}
+        currentModule="NURSING_HANDOFF"
+        onPrintWithBrowserOptions={vi.fn()}
+      />
+    );
 
-  it('hides firebase backup option in nursing handoff save menu', async () => {
-    render(<DateStrip {...defaultProps} currentModule="NURSING_HANDOFF" />);
+    expect(screen.queryByTitle('Descargar PDF (rápido)')).not.toBeInTheDocument();
+    await clickReadyControl('PDF y respaldo de entrega de turno');
 
-    await clickReadyControl('Opciones de guardado (PDF/Nube)');
-
-    expect(screen.getByText('Descargar PDF')).toBeInTheDocument();
+    expect(screen.getByText('Descargar y respaldar PDF')).toBeInTheDocument();
+    expect(screen.getByText('Imprimir con opciones…')).toBeInTheDocument();
     expect(screen.queryByText('Respaldo en Firebase')).not.toBeInTheDocument();
   });
 

@@ -10,36 +10,21 @@ import * as criticalFieldsValidator from '@/services/validation/criticalFieldsVa
 
 const {
   generateHandoffPdf,
+  createHandoffPdfBlob,
   uploadPdfWithResult,
   uploadCudyrExcelWithResult,
-  buildHandoffPdfContent,
   generateCudyrMonthlyExcelBlob,
 } = vi.hoisted(() => ({
   generateHandoffPdf: vi.fn(),
+  createHandoffPdfBlob: vi.fn(),
   uploadPdfWithResult: vi.fn(),
   uploadCudyrExcelWithResult: vi.fn(),
-  buildHandoffPdfContent: vi.fn(),
   generateCudyrMonthlyExcelBlob: vi.fn(),
 }));
 
 vi.mock('@/services/pdf/handoffPdfGenerator', () => ({
   generateHandoffPdf,
-}));
-
-vi.mock('jspdf', () => ({
-  default: vi.fn(function MockJsPdf() {
-    return {
-      output: vi.fn(() => new Blob(['pdf'])),
-    };
-  }),
-}));
-
-vi.mock('jspdf-autotable', () => ({
-  default: vi.fn(),
-}));
-
-vi.mock('@/services/backup/pdfContentBuilder', () => ({
-  buildHandoffPdfContent,
+  createHandoffPdfBlob,
 }));
 
 vi.mock('@/services/backup/pdfStorageService', () => ({
@@ -65,10 +50,12 @@ describe('backupExportArchiveUseCases', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     generateHandoffPdf.mockReset();
+    createHandoffPdfBlob.mockReset();
     uploadPdfWithResult.mockReset();
     uploadCudyrExcelWithResult.mockReset();
-    buildHandoffPdfContent.mockReset();
     generateCudyrMonthlyExcelBlob.mockReset();
+
+    createHandoffPdfBlob.mockResolvedValue(new Blob(['pdf']));
 
     vi.spyOn(dailyRecordStaffing, 'resolveHandoffShiftStaff').mockReturnValue({
       delivers: ['Enfermera A'],

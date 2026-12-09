@@ -133,18 +133,20 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
       {viewState.showMenu && (
         <div className="absolute top-0 right-0 p-0.5 z-20" ref={menuRef}>
           <button
+            type="button"
             onClick={toggleMenu}
             className={clsx(
-              'p-0.5 rounded shadow-sm border transition-all duration-200',
+              'min-h-6 min-w-6 flex items-center justify-center rounded-md shadow-sm border transition-all duration-200',
               isMenuOpen
                 ? 'bg-slate-800 border-slate-900 text-white'
-                : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+                : 'opacity-60 sm:opacity-40 group-hover/row:opacity-100 focus-visible:opacity-100 bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700 hover:bg-slate-100'
             )}
             title="Configuración de cama"
+            aria-label="Configuración de cama"
             aria-expanded={isMenuOpen}
             aria-haspopup="menu"
           >
-            <Plus size={8} strokeWidth={4} />
+            <Plus size={12} strokeWidth={2.5} aria-hidden="true" />
           </button>
 
           {/* Dropdown content */}

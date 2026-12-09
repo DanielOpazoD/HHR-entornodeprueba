@@ -31,7 +31,6 @@ vi.mock('@/features/wound-care/modal', () => ({
       </button>
     </div>
   ),
-  WoundCareErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 vi.mock('@/utils/clinicalStayDayUtils', async importOriginal => ({

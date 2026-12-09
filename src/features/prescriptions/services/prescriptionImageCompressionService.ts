@@ -12,9 +12,12 @@
  * Server still validates the resulting bytes (size cap 4 MB per blob).
  */
 import {
-  buildHighEfficiencyImageDecodeError,
-  convertHighEfficiencyImageToJpeg,
-} from '@/services/images/highEfficiencyImageConverter';
+  blobToBase64,
+  decodeBrowserImage,
+  drawScaledImageToCanvas,
+  type DecodedBrowserImage,
+} from '@/services/images/clientImageCompression';
+import { canvasToBlobOrThrow } from '@/utils/canvasToBlob';
 
 export const PRESCRIPTION_FULL_IMAGE_MAX_DIMENSION = 1200;
 export const PRESCRIPTION_THUMBNAIL_IMAGE_MAX_DIMENSION = 360;
@@ -55,149 +58,26 @@ export const releaseCompressedPrescriptionImagePreview = (objectUrl: string): vo
   }
 };
 
-interface DecodedPrescriptionImage {
-  source: CanvasImageSource;
-  width: number;
-  height: number;
-  release: () => void;
-}
-
-const isHighEfficiencyImage = (file: File): boolean =>
-  file.type === 'image/heic' || file.type === 'image/heif' || /\.(heic|heif)$/i.test(file.name);
-
-const buildImageDecodeError = (file: File): Error => {
-  if (isHighEfficiencyImage(file)) {
-    return buildHighEfficiencyImageDecodeError();
-  }
-
-  return new Error(
-    'No se pudo decodificar la imagen capturada. Intenta compartirla como JPEG o tomar una nueva foto desde la cámara.'
-  );
-};
-
 const assertSupportedFileType = (file: File): void => {
   if (file.type && !ACCEPTED_FILE_TYPES.has(file.type)) {
     throw new Error(`Formato no soportado: ${file.type}.`);
   }
 };
 
-const decodePrescriptionImage = async (file: File): Promise<DecodedPrescriptionImage> => {
-  try {
-    return await loadImageFromFile(file);
-  } catch (error) {
-    if (!isHighEfficiencyImage(file)) {
-      throw error;
-    }
-    const convertedFile = await convertHighEfficiencyImageToJpeg(file);
-    return loadImageFromFile(convertedFile);
-  }
-};
-
-const loadImageElementFromFile = (file: File): Promise<DecodedPrescriptionImage> =>
-  new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      resolve({
-        source: image,
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        release: () => URL.revokeObjectURL(objectUrl),
-      });
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(buildImageDecodeError(file));
-    };
-    image.src = objectUrl;
-  });
-
-const loadImageBitmapFromFile = async (file: File): Promise<DecodedPrescriptionImage> => {
-  const createBitmap = globalThis.createImageBitmap?.bind(globalThis);
-  if (!createBitmap) {
-    throw buildImageDecodeError(file);
-  }
-
-  try {
-    const bitmap = await createBitmap(file, { imageOrientation: 'from-image' });
-    return {
-      source: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      release: () => bitmap.close?.(),
-    };
-  } catch {
-    throw buildImageDecodeError(file);
-  }
-};
-
-/**
- * Decodes a `File` into a drawable browser image source ready for canvas.
- * Some mobile gallery images fail through `<img>` object URLs but decode
- * through `createImageBitmap`, so keep both paths.
- */
-const loadImageFromFile = async (file: File): Promise<DecodedPrescriptionImage> => {
-  assertSupportedFileType(file);
-
-  try {
-    return await loadImageElementFromFile(file);
-  } catch {
-    return loadImageBitmapFromFile(file);
-  }
-};
-
-const computeScaledDimensions = (
-  image: Pick<DecodedPrescriptionImage, 'width' | 'height'>,
-  maxDimension: number
-): { width: number; height: number } => {
-  const ratio = Math.min(1, maxDimension / Math.max(image.width, image.height));
-  return {
-    width: Math.max(1, Math.round(image.width * ratio)),
-    height: Math.max(1, Math.round(image.height * ratio)),
-  };
-};
-
 const drawCompressedJpeg = async (
-  image: DecodedPrescriptionImage,
+  image: DecodedBrowserImage,
   maxDimension: number,
   quality: number
 ): Promise<{ blob: Blob; width: number; height: number }> => {
-  const { width, height } = computeScaledDimensions(image, maxDimension);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('No se pudo crear el contexto de canvas para comprimir la imagen.');
-  }
-  context.drawImage(image.source, 0, 0, width, height);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      blob => {
-        if (!blob) {
-          reject(new Error('La compresión de la imagen devolvió un blob vacío.'));
-          return;
-        }
-        resolve({ blob, width, height });
-      },
-      'image/jpeg',
-      quality
-    );
-  });
+  const { canvas, width, height } = drawScaledImageToCanvas(image, maxDimension, maxDimension);
+  const blob = await canvasToBlobOrThrow(
+    canvas,
+    'image/jpeg',
+    quality,
+    'La compresión de la imagen devolvió un blob vacío.'
+  );
+  return { blob, width, height };
 };
-
-const blobToBase64 = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || '');
-      const commaIndex = result.indexOf(',');
-      // Strip the `data:image/jpeg;base64,` prefix.
-      resolve(commaIndex === -1 ? result : result.slice(commaIndex + 1));
-    };
-    reader.onerror = () => reject(new Error('No se pudo leer el blob comprimido.'));
-    reader.readAsDataURL(blob);
-  });
 
 /**
  * Compresses a raw camera/file capture into both full + thumbnail JPEGs
@@ -208,7 +88,8 @@ const blobToBase64 = (blob: Blob): Promise<string> =>
 export const compressPrescriptionImage = async (
   file: File
 ): Promise<CompressedPrescriptionImageBundle> => {
-  const image = await decodePrescriptionImage(file);
+  assertSupportedFileType(file);
+  const image = await decodeBrowserImage(file);
   try {
     const fullDraw = await drawCompressedJpeg(
       image,
@@ -223,8 +104,6 @@ export const compressPrescriptionImage = async (
     const fullBase64 = await blobToBase64(fullDraw.blob);
     const thumbBase64 = await blobToBase64(thumbDraw.blob);
     const previewObjectUrl = URL.createObjectURL(fullDraw.blob);
-    image.release();
-
     return {
       full: {
         base64: fullBase64,
@@ -240,8 +119,7 @@ export const compressPrescriptionImage = async (
       },
       previewObjectUrl,
     };
-  } catch (error) {
+  } finally {
     image.release();
-    throw error;
   }
 };

@@ -86,7 +86,7 @@ export const PrescriptionPatientLightbox: React.FC<PrescriptionPatientLightboxPr
       title: 'Eliminar receta',
       message:
         'Confirme que el respaldo mensual ya fue realizado antes de eliminar esta receta. Esta acción no se puede deshacer.',
-      confirmText: 'Eliminar respaldo',
+      confirmText: 'Eliminar receta',
       cancelText: 'Cancelar',
       variant: 'danger',
     });

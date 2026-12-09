@@ -7,6 +7,7 @@ vi.mock('heic2any', () => ({
 
 import heic2any from 'heic2any';
 import { compressPrescriptionImage } from '@/features/prescriptions/services/prescriptionImageCompressionService';
+import { compressImage as compressWoundCareImage } from '@/features/wound-care/utils/imageCompression';
 
 const heic2anyMock = vi.mocked(heic2any);
 
@@ -179,5 +180,57 @@ describe('compressPrescriptionImage', () => {
     expect(result.previewObjectUrl).toBe('blob:prescription-preview');
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:raw-heic');
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:converted-upload');
+  });
+
+  it('supports HEIC conversion in wound-care image compression via the shared decoder', async () => {
+    const convertedJpeg = new Blob([new Uint8Array(3072)], { type: 'image/jpeg' });
+    heic2anyMock.mockResolvedValueOnce(convertedJpeg);
+    const revokeObjectURL = vi.fn();
+    const objectUrls = ['blob:wound-raw-heic', 'blob:wound-converted'];
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn(() => objectUrls.shift() ?? 'blob:fallback'),
+      revokeObjectURL,
+    });
+    let attempts = 0;
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        naturalWidth = 2400;
+        naturalHeight = 1200;
+        set src(_value: string) {
+          attempts += 1;
+          if (attempts === 1) {
+            this.onerror?.();
+            return;
+          }
+          this.onload?.();
+        }
+      }
+    );
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new Error('Unsupported HEIC');
+      })
+    );
+    const { canvas } = installCanvasMocks();
+    (canvas as unknown as { toDataURL: (type: string) => string }).toDataURL = type =>
+      `data:${type};base64,`;
+
+    const original = new File([new Uint8Array(4096)], 'curacion-iphone.heic', {
+      type: 'image/heic',
+    });
+    const result = await compressWoundCareImage(original);
+
+    expect(heic2anyMock).toHaveBeenCalledWith({
+      blob: original,
+      toType: 'image/jpeg',
+      quality: 0.92,
+    });
+    expect(result).toMatchObject({ width: 1920, height: 960, originalSize: 4096 });
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:wound-raw-heic');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:wound-converted');
   });
 });

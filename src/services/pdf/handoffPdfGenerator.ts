@@ -1,3 +1,4 @@
+import type { jsPDF as JsPdfDocument } from 'jspdf';
 import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/domain/dailyRecordSlices';
 import { Schedule } from './handoffPdfUtils';
@@ -22,27 +23,18 @@ const buildHandoffPdfFileName = (date: string, selectedShift: ShiftType): string
 };
 
 /**
- * Generate a lightweight PDF for the Handoff report.
- * Supports both Medical and Nursing formats.
+ * Populate a jsPDF document with the canonical Handoff report layout
+ * (header, staff/checklist, patient table, movements summary, novedades,
+ * night CUDYR table when applicable, and page numbers).
  */
-export const generateHandoffPdf = async (
+export const renderHandoffPdfContent = async (
+  doc: JsPdfDocument,
   record: HandoffPdfRecord,
   isMedical: boolean,
   selectedShift: ShiftType,
-  schedule: Schedule
+  schedule: Schedule,
+  autoTable: AutoTableFunction
 ): Promise<void> => {
-  // Dynamic imports to reduce bundle size
-  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
-    import('jspdf'),
-    import('jspdf-autotable'),
-  ]);
-
-  const doc = new jsPDF({
-    orientation: HANDOFF_PDF_PAGE_LAYOUT.orientation,
-    unit: HANDOFF_PDF_PAGE_LAYOUT.unit,
-    format: HANDOFF_PDF_PAGE_LAYOUT.format,
-    compress: true,
-  });
   const { margin, logoSize } = HANDOFF_PDF_PAGE_LAYOUT;
 
   // 1. HEADER
@@ -62,20 +54,11 @@ export const generateHandoffPdf = async (
   }
 
   // 3. PATIENT TABLE
-  const typedAutoTable = autoTable as AutoTableFunction;
-  currentY = addPatientTable(
-    doc,
-    record,
-    isMedical,
-    selectedShift,
-    currentY,
-    typedAutoTable,
-    margin
-  );
+  currentY = addPatientTable(doc, record, isMedical, selectedShift, currentY, autoTable, margin);
   currentY += 8;
 
   // 4. MOVIMIENTOS DEL DÍA
-  currentY = addMovementsSummary(doc, record, margin.left, currentY, typedAutoTable, margin);
+  currentY = addMovementsSummary(doc, record, margin.left, currentY, autoTable, margin);
   currentY += 4;
 
   // 5. NOVEDADES
@@ -91,12 +74,68 @@ export const generateHandoffPdf = async (
 
   // 6. CUDYR (Only Nursing Night)
   if (!isMedical && selectedShift === 'night') {
-    addCudyrTable(doc, record, margin.left, typedAutoTable, margin);
+    addCudyrTable(doc, record, margin.left, autoTable, margin);
   }
 
   // 7. PAGE NUMBERS
   addPageFooter(doc, margin);
+};
 
+const buildHandoffPdfDocument = async (
+  record: HandoffPdfRecord,
+  isMedical: boolean,
+  selectedShift: ShiftType,
+  schedule: Schedule
+): Promise<JsPdfDocument> => {
+  // Dynamic imports to reduce bundle size
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
+  const doc = new jsPDF({
+    orientation: HANDOFF_PDF_PAGE_LAYOUT.orientation,
+    unit: HANDOFF_PDF_PAGE_LAYOUT.unit,
+    format: HANDOFF_PDF_PAGE_LAYOUT.format,
+    compress: true,
+  });
+
+  await renderHandoffPdfContent(
+    doc,
+    record,
+    isMedical,
+    selectedShift,
+    schedule,
+    autoTable as AutoTableFunction
+  );
+
+  return doc;
+};
+
+/**
+ * Build the canonical Handoff PDF as a Blob for cloud archive / backfill without triggering download.
+ */
+export const createHandoffPdfBlob = async (
+  record: HandoffPdfRecord,
+  isMedical: boolean,
+  selectedShift: ShiftType,
+  schedule: Schedule
+): Promise<Blob> => {
+  const doc = await buildHandoffPdfDocument(record, isMedical, selectedShift, schedule);
+  return doc.output('blob');
+};
+
+/**
+ * Generate a lightweight PDF for the Handoff report and open the print/save flow.
+ * Supports both Medical and Nursing formats.
+ */
+export const generateHandoffPdf = async (
+  record: HandoffPdfRecord,
+  isMedical: boolean,
+  selectedShift: ShiftType,
+  schedule: Schedule
+): Promise<void> => {
+  const doc = await buildHandoffPdfDocument(record, isMedical, selectedShift, schedule);
   const pdfBytes = new Uint8Array(doc.output('arraybuffer') as ArrayBuffer);
   const fileName = buildHandoffPdfFileName(record.date, selectedShift);
   await openPdfPrintDialog(pdfBytes, fileName);

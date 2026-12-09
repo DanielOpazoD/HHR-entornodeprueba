@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { buildHandoffPdfContent } from '@/services/backup/pdfContentBuilder';
+import { renderHandoffPdfContent } from '@/services/pdf/handoffPdfGenerator';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { ShiftType } from '@/types/domain/dailyRecord';
 import { PatientStatus } from '@/types/domain/patientClassification';
 
-describe('pdfContentBuilder', () => {
-  type HandoffRecord = Parameters<typeof buildHandoffPdfContent>[1];
-  type AutoTableFn = Parameters<typeof buildHandoffPdfContent>[4];
-  type JsPdfDoc = Parameters<typeof buildHandoffPdfContent>[0];
+describe('renderHandoffPdfContent (unified download & backup PDF layout)', () => {
+  type JsPdfDoc = Parameters<typeof renderHandoffPdfContent>[0] & {
+    lastAutoTable?: { finalY: number };
+  };
+  type HandoffRecord = Parameters<typeof renderHandoffPdfContent>[1];
+  type AutoTableFn = Parameters<typeof renderHandoffPdfContent>[5];
 
   let mockDoc: JsPdfDoc;
   let mockAutoTable: ReturnType<typeof vi.fn<AutoTableFn>>;
@@ -53,7 +55,10 @@ describe('pdfContentBuilder', () => {
       setTextColor: vi.fn(),
       text: vi.fn(),
       addImage: vi.fn(),
+      addPage: vi.fn(),
       setDrawColor: vi.fn(),
+      setFillColor: vi.fn(),
+      rect: vi.fn(),
       line: vi.fn(),
       setPage: vi.fn(),
       splitTextToSize: vi.fn(text => [text]),
@@ -62,7 +67,6 @@ describe('pdfContentBuilder', () => {
     } as unknown as JsPdfDoc;
     mockAutoTable = vi.fn<AutoTableFn>();
 
-    // Mock global Image for getBase64ImageFromURL
     stubGlobalImage('load');
     Object.defineProperty(global.document, 'createElement', {
       value: vi.fn().mockReturnValue({
@@ -74,41 +78,44 @@ describe('pdfContentBuilder', () => {
     });
   });
 
-  it('should build PDF content without crashing', async () => {
-    await buildHandoffPdfContent(
+  it('builds nursing day PDF content including patients and movements summary', async () => {
+    await renderHandoffPdfContent(
       mockDoc,
       mockRecord,
+      false,
       'day' as ShiftType,
       { dayStart: '08:00', dayEnd: '20:00' },
       mockAutoTable
     );
 
-    expect(mockDoc.text).toHaveBeenCalled();
-    expect(mockAutoTable).toHaveBeenCalled();
     expect(mockDoc.text).toHaveBeenCalledWith(
-      expect.stringContaining('ENTREGA DE TURNO ENFERMERÍA - TURNO LARGO'),
+      expect.stringContaining('ENTREGA TURNO ENFERMERIA - LARGO'),
       expect.any(Number),
       expect.any(Number)
     );
     const tableBody = mockAutoTable.mock.calls[0]?.[1]?.body as Array<Array<{ content?: string }>>;
     expect(tableBody.some(row => row[1]?.content?.includes('John Doe'))).toBe(true);
+    expect(mockDoc.text).toHaveBeenCalledWith(
+      'RESUMEN DE MOVIMIENTOS',
+      expect.any(Number),
+      expect.any(Number)
+    );
   });
 
-  it('should handle missing logo gracefully', async () => {
+  it('handles missing logo gracefully', async () => {
     stubGlobalImage('error');
-
     const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await buildHandoffPdfContent(mockDoc, mockRecord, 'day', {}, mockAutoTable);
+    await renderHandoffPdfContent(mockDoc, mockRecord, false, 'day', {}, mockAutoTable);
 
     expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('[PdfContentBuilder] Could not load logo for backup PDF'),
+      expect.stringContaining('[HandoffPdfLayout] Could not load logo for PDF'),
       expect.any(Error)
     );
     consoleSpy.mockRestore();
   });
 
-  it('should handle nursing handoff night shift', async () => {
+  it('renders nursing night shift with CUDYR table parity', async () => {
     const nightRecord: HandoffRecord = {
       ...mockRecord,
       nursesNightShift: ['Nurse B'],
@@ -116,33 +123,38 @@ describe('pdfContentBuilder', () => {
       handoffNovedadesNightShift: 'Night news',
     };
 
-    await buildHandoffPdfContent(mockDoc, nightRecord, 'night', {}, mockAutoTable);
+    await renderHandoffPdfContent(mockDoc, nightRecord, false, 'night', {}, mockAutoTable);
 
-    // More flexible assertion for text
     expect(mockDoc.text).toHaveBeenCalledWith(
-      expect.stringContaining('ENTREGA DE TURNO ENFERMERÍA - TURNO NOCHE'),
+      expect.stringContaining('ENTREGA TURNO ENFERMERIA - NOCHE'),
+      expect.any(Number),
+      expect.any(Number)
+    );
+    expect(mockDoc.addPage).toHaveBeenCalled();
+    expect(mockDoc.text).toHaveBeenCalledWith(
+      expect.stringContaining('CUDYR'),
       expect.any(Number),
       expect.any(Number)
     );
   });
 
-  it('should handle empty patient list', async () => {
+  it('handles empty patient list', async () => {
     const emptyRecord: HandoffRecord = { ...mockRecord, beds: {} };
-    await buildHandoffPdfContent(mockDoc, emptyRecord, 'day', {}, mockAutoTable);
+    await renderHandoffPdfContent(mockDoc, emptyRecord, false, 'day', {}, mockAutoTable);
     const tableBody = mockAutoTable.mock.calls[0]?.[1]?.body as Array<Array<{ content?: string }>>;
     expect(tableBody[0]?.[0]?.content).toBe('No hay pacientes registrados.');
   });
 
-  it('renders night novedades even when the table already reached the bottom of the page', async () => {
+  it('renders night novedades even when the table reaches the bottom of the page', async () => {
     mockDoc.lastAutoTable = { finalY: 280 };
-    mockDoc.addPage = vi.fn();
 
-    await buildHandoffPdfContent(
+    await renderHandoffPdfContent(
       mockDoc,
       {
         ...mockRecord,
         handoffNovedadesNightShift: 'Novedades noche importantes',
       },
+      false,
       'night',
       {},
       mockAutoTable
@@ -161,13 +173,14 @@ describe('pdfContentBuilder', () => {
   });
 
   it('uses day novedades as fallback in night backup PDFs when the night field is empty', async () => {
-    await buildHandoffPdfContent(
+    await renderHandoffPdfContent(
       mockDoc,
       {
         ...mockRecord,
         handoffNovedadesDayShift: 'Texto visible por defecto en noche',
         handoffNovedadesNightShift: '',
       },
+      false,
       'night',
       {},
       mockAutoTable
@@ -203,7 +216,7 @@ describe('pdfContentBuilder', () => {
         nursesDayShift: ['Nurse A'],
       });
 
-      await buildHandoffPdfContent(mockDoc, dstRecord, 'day', {}, mockAutoTable);
+      await renderHandoffPdfContent(mockDoc, dstRecord, false, 'day', {}, mockAutoTable);
 
       const tableBody = mockAutoTable.mock.calls[0]?.[1]?.body as Array<Array<string>>;
       expect(tableBody[0]?.[4]).toBe('VVP#1 (32d), CVC, CUP');
