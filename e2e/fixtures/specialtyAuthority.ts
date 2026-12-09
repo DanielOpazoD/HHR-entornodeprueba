@@ -87,7 +87,8 @@ export const createSpecialtyAuthority = async () => {
     },
     commit: async (payload: AuthorityCallablePayload): Promise<Record<string, unknown>> => {
       const result = await functions.patchDailyRecordWithClinicalAuthoritySantiago.run({
-        data: payload,
+        // The E2E route controller needs the full committed record to update its shadow copy.
+        data: { ...payload, responseMode: 'full' },
         ...context,
       });
       if (!result.success || !result.recordState?.record) {
