@@ -536,14 +536,23 @@ describe('chunkingPolicy', () => {
   });
 
   it('keeps HEIC conversion behind its dedicated loader boundary', () => {
-    const compressionServiceSource = readSource(
-      'src/features/prescriptions/services/prescriptionImageCompressionService.ts'
-    );
+    const compressionConsumers = [
+      'src/features/prescriptions/services/prescriptionImageCompressionService.ts',
+      'src/features/wound-care/utils/imageCompression.ts',
+      'src/features/clinical-documents/controllers/clinicalAttachmentImageCompressionController.ts',
+    ];
+    const sharedCompressionSource = readSource('src/services/images/clientImageCompression.ts');
     const heicConverterSource = readSource('src/services/images/highEfficiencyImageConverter.ts');
     const heicLoaderSource = readSource('src/services/images/heicConverterLoader.ts');
 
-    expect(compressionServiceSource).not.toContain("import('heic2any')");
-    expect(compressionServiceSource).toContain(
+    for (const consumerPath of compressionConsumers) {
+      const source = readSource(consumerPath);
+      expect(source, consumerPath).not.toContain("import('heic2any')");
+      expect(source, consumerPath).toContain("from '@/services/images/clientImageCompression'");
+    }
+
+    expect(sharedCompressionSource).not.toContain("import('heic2any')");
+    expect(sharedCompressionSource).toContain(
       "from '@/services/images/highEfficiencyImageConverter'"
     );
     expect(heicConverterSource).not.toContain("import('heic2any')");
