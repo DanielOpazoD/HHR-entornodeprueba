@@ -3,6 +3,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const prescriptionAccess = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
+const prescriptionPinAuth = require('../../../functions/lib/prescriptions/prescriptionPinAuth.js');
 
 export const {
   createValidatePinHandler,
@@ -16,6 +17,13 @@ export const {
   computeExpiresAt,
   resolveUploadPatientOptionForExactDate,
 } = prescriptionAccess;
+
+export const {
+  extractTrustedClientIp,
+  resolvePinCallerSourceKey,
+  PIN_POLICY_VERSION,
+  MAX_GLOBAL_PIN_FAILED_ATTEMPTS,
+} = prescriptionPinAuth;
 
 interface FakeFirestoreDoc {
   data: Record<string, unknown> | null;
@@ -31,6 +39,7 @@ export const buildAdminHarness = (
   const accessConfig: FakeFirestoreDoc = { data: null };
   const uploadQuota: FakeFirestoreDoc = { data: null };
   const pinLockouts = new Map<string, FakeFirestoreDoc>();
+  const telemetryEntries: Record<string, Record<string, unknown>> = {};
   const writtenPrescriptions: Record<string, Record<string, unknown>> = {
     ...(harnessOptions.prescriptionRecords || {}),
   };
@@ -78,6 +87,9 @@ export const buildAdminHarness = (
         }
         const id = path.replace('prescriptions/', '');
         writtenPrescriptions[id] = data;
+      } else if (path.startsWith('functionsTelemetry/')) {
+        const id = path.replace('functionsTelemetry/', '');
+        telemetryEntries[id] = data;
       }
     },
   });
@@ -227,6 +239,7 @@ export const buildAdminHarness = (
     admin,
     accessConfig,
     pinLockouts,
+    telemetryEntries,
     uploadQuota,
     writtenPrescriptions,
     recordedPrescriptionQueries,
@@ -240,6 +253,7 @@ export const seedPin = async (accessConfig: FakeFirestoreDoc, pin: string) => {
     pinHash: await hashPin(pin, salt),
     pinSalt: salt,
     pinHashAlgorithm: 'scrypt',
+    pinPolicyVersion: 2,
     pinUpdatedAt: '2026-05-01T00:00:00.000Z',
     pinUpdatedBy: 'admin@h.cl',
   };

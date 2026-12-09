@@ -114,6 +114,7 @@ const withFunction = async (
   const app = express();
   app.use(
     express.json({
+      limit: '1mb',
       verify: (req: { rawBody?: Buffer }, _res: unknown, buffer: Buffer) => {
         req.rawBody = buffer;
       },
@@ -412,5 +413,18 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     expect(decoded).toContain('Content-Type: multipart/mixed;');
     expect(decoded).toContain('filename="Censo.xlsx"');
     expect(decoded).toContain(Buffer.from('excel-bytes').toString('base64'));
+  });
+
+  it('rejects oversized request bodies above 256 KB with HTTP 413', async () => {
+    const deps = createDeps();
+    await withFunction(deps, async endpoint => {
+      const response = await post(endpoint, {
+        date: '2026-05-01',
+        recipients: ['jefe@hospitalhangaroa.cl'],
+        body: 'x'.repeat(300_000),
+      });
+      expect(response.status).toBe(413);
+    });
+    expect(deps.sendGmail).not.toHaveBeenCalled();
   });
 });

@@ -45,13 +45,13 @@ describe('real mobile dates against server handlers at 22:30 hospital time', () 
           yesterday: { id: 'yesterday', createdAt: '2026-10-24T03:00:00Z' },
         },
       });
-      await seedPin(accessConfig, '7351');
+      await seedPin(accessConfig, '735192');
       const list = createListUploadReadonlyRecordsHandler({
         firestore: admin.firestore(),
         storage: admin.storage(),
         resolveRoleForEmail: vi.fn(),
       });
-      const result = await list({ pin: '7351', date: option?.isoDate }, undefined);
+      const result = await list({ pin: '735192', date: option?.isoDate }, undefined);
       expect(option?.isoDate).toBe(expectedDate);
       expect(result.date).toBe(expectedDate);
       expect(result.records.map((record: { id: string }) => record.id)).toEqual([key]);
@@ -65,7 +65,7 @@ describe('real mobile dates against server handlers at 22:30 hospital time', () 
     const { admin, accessConfig } = buildAdminHarness({
       dailyRecords: { '2026-10-24': dailyRecord, '2026-10-25': dailyRecord },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const queue = buildHarness();
     const hospital = admin.firestore().collection('hospitals').doc('synthetic-hospital');
     if (!('collection' in hospital)) throw new Error('Synthetic hospital fixture is missing.');
@@ -73,7 +73,9 @@ describe('real mobile dates against server handlers at 22:30 hospital time', () 
       collection: () => ({
         doc: () => ({
           collection: (name: string) =>
-            ['config', 'dailyRecords'].includes(name)
+            ['config', 'dailyRecords', 'prescriptionPinLockouts', 'functionsTelemetry'].includes(
+              name
+            )
               ? hospital.collection(name)
               : queue.firestore.collection().doc().collection(),
         }),
@@ -92,12 +94,12 @@ describe('real mobile dates against server handlers at 22:30 hospital time', () 
         ? list(payload)
         : upload(payload)),
     }));
-    const options = await listPatientOptionsWithPrescriptionPin('7351');
+    const options = await listPatientOptionsWithPrescriptionPin('735192');
     const patient = options.patientOptions[0];
     expect(patient.patientRut).toBe('');
     expect(patient.patientIdentityToken).toMatch(/^[a-f0-9]{24}$/);
     const result = await submitScannedDocument({
-      pin: '7351',
+      pin: '735192',
       submissionKey: 'hospital-clock-scan-0001',
       requestDate: options.date,
       sourceDate: options.sourceDate ?? options.date,

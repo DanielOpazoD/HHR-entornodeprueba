@@ -130,9 +130,9 @@ const createSendCensusEmailSantiagoHandler = ({
       });
     }
 
-    const parsedBody = parseSantiagoJsonBody(req, 10_000_000);
+    const parsedBody = parseSantiagoJsonBody(req, 256_000);
     if (!parsedBody.ok) {
-      return res.status(400).type('text/plain').send(parsedBody.error);
+      return res.status(parsedBody.status).type('text/plain').send(parsedBody.error);
     }
 
     const runtime = loadRuntime();

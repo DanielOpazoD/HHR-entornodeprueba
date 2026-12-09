@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ImageOff, Loader2, Maximize2, Pencil, Trash2, X } from 'lucide-react';
+import { Check, ImageOff, Loader2, Lock, Maximize2, Pencil, Trash2, X } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { useConfirmDialog } from '@/context/UIContext';
 import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
@@ -10,6 +10,7 @@ import {
   resolvePrescriptionAssignmentScope,
   type PrescriptionRecord,
   type PrescriptionType,
+  type ReadonlyPrescriptionRecord,
 } from '@/features/prescriptions/types/prescriptionTypes';
 import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
 import { PrescriptionReassignDialog } from '@/features/prescriptions/components/PrescriptionReassignDialog';
@@ -17,7 +18,7 @@ import { PrescriptionImageLightbox } from '@/features/prescriptions/components/P
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
 interface PrescriptionDetailModalProps {
-  record: PrescriptionRecord;
+  record: PrescriptionRecord | ReadonlyPrescriptionRecord;
   canEdit: boolean;
   canDelete: boolean;
   onClose: () => void;
@@ -63,17 +64,18 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
   const [typeError, setTypeError] = useState<string | null>(null);
   const { confirm } = useConfirmDialog();
   const readonlyFullUrl = record.image.fullDownloadUrl;
-  const fullImagePath = record.image.storagePath;
+  const fullImagePath = record.image.storagePath?.trim() || '';
+  const isImageProtected = !readonlyFullUrl && !fullImagePath;
   const fullUrl =
     readonlyFullUrl ?? (resolvedFullImage?.path === fullImagePath ? resolvedFullImage.url : null);
-  const imageError = !readonlyFullUrl && imageErrorPath === fullImagePath;
+  const imageError = !readonlyFullUrl && Boolean(fullImagePath) && imageErrorPath === fullImagePath;
 
   if (useChangedOnRender([record.prescriptionType])) setPendingType(record.prescriptionType);
 
   useEffect(() => {
     let cancelled = false;
 
-    if (readonlyFullUrl) {
+    if (readonlyFullUrl || !fullImagePath) {
       return () => {
         cancelled = true;
       };
@@ -156,7 +158,16 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
       <div className="space-y-4">
         <section className="grid gap-4 md:grid-cols-2">
           <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-            {imageError ? (
+            {isImageProtected ? (
+              <div className="flex h-72 flex-col items-center justify-center gap-2 px-6 text-center text-slate-500">
+                <Lock size={30} className="text-slate-400" />
+                <p className="text-sm font-semibold text-slate-700">Imagen protegida</p>
+                <p className="text-xs leading-5 text-slate-500">
+                  La vista con QR + PIN confirma la carga sin exponer la foto ni el RUT. Inicia
+                  sesión clínica para revisar la imagen.
+                </p>
+              </div>
+            ) : imageError ? (
               <div className="flex h-72 items-center justify-center text-slate-400">
                 <ImageOff size={36} />
               </div>
@@ -331,7 +342,7 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
 
         {showReassign && canEdit ? (
           <PrescriptionReassignDialog
-            record={record}
+            record={record as PrescriptionRecord}
             onClose={() => setShowReassign(false)}
             onSubmit={onReassign}
             selectedDate={selectedDate ?? null}

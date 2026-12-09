@@ -15,8 +15,12 @@ vi.mock('@/features/prescriptions/services/prescriptionStorageImageService', () 
 }));
 
 import { PrescriptionDetailModal } from '@/features/prescriptions/components/PrescriptionDetailModal';
+import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
 import { UIProvider } from '@/context/UIContext';
-import type { PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
+import type {
+  PrescriptionRecord,
+  ReadonlyPrescriptionRecord,
+} from '@/features/prescriptions/types/prescriptionTypes';
 
 const baseRecord: PrescriptionRecord = {
   id: 'rx-1',
@@ -139,5 +143,38 @@ describe('PrescriptionDetailModal type editor', () => {
     await screen.findByRole('img', { name: /receta/i });
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: /cambiar/i })).toBeNull();
+  });
+
+  it('shows a protected-image notice without calling Storage when rendering a PIN-sanitized record', () => {
+    const pinRecord: ReadonlyPrescriptionRecord = {
+      id: 'rx-pin-1',
+      hospitalId: 'hhr',
+      prescriptionType: 'comun',
+      bedId: 'H1C2',
+      patientName: 'Paciente Protegido',
+      image: {
+        byteSize: 120_000,
+        width: 1200,
+        height: 900,
+        contentType: 'image/jpeg',
+      },
+      uploader: { source: 'qr_pin', displayName: 'Farmacia' },
+      createdAt: '2026-05-04T10:00:00.000Z',
+      expiresAt: '2026-06-03T10:00:00.000Z',
+    };
+
+    renderDetailModal(
+      <PrescriptionDetailModal
+        record={pinRecord}
+        canEdit={false}
+        canDelete={false}
+        onClose={vi.fn()}
+        onReassign={vi.fn(async () => undefined)}
+        onDelete={vi.fn(async () => undefined)}
+      />
+    );
+
+    expect(screen.getByText(/imagen protegida/i)).toBeInTheDocument();
+    expect(resolvePrescriptionImageDownloadUrl).not.toHaveBeenCalled();
   });
 });

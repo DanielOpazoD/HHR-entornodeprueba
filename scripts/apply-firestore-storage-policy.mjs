@@ -26,6 +26,7 @@ const allowed = new Set([
   'history/clinicalDerivedPrevious',
   'conflictSnapshots/record',
   'conflictSnapshots/expireAt',
+  'prescriptionPinLockouts/expireAt',
   'auditLogs/details',
   'cudyrSupplementFiles/base64',
   'cudyrContextEvidence/base64',

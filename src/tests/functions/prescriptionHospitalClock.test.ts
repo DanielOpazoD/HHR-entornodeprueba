@@ -58,7 +58,7 @@ describe.each([
         invalid: buildPrescriptionRecord('invalid', 'invalid-timestamp'),
       },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     return createListUploadReadonlyRecordsHandler({
       firestore: admin.firestore(),
       storage: admin.storage(),
@@ -68,31 +68,31 @@ describe.each([
 
   it('returns tonight for Hoy during the hospital evening', async () => {
     const handler = await createEveningHandler();
-    const result = await handler({ pin: '7351', date: today }, undefined);
+    const result = await handler({ pin: '735192', date: today }, undefined);
     expect(result.date).toBe(today);
     expect(result.records.map((record: { id: string }) => record.id)).toEqual(['tonight']);
   });
 
   it('allows Ayer and returns the previous hospital evening', async () => {
     const handler = await createEveningHandler();
-    const result = await handler({ pin: '7351', date: yesterday }, undefined);
+    const result = await handler({ pin: '735192', date: yesterday }, undefined);
     expect(result.date).toBe(yesterday);
     expect(result.records.map((record: { id: string }) => record.id)).toEqual(['lastNight']);
   });
 
   it('defaults to the hospital day when the viewer omits the date', async () => {
     const handler = await createEveningHandler();
-    const result = await handler({ pin: '7351' }, undefined);
+    const result = await handler({ pin: '735192' }, undefined);
     expect(result.date).toBe(today);
     expect(result.records.map((record: { id: string }) => record.id)).toEqual(['tonight']);
   });
 
   it('rejects tomorrow even though it is already the UTC day', async () => {
     const handler = await createEveningHandler();
-    await expect(handler({ pin: '7351', date: now.slice(0, 10) }, undefined)).rejects.toMatchObject(
-      {
-        code: 'permission-denied',
-      }
-    );
+    await expect(
+      handler({ pin: '735192', date: now.slice(0, 10) }, undefined)
+    ).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
   });
 });

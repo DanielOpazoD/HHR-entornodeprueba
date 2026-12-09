@@ -5,11 +5,13 @@ import {
   createValidatePinHandler,
   createListUploadPatientOptionsHandler,
   createListUploadReadonlyRecordsHandler,
+  extractTrustedClientIp,
   seedPin,
   hashPin,
   hashPinLegacySha256,
   computeExpiresAt,
   resolveUploadPatientOptionForExactDate,
+  MAX_GLOBAL_PIN_FAILED_ATTEMPTS,
 } from './prescriptionAccessFunctions.testSupport';
 
 describe('hashPin / computeExpiresAt', () => {
@@ -36,6 +38,7 @@ const buildPrescriptionRecord = (id: string, createdAt: string) => ({
   bedId: 'H5C1',
   patientName: `Paciente ${id}`,
   patientRut: '11.111.111-1',
+  notes: 'Nota clínica privada',
   image: {
     storagePath: `prescriptions/hhr/${id}/full.jpg`,
     thumbnailStoragePath: `prescriptions/hhr/${id}/thumb.jpg`,
@@ -44,7 +47,12 @@ const buildPrescriptionRecord = (id: string, createdAt: string) => ({
     height: 900,
     contentType: 'image/jpeg',
   },
-  uploader: { source: 'qr_pin', displayName: 'Farmacia' },
+  uploader: {
+    source: 'authenticated',
+    uid: 'uid-nurse-1',
+    email: 'enf@hospitalhangaroa.cl',
+    displayName: 'Farmacia',
+  },
   createdAt,
   expiresAt: '2026-06-03T12:00:00.000Z',
 });
@@ -52,34 +60,34 @@ const buildPrescriptionRecord = (id: string, createdAt: string) => ({
 describe('validatePrescriptionAccessPin', () => {
   it('returns valid:true when the candidate PIN matches the configured hash', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
-    const result = await handler({ pin: '7351' }, undefined);
+    const result = await handler({ pin: '735192' }, undefined);
 
     expect(result).toEqual({ valid: true });
   });
 
   it('rejects when the PIN is wrong', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
-    await expect(handler({ pin: '0000' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '000000' }, undefined)).rejects.toMatchObject({
       code: 'permission-denied',
     });
   });
 
   it('rejects cleanly via timing-safe comparison when stored pinHash length differs', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     accessConfig.data = {
       ...accessConfig.data,
       pinHash: 'short-corrupted-hash',
     };
 
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
-    await expect(handler({ pin: '7351' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192' }, undefined)).rejects.toMatchObject({
       code: 'permission-denied',
     });
   });
@@ -87,20 +95,20 @@ describe('validatePrescriptionAccessPin', () => {
   it('rejects when no PIN is configured yet', async () => {
     const { admin } = buildAdminHarness();
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
-    await expect(handler({ pin: '7351' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192' }, undefined)).rejects.toMatchObject({
       code: 'failed-precondition',
     });
   });
 
-  it('rejects malformed PIN input (empty, too short, too long)', async () => {
+  it('rejects malformed PIN input (empty, shorter than 6 characters, too long)', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
 
     await expect(handler({ pin: '' }, undefined)).rejects.toMatchObject({
       code: 'invalid-argument',
     });
-    await expect(handler({ pin: '12' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '7351' }, undefined)).rejects.toMatchObject({
       code: 'invalid-argument',
     });
     await expect(handler({ pin: '1'.repeat(20) }, undefined)).rejects.toMatchObject({
@@ -108,63 +116,193 @@ describe('validatePrescriptionAccessPin', () => {
     });
   });
 
-  it('locks only the offending caller source for 15 min after 5 consecutive wrong attempts without locking other hospital callers', async () => {
+  it('forces rotation when stored PIN config uses legacy policy version or non-scrypt hash', async () => {
+    const { admin, accessConfig } = buildAdminHarness();
+    await seedPin(accessConfig, '735192');
+    delete accessConfig.data?.pinPolicyVersion;
+
+    const handler = createValidatePinHandler({ firestore: admin.firestore() });
+    await expect(handler({ pin: '735192' }, undefined)).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringMatching(/rotación/i),
+    });
+
+    accessConfig.data = {
+      ...accessConfig.data,
+      pinPolicyVersion: 2,
+      pinHashAlgorithm: 'sha256',
+    };
+    await expect(handler({ pin: '735192' }, undefined)).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: expect.stringMatching(/rotación/i),
+    });
+  });
+
+  it('derives trusted client IP from the rightmost valid X-Forwarded-For hop so leftmost spoofing cannot evade lockout', async () => {
+    expect(
+      extractTrustedClientIp({
+        headers: { 'x-forwarded-for': '1.2.3.4, 198.51.100.99' },
+        ip: '1.2.3.4',
+      })
+    ).toBe('198.51.100.99');
+    expect(
+      extractTrustedClientIp({
+        headers: { 'x-forwarded-for': 'untrusted, ::ffff:203.0.113.5' },
+        ip: '10.0.0.1',
+      })
+    ).toBe('203.0.113.5');
+    expect(
+      extractTrustedClientIp({
+        headers: { 'x-forwarded-for': 'not-an-ip' },
+        socket: { remoteAddress: '127.0.0.1' },
+      })
+    ).toBe('127.0.0.1');
+
+    const { admin, accessConfig } = buildAdminHarness();
+    await seedPin(accessConfig, '735192');
+    const handler = createValidatePinHandler({ firestore: admin.firestore() });
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const spoofedLeft = `192.0.2.${attempt + 1}`;
+      await expect(
+        handler(
+          { pin: '000000' },
+          {
+            rawRequest: {
+              ip: spoofedLeft,
+              headers: { 'x-forwarded-for': `${spoofedLeft}, 203.0.113.70` },
+            },
+          }
+        )
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+
+    // Even with a fresh spoofed leftmost IP, the real rightmost proxy hop is locked out.
+    await expect(
+      handler(
+        { pin: '735192' },
+        {
+          rawRequest: {
+            ip: '192.0.2.250',
+            headers: { 'x-forwarded-for': '192.0.2.250, 203.0.113.70' },
+          },
+        }
+      )
+    ).rejects.toMatchObject({
+      code: 'permission-denied',
+      message: expect.stringMatching(/Demasiados intentos fallidos/),
+    });
+  });
+
+  it('locks only the offending caller source with a 24h TTL after 5 consecutive wrong attempts without locking other hospital callers', async () => {
     const { admin, accessConfig, pinLockouts } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
     const attackerContext = { rawRequest: { ip: '203.0.113.10' } };
     const wardContext = { rawRequest: { ip: '198.51.100.25' } };
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      await expect(handler({ pin: '0000' }, attackerContext)).rejects.toMatchObject({
+      await expect(handler({ pin: '000000' }, attackerContext)).rejects.toMatchObject({
         code: 'permission-denied',
       });
     }
 
-    await expect(handler({ pin: '7351' }, attackerContext)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192' }, attackerContext)).rejects.toMatchObject({
       code: 'permission-denied',
     });
     // Another hospital IP is NOT locked out (no global DoS).
-    await expect(handler({ pin: '7351' }, wardContext)).resolves.toEqual({ valid: true });
-    expect(accessConfig.data?.lockedUntil).toBeFalsy();
-    expect(Array.from(pinLockouts.values()).some(bucket => Boolean(bucket.data?.lockedUntil))).toBe(
-      true
-    );
+    await expect(handler({ pin: '735192' }, wardContext)).resolves.toEqual({ valid: true });
+    expect(accessConfig.data?.globalLockedUntil).toBeFalsy();
+    const attackerBucket = Array.from(pinLockouts.values())[0];
+    expect(attackerBucket?.data?.lockedUntil).toBe('2026-05-04T12:15:00.000Z');
+    expect(attackerBucket?.data?.expireAt).toBeInstanceOf(Date);
+    expect((attackerBucket?.data?.expireAt as Date).toISOString()).toBe('2026-05-05T12:00:00.000Z');
+  });
+
+  it('trips the global circuit-breaker across rotating IPs and records a PII-free security alert', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { admin, accessConfig, telemetryEntries } = buildAdminHarness();
+      await seedPin(accessConfig, '735192');
+      const handler = createValidatePinHandler({ firestore: admin.firestore() });
+
+      // Simulate distributed brute-force rotating IPs (5 attempts each across distinct IPs).
+      for (let attempt = 0; attempt < MAX_GLOBAL_PIN_FAILED_ATTEMPTS; attempt += 1) {
+        const ip = `203.0.113.${Math.floor(attempt / 4) + 1}`;
+        await expect(handler({ pin: '000000' }, { rawRequest: { ip } })).rejects.toMatchObject({
+          code: 'permission-denied',
+        });
+      }
+
+      expect(accessConfig.data?.globalLockedUntil).toBe('2026-05-04T12:15:00.000Z');
+
+      // Even a brand-new IP is blocked while the global circuit-breaker is active.
+      await expect(
+        handler({ pin: '735192' }, { rawRequest: { ip: '198.51.100.200' } })
+      ).rejects.toMatchObject({
+        code: 'permission-denied',
+        message: expect.stringMatching(/Acceso QR pausado temporalmente/),
+      });
+
+      const alerts = Object.values(telemetryEntries);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({
+        severity: 'ALERT',
+        event: 'PRESCRIPTION_PIN_GLOBAL_CIRCUIT_BREAKER_TRIPPED',
+        attempts: MAX_GLOBAL_PIN_FAILED_ATTEMPTS,
+      });
+      const serializedAlert = JSON.stringify(alerts[0]);
+      expect(serializedAlert).not.toContain('735192');
+      expect(serializedAlert).not.toContain('000000');
+      expect(serializedAlert).not.toContain('203.0.113.');
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('PRESCRIPTION_PIN_GLOBAL_CIRCUIT_BREAKER_TRIPPED')
+      );
+
+      // Once the 15-minute window expires, valid calls work again.
+      vi.setSystemTime(new Date('2026-05-04T12:16:00.000Z'));
+      await expect(
+        handler({ pin: '735192' }, { rawRequest: { ip: '198.51.100.200' } })
+      ).resolves.toEqual({ valid: true });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('clears the per-source failure counter when the PIN finally matches', async () => {
     const { admin, accessConfig, pinLockouts } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
     const callerContext = { rawRequest: { ip: '198.51.100.40' } };
 
-    await expect(handler({ pin: '0000' }, callerContext)).rejects.toMatchObject({
+    await expect(handler({ pin: '000000' }, callerContext)).rejects.toMatchObject({
       code: 'permission-denied',
     });
-    await expect(handler({ pin: '0001' }, callerContext)).rejects.toMatchObject({
+    await expect(handler({ pin: '000001' }, callerContext)).rejects.toMatchObject({
       code: 'permission-denied',
     });
     const bucket = Array.from(pinLockouts.values())[0];
     expect(bucket?.data?.failedAttempts).toBe(2);
 
-    await handler({ pin: '7351' }, callerContext);
+    await handler({ pin: '735192' }, callerContext);
     expect(bucket?.data?.failedAttempts).toBe(0);
     expect(bucket?.data?.lockedUntil).toBeNull();
+    expect(bucket?.data?.expireAt).toBeInstanceOf(Date);
   });
 
   it('allows retries again once the lockout window has elapsed', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createValidatePinHandler({ firestore: admin.firestore() });
     const callerContext = { rawRequest: { ip: '198.51.100.55' } };
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      await expect(handler({ pin: '0000' }, callerContext)).rejects.toMatchObject({
+      await expect(handler({ pin: '000000' }, callerContext)).rejects.toMatchObject({
         code: 'permission-denied',
       });
     }
     vi.setSystemTime(new Date('2026-05-04T12:16:00.000Z'));
-    await expect(handler({ pin: '7351' }, callerContext)).resolves.toEqual({ valid: true });
+    await expect(handler({ pin: '735192' }, callerContext)).resolves.toEqual({ valid: true });
   });
 });
 
@@ -291,7 +429,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
     const { admin, accessConfig } = buildAdminHarness({
       dailyRecords: { '2026-05-04': dailyRecord },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createListUploadPatientOptionsHandler({
       firestore: admin.firestore(),
@@ -299,7 +437,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
       resolveRoleForEmail: vi.fn(),
     });
 
-    await expect(handler({ pin: '7351', date: '2026-05-04' }, undefined)).resolves.toEqual({
+    await expect(handler({ pin: '735192', date: '2026-05-04' }, undefined)).resolves.toEqual({
       date: '2026-05-04',
       sourceDate: '2026-05-04',
       isFallbackFromPreviousDay: false,
@@ -332,7 +470,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         '2026-05-05': dailyRecord,
       },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createListUploadPatientOptionsHandler({
       firestore: admin.firestore(),
@@ -340,13 +478,13 @@ describe('listPrescriptionUploadPatientOptions', () => {
       resolveRoleForEmail: vi.fn(),
     });
 
-    await expect(handler({ pin: '7351', date: '2026-04-01' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192', date: '2026-04-01' }, undefined)).rejects.toMatchObject({
       code: 'permission-denied',
     });
-    await expect(handler({ pin: '7351', date: '2026-05-02' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192', date: '2026-05-02' }, undefined)).rejects.toMatchObject({
       code: 'permission-denied',
     });
-    await expect(handler({ pin: '7351', date: '2026-05-05' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192', date: '2026-05-05' }, undefined)).rejects.toMatchObject({
       code: 'permission-denied',
     });
   });
@@ -358,7 +496,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         '2026-05-04': { date: '2026-05-04', beds: {} },
       },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createListUploadPatientOptionsHandler({
       firestore: admin.firestore(),
@@ -366,7 +504,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
       resolveRoleForEmail: vi.fn(),
     });
 
-    await expect(handler({ pin: '7351', date: '2026-05-04' }, undefined)).resolves.toEqual({
+    await expect(handler({ pin: '735192', date: '2026-05-04' }, undefined)).resolves.toEqual({
       date: '2026-05-04',
       sourceDate: '2026-05-03',
       isFallbackFromPreviousDay: true,
@@ -419,7 +557,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         },
       },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createListUploadPatientOptionsHandler({
       firestore: admin.firestore(),
@@ -427,7 +565,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
       resolveRoleForEmail: vi.fn(),
     });
 
-    await expect(handler({ pin: '7351', date: '2026-05-04' }, undefined)).resolves.toMatchObject({
+    await expect(handler({ pin: '735192', date: '2026-05-04' }, undefined)).resolves.toMatchObject({
       date: '2026-05-04',
       sourceDate: '2026-05-04',
       isFallbackFromPreviousDay: false,
@@ -486,14 +624,14 @@ describe('listPrescriptionUploadPatientOptions', () => {
 });
 
 describe('listPrescriptionUploadReadonlyRecords', () => {
-  it('returns today prescription records with download URLs for a valid QR PIN using a bounded day query', async () => {
+  it('returns minimized confirmation records without RUT, notes, uploader email or image URLs for QR PIN callers', async () => {
     const { admin, accessConfig, recordedPrescriptionQueries } = buildAdminHarness({
       prescriptionRecords: {
         'rx-today': buildPrescriptionRecord('rx-today', '2026-05-04T10:00:00.000Z'),
         'rx-yesterday': buildPrescriptionRecord('rx-yesterday', '2026-05-03T10:00:00.000Z'),
       },
     });
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
 
     const handler = createListUploadReadonlyRecordsHandler({
       firestore: admin.firestore(),
@@ -501,7 +639,7 @@ describe('listPrescriptionUploadReadonlyRecords', () => {
       resolveRoleForEmail: vi.fn(),
     });
 
-    const result = await handler({ pin: '7351', date: '2026-05-04' }, undefined);
+    const result = await handler({ pin: '735192', date: '2026-05-04' }, undefined);
 
     expect(result.date).toBe('2026-05-04');
     expect(result.records.map((record: { id: string }) => record.id)).toEqual(['rx-today']);
@@ -509,28 +647,39 @@ describe('listPrescriptionUploadReadonlyRecords', () => {
       { field: 'createdAt', op: '>=', value: '2026-05-04T06:00:00.000Z' },
       { field: 'createdAt', op: '<', value: '2026-05-05T06:00:00.000Z' },
     ]);
-    expect(result.records[0].image.fullDownloadUrl).toMatch(
-      /^https:\/\/storage\.googleapis\.com\/hhr-test\.appspot\.com\/prescriptions\/hhr\/rx-today\/full\.jpg\?X-Goog-Expires=/
-    );
-    expect(result.records[0].image.fullDownloadUrl).not.toContain('token=');
-    expect(result.records[0].image.thumbnailDownloadUrl).toContain('X-Goog-Expires=');
+    const sanitized = result.records[0];
+    expect(sanitized).toMatchObject({
+      id: 'rx-today',
+      bedId: 'H5C1',
+      patientName: 'Paciente rx-today',
+      uploader: { source: 'authenticated', displayName: 'Farmacia' },
+      image: { byteSize: 120000, width: 1200, height: 900, contentType: 'image/jpeg' },
+    });
+    expect(sanitized).not.toHaveProperty('patientRut');
+    expect(sanitized).not.toHaveProperty('notes');
+    expect(sanitized.uploader).not.toHaveProperty('email');
+    expect(sanitized.uploader).not.toHaveProperty('uid');
+    expect(sanitized.image).not.toHaveProperty('storagePath');
+    expect(sanitized.image).not.toHaveProperty('thumbnailStoragePath');
+    expect(sanitized.image).not.toHaveProperty('fullDownloadUrl');
+    expect(sanitized.image).not.toHaveProperty('thumbnailDownloadUrl');
   });
 
   it('limits QR readonly access to today and yesterday', async () => {
     const { admin, accessConfig } = buildAdminHarness();
-    await seedPin(accessConfig, '7351');
+    await seedPin(accessConfig, '735192');
     const handler = createListUploadReadonlyRecordsHandler({
       firestore: admin.firestore(),
       storage: admin.storage(),
       resolveRoleForEmail: vi.fn(),
     });
 
-    await expect(handler({ pin: '7351', date: '2026-05-02' }, undefined)).rejects.toMatchObject({
+    await expect(handler({ pin: '735192', date: '2026-05-02' }, undefined)).rejects.toMatchObject({
       code: 'permission-denied',
     });
   });
 
-  it('allows authenticated nursing callers without a PIN', async () => {
+  it('returns full records with signed download URLs for authenticated nursing callers without a PIN', async () => {
     const { admin } = buildAdminHarness({
       prescriptionRecords: {
         'rx-today': buildPrescriptionRecord('rx-today', '2026-05-04T10:00:00.000Z'),
@@ -549,6 +698,12 @@ describe('listPrescriptionUploadReadonlyRecords', () => {
     );
 
     expect(result.records).toHaveLength(1);
+    expect(result.records[0].patientRut).toBe('11.111.111-1');
+    expect(result.records[0].image.fullDownloadUrl).toMatch(
+      /^https:\/\/storage\.googleapis\.com\/hhr-test\.appspot\.com\/prescriptions\/hhr\/rx-today\/full\.jpg\?X-Goog-Expires=/
+    );
+    expect(result.records[0].image.fullDownloadUrl).not.toContain('token=');
+    expect(result.records[0].image.thumbnailDownloadUrl).toContain('X-Goog-Expires=');
     expect(resolveRoleForEmail).toHaveBeenCalledWith('enf@h.cl', {
       auth: { uid: 'n-1', token: { email: 'enf@h.cl' } },
     });

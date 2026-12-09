@@ -111,16 +111,17 @@ describe('PrescriptionUploadReadonlyViewer', () => {
     );
   });
 
-  it('passes the QR PIN to the readonly callable', async () => {
+  it('passes the QR PIN to the readonly callable and explains the minimized PIN view', async () => {
     const today = buildPrescriptionUploadViewerDayOptions()[0];
-    render(<PrescriptionUploadReadonlyViewer isOpen onClose={vi.fn()} accessPin="7351" />);
+    render(<PrescriptionUploadReadonlyViewer isOpen onClose={vi.fn()} accessPin="735192" />);
 
     await waitFor(() =>
       expect(mockListPrescriptionUploadReadonlyRecords).toHaveBeenCalledWith({
         date: today.isoDate,
-        pin: '7351',
+        pin: '735192',
       })
     );
+    expect(screen.getByText(/modo qr \+ pin/i)).toBeInTheDocument();
   });
 
   it('opens uploaded prescriptions in a read-only detail modal', async () => {

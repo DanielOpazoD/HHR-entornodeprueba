@@ -129,6 +129,18 @@ export interface PrescriptionRecord {
   typeUpdatedBy?: string;
 }
 
+/**
+ * Projection returned by `listPrescriptionUploadReadonlyRecords`.
+ * For anonymous QR + PIN callers, the backend strips RUT, uploader email/uid,
+ * free-text notes, Storage paths and signed image download URLs.
+ */
+export type ReadonlyPrescriptionRecord = Omit<PrescriptionRecord, 'image'> & {
+  image: Omit<PrescriptionImageMeta, 'storagePath' | 'thumbnailStoragePath'> & {
+    storagePath?: string;
+    thumbnailStoragePath?: string;
+  };
+};
+
 export const resolvePrescriptionAssignmentScope = (
   record: Pick<PrescriptionRecord, 'assignmentScope' | 'bedId' | 'patientName' | 'patientRut'>
 ): PrescriptionAssignmentScope => {

@@ -9,7 +9,7 @@ import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTy
 
 export interface CensusEmailSendPayload {
   date: string;
-  records: CensusExportRecord[];
+  records?: CensusExportRecord[];
   recipients?: string[];
   nursesSignature?: string;
   body?: string;

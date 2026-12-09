@@ -130,6 +130,51 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('enforces the canonical Santiago CORS origin allowlist on Gen 2 callables and locks deploy previews by default', async () => {
+    const runPreflight = async (origin: string) => {
+      const callable = createSantiagoCallable(async () => ({ ok: true }));
+      const headers = new Map<string, string>();
+      const req = {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+        },
+        header(name: string) {
+          return this.headers[name.toLowerCase() as keyof typeof this.headers];
+        },
+      };
+      const res = Object.assign(new EventEmitter(), {
+        statusCode: 200,
+        setHeader: vi.fn((key: string, value: string) => {
+          headers.set(key.toLowerCase(), String(value));
+        }),
+        getHeader: vi.fn((key: string) => headers.get(key.toLowerCase())),
+        end: vi.fn(function (this: EventEmitter) {
+          this.emit('finish');
+        }),
+      });
+
+      await callable(req, res);
+      return headers.get('access-control-allow-origin');
+    };
+
+    expect(await runPreflight('https://hhr-hospitalizados.app')).toBe(
+      'https://hhr-hospitalizados.app'
+    );
+    expect(await runPreflight('https://testinghhr.netlify.app')).toBe(
+      'https://testinghhr.netlify.app'
+    );
+    expect(await runPreflight('https://deploy-preview-99--testinghhr.netlify.app')).toBeUndefined();
+    expect(await runPreflight('https://evil.example')).toBeUndefined();
+
+    vi.stubEnv('HHR_ALLOW_PREVIEW_FUNCTION_ORIGINS', 'true');
+    expect(await runPreflight('https://deploy-preview-99--testinghhr.netlify.app')).toBe(
+      'https://deploy-preview-99--testinghhr.netlify.app'
+    );
+    expect(await runPreflight('https://evil.example')).toBeUndefined();
+  });
+
   it.each(['demo-hhr-santiago', 'hhr-pruebas'])(
     'binds all 11 Phase A Santiago callables to Gen 2 southamerica-west1 with Appspot identity for %s',
     projectId => {

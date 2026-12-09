@@ -32,7 +32,7 @@ const setup = (left: string, right?: string) => {
   return {
     ...harness,
     list: () => list({ date }, { auth: { token: { email: 'synthetic@example.test' } } }),
-    listPin: () => list({ date, pin: '7351' }, undefined),
+    listPin: () => list({ date, pin: '735192' }, undefined),
     guard: (expected: string) =>
       resolveUploadPatientOptionForExactDate(harness.admin.firestore(), date, date, 'B1', expected),
   };
@@ -41,7 +41,7 @@ const setup = (left: string, right?: string) => {
 describe('server prescription document identity', () => {
   it.each(['authenticated', 'QR + PIN'])('keeps passport and RUT options via %s', async mode => {
     const harness = setup('12.345.678-5', 'P123456785');
-    await seedPin(harness.accessConfig, '7351');
+    await seedPin(harness.accessConfig, '735192');
     const result = await (mode === 'authenticated' ? harness.list() : harness.listPin());
     expect(result.patientOptions.map((option: { key: string }) => option.key)).toEqual([
       'B1',

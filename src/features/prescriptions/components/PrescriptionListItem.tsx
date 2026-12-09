@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { ImageOff, Loader2, Package, UserMinus } from 'lucide-react';
+import { ImageOff, Loader2, Lock, Package, UserMinus } from 'lucide-react';
 import {
   PRESCRIPTION_ASSIGNMENT_SCOPE_LABELS,
   PRESCRIPTION_TYPE_LABELS,
   resolvePrescriptionAssignmentScope,
   type PrescriptionRecord,
+  type ReadonlyPrescriptionRecord,
 } from '@/features/prescriptions/types/prescriptionTypes';
 import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
 import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
 
-interface PrescriptionListItemProps {
-  record: PrescriptionRecord;
-  onSelect: (record: PrescriptionRecord) => void;
+interface PrescriptionListItemProps<
+  TRecord extends PrescriptionRecord | ReadonlyPrescriptionRecord = PrescriptionRecord,
+> {
+  record: TRecord;
+  onSelect: (record: TRecord) => void;
 }
 
 const TYPE_BADGE_CLASS: Record<string, string> = {
@@ -26,19 +29,23 @@ const TYPE_BADGE_LABEL: Record<string, string> = {
   benzodiazepinas: 'Verde',
 };
 
-export const PrescriptionListItem: React.FC<PrescriptionListItemProps> = ({ record, onSelect }) => {
+export function PrescriptionListItem<
+  TRecord extends PrescriptionRecord | ReadonlyPrescriptionRecord = PrescriptionRecord,
+>({ record, onSelect }: PrescriptionListItemProps<TRecord>): React.ReactElement {
   const [resolvedThumb, setResolvedThumb] = useState<{ path: string; url: string } | null>(null);
   const [thumbErrorPath, setThumbErrorPath] = useState<string | null>(null);
   const readonlyThumbnailUrl = record.image.thumbnailDownloadUrl;
-  const thumbnailPath = record.image.thumbnailStoragePath;
+  const thumbnailPath = record.image.thumbnailStoragePath?.trim() || '';
+  const isImageProtected = !readonlyThumbnailUrl && !thumbnailPath;
   const thumbUrl =
     readonlyThumbnailUrl ?? (resolvedThumb?.path === thumbnailPath ? resolvedThumb.url : null);
-  const thumbError = !readonlyThumbnailUrl && thumbErrorPath === thumbnailPath;
+  const thumbError =
+    !readonlyThumbnailUrl && Boolean(thumbnailPath) && thumbErrorPath === thumbnailPath;
 
   useEffect(() => {
     let cancelled = false;
 
-    if (readonlyThumbnailUrl) {
+    if (readonlyThumbnailUrl || !thumbnailPath) {
       return () => {
         cancelled = true;
       };
@@ -70,7 +77,16 @@ export const PrescriptionListItem: React.FC<PrescriptionListItemProps> = ({ reco
       className="flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:border-sky-300 hover:bg-sky-50"
     >
       <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-        {thumbError ? (
+        {isImageProtected ? (
+          <div
+            aria-label="Imagen protegida"
+            title="Inicia sesión clínica para ver la imagen"
+            className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400"
+          >
+            <Lock size={18} />
+            <span className="text-[9px] font-semibold uppercase tracking-wide">Protegida</span>
+          </div>
+        ) : thumbError ? (
           <div className="flex h-full w-full items-center justify-center text-slate-300">
             <ImageOff size={20} />
           </div>
@@ -128,4 +144,4 @@ export const PrescriptionListItem: React.FC<PrescriptionListItemProps> = ({ reco
       </div>
     </button>
   );
-};
+}
