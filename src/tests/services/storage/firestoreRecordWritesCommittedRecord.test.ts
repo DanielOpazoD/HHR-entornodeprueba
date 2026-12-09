@@ -3,12 +3,15 @@ const { firestoreWriteLoggerWarn, firestoreWriteLoggerError } = vi.hoisted(() =>
   firestoreWriteLoggerWarn: vi.fn(),
   firestoreWriteLoggerError: vi.fn(),
 }));
-const { mockDocToRecord, mockRecordTelemetry } = vi.hoisted(() => ({
-  mockDocToRecord: vi.fn(),
-  mockRecordTelemetry: vi.fn(),
-}));
+const { mockDocToRecord, mockRecordTelemetry, mockGetDocFromServer, mockServerTimestampToken } =
+  vi.hoisted(() => ({
+    mockDocToRecord: vi.fn(),
+    mockRecordTelemetry: vi.fn(),
+    mockGetDocFromServer: vi.fn(),
+    mockServerTimestampToken: { _sentinel: 'serverTimestamp' },
+  }));
 vi.mock('firebase/firestore', async () => {
-  const actual = await vi.importActual('firebase/firestore');
+  const actual = await vi.importActual<typeof import('firebase/firestore')>('firebase/firestore');
 
   class MockTimestamp {
     static now = vi.fn(() => new MockTimestamp());
@@ -19,11 +22,20 @@ vi.mock('firebase/firestore', async () => {
     toDate = () => new Date('2026-03-14T12:34:56.789Z');
   }
 
+  class MockFieldValue {
+    readonly _sentinel = 'serverTimestamp';
+  }
+
+  const sentinel = Object.assign(new MockFieldValue(), mockServerTimestampToken);
+
   return {
     ...actual,
     collection: vi.fn(),
     doc: vi.fn(),
+    FieldValue: MockFieldValue,
     getDoc: vi.fn(),
+    getDocFromServer: (...args: unknown[]) => mockGetDocFromServer(...args),
+    serverTimestamp: vi.fn(() => sentinel),
     setDoc: vi.fn(),
     Timestamp: MockTimestamp,
     updateDoc: vi.fn(),
@@ -71,6 +83,7 @@ vi.mock('@/services/auth/authAccessResolution', () => ({
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { ready: Promise.resolve(), getCurrentUser: () => null },
 }));
+import { serverTimestamp, Timestamp } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 import { updateRecordPartiallyAtomically } from '@/services/storage/firestore/firestoreWriteSupport';
 import { projectFirestoreUpdate } from '@/services/storage/firestore/firestoreUpdateProjection';
@@ -104,14 +117,33 @@ const expectFallbackReported = (reason: string, path?: string) =>
   );
 
 describe('updateRecordPartial committed record receipt', () => {
+  let lastCommittedBase: Record<string, unknown> = remoteBase;
+  let lastCommittedPayload: Record<string, unknown> = {};
+  let serverCommittedTimestamp: ReturnType<typeof Timestamp.now>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockDocToRecord.mockImplementation(docToRecord);
+    lastCommittedBase = remoteBase;
+    lastCommittedPayload = {};
+    serverCommittedTimestamp = Timestamp.now();
     // The transaction resolves with the base its committing attempt read.
-    atomicCommit.mockResolvedValue(remoteBase);
+    atomicCommit.mockImplementation(async (_docRef, partialData) => {
+      lastCommittedBase = remoteBase;
+      lastCommittedPayload = partialData as Record<string, unknown>;
+      return remoteBase;
+    });
+    mockGetDocFromServer.mockImplementation(async () => ({
+      exists: () => true,
+      data: () =>
+        projectFirestoreUpdate(lastCommittedBase, {
+          ...lastCommittedPayload,
+          lastUpdated: serverCommittedTimestamp,
+        }),
+    }));
   });
 
-  it('returns the committed record, projected onto the base and stamped with the payload time', async () => {
+  it('returns the committed record, stamped with serverTimestamp() and verified from server readback', async () => {
     const receipt = await updateRecordPartial(
       DATE,
       { rayenSync: { runId: 'run-new', at: 'new-at' } } as never,
@@ -120,13 +152,19 @@ describe('updateRecordPartial committed record receipt', () => {
     );
 
     const payload = atomicCommit.mock.calls[0][1];
+    expect(serverTimestamp).toHaveBeenCalled();
+    expect(payload.lastUpdated).toMatchObject(mockServerTimestampToken);
     expect(atomicCommit.mock.calls[0][5]).toEqual({ historyPolicy: 'skip' });
-    expect(mockDocToRecord).toHaveBeenCalledWith(projectFirestoreUpdate(remoteBase, payload), DATE);
+    const resolvedPayload = { ...payload, lastUpdated: serverCommittedTimestamp };
+    expect(mockDocToRecord).toHaveBeenCalledWith(
+      projectFirestoreUpdate(remoteBase, resolvedPayload),
+      DATE
+    );
     expect(receipt).toEqual({
       recordState: {
         lastUpdated: COMMITTED_AT,
         meta: {},
-        record: docToRecord(projectFirestoreUpdate(remoteBase, payload), DATE),
+        record: docToRecord(projectFirestoreUpdate(remoteBase, resolvedPayload), DATE),
       },
     });
     expect(receipt).toMatchObject({
@@ -140,6 +178,23 @@ describe('updateRecordPartial committed record receipt', () => {
       },
     });
     expect(mockRecordTelemetry).not.toHaveBeenCalled();
+  });
+
+  it('falls back without a receipt when another writer modified the server doc before readback', async () => {
+    mockGetDocFromServer.mockResolvedValueOnce({
+      exists: () => true,
+      data: () => ({
+        ...remoteBase,
+        handoffNovedadesNightShift: 'Intervening remote write',
+        lastUpdated: Timestamp.now(),
+      }),
+    });
+
+    await expect(
+      updateRecordPartial(DATE, { discharges: [] } as never, BASE_VERSION, confirmedOptions)
+    ).resolves.toBeUndefined();
+    expect(atomicCommit).toHaveBeenCalledOnce();
+    expectFallbackReported('version_mismatch');
   });
 
   it('falls back without a receipt when docToRecord fails, never re-running the commit', async () => {
@@ -232,6 +287,8 @@ describe('updateRecordPartial committed record receipt', () => {
           typeof verdict === 'object' && verdict
             ? (verdict as Record<string, unknown>)
             : partialData;
+        lastCommittedBase = storedAfterWriterA;
+        lastCommittedPayload = committedPayload;
         return storedAfterWriterA;
       }
     );

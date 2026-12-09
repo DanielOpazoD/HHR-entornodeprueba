@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { serverTimestamp } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -367,7 +368,9 @@ emulator(
         );
         await assertFails(nurse(b, age).doc(`${root}/dailyRecords/${date}`).get());
         await assertFails(
-          nurse(b, age).doc(`${root}/dailyRecords/${date}`).update({ notes: 'DENIED' })
+          nurse(b, age)
+            .doc(`${root}/dailyRecords/${date}`)
+            .update({ notes: 'DENIED', lastUpdated: serverTimestamp() })
         );
         await expect(
           functions.saveDailyRecordWithClinicalAuthoritySantiago.run({

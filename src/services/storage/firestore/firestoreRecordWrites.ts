@@ -1,4 +1,11 @@
-import { deleteDoc, getDoc, setDoc, Timestamp, type DocumentData } from 'firebase/firestore';
+import {
+  deleteDoc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  type DocumentData,
+} from 'firebase/firestore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { withRetry } from '@/services/utils/networkUtils';
@@ -23,15 +30,13 @@ import {
   updateRecordPartiallyAtomically,
 } from '@/services/storage/firestore/firestoreWriteSupport';
 import {
-  projectFirestoreUpdate,
-  UnsupportedFirestoreUpdateProjectionError,
-} from '@/services/storage/firestore/firestoreUpdateProjection';
-import { createOperationalError } from '@/services/observability/operationalError';
+  resolveAtomicPartialCommitReceipt,
+  type DirectFirestoreWriteReceipt,
+} from '@/services/storage/firestore/firestoreAtomicCommitReceipt';
 import {
   createFieldChangedElsewhereError,
   createSavedByQueueRouteError,
 } from '@/services/storage/syncErrorCatalog';
-import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import {
   isPermissionDeniedError,
   logFirestoreWriteError,
@@ -63,25 +68,10 @@ import {
 } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
 
 export { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
-
-export interface DirectFirestoreWriteReceipt {
-  recordState: NonNullable<DailyRecordAuthorityCallableResponse['recordState']>;
-}
-
-/** Builds a receipt for the exact record submitted by a completed direct Firestore transaction. */
-export const createDirectFirestoreWriteReceipt = (
-  record: DailyRecord,
-  committedAt: Date
-): DirectFirestoreWriteReceipt => {
-  const lastUpdated = committedAt.toISOString();
-  return {
-    recordState: {
-      lastUpdated,
-      meta: {},
-      record: { ...record, lastUpdated },
-    },
-  };
-};
+export {
+  createDirectFirestoreWriteReceipt,
+  type DirectFirestoreWriteReceipt,
+} from '@/services/storage/firestore/firestoreAtomicCommitReceipt';
 
 const E2E_FORCED_MOVEMENT_PATHS = new Set(['discharges', 'transfers', 'cma']);
 
@@ -169,57 +159,6 @@ export const saveRecordToFirestore = async (
   }
 };
 
-const COMMITTED_RECORD_UNAVAILABLE = {
-  code: 'firestore_committed_record_unavailable',
-  message: 'No se pudo armar el registro confirmado del parche atómico; se usará la relectura.',
-  severity: 'warning',
-} as const;
-
-const reportCommittedRecordUnavailable = (
-  date: string,
-  reason: 'unsupported_payload' | 'conversion_failed' | 'version_mismatch',
-  path?: string
-) =>
-  recordOperationalErrorTelemetry(
-    'firestore',
-    'atomic_partial_committed_record',
-    createOperationalError(COMMITTED_RECORD_UNAVAILABLE),
-    COMMITTED_RECORD_UNAVAILABLE,
-    { date, context: { reason, ...(path ? { path } : {}) } }
-  );
-
-/**
- * Receipt for an atomic partial update: its payload projected onto the base the committing
- * attempt read. Runs after the commit and outside withRetry, where a throw would re-run a committed
- * transaction and report it as a ConcurrencyError; any doubt returns void so the caller falls back
- * to its readback.
- */
-const buildAtomicPartialCommitReceipt = (
-  date: string,
-  baseData: DocumentData,
-  payload: DocumentData
-): DirectFirestoreWriteReceipt | void => {
-  try {
-    const committedAt = payload.lastUpdated;
-    const record = docToRecord(projectFirestoreUpdate(baseData, payload), date);
-    if (
-      !(committedAt instanceof Timestamp) ||
-      record.date !== date ||
-      record.lastUpdated !== committedAt.toDate().toISOString()
-    ) {
-      reportCommittedRecordUnavailable(date, 'version_mismatch');
-      return;
-    }
-    return createDirectFirestoreWriteReceipt(record, committedAt.toDate());
-  } catch (error) {
-    if (error instanceof UnsupportedFirestoreUpdateProjectionError) {
-      reportCommittedRecordUnavailable(date, 'unsupported_payload', error.path);
-    } else {
-      reportCommittedRecordUnavailable(date, 'conversion_failed');
-    }
-  }
-};
-
 export const updateRecordPartial = async (
   date: string,
   partialData: DailyRecordPatch,
@@ -243,7 +182,7 @@ export const updateRecordPartial = async (
     );
     const sanitizedData = sanitizeForFirestore({
       ...sanitizedPatch,
-      lastUpdated: Timestamp.now(),
+      lastUpdated: serverTimestamp(),
     }) as Record<string, unknown>;
     const persist = async () => {
       options.assertCanPublish?.();
@@ -334,7 +273,7 @@ export const updateRecordPartial = async (
         // Plain local-first writes stay receipt-less, because a returned
         // result sends the controller into its confirm-and-adopt path.
         return options.returnCommittedRecord
-          ? buildAtomicPartialCommitReceipt(date, committedBase, sanitizedData)
+          ? await resolveAtomicPartialCommitReceipt(docRef, date, committedBase, sanitizedData)
           : undefined;
       }
 
@@ -445,7 +384,7 @@ export const updateRecordPartial = async (
         // An empty base is the not-stored-yet branch: no read to project the committed record on.
         return (options.returnCommittedRecord || reconciledOverOtherVersion) &&
           Object.keys(committedBase).length
-          ? buildAtomicPartialCommitReceipt(date, committedBase, committedPayload)
+          ? await resolveAtomicPartialCommitReceipt(docRef, date, committedBase, committedPayload)
           : undefined;
       } catch (error) {
         // Only a field of this edit holding another writer's value refuses it here.

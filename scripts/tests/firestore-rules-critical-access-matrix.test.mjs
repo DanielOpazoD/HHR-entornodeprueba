@@ -66,7 +66,7 @@ describe('firestore rules critical access matrix support', () => {
 
     assert.ok(
       findCriticalAccessMatrixDrift(rules).includes(
-        'dailyRecords create expected canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout() but found canReadClinicalData()'
+        'dailyRecords create expected canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout() && createsWithoutServerOwnedDailyRecordMeta() && hasValidDailyRecordTopLevelShape(date) but found canReadClinicalData()'
       )
     );
   });
@@ -87,7 +87,7 @@ describe('firestore rules critical access matrix support', () => {
     assert.ok(issues.includes('clinicalDerived delete expected false but found canEdit()'));
     assert.ok(
       issues.includes(
-        'dailyRecords update expected canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout() but found canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId)'
+        'dailyRecords update expected canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout() && preservesServerOwnedDailyRecordMeta() && hasValidDailyRecordTopLevelShape(date) but found canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId)'
       )
     );
   });

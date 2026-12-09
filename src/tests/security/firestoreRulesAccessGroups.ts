@@ -1,5 +1,5 @@
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { serverTimestamp } from 'firebase/firestore';
+import { serverTimestamp, Timestamp } from 'firebase/firestore';
 import { beforeEach, describe, it } from 'vitest';
 
 import type { FirestoreRulesHarness } from './firestoreRulesTestHarness';
@@ -100,11 +100,11 @@ export function registerFirestoreRulesAccessGroups({
     const recordPath = `hospitals/H1/dailyRecords/${CURRENT_RECORD_DATE}`;
     const historyPath = `hospitals/H1/dailyRecords/${CURRENT_RECORD_DATE}/history/h-1`;
 
-    const nurseChange = { nursesDayShift: ['SYNTHETIC'] };
+    const nurseChange = { nursesDayShift: ['SYNTHETIC'], lastUpdated: serverTimestamp() };
 
     it('Nurses cannot reopen historical records by replacing the persisted timestamp', async () => {
       const path = 'hospitals/H1/dailyRecords/2001-01-01';
-      await setupDoc(admin(), path, {
+      await setupDocBypass(path, {
         date: '2001-01-01',
         dateTimestamp: Date.parse('2001-01-01T00:00:00Z'),
       });
@@ -118,7 +118,7 @@ export function registerFirestoreRulesAccessGroups({
     it('Nurses cannot edit historical legacy records with missing or null timestamps', async () => {
       for (const dateTimestamp of [undefined, null]) {
         const path = 'hospitals/H1/dailyRecords/2001-01-01';
-        await setupDoc(admin(), path, {
+        await setupDocBypass(path, {
           date: '2001-01-01',
           ...(dateTimestamp === undefined ? {} : { dateTimestamp }),
         });
@@ -138,7 +138,7 @@ export function registerFirestoreRulesAccessGroups({
 
     it('Nurses repair current legacy records with a timestamp matching the document date', async () => {
       for (const dateTimestamp of [undefined, null]) {
-        await setupDoc(admin(), recordPath, {
+        await setupDocBypass(recordPath, {
           date: CURRENT_RECORD_DATE,
           ...(dateTimestamp === undefined ? {} : { dateTimestamp }),
         });
@@ -151,7 +151,7 @@ export function registerFirestoreRulesAccessGroups({
     });
 
     it('Nurses cannot repair a legacy timestamp with an invalid type or an unrelated date', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE });
       for (const dateTimestamp of [null, String(NOW_MS), NOW_MS + 0.5, NOW_MS - THREE_DAYS_MS]) {
         await assertFails(
           nurse()
@@ -162,16 +162,16 @@ export function registerFirestoreRulesAccessGroups({
     });
 
     it('Nurses cannot move the immutable timestamp within the same record day', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
       await assertFails(
         nurse()
           .doc(recordPath)
-          .update({ dateTimestamp: NOW_MS + 1 })
+          .update({ dateTimestamp: NOW_MS + 1, lastUpdated: serverTimestamp() })
       );
     });
 
     it('Nurses cannot repair legacy records with a persisted date/path mismatch', async () => {
-      await setupDoc(admin(), recordPath, { date: PREVIOUS_RECORD_DATE });
+      await setupDocBypass(recordPath, { date: PREVIOUS_RECORD_DATE });
       await assertFails(
         nurse()
           .doc(recordPath)
@@ -181,22 +181,26 @@ export function registerFirestoreRulesAccessGroups({
 
     it('Configured admins retain historical timestamp repair access', async () => {
       const path = 'hospitals/H1/dailyRecords/2001-01-01';
-      await setupDoc(admin(), path, { date: '2001-01-01', dateTimestamp: null });
-      await assertSucceeds(adminWithoutClaim().doc(path).update({ dateTimestamp: NOW_MS }));
+      await setupDocBypass(path, { date: '2001-01-01', dateTimestamp: null });
+      await assertSucceeds(
+        adminWithoutClaim()
+          .doc(path)
+          .update({ dateTimestamp: NOW_MS, lastUpdated: serverTimestamp() })
+      );
     });
 
     it('Authenticated users can read daily records', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE });
       await assertSucceeds(authed().doc(recordPath).get());
     });
 
     it('Authenticated users without role cannot read daily records', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE });
       await assertFails(unauthorizedAuthed().doc(recordPath).get());
     });
 
     it('Configured admins can recover daily record access without an admin claim', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE });
       await assertSucceeds(adminWithoutClaim().doc(recordPath).get());
     });
 
@@ -205,7 +209,7 @@ export function registerFirestoreRulesAccessGroups({
     });
 
     it('Nurses can update records within the editing window', async () => {
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
         dateTimestamp: NOW_MS,
       });
@@ -213,8 +217,79 @@ export function registerFirestoreRulesAccessGroups({
       await assertSucceeds(
         nurse()
           .doc(recordPath)
-          .update({ nursesDayShift: ['Nurse1'] })
+          .update({ nursesDayShift: ['Nurse1'], lastUpdated: serverTimestamp() })
       );
+    });
+
+    it('Rejects client-clock or omitted lastUpdated on direct daily-record creates and updates', async () => {
+      for (const db of [admin, nurse]) {
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .set({ date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS, lastUpdated: Timestamp.now() })
+        );
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .set({ date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS, lastUpdated: NOW_MS })
+        );
+        await assertFails(
+          db().doc(recordPath).set({ date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS })
+        );
+      }
+
+      await setupDocBypass(recordPath, {
+        date: CURRENT_RECORD_DATE,
+        dateTimestamp: NOW_MS,
+        lastUpdated: Timestamp.fromMillis(NOW_MS - 60_000),
+      });
+
+      for (const db of [admin, nurse]) {
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .update({ nursesDayShift: ['Nurse1'], lastUpdated: Timestamp.now() })
+        );
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .update({ nursesDayShift: ['Nurse1'], lastUpdated: NOW_MS })
+        );
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .update({ nursesDayShift: ['Nurse1'], lastUpdated: new Date(NOW_MS).toISOString() })
+        );
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .update({ nursesDayShift: ['Nurse1'] })
+        );
+      }
+    });
+
+    it('Rejects malformed top-level daily-record fields and server-owned meta tampering', async () => {
+      await setupDocBypass(recordPath, {
+        date: CURRENT_RECORD_DATE,
+        dateTimestamp: NOW_MS,
+        meta: { revision: 3, updatedAt: Timestamp.fromMillis(NOW_MS - 60_000) },
+      });
+
+      for (const invalidUpdate of [
+        { date: PREVIOUS_RECORD_DATE, lastUpdated: serverTimestamp() },
+        { beds: ['not-a-map'], lastUpdated: serverTimestamp() },
+        { discharges: { bad: true }, lastUpdated: serverTimestamp() },
+        { transfers: 'not-a-list', lastUpdated: serverTimestamp() },
+        { cma: 42, lastUpdated: serverTimestamp() },
+        { nursesDayShift: 'not-a-list', lastUpdated: serverTimestamp() },
+        { staffingDetailsV1: ['not-a-map'], lastUpdated: serverTimestamp() },
+        { 'meta.revision': 4, lastUpdated: serverTimestamp() },
+        { 'meta.updatedAt': serverTimestamp(), lastUpdated: serverTimestamp() },
+        { 'meta.fieldWrites': {}, lastUpdated: serverTimestamp() },
+      ]) {
+        await assertFails(admin().doc(recordPath).update(invalidUpdate));
+        await assertFails(nurse().doc(recordPath).update(invalidUpdate));
+      }
     });
 
     it('Admins and nurses can both update current-day staffing fields', async () => {
@@ -308,17 +383,17 @@ export function registerFirestoreRulesAccessGroups({
             ],
           },
         },
-        lastUpdated: NOW_MS,
+        lastUpdated: serverTimestamp(),
       };
 
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
         dateTimestamp: NOW_MS,
       });
 
       await assertSucceeds(admin().doc(recordPath).update(staffingPayload));
 
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
         dateTimestamp: NOW_MS,
       });
@@ -355,6 +430,7 @@ export function registerFirestoreRulesAccessGroups({
                 vitalSigns: { heartRate: 120 },
               },
             },
+            lastUpdated: serverTimestamp(),
           })
       );
     });
@@ -381,6 +457,7 @@ export function registerFirestoreRulesAccessGroups({
             beds: {
               R1: { bedId: 'R1', clinicalEpisodeId: 'synthetic-episode', specialty: 'Pediatría' },
             },
+            lastUpdated: serverTimestamp(),
           })
       );
       await assertFails(
@@ -402,6 +479,7 @@ export function registerFirestoreRulesAccessGroups({
             beds: {
               R1: { bedId: 'R1', clinicalEpisodeId: 'synthetic-episode', specialty: 'Cirugía' },
             },
+            lastUpdated: serverTimestamp(),
           })
       );
       await assertFails(
@@ -432,7 +510,7 @@ export function registerFirestoreRulesAccessGroups({
       await assertSucceeds(
         nurse()
           .doc(recordPath)
-          .update({ nursesDayShift: ['Nurse Authority'] })
+          .update({ nursesDayShift: ['Nurse Authority'], lastUpdated: serverTimestamp() })
       );
     });
 
@@ -446,9 +524,12 @@ export function registerFirestoreRulesAccessGroups({
         });
 
         await assertFails(
-          nurse()
-            .doc(recordPath)
-            .set({ date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS, beds: {} })
+          nurse().doc(recordPath).set({
+            date: CURRENT_RECORD_DATE,
+            dateTimestamp: NOW_MS,
+            beds: {},
+            lastUpdated: serverTimestamp(),
+          })
         );
       }
     );
@@ -484,25 +565,30 @@ export function registerFirestoreRulesAccessGroups({
                   vitalSigns: { heartRate: 120 },
                 },
               },
+              lastUpdated: serverTimestamp(),
             })
         );
       }
     );
 
     it('Nurses can repair missing dateTimestamp while updating current records', async () => {
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
       });
 
       await assertSucceeds(
         nurse()
           .doc(recordPath)
-          .update({ nursesDayShift: ['Nurse1'], dateTimestamp: NOW_MS, lastUpdated: NOW_MS })
+          .update({
+            nursesDayShift: ['Nurse1'],
+            dateTimestamp: NOW_MS,
+            lastUpdated: serverTimestamp(),
+          })
       );
     });
 
     it('Nurses resolved via config/roles can update records without a token role claim', async () => {
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
         dateTimestamp: NOW_MS,
       });
@@ -512,12 +598,12 @@ export function registerFirestoreRulesAccessGroups({
           email: 'hospitalizados@hospitalhangaroa.cl',
         })
           .doc(recordPath)
-          .update({ nursesDayShift: ['Nurse Config'], lastUpdated: NOW_MS })
+          .update({ nursesDayShift: ['Nurse Config'], lastUpdated: serverTimestamp() })
       );
     });
 
     it('Nurses cannot update records outside the editing window', async () => {
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
         dateTimestamp: NOW_MS - THREE_DAYS_MS,
       });
@@ -525,12 +611,12 @@ export function registerFirestoreRulesAccessGroups({
       await assertFails(
         nurse()
           .doc(recordPath)
-          .update({ nursesDayShift: ['Nurse1'] })
+          .update({ nursesDayShift: ['Nurse1'], lastUpdated: serverTimestamp() })
       );
     });
 
     it('Doctor roles keep reading a day with old medical notes and signatures but never write it', async () => {
-      await setupDoc(admin(), recordPath, {
+      await setupDocBypass(recordPath, {
         date: CURRENT_RECORD_DATE,
         dateTimestamp: NOW_MS,
         medicalSignature: { doctorName: 'Médico Sintético' },
@@ -545,11 +631,11 @@ export function registerFirestoreRulesAccessGroups({
         },
       });
       const oldWrites = [
-        { medicalSignature: { doctorName: 'Otro' }, lastUpdated: NOW_MS },
-        { 'beds.R1.medicalHandoffNote': 'Nota nueva', lastUpdated: NOW_MS },
-        { 'beds.R1.clinicalEvents': [{ id: 'ev-1' }], lastUpdated: NOW_MS },
-        { 'medicalHandoffBySpecialty.cirugia.note': 'Nota nueva', lastUpdated: NOW_MS },
-        { nursesDayShift: ['Nurse1'] },
+        { medicalSignature: { doctorName: 'Otro' }, lastUpdated: serverTimestamp() },
+        { 'beds.R1.medicalHandoffNote': 'Nota nueva', lastUpdated: serverTimestamp() },
+        { 'beds.R1.clinicalEvents': [{ id: 'ev-1' }], lastUpdated: serverTimestamp() },
+        { 'medicalHandoffBySpecialty.cirugia.note': 'Nota nueva', lastUpdated: serverTimestamp() },
+        { nursesDayShift: ['Nurse1'], lastUpdated: serverTimestamp() },
       ];
 
       for (const client of [doctor(), specialist(), specialistWithoutClaim()]) {
@@ -561,17 +647,17 @@ export function registerFirestoreRulesAccessGroups({
     });
 
     it('Admins can delete daily records', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE });
       await assertSucceeds(admin().doc(recordPath).delete());
     });
 
     it('Nurses CANNOT delete daily records', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
       await assertFails(nurse().doc(recordPath).delete());
     });
 
     it('Nurses can create history snapshots under daily records', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
 
       await assertSucceeds(
         nurse().doc(historyPath).set({
@@ -582,7 +668,7 @@ export function registerFirestoreRulesAccessGroups({
     });
 
     it('Doctors cannot create history snapshots under daily records', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
 
       await assertFails(
         doctor().doc(historyPath).set({
@@ -593,7 +679,7 @@ export function registerFirestoreRulesAccessGroups({
     });
 
     it('Only admins can update or delete history snapshots', async () => {
-      await setupDoc(admin(), recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
+      await setupDocBypass(recordPath, { date: CURRENT_RECORD_DATE, dateTimestamp: NOW_MS });
       await setupDoc(admin(), historyPath, {
         snapshotTimestamp: NOW_MS,
         source: 'seed',

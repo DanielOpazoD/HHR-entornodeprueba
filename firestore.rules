@@ -575,6 +575,31 @@ service cloud.firestore {
     function createsWithoutClinicalDerivedLayout() {
       return !('clinicalDerivedLayout' in request.resource.data);
     }
+    function hasServerLastUpdated() {
+      return request.resource.data.get('lastUpdated', null) == request.time;
+    }
+    function hasValidDailyRecordTopLevelShape(date) {
+      let data = request.resource.data;
+      return data.get('date', '') == date &&
+             hasServerLastUpdated() &&
+             (!('beds' in data) || data.beds is map) &&
+             (!('discharges' in data) || data.discharges is list) &&
+             (!('transfers' in data) || data.transfers is list) &&
+             (!('cma' in data) || data.cma is list) &&
+             (!('nurses' in data) || data.nurses is list) &&
+             (!('nursesDayShift' in data) || data.nursesDayShift is list) &&
+             (!('nursesNightShift' in data) || data.nursesNightShift is list) &&
+             (!('tensDayShift' in data) || data.tensDayShift is list) &&
+             (!('tensNightShift' in data) || data.tensNightShift is list) &&
+             (!('activeExtraBeds' in data) || data.activeExtraBeds is list) &&
+             (!('staffingDetailsV1' in data) || data.staffingDetailsV1 is map);
+    }
+    function preservesServerOwnedDailyRecordMeta() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['meta']);
+    }
+    function createsWithoutServerOwnedDailyRecordMeta() {
+      return !('meta' in request.resource.data);
+    }
     function canAdminMaintainHospitalDocument() {
       return isAdmin();
     }
@@ -589,8 +614,8 @@ service cloud.firestore {
       allow write: if isAdmin();
       match /dailyRecords/{date} {
         allow read: if canReadClinicalData();
-        allow create: if canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout();
-        allow update: if canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout();
+        allow create: if canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout() && createsWithoutServerOwnedDailyRecordMeta() && hasValidDailyRecordTopLevelShape(date);
+        allow update: if canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout() && preservesServerOwnedDailyRecordMeta() && hasValidDailyRecordTopLevelShape(date);
         allow delete: if isAdmin();
         match /history/{historyId} {
           allow read: if canReadClinicalData();

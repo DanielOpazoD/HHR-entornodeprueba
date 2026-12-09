@@ -1,5 +1,5 @@
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { deleteField } from 'firebase/firestore';
+import { deleteField, serverTimestamp } from 'firebase/firestore';
 import { describe, it } from 'vitest';
 
 import type { FirestoreRulesHarness } from './firestoreRulesTestHarness';
@@ -75,52 +75,89 @@ export function registerClinicalDerivedRules(harness: FirestoreRulesHarness): vo
       }
     });
 
-    it('a marked day keeps ordinary edits and full saves that carry its marker and revision', async () => {
+    it('a marked day keeps ordinary edits and full saves that carry its marker and untouched meta', async () => {
       await setupDocBypass(recordPath, markedDay);
       await assertSucceeds(
         nurse()
           .doc(recordPath)
-          .update({ nursesDayShift: ['Otra Enfermera'] })
+          .update({ nursesDayShift: ['Otra Enfermera'], lastUpdated: serverTimestamp() })
       );
-      await assertSucceeds(nurse().doc(recordPath).set(markedDay));
       await assertSucceeds(
+        nurse()
+          .doc(recordPath)
+          .set({ ...markedDay, lastUpdated: serverTimestamp() })
+      );
+      await assertFails(
         admin()
           .doc(recordPath)
-          .set({ ...markedDay, meta: { revision: 6 } })
+          .set({ ...markedDay, meta: { revision: 6 }, lastUpdated: serverTimestamp() })
       );
     });
 
-    it('a marked day never moves meta.revision back; an unmarked day is unchanged', async () => {
+    it('neither marked nor unmarked days allow client mutations to server-owned meta', async () => {
       await setupDocBypass(recordPath, markedDay);
       for (const db of [admin, nurse]) {
-        await assertFails(db().doc(recordPath).update({ 'meta.revision': 4 }));
+        await assertFails(
+          db().doc(recordPath).update({ 'meta.revision': 4, lastUpdated: serverTimestamp() })
+        );
+        await assertFails(
+          db().doc(recordPath).update({ 'meta.revision': 6, lastUpdated: serverTimestamp() })
+        );
         // Episode documents copy the day revision as an integer.
-        await assertFails(db().doc(recordPath).update({ 'meta.revision': 5.5 }));
-        await assertFails(db().doc(recordPath).update({ 'meta.revision': '6' }));
+        await assertFails(
+          db().doc(recordPath).update({ 'meta.revision': 5.5, lastUpdated: serverTimestamp() })
+        );
+        await assertFails(
+          db().doc(recordPath).update({ 'meta.revision': '6', lastUpdated: serverTimestamp() })
+        );
         await assertFails(
           db()
             .doc(recordPath)
-            .set({ ...markedDay, meta: {} })
+            .set({ ...markedDay, meta: {}, lastUpdated: serverTimestamp() })
         );
-        await assertFails(db().doc(recordPath).set(withoutMeta));
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .set({ ...withoutMeta, lastUpdated: serverTimestamp() })
+        );
       }
 
       await setupDocBypass(recordPath, baseDay);
-      await assertSucceeds(nurse().doc(recordPath).update({ 'meta.revision': 4 }));
-      await assertSucceeds(
-        admin()
-          .doc(recordPath)
-          .set({ ...baseDay, meta: {} })
-      );
+      for (const db of [admin, nurse]) {
+        await assertFails(
+          db().doc(recordPath).update({ 'meta.revision': 4, lastUpdated: serverTimestamp() })
+        );
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .set({ ...baseDay, meta: {}, lastUpdated: serverTimestamp() })
+        );
+      }
     });
 
-    it('no client creates a day that already carries a marker, even from a local copy', async () => {
+    it('no client creates a day that already carries a marker or server-owned meta', async () => {
       for (const db of [admin, nurse]) {
-        await assertFails(db().doc(recordPath).set(markedDay));
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .set({ ...markedDay, lastUpdated: serverTimestamp() })
+        );
       }
-      // The same day without the marker is created as usual; only the server marks it.
-      const { clinicalDerivedLayout: _marker, ...unmarkedCopy } = markedDay;
-      await assertSucceeds(nurse().doc(recordPath).set(unmarkedCopy));
+      const { clinicalDerivedLayout: _marker, ...unmarkedWithMeta } = markedDay;
+      for (const db of [admin, nurse]) {
+        await assertFails(
+          db()
+            .doc(recordPath)
+            .set({ ...unmarkedWithMeta, lastUpdated: serverTimestamp() })
+        );
+      }
+      // The same day without marker or meta is created with serverTimestamp() as usual.
+      const { meta: _ignoredMeta, ...unmarkedCopy } = unmarkedWithMeta;
+      await assertSucceeds(
+        nurse()
+          .doc(recordPath)
+          .set({ ...unmarkedCopy, lastUpdated: serverTimestamp() })
+      );
     });
   });
 }

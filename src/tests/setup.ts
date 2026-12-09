@@ -168,10 +168,15 @@ vi.mock('firebase/firestore', () => {
     }
   }
 
+  class MockFieldValue {
+    constructor(public readonly kind: string) {}
+  }
+
   return {
     collection: vi.fn(() => ({ id: 'mock-collection' })),
     doc: vi.fn(() => ({ id: 'mock-doc-path' })),
     getDoc: vi.fn().mockResolvedValue(mockSnap),
+    getDocFromServer: vi.fn().mockResolvedValue(mockSnap),
     getDocs: vi.fn().mockResolvedValue({ docs: [], empty: true, size: 0 }),
     getDocsFromServer: vi.fn().mockResolvedValue({
       docs: [],
@@ -188,6 +193,9 @@ vi.mock('firebase/firestore', () => {
     orderBy: vi.fn(() => ({})),
     limit: vi.fn(() => ({})),
     startAfter: vi.fn(() => ({})),
+    FieldValue: MockFieldValue,
+    serverTimestamp: vi.fn(() => new MockFieldValue('serverTimestamp')),
+    increment: vi.fn((n: number) => new MockFieldValue(`increment:${n}`)),
     Timestamp: MockTimestamp,
     runTransaction: vi.fn(),
     getFirestore: vi.fn(() => ({})),
