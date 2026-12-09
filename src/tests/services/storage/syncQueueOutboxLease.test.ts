@@ -43,7 +43,7 @@ import {
   queueSyncTask,
 } from '@/services/storage/sync';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
-import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositorySyncService';
+import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { getDailyRecordWriteStateForVersion } from '@/services/storage/sync/dailyRecordSyncQueueReadService';

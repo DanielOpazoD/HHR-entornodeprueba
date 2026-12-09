@@ -1,7 +1,7 @@
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import { flattenObject } from '@/services/storage/firestore/firestoreShared';
+import { flattenPlainObject as flattenObject } from '@/utils/objectFlatten';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 import { applyPatches } from '@/utils/patchUtils';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
