@@ -5,6 +5,7 @@ import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/contro
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import {
   canManageGlobalCensusEmailRecipients,
+  canReadGlobalCensusEmailRecipients,
   canUseAdminMaintenanceActions,
 } from '@/shared/access/operationalAccessPolicy';
 import {
@@ -40,13 +41,19 @@ const resolveCensusEmailAccess = (
   showEmailConfig: boolean
 ) => {
   const isAdminUser = canUseAdminMaintenanceActions(role);
+  const userId = user?.uid || user?.email || null;
+  const canReadGlobalRecipientLists = canReadGlobalCensusEmailRecipients({
+    role,
+    userId,
+  });
   const canManageGlobalRecipientLists = canManageGlobalCensusEmailRecipients({
     role,
-    userId: user?.uid || user?.email || null,
+    userId,
   });
 
   return {
     isAdminUser,
+    canReadGlobalRecipientLists,
     canManageGlobalRecipientLists,
     areGlobalRecipientListsEnabled: canManageGlobalRecipientLists && showEmailConfig,
   };
@@ -86,8 +93,12 @@ export const useCensusEmail = ({
   const browserRuntime = defaultCensusEmailBrowserRuntime;
   const [showEmailConfig, setShowEmailConfig] = useState(false);
   const activeShowEmailConfig = enabled && showEmailConfig;
-  const { isAdminUser, canManageGlobalRecipientLists, areGlobalRecipientListsEnabled } =
-    resolveCensusEmailAccess(role, user, activeShowEmailConfig);
+  const {
+    isAdminUser,
+    canReadGlobalRecipientLists,
+    canManageGlobalRecipientLists,
+    areGlobalRecipientListsEnabled,
+  } = resolveCensusEmailAccess(role, user, activeShowEmailConfig);
   const setEnabledShowEmailConfig = useCallback(
     (show: boolean) => {
       if (!enabled) {
@@ -113,6 +124,7 @@ export const useCensusEmail = ({
     isRecipientsSyncing,
     recipientsSyncError,
   } = useCensusEmailRecipientLists({
+    canReadGlobalRecipientLists,
     canManageGlobalRecipientLists,
     browserRuntime,
     bootstrapEnabled: enabled,

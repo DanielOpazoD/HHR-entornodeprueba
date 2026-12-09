@@ -102,18 +102,21 @@ export const resolveActiveRecipientRuntimeState = (
 });
 
 export const resolveRecipientSelectionRuntimeState = ({
+  canReadGlobalRecipientLists,
   canManageGlobalRecipientLists,
   recipientLists,
   listId,
 }: {
+  canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   recipientLists: GlobalEmailRecipientList[];
   listId: string;
 }):
   | { shouldApplyActiveList: false; activeRecipientListId: string }
   | { shouldApplyActiveList: true; runtimeState: RecipientRuntimeState } => {
+  const canSelectGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   const activeList = resolveRecipientListForSelection(recipientLists, listId);
-  if (!activeList || !canManageGlobalRecipientLists) {
+  if (!activeList || !canSelectGlobalLists) {
     return {
       shouldApplyActiveList: false,
       activeRecipientListId: listId,

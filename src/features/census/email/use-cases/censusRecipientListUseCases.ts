@@ -69,6 +69,7 @@ interface RecipientListActor {
 }
 
 export interface BootstrapCensusRecipientListsInput {
+  canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
   activeListStorageKey: string;
@@ -100,7 +101,9 @@ export const executeBootstrapCensusRecipientLists = async (
 export const executeLoadCensusRecipientRuntimeState = async (
   input: LoadCensusRecipientRuntimeInput
 ): Promise<ApplicationOutcome<CensusRecipientRuntimeState>> => {
-  if (!input.canManageGlobalRecipientLists || !input.enabled) {
+  const canReadGlobalLists =
+    input.canReadGlobalRecipientLists ?? input.canManageGlobalRecipientLists;
+  if (!canReadGlobalLists || !input.enabled) {
     const [storedRecipients, storedActiveListId] = await Promise.all([
       getSetting<string[] | null>(input.recipientsStorageKey, null),
       getSetting<string | null>(input.activeListStorageKey, null),

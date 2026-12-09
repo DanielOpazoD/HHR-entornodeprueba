@@ -195,7 +195,8 @@ describe('useCensusEmail', () => {
 
     expect(useCensusEmailRecipientLists).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        canManageGlobalRecipientLists: true,
+        canReadGlobalRecipientLists: true,
+        canManageGlobalRecipientLists: false,
         bootstrapEnabled: true,
         enabled: false,
         user: { email: 'nurse@test.com', role: 'nurse_hospital' },

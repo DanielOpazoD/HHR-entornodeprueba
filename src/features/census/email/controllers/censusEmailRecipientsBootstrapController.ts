@@ -23,6 +23,7 @@ export interface CensusEmailRecipientsBootstrapResult {
 }
 
 interface ResolveCensusRecipientsBootstrapParams {
+  canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
   activeListStorageKey: string;
@@ -67,15 +68,17 @@ const resolveRecipientListOutcomeErrorMessage = (
 };
 
 export const resolveCensusRecipientsBootstrap = async ({
+  canReadGlobalRecipientLists,
   canManageGlobalRecipientLists,
   browserRuntime,
   activeListStorageKey,
   user,
 }: ResolveCensusRecipientsBootstrapParams): Promise<CensusEmailRecipientsBootstrapResult> => {
+  const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   const stored = await getSetting<string[] | null>('censusEmailRecipients', null);
   const storedRecipients = resolveStoredRecipients(stored);
 
-  if (!canManageGlobalRecipientLists) {
+  if (!canLoadGlobalLists) {
     return storedRecipients
       ? {
           recipients: storedRecipients,
@@ -109,7 +112,7 @@ export const resolveCensusRecipientsBootstrap = async ({
       throw new Error(listResultError);
     }
     let lists = listResult.data;
-    if (lists.length === 0) {
+    if (lists.length === 0 && canManageGlobalRecipientLists) {
       await ensureGlobalEmailRecipientList({
         listId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
         name: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,

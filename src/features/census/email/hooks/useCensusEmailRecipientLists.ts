@@ -28,6 +28,7 @@ const RECIPIENTS_STORAGE_KEY = 'censusEmailRecipients';
 const DEFERRED_SYNC_DELAY_MS = 250;
 
 export interface UseCensusEmailRecipientListsParams {
+  canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
   bootstrapEnabled: boolean;
@@ -110,6 +111,7 @@ export const useCensusEmailRecipientRuntimeState = () => {
 };
 
 interface UseCensusEmailRecipientBootstrapEffectParams {
+  canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
   bootstrapEnabled: boolean;
@@ -119,6 +121,7 @@ interface UseCensusEmailRecipientBootstrapEffectParams {
 }
 
 export const useCensusEmailRecipientBootstrapEffect = ({
+  canReadGlobalRecipientLists,
   canManageGlobalRecipientLists,
   browserRuntime,
   bootstrapEnabled,
@@ -126,6 +129,7 @@ export const useCensusEmailRecipientBootstrapEffect = ({
   user,
   applyRecipientRuntimeState,
 }: UseCensusEmailRecipientBootstrapEffectParams): void => {
+  const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   useEffect(() => {
     if (!bootstrapEnabled) {
       return;
@@ -137,6 +141,7 @@ export const useCensusEmailRecipientBootstrapEffect = ({
       const runtimeResult = await withRecipientListUseCases(
         ({ executeLoadCensusRecipientRuntimeState }) =>
           executeLoadCensusRecipientRuntimeState({
+            canReadGlobalRecipientLists: canLoadGlobalLists,
             canManageGlobalRecipientLists,
             browserRuntime,
             enabled: bootstrapEnabled,
@@ -161,6 +166,7 @@ export const useCensusEmailRecipientBootstrapEffect = ({
   }, [
     bootstrapEnabled,
     browserRuntime,
+    canLoadGlobalLists,
     canManageGlobalRecipientLists,
     enabled,
     applyRecipientRuntimeState,
@@ -352,12 +358,14 @@ const isSuccessfulRecipientMutation = <TData>(
 } => result.status === 'success' && result.data != null;
 
 export const useCensusEmailRecipientLists = ({
+  canReadGlobalRecipientLists,
   canManageGlobalRecipientLists,
   browserRuntime,
   bootstrapEnabled,
   enabled,
   user,
 }: UseCensusEmailRecipientListsParams): UseCensusEmailRecipientListsReturn => {
+  const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   const {
     recipients,
     setRecipients,
@@ -376,6 +384,7 @@ export const useCensusEmailRecipientLists = ({
   const selectActiveRecipientList = useCallback(
     (listId: string) => {
       const nextState = resolveRecipientSelectionRuntimeState({
+        canReadGlobalRecipientLists: canLoadGlobalLists,
         canManageGlobalRecipientLists,
         recipientLists,
         listId,
@@ -390,6 +399,7 @@ export const useCensusEmailRecipientLists = ({
     },
     [
       applyRecipientRuntimeState,
+      canLoadGlobalLists,
       canManageGlobalRecipientLists,
       recipientLists,
       setActiveRecipientListId,
@@ -440,6 +450,7 @@ export const useCensusEmailRecipientLists = ({
   );
 
   useCensusEmailRecipientBootstrapEffect({
+    canReadGlobalRecipientLists: canLoadGlobalLists,
     canManageGlobalRecipientLists,
     browserRuntime,
     bootstrapEnabled,

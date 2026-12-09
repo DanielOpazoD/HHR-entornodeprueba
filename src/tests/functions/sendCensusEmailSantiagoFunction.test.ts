@@ -21,6 +21,14 @@ const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
     parse: vi.fn((input: unknown) => input),
   },
   buildCensusMasterBuffer: vi.fn(async () => Buffer.from('PK\x03\x04' + 'x'.repeat(2048))),
+  buildCensusWorkbookPlan: vi.fn(({ monthRecords }: { monthRecords: unknown[] }) => ({
+    records: monthRecords,
+    sheetDescriptors: undefined,
+  })),
+  normalizeFirestoreDailyRecordDoc: vi.fn((data: Record<string, unknown>, id: string) => ({
+    ...data,
+    date: id,
+  })),
   getCensusMasterFilename: vi.fn((date: string) => `Censo diario HHR ${date}.xlsx`),
   reserveCensusEmailDiagnoses: vi.fn((record: unknown) => record),
   generateCensusPassword: vi.fn(() => '123456'),
@@ -33,12 +41,65 @@ const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const createMockFirestore = ({
+  dailyRecords = [
+    { id: '2026-05-01', data: { date: '2026-05-01', beds: { R1: { patientName: 'Real Uno' } } } },
+  ],
+  recipientLists = [] as string[][],
+}: {
+  dailyRecords?: Array<{ id: string; data: Record<string, unknown> }>;
+  recipientLists?: string[][];
+} = {}) => ({
+  collection: (name: string) => {
+    if (name === 'emailRecipientLists') {
+      return {
+        limit: () => ({
+          get: vi.fn(async () => ({
+            forEach: (cb: (doc: { data: () => { recipients: string[] } }) => void) => {
+              recipientLists.forEach(recipients => cb({ data: () => ({ recipients }) }));
+            },
+          })),
+        }),
+      };
+    }
+    if (name === 'hospitals') {
+      return {
+        doc: () => ({
+          collection: (sub: string) => {
+            if (sub !== 'dailyRecords') throw new Error(`Unexpected subcollection ${sub}`);
+            let start = '';
+            let end = '9999-99-99';
+            const query = {
+              where: (_field: string, op: string, value: string) => {
+                if (op === '>=') start = value;
+                if (op === '<=') end = value;
+                return query;
+              },
+              get: vi.fn(async () => {
+                const matched = dailyRecords.filter(entry => entry.id >= start && entry.id <= end);
+                return {
+                  forEach: (
+                    cb: (doc: { id: string; data: () => Record<string, unknown> }) => void
+                  ) => matched.forEach(entry => cb({ id: entry.id, data: () => entry.data })),
+                };
+              }),
+            };
+            return query;
+          },
+        }),
+      };
+    }
+    throw new Error(`Unexpected collection ${name}`);
+  },
+});
+
 const createDeps = (overrides: Record<string, unknown> = {}) => ({
   verifyIdToken: vi.fn(async (token: string) => {
     if (token !== 'valid-token') throw new Error('invalid');
     return { uid: 'uid-nurse', sub: 'uid-nurse', email: 'nurse@hospital.cl' };
   }),
   resolveRoleForEmail: vi.fn(async () => 'nurse_hospital'),
+  firestore: createMockFirestore(),
   sendGmail: vi.fn(async () => ({ id: 'gmail-msg-1' })),
   loadRuntime: vi.fn(() => createRuntimeMock()),
   encryptWorkbook: vi.fn(async (buf: Buffer) => buf),
@@ -149,11 +210,23 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     });
   });
 
-  it('redacts diagnoses, encrypts the workbook, injects PIN and sends Gmail multipart attachment', async () => {
+  it('reads authoritative month records from Firestore, ignores client records, redacts diagnoses, encrypts and sends Gmail attachment', async () => {
     const runtime = createRuntimeMock();
     const sendGmail = vi.fn(async () => ({ id: 'gmail-999' }));
     const encryptWorkbook = vi.fn(async (buf: Buffer) => buf);
     const deps = createDeps({
+      firestore: createMockFirestore({
+        dailyRecords: [
+          {
+            id: '2026-05-02',
+            data: { date: '2026-05-02', beds: { R1: { patientName: 'Autoritativo Dos' } } },
+          },
+          {
+            id: '2026-05-01',
+            data: { date: '2026-05-01', beds: { R1: { patientName: 'Autoritativo Uno' } } },
+          },
+        ],
+      }),
       loadRuntime: vi.fn(() => runtime),
       sendGmail,
       encryptWorkbook,
@@ -161,18 +234,21 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
 
     await withFunction(deps, async endpoint => {
       const shareRejected = await post(endpoint, {
-        date: '2026-05-01',
-        records: [{ date: '2026-05-01', beds: {} }],
+        date: '2026-05-02',
         shareLink: 'https://legacy.example/link',
       });
       expect(shareRejected.status).toBe(400);
 
+      const missingTargetDate = await post(endpoint, {
+        date: '2026-05-09',
+        recipients: ['jefe@hospitalhangaroa.cl'],
+      });
+      expect(missingTargetDate.status).toBe(404);
+
+      // Even if a caller injects forged records in the request body, the server ignores them.
       const response = await post(endpoint, {
-        date: '2026-05-01',
-        records: [
-          { date: '2026-05-02', beds: {} },
-          { date: '2026-05-01', beds: {} },
-        ],
+        date: '2026-05-02',
+        records: [{ date: '2026-05-02', beds: { R1: { patientName: 'FORGED CLIENT PAYLOAD' } } }],
         recipients: ['jefe@hospitalhangaroa.cl'],
         body: 'Adjunto censo.\n\nSaludos cordiales,',
       });
@@ -181,39 +257,54 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         success: true,
         message: 'Correo enviado correctamente.',
         gmailId: 'gmail-999',
-        censusDate: '2026-05-01',
+        censusDate: '2026-05-02',
         exportPassword: '123456',
       });
     });
 
+    expect(runtime.buildCensusWorkbookPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentDateString: '2026-05-02',
+        monthRecords: [
+          expect.objectContaining({
+            date: '2026-05-01',
+            beds: { R1: { patientName: 'Autoritativo Uno' } },
+          }),
+          expect.objectContaining({
+            date: '2026-05-02',
+            beds: { R1: { patientName: 'Autoritativo Dos' } },
+          }),
+        ],
+      })
+    );
     expect(runtime.reserveCensusEmailDiagnoses).toHaveBeenCalledTimes(2);
     expect(encryptWorkbook).toHaveBeenCalledWith(expect.any(Buffer), '123456');
     expect(sendGmail).toHaveBeenCalledWith(
       expect.objectContaining({
         recipients: ['jefe@hospitalhangaroa.cl'],
-        subject: 'Censo diario 2026-05-01',
+        subject: 'Censo diario 2026-05-02',
         body: expect.stringContaining('Clave Excel: 123456'),
         attachment: expect.objectContaining({
-          filename: 'Censo diario HHR 2026-05-01.xlsx',
+          filename: 'Censo diario HHR 2026-05-02.xlsx',
           contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         }),
       })
     );
+
+    // Fails closed with 503 when Firestore is unavailable
+    await withFunction(createDeps({ firestore: null, getFirestore: null }), async endpoint => {
+      expect(
+        (await post(endpoint, { date: '2026-05-01', recipients: ['jefe@hospitalhangaroa.cl'] }))
+          .status
+      ).toBe(503);
+    });
   });
 
   it('enforces recipient count <= 25, email syntax, institutional allowlist with admin override, and single-attempt Gmail send', async () => {
     const sendGmail = vi.fn(async () => ({ id: 'gmail-safe' }));
-    const savedListFirestore = {
-      collection: () => ({
-        limit: () => ({
-          get: vi.fn(async () => ({
-            forEach: (cb: (doc: { data: () => { recipients: string[] } }) => void) => {
-              cb({ data: () => ({ recipients: ['aprobado@gmail.com'] }) });
-            },
-          })),
-        }),
-      }),
-    };
+    const savedListFirestore = createMockFirestore({
+      recipientLists: [['aprobado@gmail.com']],
+    });
     const baseRecords = [{ date: '2026-05-01', beds: {} }];
 
     await withFunction(createDeps({ sendGmail, firestore: savedListFirestore }), async endpoint => {

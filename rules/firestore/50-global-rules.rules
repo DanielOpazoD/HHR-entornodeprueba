@@ -60,7 +60,7 @@
 
     match /emailRecipientLists/{listId} {
       allow read: if canReadClinicalData();
-      allow write: if canEdit() || isEditorRole();
+      allow write: if isAdmin();
     }
 
     match /config/roles {
