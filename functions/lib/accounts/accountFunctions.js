@@ -5,7 +5,12 @@ const { createAccountAdministration } = require('./accountAdministration');
 const { createAccountCredentials } = require('./accountCredentials');
 const { createSantiagoAccountFunction } = require('./accountSantiagoFunction');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
-const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiagoCallable');
+const {
+  SANTIAGO_REGION,
+  createSantiagoCallable,
+  resolveAllowedCorsOrigins,
+  resolveEnforceAppCheck,
+} = require('../runtime/santiagoCallable');
 
 /**
  * @typedef {import('./accountAdministration').AccountAdministrationDependencies & {
@@ -53,7 +58,13 @@ const createAccountFunctions = dependencies => {
     });
   // Gen 2 callable protocol adapter wrapped by the existing Gen 2 Santiago HTTP endpoint.
   const wrappedSignInWithRut = wrapAccountHandler(credentials.signInWithRut);
-  const signInWithRutHandler = onCall(request => wrappedSignInWithRut(request.data, request));
+  const signInWithRutHandler = onCall(
+    {
+      cors: resolveAllowedCorsOrigins(),
+      ...(resolveEnforceAppCheck(undefined) ? { enforceAppCheck: true } : {}),
+    },
+    request => wrappedSignInWithRut(request.data, request)
+  );
   return {
     createNursingAccountSantiago: santiagoCallable(admin.createAccount),
     listNursingAccountsSantiago: santiagoCallable(admin.listAccounts),

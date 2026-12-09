@@ -175,6 +175,44 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
     expect(await runPreflight('https://evil.example')).toBeUndefined();
   });
 
+  it('enforces the same Santiago CORS allowlist on signInWithRutSantiago', async () => {
+    const runSignInPreflight = async (origin: string) => {
+      const accounts = createAccountFunctions({});
+      const headers = new Map<string, string>();
+      const req = {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+        },
+        header(name: string) {
+          return this.headers[name.toLowerCase() as keyof typeof this.headers];
+        },
+      };
+      const res = Object.assign(new EventEmitter(), {
+        statusCode: 200,
+        setHeader: vi.fn((key: string, value: string) => {
+          headers.set(key.toLowerCase(), String(value));
+        }),
+        getHeader: vi.fn((key: string) => headers.get(key.toLowerCase())),
+        end: vi.fn(function (this: EventEmitter) {
+          this.emit('finish');
+        }),
+      });
+
+      await accounts.signInWithRutSantiago(req, res);
+      return headers.get('access-control-allow-origin');
+    };
+
+    expect(await runSignInPreflight('https://hhr-hospitalizados.app')).toBe(
+      'https://hhr-hospitalizados.app'
+    );
+    expect(
+      await runSignInPreflight('https://deploy-preview-99--testinghhr.netlify.app')
+    ).toBeUndefined();
+    expect(await runSignInPreflight('https://evil.example')).toBeUndefined();
+  });
+
   it.each(['demo-hhr-santiago', 'hhr-pruebas'])(
     'binds all 11 Phase A Santiago callables to Gen 2 southamerica-west1 with Appspot identity for %s',
     projectId => {

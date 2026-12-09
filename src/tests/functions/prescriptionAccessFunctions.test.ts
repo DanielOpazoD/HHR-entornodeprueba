@@ -588,7 +588,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
     });
   });
 
-  it('allows authenticated nursing callers without a PIN', async () => {
+  it('allows authenticated nursing callers without a PIN and omits ephemeral tokens when no pinSalt is configured', async () => {
     const { admin } = buildAdminHarness({
       dailyRecords: { '2026-05-04': dailyRecord },
     });
@@ -604,6 +604,12 @@ describe('listPrescriptionUploadPatientOptions', () => {
     );
 
     expect(result.patientOptions).toHaveLength(2);
+    expect(result.patientOptions[0]).toMatchObject({
+      key: 'H5C1',
+      bedId: 'H5C1',
+      patientRut: '11.111.111-1',
+    });
+    expect(result.patientOptions[0]).not.toHaveProperty('patientIdentityToken');
     expect(resolveRoleForEmail).toHaveBeenCalledWith('enf@h.cl', {
       auth: { uid: 'n-1', token: { email: 'enf@h.cl' } },
     });

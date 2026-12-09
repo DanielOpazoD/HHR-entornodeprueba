@@ -16,7 +16,7 @@ const { resolveStorageDownloadUrl } = require('../runtime/storageDownloadUrl');
  * @typedef {'active' | 'discharge' | 'transfer'} UploadPatientStatus
  * @typedef {{ key: string; bedId: string; patientName: string; patientRut: string; patientStatus: UploadPatientStatus }} UploadPatientOption
  * @typedef {{ sourceDate: string; isFallbackFromPreviousDay: boolean; patientOptions: UploadPatientOption[] }} UploadPatientOptionsResult
- * @typedef {{ key: string; bedId: string; patientName: string; patientRut: string; patientIdentityToken: string; patientStatus: UploadPatientStatus }} TransportUploadPatientOption
+ * @typedef {{ key: string; bedId: string; patientName: string; patientRut: string; patientIdentityToken?: string; patientStatus: UploadPatientStatus }} TransportUploadPatientOption
  */
 
 /** @param {PrescriptionFirestore} firestore @returns {FirestoreCollectionRefLike} */
@@ -56,9 +56,6 @@ const getDailyRecordRef = (firestore, date) =>
     /** @type {unknown} */ (getHospitalRef(firestore).collection('dailyRecords').doc(date))
   );
 
-// Process-local fallback for authenticated staff when no PIN salt exists yet.
-const EPHEMERAL_PICKER_TOKEN_SECRET = crypto.randomBytes(32).toString('hex');
-
 /** @param {{ sourceDate?: string; key?: string; patientRut?: string; secret?: string | null }} params */
 const createPatientIdentityToken = ({ sourceDate, key, patientRut, secret }) => {
   const resolvedSecret = typeof secret === 'string' ? secret.trim() : '';
@@ -85,7 +82,7 @@ const tokensMatchTimingSafe = (candidate, expected) => {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
-/** @param {PrescriptionFirestore} firestore @param {{ requireConfiguredSecret?: boolean }} [options] @returns {Promise<string>} */
+/** @param {PrescriptionFirestore} firestore @param {{ requireConfiguredSecret?: boolean }} [options] @returns {Promise<string | null>} */
 const readPickerTokenSecret = async (firestore, { requireConfiguredSecret = false } = {}) => {
   try {
     const snap = await getAccessConfigRef(firestore).get();
@@ -103,33 +100,46 @@ const readPickerTokenSecret = async (firestore, { requireConfiguredSecret = fals
       'Acceso de recetas no configurado. Pide al administrador que defina un PIN.'
     );
   }
-  return EPHEMERAL_PICKER_TOKEN_SECRET;
+  return null;
 };
 
 /**
  * @param {UploadPatientOptionsResult} optionsResult
- * @param {{ includeRut?: boolean; tokenSecret?: string }} [options]
+ * @param {{ includeRut?: boolean; tokenSecret?: string | null }} [options]
  * @returns {{ sourceDate: string; isFallbackFromPreviousDay: boolean; patientOptions: TransportUploadPatientOption[] }}
  */
 const sanitizePickerOptionsForTransport = (
   optionsResult,
-  { includeRut = false, tokenSecret = EPHEMERAL_PICKER_TOKEN_SECRET } = {}
-) => ({
-  ...optionsResult,
-  patientOptions: (optionsResult.patientOptions || []).map(option => ({
-    key: option.key,
-    bedId: option.bedId,
-    patientName: option.patientName,
-    patientRut: includeRut ? option.patientRut : '',
-    patientIdentityToken: createPatientIdentityToken({
-      sourceDate: optionsResult.sourceDate,
+  { includeRut = false, tokenSecret = null } = {}
+) => {
+  const resolvedSecret = typeof tokenSecret === 'string' && tokenSecret.trim() ? tokenSecret : null;
+  if (!includeRut && !resolvedSecret) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Acceso de recetas no configurado. Pide al administrador que defina un PIN.'
+    );
+  }
+  return {
+    ...optionsResult,
+    patientOptions: (optionsResult.patientOptions || []).map(option => ({
       key: option.key,
-      patientRut: option.patientRut,
-      secret: tokenSecret,
-    }),
-    patientStatus: option.patientStatus,
-  })),
-});
+      bedId: option.bedId,
+      patientName: option.patientName,
+      patientRut: includeRut ? option.patientRut : '',
+      ...(resolvedSecret
+        ? {
+            patientIdentityToken: createPatientIdentityToken({
+              sourceDate: optionsResult.sourceDate,
+              key: option.key,
+              patientRut: option.patientRut,
+              secret: resolvedSecret,
+            }),
+          }
+        : {}),
+      patientStatus: option.patientStatus,
+    })),
+  };
+};
 
 /** @param {unknown} value @param {number} [maxLength] */
 const optionalString = (value, maxLength = 512) =>
@@ -361,7 +371,8 @@ const resolveUploadPatientOptionForExactDate = async (
   }
   const normalizedToken = optionalString(expectedPatientToken, 64);
   if (normalizedToken) {
-    const resolvedSecret = tokenSecret || (await readPickerTokenSecret(firestore));
+    const resolvedSecret =
+      tokenSecret || (await readPickerTokenSecret(firestore, { requireConfiguredSecret: true }));
     const expectedToken = createPatientIdentityToken({
       sourceDate: resolvedSourceDate,
       key: selected.key,
@@ -406,7 +417,8 @@ const resolveCanonicalPatientForSubmission = async (
   /** @type {UploadPatientOption | null | undefined} */
   let matched = null;
   if (patientIdentityToken) {
-    const resolvedSecret = tokenSecret || (await readPickerTokenSecret(firestore));
+    const resolvedSecret =
+      tokenSecret || (await readPickerTokenSecret(firestore, { requireConfiguredSecret: true }));
     matched = canonical.patientOptions.find(option => {
       if (patientOptionKey && option.key !== patientOptionKey) return false;
       if (!patientOptionKey && bedId && option.bedId !== bedId) return false;
