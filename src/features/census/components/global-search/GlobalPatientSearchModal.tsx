@@ -16,7 +16,11 @@ import { PatientEpisodeTimeline } from '@/features/census/components/global-sear
 import { SearchResultsSkeleton } from '@/features/census/components/global-search/SearchResultsSkeleton';
 import type { ClinicalDocSummary } from '@/features/census/components/global-search/globalSearchContracts';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents';
-import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
+import {
+  buildClinicalEpisodeKey,
+  resolveAdmissionDateFromClinicalEpisodeKey,
+} from '@/domain/clinical-episode/clinicalEpisode';
+import { hasNonRutLetter } from '@/utils/rutUtils';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 
 const LazyClinicalDocumentsModal = lazyWithRetry(() =>
@@ -39,6 +43,7 @@ interface ActiveClinicalDocumentsViewer {
   patient: ClinicalDocumentsWorkspacePatientContract;
   currentDateString: string;
   bedId: string;
+  initialDocumentId?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,22 +76,49 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
       const patient = search.selectedPatient?.master;
       if (!patient) return;
 
+      const parsedAdmissionDate = resolveAdmissionDateFromClinicalEpisodeKey(doc.episodeKey);
+      const matchedEpisode = search.selectedPatient?.timelineState.groupedEpisodes.find(
+        episode =>
+          episode.clinicalEpisodeId === doc.episodeKey ||
+          buildClinicalEpisodeKey(patient.rut, episode.admission.date) === doc.episodeKey ||
+          (parsedAdmissionDate && episode.admission.date === parsedAdmissionDate)
+      );
+
       const admissionDate =
-        resolveAdmissionDateFromClinicalEpisodeKey(doc.episodeKey) ||
+        matchedEpisode?.admission.date ||
+        parsedAdmissionDate ||
         patient.lastAdmission ||
         search.selectedPatient?.history?.firstSeen;
+      const closureEvent = matchedEpisode?.discharge;
+      const closureKind = closureEvent
+        ? closureEvent.type === 'Traslado'
+          ? ('transfer' as const)
+          : ('discharge' as const)
+        : undefined;
+      const closureDate = closureEvent?.date;
 
       setActiveClinicalDocumentsViewer({
         patient: {
           patientName: patient.fullName,
           rut: patient.rut,
+          documentType: hasNonRutLetter(patient.rut) ? 'Pasaporte' : 'RUT',
           birthDate: patient.birthDate,
           admissionDate,
           firstSeenDate: admissionDate,
           clinicalEpisodeId: doc.episodeKey,
+          ...(closureKind && closureDate
+            ? {
+                episodeClosureKind: closureKind,
+                episodeClosureDate: closureDate,
+                ...(closureKind === 'transfer'
+                  ? { transferDate: closureDate }
+                  : { dischargeDate: closureDate }),
+              }
+            : {}),
         },
         currentDateString: admissionDate || readClinicalTimestamp(doc.updatedAt)?.iso || '',
         bedId: 'global-search',
+        initialDocumentId: doc.id,
       });
     },
     [search.selectedPatient]
@@ -342,6 +374,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
             patient={activeClinicalDocumentsViewer.patient}
             currentDateString={activeClinicalDocumentsViewer.currentDateString}
             bedId={activeClinicalDocumentsViewer.bedId}
+            initialDocumentId={activeClinicalDocumentsViewer.initialDocumentId}
           />
         </Suspense>
       ) : null}

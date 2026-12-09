@@ -304,9 +304,9 @@ export const ClinicalDocumentRepository = {
       return persistLocalClinicalDocument(enriched, hospitalId);
     }
 
-    await firestoreDb.setDoc(getClinicalDocumentsCollectionPath(hospitalId), record.id, enriched, {
-      merge: true,
-    });
+    // Persist the full validated record so clearing optional fields (e.g. annexContent,
+    // ieehDraft) removes them in Firestore rather than letting merge:true resurrect stale values.
+    await firestoreDb.setDoc(getClinicalDocumentsCollectionPath(hospitalId), record.id, enriched);
     return enriched;
   },
 

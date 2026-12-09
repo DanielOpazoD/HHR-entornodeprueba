@@ -268,7 +268,7 @@ describe('useClinicalDocumentDraftAutosave', () => {
       draft.id,
       draft.templateId,
       draft.title,
-      undefined,
+      draft.patientRut,
       draft.sourceDailyRecordDate
     );
     expect(auditContextMocks.recordCriticalClinicalAction).toHaveBeenCalledWith(

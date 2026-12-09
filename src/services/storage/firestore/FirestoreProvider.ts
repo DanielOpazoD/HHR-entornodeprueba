@@ -59,16 +59,19 @@ const defaultFirestoreProviderApi: FirestoreProviderApi = {
 interface FirestoreProviderOptions {
   firestore?: Firestore;
   getFirestore?: () => Firestore;
+  ready?: Promise<unknown>;
   api?: FirestoreProviderApi;
 }
 
 export class FirestoreProvider implements IDatabaseProvider {
-  private readonly getFirestoreInstance: () => Firestore;
+  private readonly resolveFirestore: () => Firestore;
+  private readonly ready?: Promise<unknown>;
   private readonly api: FirestoreProviderApi;
 
   constructor({
     firestore,
     getFirestore,
+    ready,
     api = defaultFirestoreProviderApi,
   }: FirestoreProviderOptions) {
     const resolveFirestore = getFirestore ?? (firestore ? () => firestore : null);
@@ -77,25 +80,54 @@ export class FirestoreProvider implements IDatabaseProvider {
       throw new Error('FirestoreProvider requires a firestore instance or getter.');
     }
 
-    this.getFirestoreInstance = () => {
-      const instance = resolveFirestore();
-      if (!instance) {
-        throw new Error('Firestore instance is not available yet.');
-      }
-      return instance;
-    };
+    this.resolveFirestore = resolveFirestore;
+    this.ready = ready;
     this.api = api;
   }
 
+  private getFirestoreInstance(): Firestore {
+    const instance = this.resolveFirestore();
+    if (!instance) {
+      throw new Error('Firestore instance is not available yet.');
+    }
+    return instance;
+  }
+
+  private tryResolveFirestoreInstance():
+    { ok: true; firestore: Firestore } | { ok: false; error: Error } {
+    try {
+      return { ok: true, firestore: this.getFirestoreInstance() };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  private async resolveFirestoreInstanceAsync(): Promise<Firestore> {
+    const immediate = this.tryResolveFirestoreInstance();
+    if (immediate.ok) {
+      return immediate.firestore;
+    }
+    if (this.ready) {
+      await this.ready;
+      return this.getFirestoreInstance();
+    }
+    throw immediate.error;
+  }
+
   async getDoc<T>(collectionName: string, id: string): Promise<T | null> {
-    const docRef = this.api.doc(this.getFirestoreInstance(), collectionName, id);
+    const firestore = await this.resolveFirestoreInstanceAsync();
+    const docRef = this.api.doc(firestore, collectionName, id);
     const snapshot = await this.api.getDoc(docRef);
     return snapshot.exists() ? (snapshot.data() as T) : null;
   }
 
   async getDocs<T>(collectionName: string, options?: QueryOptions): Promise<T[]> {
+    const firestore = await this.resolveFirestoreInstanceAsync();
     const constraints = this.buildConstraints(options);
-    const collectionRef = this.api.collection(this.getFirestoreInstance(), collectionName);
+    const collectionRef = this.api.collection(firestore, collectionName);
     const readDocs =
       options?.source === 'server'
         ? (this.api.getDocsFromServer ?? getDocsFromServer)
@@ -113,11 +145,8 @@ export class FirestoreProvider implements IDatabaseProvider {
     data: T,
     options?: { merge?: boolean }
   ): Promise<void> {
-    const docRef = this.api.doc(
-      this.getFirestoreInstance(),
-      collectionName,
-      id
-    ) as DocumentReference<T>;
+    const firestore = await this.resolveFirestoreInstanceAsync();
+    const docRef = this.api.doc(firestore, collectionName, id) as DocumentReference<T>;
 
     if (options?.merge) {
       await this.api.setDoc(docRef, data as WithFieldValue<T>, { merge: true });
@@ -132,13 +161,53 @@ export class FirestoreProvider implements IDatabaseProvider {
     id: string,
     data: Record<string, unknown>
   ): Promise<void> {
-    const docRef = this.api.doc(this.getFirestoreInstance(), collectionName, id);
+    const firestore = await this.resolveFirestoreInstanceAsync();
+    const docRef = this.api.doc(firestore, collectionName, id);
     await this.api.updateDoc(docRef, data as UpdateData<Record<string, unknown>>);
   }
 
   async deleteDoc(collectionName: string, id: string): Promise<void> {
-    const docRef = this.api.doc(this.getFirestoreInstance(), collectionName, id);
+    const firestore = await this.resolveFirestoreInstanceAsync();
+    const docRef = this.api.doc(firestore, collectionName, id);
     await this.api.deleteDoc(docRef);
+  }
+
+  private attachDeferredSubscription(
+    attach: (firestore: Firestore) => () => void,
+    onError?: (error: Error) => void
+  ): () => void {
+    const immediate = this.tryResolveFirestoreInstance();
+    if (immediate.ok) {
+      return attach(immediate.firestore);
+    }
+
+    if (!this.ready) {
+      throw immediate.error;
+    }
+
+    let cancelled = false;
+    let activeUnsubscribe: (() => void) | null = null;
+
+    void this.ready.then(
+      () => {
+        if (cancelled) return;
+        try {
+          activeUnsubscribe = attach(this.getFirestoreInstance());
+        } catch (error) {
+          onError?.(error instanceof Error ? error : new Error(String(error)));
+        }
+      },
+      error => {
+        if (cancelled) return;
+        onError?.(error instanceof Error ? error : new Error(String(error)));
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      activeUnsubscribe?.();
+      activeUnsubscribe = null;
+    };
   }
 
   subscribeDoc<T>(
@@ -147,16 +216,18 @@ export class FirestoreProvider implements IDatabaseProvider {
     callback: (data: T | null) => void,
     onError?: (error: Error) => void
   ): () => void {
-    const docRef = this.api.doc(this.getFirestoreInstance(), collectionName, id);
-    return this.api.onSnapshot(
-      docRef,
-      snapshot => {
-        callback(snapshot.exists() ? (snapshot.data() as T) : null);
-      },
-      error => {
-        onError?.(error);
-      }
-    );
+    return this.attachDeferredSubscription(firestore => {
+      const docRef = this.api.doc(firestore, collectionName, id);
+      return this.api.onSnapshot(
+        docRef,
+        snapshot => {
+          callback(snapshot.exists() ? (snapshot.data() as T) : null);
+        },
+        error => {
+          onError?.(error);
+        }
+      );
+    }, onError);
   }
 
   subscribeQuery<T>(
@@ -165,22 +236,24 @@ export class FirestoreProvider implements IDatabaseProvider {
     callback: (data: T[], confirmed?: boolean) => void,
     onError?: (error: Error) => void
   ): () => void {
-    const constraints = this.buildConstraints(options);
-    const collectionRef = this.api.collection(this.getFirestoreInstance(), collectionName);
-    const queryRef = this.api.query(collectionRef, ...constraints);
-    const read = (snapshot: QuerySnapshot) =>
-      snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }) as T);
-    if (!onError) return this.api.onSnapshot(queryRef, snapshot => callback(read(snapshot)));
-    return this.api.onSnapshot(
-      queryRef,
-      { includeMetadataChanges: true },
-      snapshot =>
-        callback(
-          read(snapshot),
-          !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites
-        ),
-      onError
-    );
+    return this.attachDeferredSubscription(firestore => {
+      const constraints = this.buildConstraints(options);
+      const collectionRef = this.api.collection(firestore, collectionName);
+      const queryRef = this.api.query(collectionRef, ...constraints);
+      const read = (snapshot: QuerySnapshot) =>
+        snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }) as T);
+      if (!onError) return this.api.onSnapshot(queryRef, snapshot => callback(read(snapshot)));
+      return this.api.onSnapshot(
+        queryRef,
+        { includeMetadataChanges: true },
+        snapshot =>
+          callback(
+            read(snapshot),
+            !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites
+          ),
+        onError
+      );
+    }, onError);
   }
 
   private buildConstraints(options?: QueryOptions): FirebaseQueryConstraint[] {

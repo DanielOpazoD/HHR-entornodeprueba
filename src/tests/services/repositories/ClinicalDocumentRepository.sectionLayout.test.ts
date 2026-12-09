@@ -137,9 +137,7 @@ describe('ClinicalDocumentRepository section layout persistence', () => {
       const persisted = storedDocuments.get(`${collectionPath}/${document.id}`);
       const reloaded = await ClinicalDocumentRepository.get(document.id, 'hhr');
 
-      expect(firestoreDb.setDoc).toHaveBeenCalledWith(collectionPath, document.id, saved, {
-        merge: true,
-      });
+      expect(firestoreDb.setDoc).toHaveBeenCalledWith(collectionPath, document.id, saved);
       expect(firestoreDb.getDoc).toHaveBeenCalledWith(collectionPath, document.id);
       expect(persisted).toEqual(saved);
       expect(saved.sections).toEqual(document.sections);
@@ -196,4 +194,41 @@ describe('ClinicalDocumentRepository section layout persistence', () => {
       });
     }
   );
+
+  it('persists cleared annexContent and ieehDraft without merge resurrection', async () => {
+    const documentWithOptionalFields: ClinicalDocumentRecord = {
+      ...buildDocument(buildPlanSection('<p>Plan sintético.</p>')),
+      annexContent: '<p>Anexo inicial.</p>',
+      annexIncludedInPrint: true,
+      ieehDraft: {
+        cie10Code: 'J18.9',
+        cie10Description: 'Neumonía',
+        diagnosticoPrincipal: 'Neumonía adquirida en la comunidad',
+        condicionEgreso: '1',
+        intervencionQuirurgica: '2',
+        procedimiento: '2',
+      },
+    };
+
+    await ClinicalDocumentRepository.saveDraft(documentWithOptionalFields, 'hhr');
+
+    const {
+      annexContent: _clearedAnnex,
+      annexIncludedInPrint: _clearedAnnexPrint,
+      ieehDraft: _clearedIeeh,
+      ...clearedDocument
+    } = documentWithOptionalFields;
+
+    await ClinicalDocumentRepository.saveDraft(clearedDocument as ClinicalDocumentRecord, 'hhr');
+    const reloaded = await ClinicalDocumentRepository.get(documentWithOptionalFields.id, 'hhr');
+
+    expect(reloaded).not.toBeNull();
+    expect(reloaded?.annexContent).toBeUndefined();
+    expect(reloaded?.ieehDraft).toBeUndefined();
+    expect(firestoreDb.setDoc).toHaveBeenLastCalledWith(
+      collectionPath,
+      documentWithOptionalFields.id,
+      expect.not.objectContaining({ annexContent: expect.anything(), ieehDraft: expect.anything() })
+    );
+  });
 });

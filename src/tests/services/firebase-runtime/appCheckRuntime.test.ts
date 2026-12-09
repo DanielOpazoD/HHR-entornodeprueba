@@ -40,8 +40,14 @@ vi.mock('@/services/firebase-runtime/firebaseRuntimeLoggers', () => ({
 
 import {
   ensureFirebaseAppCheckReady,
+  preloadRecaptchaScript,
   shouldActivateAppCheckEagerly,
 } from '@/services/firebase-runtime/appCheckRuntime';
+
+type TestRecaptchaGlobal = typeof globalThis & {
+  FIREBASE_APPCHECK_DEBUG_TOKEN?: unknown;
+  grecaptcha?: unknown;
+};
 
 const makeApp = (): FirebaseApp => ({ name: '[DEFAULT]', options: {} }) as unknown as FirebaseApp;
 
@@ -55,14 +61,18 @@ describe('appCheckRuntime – ensureFirebaseAppCheckReady', () => {
     vi.stubEnv('VITE_FIRESTORE_EMULATOR_HOST', '');
     vi.stubEnv('VITE_FUNCTIONS_EMULATOR_HOST', '');
     vi.stubEnv('VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN', '');
-    delete (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: unknown })
-      .FIREBASE_APPCHECK_DEBUG_TOKEN;
+    delete (globalThis as TestRecaptchaGlobal).FIREBASE_APPCHECK_DEBUG_TOKEN;
+    (globalThis as TestRecaptchaGlobal).grecaptcha = {
+      ready: (cb: () => void) => cb(),
+      enterprise: { ready: (cb: () => void) => cb() },
+    };
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    delete (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: unknown })
-      .FIREBASE_APPCHECK_DEBUG_TOKEN;
+    delete (globalThis as TestRecaptchaGlobal).FIREBASE_APPCHECK_DEBUG_TOKEN;
+    delete (globalThis as TestRecaptchaGlobal).grecaptcha;
+    document.querySelectorAll('script[src*="recaptcha"]').forEach(el => el.remove());
   });
 
   it('skips initialization without loading App Check when siteKey is absent', async () => {
@@ -139,5 +149,42 @@ describe('appCheckRuntime – ensureFirebaseAppCheckReady', () => {
 
     vi.stubEnv('VITE_FIREBASE_APP_CHECK_EAGER', 'true');
     expect(shouldActivateAppCheckEagerly()).toBe(true);
+  });
+
+  it('fails open before calling initializeAppCheck when the reCAPTCHA script fails to load', async () => {
+    delete (globalThis as TestRecaptchaGlobal).grecaptcha;
+    const app = makeApp();
+    const promise = ensureFirebaseAppCheckReady(app, {
+      siteKey: '6Lc-blocked-script',
+      provider: 'recaptcha-enterprise',
+    });
+
+    await Promise.resolve();
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[src="https://www.google.com/recaptcha/enterprise.js"]'
+    );
+    expect(script).not.toBeNull();
+    script?.onerror?.(new Event('error'));
+
+    await expect(promise).resolves.toBeNull();
+    expect(mocks.initializeAppCheck).not.toHaveBeenCalled();
+    expect(
+      document.querySelector('script[src="https://www.google.com/recaptcha/enterprise.js"]')
+    ).toBeNull();
+  });
+
+  it('times out reCAPTCHA script preflight cleanly without poisoning Firestore', async () => {
+    vi.useFakeTimers();
+    try {
+      delete (globalThis as TestRecaptchaGlobal).grecaptcha;
+      const promise = preloadRecaptchaScript('recaptcha-enterprise', 50);
+      vi.advanceTimersByTime(60);
+      await expect(promise).resolves.toBe(false);
+      expect(
+        document.querySelector('script[src="https://www.google.com/recaptcha/enterprise.js"]')
+      ).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

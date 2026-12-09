@@ -11,6 +11,7 @@ export const createFirestoreDatabaseProvider = (
 ): IDatabaseProvider =>
   new FirestoreProvider({
     getFirestore: () => runtime.getDb(),
+    ready: runtime.ready,
   });
 
 export const firestoreDb: IDatabaseProvider = createFirestoreDatabaseProvider();

@@ -114,7 +114,7 @@ export const useClinicalDocumentDraftAutosave = ({
               result.data.id,
               result.data.templateId,
               result.data.title,
-              undefined,
+              result.data.patientRut,
               result.data.sourceDailyRecordDate
             );
           }

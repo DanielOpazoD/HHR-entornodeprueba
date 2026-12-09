@@ -17,24 +17,30 @@ vi.mock(
 vi.mock('@/features/census/components/patient-row/ClinicalPanelDrawer', () => ({
   ClinicalPanelDrawer: ({
     patientName,
+    patientDocumentType,
     encounterRouteHint,
     admissionDate,
     censusDate,
     onNavigateNext,
     onOpenHospitalizationReports,
+    onOpenClinicalExplorer,
     onClose,
   }: {
     patientName: string;
+    patientDocumentType?: 'RUT' | 'Pasaporte';
     encounterRouteHint?: 'medical' | 'nurse';
     admissionDate?: string;
     censusDate?: string;
     onNavigateNext: () => void;
     onOpenHospitalizationReports: () => void;
+    onOpenClinicalExplorer?: () => void;
     onClose: () => void;
   }) => (
     <div role="dialog">
       Panel de {patientName}
       <span data-testid="drawer-route">{encounterRouteHint || 'sin ruta'}</span>
+      <span data-testid="drawer-doc-type">{patientDocumentType || 'unset'}</span>
+      <span data-testid="drawer-explorer">{onOpenClinicalExplorer ? 'enabled' : 'disabled'}</span>
       <span data-testid="drawer-date-range">{`${admissionDate || ''}|${censusDate || ''}`}</span>
       <button type="button" onClick={onNavigateNext}>
         Siguiente paciente
@@ -346,5 +352,36 @@ describe('ClinicalPanelTrigger', () => {
     expect(
       await screen.findByRole('button', { name: /informes de hospitalización/i })
     ).toBeVisible();
+  });
+
+  it('forwards patientDocumentType and hides the clinical explorer trigger for passport holders', async () => {
+    render(
+      <>
+        <ClinicalPanelTrigger
+          bedId="R3"
+          patientName="Van Ackern Ulrich"
+          patientRun="C6XXXVHG5"
+          patientDocumentType="Pasaporte"
+          clinicalEpisodeId="141500"
+          censusDate="2026-12-09"
+        />
+        <ClinicalPanelTrigger
+          bedId="R1"
+          patientName="Paciente RUT"
+          patientRun="12.345.678-5"
+          patientDocumentType="RUT"
+          clinicalEpisodeId="141501"
+          censusDate="2026-12-09"
+        />
+      </>
+    );
+
+    openPanelOf('R3:141500');
+    expect(await screen.findByTestId('drawer-doc-type')).toHaveTextContent('Pasaporte');
+    expect(screen.getByTestId('drawer-explorer')).toHaveTextContent('disabled');
+
+    openPanelOf('R1:141501');
+    expect(await screen.findByTestId('drawer-doc-type')).toHaveTextContent('RUT');
+    expect(screen.getByTestId('drawer-explorer')).toHaveTextContent('enabled');
   });
 });

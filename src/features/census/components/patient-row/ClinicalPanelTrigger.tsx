@@ -14,6 +14,7 @@ import {
   buildClinicalPanelKey,
   resolveClinicalPanelNavigation,
 } from '@/features/census/controllers/clinicalPanelNavigationController';
+import { canExploreClinicalPatient } from '@/features/census/controllers/clinicalExplorerController';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import {
   openClinicalPanel,
@@ -209,6 +210,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
                 bedId,
                 patientName,
                 patientRun,
+                patientDocumentType,
                 patientAge,
                 diagnosis,
                 clinicalEpisodeId: episode,
@@ -222,9 +224,17 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
                 onOpenHospitalizationReports: () => {
                   setAreReportsOpen(true);
                 },
-                // The explorer lists main rows only; a crib keeps its drawer without the entry.
+                // The explorer lists main rows with Chilean RUT + episode; cribs and passport holders
+                // keep the drawer without a dead-end explorer trigger.
                 onOpenClinicalExplorer:
-                  censusDate && triggerKey === bedId
+                  censusDate &&
+                  triggerKey === bedId &&
+                  canExploreClinicalPatient({
+                    patientName,
+                    rut: patientRun,
+                    documentType: patientDocumentType,
+                    clinicalEpisodeId: episode,
+                  } as Parameters<typeof canExploreClinicalPatient>[0])
                     ? () => {
                         close();
                         openClinicalExplorer({ censusDate, bedId });

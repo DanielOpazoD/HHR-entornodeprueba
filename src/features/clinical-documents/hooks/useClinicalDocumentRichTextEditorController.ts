@@ -115,48 +115,96 @@ export const useClinicalDocumentRichTextEditorController = ({
     }
   }, [editorRef, normalizedValue, consumeApplyingFlag, seedHistory]);
 
-  // Rehydrate Storage-backed pasted images through authenticated `getBlob` calls
-  // and revoke their in-memory ObjectURLs whenever the editor content changes or unmounts.
+  const storageImageUrlCacheRef = useRef<Map<string, string>>(new Map());
+  const pendingStorageImagePathsRef = useRef<Set<string>>(new Set());
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const urlCache = storageImageUrlCacheRef.current;
+    const pendingPaths = pendingStorageImagePathsRef.current;
+    return () => {
+      isMountedRef.current = false;
+      pendingPaths.clear();
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        urlCache.forEach(url => URL.revokeObjectURL(url));
+      }
+      urlCache.clear();
+    };
+  }, []);
+
+  // Rehydrate Storage-backed pasted images through authenticated `getBlob` calls.
+  // ObjectURLs live in a component-scoped cache so local typing echoes do not revoke
+  // active `blob:` URLs that remain mounted in `editor.innerHTML`.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
       return;
     }
 
-    const storageImages = Array.from(
+    const allStorageImages = Array.from(
       editor.querySelectorAll<HTMLImageElement>('img[data-clinical-document-storage-path]')
-    ).filter(img => {
+    );
+    const referencedPaths = new Set<string>();
+    const missingImages: Array<{ img: HTMLImageElement; storagePath: string }> = [];
+
+    for (const img of allStorageImages) {
       const storagePath = img.getAttribute('data-clinical-document-storage-path')?.trim();
+      if (!storagePath) continue;
+      referencedPaths.add(storagePath);
       const src = img.getAttribute('src')?.trim() || '';
-      return Boolean(storagePath) && !src;
-    });
+      const cachedUrl = storageImageUrlCacheRef.current.get(storagePath);
+      if (!src && cachedUrl) {
+        img.setAttribute('src', cachedUrl);
+      } else if (!src) {
+        missingImages.push({ img, storagePath });
+      }
+    }
 
-    if (storageImages.length === 0) return;
+    if (typeof URL.revokeObjectURL === 'function') {
+      for (const [cachedPath, cachedUrl] of storageImageUrlCacheRef.current.entries()) {
+        if (!referencedPaths.has(cachedPath)) {
+          URL.revokeObjectURL(cachedUrl);
+          storageImageUrlCacheRef.current.delete(cachedPath);
+        }
+      }
+    }
 
-    let cancelled = false;
-    const createdUrls: string[] = [];
-
-    storageImages.forEach(img => {
-      const storagePath = img.getAttribute('data-clinical-document-storage-path')?.trim();
-      if (!storagePath) return;
+    const uniquePathsToLoad = Array.from(new Set(missingImages.map(item => item.storagePath)));
+    for (const storagePath of uniquePathsToLoad) {
+      if (pendingStorageImagePathsRef.current.has(storagePath)) continue;
+      pendingStorageImagePathsRef.current.add(storagePath);
       void ClinicalAttachmentRepository.loadBlob(storagePath)
         .then(blob => {
-          if (cancelled) return;
-          const objectUrl = URL.createObjectURL(blob);
-          createdUrls.push(objectUrl);
-          img.setAttribute('src', objectUrl);
+          pendingStorageImagePathsRef.current.delete(storagePath);
+          const currentEditor = editorRef.current;
+          if (!isMountedRef.current || !currentEditor) return;
+
+          const matchingImages = Array.from(
+            currentEditor.querySelectorAll<HTMLImageElement>(
+              'img[data-clinical-document-storage-path]'
+            )
+          ).filter(
+            img => img.getAttribute('data-clinical-document-storage-path')?.trim() === storagePath
+          );
+          if (matchingImages.length === 0) return;
+
+          let objectUrl = storageImageUrlCacheRef.current.get(storagePath);
+          if (!objectUrl) {
+            objectUrl = URL.createObjectURL(blob);
+            storageImageUrlCacheRef.current.set(storagePath, objectUrl);
+          }
+          matchingImages.forEach(img => {
+            if (!img.getAttribute('src')?.trim()) {
+              img.setAttribute('src', objectUrl!);
+            }
+          });
         })
         .catch(() => {
+          pendingStorageImagePathsRef.current.delete(storagePath);
           // Leave missing image empty rather than throwing inside an effect.
         });
-    });
-
-    return () => {
-      cancelled = true;
-      if (typeof URL.revokeObjectURL === 'function') {
-        createdUrls.forEach(url => URL.revokeObjectURL(url));
-      }
-    };
+    }
   }, [editorRef, normalizedValue]);
 
   const applyEditorCommand = useCallback(

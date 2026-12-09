@@ -13,6 +13,7 @@
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import type { DischargeFormData } from '@/features/clinical-documents/services/ieehPdfContracts';
 import { normalizeCalendarDate } from '@/utils/clinicalDateUtils';
+import { hasNonRutLetter } from '@/utils/rutUtils';
 
 // ---------------------------------------------------------------------------
 // Doctor name parsing
@@ -121,7 +122,7 @@ export interface IeehPatientSnapshot {
  */
 export const buildIeehPatientFromEpicrisis = (
   doc: ClinicalDocumentRecord,
-  workspacePatient?: { birthDate?: string }
+  workspacePatient?: { birthDate?: string; documentType?: 'RUT' | 'Pasaporte' }
 ): IeehPatientSnapshot => {
   const fieldValue = (id: string): string => doc.patientFields.find(f => f.id === id)?.value ?? '';
   const firstFieldValue = (...ids: string[]): string => {
@@ -133,11 +134,16 @@ export const buildIeehPatientFromEpicrisis = (
   };
 
   const isRapanuiRaw = fieldValue('isRapanui');
+  const resolvedRut = firstFieldValue('rut', 'patientRut') || doc.patientRut;
+  const resolvedDocumentType =
+    fieldValue('documentType') ||
+    workspacePatient?.documentType ||
+    (hasNonRutLetter(resolvedRut) ? 'Pasaporte' : 'RUT');
 
   return {
     patientName: firstFieldValue('nombre', 'patientName') || doc.patientName,
-    rut: firstFieldValue('rut', 'patientRut') || doc.patientRut,
-    documentType: fieldValue('documentType') || 'RUT',
+    rut: resolvedRut,
+    documentType: resolvedDocumentType,
     admissionDate: firstFieldValue('fing', 'admissionDate') || doc.admissionDate,
     admissionTime: fieldValue('admissionTime'),
     birthDate: firstFieldValue('fecnac', 'birthDate') || workspacePatient?.birthDate,

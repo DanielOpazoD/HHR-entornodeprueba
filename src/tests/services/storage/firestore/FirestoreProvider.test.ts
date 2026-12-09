@@ -168,4 +168,75 @@ describe('FirestoreProvider', () => {
       })
     ).rejects.toThrow(/cached results/i);
   });
+
+  it('awaits lazy Firestore readiness for async reads and deferred subscriptions', async () => {
+    const { api, collectionMock, getDocsMock, onSnapshotMock } = buildApi();
+    getDocsMock.mockResolvedValue({
+      docs: [{ id: 'doc-ready', data: () => ({ title: 'Listo' }) }],
+    });
+
+    let liveFirestore: unknown = null;
+    let resolveReady!: () => void;
+    const ready = new Promise<void>(resolve => {
+      resolveReady = resolve;
+    });
+    const provider = new FirestoreProvider({
+      getFirestore: () => {
+        if (!liveFirestore) {
+          throw new Error('Firestore instance is not available yet.');
+        }
+        return liveFirestore as never;
+      },
+      ready,
+      api,
+    });
+
+    const docsPromise = provider.getDocs('clinicalDocuments');
+    const callback = vi.fn();
+    const unsubscribe = provider.subscribeQuery('clinicalDocuments', { limit: 5 }, callback);
+
+    expect(collectionMock).not.toHaveBeenCalled();
+    expect(onSnapshotMock).not.toHaveBeenCalled();
+
+    liveFirestore = { instance: 'ready-db' };
+    resolveReady();
+
+    await expect(docsPromise).resolves.toEqual([{ id: 'doc-ready', title: 'Listo' }]);
+    expect(callback).toHaveBeenCalledWith([{ id: 'doc-1', title: 'Recordatorio' }]);
+    unsubscribe();
+  });
+
+  it('honors early unsubscribe and forwards readiness errors on deferred subscriptions', async () => {
+    const { api, onSnapshotMock } = buildApi();
+    let resolveReady!: () => void;
+    const ready = new Promise<void>(resolve => {
+      resolveReady = resolve;
+    });
+    const provider = new FirestoreProvider({
+      getFirestore: () => {
+        throw new Error('Firestore instance is not available yet.');
+      },
+      ready,
+      api,
+    });
+
+    const callback = vi.fn();
+    const unsubscribe = provider.subscribeQuery('clinicalDocuments', {}, callback);
+    unsubscribe();
+    resolveReady();
+    await Promise.resolve();
+    expect(onSnapshotMock).not.toHaveBeenCalled();
+
+    const onError = vi.fn();
+    const failingProvider = new FirestoreProvider({
+      getFirestore: () => {
+        throw new Error('Firestore instance is not available yet.');
+      },
+      ready: Promise.reject(new Error('boot failed')),
+      api,
+    });
+    failingProvider.subscribeQuery('clinicalDocuments', {}, vi.fn(), onError);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'boot failed' }));
+  });
 });

@@ -16,6 +16,7 @@ import {
 } from './clinicalDocumentWorkspaceBootstrapSupport';
 
 const EMPTY_DOCUMENTS: ClinicalDocumentRecord[] = [];
+const INITIAL_READ_CONFIRMATION_TIMEOUT_MS = 10_000;
 
 interface UseClinicalDocumentWorkspaceBootstrapParams {
   patient: ClinicalDocumentsWorkspacePatientContract;
@@ -25,6 +26,8 @@ interface UseClinicalDocumentWorkspaceBootstrapParams {
   canRead: boolean;
   hospitalId: string;
   role: string;
+  remoteSyncStatus?: string;
+  initialDocumentId?: string | null;
 }
 
 export interface ClinicalDocumentWorkspaceBootstrapState {
@@ -46,6 +49,8 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
   isActive,
   canRead,
   hospitalId,
+  remoteSyncStatus,
+  initialDocumentId,
 }: UseClinicalDocumentWorkspaceBootstrapParams): ClinicalDocumentWorkspaceBootstrapState => {
   const templates = useMemo(() => listActiveClinicalDocumentTemplates(), []);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('epicrisis');
@@ -99,67 +104,117 @@ export const useClinicalDocumentWorkspaceBootstrap = ({
     }
 
     let active = true;
-    const unsubscribe = subscribeClinicalDocumentsByEpisodeKeys(
-      episodeKeys,
-      (docs, confirmed = true) => {
-        if (!active) return;
-        const currentEpisodeDocuments = filterClinicalDocumentsForCurrentEpisode({
-          documents: docs,
-          currentEpisodeKey: episode.episodeKey,
-          currentPatientRut: patient.rut,
-        });
-        if (!confirmed && currentEpisodeDocuments.length === 0) {
-          setDocumentsState(previous =>
-            previous.episodeKey === readKey
-              ? { ...previous, status: 'loading' }
-              : { episodeKey: readKey, documents: EMPTY_DOCUMENTS, status: 'loading' }
-          );
-          return;
-        }
-        setDocumentsState({
-          episodeKey: readKey,
-          status: confirmed ? 'ready' : 'loading',
-          documents: currentEpisodeDocuments,
-        });
-        setSelectedDocumentState(previousState => {
-          const previousId =
-            previousState.episodeKey === episode.episodeKey ? previousState.id : null;
-          return {
-            episodeKey: episode.episodeKey,
-            id: resolveNextSelectedClinicalDocumentId(currentEpisodeDocuments, previousId),
-          };
-        });
-      },
-      hospitalId,
-      {
-        onError: error => {
-          if (!active) return;
-          const restricted =
-            'code' in error &&
-            (error.code === 'permission-denied' || error.code === 'unauthenticated');
-          setDocumentsState(previous => ({
-            episodeKey: readKey,
-            status: 'error',
-            documents: !restricted && previous.episodeKey === readKey ? previous.documents : [],
-          }));
-          if (restricted) setSelectedDocumentState({ episodeKey: episode.episodeKey, id: null });
-        },
+    let hasConfirmedSnapshot = false;
+    let confirmationTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearConfirmationTimer = () => {
+      if (confirmationTimer !== null) {
+        clearTimeout(confirmationTimer);
+        confirmationTimer = null;
       }
-    );
+    };
+
+    const armConfirmationTimer = () => {
+      clearConfirmationTimer();
+      confirmationTimer = setTimeout(() => {
+        if (!active || hasConfirmedSnapshot) return;
+        setDocumentsState(previous =>
+          previous.episodeKey === readKey && previous.status === 'ready'
+            ? previous
+            : {
+                episodeKey: readKey,
+                status: 'error',
+                documents: previous.episodeKey === readKey ? previous.documents : EMPTY_DOCUMENTS,
+              }
+        );
+      }, INITIAL_READ_CONFIRMATION_TIMEOUT_MS);
+    };
+
+    const handleReadError = (error: unknown) => {
+      if (!active) return;
+      clearConfirmationTimer();
+      const restricted =
+        Boolean(error && typeof error === 'object' && 'code' in error) &&
+        ((error as { code?: unknown }).code === 'permission-denied' ||
+          (error as { code?: unknown }).code === 'unauthenticated');
+      setDocumentsState(previous => ({
+        episodeKey: readKey,
+        status: 'error',
+        documents: !restricted && previous.episodeKey === readKey ? previous.documents : [],
+      }));
+      if (restricted) setSelectedDocumentState({ episodeKey: episode.episodeKey, id: null });
+    };
+
+    armConfirmationTimer();
+
+    let unsubscribe: (() => void) | null = null;
+    try {
+      unsubscribe = subscribeClinicalDocumentsByEpisodeKeys(
+        episodeKeys,
+        (docs, confirmed = true) => {
+          if (!active) return;
+          if (confirmed) {
+            hasConfirmedSnapshot = true;
+            clearConfirmationTimer();
+          }
+          const currentEpisodeDocuments = filterClinicalDocumentsForCurrentEpisode({
+            documents: docs,
+            currentEpisodeKey: episode.episodeKey,
+            currentPatientRut: patient.rut,
+          });
+          if (!confirmed && currentEpisodeDocuments.length === 0) {
+            hasConfirmedSnapshot = false;
+            armConfirmationTimer();
+            setDocumentsState(previous =>
+              previous.episodeKey === readKey
+                ? { ...previous, status: 'loading' }
+                : { episodeKey: readKey, documents: EMPTY_DOCUMENTS, status: 'loading' }
+            );
+            return;
+          }
+          setDocumentsState(previous => {
+            const alreadyReady = previous.episodeKey === readKey && previous.status === 'ready';
+            return {
+              episodeKey: readKey,
+              status: confirmed || alreadyReady ? 'ready' : 'loading',
+              documents: currentEpisodeDocuments,
+            };
+          });
+          setSelectedDocumentState(previousState => {
+            const previousId =
+              previousState.episodeKey === episode.episodeKey
+                ? previousState.id
+                : (initialDocumentId ?? null);
+            return {
+              episodeKey: episode.episodeKey,
+              id: resolveNextSelectedClinicalDocumentId(currentEpisodeDocuments, previousId),
+            };
+          });
+        },
+        hospitalId,
+        {
+          onError: handleReadError,
+        }
+      );
+    } catch (error) {
+      handleReadError(error);
+    }
 
     return () => {
       active = false;
-      unsubscribe();
+      clearConfirmationTimer();
+      unsubscribe?.();
     };
   }, [
     canRead,
     episode.episodeKey,
     episodeKeys,
     hospitalId,
+    initialDocumentId,
     isActive,
     patient.rut,
     readAttempt,
     readKey,
+    remoteSyncStatus,
   ]);
 
   return {

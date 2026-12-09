@@ -64,6 +64,7 @@ interface UseClinicalDocumentsWorkspaceModelParams {
   currentDateString: string;
   bedId: string;
   isActive: boolean;
+  initialDocumentId?: string | null;
 }
 
 interface ClinicalDocumentsWorkspaceModel {
@@ -78,8 +79,9 @@ export const useClinicalDocumentsWorkspaceModel = ({
   currentDateString,
   bedId,
   isActive,
+  initialDocumentId,
 }: UseClinicalDocumentsWorkspaceModelParams): ClinicalDocumentsWorkspaceModel => {
-  const { currentUser: user, role } = useAuth();
+  const { currentUser: user, role, remoteSyncStatus } = useAuth();
   const { success, warning, error: notifyError, info, confirm } = useNotification();
   const notifyPort = useMemo(
     () => ({ success, warning, error: notifyError, info, confirm }),
@@ -116,6 +118,8 @@ export const useClinicalDocumentsWorkspaceModel = ({
     canRead,
     hospitalId,
     role,
+    remoteSyncStatus,
+    initialDocumentId,
   });
 
   const {

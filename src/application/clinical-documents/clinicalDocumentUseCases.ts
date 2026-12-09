@@ -13,6 +13,7 @@ import {
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
+import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import {
   loadExecuteWriteAuditEvent,
   type WriteAuditEvent,
@@ -189,7 +190,7 @@ export const subscribeClinicalDocumentsByEpisodeKeys = (
   return clinicalDocumentPort.subscribeByEpisodeKeys(
     episodeKeys,
     (documents, confirmed) => {
-      if (confirmed !== false) {
+      if (confirmed !== false && isFirestoreEnabled()) {
         for (const episodeKey of episodeKeys) {
           reconcileClinicalDocumentPresenceForEpisode(episodeKey, documents);
         }

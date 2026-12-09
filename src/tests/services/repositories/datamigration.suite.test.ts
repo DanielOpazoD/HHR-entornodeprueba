@@ -597,8 +597,9 @@ describe('patientMasterContracts', () => {
       expect(normalizeMasterPatientRut('12345678-5')).toBe('12.345.678-5');
     });
 
-    it('returns null for invalid RUT', () => {
+    it('returns null for invalid RUT and passport identifiers', () => {
       expect(normalizeMasterPatientRut('invalid')).toBeNull();
+      expect(normalizeMasterPatientRut('C6XXXVHG5')).toBeNull();
     });
 
     it('sanitizes query limit within allowed range', () => {
