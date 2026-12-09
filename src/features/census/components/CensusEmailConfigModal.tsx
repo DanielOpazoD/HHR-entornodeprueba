@@ -126,6 +126,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-3">
           <div className="space-y-3">
             <CensusEmailRecipientsSection
+              canManageGlobalRecipientLists={isAdminUser}
               safeRecipients={safeRecipients}
               visibleRecipients={visibleRecipients}
               hiddenRecipientsCount={hiddenRecipientsCount}

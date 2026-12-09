@@ -89,7 +89,7 @@ const CensusExportRecordArraySchema = z.custom<CensusExportRecord[]>(
 
 export interface CensusEmailRequestPayload {
   date: string;
-  records: CensusExportRecord[];
+  records?: CensusExportRecord[];
   recipients?: string[];
   nursesSignature?: string;
   body?: string;
@@ -115,7 +115,7 @@ const CensusEmailRecipientsSchema = z.custom<string[]>(
 
 export const CensusEmailRequestPayloadSchema: z.ZodMiniType<CensusEmailRequestPayload> = z.object({
   date: z.string(),
-  records: CensusExportRecordArraySchema,
+  records: z.optional(CensusExportRecordArraySchema),
   recipients: z.optional(CensusEmailRecipientsSchema),
   nursesSignature: z.optional(z.string()),
   body: z.optional(z.string()),

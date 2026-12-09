@@ -28,6 +28,7 @@ import {
   isAdminAppRole,
   canEditAnyAppModule,
   canManageGlobalCensusEmailRecipients,
+  canReadGlobalCensusEmailRecipients,
   canManageClinicalConflictCenter,
   canOpenClinicalDocumentsFromCensus,
   canResetOrDeleteDailyRecord,
@@ -69,12 +70,22 @@ describe('operationalAccessPolicy', () => {
     expect(canEditAnyAppModule('viewer')).toBe(false);
     expect(canManageGlobalCensusEmailRecipients({ role: 'admin', userId: 'u-1' })).toBe(true);
     expect(canManageGlobalCensusEmailRecipients({ role: 'nurse_hospital', userId: 'u-1' })).toBe(
-      true
+      false
     );
+    expect(canManageGlobalCensusEmailRecipients({ role: 'editor', userId: 'u-1' })).toBe(false);
     expect(canManageGlobalCensusEmailRecipients({ role: 'doctor_specialist', userId: 'u-1' })).toBe(
       false
     );
-    expect(canManageGlobalCensusEmailRecipients({ role: 'editor', userId: null })).toBe(false);
+    expect(canManageGlobalCensusEmailRecipients({ role: 'admin', userId: null })).toBe(false);
+    expect(canReadGlobalCensusEmailRecipients({ role: 'admin', userId: 'u-1' })).toBe(true);
+    expect(canReadGlobalCensusEmailRecipients({ role: 'nurse_hospital', userId: 'u-1' })).toBe(
+      true
+    );
+    expect(canReadGlobalCensusEmailRecipients({ role: 'editor', userId: 'u-1' })).toBe(true);
+    expect(canReadGlobalCensusEmailRecipients({ role: 'doctor_specialist', userId: 'u-1' })).toBe(
+      false
+    );
+    expect(canReadGlobalCensusEmailRecipients({ role: 'editor', userId: null })).toBe(false);
 
     expect(canTriggerCensusExports({ role: 'admin', accessProfile: 'default' })).toBe(true);
     expect(
@@ -291,7 +302,7 @@ describe('role × permission truth table', () => {
           "archiveVerify": "10100",
           "defaultModule": "CENSUS",
           "editable": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
-          "flags": "11101000100000000",
+          "flags": "11001000100000000",
           "routes": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
           "sanitizedAudit": "CENSUS",
           "visible": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
@@ -309,7 +320,7 @@ describe('role × permission truth table', () => {
           "archiveVerify": "10100",
           "defaultModule": "CENSUS",
           "editable": "CENSUS,CUDYR,NURSING_HANDOFF",
-          "flags": "11101101110100001",
+          "flags": "11001101110100001",
           "routes": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT_DOCUMENTS",
           "sanitizedAudit": "CENSUS",
           "visible": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT_DOCUMENTS",

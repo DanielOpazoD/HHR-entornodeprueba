@@ -495,9 +495,9 @@ export function registerFirestoreRulesDomainGroups({
       await assertSucceeds(admin().doc(emailListPath).get());
     });
 
-    it('Nurses can read and write global email recipient lists', async () => {
+    it('Nurses can read but cannot write global email recipient lists', async () => {
       await assertSucceeds(
-        nurse()
+        admin()
           .doc(emailListPath)
           .set({
             name: 'Lista global',
@@ -506,15 +506,35 @@ export function registerFirestoreRulesDomainGroups({
           })
       );
       await assertSucceeds(nurse().doc(emailListPath).get());
+      await assertFails(
+        nurse()
+          .doc(emailListPath)
+          .set({
+            name: 'Lista global',
+            recipients: ['externo@gmail.com'],
+            scope: 'global',
+          })
+      );
+      await assertFails(nurse().doc(emailListPath).delete());
     });
 
-    it('Editors can write global email recipient lists', async () => {
+    it('Editors can read but cannot write global email recipient lists', async () => {
       await assertSucceeds(
-        editor()
+        admin()
           .doc(emailListPath)
           .set({
             name: 'Lista global',
             recipients: ['uno@hospital.cl'],
+            scope: 'global',
+          })
+      );
+      await assertSucceeds(editor().doc(emailListPath).get());
+      await assertFails(
+        editor()
+          .doc(emailListPath)
+          .set({
+            name: 'Lista global',
+            recipients: ['externo@gmail.com'],
             scope: 'global',
           })
       );

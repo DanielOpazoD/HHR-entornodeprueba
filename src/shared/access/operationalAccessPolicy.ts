@@ -80,7 +80,7 @@ export const canAccessAppModuleRoute = ({
   return specialAccess ?? true;
 };
 
-export const canManageGlobalCensusEmailRecipients = ({
+export const canReadGlobalCensusEmailRecipients = ({
   role,
   userId,
 }: {
@@ -88,6 +88,14 @@ export const canManageGlobalCensusEmailRecipients = ({
   userId?: string | null;
 }): boolean =>
   Boolean(userId) && (isAdmin(knownRole(role)) || role === 'nurse_hospital' || role === 'editor');
+
+export const canManageGlobalCensusEmailRecipients = ({
+  role,
+  userId,
+}: {
+  role: SupportedRole;
+  userId?: string | null;
+}): boolean => Boolean(userId) && isAdmin(knownRole(role));
 
 export const canUseAdminMaintenanceActions = (role: SupportedRole): boolean =>
   isAdmin(knownRole(role));

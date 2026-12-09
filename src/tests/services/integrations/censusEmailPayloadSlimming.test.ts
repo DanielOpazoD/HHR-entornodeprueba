@@ -122,16 +122,18 @@ describe('census email payload slimming', () => {
     expect(month[0].beds[BEDS[0].id]).toHaveProperty('vitalSignsHistory');
   });
 
-  it('sends a much smaller request body', () => {
+  it('omits clinical records from the wire request body because the server reads Firestore directly', () => {
     const body = buildCensusEmailRequestBody({
       date: '2026-03-06',
       records: month,
       recipients: ['sintetico@hospital.invalid'],
     });
-    const fullBytes = new TextEncoder().encode(JSON.stringify(month)).length;
-    const bodyBytes = new TextEncoder().encode(body).length;
-    expect(bodyBytes).toBeLessThan(fullBytes / 3);
+    const parsed = JSON.parse(body);
+    expect(parsed).toEqual({
+      date: '2026-03-06',
+      recipients: ['sintetico@hospital.invalid'],
+    });
     expect(body).not.toContain('vitalSignsHistory');
-    expect(body).toContain('X123456789');
+    expect(body).not.toContain('X123456789');
   });
 });

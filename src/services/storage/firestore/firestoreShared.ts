@@ -1,8 +1,10 @@
 import { collection, doc, type DocumentReference, Timestamp } from 'firebase/firestore';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import { COLLECTIONS, getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
-import { migrateLegacyData } from '@/services/repositories/dataMigration';
-import { normalizeUnknownDailyRecordStaffing } from '@/services/staff/dailyRecordStaffing';
+import {
+  ensureArray,
+  normalizeFirestoreDailyRecordDoc,
+} from '@/services/storage/firestore/firestoreRecordNormalizer';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 
@@ -43,29 +45,7 @@ export const sanitizeForFirestore = (obj: unknown): unknown => {
   return obj;
 };
 
-/** Staff lists are positional, so a stored item that is not text reads as an empty slot. */
-const slotText = (item: unknown): string => (typeof item === 'string' ? item : '');
-
-export const ensureArray = (value: unknown, defaultLength: number): string[] => {
-  if (Array.isArray(value)) {
-    const result = value.map(slotText);
-    while (result.length < defaultLength) {
-      result.push('');
-    }
-    return result.slice(0, defaultLength);
-  }
-
-  if (value && typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
-    const result: string[] = [];
-    for (let i = 0; i < defaultLength; i++) {
-      result.push(slotText(obj[String(i)]));
-    }
-    return result;
-  }
-
-  return Array(defaultLength).fill('');
-};
+export { ensureArray };
 
 export const flattenObject = (obj: object, prefix = ''): Record<string, unknown> => {
   const entries: [string, unknown][] = Object.entries(obj);
@@ -90,32 +70,8 @@ export const flattenObject = (obj: object, prefix = ''): Record<string, unknown>
   }, {});
 };
 
-export const docToRecord = (docData: Record<string, unknown>, docId: string): DailyRecord => {
-  const rawData = { ...docData };
-
-  if (rawData.lastUpdated instanceof Timestamp) {
-    rawData.lastUpdated = rawData.lastUpdated.toDate().toISOString();
-  }
-
-  const normalizedStaffing = normalizeUnknownDailyRecordStaffing(rawData, value =>
-    ensureArray(value, 2)
-  );
-  const nurses = normalizedStaffing['nurses'];
-  const nursesDayShift = normalizedStaffing['nursesDayShift'];
-  const nursesNightShift = normalizedStaffing['nursesNightShift'];
-
-  Object.assign(rawData, {
-    nurses,
-    nursesDayShift,
-    nursesNightShift,
-    tensDayShift: ensureArray(rawData.tensDayShift, 3),
-    tensNightShift: ensureArray(rawData.tensNightShift, 3),
-    activeExtraBeds: Array.isArray(rawData.activeExtraBeds) ? rawData.activeExtraBeds : [],
-  });
-
-  // Stored data is untyped; migrateLegacyData is what turns it into a DailyRecord.
-  return migrateLegacyData(rawData, docId);
-};
+export const docToRecord = (docData: Record<string, unknown>, docId: string): DailyRecord =>
+  normalizeFirestoreDailyRecordDoc(docData, docId);
 
 export const readStringCatalogFromSnapshot = (
   docSnap: { exists: () => boolean; data: () => Record<string, unknown> | undefined },

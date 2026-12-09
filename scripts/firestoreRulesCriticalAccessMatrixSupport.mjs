@@ -90,6 +90,14 @@ export const CRITICAL_FIRESTORE_ACCESS_MATRIX = [
     delete: 'false',
   },
   {
+    path: 'emailRecipientLists',
+    matchPath: '/emailRecipientLists/{listId}',
+    read: 'canReadClinicalData()',
+    create: 'isAdmin()',
+    update: 'isAdmin()',
+    delete: 'isAdmin()',
+  },
+  {
     path: 'configRoles',
     matchPath: '/config/roles',
     read: 'isAdmin()',

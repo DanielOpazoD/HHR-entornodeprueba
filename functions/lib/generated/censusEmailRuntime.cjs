@@ -39,8 +39,10 @@ __export(censusEmailServerEntry_exports, {
   buildCensusEmailBody: () => buildCensusEmailBody,
   buildCensusEmailSubject: () => buildCensusEmailSubject,
   buildCensusMasterBuffer: () => buildCensusMasterBuffer,
+  buildCensusWorkbookPlan: () => buildCensusWorkbookPlan,
   generateCensusPassword: () => generateCensusPassword,
   getCensusMasterFilename: () => getCensusMasterFilename,
+  normalizeFirestoreDailyRecordDoc: () => normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses: () => reserveCensusEmailDiagnoses,
   validateExcelBuffer: () => validateExcelBuffer,
   validateExcelFilename: () => validateExcelFilename
@@ -146,6 +148,14 @@ var clinicalStampFormatter = new Intl.DateTimeFormat("en-CA", {
   minute: "2-digit",
   hourCycle: "h23"
 });
+var calendarStampInClinicalTimeZone = (now = /* @__PURE__ */ new Date()) => {
+  const parts = clinicalStampFormatter.formatToParts(now);
+  const value = (type) => parts.find((part) => part.type === type)?.value ?? "";
+  return {
+    iso: `${value("year")}-${value("month")}-${value("day")}`,
+    hhmm: `${value("hour")}:${value("minute")}`
+  };
+};
 
 // src/utils/dateDisplayUtils.ts
 var formatDateDDMMYYYY = (isoDate) => {
@@ -174,23 +184,31 @@ function mapBedType(type) {
 var buildCensusWorkbookSheetDescriptors = (sourceRecords, sortedRecords, options) => {
   const providedDescriptors = options?.sheetDescriptors || [];
   if (providedDescriptors.length === 0) {
-    return sortedRecords.map((record, index) => ({
-      record,
+    return sortedRecords.map((record2, index) => ({
+      record: record2,
       descriptor: {
-        recordDate: record.date,
-        sheetName: formatDateDDMMYYYY(record.date),
+        recordDate: record2.date,
+        sheetName: formatDateDDMMYYYY(record2.date),
         sortOrder: index
       }
     }));
   }
   return [...providedDescriptors].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((descriptor) => {
-    const record = typeof descriptor.recordLookupIndex === "number" ? sourceRecords[descriptor.recordLookupIndex] : sourceRecords.find((candidate) => candidate.date === descriptor.recordDate);
-    if (!record) {
+    const record2 = typeof descriptor.recordLookupIndex === "number" ? sourceRecords[descriptor.recordLookupIndex] : sourceRecords.find((candidate) => candidate.date === descriptor.recordDate);
+    if (!record2) {
       throw new Error(`No se encontr\xF3 registro para la fecha: ${descriptor.recordDate}`);
     }
-    return { record, descriptor };
+    return { record: record2, descriptor };
   });
 };
+
+// src/types/domain/beds.ts
+var BedType = /* @__PURE__ */ ((BedType2) => {
+  BedType2["UTI"] = "UTI";
+  BedType2["UCI"] = "UCI";
+  BedType2["MEDIA"] = "MEDIA";
+  return BedType2;
+})(BedType || {});
 
 // src/constants/beds.ts
 var HOSPITAL_CAPACITY = 18;
@@ -371,13 +389,42 @@ var normalizeStaffSlots = (staff, slotCount = 0) => {
   while (normalized.length < slotCount) normalized.push("");
   return normalized.slice(0, slotCount || normalized.length);
 };
+var readStoredShiftSlots = (staff) => {
+  const slots = normalizeStaffSlots(staff);
+  while (slots.length > 0 && !slots[slots.length - 1]) slots.pop();
+  return slots;
+};
+var resolveStoredDayShiftSlots = (record2) => {
+  for (const staff of [record2.nursesDayShift, record2.nurses]) {
+    const slots = readStoredShiftSlots(staff);
+    if (slots.length > 0) return slots;
+  }
+  return readStoredShiftSlots([record2.nurseName ?? ""]);
+};
+var toEmptyShiftPair = (staff) => staff.length > 0 ? staff : ["", ""];
+var applyDailyRecordStaffingCompatibility = (record2) => {
+  const resolvedDayShift = toEmptyShiftPair(resolveStoredDayShiftSlots(record2));
+  const resolvedNightShift = toEmptyShiftPair(readStoredShiftSlots(record2.nursesNightShift));
+  return {
+    ...record2,
+    // Legacy `nurses` is kept only as a compatibility mirror of the canonical day shift field.
+    nurses: [...resolvedDayShift],
+    nursesDayShift: [...resolvedDayShift],
+    nursesNightShift: [...resolvedNightShift]
+  };
+};
 
 // src/utils/clinicalDateUtils.ts
 var calendarDayAtUtcNoon = (dateString) => /* @__PURE__ */ new Date(`${dateString}T12:00:00Z`);
+var isCalendarDate = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date3 = calendarDayAtUtcNoon(value);
+  return Number.isFinite(date3.getTime()) && date3.toISOString().slice(0, 10) === value;
+};
 var addCalendarDays = (dateString, days) => {
-  const date2 = calendarDayAtUtcNoon(dateString);
-  date2.setUTCDate(date2.getUTCDate() + days);
-  return date2.toISOString().split("T")[0] ?? dateString;
+  const date3 = calendarDayAtUtcNoon(dateString);
+  date3.setUTCDate(date3.getUTCDate() + days);
+  return date3.toISOString().split("T")[0] ?? dateString;
 };
 
 // src/utils/chileanHolidays.ts
@@ -482,12 +529,21 @@ var NON_BUSINESS_DAY_SHIFT_START = "09:00";
 var NIGHT_SHIFT_START = "20:00";
 var BUSINESS_DAY_SHIFT_START_MINUTES = 8 * 60;
 var NIGHT_SHIFT_START_MINUTES = 20 * 60;
+var parseTimeMinutes = (value) => {
+  if (!value) return null;
+  const [hourPart = "", minutePart = ""] = value.trim().split(":");
+  const hour = parseInt(hourPart, 10);
+  const minute = parseInt(minutePart, 10);
+  if (isNaN(hour) || isNaN(minute)) return null;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return hour * 60 + minute;
+};
 var isBusinessDay = (dateString) => {
   if (CHILEAN_HOLIDAYS.includes(dateString)) {
     return false;
   }
-  const date2 = /* @__PURE__ */ new Date(`${dateString}T12:00:00`);
-  const day = date2.getDay();
+  const date3 = /* @__PURE__ */ new Date(`${dateString}T12:00:00`);
+  const day = date3.getDay();
   return day !== 0 && day !== 6;
 };
 var getNextDay = (dateString) => {
@@ -514,6 +570,18 @@ var getShiftSchedule = (dateString) => {
     description
   };
 };
+var resolveClinicalDayBounds = (recordDate) => {
+  const schedule = getShiftSchedule(recordDate);
+  const dayStartMinutes = parseTimeMinutes(schedule.dayStart) ?? BUSINESS_DAY_SHIFT_START_MINUTES;
+  const nightEndMinutes = parseTimeMinutes(schedule.nightEnd) ?? BUSINESS_DAY_SHIFT_START_MINUTES;
+  return {
+    dayStart: schedule.dayStart,
+    dayStartMinutes,
+    nextDay: getNextDay(recordDate),
+    nightEnd: schedule.nightEnd,
+    nightEndMinutes
+  };
+};
 
 // src/services/staff/dailyRecordDetailedStaffing.ts
 var STANDARD_SLOT_COUNT = {
@@ -530,9 +598,9 @@ var ensureStringArray = (value, expectedLength = 0) => {
 var getRoleCollectionKey = (role) => role === "nurse" ? "nurses" : "tens";
 var getDetailedShiftRoleAssignments = (detail, shift, role) => detail[shift][getRoleCollectionKey(role)];
 var getExistingShiftRoleAssignments = (detail, shift, role) => detail?.[shift][getRoleCollectionKey(role)];
-var getStandardSchedule = (date2, shift) => shift === "day" ? { startTime: getShiftSchedule(date2).dayStart, endTime: getShiftSchedule(date2).dayEnd } : { startTime: getShiftSchedule(date2).nightStart, endTime: getShiftSchedule(date2).nightEnd };
-var createStandardAssignment = (date2, shift, role, standardSlotIndex) => {
-  const { startTime, endTime } = getStandardSchedule(date2, shift);
+var getStandardSchedule = (date3, shift) => shift === "day" ? { startTime: getShiftSchedule(date3).dayStart, endTime: getShiftSchedule(date3).dayEnd } : { startTime: getShiftSchedule(date3).nightStart, endTime: getShiftSchedule(date3).nightEnd };
+var createStandardAssignment = (date3, shift, role, standardSlotIndex) => {
+  const { startTime, endTime } = getStandardSchedule(date3, shift);
   return {
     id: `${shift}-${role}-standard-${standardSlotIndex}`,
     name: "",
@@ -552,7 +620,7 @@ var sortAssignments = (assignments) => [...assignments].sort((left, right) => {
   return leftIndex - rightIndex;
 });
 var normalizeRoleAssignments = ({
-  date: date2,
+  date: date3,
   shift,
   role,
   legacyNames,
@@ -560,7 +628,7 @@ var normalizeRoleAssignments = ({
 }) => {
   const standardSlotCount = STANDARD_SLOT_COUNT[role];
   const standardAssignments = Array.from({ length: standardSlotCount }, (_, index) => {
-    const base = createStandardAssignment(date2, shift, role, index);
+    const base = createStandardAssignment(date3, shift, role, index);
     base.name = legacyNames[index] || "";
     return base;
   });
@@ -571,8 +639,8 @@ var normalizeRoleAssignments = ({
       id: assignment.id || (assignment.slotType === "standard" ? `${shift}-${role}-standard-${assignment.standardSlotIndex ?? 0}` : `${shift}-${role}-extra-${extras.length}`),
       role,
       slotType: assignment.slotType === "extra" ? "extra" : "standard",
-      startTime: assignment.startTime || getStandardSchedule(date2, shift).startTime,
-      endTime: assignment.endTime || getStandardSchedule(date2, shift).endTime
+      startTime: assignment.startTime || getStandardSchedule(date3, shift).startTime,
+      endTime: assignment.endTime || getStandardSchedule(date3, shift).endTime
     };
     if (normalizedAssignment.slotType === "standard" && typeof normalizedAssignment.standardSlotIndex === "number" && normalizedAssignment.standardSlotIndex >= 0 && normalizedAssignment.standardSlotIndex < standardAssignments.length) {
       const target = standardAssignments[normalizedAssignment.standardSlotIndex];
@@ -596,45 +664,62 @@ var normalizeRoleAssignments = ({
   });
   return [...sortAssignments(standardAssignments), ...extras];
 };
-var resolveDetailedStaffingState = (record, fallbackDate) => {
-  const date2 = record?.date || fallbackDate;
-  if (!date2) {
+var resolveDetailedStaffingState = (record2, fallbackDate) => {
+  const date3 = record2?.date || fallbackDate;
+  if (!date3) {
     throw new Error("resolveDetailedStaffingState requires a date");
   }
   return {
     day: {
       nurses: normalizeRoleAssignments({
-        date: date2,
+        date: date3,
         shift: "day",
         role: "nurse",
-        legacyNames: ensureStringArray(record?.nursesDayShift, STANDARD_SLOT_COUNT.nurse),
-        assignments: getExistingShiftRoleAssignments(record?.staffingDetailsV1, "day", "nurse")
+        legacyNames: ensureStringArray(record2?.nursesDayShift, STANDARD_SLOT_COUNT.nurse),
+        assignments: getExistingShiftRoleAssignments(record2?.staffingDetailsV1, "day", "nurse")
       }),
       tens: normalizeRoleAssignments({
-        date: date2,
+        date: date3,
         shift: "day",
         role: "tens",
-        legacyNames: ensureStringArray(record?.tensDayShift, STANDARD_SLOT_COUNT.tens),
-        assignments: record?.staffingDetailsV1?.day?.tens
+        legacyNames: ensureStringArray(record2?.tensDayShift, STANDARD_SLOT_COUNT.tens),
+        assignments: record2?.staffingDetailsV1?.day?.tens
       })
     },
     night: {
       nurses: normalizeRoleAssignments({
-        date: date2,
+        date: date3,
         shift: "night",
         role: "nurse",
-        legacyNames: ensureStringArray(record?.nursesNightShift, STANDARD_SLOT_COUNT.nurse),
-        assignments: getExistingShiftRoleAssignments(record?.staffingDetailsV1, "night", "nurse")
+        legacyNames: ensureStringArray(record2?.nursesNightShift, STANDARD_SLOT_COUNT.nurse),
+        assignments: getExistingShiftRoleAssignments(record2?.staffingDetailsV1, "night", "nurse")
       }),
       tens: normalizeRoleAssignments({
-        date: date2,
+        date: date3,
         shift: "night",
         role: "tens",
-        legacyNames: ensureStringArray(record?.tensNightShift, STANDARD_SLOT_COUNT.tens),
-        assignments: record?.staffingDetailsV1?.night?.tens
+        legacyNames: ensureStringArray(record2?.tensNightShift, STANDARD_SLOT_COUNT.tens),
+        assignments: record2?.staffingDetailsV1?.night?.tens
       })
     }
   };
+};
+
+// src/services/staff/dailyRecordStaffing.ts
+var normalizeStaffList = (staff) => Array.isArray(staff) ? staff.map((value) => value?.trim() || "").filter(Boolean) : [];
+var normalizeUnknownDailyRecordStaffing = (record2, ensurePair) => applyDailyRecordStaffingCompatibility({
+  nurses: ensurePair(record2.nurses),
+  nurseName: typeof record2.nurseName === "string" ? record2.nurseName : void 0,
+  nursesDayShift: ensurePair(record2.nursesDayShift),
+  nursesNightShift: ensurePair(record2.nursesNightShift)
+});
+var hasLegacyDayShiftNurses = (record2) => {
+  if (!record2) return false;
+  return normalizeStaffList(record2.nurses).length > 0;
+};
+var hasLegacyPrimaryDayShiftNurse = (record2) => {
+  if (!record2) return false;
+  return Boolean(record2.nurseName?.trim());
 };
 
 // src/services/staff/staffSelectionPresentation.ts
@@ -647,25 +732,25 @@ var normalizeStaffSelectionValue = (value) => {
 // src/services/staff/dailyRecordStaffingPresentation.ts
 var STANDARD_NURSE_SLOT_COUNT = 2;
 var presentStaffSelectionsForExport = (staff) => staff.map((value) => normalizeStaffSelectionValue(value));
-var resolveDetailedShiftNurseSlots = (record, shift) => {
-  if (!record?.staffingDetailsV1 || !record.date) return null;
-  const detailedStaffingState = resolveDetailedStaffingState(record, record.date);
+var resolveDetailedShiftNurseSlots = (record2, shift) => {
+  if (!record2?.staffingDetailsV1 || !record2.date) return null;
+  const detailedStaffingState = resolveDetailedStaffingState(record2, record2.date);
   return getDetailedShiftRoleAssignments(detailedStaffingState, shift, "nurse").slice(0, STANDARD_NURSE_SLOT_COUNT).map((assignment) => assignment.name?.trim() || "");
 };
-var resolvePresentedNightShiftNurses = (record) => {
-  if (!record) return [];
-  const detailed = resolveDetailedShiftNurseSlots(record, "night");
+var resolvePresentedNightShiftNurses = (record2) => {
+  if (!record2) return [];
+  const detailed = resolveDetailedShiftNurseSlots(record2, "night");
   if (detailed) {
     return presentStaffSelectionsForExport(detailed);
   }
   return presentStaffSelectionsForExport(
-    normalizeStaffSlots(record.nursesNightShift, STANDARD_NURSE_SLOT_COUNT)
+    normalizeStaffSlots(record2.nursesNightShift, STANDARD_NURSE_SLOT_COUNT)
   );
 };
 
 // src/services/exporters/excel/sections/headerSection.ts
-function addHeaderSection(sheet, record, startRow, snapshotLabel) {
-  const [year, month, day] = record.date.split("-");
+function addHeaderSection(sheet, record2, startRow, snapshotLabel) {
+  const [year, month, day] = record2.date.split("-");
   const formattedDate = `${day}-${month}-${year}`;
   const titleRow = sheet.getRow(startRow);
   titleRow.getCell(1).value = "CENSO CAMAS DIARIO - HOSPITAL HANGA ROA";
@@ -674,7 +759,7 @@ function addHeaderSection(sheet, record, startRow, snapshotLabel) {
   const dateRow = sheet.getRow(startRow + 1);
   dateRow.getCell(1).value = `Fecha: ${formattedDate}`;
   dateRow.getCell(1).font = { bold: true };
-  const nurses = resolvePresentedNightShiftNurses(record);
+  const nurses = resolvePresentedNightShiftNurses(record2);
   const nurseText = nurses.length > 0 ? nurses.join(", ") : "Sin asignar";
   const nurseRow = sheet.getRow(startRow + 2);
   nurseRow.getCell(1).value = `Enfermeros/as Turno Noche: ${nurseText}`;
@@ -698,10 +783,10 @@ var getActiveTransfers = getActiveMovements;
 var getActiveCma = getActiveMovements;
 
 // src/services/exporters/excel/sections/summarySection.ts
-function addSummarySection(sheet, record, stats, startRow) {
-  const discharges = getStatisticalDischarges(record.discharges);
-  const transfers = getActiveTransfers(record.transfers);
-  const cma = getActiveCma(record.cma);
+function addSummarySection(sheet, record2, stats, startRow) {
+  const discharges = getStatisticalDischarges(record2.discharges);
+  const transfers = getActiveTransfers(record2.transfers);
+  const cma = getActiveCma(record2.cma);
   const deceased = discharges.filter((d) => d.status === "Fallecido").length;
   const altas = discharges.filter((d) => d.status === "Vivo").length;
   const headerRow = sheet.getRow(startRow);
@@ -742,9 +827,9 @@ function addSummarySection(sheet, record, stats, startRow) {
 }
 
 // src/utils/bedTypeUtils.ts
-var getBedTypeForRecord = (bed, record) => {
-  if (record?.bedTypeOverrides?.[bed.id]) {
-    return record.bedTypeOverrides[bed.id];
+var getBedTypeForRecord = (bed, record2) => {
+  if (record2?.bedTypeOverrides?.[bed.id]) {
+    return record2.bedTypeOverrides[bed.id];
   }
   return bed.type;
 };
@@ -764,11 +849,11 @@ var resolveUpcClassificationFromChecklist = (checklist) => {
   if (!checklist) {
     return null;
   }
-  const derived = resolveUpcClassification({
+  const derived2 = resolveUpcClassification({
     uciCriteria: checklist.uciCriteria ?? [],
     utiCriteria: checklist.utiCriteria ?? []
   });
-  return derived ?? checklist.classification ?? null;
+  return derived2 ?? checklist.classification ?? null;
 };
 var resolveEffectiveUpcState = ({
   bedId,
@@ -810,7 +895,7 @@ var resolveUpcExportLabel = ({
 };
 
 // src/services/exporters/excel/sections/censusTable.ts
-function addCensusTable(sheet, record, startRow) {
+function addCensusTable(sheet, record2, startRow) {
   const titleRow = sheet.getRow(startRow);
   titleRow.getCell(1).value = "TABLA DE PACIENTES HOSPITALIZADOS";
   titleRow.getCell(1).font = TITLE_STYLE;
@@ -843,11 +928,11 @@ function addCensusTable(sheet, record, startRow) {
   let currentRow = startRow + 1;
   let index = 1;
   BEDS.forEach((bed) => {
-    const patient = record.beds[bed.id];
+    const patient = record2.beds[bed.id];
     const shouldRenderExtra = !bed.isExtra || Boolean(patient?.patientName?.trim());
     if (!shouldRenderExtra) return;
     const hasClinicalCrib = Boolean(patient?.clinicalCrib?.patientName?.trim());
-    const realBedType = getBedTypeForRecord(bed, record);
+    const realBedType = getBedTypeForRecord(bed, record2);
     currentRow = addCensusRow(sheet, currentRow, index++, bed.id, realBedType, patient);
     if (hasClinicalCrib && patient?.clinicalCrib) {
       currentRow = addCensusRow(
@@ -1008,33 +1093,33 @@ var applyCensusDaySheetColumnLayout = (worksheet) => {
     worksheet.getColumn(idx + 1).width = width;
   });
 };
-var createCensusWorkbookDaySheet = (workbook, record, sheetName, snapshotLabel) => {
+var createCensusWorkbookDaySheet = (workbook, record2, sheetName, snapshotLabel) => {
   const sheet = workbook.addWorksheet(sheetName, {
     pageSetup: { paperSize: 9, orientation: "landscape" }
   });
   let currentRow = 1;
-  currentRow = addHeaderSection(sheet, record, currentRow, snapshotLabel);
+  currentRow = addHeaderSection(sheet, record2, currentRow, snapshotLabel);
   currentRow++;
-  const stats = calculateStats(record.beds);
-  currentRow = addSummarySection(sheet, record, stats, currentRow);
+  const stats = calculateStats(record2.beds);
+  currentRow = addSummarySection(sheet, record2, stats, currentRow);
   currentRow++;
-  currentRow = addCensusTable(sheet, record, currentRow);
+  currentRow = addCensusTable(sheet, record2, currentRow);
   currentRow++;
   currentRow = addMovementTable(
     sheet,
     DISCHARGES_TABLE,
-    getActiveDischarges(record.discharges),
+    getActiveDischarges(record2.discharges),
     currentRow
   );
   currentRow++;
   currentRow = addMovementTable(
     sheet,
     TRANSFERS_TABLE,
-    getActiveTransfers(record.transfers),
+    getActiveTransfers(record2.transfers),
     currentRow
   );
   currentRow++;
-  addMovementTable(sheet, CMA_TABLE, getActiveCma(record.cma), currentRow);
+  addMovementTable(sheet, CMA_TABLE, getActiveCma(record2.cma), currentRow);
   applyCensusDaySheetColumnLayout(sheet);
 };
 
@@ -1053,6 +1138,27 @@ var MONTH_NAMES = [
   "Noviembre",
   "Diciembre"
 ];
+
+// src/types/domain/patientClassification.ts
+var Specialty = /* @__PURE__ */ ((Specialty2) => {
+  Specialty2["MEDICINA"] = "Med Interna";
+  Specialty2["CIRUGIA"] = "Cirug\xEDa";
+  Specialty2["TRAUMATOLOGIA"] = "Traumatolog\xEDa";
+  Specialty2["GINECOBSTETRICIA"] = "Ginecobstetricia";
+  Specialty2["PSIQUIATRIA"] = "Psiquiatr\xEDa";
+  Specialty2["PEDIATRIA"] = "Pediatr\xEDa";
+  Specialty2["ODONTOLOGIA"] = "Odontolog\xEDa";
+  Specialty2["OTRO"] = "Otro";
+  Specialty2["EMPTY"] = "";
+  return Specialty2;
+})(Specialty || {});
+var PatientStatus = /* @__PURE__ */ ((PatientStatus2) => {
+  PatientStatus2["GRAVE"] = "Grave";
+  PatientStatus2["DE_CUIDADO"] = "De cuidado";
+  PatientStatus2["ESTABLE"] = "Estable";
+  PatientStatus2["EMPTY"] = "";
+  return PatientStatus2;
+})(PatientStatus || {});
 
 // src/services/exporters/excel/censusHiddenSheetsConfig.ts
 var SUMMARY_OCCUPANCY_ALERT_THRESHOLD = 0.88;
@@ -1141,9 +1247,9 @@ var resolvePeriodLabel = (uciDays, utiDays) => {
   }
   return "UTI";
 };
-var collectRealPatients = (record) => {
+var collectRealPatients = (record2) => {
   const patients = [];
-  Object.entries(record.beds || {}).forEach(([bedId, bedData]) => {
+  Object.entries(record2.beds || {}).forEach(([bedId, bedData]) => {
     if (!bedData) return;
     const mainBedCode = bedData.location ? `${bedId} (${bedData.location})` : bedId;
     if (isRealPatient(bedData)) {
@@ -1156,8 +1262,8 @@ var collectRealPatients = (record) => {
   });
   return patients;
 };
-var getMonthContext = (date2) => {
-  const [year = "", month = ""] = date2.split("-");
+var getMonthContext = (date3) => {
+  const [year = "", month = ""] = date3.split("-");
   const monthIndex = Number(month) - 1;
   return {
     year,
@@ -1831,14 +1937,14 @@ var buildCensusMasterWorkbook = async (records, options) => {
   const workbook = await createWorkbook();
   applyCensusWorkbookMetadata(workbook);
   const descriptors = buildCensusWorkbookSheetDescriptors(sourceRecords, sortedRecords, options);
-  const resolvedSheets = descriptors.map(({ record, descriptor }) => ({
-    record,
+  const resolvedSheets = descriptors.map(({ record: record2, descriptor }) => ({
+    record: record2,
     descriptor,
     resolvedSheetName: reserveUniqueCensusSheetName(descriptor.sheetName, usedSheetNames)
   }));
   await addCensusHiddenSheets(workbook, resolvedSheets);
-  resolvedSheets.forEach(({ record, descriptor, resolvedSheetName }) => {
-    createCensusWorkbookDaySheet(workbook, record, resolvedSheetName, descriptor.snapshotLabel);
+  resolvedSheets.forEach(({ record: record2, descriptor, resolvedSheetName }) => {
+    createCensusWorkbookDaySheet(workbook, record2, resolvedSheetName, descriptor.snapshotLabel);
   });
   const visibleSheetIndexes = workbook.worksheets.map((sheet, index) => sheet.state !== "hidden" ? index : -1).filter((index) => index >= 0);
   const lastVisibleSheetIndex = visibleSheetIndexes.at(-1) ?? -1;
@@ -1942,142 +2048,320 @@ var buildCensusMasterBuffer = async (records, options) => {
   const binary = await buildCensusMasterBinary(records, options);
   return Buffer.from(binary);
 };
-var getCensusMasterFilename = (date2) => {
-  const [year, month, day] = date2.split("-");
+var getCensusMasterFilename = (date3) => {
+  const [year, month, day] = date3.split("-");
   const formattedDate = `${day}-${month}-${year}`;
   return `Censo diario HHR ${formattedDate}.xlsx`;
 };
 
-// src/utils/stringUtils.ts
-var removeAccents = (str) => {
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// src/utils/deepClone.ts
+var deepClone = (value) => {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (typeof globalThis.structuredClone === "function") {
+    return globalThis.structuredClone(value);
+  }
+  return JSON.parse(JSON.stringify(value));
 };
 
-// src/domain/census/censusEmailDiagnosisPrivacy.ts
-var RESERVED_DIAGNOSIS = "[Diagnostico reservado]";
-var isPsychiatry = (value) => Boolean(value && removeAccents(value).toLowerCase().includes("psiquiatr"));
-var hasPsychiatry = (patient) => isPsychiatry(patient?.specialty) || isPsychiatry(patient?.secondarySpecialty);
-var reservePatient = (patient) => ({
-  ...patient,
-  ...hasPsychiatry(patient) ? { pathology: RESERVED_DIAGNOSIS, cie10Code: "", cie10Description: "", diagnosisComments: "" } : {},
-  ...patient.clinicalCrib ? { clinicalCrib: reservePatient(patient.clinicalCrib) } : {}
-});
-var reserveMovement = (movement) => ({
-  ...movement,
-  ...isPsychiatry(movement.specialty) || hasPsychiatry(movement.originalData) ? { diagnosis: RESERVED_DIAGNOSIS, cie10Code: "", cie10Description: "" } : {},
-  ...movement.originalData ? { originalData: reservePatient(movement.originalData) } : {}
-});
-var reserveCensusEmailDiagnoses = (record) => ({
-  ...record,
-  beds: Object.fromEntries(
-    Object.entries(record.beds).map(([id, patient]) => [id, reservePatient(patient)])
-  ),
-  discharges: record.discharges?.map(reserveMovement) ?? [],
-  transfers: record.transfers?.map(reserveMovement) ?? [],
-  cma: record.cma?.map(reserveMovement) ?? []
-});
+// src/utils/clinicalWallClock.ts
+var HALF_DAY_MS = 12 * 60 * 60 * 1e3;
+var toUtcMinutes = (isoDate, hhmm) => {
+  const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = isoDate.split("-").map(Number);
+  const [hour = Number.NaN, minute = Number.NaN] = hhmm.split(":").map(Number);
+  return Date.UTC(year, month - 1, day, hour, minute);
+};
+var shownAt = (instant) => {
+  const { iso, hhmm } = calendarStampInClinicalTimeZone(new Date(instant));
+  return toUtcMinutes(iso, hhmm);
+};
+var clinicalWallClockToDate = (isoDate, hhmm) => {
+  const target = toUtcMinutes(isoDate, hhmm);
+  const withEarlierOffset = target - (shownAt(target - HALF_DAY_MS) - (target - HALF_DAY_MS));
+  const withLaterOffset = target - (shownAt(target + HALF_DAY_MS) - (target + HALF_DAY_MS));
+  if (shownAt(withEarlierOffset) === target) return new Date(withEarlierOffset);
+  if (shownAt(withLaterOffset) === target) return new Date(withLaterOffset);
+  return new Date(withEarlierOffset);
+};
+var DAY_MS = 24 * 60 * 60 * 1e3;
 
-// src/utils/passwordGenerator.ts
-var generateCensusPassword = (censusDate) => {
-  const [, month = ""] = censusDate.split("-");
-  const normalizedMonth = month.padStart(2, "0").slice(0, 2);
-  if (!/^\d{2}$/.test(normalizedMonth) || normalizedMonth === "00") {
-    throw new Error(`Invalid census date for monthly password generation: ${censusDate}`);
+// src/services/exporters/censusExcelSheetPlan.ts
+var EXCEL_SHEET_NAME_MAX_LENGTH2 = 31;
+var toSheetDate = (isoDate) => {
+  const [year, month, day] = isoDate.split("-");
+  return `${day}-${month}-${year}`;
+};
+var toSheetTime = (date3) => calendarStampInClinicalTimeZone(date3).hhmm;
+var toSheetTimeToken = (time3) => time3.replace(":", "-");
+var sanitizeSheetName = (sheetName) => {
+  const normalized = sheetName.replace(/[\\/?*:[\]]/g, "-").trim();
+  return (normalized || "Hoja").slice(0, EXCEL_SHEET_NAME_MAX_LENGTH2);
+};
+var reserveUniqueName = (desiredName, usedNames) => {
+  const baseName = sanitizeSheetName(desiredName);
+  if (!usedNames.has(baseName)) {
+    usedNames.add(baseName);
+    return baseName;
   }
-  return `${normalizedMonth}${normalizedMonth}`;
+  let index = 2;
+  while (index < 200) {
+    const candidate = sanitizeSheetName(`${baseName} (${index})`);
+    if (!usedNames.has(candidate)) {
+      usedNames.add(candidate);
+      return candidate;
+    }
+    index += 1;
+  }
+  const fallback = sanitizeSheetName(`Hoja-${Date.now()}`);
+  usedNames.add(fallback);
+  return fallback;
+};
+var parseTimeParts = (timeValue) => {
+  if (!timeValue || typeof timeValue !== "string") {
+    return null;
+  }
+  const match = timeValue.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) {
+    return null;
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (Number.isNaN(hours) || Number.isNaN(minutes) || hours > 23 || minutes > 59) {
+    return null;
+  }
+  return { hours, minutes };
+};
+var resolveDateTime = ({
+  dateValue,
+  timeValue,
+  fallbackDate
+}) => {
+  const resolvedDate = dateValue || fallbackDate;
+  const timeParts = parseTimeParts(timeValue);
+  const hhmm = timeParts ? `${String(timeParts.hours).padStart(2, "0")}:${String(timeParts.minutes).padStart(2, "0")}` : "00:00";
+  if (Number.isNaN((/* @__PURE__ */ new Date(`${resolvedDate}T${hhmm}:00Z`)).getTime())) {
+    return null;
+  }
+  return clinicalWallClockToDate(resolvedDate, hhmm);
+};
+var isMovementIncludedInCutoff = (movementDate, movementTime, fallbackDate, cutoff) => {
+  const movementDateTime = resolveDateTime({
+    dateValue: movementDate,
+    timeValue: movementTime,
+    fallbackDate
+  });
+  if (!movementDateTime) {
+    return true;
+  }
+  return movementDateTime.getTime() <= cutoff.getTime();
+};
+var buildRecordSnapshotAtCutoff = (record2, cutoff) => {
+  const snapshot = deepClone(record2);
+  Object.entries(snapshot.beds || {}).forEach(([bedId, patient]) => {
+    if (!patient) return;
+    const admissionDateTime = resolveDateTime({
+      dateValue: patient.admissionDate,
+      timeValue: patient.admissionTime,
+      fallbackDate: record2.date
+    });
+    if (admissionDateTime && admissionDateTime.getTime() > cutoff.getTime()) {
+      delete snapshot.beds[bedId];
+      return;
+    }
+    if (patient.clinicalCrib) {
+      const cribAdmissionDateTime = resolveDateTime({
+        dateValue: patient.clinicalCrib.admissionDate,
+        timeValue: patient.clinicalCrib.admissionTime,
+        fallbackDate: record2.date
+      });
+      if (cribAdmissionDateTime && cribAdmissionDateTime.getTime() > cutoff.getTime()) {
+        delete patient.clinicalCrib;
+      }
+    }
+  });
+  const movementsAfterCutoff = [
+    ...(snapshot.discharges || []).map((discharge) => ({
+      bedId: discharge.bedId,
+      movementDate: discharge.movementDate,
+      movementTime: discharge.time,
+      originalData: discharge.originalData
+    })),
+    ...(snapshot.transfers || []).map((transfer) => ({
+      bedId: transfer.bedId,
+      movementDate: transfer.movementDate,
+      movementTime: transfer.time,
+      originalData: transfer.originalData
+    }))
+  ].map((movement) => ({
+    ...movement,
+    movementDateTime: resolveDateTime({
+      dateValue: movement.movementDate,
+      timeValue: movement.movementTime,
+      fallbackDate: record2.date
+    })
+  })).filter(
+    (movement) => movement.movementDateTime && movement.movementDateTime.getTime() > cutoff.getTime()
+  ).sort((a, b) => {
+    const aTime = a.movementDateTime?.getTime() ?? 0;
+    const bTime = b.movementDateTime?.getTime() ?? 0;
+    return aTime - bTime;
+  });
+  movementsAfterCutoff.forEach((movement) => {
+    if (!movement.bedId || !movement.originalData) return;
+    snapshot.beds[movement.bedId] = deepClone(movement.originalData);
+  });
+  snapshot.discharges = (snapshot.discharges || []).filter(
+    (discharge) => isMovementIncludedInCutoff(discharge.movementDate, discharge.time, record2.date, cutoff)
+  );
+  snapshot.transfers = (snapshot.transfers || []).filter(
+    (transfer) => isMovementIncludedInCutoff(transfer.movementDate, transfer.time, record2.date, cutoff)
+  );
+  return snapshot;
+};
+var buildCensusWorkbookPlan = ({
+  monthRecords,
+  currentDateString,
+  now = /* @__PURE__ */ new Date()
+}) => {
+  const usedNames = /* @__PURE__ */ new Set();
+  const normalizedRecords = [...monthRecords].sort((a, b) => a.date.localeCompare(b.date));
+  const currentTime = toSheetTime(now);
+  const recordsForWorkbook = [];
+  const sheetDescriptors = [];
+  normalizedRecords.forEach((record2) => {
+    const sheetDate = toSheetDate(record2.date);
+    if (record2.date !== currentDateString) {
+      const recordLookupIndex2 = recordsForWorkbook.push(deepClone(record2)) - 1;
+      sheetDescriptors.push({
+        recordLookupIndex: recordLookupIndex2,
+        recordDate: record2.date,
+        sheetName: reserveUniqueName(sheetDate, usedNames)
+      });
+      return;
+    }
+    const currentRecordSnapshot = buildRecordSnapshotAtCutoff(record2, now);
+    const recordLookupIndex = recordsForWorkbook.push(currentRecordSnapshot) - 1;
+    sheetDescriptors.push({
+      recordLookupIndex,
+      recordDate: record2.date,
+      sheetName: reserveUniqueName(`${sheetDate} ${toSheetTimeToken(currentTime)}`, usedNames),
+      snapshotLabel: `Hora actual ${currentTime}`
+    });
+  });
+  return {
+    records: recordsForWorkbook,
+    sheetDescriptors
+  };
 };
 
-// src/utils/excelValidation.ts
-var MIN_EXCEL_SIZE = 5e3;
-function validateExcelBuffer(buffer) {
-  if (!buffer) {
-    return { valid: false, error: "El buffer del archivo es nulo o indefinido." };
-  }
-  const byteLength = buffer.byteLength ?? buffer.length ?? 0;
-  if (byteLength < MIN_EXCEL_SIZE) {
-    return {
-      valid: false,
-      error: `El archivo es muy peque\xF1o (${byteLength} bytes). M\xEDnimo esperado: ${MIN_EXCEL_SIZE} bytes.`
-    };
-  }
-  let firstBytes;
-  if (buffer instanceof Uint8Array) {
-    firstBytes = buffer.subarray(0, 4);
-  } else if (buffer instanceof ArrayBuffer) {
-    firstBytes = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
-  } else {
-    firstBytes = new Uint8Array(buffer.subarray(0, 4));
-  }
-  const isZipArchive = firstBytes[0] === 80 && firstBytes[1] === 75;
-  if (!isZipArchive) {
-    return {
-      valid: false,
-      error: "El archivo no tiene el formato XLSX esperado (no es un archivo ZIP v\xE1lido)."
-    };
-  }
-  return { valid: true };
-}
-function validateExcelFilename(filename) {
-  if (!filename || typeof filename !== "string") {
-    return { valid: false, error: "El nombre del archivo es inv\xE1lido." };
-  }
-  const trimmed = filename.trim();
-  if (trimmed.length === 0) {
-    return { valid: false, error: "El nombre del archivo est\xE1 vac\xEDo." };
-  }
-  if (!trimmed.toLowerCase().endsWith(".xlsx")) {
-    return {
-      valid: false,
-      error: `El archivo debe terminar en .xlsx. Nombre actual: "${trimmed}"`
-    };
-  }
-  return { valid: true };
-}
-
-// src/constants/email.ts
-var CENSUS_DEFAULT_RECIPIENTS = [];
-var buildCensusEmailSubject = (date2) => `Censo diario pacientes hospitalizados - ${formatDateDDMMYYYY(date2)}`;
-var buildCensusEmailBody = (date2, nursesSignature, encryptionPin) => {
-  const [year = "", month = "", day = ""] = date2.split("-");
-  const monthNames = [
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre"
-  ];
-  const monthName = monthNames[parseInt(month, 10) - 1] || month;
-  const dayNum = parseInt(day, 10);
-  const securityNote = encryptionPin ? `Clave Excel: ${encryptionPin}` : "";
-  const separator = "\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n";
-  const signatureBlock = nursesSignature ? `${separator}${nursesSignature}
-Enfermer\xEDa - Servicio Hospitalizados
-Hospital Hanga Roa
-Anexo MINSAL 328388` : `${separator}Enfermer\xEDa - Servicio Hospitalizados
-Hospital Hanga Roa
-Anexo MINSAL 328388`;
-  return [
-    "Estimados:",
-    "",
-    `Junto con saludar, les env\xEDo adjunta la planilla estad\xEDstica de pacientes hospitalizados correspondiente al ${dayNum} de ${monthName} de ${year}.`,
-    securityNote,
-    "Saludos cordiales,",
-    signatureBlock
-  ].join("\n");
-};
+// src/constants/version.ts
+var LEGACY_SCHEMA_VERSION = 0;
+var CURRENT_SCHEMA_VERSION = 1;
 
 // node_modules/zod/v4/core/util.js
+var util_exports = {};
+__export(util_exports, {
+  BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
+  CONSTANT_CATCH: () => CONSTANT_CATCH,
+  Class: () => Class,
+  NUMBER_FORMAT_RANGES: () => NUMBER_FORMAT_RANGES,
+  aborted: () => aborted,
+  allowsEval: () => allowsEval,
+  assert: () => assert,
+  assertEqual: () => assertEqual,
+  assertIs: () => assertIs,
+  assertNever: () => assertNever,
+  assertNotEqual: () => assertNotEqual,
+  assignProp: () => assignProp,
+  attachSchema: () => attachSchema,
+  base64ToUint8Array: () => base64ToUint8Array,
+  base64urlToUint8Array: () => base64urlToUint8Array,
+  cached: () => cached,
+  captureStackTrace: () => captureStackTrace,
+  cleanEnum: () => cleanEnum,
+  cleanRegex: () => cleanRegex,
+  clone: () => clone,
+  cloneDef: () => cloneDef,
+  codePointLength: () => codePointLength,
+  constantCatch: () => constantCatch,
+  createTransparentProxy: () => createTransparentProxy,
+  defineLazy: () => defineLazy,
+  defineLazyInternal: () => defineLazyInternal,
+  derived: () => derived,
+  esc: () => esc,
+  escapeRegex: () => escapeRegex,
+  explicitlyAborted: () => explicitlyAborted,
+  extend: () => extend,
+  finalizeIssue: () => finalizeIssue,
+  floatSafeRemainder: () => floatSafeRemainder,
+  getElementAtPath: () => getElementAtPath,
+  getEnumValues: () => getEnumValues,
+  getLengthableOrigin: () => getLengthableOrigin,
+  getParsedType: () => getParsedType,
+  getSizableOrigin: () => getSizableOrigin,
+  hexToUint8Array: () => hexToUint8Array,
+  hide: () => hide,
+  installLazyProp: () => installLazyProp,
+  isObject: () => isObject,
+  isPlainObject: () => isPlainObject,
+  issue: () => issue,
+  joinValues: () => joinValues,
+  jsonStringifyReplacer: () => jsonStringifyReplacer,
+  members: () => members,
+  merge: () => merge,
+  mergeDefs: () => mergeDefs,
+  normalizeParams: () => normalizeParams,
+  nullish: () => nullish,
+  numKeys: () => numKeys,
+  objectClone: () => objectClone,
+  omit: () => omit,
+  optionalKeys: () => optionalKeys,
+  own: () => own,
+  parsedType: () => parsedType,
+  partial: () => partial,
+  pick: () => pick,
+  prefixIssues: () => prefixIssues,
+  primitiveTypes: () => primitiveTypes,
+  promiseAllObject: () => promiseAllObject,
+  propertyKeyTypes: () => propertyKeyTypes,
+  randomString: () => randomString,
+  rawShape: () => rawShape,
+  required: () => required,
+  safeExtend: () => safeExtend,
+  shallowClone: () => shallowClone,
+  sizeCaps: () => sizeCaps,
+  slugify: () => slugify,
+  stringifyPrimitive: () => stringifyPrimitive,
+  toZod: () => toZod,
+  uint8ArrayToBase64: () => uint8ArrayToBase64,
+  uint8ArrayToBase64url: () => uint8ArrayToBase64url,
+  uint8ArrayToHex: () => uint8ArrayToHex,
+  unwrapMessage: () => unwrapMessage
+});
+function assertEqual(val) {
+  return val;
+}
+function assertNotEqual(val) {
+  return val;
+}
+function toZod() {
+  return (schema) => schema;
+}
+function assertIs(_arg) {
+}
+function assertNever(_x) {
+  throw new Error("Unexpected value in exhaustive check");
+}
+function assert(_) {
+}
 function getEnumValues(entries) {
   const numericValues = Object.values(entries).filter((v) => typeof v === "number");
   const values = Object.entries(entries).filter(([k, _]) => numericValues.indexOf(+k) === -1).map(([_, v]) => v);
   return values;
+}
+function joinValues(array2, separator = "|") {
+  return array2.map((val) => stringifyPrimitive(val)).join(separator);
 }
 function jsonStringifyReplacer(_, value) {
   if (typeof value === "bigint")
@@ -2101,10 +2385,47 @@ var Cached = class {
 function cached(getter) {
   return new Cached(getter);
 }
+function nullish(input) {
+  return input === null || input === void 0;
+}
 function cleanRegex(source) {
   const start = source.startsWith("^") ? 1 : 0;
   const end = source.endsWith("$") ? source.length - 1 : source.length;
   return source.slice(start, end);
+}
+function floatSafeRemainder(val, step) {
+  const ratio = val / step;
+  const roundedRatio = Math.round(ratio);
+  const tolerance = 4 * Number.EPSILON * Math.max(Math.abs(ratio), 1);
+  if (Math.abs(ratio - roundedRatio) < tolerance)
+    return 0;
+  return ratio - roundedRatio;
+}
+var EVALUATING = /* @__PURE__ */ Symbol("evaluating");
+function defineLazy(object2, key, getter) {
+  let value = void 0;
+  Object.defineProperty(object2, key, {
+    get() {
+      if (value === EVALUATING) {
+        return void 0;
+      }
+      if (value === void 0) {
+        value = EVALUATING;
+        value = getter();
+      }
+      return value;
+    },
+    set(v) {
+      Object.defineProperty(object2, key, {
+        value: v
+        // configurable: true,
+      });
+    },
+    configurable: true
+  });
+}
+function objectClone(obj) {
+  return Object.create(Object.getPrototypeOf(obj), Object.getOwnPropertyDescriptors(obj));
 }
 function assignProp(target, prop, value) {
   Object.defineProperty(target, prop, {
@@ -2114,12 +2435,206 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
+function rawShape(def) {
+  const desc = Object.getOwnPropertyDescriptor(def, "shape");
+  return desc?.get ? desc.get.raw : desc?.value;
+}
+function sourceShape(schema) {
+  return rawShape(schema._zod.def) ?? schema._zod.def.shape;
+}
+function deferProp(target, key, getter) {
+  Object.defineProperty(target, key, {
+    get() {
+      const value = getter();
+      assignProp(this, key, value);
+      return value;
+    },
+    enumerable: true,
+    configurable: true
+  });
+}
+function putProp(target, key, value) {
+  if (key in target)
+    assignProp(target, key, value);
+  else
+    target[key] = value;
+}
+function mirrorShape(target, source, keys, wrap) {
+  const raw = sourceShape(source);
+  for (const key of keys) {
+    const desc = Object.getOwnPropertyDescriptor(raw, key);
+    if (!desc.enumerable)
+      continue;
+    if (desc.get) {
+      deferProp(target, key, () => {
+        const value = source._zod.def.shape[key];
+        return wrap ? wrap(value, key) : value;
+      });
+    } else
+      putProp(target, key, wrap ? wrap(desc.value, key) : desc.value);
+  }
+}
+function mirrorProps(target, source) {
+  for (const key of Reflect.ownKeys(source)) {
+    const desc = Object.getOwnPropertyDescriptor(source, key);
+    if (!desc.enumerable)
+      continue;
+    if (desc.get)
+      deferProp(target, key, () => source[key]);
+    else
+      putProp(target, key, desc.value);
+  }
+}
+function mergeDefs(...defs) {
+  const mergedDescriptors = {};
+  for (const def of defs) {
+    const descriptors = Object.getOwnPropertyDescriptors(def);
+    Object.assign(mergedDescriptors, descriptors);
+  }
+  return Object.defineProperties({}, mergedDescriptors);
+}
+function cloneDef(schema) {
+  return mergeDefs(schema._zod.def);
+}
+function getElementAtPath(obj, path) {
+  if (!path)
+    return obj;
+  return path.reduce((acc, key) => acc?.[key], obj);
+}
+function promiseAllObject(promisesObj) {
+  const keys = Object.keys(promisesObj);
+  const promises = keys.map((key) => promisesObj[key]);
+  return Promise.all(promises).then((results) => {
+    const resolvedObj = {};
+    for (let i = 0; i < keys.length; i++) {
+      resolvedObj[keys[i]] = results[i];
+    }
+    return resolvedObj;
+  });
+}
+function randomString(length = 10) {
+  const chars = "abcdefghijklmnopqrstuvwxyz";
+  let str = "";
+  for (let i = 0; i < length; i++) {
+    str += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return str;
+}
+function esc(str) {
+  return JSON.stringify(str);
+}
+function slugify(input) {
+  return input.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
+}
 var captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {
 };
 function isObject(data) {
   return typeof data === "object" && data !== null && !Array.isArray(data);
 }
+var allowsEval = /* @__PURE__ */ cached(() => {
+  if (globalConfig.jitless) {
+    return false;
+  }
+  if (typeof navigator !== "undefined" && navigator?.userAgent?.includes("Cloudflare")) {
+    return false;
+  }
+  try {
+    const F = Function;
+    new F("");
+    return true;
+  } catch (_) {
+    return false;
+  }
+});
+function isPlainObject(o) {
+  if (isObject(o) === false)
+    return false;
+  const ctor = o.constructor;
+  if (ctor === void 0)
+    return true;
+  if (typeof ctor !== "function")
+    return true;
+  const prot = ctor.prototype;
+  if (isObject(prot) === false)
+    return false;
+  if (Object.prototype.hasOwnProperty.call(prot, "isPrototypeOf") === false) {
+    return false;
+  }
+  return true;
+}
+function shallowClone(o) {
+  if (isPlainObject(o))
+    return { ...o };
+  if (Array.isArray(o))
+    return [...o];
+  if (o instanceof Map)
+    return new Map(o);
+  if (o instanceof Set)
+    return new Set(o);
+  return o;
+}
+function numKeys(data) {
+  let keyCount = 0;
+  for (const key in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key)) {
+      keyCount++;
+    }
+  }
+  return keyCount;
+}
+var getParsedType = (data) => {
+  const t = typeof data;
+  switch (t) {
+    case "undefined":
+      return "undefined";
+    case "string":
+      return "string";
+    case "number":
+      return Number.isNaN(data) ? "nan" : "number";
+    case "boolean":
+      return "boolean";
+    case "function":
+      return "function";
+    case "bigint":
+      return "bigint";
+    case "symbol":
+      return "symbol";
+    case "object":
+      if (Array.isArray(data)) {
+        return "array";
+      }
+      if (data === null) {
+        return "null";
+      }
+      if (data.then && typeof data.then === "function" && data.catch && typeof data.catch === "function") {
+        return "promise";
+      }
+      if (typeof Map !== "undefined" && data instanceof Map) {
+        return "map";
+      }
+      if (typeof Set !== "undefined" && data instanceof Set) {
+        return "set";
+      }
+      if (typeof Date !== "undefined" && data instanceof Date) {
+        return "date";
+      }
+      if (typeof File !== "undefined" && data instanceof File) {
+        return "file";
+      }
+      return "object";
+    default:
+      throw new Error(`Unknown data type: ${t}`);
+  }
+};
 var propertyKeyTypes = /* @__PURE__ */ new Set(["string", "number", "symbol"]);
+var primitiveTypes = /* @__PURE__ */ new Set([
+  "string",
+  "number",
+  "bigint",
+  "boolean",
+  "symbol",
+  "undefined"
+]);
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -2145,10 +2660,164 @@ function normalizeParams(_params) {
     return { ...params, error: () => params.error };
   return params;
 }
+function createTransparentProxy(getter) {
+  let target;
+  return new Proxy({}, {
+    get(_, prop, receiver) {
+      target ?? (target = getter());
+      return Reflect.get(target, prop, receiver);
+    },
+    set(_, prop, value, receiver) {
+      target ?? (target = getter());
+      return Reflect.set(target, prop, value, receiver);
+    },
+    has(_, prop) {
+      target ?? (target = getter());
+      return Reflect.has(target, prop);
+    },
+    deleteProperty(_, prop) {
+      target ?? (target = getter());
+      return Reflect.deleteProperty(target, prop);
+    },
+    ownKeys(_) {
+      target ?? (target = getter());
+      return Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(_, prop) {
+      target ?? (target = getter());
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+    defineProperty(_, prop, descriptor) {
+      target ?? (target = getter());
+      return Reflect.defineProperty(target, prop, descriptor);
+    }
+  });
+}
+function stringifyPrimitive(value) {
+  if (typeof value === "bigint")
+    return value.toString() + "n";
+  if (typeof value === "string")
+    return `"${value}"`;
+  return `${value}`;
+}
 function optionalKeys(shape) {
   return Object.keys(shape).filter((k) => {
     return shape[k]._zod.optin !== void 0 && shape[k]._zod.optout === "optional";
   });
+}
+var NUMBER_FORMAT_RANGES = /* @__PURE__ */ (() => ({
+  safeint: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+  int32: [-2147483648, 2147483647],
+  uint32: [0, 4294967295],
+  float32: [-34028234663852886e22, 34028234663852886e22],
+  float64: [-Number.MAX_VALUE, Number.MAX_VALUE]
+}))();
+var BIGINT_FORMAT_RANGES = {
+  int64: [/* @__PURE__ */ BigInt("-9223372036854775808"), /* @__PURE__ */ BigInt("9223372036854775807")],
+  uint64: [/* @__PURE__ */ BigInt(0), /* @__PURE__ */ BigInt("18446744073709551615")]
+};
+function pick(schema, mask) {
+  const currDef = schema._zod.def;
+  const checks = currDef.checks;
+  const hasChecks = checks && checks.length > 0;
+  if (hasChecks) {
+    throw new Error(".pick() cannot be used on object schemas containing refinements");
+  }
+  const newShape = {};
+  mirrorShape(newShape, schema, maskedKeys(schema, mask));
+  return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
+}
+function maskedKeys(schema, mask) {
+  const raw = sourceShape(schema);
+  const keys = [];
+  for (const key of Reflect.ownKeys(mask)) {
+    if (!Object.getOwnPropertyDescriptor(raw, key)?.enumerable) {
+      throw new Error(`Unrecognized key: "${String(key)}"`);
+    }
+    if (mask[key])
+      keys.push(key);
+  }
+  return keys;
+}
+function omit(schema, mask) {
+  const currDef = schema._zod.def;
+  const checks = currDef.checks;
+  const hasChecks = checks && checks.length > 0;
+  if (hasChecks) {
+    throw new Error(".omit() cannot be used on object schemas containing refinements");
+  }
+  const omitted = new Set(maskedKeys(schema, mask));
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
+  return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
+}
+function extend(schema, shape) {
+  if (!isPlainObject(shape)) {
+    throw new Error("Invalid input to extend: expected a plain object");
+  }
+  const checks = schema._zod.def.checks;
+  const hasChecks = checks && checks.length > 0;
+  if (hasChecks) {
+    const existingShape = sourceShape(schema);
+    for (const key of Reflect.ownKeys(shape)) {
+      if (Object.getOwnPropertyDescriptor(existingShape, key) !== void 0) {
+        throw new Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.");
+      }
+    }
+  }
+  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+}
+function extended(schema, shape) {
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)));
+  mirrorProps(newShape, shape);
+  return newShape;
+}
+function safeExtend(schema, shape) {
+  if (!isPlainObject(shape)) {
+    throw new Error("Invalid input to safeExtend: expected a plain object");
+  }
+  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+}
+function merge(a, b) {
+  if (!b?._zod?.def) {
+    throw new Error("Invalid input to merge: expected an object schema. To merge a plain shape, use `.extend()`.");
+  }
+  if (a._zod.def.checks?.length) {
+    throw new Error(".merge() cannot be used on object schemas containing refinements. Use .safeExtend() instead.");
+  }
+  const newShape = {};
+  mirrorShape(newShape, a, Reflect.ownKeys(sourceShape(a)));
+  mirrorShape(newShape, b, Reflect.ownKeys(sourceShape(b)));
+  const def = mergeDefs(a._zod.def, {
+    shape: newShape,
+    get catchall() {
+      return b._zod.def.catchall;
+    },
+    checks: b._zod.def.checks ?? []
+  });
+  return clone(a, def);
+}
+function partial(Class2, schema, mask, name = "partial") {
+  const currDef = schema._zod.def;
+  const checks = currDef.checks;
+  const hasChecks = checks && checks.length > 0;
+  if (hasChecks) {
+    throw new Error(`.${name}() cannot be used on object schemas containing refinements`);
+  }
+  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key) => selected && !selected.has(key) ? value : new Class2({ type: "optional", innerType: value })));
+  return clone(schema, mergeDefs(schema._zod.def, { shape: newShape, checks: [] }));
+}
+function required(Class2, schema, mask) {
+  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key) => (
+    // overwrite with non-optional
+    selected && !selected.has(key) ? value : new Class2({ type: "nonoptional", innerType: value })
+  ));
+  return clone(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
 function aborted(x, startIndex = 0) {
   if (x.aborted === true)
@@ -2223,6 +2892,57 @@ function finalizeIssue(iss, ctx, config2) {
   }
   return full;
 }
+function getSizableOrigin(input) {
+  if (input instanceof Set)
+    return "set";
+  if (input instanceof Map)
+    return "map";
+  if (input instanceof File)
+    return "file";
+  return "unknown";
+}
+var highSurrogate = /[\uD800-\uDBFF]/;
+function codePointLength(str) {
+  const units = str.length;
+  if (!highSurrogate.test(str))
+    return units;
+  let count = units;
+  for (let i = 0; i < units - 1; i++) {
+    if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
+      count--;
+      i++;
+    }
+  }
+  return count;
+}
+function getLengthableOrigin(input) {
+  if (Array.isArray(input))
+    return "array";
+  if (typeof input === "string")
+    return "string";
+  return "unknown";
+}
+function parsedType(data) {
+  const t = typeof data;
+  switch (t) {
+    case "number": {
+      return Number.isNaN(data) ? "nan" : "number";
+    }
+    case "object": {
+      if (data === null) {
+        return "null";
+      }
+      if (Array.isArray(data)) {
+        return "array";
+      }
+      const obj = data;
+      if (obj && Object.getPrototypeOf(obj) !== Object.prototype && "constructor" in obj && obj.constructor) {
+        return obj.constructor.name;
+      }
+    }
+  }
+  return t;
+}
 function issue(...args) {
   const [iss, input, inst] = args;
   if (typeof iss === "string") {
@@ -2235,6 +2955,52 @@ function issue(...args) {
   }
   return { ...iss };
 }
+function cleanEnum(obj) {
+  return Object.entries(obj).filter(([k, _]) => {
+    return Number.isNaN(Number.parseInt(k, 10));
+  }).map((el) => el[1]);
+}
+function base64ToUint8Array(base64) {
+  const binaryString = atob(base64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
+}
+function uint8ArrayToBase64(bytes) {
+  let binaryString = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binaryString += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binaryString);
+}
+function base64urlToUint8Array(base64url) {
+  const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = "=".repeat((4 - base64.length % 4) % 4);
+  return base64ToUint8Array(base64 + padding);
+}
+function uint8ArrayToBase64url(bytes) {
+  return uint8ArrayToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+}
+function hexToUint8Array(hex) {
+  const cleanHex = hex.replace(/^0x/, "");
+  if (cleanHex.length % 2 !== 0) {
+    throw new Error("Invalid hex string length");
+  }
+  const bytes = new Uint8Array(cleanHex.length / 2);
+  for (let i = 0; i < cleanHex.length; i += 2) {
+    bytes[i / 2] = Number.parseInt(cleanHex.slice(i, i + 2), 16);
+  }
+  return bytes;
+}
+function uint8ArrayToHex(bytes) {
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+var Class = class {
+  constructor(..._args) {
+  }
+};
 function members(proto, table) {
   for (const key in table) {
     const desc = Object.getOwnPropertyDescriptor(table, key);
@@ -2250,6 +3016,23 @@ function own(inst, key, value, enumerable = true) {
 }
 function hide(inst, key, value) {
   return own(inst, key, value, false);
+}
+// @__NO_SIDE_EFFECTS__
+function derived(computes, table) {
+  for (const key in computes) {
+    const compute = computes[key];
+    Object.defineProperty(table, key, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return own(this, key, compute(this));
+      },
+      set(value) {
+        own(this, key, value);
+      }
+    });
+  }
+  return table;
 }
 function defineBound(proto, key, fn) {
   Object.defineProperty(proto, key, {
@@ -2324,6 +3107,12 @@ function installLazyProp(inst, key, make, enumerable) {
       Object.defineProperty(this, key, { configurable: true, writable: true, enumerable, value });
     }
   });
+}
+var CONSTANT_CATCH = "~constantCatch";
+function constantCatch(value) {
+  const fn = () => value;
+  fn[CONSTANT_CATCH] = true;
+  return fn;
 }
 
 // node_modules/zod/v4/core/core.js
@@ -2428,6 +3217,12 @@ function $constructor(name, initializer2, proto, params) {
 var $ZodAsyncError = class extends Error {
   constructor() {
     super(`Encountered Promise during synchronous parse. Use .parseAsync() instead.`);
+  }
+};
+var $ZodEncodeError = class extends Error {
+  constructor(name) {
+    super(`Encountered unidirectional transform during encode: ${name}`);
+    this.name = "ZodEncodeError";
   }
 };
 (_a = globalThis).__zod_globalConfig ?? (_a.__zod_globalConfig = {});
@@ -2555,7 +3350,30 @@ var _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 
 // node_modules/zod/v4/core/regexes.js
+var duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
+var dateSource = `(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))`;
+function anchor(source) {
+  return new RegExp(`^${source}$`);
+}
+var date = /* @__PURE__ */ anchor(dateSource);
+function timeSource(args) {
+  const hhmm = `(?:[01]\\d|2[0-3]):[0-5]\\d`;
+  const regex = typeof args.precision === "number" ? args.precision === -1 ? `${hhmm}` : args.precision === 0 ? `${hhmm}:[0-5]\\d` : `${hhmm}:[0-5]\\d\\.\\d{${args.precision}}` : args.seconds ? `${hhmm}:[0-5]\\d(?:\\.\\d+)?` : `${hhmm}(?::[0-5]\\d(?:\\.\\d+)?)?`;
+  return regex;
+}
+function time(args) {
+  return new RegExp(`^${timeSource(args)}$`);
+}
+function datetime(args) {
+  const opts = ["Z"];
+  if (args.offset)
+    opts.push(`([+-](?:[01]\\d|2[0-3]):[0-5]\\d)`);
+  const qualified = `${timeSource({ precision: args.precision, seconds: true })}(?:${opts.join("|")})`;
+  const timeRegex = args.local ? `${qualified}|${timeSource({ precision: args.precision })}` : qualified;
+  return new RegExp(`^${dateSource}T(?:${timeRegex})$`);
+}
 var anyString = /^[\s\S]{0,}$/;
+var number = /^-?\d+(?:\.\d+)?$/;
 var boolean = /^(?:true|false)$/i;
 
 // node_modules/zod/v4/core/checks.js
@@ -2564,6 +3382,205 @@ var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   inst._zod ?? (inst._zod = {});
   inst._zod.def = def;
   (_a2 = inst._zod).onattach ?? (_a2.onattach = []);
+});
+var _whenHasLength = (payload) => {
+  const val = payload.value;
+  return !nullish(val) && val.length !== void 0;
+};
+var numericOriginMap = {
+  number: "number",
+  bigint: "bigint",
+  object: "date"
+};
+var $ZodCheckLessThan = /* @__PURE__ */ $constructor("$ZodCheckLessThan", (inst, def) => {
+  $ZodCheck.init(inst, def);
+  const origin = numericOriginMap[typeof def.value];
+  inst._zod.check = (payload) => {
+    if (def.inclusive ? payload.value <= def.value : payload.value < def.value) {
+      return;
+    }
+    payload.issues.push({
+      origin: numericOriginMap[typeof payload.value] ?? origin,
+      code: "too_big",
+      maximum: typeof def.value === "object" ? def.value.getTime() : def.value,
+      input: payload.value,
+      inclusive: def.inclusive,
+      inst,
+      continue: !def.abort
+    });
+  };
+});
+var $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", (inst, def) => {
+  $ZodCheck.init(inst, def);
+  const origin = numericOriginMap[typeof def.value];
+  inst._zod.check = (payload) => {
+    if (def.inclusive ? payload.value >= def.value : payload.value > def.value) {
+      return;
+    }
+    payload.issues.push({
+      origin: numericOriginMap[typeof payload.value] ?? origin,
+      code: "too_small",
+      minimum: typeof def.value === "object" ? def.value.getTime() : def.value,
+      input: payload.value,
+      inclusive: def.inclusive,
+      inst,
+      continue: !def.abort
+    });
+  };
+});
+var $ZodCheckNumberFormat = /* @__PURE__ */ $constructor("$ZodCheckNumberFormat", (inst, def) => {
+  $ZodCheck.init(inst, def);
+  def.format = def.format || "float64";
+  const isInt = def.format?.includes("int");
+  const origin = isInt ? "int" : "number";
+  const [minimum, maximum] = NUMBER_FORMAT_RANGES[def.format];
+  inst._zod.check = (payload) => {
+    const input = payload.value;
+    if (isInt) {
+      if (!Number.isInteger(input)) {
+        payload.issues.push({
+          expected: origin,
+          format: def.format,
+          code: "invalid_type",
+          continue: false,
+          input,
+          inst
+        });
+        return;
+      }
+      if (!Number.isSafeInteger(input)) {
+        if (input > 0) {
+          payload.issues.push({
+            input,
+            code: "too_big",
+            maximum: Number.MAX_SAFE_INTEGER,
+            note: "Integers must be within the safe integer range.",
+            inst,
+            origin,
+            inclusive: true,
+            continue: !def.abort
+          });
+        } else {
+          payload.issues.push({
+            input,
+            code: "too_small",
+            minimum: Number.MIN_SAFE_INTEGER,
+            note: "Integers must be within the safe integer range.",
+            inst,
+            origin,
+            inclusive: true,
+            continue: !def.abort
+          });
+        }
+        return;
+      }
+    }
+    if (input < minimum) {
+      payload.issues.push({
+        origin: "number",
+        input,
+        code: "too_small",
+        minimum,
+        inclusive: true,
+        inst,
+        continue: !def.abort
+      });
+    }
+    if (input > maximum) {
+      payload.issues.push({
+        origin: "number",
+        input,
+        code: "too_big",
+        maximum,
+        inclusive: true,
+        inst,
+        continue: !def.abort
+      });
+    }
+  };
+});
+var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (inst, def) => {
+  var _a2;
+  $ZodCheck.init(inst, def);
+  (_a2 = inst._zod.def).when ?? (_a2.when = _whenHasLength);
+  inst._zod.check = (payload) => {
+    const input = payload.value;
+    const units = input.length;
+    const length = typeof input === "string" && units > def.maximum ? codePointLength(input) : units;
+    if (length <= def.maximum)
+      return;
+    const origin = getLengthableOrigin(input);
+    payload.issues.push({
+      origin,
+      code: "too_big",
+      maximum: def.maximum,
+      inclusive: true,
+      input,
+      inst,
+      continue: !def.abort
+    });
+  };
+});
+var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (inst, def) => {
+  var _a2;
+  $ZodCheck.init(inst, def);
+  (_a2 = inst._zod.def).when ?? (_a2.when = _whenHasLength);
+  inst._zod.check = (payload) => {
+    const input = payload.value;
+    const units = input.length;
+    const length = typeof input === "string" && units >= def.minimum && units < def.minimum * 2 ? codePointLength(input) : units;
+    if (length >= def.minimum)
+      return;
+    const origin = getLengthableOrigin(input);
+    payload.issues.push({
+      origin,
+      code: "too_small",
+      minimum: def.minimum,
+      inclusive: true,
+      input,
+      inst,
+      continue: !def.abort
+    });
+  };
+});
+var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat", (inst, def) => {
+  var _a2, _b;
+  $ZodCheck.init(inst, def);
+  if (def.pattern)
+    (_a2 = inst._zod).check ?? (_a2.check = (payload) => {
+      def.pattern.lastIndex = 0;
+      if (def.pattern.test(payload.value))
+        return;
+      payload.issues.push({
+        origin: "string",
+        code: "invalid_format",
+        format: def.format,
+        input: payload.value,
+        ...def.pattern ? { pattern: def.pattern.toString() } : {},
+        inst,
+        continue: !def.abort
+      });
+    });
+  else
+    (_b = inst._zod).check ?? (_b.check = () => {
+    });
+});
+var $ZodCheckRegex = /* @__PURE__ */ $constructor("$ZodCheckRegex", (inst, def) => {
+  $ZodCheckStringFormat.init(inst, def);
+  inst._zod.check = (payload) => {
+    def.pattern.lastIndex = 0;
+    if (def.pattern.test(payload.value))
+      return;
+    payload.issues.push({
+      origin: "string",
+      code: "invalid_format",
+      format: "regex",
+      input: payload.value,
+      pattern: def.pattern.toString(),
+      inst,
+      continue: !def.abort
+    });
+  };
 });
 
 // node_modules/zod/v4/core/versions.js
@@ -2724,6 +3741,54 @@ var $ZodString = /* @__PURE__ */ $constructor("$ZodString", (inst, def) => {
     return payload;
   };
 });
+var $ZodStringFormat = /* @__PURE__ */ $constructor("$ZodStringFormat", (inst, def) => {
+  $ZodCheckStringFormat.init(inst, def);
+  $ZodString.init(inst, def);
+});
+var $ZodISODateTime = /* @__PURE__ */ $constructor("$ZodISODateTime", (inst, def) => {
+  def.pattern ?? (def.pattern = datetime(def));
+  $ZodStringFormat.init(inst, def);
+});
+var $ZodISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def) => {
+  def.pattern ?? (def.pattern = date);
+  $ZodStringFormat.init(inst, def);
+});
+var $ZodISOTime = /* @__PURE__ */ $constructor("$ZodISOTime", (inst, def) => {
+  def.pattern ?? (def.pattern = time(def));
+  $ZodStringFormat.init(inst, def);
+});
+var $ZodISODuration = /* @__PURE__ */ $constructor("$ZodISODuration", (inst, def) => {
+  def.pattern ?? (def.pattern = duration);
+  $ZodStringFormat.init(inst, def);
+});
+var $ZodNumber = /* @__PURE__ */ $constructor("$ZodNumber", (inst, def) => {
+  $ZodType.init(inst, def);
+  inst._zod.pattern = number;
+  inst._zod.parse = (payload, _ctx) => {
+    if (def.coerce)
+      try {
+        payload.value = Number(payload.value);
+      } catch (_) {
+      }
+    const input = payload.value;
+    if (typeof input === "number" && !Number.isNaN(input) && Number.isFinite(input)) {
+      return payload;
+    }
+    const received = typeof input === "number" ? Number.isNaN(input) ? "NaN" : !Number.isFinite(input) ? String(input) : void 0 : void 0;
+    payload.issues.push({
+      expected: "number",
+      code: "invalid_type",
+      input,
+      inst,
+      ...received ? { received } : {}
+    });
+    return payload;
+  };
+});
+var $ZodNumberFormat = /* @__PURE__ */ $constructor("$ZodNumberFormat", (inst, def) => {
+  $ZodCheckNumberFormat.init(inst, def);
+  $ZodNumber.init(inst, def);
+});
 var $ZodBoolean = /* @__PURE__ */ $constructor("$ZodBoolean", (inst, def) => {
   $ZodType.init(inst, def);
   inst._zod.pattern = boolean;
@@ -2744,6 +3809,10 @@ var $ZodBoolean = /* @__PURE__ */ $constructor("$ZodBoolean", (inst, def) => {
     });
     return payload;
   };
+});
+var $ZodUnknown = /* @__PURE__ */ $constructor("$ZodUnknown", (inst, def) => {
+  $ZodType.init(inst, def);
+  inst._zod.parse = (payload) => payload;
 });
 function capSize(inst, size) {
   const caps = sizeCaps(inst._zod.def.checks);
@@ -2947,7 +4016,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     return propValues;
   });
   const isObject2 = isObject;
-  const catchall = def.catchall;
+  const catchall2 = def.catchall;
   let value;
   const memo = globalConfig.memoizer;
   memo?.attach(inst);
@@ -2986,10 +4055,313 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
         handlePropertyResult(r, payload, key, input, optin, optout);
       }
     }
-    if (!catchall) {
+    if (!catchall2) {
       return proms.length ? Promise.all(proms).then(() => payload) : payload;
     }
     return handleCatchall(proms, input, payload, ctx, _normalized.value, inst, abortEarly === true);
+  };
+});
+function handleUnionResults(results, final, inst, ctx) {
+  for (const result of results) {
+    if (result.issues.length === 0) {
+      final.value = result.value;
+      return final;
+    }
+  }
+  const nonaborted = results.filter((r) => !aborted(r));
+  if (nonaborted.length === 1) {
+    final.value = nonaborted[0].value;
+    return nonaborted[0];
+  }
+  final.issues.push({
+    code: "invalid_union",
+    input: final.value,
+    inst,
+    errors: results.map((result) => result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+  });
+  return final;
+}
+var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
+  $ZodType.init(inst, def);
+  defineLazyInternal(inst, "optin", (zod) => zod.def.options.some((o) => o._zod.optin === "defaulted") ? "defaulted" : zod.def.options.some((o) => o._zod.optin !== void 0) ? "optional" : void 0);
+  defineLazyInternal(inst, "optout", (zod) => zod.def.options.some((o) => o._zod.optout === "optional") ? "optional" : void 0);
+  defineLazyInternal(inst, "values", (zod) => {
+    if (zod.def.options.every((o) => o._zod.values)) {
+      return new Set(zod.def.options.flatMap((option) => Array.from(option._zod.values)));
+    }
+    return void 0;
+  });
+  defineLazyInternal(inst, "pattern", (zod) => {
+    if (zod.def.options.every((o) => o._zod.pattern)) {
+      const patterns = zod.def.options.map((o) => o._zod.pattern);
+      return new RegExp(`^(${patterns.map((p) => cleanRegex(p.source)).join("|")})$`);
+    }
+    return void 0;
+  });
+  const first = def.options.length === 1 ? def.options[0]._zod.run : null;
+  inst._zod.parse = (payload, ctx) => {
+    if (first) {
+      return first(payload, ctx);
+    }
+    let async = false;
+    const results = [];
+    for (const option of def.options) {
+      const result = option._zod.run({
+        value: payload.value,
+        issues: []
+      }, ctx);
+      if (result instanceof Promise) {
+        results.push(result);
+        async = true;
+      } else {
+        if (result.issues.length === 0)
+          return result;
+        results.push(result);
+      }
+    }
+    if (!async)
+      return handleUnionResults(results, payload, inst, ctx);
+    return Promise.all(results).then((results2) => {
+      return handleUnionResults(results2, payload, inst, ctx);
+    });
+  };
+});
+function discriminatorMap(def) {
+  const map = /* @__PURE__ */ new Map();
+  for (const option of def.options) {
+    const values = option._zod.propValues?.[def.discriminator];
+    if (!values || values.size === 0)
+      throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(option)}"`);
+    for (const value of values) {
+      if (map.has(value)) {
+        if (value !== void 0)
+          throw new Error(`Duplicate discriminator value "${String(value)}"`);
+        map.set(value, null);
+      } else {
+        map.set(value, option);
+      }
+    }
+  }
+  return map;
+}
+var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnion", (inst, def) => {
+  def.inclusive = false;
+  $ZodUnion.init(inst, def);
+  const _super = inst._zod.parse;
+  defineLazyInternal(inst, "propValues", (zod) => {
+    const propValues = {};
+    let undefinedCount = 0;
+    for (const option of zod.def.options) {
+      const pv = option._zod.propValues;
+      if (!pv || Object.keys(pv).length === 0)
+        throw new Error(`Invalid discriminated union option at index "${zod.def.options.indexOf(option)}"`);
+      if (pv[zod.def.discriminator]?.has(void 0))
+        undefinedCount++;
+      for (const [k, v] of Object.entries(pv)) {
+        if (!Object.prototype.hasOwnProperty.call(propValues, k)) {
+          assignProp(propValues, k, /* @__PURE__ */ new Set());
+        }
+        for (const val of v) {
+          propValues[k].add(val);
+        }
+      }
+    }
+    if (!zod.def.unionFallback && undefinedCount > 1)
+      propValues[zod.def.discriminator]?.delete(void 0);
+    return propValues;
+  });
+  def.options.forEach((option, i) => {
+    const propShape = rawShape(option._zod.def);
+    if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
+      throw new Error(`Invalid discriminated union option at index "${i}"`);
+    }
+  });
+  const disc = cached(() => discriminatorMap(def));
+  inst._zod.parse = (payload, ctx) => {
+    const input = payload.value;
+    if (!isObject(input)) {
+      payload.issues.push({
+        code: "invalid_type",
+        expected: "object",
+        input,
+        inst
+      });
+      return payload;
+    }
+    const value = input?.[def.discriminator];
+    const opt = disc.value.get(value);
+    if (opt && (value !== void 0 || ctx.direction !== "backward")) {
+      return opt._zod.run(payload, ctx);
+    }
+    if (def.unionFallback || ctx.direction === "backward") {
+      return _super(payload, ctx);
+    }
+    payload.issues.push({
+      code: "invalid_union",
+      errors: [],
+      note: "No matching discriminator",
+      discriminator: def.discriminator,
+      options: Array.from(disc.value.keys()).filter((value2) => disc.value.get(value2) !== null),
+      input,
+      path: [def.discriminator],
+      inst
+    });
+    return payload;
+  };
+});
+var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
+  $ZodType.init(inst, def);
+  const memo = globalConfig.memoizer;
+  memo?.attach(inst);
+  inst._zod.parse = (payload, ctx) => {
+    const input = payload.value;
+    if (!isPlainObject(input)) {
+      payload.issues.push({
+        expected: "record",
+        code: "invalid_type",
+        input,
+        inst
+      });
+      return payload;
+    }
+    const proms = [];
+    const values = def.keyType._zod.values;
+    if (values && !def.partial) {
+      payload.value = memo ? memo.alloc(inst, payload, {}, ctx) : {};
+      const recordKeys = /* @__PURE__ */ new Set();
+      for (const key of values) {
+        if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
+          recordKeys.add(typeof key === "number" ? key.toString() : key);
+          if (key === "__proto__")
+            continue;
+          const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+          if (keyResult instanceof Promise) {
+            throw new Error("Async schemas not supported in object keys currently");
+          }
+          if (keyResult.issues.length) {
+            payload.issues.push({
+              code: "invalid_key",
+              origin: "record",
+              issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
+              input: key,
+              path: [key],
+              inst
+            });
+            continue;
+          }
+          const outKey = keyResult.value;
+          if (outKey === "__proto__")
+            continue;
+          const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+          if (result instanceof Promise) {
+            proms.push(result.then((result2) => {
+              if (result2.issues.length) {
+                payload.issues.push(...prefixIssues(key, result2.issues));
+              }
+              payload.value[outKey] = result2.value;
+            }));
+          } else {
+            if (result.issues.length) {
+              payload.issues.push(...prefixIssues(key, result.issues));
+            }
+            payload.value[outKey] = result.value;
+          }
+        }
+      }
+      let unrecognized;
+      for (const key in input) {
+        if (!recordKeys.has(key)) {
+          if (def.mode === "loose") {
+            if (key === "__proto__")
+              continue;
+            payload.value[key] = input[key];
+          } else {
+            unrecognized = unrecognized ?? [];
+            unrecognized.push(key);
+          }
+        }
+      }
+      if (unrecognized && unrecognized.length > 0) {
+        payload.issues.push({
+          code: "unrecognized_keys",
+          input,
+          inst,
+          keys: unrecognized,
+          continue: true
+        });
+      }
+    } else {
+      payload.value = memo ? memo.alloc(inst, payload, {}, ctx) : {};
+      let unrecognized;
+      for (const key of Reflect.ownKeys(input)) {
+        if (key === "__proto__")
+          continue;
+        if (!Object.prototype.propertyIsEnumerable.call(input, key))
+          continue;
+        let keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+        if (keyResult instanceof Promise) {
+          throw new Error("Async schemas not supported in object keys currently");
+        }
+        const checkNumericKey = typeof key === "string" && number.test(key) && keyResult.issues.length;
+        if (checkNumericKey) {
+          const retryResult = def.keyType._zod.run({ value: Number(key), issues: [] }, ctx);
+          if (retryResult instanceof Promise) {
+            throw new Error("Async schemas not supported in object keys currently");
+          }
+          if (retryResult.issues.length === 0) {
+            keyResult = retryResult;
+          }
+        }
+        if (keyResult.issues.length) {
+          if (def.mode === "loose") {
+            payload.value[key] = input[key];
+          } else if (values) {
+            unrecognized = unrecognized ?? [];
+            unrecognized.push(key);
+          } else {
+            payload.issues.push({
+              code: "invalid_key",
+              origin: "record",
+              issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
+              input: key,
+              path: [key],
+              inst
+            });
+          }
+          continue;
+        }
+        const outKey = keyResult.value;
+        if (outKey === "__proto__")
+          continue;
+        const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+        if (result instanceof Promise) {
+          proms.push(result.then((result2) => {
+            if (result2.issues.length) {
+              payload.issues.push(...prefixIssues(key, result2.issues));
+            }
+            payload.value[outKey] = result2.value;
+          }));
+        } else {
+          if (result.issues.length) {
+            payload.issues.push(...prefixIssues(key, result.issues));
+          }
+          payload.value[outKey] = result.value;
+        }
+      }
+      if (unrecognized && unrecognized.length > 0) {
+        payload.issues.push({
+          code: "unrecognized_keys",
+          input,
+          inst,
+          keys: unrecognized,
+          continue: true
+        });
+      }
+    }
+    if (proms.length) {
+      return Promise.all(proms).then(() => payload);
+    }
+    return payload;
   };
 });
 var $ZodEnum = /* @__PURE__ */ $constructor("$ZodEnum", (inst, def) => {
@@ -3012,6 +4384,51 @@ var $ZodEnum = /* @__PURE__ */ $constructor("$ZodEnum", (inst, def) => {
       input,
       inst
     });
+    return payload;
+  };
+});
+var $ZodLiteral = /* @__PURE__ */ $constructor("$ZodLiteral", (inst, def) => {
+  $ZodType.init(inst, def);
+  const values = new Set(def.values);
+  inst._zod.values = values;
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const vals = zod.def.values;
+    return new RegExp(vals.length ? `^(${vals.map((o) => typeof o === "string" ? escapeRegex(o) : o ? escapeRegex(o.toString()) : String(o)).join("|")})$` : "^[^\\s\\S]$");
+  });
+  inst._zod.parse = (payload, _ctx) => {
+    const input = payload.value;
+    if (values.has(input)) {
+      return payload;
+    }
+    payload.issues.push({
+      code: "invalid_value",
+      values: def.values,
+      input,
+      inst
+    });
+    return payload;
+  };
+});
+var $ZodTransform = /* @__PURE__ */ $constructor("$ZodTransform", (inst, def) => {
+  $ZodType.init(inst, def);
+  inst._zod.optin = "optional";
+  globalConfig.memoizer?.guard(inst);
+  inst._zod.parse = (payload, ctx) => {
+    if (ctx.direction === "backward") {
+      throw new $ZodEncodeError(inst.constructor.name);
+    }
+    const _out = def.transform(payload.value, payload);
+    if (ctx.async) {
+      const output = _out instanceof Promise ? _out : Promise.resolve(_out);
+      return output.then((output2) => {
+        payload.value = output2;
+        return payload;
+      });
+    }
+    if (_out instanceof Promise) {
+      throw new $ZodAsyncError();
+    }
+    payload.value = _out;
     return payload;
   };
 });
@@ -3041,6 +4458,115 @@ var $ZodOptional = /* @__PURE__ */ $constructor("$ZodOptional", (inst, def) => {
       return handleOptionalResult(payload, result);
     }
     return def.innerType._zod.run(payload, ctx);
+  };
+});
+var $ZodNullable = /* @__PURE__ */ $constructor("$ZodNullable", (inst, def) => {
+  $ZodType.init(inst, def);
+  defineLazyInternal(inst, "optin", (zod) => zod.def.innerType._zod.optin);
+  defineLazyInternal(inst, "optout", (zod) => zod.def.innerType._zod.optout);
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const pattern = zod.def.innerType._zod.pattern;
+    return pattern ? new RegExp(`^(${cleanRegex(pattern.source)}|null)$`) : void 0;
+  });
+  defineLazyInternal(inst, "values", (zod) => {
+    return zod.def.innerType._zod.values ? /* @__PURE__ */ new Set([...zod.def.innerType._zod.values, null]) : void 0;
+  });
+  inst._zod.parse = (payload, ctx) => {
+    if (payload.value === null)
+      return payload;
+    return def.innerType._zod.run(payload, ctx);
+  };
+});
+var $ZodPrefault = /* @__PURE__ */ $constructor("$ZodPrefault", (inst, def) => {
+  $ZodType.init(inst, def);
+  inst._zod.optin = "defaulted";
+  defineLazyInternal(inst, "values", (zod) => zod.def.innerType._zod.values);
+  inst._zod.parse = (payload, ctx) => {
+    if (ctx.direction === "backward") {
+      return def.innerType._zod.run(payload, ctx);
+    }
+    if (payload.value === void 0) {
+      payload.value = def.defaultValue;
+    }
+    return def.innerType._zod.run(payload, ctx);
+  };
+});
+function handleCatchResult(payload, result, def, ctx) {
+  if (!result.issues.length) {
+    payload.value = result.value;
+    if (result.memo)
+      payload.memo = true;
+    return payload;
+  }
+  payload.value = def.catchValue({
+    ...result,
+    value: payload.value,
+    error: {
+      issues: result.issues.map((iss) => finalizeIssue(iss, ctx, config()))
+    },
+    input: payload.value
+  });
+  return payload;
+}
+var $ZodCatch = /* @__PURE__ */ $constructor("$ZodCatch", (inst, def) => {
+  $ZodType.init(inst, def);
+  defineLazyInternal(inst, "optin", (zod) => zod.def.innerType._zod.optin === "defaulted" ? "defaulted" : "optional");
+  defineLazyInternal(inst, "optout", (zod) => zod.def.innerType._zod.optout);
+  defineLazyInternal(inst, "values", (zod) => zod.def.innerType._zod.values);
+  inst._zod.parse = (payload, ctx) => {
+    if (ctx.direction === "backward") {
+      return def.innerType._zod.run(payload, ctx);
+    }
+    const result = def.innerType._zod.run({ value: payload.value, issues: [] }, ctx);
+    if (result instanceof Promise) {
+      return result.then((result2) => handleCatchResult(payload, result2, def, ctx));
+    }
+    return handleCatchResult(payload, result, def, ctx);
+  };
+});
+var $ZodPipe = /* @__PURE__ */ $constructor("$ZodPipe", (inst, def) => {
+  $ZodType.init(inst, def);
+  defineLazyInternal(inst, "values", (zod) => zod.def.in._zod.values);
+  defineLazyInternal(inst, "optin", (zod) => zod.def.in._zod.optin);
+  defineLazyInternal(inst, "optout", (zod) => zod.def.out._zod.optout);
+  defineLazyInternal(inst, "propValues", (zod) => zod.def.in._zod.propValues);
+  inst._zod.parse = (payload, ctx) => {
+    if (ctx.direction === "backward") {
+      const right = def.out._zod.run(payload, ctx);
+      if (right instanceof Promise) {
+        return right.then((right2) => handlePipeResult(right2, def.in, ctx));
+      }
+      return handlePipeResult(right, def.in, ctx);
+    }
+    const left = def.in._zod.run(payload, ctx);
+    if (left instanceof Promise) {
+      return left.then((left2) => handlePipeResult(left2, def.out, ctx));
+    }
+    return handlePipeResult(left, def.out, ctx);
+  };
+});
+function handlePipeResult(left, next, ctx) {
+  if (left.issues.some((iss) => iss.code !== "unrecognized_keys")) {
+    left.aborted = true;
+    return left;
+  }
+  return next._zod.run({ value: left.value, issues: left.issues }, ctx);
+}
+var $ZodLazy = /* @__PURE__ */ $constructor("$ZodLazy", (inst, def) => {
+  $ZodType.init(inst, def);
+  defineLazy(inst._zod, "innerType", () => {
+    const d = def;
+    if (!d._cachedInner)
+      d._cachedInner = def.getter();
+    return d._cachedInner;
+  });
+  defineLazyInternal(inst, "pattern", (zod) => zod.innerType?._zod?.pattern);
+  defineLazyInternal(inst, "propValues", (zod) => zod.innerType?._zod?.propValues);
+  defineLazyInternal(inst, "optin", (zod) => zod.innerType?._zod?.optin ?? void 0);
+  defineLazyInternal(inst, "optout", (zod) => zod.innerType?._zod?.optout ?? void 0);
+  inst._zod.parse = (payload, ctx) => {
+    const inner = inst._zod.innerType;
+    return inner._zod.run(payload, ctx);
   };
 });
 var $ZodCustom = /* @__PURE__ */ $constructor("$ZodCustom", (inst, def) => {
@@ -3084,25 +4610,156 @@ function snapshotChecks(def) {
   return def;
 }
 // @__NO_SIDE_EFFECTS__
-function _string(Class, params) {
-  return new Class(snapshotChecks({ type: "string", ...normalizeParams(params) }));
+function _string(Class2, params) {
+  return new Class2(snapshotChecks({ type: "string", ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
-function _boolean(Class, params) {
-  return new Class({
+function _isoDateTime(Class2, params) {
+  return new Class2({
+    type: "string",
+    format: "datetime",
+    check: "string_format",
+    offset: false,
+    local: false,
+    precision: null,
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _isoDate(Class2, params) {
+  return new Class2({
+    type: "string",
+    format: "date",
+    check: "string_format",
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _isoTime(Class2, params) {
+  return new Class2({
+    type: "string",
+    format: "time",
+    check: "string_format",
+    precision: null,
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _isoDuration(Class2, params) {
+  return new Class2({
+    type: "string",
+    format: "duration",
+    check: "string_format",
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _number(Class2, params) {
+  return new Class2(snapshotChecks({ type: "number", checks: [], ...normalizeParams(params) }));
+}
+// @__NO_SIDE_EFFECTS__
+function _int(Class2, params) {
+  return new Class2({
+    type: "number",
+    check: "number_format",
+    abort: false,
+    format: "safeint",
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _boolean(Class2, params) {
+  return new Class2({
     type: "boolean",
     ...normalizeParams(params)
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _custom(Class, fn, _params) {
+function _unknown(Class2) {
+  return new Class2({
+    type: "unknown"
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _lte(value, params) {
+  return new $ZodCheckLessThan({
+    check: "less_than",
+    ...normalizeParams(params),
+    value,
+    inclusive: true
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _gt(value, params) {
+  return new $ZodCheckGreaterThan({
+    check: "greater_than",
+    ...normalizeParams(params),
+    value,
+    inclusive: false
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _gte(value, params) {
+  return new $ZodCheckGreaterThan({
+    check: "greater_than",
+    ...normalizeParams(params),
+    value,
+    inclusive: true
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _positive(params) {
+  return /* @__PURE__ */ _gt(0, params);
+}
+// @__NO_SIDE_EFFECTS__
+function _nonnegative(params) {
+  return /* @__PURE__ */ _gte(0, params);
+}
+// @__NO_SIDE_EFFECTS__
+function _maxLength(maximum, params) {
+  const ch = new $ZodCheckMaxLength({
+    check: "max_length",
+    ...normalizeParams(params),
+    maximum
+  });
+  return ch;
+}
+// @__NO_SIDE_EFFECTS__
+function _minLength(minimum, params) {
+  return new $ZodCheckMinLength({
+    check: "min_length",
+    ...normalizeParams(params),
+    minimum
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _regex(pattern, params) {
+  return new $ZodCheckRegex({
+    check: "string_format",
+    format: "regex",
+    ...normalizeParams(params),
+    pattern
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function _custom(Class2, fn, _params) {
   const norm = normalizeParams(_params);
   norm.abort ?? (norm.abort = true);
-  const schema = new Class({
+  const schema = new Class2({
     type: "custom",
     check: "custom",
     fn,
     ...norm
+  });
+  return schema;
+}
+// @__NO_SIDE_EFFECTS__
+function _refine(Class2, fn, _params) {
+  const schema = new Class2({
+    type: "custom",
+    check: "custom",
+    fn,
+    ...normalizeParams(_params)
   });
   return schema;
 }
@@ -3166,6 +4823,25 @@ var ZodMiniString = /* @__PURE__ */ $constructor("ZodMiniString", (inst, def) =>
 function string2(params) {
   return _string(ZodMiniString, params);
 }
+var ZodMiniStringFormat = /* @__PURE__ */ $constructor("ZodMiniStringFormat", (inst, def) => {
+  $ZodStringFormat.init(inst, def);
+  ZodMiniString.init(inst, def);
+});
+var ZodMiniNumber = /* @__PURE__ */ $constructor("ZodMiniNumber", (inst, def) => {
+  $ZodNumber.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function number2(params) {
+  return _number(ZodMiniNumber, params);
+}
+var ZodMiniNumberFormat = /* @__PURE__ */ $constructor("ZodMiniNumberFormat", (inst, def) => {
+  $ZodNumberFormat.init(inst, def);
+  ZodMiniNumber.init(inst, def);
+});
+function int(params) {
+  return _int(ZodMiniNumberFormat, params);
+}
 var ZodMiniBoolean = /* @__PURE__ */ $constructor("ZodMiniBoolean", (inst, def) => {
   $ZodBoolean.init(inst, def);
   ZodMiniType.init(inst, def);
@@ -3173,6 +4849,14 @@ var ZodMiniBoolean = /* @__PURE__ */ $constructor("ZodMiniBoolean", (inst, def) 
 // @__NO_SIDE_EFFECTS__
 function boolean2(params) {
   return _boolean(ZodMiniBoolean, params);
+}
+var ZodMiniUnknown = /* @__PURE__ */ $constructor("ZodMiniUnknown", (inst, def) => {
+  $ZodUnknown.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function unknown() {
+  return _unknown(ZodMiniUnknown);
 }
 var ZodMiniArray = /* @__PURE__ */ $constructor("ZodMiniArray", (inst, def) => {
   $ZodArray.init(inst, def);
@@ -3200,6 +4884,69 @@ function object(shape, params) {
   };
   return new ZodMiniObject(def);
 }
+// @__NO_SIDE_EFFECTS__
+function looseObject(shape, params) {
+  return new ZodMiniObject({
+    type: "object",
+    shape,
+    catchall: /* @__PURE__ */ unknown(),
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
+function extend2(schema, shape) {
+  return extend(schema, shape);
+}
+// @__NO_SIDE_EFFECTS__
+function catchall(inst, catchall2) {
+  return inst.clone(mergeDefs(inst._zod.def, { catchall: catchall2 }));
+}
+var ZodMiniUnion = /* @__PURE__ */ $constructor("ZodMiniUnion", (inst, def) => {
+  $ZodUnion.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function union(options, params) {
+  return new ZodMiniUnion({
+    type: "union",
+    options,
+    ...normalizeParams(params)
+  });
+}
+var ZodMiniDiscriminatedUnion = /* @__PURE__ */ $constructor("ZodMiniDiscriminatedUnion", (inst, def) => {
+  $ZodDiscriminatedUnion.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function discriminatedUnion(discriminator, options, params) {
+  return new ZodMiniDiscriminatedUnion({
+    type: "union",
+    options,
+    discriminator,
+    ...normalizeParams(params)
+  });
+}
+var ZodMiniRecord = /* @__PURE__ */ $constructor("ZodMiniRecord", (inst, def) => {
+  $ZodRecord.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function record(keyType, valueType, params) {
+  if (!valueType || !valueType._zod) {
+    return new ZodMiniRecord({
+      type: "record",
+      keyType: /* @__PURE__ */ string2(),
+      valueType: keyType,
+      ...normalizeParams(valueType)
+    });
+  }
+  return new ZodMiniRecord({
+    type: "record",
+    keyType,
+    valueType,
+    ...normalizeParams(params)
+  });
+}
 var ZodMiniEnum = /* @__PURE__ */ $constructor("ZodMiniEnum", (inst, def) => {
   $ZodEnum.init(inst, def);
   ZodMiniType.init(inst, def);
@@ -3214,6 +4961,37 @@ function _enum(values, params) {
     ...normalizeParams(params)
   });
 }
+// @__NO_SIDE_EFFECTS__
+function nativeEnum(entries, params) {
+  return new ZodMiniEnum({
+    type: "enum",
+    entries,
+    ...normalizeParams(params)
+  });
+}
+var ZodMiniLiteral = /* @__PURE__ */ $constructor("ZodMiniLiteral", (inst, def) => {
+  $ZodLiteral.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function literal(value, params) {
+  return new ZodMiniLiteral({
+    type: "literal",
+    values: Array.isArray(value) ? value : [value],
+    ...normalizeParams(params)
+  });
+}
+var ZodMiniTransform = /* @__PURE__ */ $constructor("ZodMiniTransform", (inst, def) => {
+  $ZodTransform.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function transform(fn) {
+  return new ZodMiniTransform({
+    type: "transform",
+    transform: fn
+  });
+}
 var ZodMiniOptional = /* @__PURE__ */ $constructor("ZodMiniOptional", (inst, def) => {
   $ZodOptional.init(inst, def);
   ZodMiniType.init(inst, def);
@@ -3225,6 +5003,66 @@ function optional(innerType) {
     innerType
   });
 }
+var ZodMiniNullable = /* @__PURE__ */ $constructor("ZodMiniNullable", (inst, def) => {
+  $ZodNullable.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function nullable(innerType) {
+  return new ZodMiniNullable({
+    type: "nullable",
+    innerType
+  });
+}
+var ZodMiniPrefault = /* @__PURE__ */ $constructor("ZodMiniPrefault", (inst, def) => {
+  $ZodPrefault.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function prefault(innerType, defaultValue) {
+  return new ZodMiniPrefault({
+    type: "prefault",
+    innerType,
+    get defaultValue() {
+      return typeof defaultValue === "function" ? defaultValue() : shallowClone(defaultValue);
+    }
+  });
+}
+var ZodMiniCatch = /* @__PURE__ */ $constructor("ZodMiniCatch", (inst, def) => {
+  $ZodCatch.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function _catch(innerType, catchValue) {
+  return new ZodMiniCatch({
+    type: "catch",
+    innerType,
+    catchValue: typeof catchValue === "function" ? catchValue : util_exports.constantCatch(catchValue)
+  });
+}
+var ZodMiniPipe = /* @__PURE__ */ $constructor("ZodMiniPipe", (inst, def) => {
+  $ZodPipe.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function pipe(in_, out) {
+  return new ZodMiniPipe({
+    type: "pipe",
+    in: in_,
+    out
+  });
+}
+var ZodMiniLazy = /* @__PURE__ */ $constructor("ZodMiniLazy", (inst, def) => {
+  $ZodLazy.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function _lazy(getter) {
+  return new ZodMiniLazy({
+    type: "lazy",
+    getter
+  });
+}
 var ZodMiniCustom = /* @__PURE__ */ $constructor("ZodMiniCustom", (inst, def) => {
   $ZodCustom.init(inst, def);
   ZodMiniType.init(inst, def);
@@ -3233,6 +5071,1989 @@ var ZodMiniCustom = /* @__PURE__ */ $constructor("ZodMiniCustom", (inst, def) =>
 function custom(fn, _params) {
   return _custom(ZodMiniCustom, fn ?? (() => true), _params);
 }
+// @__NO_SIDE_EFFECTS__
+function refine(fn, _params = {}) {
+  return _refine(ZodMiniCustom, fn, _params);
+}
+
+// node_modules/zod/v4/mini/iso.js
+var iso_exports = {};
+__export(iso_exports, {
+  ZodMiniISODate: () => ZodMiniISODate,
+  ZodMiniISODateTime: () => ZodMiniISODateTime,
+  ZodMiniISODuration: () => ZodMiniISODuration,
+  ZodMiniISOTime: () => ZodMiniISOTime,
+  date: () => date2,
+  datetime: () => datetime2,
+  duration: () => duration2,
+  time: () => time2
+});
+var ZodMiniISODateTime = /* @__PURE__ */ $constructor("ZodMiniISODateTime", (inst, def) => {
+  $ZodISODateTime.init(inst, def);
+  ZodMiniStringFormat.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function datetime2(params) {
+  return _isoDateTime(ZodMiniISODateTime, params);
+}
+var ZodMiniISODate = /* @__PURE__ */ $constructor("ZodMiniISODate", (inst, def) => {
+  $ZodISODate.init(inst, def);
+  ZodMiniStringFormat.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function date2(params) {
+  return _isoDate(ZodMiniISODate, params);
+}
+var ZodMiniISOTime = /* @__PURE__ */ $constructor("ZodMiniISOTime", (inst, def) => {
+  $ZodISOTime.init(inst, def);
+  ZodMiniStringFormat.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function time2(params) {
+  return _isoTime(ZodMiniISOTime, params);
+}
+var ZodMiniISODuration = /* @__PURE__ */ $constructor("ZodMiniISODuration", (inst, def) => {
+  $ZodISODuration.init(inst, def);
+  ZodMiniStringFormat.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function duration2(params) {
+  return _isoDuration(ZodMiniISODuration, params);
+}
+
+// src/utils/legacyNameParts.ts
+var normalizeNameSpacing = (value) => value.trim().replace(/\s+/g, " ");
+var comparableName = (value) => normalizeNameSpacing(value).toLowerCase();
+var resolveLegacyNameParts = (patientName) => {
+  const normalizedName = normalizeNameSpacing(patientName);
+  if (!normalizedName) {
+    return { firstName: "", lastName: "", secondLastName: "" };
+  }
+  const segments = normalizedName.split(" ");
+  const [first = "", second = ""] = segments;
+  if (segments.length === 1) {
+    return { firstName: first, lastName: "", secondLastName: "" };
+  }
+  if (segments.length === 2) {
+    return { firstName: first, lastName: second, secondLastName: "" };
+  }
+  return {
+    firstName: segments.slice(0, -2).join(" "),
+    lastName: segments.at(-2) ?? "",
+    secondLastName: segments.at(-1) ?? ""
+  };
+};
+
+// src/schemas/zod/helpers.ts
+var RUT_REGEX = /^(\d{1,2}\.?\d{3}\.?\d{3}[-]?[\dkK])?$/;
+var DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+var preprocess = (fn, schema) => pipe(transform(fn), schema);
+var nullableOptional = (schema) => pipe(
+  optional(nullable(schema)),
+  transform((v) => v ?? void 0)
+);
+var StringSchema = string2();
+var OptionalStringSchema = optional(StringSchema);
+var NullableOptionalStringSchema = nullableOptional(StringSchema);
+var DefaultEmptyStringSchema = prefault(StringSchema, "");
+var nullishDefault = (schema, createDefault) => preprocess((v) => v === null || v === void 0 ? createDefault() : v, schema);
+var emptyStringToUndefined = (schema) => preprocess((v) => v === "" ? void 0 : v, optional(schema));
+var composeNameParts = (firstName, lastName, secondLastName) => [firstName, lastName, secondLastName].map((part) => String(part || "").trim()).filter(Boolean).join(" ");
+var normalizeComparableName = (value) => comparableName(value || "");
+var normalizeLegacyIdentityValue = (value) => {
+  const normalized = String(value || "").trim().replace(/\s+/g, " ");
+  if (!normalized) {
+    return "";
+  }
+  const lowered = normalized.toLowerCase();
+  if (lowered === "null" || lowered === "undefined" || lowered === "n/a" || lowered === "na") {
+    return "";
+  }
+  return normalized;
+};
+var inferDocumentTypeFromIdentity = (identityValue) => {
+  const normalized = normalizeLegacyIdentityValue(identityValue);
+  if (!normalized) {
+    return void 0;
+  }
+  return RUT_REGEX.test(normalized) ? "RUT" : "Pasaporte";
+};
+var hasMismatchedExplicitNameParts = ({
+  patientName,
+  firstName,
+  lastName,
+  secondLastName
+}) => {
+  const normalizedPatientName = normalizeComparableName(patientName);
+  if (!normalizedPatientName) {
+    return false;
+  }
+  const normalizedPartsName = normalizeComparableName(
+    composeNameParts(firstName, lastName, secondLastName)
+  );
+  return Boolean(normalizedPartsName) && normalizedPartsName !== normalizedPatientName;
+};
+
+// src/schemas/zod/transferPaperwork.ts
+var revisionSchema = string2().check(_minLength(1), _maxLength(200));
+var timestampSchema = string2().check(_minLength(1), _maxLength(50));
+var reviewSchema = object({
+  revision: revisionSchema,
+  reviewedAt: timestampSchema
+});
+var sentSchema = extend2(reviewSchema, { sentAt: timestampSchema });
+var TransferPaperworkDraftSchema = object({
+  version: literal(1),
+  updatedAt: timestampSchema,
+  templateVersions: record(string2(), string2()),
+  values: record(string2(), string2()),
+  documents: optional(
+    record(
+      string2(),
+      object({
+        review: optional(reviewSchema),
+        sent: optional(sentSchema),
+        sentHistory: optional(array(sentSchema).check(_maxLength(5)))
+      })
+    )
+  )
+});
+var TransferPaperworkMapSchema = record(string2(), TransferPaperworkDraftSchema);
+var PreparedTransferPaperworkMapSchema = record(
+  string2(),
+  object({
+    subject: string2().check(_minLength(1), _maxLength(800)),
+    draft: TransferPaperworkDraftSchema
+  })
+);
+
+// src/schemas/zod/upc.ts
+var UpcEvaluationSnapshotSchema = looseObject({
+  evaluationId: optional(string2()),
+  criterionLabels: optional(array(string2())),
+  uciCriteria: prefault(array(string2()), []),
+  utiCriteria: prefault(array(string2()), []),
+  classification: prefault(nullable(_enum(["UPC_UCI", "UPC_UTI"])), null),
+  evaluatedAt: prefault(string2(), ""),
+  evaluatedBy: optional(object({ uid: string2(), displayName: string2() })),
+  signatureSource: optional(literal("session")),
+  evaluatedForDate: optional(string2()),
+  evaluatedBedId: optional(string2()),
+  responsibleNurse: optional(
+    object({
+      name: string2(),
+      shift: optional(_enum(["day", "night"])),
+      source: _enum(["assigned", "manual"])
+    })
+  )
+});
+var UpcChecklistSchema = extend2(UpcEvaluationSnapshotSchema, {
+  reviewRequired: optional(boolean2()),
+  history: optional(array(UpcEvaluationSnapshotSchema))
+});
+
+// src/schemas/zod/patient.ts
+var DefaultFalseSchema = prefault(boolean2(), false);
+var CudyrItemSchema = _catch(number2().check(_gte(0), _lte(4)), 0);
+var BedTypeSchema = nativeEnum(BedType);
+var SpecialtyEnumSchema = nativeEnum(Specialty);
+var SpecialtyValueSchema = union([
+  SpecialtyEnumSchema,
+  pipe(
+    StringSchema,
+    transform((value) => value.trim())
+  )
+]);
+var RawSpecialtySchema = union([SpecialtyEnumSchema, StringSchema]);
+var OptionalRawSpecialtySchema = nullableOptional(RawSpecialtySchema);
+var SpecialtySchema = preprocess((val) => {
+  if (val === "Ginecolog\xEDa" || val === "Obstetricia") {
+    return "Ginecobstetricia" /* GINECOBSTETRICIA */;
+  }
+  return val;
+}, SpecialtyValueSchema);
+var CudyrScoreSchema = object({
+  changeClothes: CudyrItemSchema,
+  mobilization: CudyrItemSchema,
+  feeding: CudyrItemSchema,
+  elimination: CudyrItemSchema,
+  psychosocial: CudyrItemSchema,
+  surveillance: CudyrItemSchema,
+  vitalSigns: CudyrItemSchema,
+  fluidBalance: CudyrItemSchema,
+  oxygenTherapy: CudyrItemSchema,
+  airway: CudyrItemSchema,
+  proInterventions: CudyrItemSchema,
+  skinCare: CudyrItemSchema,
+  pharmacology: CudyrItemSchema,
+  invasiveElements: CudyrItemSchema
+});
+var DeviceInfoSchema = object({
+  installationDate: NullableOptionalStringSchema,
+  removalDate: NullableOptionalStringSchema,
+  note: NullableOptionalStringSchema
+});
+var OptionalDeviceInfoSchema = nullableOptional(DeviceInfoSchema);
+var dischargeVerificationStateSchema = _catch(
+  _enum(["confirmed", "not-detected", "unknown"]),
+  "unknown"
+);
+var DischargeVerificationSchema = object({
+  medicalEpicrisis: dischargeVerificationStateSchema,
+  nursingEpicrisis: dischargeVerificationStateSchema,
+  encounterId: NullableOptionalStringSchema,
+  registeredAt: NullableOptionalStringSchema
+});
+var DeviceDetailsSchema = preprocess(
+  (val) => {
+    if (!val || typeof val !== "object" || Array.isArray(val)) return {};
+    const record2 = { ...val };
+    Object.keys(record2).forEach((key) => {
+      if (record2[key] === null || record2[key] === void 0) delete record2[key];
+    });
+    return record2;
+  },
+  catchall(
+    object({
+      CUP: OptionalDeviceInfoSchema,
+      CVC: OptionalDeviceInfoSchema,
+      VMI: OptionalDeviceInfoSchema,
+      "VVP#1": OptionalDeviceInfoSchema,
+      "VVP#2": OptionalDeviceInfoSchema,
+      "VVP#3": OptionalDeviceInfoSchema
+    }),
+    DeviceInfoSchema
+  )
+);
+var ClinicalEventSchema = looseObject({
+  id: StringSchema,
+  name: StringSchema,
+  date: StringSchema,
+  note: NullableOptionalStringSchema,
+  createdAt: StringSchema
+});
+var MedicalHandoffAuditActorSchema = object({
+  uid: StringSchema,
+  displayName: StringSchema,
+  email: StringSchema,
+  role: NullableOptionalStringSchema
+});
+var OptionalMedicalHandoffAuditActorSchema = nullableOptional(MedicalHandoffAuditActorSchema);
+var MedicalHandoffAuditSchema = object({
+  lastSpecialistUpdateAt: NullableOptionalStringSchema,
+  lastSpecialistUpdateBy: OptionalMedicalHandoffAuditActorSchema,
+  lastSpecialistUpdateSpecialty: OptionalRawSpecialtySchema,
+  originalNoteAt: NullableOptionalStringSchema,
+  originalNoteBy: OptionalMedicalHandoffAuditActorSchema,
+  currentStatus: optional(_enum(["updated_by_specialist", "confirmed_current"])),
+  currentStatusDate: NullableOptionalStringSchema,
+  currentStatusAt: NullableOptionalStringSchema,
+  currentStatusBy: OptionalMedicalHandoffAuditActorSchema,
+  currentStatusSpecialty: OptionalRawSpecialtySchema
+});
+var MedicalHandoffEntrySchema = object({
+  id: StringSchema,
+  specialty: RawSpecialtySchema,
+  note: DefaultEmptyStringSchema,
+  originalNoteAt: NullableOptionalStringSchema,
+  originalNoteBy: OptionalMedicalHandoffAuditActorSchema,
+  updatedAt: NullableOptionalStringSchema,
+  updatedBy: OptionalMedicalHandoffAuditActorSchema,
+  currentStatus: optional(_enum(["updated_by_specialist", "confirmed_current"])),
+  currentStatusDate: NullableOptionalStringSchema,
+  currentStatusAt: NullableOptionalStringSchema,
+  currentStatusBy: OptionalMedicalHandoffAuditActorSchema
+});
+var ClinicalSyncFactCheckpointSchema = object({
+  identity: StringSchema,
+  fingerprint: StringSchema,
+  watermark: NullableOptionalStringSchema
+});
+var ClinicalSyncSourceCheckpointSchema = object({
+  watermark: NullableOptionalStringSchema,
+  lastFullValidationAt: NullableOptionalStringSchema,
+  lastFullValidationLookbackDays: nullableOptional(int().check(_positive())),
+  lastFullValidationAttemptAt: NullableOptionalStringSchema,
+  lastFullValidationAttemptLookbackDays: nullableOptional(int().check(_positive())),
+  packedFacts: optional(array(StringSchema)),
+  facts: optional(array(ClinicalSyncFactCheckpointSchema))
+});
+var ClinicalSyncCheckpointSchema = object({
+  version: int(),
+  fingerprintVersion: int(),
+  sources: prefault(
+    object({
+      vitals: nullableOptional(ClinicalSyncSourceCheckpointSchema),
+      scales: nullableOptional(ClinicalSyncSourceCheckpointSchema),
+      staffing: nullableOptional(ClinicalSyncSourceCheckpointSchema)
+    }),
+    {}
+  )
+});
+var PatientDataSchema = _lazy(
+  () => pipe(
+    looseObject({
+      bedId: DefaultEmptyStringSchema,
+      isBlocked: DefaultFalseSchema,
+      blockedReason: NullableOptionalStringSchema,
+      bedMode: prefault(_enum(["Cama", "Cuna"]), "Cama"),
+      neonatalMaternalRut: _catch(NullableOptionalStringSchema, void 0),
+      neonatalPlacementDecision: _catch(
+        nullableOptional(
+          object({
+            clinicalEpisodeId: StringSchema.check(_minLength(1)),
+            kind: _enum(["mother", "independent"]),
+            bedId: StringSchema.check(_minLength(1)),
+            parentEpisodeId: OptionalStringSchema,
+            effectiveAt: iso_exports.datetime({ offset: true }),
+            reviewedAt: iso_exports.datetime({ offset: true }),
+            reviewedBy: StringSchema,
+            sourcePlacementKey: OptionalStringSchema,
+            sourceService: OptionalStringSchema,
+            sourceRun: OptionalStringSchema,
+            sourceRunIsMaternal: optional(boolean2()),
+            maternalRut: OptionalStringSchema
+          })
+        ),
+        void 0
+      ),
+      hasCompanionCrib: DefaultFalseSchema,
+      clinicalCrib: pipe(
+        optional(nullable(_lazy(() => PatientDataSchema))),
+        transform((v) => v ?? void 0)
+      ),
+      transferPaperwork: optional(_catch(PreparedTransferPaperworkMapSchema, {})),
+      patientName: DefaultEmptyStringSchema,
+      firstName: DefaultEmptyStringSchema,
+      lastName: DefaultEmptyStringSchema,
+      secondLastName: DefaultEmptyStringSchema,
+      namePartsSource: _catch(nullableOptional(literal("eloisa")), void 0),
+      identityStatus: nullableOptional(_enum(["provisional", "official"])),
+      rut: DefaultEmptyStringSchema,
+      documentType: nullableOptional(emptyStringToUndefined(_enum(["RUT", "Pasaporte"]))),
+      documentManualOverride: nullableOptional(boolean2()),
+      age: DefaultEmptyStringSchema,
+      birthDate: NullableOptionalStringSchema,
+      biologicalSex: nullableOptional(
+        emptyStringToUndefined(_enum(["Masculino", "Femenino", "Indeterminado"]))
+      ),
+      insurance: nullableOptional(
+        emptyStringToUndefined(_enum(["Fonasa", "Isapre", "Particular"]))
+      ),
+      admissionOrigin: nullableOptional(
+        emptyStringToUndefined(_enum(["CAE", "APS", "Urgencias", "Pabell\xF3n", "Otro"]))
+      ),
+      admissionOriginDetails: NullableOptionalStringSchema,
+      origin: nullableOptional(
+        emptyStringToUndefined(_enum(["Residente", "Turista Nacional", "Turista Extranjero"]))
+      ),
+      isRapanui: nullableOptional(boolean2()),
+      diagnosisManualOverride: nullableOptional(boolean2()),
+      diagnosisManualOverrideBase: nullableOptional(
+        object({
+          pathology: DefaultEmptyStringSchema,
+          cie10Code: NullableOptionalStringSchema
+        })
+      ),
+      pathology: DefaultEmptyStringSchema,
+      snomedCode: NullableOptionalStringSchema,
+      cie10Code: NullableOptionalStringSchema,
+      cie10Description: NullableOptionalStringSchema,
+      diagnosisComments: NullableOptionalStringSchema,
+      treatingPhysicianId: NullableOptionalStringSchema,
+      treatingPhysicianName: NullableOptionalStringSchema,
+      dismissedTreatingPhysician: nullableOptional(
+        object({
+          episodeId: StringSchema.check(_minLength(1)),
+          practitionerId: NullableOptionalStringSchema,
+          name: NullableOptionalStringSchema,
+          displayName: NullableOptionalStringSchema
+        })
+      ),
+      specialty: prefault(SpecialtySchema, "" /* EMPTY */),
+      specialtyAssignment: nullableOptional(
+        object({
+          schemaVersion: literal(3),
+          episodeId: StringSchema,
+          decisionId: StringSchema,
+          recordDate: StringSchema,
+          source: _enum(["manual", "rule", "manual_ai"]),
+          actorUid: StringSchema,
+          decidedAt: StringSchema,
+          rule: nullableOptional(
+            object({
+              id: StringSchema,
+              revision: number2(),
+              catalogRevision: number2()
+            })
+          ),
+          ai: nullableOptional(
+            object({
+              requestId: StringSchema,
+              model: StringSchema,
+              promptVersion: StringSchema
+            })
+          )
+        })
+      ),
+      ginecobstetriciaType: nullableOptional(
+        emptyStringToUndefined(_enum(["Obst\xE9trica", "Ginecol\xF3gica"]))
+      ),
+      secondarySpecialty: OptionalRawSpecialtySchema,
+      status: prefault(nativeEnum(PatientStatus), "" /* EMPTY */),
+      admissionDate: DefaultEmptyStringSchema,
+      admissionTime: DefaultEmptyStringSchema,
+      clinicalEpisodeId: NullableOptionalStringSchema,
+      eloisaManualImportAudit: nullableOptional(
+        object({
+          method: literal("eloisa_manual_code"),
+          importedBy: StringSchema,
+          importedAt: StringSchema,
+          capturedAt: StringSchema,
+          formatVersion: union([literal(1), literal(2)]),
+          encounterId: StringSchema,
+          encounterRoute: optional(_enum(["medical", "nurse"])),
+          integrity: literal("sha256_checksum"),
+          sourceTrust: literal("user_confirmed_unverified")
+        })
+      ),
+      hasWristband: prefault(boolean2(), true),
+      devices: nullishDefault(array(StringSchema), () => []),
+      deviceDetails: nullableOptional(DeviceDetailsSchema),
+      surgicalComplication: DefaultFalseSchema,
+      isUPC: DefaultFalseSchema,
+      upcChecklist: _catch(nullableOptional(UpcChecklistSchema), void 0),
+      isIsolated: nullableOptional(boolean2()),
+      isolationType: NullableOptionalStringSchema,
+      isolationMicroorganism: NullableOptionalStringSchema,
+      dischargeVerification: _catch(nullableOptional(DischargeVerificationSchema), void 0),
+      location: NullableOptionalStringSchema,
+      cudyr: nullableOptional(CudyrScoreSchema),
+      handoffNote: NullableOptionalStringSchema,
+      handoffNoteDayShift: NullableOptionalStringSchema,
+      handoffNoteNightShift: NullableOptionalStringSchema,
+      medicalHandoffNote: NullableOptionalStringSchema,
+      medicalHandoffAudit: nullableOptional(MedicalHandoffAuditSchema),
+      medicalHandoffEntries: nullableOptional(array(MedicalHandoffEntrySchema)),
+      deliveryRoute: nullableOptional(emptyStringToUndefined(_enum(["Vaginal", "Ces\xE1rea"]))),
+      deliveryDate: NullableOptionalStringSchema,
+      deliveryCesareanLabor: nullableOptional(
+        emptyStringToUndefined(_enum(["Sin TdP", "Con TdP"]))
+      ),
+      clinicalEvents: nullishDefault(array(ClinicalEventSchema), () => []),
+      clinicalSyncCheckpoint: nullableOptional(ClinicalSyncCheckpointSchema),
+      clinicalCarryover: nullableOptional(
+        object({
+          sourceDate: StringSchema.check(_regex(/^\d{4}-\d{2}-\d{2}$/)),
+          clinicalEpisodeId: StringSchema.check(_minLength(1)),
+          vitalsPending: boolean2(),
+          devicesPending: boolean2()
+        })
+      )
+    }),
+    transform((patient) => {
+      const inferredIdentityStatus = patient.identityStatus ?? (patient.bedMode === "Cuna" && !patient.rut?.trim() ? "provisional" : "official");
+      const hasNameParts = Boolean(
+        patient.firstName?.trim() || patient.lastName?.trim() || patient.secondLastName?.trim()
+      );
+      if (hasNameParts || !patient.patientName?.trim()) {
+        return {
+          ...patient,
+          identityStatus: inferredIdentityStatus
+        };
+      }
+      return {
+        ...patient,
+        identityStatus: inferredIdentityStatus,
+        ...resolveLegacyNameParts(patient.patientName)
+      };
+    })
+  )
+);
+
+// src/schemas/zod/movements.ts
+var OptionalBooleanSchema = nullableOptional(boolean2());
+var OptionalPatientDataSchema = nullableOptional(PatientDataSchema);
+var IeehDataSchema = object({
+  diagnosticoPrincipal: NullableOptionalStringSchema,
+  cie10Code: NullableOptionalStringSchema,
+  condicionEgreso: NullableOptionalStringSchema,
+  intervencionQuirurgica: NullableOptionalStringSchema,
+  intervencionQuirurgDescrip: NullableOptionalStringSchema,
+  procedimiento: NullableOptionalStringSchema,
+  procedimientoDescrip: NullableOptionalStringSchema,
+  tratanteApellido1: NullableOptionalStringSchema,
+  tratanteApellido2: NullableOptionalStringSchema,
+  tratanteNombre: NullableOptionalStringSchema,
+  tratanteRut: NullableOptionalStringSchema
+});
+var MovementTombstoneFieldsSchema = {
+  deletedAt: NullableOptionalStringSchema,
+  deletedBy: NullableOptionalStringSchema,
+  deletedReason: NullableOptionalStringSchema
+};
+var MovementProvenanceSharedSchema = {
+  lineageId: StringSchema.check(_minLength(1)),
+  classifiedAt: StringSchema.check(_minLength(1)),
+  classifiedBy: NullableOptionalStringSchema
+};
+var MovementProvenanceSchema = discriminatedUnion("source", [
+  object({
+    ...MovementProvenanceSharedSchema,
+    source: literal("manual")
+  }),
+  object({
+    ...MovementProvenanceSharedSchema,
+    source: literal("gestion_camas"),
+    syncRunId: StringSchema.check(_minLength(1))
+  }),
+  object({
+    ...MovementProvenanceSharedSchema,
+    source: literal("reclassified"),
+    syncRunId: NullableOptionalStringSchema,
+    previousMovementId: StringSchema.check(_minLength(1)),
+    previousClassification: _enum(["discharge", "transfer", "cma"])
+  })
+]);
+var MovementEpisodeFieldsSchema = {
+  clinicalEpisodeId: NullableOptionalStringSchema,
+  movementProvenance: nullableOptional(MovementProvenanceSchema)
+};
+var DischargeDataSchema = looseObject({
+  ...MovementTombstoneFieldsSchema,
+  ...MovementEpisodeFieldsSchema,
+  id: StringSchema,
+  movementDate: NullableOptionalStringSchema,
+  movementDateSource: nullableOptional(literal("official")),
+  admissionDate: NullableOptionalStringSchema,
+  bedName: DefaultEmptyStringSchema,
+  bedId: DefaultEmptyStringSchema,
+  bedType: DefaultEmptyStringSchema,
+  patientName: DefaultEmptyStringSchema,
+  rut: DefaultEmptyStringSchema,
+  diagnosis: DefaultEmptyStringSchema,
+  specialty: NullableOptionalStringSchema,
+  time: DefaultEmptyStringSchema,
+  status: prefault(_enum(["Vivo", "Fallecido"]), "Vivo"),
+  dischargeType: nullableOptional(_enum(["Domicilio (Habitual)", "Voluntaria", "Fuga", "Otra"])),
+  dischargeTypeOther: NullableOptionalStringSchema,
+  age: NullableOptionalStringSchema,
+  insurance: NullableOptionalStringSchema,
+  origin: NullableOptionalStringSchema,
+  isRapanui: OptionalBooleanSchema,
+  originalData: OptionalPatientDataSchema,
+  isNested: OptionalBooleanSchema,
+  ieehData: nullableOptional(IeehDataSchema)
+});
+var TransferDataSchema = looseObject({
+  ...MovementTombstoneFieldsSchema,
+  ...MovementEpisodeFieldsSchema,
+  id: StringSchema,
+  movementDate: NullableOptionalStringSchema,
+  movementDateSource: nullableOptional(literal("official")),
+  admissionDate: NullableOptionalStringSchema,
+  bedName: DefaultEmptyStringSchema,
+  bedId: DefaultEmptyStringSchema,
+  bedType: DefaultEmptyStringSchema,
+  patientName: DefaultEmptyStringSchema,
+  rut: DefaultEmptyStringSchema,
+  diagnosis: DefaultEmptyStringSchema,
+  specialty: NullableOptionalStringSchema,
+  time: DefaultEmptyStringSchema,
+  evacuationMethod: DefaultEmptyStringSchema,
+  receivingCenter: DefaultEmptyStringSchema,
+  receivingCenterOther: NullableOptionalStringSchema,
+  transferEscort: NullableOptionalStringSchema,
+  paperwork: optional(_catch(TransferPaperworkMapSchema, {})),
+  age: NullableOptionalStringSchema,
+  insurance: NullableOptionalStringSchema,
+  origin: NullableOptionalStringSchema,
+  isRapanui: OptionalBooleanSchema,
+  originalData: OptionalPatientDataSchema,
+  isNested: OptionalBooleanSchema
+});
+var CMADataSchema = looseObject({
+  ...MovementTombstoneFieldsSchema,
+  ...MovementEpisodeFieldsSchema,
+  id: StringSchema,
+  bedName: DefaultEmptyStringSchema,
+  patientName: DefaultEmptyStringSchema,
+  rut: DefaultEmptyStringSchema,
+  age: DefaultEmptyStringSchema,
+  diagnosis: DefaultEmptyStringSchema,
+  specialty: prefault(
+    union([
+      nativeEnum(Specialty),
+      pipe(
+        StringSchema,
+        transform((value) => value.trim())
+      )
+    ]),
+    "" /* EMPTY */
+  ),
+  interventionType: prefault(
+    _enum(["Cirug\xEDa Mayor Ambulatoria", "Procedimiento M\xE9dico Ambulatorio"]),
+    "Cirug\xEDa Mayor Ambulatoria"
+  ),
+  dischargeTime: NullableOptionalStringSchema,
+  enteredBy: NullableOptionalStringSchema,
+  timestamp: NullableOptionalStringSchema,
+  originalBedId: NullableOptionalStringSchema,
+  originalData: OptionalPatientDataSchema
+});
+
+// src/domain/handoff/sharedChecklist.ts
+var isValidCrashCartReviewDate = (value) => value === "" || isCalendarDate(value);
+
+// src/schemas/zod/rayenSyncPerformance.ts
+var NonNegativeIntegerSchema = int().check(_nonnegative());
+var OptionalNonNegativeIntegerSchema = nullableOptional(NonNegativeIntegerSchema);
+var PersistenceTraceSchema = object({
+  callableAttempts: NonNegativeIntegerSchema,
+  clientRetries: NonNegativeIntegerSchema,
+  transactionRetries: NonNegativeIntegerSchema
+});
+var RayenSyncPerformanceSchema = object({
+  stagesMs: object({
+    preflight: OptionalNonNegativeIntegerSchema,
+    dualCapture: OptionalNonNegativeIntegerSchema,
+    captureHealthBefore: OptionalNonNegativeIntegerSchema,
+    captureFichaMedico: OptionalNonNegativeIntegerSchema,
+    fichaContext: OptionalNonNegativeIntegerSchema,
+    fichaListsAndCatalog: OptionalNonNegativeIntegerSchema,
+    fichaPatientReads: OptionalNonNegativeIntegerSchema,
+    fichaDiagnosisCoding: OptionalNonNegativeIntegerSchema,
+    captureGestionCamas: OptionalNonNegativeIntegerSchema,
+    captureHealthAfter: OptionalNonNegativeIntegerSchema,
+    reconciliation: OptionalNonNegativeIntegerSchema,
+    historicalEvidence: OptionalNonNegativeIntegerSchema,
+    reviewWait: OptionalNonNegativeIntegerSchema,
+    structuralPersistence: OptionalNonNegativeIntegerSchema,
+    clinicalReads: OptionalNonNegativeIntegerSchema,
+    writeQueueWait: OptionalNonNegativeIntegerSchema,
+    persistence: OptionalNonNegativeIntegerSchema,
+    currentClinicalPersistence: OptionalNonNegativeIntegerSchema,
+    historicalCudyrPersistence: OptionalNonNegativeIntegerSchema,
+    closeWait: OptionalNonNegativeIntegerSchema,
+    staffRegistration: OptionalNonNegativeIntegerSchema,
+    cudyrArchive: OptionalNonNegativeIntegerSchema,
+    cudyrArchivePlacementReads: OptionalNonNegativeIntegerSchema,
+    cudyrArchiveWrites: OptionalNonNegativeIntegerSchema
+  }),
+  counters: object({
+    requests: NonNegativeIntegerSchema,
+    cacheHits: NonNegativeIntegerSchema,
+    patches: NonNegativeIntegerSchema,
+    retries: NonNegativeIntegerSchema,
+    timeouts: NonNegativeIntegerSchema,
+    administrativeOverridesPreserved: OptionalNonNegativeIntegerSchema
+  }),
+  sourceQuality: nullableOptional(
+    object({
+      treatingPhysicians: nullableOptional(
+        object({
+          encounters: NonNegativeIntegerSchema,
+          catalogEntries: NonNegativeIntegerSchema,
+          assignedEncounters: NonNegativeIntegerSchema,
+          sourceResolvedNames: NonNegativeIntegerSchema,
+          plannedResolvedNames: NonNegativeIntegerSchema
+        })
+      )
+    })
+  ),
+  persistenceTrace: nullableOptional(
+    object({
+      current: nullableOptional(PersistenceTraceSchema),
+      historical: nullableOptional(PersistenceTraceSchema)
+    })
+  )
+});
+
+// src/types/domain/rayenSync.ts
+var MAX_RAYEN_STAFFING_BOUNDARY_EVIDENCE = 40;
+var MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES = 12;
+var RAYEN_SYNC_ISSUE_SOURCES = [
+  "census",
+  "devices",
+  "scales",
+  "vitals",
+  "fluid_balance",
+  "staffing",
+  "cudyr",
+  "bed_history",
+  "patch"
+];
+var RAYEN_SYNC_ISSUE_REASONS = [
+  "concurrent_write",
+  "source_unavailable",
+  "source_timeout",
+  "historical_archive_failed",
+  "historical_census_write_failed",
+  "structural_conflict",
+  "sync_already_running",
+  "record_load_failed",
+  "write_failed",
+  "unexpected"
+];
+var CLINICAL_READ_ERROR_CODES = [
+  "episode_not_authorized",
+  "session_required",
+  "permission_denied",
+  "source_timeout",
+  "source_unavailable",
+  "invalid_request",
+  "invalid_response",
+  "unexpected",
+  // Which guard refused a clinical batch before it reached the server (write_failed only).
+  "batch_field_changed",
+  "batch_episode_changed",
+  "batch_bed_mixed",
+  "batch_too_large",
+  "batch_cudyr_changed",
+  "session_changed"
+];
+var RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS = [
+  "unconfirmed-principal-bed",
+  "principal-bed-collision",
+  "cma-physical-bed-collision",
+  "occupied-local-bed",
+  "historical-reconstruction",
+  "previous-census-continuity",
+  "historical-admission-evidence",
+  "unverified-report-row",
+  "episode-less-report-row",
+  "report-predates-admission",
+  "crib-conflict-blocks-discharge",
+  "admission-date-policy",
+  "structural-write-rejected",
+  "unclassified"
+];
+var rayenSyncIssueCauseKey = (source, cause) => `${source}:${cause}`;
+var RAYEN_SYNC_ISSUE_CAUSE_KEYS = [
+  ...RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS.map((reason) => `structural:${reason}`),
+  ...RAYEN_SYNC_ISSUE_SOURCES.flatMap(
+    (source) => [.../* @__PURE__ */ new Set([...CLINICAL_READ_ERROR_CODES, ...RAYEN_SYNC_ISSUE_REASONS])].map(
+      (cause) => rayenSyncIssueCauseKey(source, cause)
+    )
+  )
+];
+var CUDYR_RECOVERY_KINDS = [
+  "read_failed",
+  "attribution_unreliable",
+  "documentary_inconclusive",
+  "archive_unconfirmed"
+];
+var RAYEN_SYNC_FAILURE_REASONS = [
+  "extension_unavailable",
+  "extension_incompatible",
+  "ficha_medico_unavailable",
+  /** Lector incompatible o bloqueado; los historiales antiguos también agruparon fallos de red. */
+  "ficha_medico_stale",
+  "gestion_camas_unavailable",
+  "snapshot_timeout",
+  "snapshot_network_error",
+  "snapshot_error",
+  "apply_failed",
+  /** El guardado fue rechazado por permisos: la sesión perdió su rol, no es un fallo del servidor. */
+  "apply_unauthorized",
+  /** Otro escritor cambió el censo durante la aplicación. */
+  "apply_conflict"
+];
+
+// src/schemas/zod/dailyRecord.ts
+var HandoffSharedChecklistSchema = object({
+  crashCartReviewDate: nullableOptional(string2().check(refine(isValidCrashCartReviewDate))),
+  crashCartCode: nullableOptional(string2().check(_regex(/^(?:[0-9]{8})?$/)))
+});
+var RayenSyncDiagnosticContextSchema = _catch(
+  optional(
+    object({
+      patientName: optional(string2().check(_maxLength(240))),
+      document: optional(string2().check(_maxLength(80))),
+      clinicalEpisodeId: optional(string2().check(_maxLength(100))),
+      bedId: optional(string2().check(_maxLength(80))),
+      censusDate: optional(string2().check(_regex(/^\d{4}-\d{2}-\d{2}$/))),
+      detail: optional(string2().check(_maxLength(1500))),
+      sourceTimestamp: optional(string2().check(_maxLength(100))),
+      sourceClinicalDay: optional(string2().check(_regex(/^\d{4}-\d{2}-\d{2}$/))),
+      sourceClinicalTime: optional(string2().check(_regex(/^\d{2}:\d{2}$/))),
+      source: optional(string2().check(_maxLength(100)))
+    })
+  ),
+  void 0
+);
+var NonNegativeIntegerSchema2 = int().check(_nonnegative());
+var OptionalBooleanSchema2 = nullableOptional(boolean2());
+var OptionalNonNegativeIntegerSchema2 = nullableOptional(NonNegativeIntegerSchema2);
+var StringArraySchema = array(StringSchema);
+var TwoStaffSlotsSchema = nullishDefault(StringArraySchema, () => ["", ""]);
+var ThreeStaffSlotsSchema = nullishDefault(StringArraySchema, () => ["", "", ""]);
+var EmptyStringArraySchema = nullishDefault(StringArraySchema, () => []);
+var OptionalMedicalSignatureSchema = nullableOptional(
+  object({
+    doctorName: StringSchema,
+    signedAt: StringSchema,
+    userAgent: NullableOptionalStringSchema
+  })
+);
+var OptionalMedicalHandoffScopesSchema = nullableOptional(
+  object({
+    all: NullableOptionalStringSchema,
+    upc: NullableOptionalStringSchema,
+    "no-upc": NullableOptionalStringSchema
+  })
+);
+var MedicalHandoffActorSchema = object({
+  uid: StringSchema,
+  displayName: StringSchema,
+  email: StringSchema,
+  specialty: NullableOptionalStringSchema,
+  role: NullableOptionalStringSchema
+});
+var MedicalHandoffDailyContinuityEntrySchema = object({
+  status: _enum(["updated_by_specialist", "confirmed_no_changes"]),
+  confirmedBy: nullableOptional(MedicalHandoffActorSchema),
+  confirmedAt: NullableOptionalStringSchema,
+  comment: NullableOptionalStringSchema
+});
+var MedicalSpecialtyHandoffNoteSchema = object({
+  note: DefaultEmptyStringSchema,
+  createdAt: StringSchema,
+  updatedAt: StringSchema,
+  author: MedicalHandoffActorSchema,
+  lastEditor: nullableOptional(MedicalHandoffActorSchema),
+  version: prefault(number2(), 1),
+  dailyContinuity: nullableOptional(
+    record(StringSchema, MedicalHandoffDailyContinuityEntrySchema)
+  )
+});
+var DetailedStaffAssignmentSchema = object({
+  id: StringSchema,
+  name: StringSchema,
+  role: _enum(["nurse", "tens"]),
+  slotType: _enum(["standard", "extra"]),
+  standardSlotIndex: nullableOptional(number2()),
+  startTime: StringSchema,
+  endTime: StringSchema
+});
+var StaffAssignmentsSchema = prefault(array(DetailedStaffAssignmentSchema), []);
+var DailyRecordStaffingDetailsSchema = object({
+  day: object({
+    nurses: StaffAssignmentsSchema,
+    tens: StaffAssignmentsSchema
+  }),
+  night: object({
+    nurses: StaffAssignmentsSchema,
+    tens: StaffAssignmentsSchema
+  })
+});
+var RayenSyncCoverageSchema = object({
+  total: NonNegativeIntegerSchema2,
+  completed: NonNegativeIntegerSchema2,
+  errors: NonNegativeIntegerSchema2,
+  sourceErrors: NonNegativeIntegerSchema2,
+  issues: nullableOptional(
+    array(
+      object({
+        bedId: StringSchema,
+        diagnostic: RayenSyncDiagnosticContextSchema,
+        source: _enum(RAYEN_SYNC_ISSUE_SOURCES),
+        reason: _enum(RAYEN_SYNC_ISSUE_REASONS),
+        cause: _catch(optional(_enum(CLINICAL_READ_ERROR_CODES)), void 0),
+        cudyrRecovery: _catch(
+          optional(
+            object({
+              kind: _enum(CUDYR_RECOVERY_KINDS),
+              targetDate: nullable(iso_exports.date())
+            })
+          ),
+          void 0
+        )
+      })
+    )
+  ),
+  incremental: nullableOptional(
+    object({
+      received: NonNegativeIntegerSchema2,
+      newFacts: NonNegativeIntegerSchema2,
+      duplicates: NonNegativeIntegerSchema2,
+      corrections: NonNegativeIntegerSchema2,
+      patientWrites: NonNegativeIntegerSchema2,
+      historySnapshots: NonNegativeIntegerSchema2,
+      clinicalTargets: OptionalNonNegativeIntegerSchema2,
+      checkpointOnlyTargets: OptionalNonNegativeIntegerSchema2,
+      batch: nullableOptional(
+        object({
+          mode: _enum(["shadow", "enforced"]),
+          parity: _enum(["matched", "mismatch", "unavailable"]),
+          clinicalTargets: NonNegativeIntegerSchema2,
+          checkpointOnlyTargets: NonNegativeIntegerSchema2,
+          checkpointTargets: NonNegativeIntegerSchema2,
+          requestedFields: NonNegativeIntegerSchema2,
+          backendTargets: OptionalNonNegativeIntegerSchema2,
+          backendFields: OptionalNonNegativeIntegerSchema2
+        })
+      )
+    })
+  ),
+  completedAt: StringSchema
+});
+var RayenSyncChangesSchema = object({
+  admissions: NonNegativeIntegerSchema2,
+  updates: NonNegativeIntegerSchema2,
+  moves: NonNegativeIntegerSchema2,
+  discharges: NonNegativeIntegerSchema2,
+  unchanged: NonNegativeIntegerSchema2
+});
+var RayenSyncSourceSchema = object({
+  extensionVersion: NullableOptionalStringSchema,
+  protocolVersion: OptionalNonNegativeIntegerSchema2,
+  fichaMedico: nullableOptional(_enum(["ready", "missing", "stale"])),
+  gestionCamas: nullableOptional(_enum(["ready", "missing", "stale"]))
+});
+var RayenSyncStaffingObservationSchema = object({
+  ambiguousSections: array(_enum(["nurse_day", "nurse_night", "tens_day", "tens_night"])),
+  ignoredBoundaryRecords: NonNegativeIntegerSchema2,
+  ignoredBoundaryEvidence: nullableOptional(
+    array(
+      object({
+        section: _enum(["nurse_day", "nurse_night", "tens_day", "tens_night"]),
+        name: StringSchema,
+        role: StringSchema,
+        recordedAt: StringSchema,
+        source: _enum([
+          "evolution",
+          "shift-change",
+          "evaluation-scale",
+          "medication-administration",
+          "vital-signs"
+        ]),
+        boundary: _enum(["day_start", "night_start", "night_end"])
+      })
+    ).check(_maxLength(MAX_RAYEN_STAFFING_BOUNDARY_EVIDENCE))
+  )
+});
+var RayenSyncStructuralReviewSchema = object({
+  structureConfirmed: OptionalBooleanSchema2,
+  snapshotComplete: OptionalBooleanSchema2,
+  historicalCorrectionsPending: boolean2(),
+  historicalCorrectionsRequireFreshCapture: boolean2(),
+  isolatedConflicts: NonNegativeIntegerSchema2,
+  deferredHistoricalAdmissionBedIds: nullableOptional(
+    array(StringSchema.check(_minLength(1), _maxLength(32))).check(_maxLength(MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES))
+  ),
+  issues: nullableOptional(
+    array(
+      object({
+        // Legacy null normalization removes explicit nulls. A bed-less structural conflict
+        // must still survive the daily-record read as a nullable, privacy-safe issue.
+        bedId: prefault(nullable(StringSchema), null),
+        diagnostic: RayenSyncDiagnosticContextSchema,
+        caseContext: nullableOptional(
+          _catch(
+            optional(
+              object({
+                patientName: StringSchema.check(_minLength(1), _maxLength(240)),
+                censusDate: StringSchema.check(_regex(DATE_REGEX)),
+                bedId: StringSchema.check(_minLength(1), _maxLength(32)),
+                isClinicalCrib: optional(boolean2())
+              })
+            ),
+            void 0
+          )
+        ),
+        reason: _catch(
+          _enum([
+            "unconfirmed-principal-bed",
+            "principal-bed-collision",
+            "cma-physical-bed-collision",
+            "occupied-local-bed",
+            "historical-reconstruction",
+            "previous-census-continuity",
+            "historical-admission-evidence",
+            "unverified-report-row",
+            "episode-less-report-row",
+            "report-predates-admission",
+            "crib-conflict-blocks-discharge",
+            "admission-date-policy",
+            "structural-write-rejected",
+            "unclassified"
+          ]),
+          "unclassified"
+        )
+      })
+    ).check(_maxLength(MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES))
+  )
+});
+var RayenSyncEventSchema = object({
+  id: StringSchema,
+  sourceDate: nullableOptional(StringSchema.check(_regex(DATE_REGEX))),
+  startedAt: StringSchema,
+  completedAt: NullableOptionalStringSchema,
+  by: StringSchema,
+  status: _enum(["applied", "complete", "partial", "failed"]),
+  coverage: nullableOptional(RayenSyncCoverageSchema),
+  changes: nullableOptional(RayenSyncChangesSchema),
+  source: nullableOptional(RayenSyncSourceSchema),
+  policy: nullableOptional(
+    object({
+      mode: _enum(["preview", "auto"]),
+      clinicalBatchMode: nullableOptional(_enum(["off", "shadow", "enforced"])),
+      revision: NonNegativeIntegerSchema2
+    })
+  ),
+  // `.catch`: a requirement written by a newer client must not invalidate the whole event; the
+  // record survives without the reason, exactly like `failureReason`.
+  reviewRequirement: nullableOptional(_catch(optional(_enum(["day_bootstrap"])), void 0)),
+  staffingObservation: nullableOptional(RayenSyncStaffingObservationSchema),
+  structuralReview: nullableOptional(RayenSyncStructuralReviewSchema),
+  performance: nullableOptional(RayenSyncPerformanceSchema),
+  // Derivado de la tupla de dominio (una sola lista). `.catch`: una causa que
+  // este cliente aún no conoce (escrita por una versión más nueva) no puede
+  // invalidar el registro completo; el evento sobrevive sin causa.
+  failureReason: nullableOptional(
+    _catch(optional(_enum(RAYEN_SYNC_FAILURE_REASONS)), void 0)
+  )
+});
+var RayenSyncMetaSchema = object({
+  at: StringSchema,
+  by: StringSchema,
+  runId: NullableOptionalStringSchema,
+  status: nullableOptional(_enum(["applied", "complete", "partial"])),
+  coverage: nullableOptional(RayenSyncCoverageSchema),
+  changes: nullableOptional(RayenSyncChangesSchema),
+  source: nullableOptional(RayenSyncSourceSchema),
+  staffingObservation: nullableOptional(RayenSyncStaffingObservationSchema)
+});
+var RayenBedCollisionResolutionReceiptSchema = object({
+  id: StringSchema,
+  selectedEpisodeId: StringSchema,
+  otherEpisodeId: StringSchema,
+  otherDisposition: union([
+    object({ kind: literal("move"), targetBedId: StringSchema }),
+    object({ kind: _enum(["discharge", "transfer", "remove"]) })
+  ])
+});
+var DailyRecordFieldsSchema = looseObject({
+  date: StringSchema.check(_regex(DATE_REGEX)),
+  beds: prefault(record(StringSchema, PatientDataSchema), {}),
+  bedTypeOverrides: prefault(
+    preprocess(
+      (val) => {
+        if (!val || typeof val !== "object") return {};
+        const record2 = { ...val };
+        Object.keys(record2).forEach((key) => {
+          if (record2[key] === null || record2[key] === void 0) delete record2[key];
+        });
+        return record2;
+      },
+      record(StringSchema, BedTypeSchema)
+    ),
+    {}
+  ),
+  discharges: nullishDefault(array(DischargeDataSchema), () => []),
+  transfers: nullishDefault(array(TransferDataSchema), () => []),
+  cma: nullishDefault(array(CMADataSchema), () => []),
+  lastUpdated: prefault(StringSchema, () => (/* @__PURE__ */ new Date()).toISOString()),
+  rayenSync: nullableOptional(RayenSyncMetaSchema),
+  rayenSyncHistory: nullableOptional(array(RayenSyncEventSchema)),
+  rayenBedCollisionResolutions: nullableOptional(array(RayenBedCollisionResolutionReceiptSchema)),
+  // Kept as stored, whatever its shape: the clinicalDerived contract decides whether the day
+  // is marked, unmarked or unsupported, so a marker this client does not understand is never
+  // dropped (and never sends the whole day to the salvage path).
+  clinicalDerivedLayout: nullableOptional(unknown()),
+  dateTimestamp: nullableOptional(number2()),
+  schemaVersion: prefault(number2(), 1),
+  nurses: TwoStaffSlotsSchema,
+  nurseName: NullableOptionalStringSchema,
+  nursesDayShift: TwoStaffSlotsSchema,
+  nursesNightShift: TwoStaffSlotsSchema,
+  tensDayShift: ThreeStaffSlotsSchema,
+  tensNightShift: ThreeStaffSlotsSchema,
+  staffingDetailsV1: nullableOptional(DailyRecordStaffingDetailsSchema),
+  activeExtraBeds: EmptyStringArraySchema,
+  handoffSharedChecklist: nullableOptional(HandoffSharedChecklistSchema),
+  handoffDayChecklist: prefault(
+    object({
+      escalaBraden: OptionalBooleanSchema2,
+      escalaRiesgoCaidas: OptionalBooleanSchema2,
+      escalaRiesgoLPP: OptionalBooleanSchema2
+    }),
+    {}
+  ),
+  handoffNightChecklist: prefault(
+    object({
+      estadistica: OptionalBooleanSchema2,
+      categorizacionCudyr: OptionalBooleanSchema2,
+      encuestaUTI: OptionalBooleanSchema2,
+      encuestaMedias: OptionalBooleanSchema2,
+      conteoMedicamento: OptionalBooleanSchema2,
+      conteoNoControlados: OptionalBooleanSchema2,
+      conteoNoControladosProximaFecha: NullableOptionalStringSchema
+    }),
+    {}
+  ),
+  handoffNovedadesDayShift: NullableOptionalStringSchema,
+  handoffNovedadesNightShift: NullableOptionalStringSchema,
+  medicalHandoffNovedades: NullableOptionalStringSchema,
+  medicalHandoffBySpecialty: nullableOptional(
+    record(StringSchema, MedicalSpecialtyHandoffNoteSchema)
+  ),
+  medicalHandoffDoctor: NullableOptionalStringSchema,
+  medicalHandoffSentAt: NullableOptionalStringSchema,
+  medicalHandoffSentAtByScope: OptionalMedicalHandoffScopesSchema,
+  medicalSignatureLinkTokenByScope: OptionalMedicalHandoffScopesSchema,
+  medicalSignature: OptionalMedicalSignatureSchema,
+  medicalSignatureByScope: nullableOptional(
+    object({
+      all: OptionalMedicalSignatureSchema,
+      upc: OptionalMedicalSignatureSchema,
+      "no-upc": OptionalMedicalSignatureSchema
+    })
+  ),
+  cudyrLocked: OptionalBooleanSchema2,
+  cudyrLockedAt: NullableOptionalStringSchema,
+  cudyrLockedBy: NullableOptionalStringSchema,
+  cudyrUpdatedAt: NullableOptionalStringSchema,
+  cudyrUpdatedBy: NullableOptionalStringSchema,
+  cudyrUpdatedById: NullableOptionalStringSchema,
+  cudyrShiftDate: NullableOptionalStringSchema,
+  cudyrCompletedAt: NullableOptionalStringSchema,
+  cudyrCompletedBy: NullableOptionalStringSchema,
+  handoffNightReceives: EmptyStringArraySchema
+});
+var DailyRecordSchema = preprocess((input) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return input;
+  }
+  return applyDailyRecordStaffingCompatibility(
+    input
+  );
+}, DailyRecordFieldsSchema);
+
+// src/schemas/zod/legacyNormalization.ts
+var MAX_TRACKED_PATHS = 20;
+var pushAffectedPath = (affectedPaths, path) => {
+  if (!path || affectedPaths.includes(path) || affectedPaths.length >= MAX_TRACKED_PATHS) {
+    return;
+  }
+  affectedPaths.push(path);
+};
+var normalizeNode = (value, path, report) => {
+  if (value === null) {
+    report.replacedNullCount += 1;
+    pushAffectedPath(report.affectedPaths, path || "<root>");
+    return void 0;
+  }
+  if (Array.isArray(value)) {
+    const normalizedItems = value.map((item, index) => normalizeNode(item, `${path}[${index}]`, report)).filter((item) => item !== void 0);
+    report.droppedArrayEntriesCount += value.length - normalizedItems.length;
+    return normalizedItems;
+  }
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  const normalizedEntries = Object.entries(value).map(([key, child]) => {
+    const childPath = path ? `${path}.${key}` : key;
+    const normalizedChild = normalizeNode(child, childPath, report);
+    return [key, normalizedChild];
+  }).filter(([, child]) => child !== void 0);
+  return Object.fromEntries(normalizedEntries);
+};
+var normalizeLegacyNullsDeep = (value) => {
+  const report = {
+    replacedNullCount: 0,
+    droppedArrayEntriesCount: 0,
+    affectedPaths: []
+  };
+  return {
+    normalized: normalizeNode(value, "", report),
+    report
+  };
+};
+
+// src/constants/patient.ts
+var EMPTY_PATIENT = {
+  isBlocked: false,
+  blockedReason: "",
+  bedMode: "Cama",
+  hasCompanionCrib: false,
+  clinicalCrib: void 0,
+  patientName: "",
+  firstName: "",
+  lastName: "",
+  secondLastName: "",
+  identityStatus: "official",
+  rut: "",
+  documentType: "RUT",
+  age: "",
+  birthDate: "",
+  biologicalSex: "Indeterminado",
+  insurance: void 0,
+  admissionOrigin: void 0,
+  admissionOriginDetails: "",
+  origin: void 0,
+  isRapanui: false,
+  pathology: "",
+  cie10Code: void 0,
+  cie10Description: void 0,
+  treatingPhysicianId: void 0,
+  treatingPhysicianName: void 0,
+  specialty: "" /* EMPTY */,
+  ginecobstetriciaType: void 0,
+  status: "" /* EMPTY */,
+  admissionDate: "",
+  admissionTime: "",
+  hasWristband: true,
+  devices: [],
+  surgicalComplication: false,
+  isUPC: false,
+  location: "",
+  handoffNote: "",
+  handoffNoteDayShift: "",
+  handoffNoteNightShift: "",
+  medicalHandoffNote: "",
+  medicalHandoffAudit: void 0,
+  medicalHandoffEntries: [],
+  clinicalEvents: [],
+  deliveryRoute: void 0,
+  deliveryDate: void 0,
+  deliveryCesareanLabor: void 0
+};
+
+// src/domain/patient/patientFactory.ts
+var createEmptyPatient = (bedId) => {
+  const bedDef = BEDS.find((b) => b.id === bedId);
+  const defaultMode = bedDef?.isCuna ? "Cuna" : "Cama";
+  return {
+    ...EMPTY_PATIENT,
+    devices: [],
+    // New array reference to prevent mutations
+    bedId,
+    bedMode: defaultMode,
+    hasCompanionCrib: false,
+    clinicalCrib: void 0,
+    insurance: void 0,
+    origin: void 0,
+    admissionOrigin: void 0,
+    admissionOriginDetails: "",
+    documentType: "RUT",
+    handoffNote: "",
+    handoffNoteDayShift: "",
+    handoffNoteNightShift: "",
+    medicalHandoffNote: "",
+    medicalHandoffAudit: void 0,
+    medicalHandoffEntries: [],
+    clinicalEvents: [],
+    firstSeenDate: void 0,
+    ginecobstetriciaType: void 0,
+    secondarySpecialty: void 0,
+    deliveryRoute: void 0,
+    deliveryDate: void 0,
+    deliveryCesareanLabor: void 0
+  };
+};
+
+// src/schemas/zodFallbackBuilders.ts
+var buildLegacyFallbackPatientData = (data, bedId, options = {}) => {
+  const fallback = createEmptyPatient(bedId);
+  const raw = data && typeof data === "object" ? data : {};
+  if (options.keepClinicalEpisodeId && typeof raw.clinicalEpisodeId === "string") {
+    fallback.clinicalEpisodeId = raw.clinicalEpisodeId;
+  }
+  if (typeof raw.patientName === "string") fallback.patientName = raw.patientName;
+  if (typeof raw.rut === "string") fallback.rut = raw.rut;
+  if (typeof raw.pathology === "string") fallback.pathology = raw.pathology;
+  if (typeof raw.age === "string") fallback.age = raw.age;
+  if (typeof raw.admissionDate === "string") fallback.admissionDate = raw.admissionDate;
+  if (typeof raw.admissionTime === "string") fallback.admissionTime = raw.admissionTime;
+  if (raw.isBlocked === true) fallback.isBlocked = true;
+  if (raw.bedMode === "Cama" || raw.bedMode === "Cuna") fallback.bedMode = raw.bedMode;
+  if (raw.hasCompanionCrib === true) fallback.hasCompanionCrib = true;
+  const upc = UpcChecklistSchema.safeParse(raw.upcChecklist);
+  if (upc.success) fallback.upcChecklist = upc.data;
+  fallback.isUPC = resolveEffectiveUpcState({
+    bedId,
+    isUPC: raw.isUPC === true,
+    checklist: fallback.upcChecklist
+  }).isUpc;
+  const cudyr = CudyrScoreSchema.safeParse(raw.cudyr);
+  if (cudyr.success) {
+    fallback.cudyr = cudyr.data;
+  }
+  if (raw.clinicalCrib && typeof raw.clinicalCrib === "object") {
+    fallback.clinicalCrib = buildLegacyFallbackPatientData(raw.clinicalCrib, bedId, options);
+  }
+  return fallback;
+};
+var identityFields = /* @__PURE__ */ new Set([
+  "documentType",
+  "rut",
+  "clinicalEpisodeId",
+  "identityStatus",
+  "patientName",
+  "firstName",
+  "lastName",
+  "secondLastName",
+  "admissionDate",
+  "admissionTime"
+]);
+var buildFallbackPatientDataReport = (data, bedId, options = {}) => {
+  const candidate = {
+    ...createEmptyPatient(bedId),
+    ...data && typeof data === "object" ? data : {},
+    bedId
+  };
+  const initial = PatientDataSchema.safeParse(candidate);
+  if (!initial.success && initial.error.issues.some((issue2) => identityFields.has(String(issue2.path[0])))) {
+    return { patient: buildLegacyFallbackPatientData(data, bedId, options), droppedListItems: 0 };
+  }
+  let droppedListItems = 0;
+  let clinicalCrib;
+  if (candidate.clinicalCrib && typeof candidate.clinicalCrib === "object") {
+    const crib = buildFallbackPatientDataReport(candidate.clinicalCrib, bedId, options);
+    clinicalCrib = crib.patient;
+    candidate.clinicalCrib = clinicalCrib;
+    droppedListItems += crib.droppedListItems;
+  }
+  const parsed = PatientDataSchema.safeParse(candidate);
+  if (!parsed.success) {
+    const defaults = { ...createEmptyPatient(bedId) };
+    const issuesByField = /* @__PURE__ */ new Map();
+    for (const issue2 of parsed.error.issues) {
+      const field = issue2.path[0];
+      if (typeof field === "string") {
+        const issues = issuesByField.get(field) ?? [];
+        issues.push(issue2);
+        issuesByField.set(field, issues);
+      }
+    }
+    for (const [field, issues] of issuesByField) {
+      const list = candidate[field];
+      if (Array.isArray(list) && issues.every((issue2) => typeof issue2.path[1] === "number")) {
+        const invalidIndexes = new Set(issues.map((issue2) => issue2.path[1]));
+        candidate[field] = list.filter((_, index) => !invalidIndexes.has(index));
+        droppedListItems += invalidIndexes.size;
+      } else {
+        candidate[field] = defaults[field];
+      }
+    }
+  }
+  const patient = parsed.success ? parsed.data : PatientDataSchema.parse(candidate);
+  return {
+    patient: {
+      ...patient,
+      ...clinicalCrib ? { clinicalCrib } : {},
+      isUPC: resolveEffectiveUpcState({
+        bedId,
+        isUPC: patient.isUPC,
+        checklist: patient.upcChecklist
+      }).isUpc
+    },
+    droppedListItems
+  };
+};
+
+// src/utils/recordGuards.ts
+var isPlainObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+// src/constants/clinicalDerived.ts
+var CLINICAL_DERIVED_MOVED_FIELDS = Object.freeze([
+  "clinicalSyncCheckpoint",
+  "vitalSignsHistory"
+]);
+var CLINICAL_DERIVED_TARGETS = Object.freeze(["bed", "clinicalCrib"]);
+var CLINICAL_DERIVED_LAYOUT_FIELD = "clinicalDerivedLayout";
+
+// src/domain/clinical-derived/clinicalDerivedWriteHygiene.ts
+var carriesClinicalDerivedLayout = (record2) => isPlainObject2(record2) && record2[CLINICAL_DERIVED_LAYOUT_FIELD] !== void 0;
+
+// src/schemas/zodSafeParsers.ts
+var dailyRecordFieldSchemas = new Map(Object.entries(DailyRecordFieldsSchema.shape));
+var keepValidTopLevelFields = (raw) => {
+  const rejected = [];
+  const kept = Object.fromEntries(
+    Object.entries(raw).flatMap(([key, value]) => {
+      const fieldSchema = dailyRecordFieldSchemas.get(key);
+      if (!fieldSchema) return [[key, value]];
+      const parsed = fieldSchema.safeParse(value);
+      if (parsed.success) return [[key, parsed.data]];
+      rejected.push([key, value]);
+      return [];
+    })
+  );
+  return { kept, rejected };
+};
+var isSalvagedItemByItem = (key, value) => key === "beds" ? Boolean(value) && typeof value === "object" && !Array.isArray(value) : ["discharges", "transfers", "cma", "rayenSyncHistory"].includes(key) && Array.isArray(value);
+var staffSlots = (value, fallback) => Array.isArray(value) ? value.map((item) => typeof item === "string" ? item : "") : fallback;
+var parseDailyRecordWithDefaultsReport = (data, docId) => {
+  const { normalized, report: nullNormalization } = normalizeLegacyNullsDeep(data);
+  try {
+    const result = DailyRecordSchema.safeParse(normalized);
+    if (result.success) {
+      return {
+        record: result.data,
+        report: {
+          nullNormalization,
+          salvagedBeds: [],
+          droppedPatientListItems: 0,
+          droppedDischargeItems: 0,
+          droppedTransferItems: 0,
+          droppedCmaItems: 0,
+          droppedRayenSyncEvents: 0,
+          discardedTopLevelFields: []
+        }
+      };
+    }
+  } catch {
+  }
+  const raw = normalized && typeof normalized === "object" ? normalized : {};
+  const salvagedBeds = {};
+  const salvagedBedIds = [];
+  let droppedPatientListItems = 0;
+  const keepClinicalEpisodeId = carriesClinicalDerivedLayout(raw);
+  if (raw.beds && typeof raw.beds === "object" && !Array.isArray(raw.beds)) {
+    Object.entries(raw.beds).forEach(([id, patient]) => {
+      const parsed = PatientDataSchema.safeParse(patient);
+      if (parsed.success) {
+        salvagedBeds[id] = parsed.data;
+        return;
+      }
+      const fallback = buildFallbackPatientDataReport(patient, id, { keepClinicalEpisodeId });
+      salvagedBeds[id] = fallback.patient;
+      droppedPatientListItems += fallback.droppedListItems;
+      salvagedBedIds.push(id);
+    });
+  }
+  const salvageArrayItems = (items, schema) => {
+    const values = [];
+    let dropped = 0;
+    if (Array.isArray(items)) {
+      items.forEach((item) => {
+        const parsed = schema.safeParse(item);
+        if (parsed.success) values.push(parsed.data);
+        else dropped += 1;
+      });
+    }
+    return { values, dropped };
+  };
+  const salvagedDischarges = salvageArrayItems(raw.discharges, DischargeDataSchema);
+  const salvagedTransfers = salvageArrayItems(raw.transfers, TransferDataSchema);
+  const salvagedCma = salvageArrayItems(raw.cma, CMADataSchema);
+  const salvagedRayenSyncHistory = salvageArrayItems(
+    raw.rayenSyncHistory,
+    RayenSyncEventSchema
+  );
+  const topLevel = keepValidTopLevelFields(raw);
+  const fields = {
+    ...topLevel.kept,
+    date: typeof raw.date === "string" ? raw.date : docId,
+    beds: salvagedBeds,
+    discharges: salvagedDischarges.values,
+    transfers: salvagedTransfers.values,
+    cma: salvagedCma.values,
+    lastUpdated: typeof raw.lastUpdated === "string" ? raw.lastUpdated : (/* @__PURE__ */ new Date()).toISOString(),
+    nurses: staffSlots(raw.nurses, ["", ""]),
+    nursesDayShift: staffSlots(raw.nursesDayShift, ["", ""]),
+    nursesNightShift: staffSlots(raw.nursesNightShift, ["", ""]),
+    nurseName: typeof raw.nurseName === "string" ? raw.nurseName : void 0,
+    tensDayShift: staffSlots(raw.tensDayShift, ["", "", ""]),
+    tensNightShift: staffSlots(raw.tensNightShift, ["", "", ""]),
+    // A set of bed ids, not slots: a damaged id just goes.
+    activeExtraBeds: Array.isArray(raw.activeExtraBeds) ? raw.activeExtraBeds.filter((bedId) => typeof bedId === "string") : [],
+    rayenBedCollisionResolutions: Array.isArray(raw.rayenBedCollisionResolutions) ? raw.rayenBedCollisionResolutions.flatMap((value) => {
+      const parsed = RayenBedCollisionResolutionReceiptSchema.safeParse(value);
+      return parsed.success ? [parsed.data] : [];
+    }) : void 0,
+    handoffDayChecklist: raw.handoffDayChecklist || {},
+    handoffNightChecklist: raw.handoffNightChecklist || {},
+    handoffNovedadesDayShift: typeof raw.handoffNovedadesDayShift === "string" ? raw.handoffNovedadesDayShift : "",
+    handoffNovedadesNightShift: typeof raw.handoffNovedadesNightShift === "string" ? raw.handoffNovedadesNightShift : "",
+    medicalHandoffNovedades: typeof raw.medicalHandoffNovedades === "string" ? raw.medicalHandoffNovedades : "",
+    medicalHandoffBySpecialty: raw.medicalHandoffBySpecialty && typeof raw.medicalHandoffBySpecialty === "object" && !Array.isArray(raw.medicalHandoffBySpecialty) ? raw.medicalHandoffBySpecialty : void 0,
+    handoffNightReceives: staffSlots(raw.handoffNightReceives, []),
+    bedTypeOverrides: raw.bedTypeOverrides || {},
+    schemaVersion: typeof raw.schemaVersion === "number" ? raw.schemaVersion : 1,
+    ...Array.isArray(raw.rayenSyncHistory) ? { rayenSyncHistory: salvagedRayenSyncHistory.values } : {}
+  };
+  const rebuilt = new Map(Object.entries(fields));
+  return {
+    record: applyDailyRecordStaffingCompatibility(fields),
+    report: {
+      nullNormalization,
+      salvagedBeds: salvagedBedIds,
+      droppedPatientListItems,
+      droppedDischargeItems: salvagedDischarges.dropped,
+      droppedTransferItems: salvagedTransfers.dropped,
+      droppedCmaItems: salvagedCma.dropped,
+      droppedRayenSyncEvents: salvagedRayenSyncHistory.dropped,
+      // A rejected value the rebuild above takes back as stored was not discarded.
+      discardedTopLevelFields: topLevel.rejected.filter(([key, value]) => rebuilt.get(key) !== value && !isSalvagedItemByItem(key, value)).map(([key]) => key)
+    }
+  };
+};
+
+// src/utils/recordInvariants.ts
+var normalizeDailyRecordInvariants = (record2) => {
+  const patches = {};
+  const extraBedIds = new Set(EXTRA_BEDS.map((bed) => bed.id));
+  const updatedBeds = record2.beds ? { ...record2.beds } : {};
+  let bedsModified = !record2.beds;
+  BEDS.forEach((bed) => {
+    if (!updatedBeds[bed.id]) {
+      const empty = createEmptyPatient(bed.id);
+      updatedBeds[bed.id] = empty;
+      patches[`beds.${bed.id}`] = empty;
+      bedsModified = true;
+    }
+  });
+  Object.entries(updatedBeds).forEach(([bedId, patient]) => {
+    if (!patient) return;
+    let patientModified = false;
+    const updatedPatient = { ...patient };
+    if (updatedPatient.bedId !== bedId) {
+      updatedPatient.bedId = bedId;
+      patches[`beds.${bedId}.bedId`] = bedId;
+      patientModified = true;
+    }
+    if (updatedPatient.clinicalCrib) {
+      if (updatedPatient.clinicalCrib.bedId !== bedId) {
+        updatedPatient.clinicalCrib = {
+          ...updatedPatient.clinicalCrib,
+          bedId
+        };
+        patches[`beds.${bedId}.clinicalCrib.bedId`] = bedId;
+        patientModified = true;
+      }
+    }
+    if (patientModified) {
+      updatedBeds[bedId] = updatedPatient;
+      bedsModified = true;
+    }
+  });
+  let updatedActiveExtraBeds = record2.activeExtraBeds;
+  let extraBedsModified = false;
+  if (Array.isArray(record2.activeExtraBeds)) {
+    const filtered = record2.activeExtraBeds.filter((id) => extraBedIds.has(id));
+    if (filtered.length !== record2.activeExtraBeds.length) {
+      updatedActiveExtraBeds = filtered;
+      patches["activeExtraBeds"] = filtered;
+      extraBedsModified = true;
+    }
+  } else if (record2.activeExtraBeds) {
+    updatedActiveExtraBeds = [];
+    patches["activeExtraBeds"] = [];
+    extraBedsModified = true;
+  }
+  if (!bedsModified && !extraBedsModified) {
+    return { record: record2, patches };
+  }
+  return {
+    record: {
+      ...record2,
+      beds: updatedBeds,
+      activeExtraBeds: updatedActiveExtraBeds
+    },
+    patches
+  };
+};
+
+// src/utils/movementCalendarDate.ts
+var calendarDateForMovement = (censusDate, time3) => {
+  const minutes = parseTimeMinutes(time3);
+  if (!censusDate || minutes === null) return censusDate;
+  const { nextDay, nightEndMinutes } = resolveClinicalDayBounds(censusDate);
+  return minutes < nightEndMinutes ? nextDay : censusDate;
+};
+var recoverImportedMovementCalendarDate = (movement, censusDate) => {
+  if (movement.movementProvenance?.source !== "gestion_camas" || movement.movementDateSource === "official" || movement.movementDate !== censusDate)
+    return movement;
+  const calendarDate = calendarDateForMovement(censusDate, movement.time);
+  return calendarDate === censusDate ? movement : { ...movement, movementDate: calendarDate };
+};
+
+// src/services/repositories/dataMigration.ts
+var assessSchemaCompatibility = (record2) => {
+  const rawVersion = record2?.schemaVersion;
+  const normalizedVersion = typeof rawVersion === "number" && Number.isFinite(rawVersion) ? Math.floor(rawVersion) : LEGACY_SCHEMA_VERSION;
+  if (normalizedVersion > CURRENT_SCHEMA_VERSION) {
+    return {
+      sourceVersion: normalizedVersion,
+      targetVersion: CURRENT_SCHEMA_VERSION,
+      disposition: "forward_incompatible",
+      requiresMigration: false,
+      aheadOfRuntime: true,
+      legacyBridgeCandidate: false
+    };
+  }
+  if (normalizedVersion <= LEGACY_SCHEMA_VERSION) {
+    return {
+      sourceVersion: LEGACY_SCHEMA_VERSION,
+      targetVersion: CURRENT_SCHEMA_VERSION,
+      disposition: "legacy_bridge",
+      requiresMigration: true,
+      aheadOfRuntime: false,
+      legacyBridgeCandidate: true
+    };
+  }
+  return {
+    sourceVersion: CURRENT_SCHEMA_VERSION,
+    targetVersion: CURRENT_SCHEMA_VERSION,
+    disposition: "current",
+    requiresMigration: false,
+    aheadOfRuntime: false,
+    legacyBridgeCandidate: false
+  };
+};
+var migrateRecordSchemaToCurrent = (record2) => {
+  const assessment = assessSchemaCompatibility(record2);
+  if (assessment.aheadOfRuntime || !assessment.requiresMigration) {
+    return {
+      record: record2,
+      plan: {
+        sourceVersion: assessment.sourceVersion,
+        targetVersion: CURRENT_SCHEMA_VERSION,
+        appliedSteps: [],
+        skipped: assessment.aheadOfRuntime,
+        disposition: assessment.disposition
+      }
+    };
+  }
+  return {
+    record: { ...record2, schemaVersion: CURRENT_SCHEMA_VERSION },
+    plan: {
+      sourceVersion: assessment.sourceVersion,
+      targetVersion: CURRENT_SCHEMA_VERSION,
+      appliedSteps: [`v${assessment.sourceVersion}->v${CURRENT_SCHEMA_VERSION}`],
+      skipped: false,
+      disposition: assessment.disposition
+    }
+  };
+};
+var pushRule = (appliedRules, rule) => {
+  if (!appliedRules.includes(rule)) {
+    appliedRules.push(rule);
+  }
+};
+var pushRecoveredIssue = (recoveredIssues, issue2) => {
+  if (!recoveredIssues.includes(issue2)) {
+    recoveredIssues.push(issue2);
+  }
+};
+var migrateLegacyNurses = (record2, migrated, appliedRules) => {
+  const normalized = applyDailyRecordStaffingCompatibility({
+    nurses: migrated.nurses,
+    nurseName: migrated.nurseName,
+    nursesDayShift: migrated.nursesDayShift,
+    nursesNightShift: migrated.nursesNightShift
+  });
+  if (hasLegacyDayShiftNurses(record2) && (!record2.nursesDayShift || record2.nursesDayShift.every((n) => !n))) {
+    pushRule(appliedRules, "legacy_nurses_promoted_to_day_shift");
+  }
+  if (hasLegacyPrimaryDayShiftNurse(record2) && (!record2.nursesDayShift || !record2.nursesDayShift[0])) {
+    pushRule(appliedRules, "legacy_single_nurse_promoted");
+  }
+  Object.assign(migrated, {
+    nurses: normalized.nurses,
+    nursesDayShift: normalized.nursesDayShift,
+    nursesNightShift: normalized.nursesNightShift
+  });
+};
+var migrateLegacyTens = (record2, migrated, appliedRules) => {
+  const rawTens = record2.tens;
+  if (!Array.isArray(rawTens) || rawTens.length === 0) return;
+  const hasTens = rawTens.some((t) => !!t);
+  const isDayTensEmpty = !migrated.tensDayShift || migrated.tensDayShift.every((t) => !t);
+  if (!hasTens || !isDayTensEmpty) return;
+  const paddedTens = [...rawTens];
+  while (paddedTens.length < 3) paddedTens.push("");
+  migrated.tensDayShift = paddedTens.slice(0, 3);
+  pushRule(appliedRules, "legacy_tens_promoted_to_day_shift");
+};
+var enforceSchemaVersionFloor = (migrated, appliedRules, sourceVersion) => {
+  const previousVersion = migrated.schemaVersion || 0;
+  migrated.schemaVersion = Math.max(previousVersion, 1);
+  if (migrated.schemaVersion !== previousVersion || sourceVersion <= 0) {
+    pushRule(appliedRules, "schema_version_floor_enforced");
+  }
+};
+var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
+  if (!patient) {
+    return;
+  }
+  const patientReference = patient.bedId || patient.patientName || "cama_sin_id";
+  const normalizedIdentityValue = normalizeLegacyIdentityValue(patient.rut);
+  if (normalizedIdentityValue !== patient.rut) {
+    patient.rut = normalizedIdentityValue;
+    pushRecoveredIssue(recoveredIssues, `identity_value_normalized:${patientReference}`);
+  }
+  if (hasMismatchedExplicitNameParts({
+    patientName: patient.patientName,
+    firstName: patient.firstName,
+    lastName: patient.lastName,
+    secondLastName: patient.secondLastName
+  })) {
+    Object.assign(patient, resolveLegacyNameParts(patient.patientName));
+    pushRecoveredIssue(recoveredIssues, `name_parts_reconciled:${patientReference}`);
+  }
+  const inferredDocumentType = inferDocumentTypeFromIdentity(patient.rut);
+  const previousDocumentType = patient.documentType;
+  if (inferredDocumentType && (!patient.documentType || patient.documentType === "RUT" && inferredDocumentType === "Pasaporte" || !patient.rut && patient.documentType !== inferredDocumentType)) {
+    patient.documentType = inferredDocumentType;
+    if (previousDocumentType !== patient.documentType) {
+      pushRecoveredIssue(recoveredIssues, `document_type_reconciled:${patientReference}`);
+    }
+  }
+  const previousIdentityStatus = patient.identityStatus;
+  if (!patient.rut) {
+    patient.identityStatus = "provisional";
+  } else if (!patient.identityStatus || patient.identityStatus === "provisional") {
+    patient.identityStatus = "official";
+  }
+  if (previousIdentityStatus !== patient.identityStatus) {
+    pushRecoveredIssue(recoveredIssues, `identity_status_reconciled:${patientReference}`);
+  }
+  if (patient.clinicalCrib) {
+    reconcileLegacyPatientIdentity(patient.clinicalCrib, recoveredIssues);
+  }
+};
+var reconcileLegacyPatientIdentityAcrossBeds = (migrated, recoveredIssues) => {
+  Object.values(migrated.beds || {}).forEach((patient) => {
+    reconcileLegacyPatientIdentity(patient, recoveredIssues);
+  });
+};
+var classifyCompatibilityIntensity = (appliedRules, compatibilityDisposition) => {
+  if (compatibilityDisposition === "legacy_bridge") {
+    return "legacy_schema_bridge";
+  }
+  const hasLegacyStaffPromotion = appliedRules.some(
+    (rule) => rule === "legacy_nurses_promoted_to_day_shift" || rule === "legacy_single_nurse_promoted" || rule === "legacy_tens_promoted_to_day_shift"
+  );
+  if (appliedRules.includes("schema_version_floor_enforced")) {
+    return "legacy_schema_bridge";
+  }
+  if (hasLegacyStaffPromotion) {
+    return "legacy_staff_promoted";
+  }
+  if (appliedRules.includes("schema_defaults_applied") || appliedRules.includes("legacy_nulls_normalized") || appliedRules.includes("salvage_patient_fallback_applied") || appliedRules.includes("record_invariants_normalized")) {
+    return "normalized_only";
+  }
+  return "none";
+};
+var recentMigrationReports = /* @__PURE__ */ new WeakMap();
+var migrateLegacyDataWithReport = (record2, date3) => {
+  const normalizedRecord = record2;
+  const appliedRules = [];
+  const recoveredIssues = [];
+  const schemaMigration = migrateRecordSchemaToCurrent(normalizedRecord);
+  const compatibilityAssessment = assessSchemaCompatibility(normalizedRecord);
+  const schemaParse = parseDailyRecordWithDefaultsReport(
+    schemaMigration.record,
+    date3
+  );
+  let migrated = schemaParse.record;
+  pushRule(appliedRules, "schema_defaults_applied");
+  if (schemaParse.report.nullNormalization.replacedNullCount > 0) {
+    pushRule(appliedRules, "legacy_nulls_normalized");
+  }
+  if (schemaParse.report.salvagedBeds.length > 0) {
+    pushRule(appliedRules, "salvage_patient_fallback_applied");
+  }
+  migrated = normalizeDailyRecordInvariants(migrated).record;
+  pushRule(appliedRules, "record_invariants_normalized");
+  const recoverMovement = (movement) => recoverImportedMovementCalendarDate(movement, date3);
+  migrated.discharges = migrated.discharges.map(recoverMovement);
+  migrated.transfers = migrated.transfers.map(recoverMovement);
+  migrateLegacyNurses(normalizedRecord, migrated, appliedRules);
+  migrateLegacyTens(normalizedRecord, migrated, appliedRules);
+  if (compatibilityAssessment.legacyBridgeCandidate) {
+    reconcileLegacyPatientIdentityAcrossBeds(migrated, recoveredIssues);
+  }
+  enforceSchemaVersionFloor(migrated, appliedRules, schemaMigration.plan.sourceVersion);
+  const result = {
+    record: migrated,
+    appliedRules,
+    recoveredIssues,
+    compatibilityIntensity: classifyCompatibilityIntensity(
+      appliedRules,
+      compatibilityAssessment.disposition
+    ),
+    schemaPlan: schemaMigration.plan,
+    compatibilityDisposition: compatibilityAssessment.disposition
+  };
+  recentMigrationReports.set(migrated, { date: date3, result });
+  return result;
+};
+var migrateLegacyData = (record2, date3) => migrateLegacyDataWithReport(record2, date3).record;
+
+// src/services/storage/firestore/firestoreRecordNormalizer.ts
+var slotText = (item) => typeof item === "string" ? item : "";
+var ensureArray = (value, defaultLength) => {
+  if (Array.isArray(value)) {
+    const result = value.map(slotText);
+    while (result.length < defaultLength) {
+      result.push("");
+    }
+    return result.slice(0, defaultLength);
+  }
+  if (value && typeof value === "object") {
+    const obj = value;
+    const result = [];
+    for (let i = 0; i < defaultLength; i++) {
+      result.push(slotText(obj[String(i)]));
+    }
+    return result;
+  }
+  return Array(defaultLength).fill("");
+};
+var isTimestampLike = (value) => typeof value === "object" && value !== null && typeof value.toDate === "function";
+var normalizeFirestoreDailyRecordDoc = (docData, docId) => {
+  const rawData = { ...docData };
+  if (isTimestampLike(rawData.lastUpdated)) {
+    rawData.lastUpdated = rawData.lastUpdated.toDate().toISOString();
+  }
+  const normalizedStaffing = normalizeUnknownDailyRecordStaffing(
+    rawData,
+    (value) => ensureArray(value, 2)
+  );
+  const nurses = normalizedStaffing["nurses"];
+  const nursesDayShift = normalizedStaffing["nursesDayShift"];
+  const nursesNightShift = normalizedStaffing["nursesNightShift"];
+  Object.assign(rawData, {
+    nurses,
+    nursesDayShift,
+    nursesNightShift,
+    tensDayShift: ensureArray(rawData.tensDayShift, 3),
+    tensNightShift: ensureArray(rawData.tensNightShift, 3),
+    activeExtraBeds: Array.isArray(rawData.activeExtraBeds) ? rawData.activeExtraBeds : []
+  });
+  return migrateLegacyData(rawData, docId);
+};
+
+// src/utils/stringUtils.ts
+var removeAccents = (str) => {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
+
+// src/domain/census/censusEmailDiagnosisPrivacy.ts
+var RESERVED_DIAGNOSIS = "[Diagnostico reservado]";
+var isPsychiatry = (value) => Boolean(value && removeAccents(value).toLowerCase().includes("psiquiatr"));
+var hasPsychiatry = (patient) => isPsychiatry(patient?.specialty) || isPsychiatry(patient?.secondarySpecialty);
+var reservePatient = (patient) => ({
+  ...patient,
+  ...hasPsychiatry(patient) ? { pathology: RESERVED_DIAGNOSIS, cie10Code: "", cie10Description: "", diagnosisComments: "" } : {},
+  ...patient.clinicalCrib ? { clinicalCrib: reservePatient(patient.clinicalCrib) } : {}
+});
+var reserveMovement = (movement) => ({
+  ...movement,
+  ...isPsychiatry(movement.specialty) || hasPsychiatry(movement.originalData) ? { diagnosis: RESERVED_DIAGNOSIS, cie10Code: "", cie10Description: "" } : {},
+  ...movement.originalData ? { originalData: reservePatient(movement.originalData) } : {}
+});
+var reserveCensusEmailDiagnoses = (record2) => ({
+  ...record2,
+  beds: Object.fromEntries(
+    Object.entries(record2.beds).map(([id, patient]) => [id, reservePatient(patient)])
+  ),
+  discharges: record2.discharges?.map(reserveMovement) ?? [],
+  transfers: record2.transfers?.map(reserveMovement) ?? [],
+  cma: record2.cma?.map(reserveMovement) ?? []
+});
+
+// src/utils/passwordGenerator.ts
+var generateCensusPassword = (censusDate) => {
+  const [, month = ""] = censusDate.split("-");
+  const normalizedMonth = month.padStart(2, "0").slice(0, 2);
+  if (!/^\d{2}$/.test(normalizedMonth) || normalizedMonth === "00") {
+    throw new Error(`Invalid census date for monthly password generation: ${censusDate}`);
+  }
+  return `${normalizedMonth}${normalizedMonth}`;
+};
+
+// src/utils/excelValidation.ts
+var MIN_EXCEL_SIZE = 5e3;
+function validateExcelBuffer(buffer) {
+  if (!buffer) {
+    return { valid: false, error: "El buffer del archivo es nulo o indefinido." };
+  }
+  const byteLength = buffer.byteLength ?? buffer.length ?? 0;
+  if (byteLength < MIN_EXCEL_SIZE) {
+    return {
+      valid: false,
+      error: `El archivo es muy peque\xF1o (${byteLength} bytes). M\xEDnimo esperado: ${MIN_EXCEL_SIZE} bytes.`
+    };
+  }
+  let firstBytes;
+  if (buffer instanceof Uint8Array) {
+    firstBytes = buffer.subarray(0, 4);
+  } else if (buffer instanceof ArrayBuffer) {
+    firstBytes = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+  } else {
+    firstBytes = new Uint8Array(buffer.subarray(0, 4));
+  }
+  const isZipArchive = firstBytes[0] === 80 && firstBytes[1] === 75;
+  if (!isZipArchive) {
+    return {
+      valid: false,
+      error: "El archivo no tiene el formato XLSX esperado (no es un archivo ZIP v\xE1lido)."
+    };
+  }
+  return { valid: true };
+}
+function validateExcelFilename(filename) {
+  if (!filename || typeof filename !== "string") {
+    return { valid: false, error: "El nombre del archivo es inv\xE1lido." };
+  }
+  const trimmed = filename.trim();
+  if (trimmed.length === 0) {
+    return { valid: false, error: "El nombre del archivo est\xE1 vac\xEDo." };
+  }
+  if (!trimmed.toLowerCase().endsWith(".xlsx")) {
+    return {
+      valid: false,
+      error: `El archivo debe terminar en .xlsx. Nombre actual: "${trimmed}"`
+    };
+  }
+  return { valid: true };
+}
+
+// src/constants/email.ts
+var CENSUS_DEFAULT_RECIPIENTS = [];
+var buildCensusEmailSubject = (date3) => `Censo diario pacientes hospitalizados - ${formatDateDDMMYYYY(date3)}`;
+var buildCensusEmailBody = (date3, nursesSignature, encryptionPin) => {
+  const [year = "", month = "", day = ""] = date3.split("-");
+  const monthNames = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+  ];
+  const monthName = monthNames[parseInt(month, 10) - 1] || month;
+  const dayNum = parseInt(day, 10);
+  const securityNote = encryptionPin ? `Clave Excel: ${encryptionPin}` : "";
+  const separator = "\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n";
+  const signatureBlock = nursesSignature ? `${separator}${nursesSignature}
+Enfermer\xEDa - Servicio Hospitalizados
+Hospital Hanga Roa
+Anexo MINSAL 328388` : `${separator}Enfermer\xEDa - Servicio Hospitalizados
+Hospital Hanga Roa
+Anexo MINSAL 328388`;
+  return [
+    "Estimados:",
+    "",
+    `Junto con saludar, les env\xEDo adjunta la planilla estad\xEDstica de pacientes hospitalizados correspondiente al ${dayNum} de ${monthName} de ${year}.`,
+    securityNote,
+    "Saludos cordiales,",
+    signatureBlock
+  ].join("\n");
+};
 
 // src/shared/contracts/serverless.ts
 var ServerlessErrorResponseSchema = object({
@@ -3312,7 +7133,7 @@ var CensusEmailRecipientsSchema = custom(
 );
 var CensusEmailRequestPayloadSchema = object({
   date: string2(),
-  records: CensusExportRecordArraySchema,
+  records: optional(CensusExportRecordArraySchema),
   recipients: optional(CensusEmailRecipientsSchema),
   nursesSignature: optional(string2()),
   body: optional(string2()),
@@ -3335,8 +7156,10 @@ var CensusEmailResponseSchema = object({
   buildCensusEmailBody,
   buildCensusEmailSubject,
   buildCensusMasterBuffer,
+  buildCensusWorkbookPlan,
   generateCensusPassword,
   getCensusMasterFilename,
+  normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses,
   validateExcelBuffer,
   validateExcelFilename

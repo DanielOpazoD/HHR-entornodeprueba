@@ -11,7 +11,7 @@ export interface CensusEmailRequestPayloadInput extends Omit<
   'shareLink'
 > {
   date: string;
-  records: CensusExportRecord[];
+  records?: CensusExportRecord[];
   recipients: string[];
   nursesSignature?: string;
   body?: string;
@@ -56,14 +56,14 @@ export const stripDerivedClinicalSync = (record: CensusExportRecord): CensusExpo
   };
 };
 
+// The server reads authoritative dailyRecords directly from Firestore for the requested date
+// month, so the request wire body omits clinical records and sheet descriptors.
 export const buildCensusEmailRequestBody = (input: CensusEmailRequestPayloadInput): string =>
   JSON.stringify(
     CensusEmailRequestPayloadSchema.parse({
       date: input.date,
-      records: input.records.map(stripDerivedClinicalSync),
       recipients: input.recipients,
       nursesSignature: input.nursesSignature,
       body: input.body,
-      sheetDescriptors: input.sheetDescriptors,
     })
   );
