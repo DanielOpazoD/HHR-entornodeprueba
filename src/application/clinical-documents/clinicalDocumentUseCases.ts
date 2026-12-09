@@ -4,6 +4,7 @@ import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
 } from '@/domain/clinical-documents/entities';
+import { resolveClinicalDocumentPatientIdentifier } from '@/domain/clinical-episode/clinicalEpisode';
 import { appendClinicalDocumentVersionHistory } from '@/domain/clinical-documents/versionHistory';
 import {
   createApplicationFailed,
@@ -71,16 +72,68 @@ const appendVersionAudit = (
   };
 };
 
-// The census presence key contains the day followed by the episodes shown on it.
-const refreshPresenceForEpisode = async (episodeKey: string) => {
+type CachedClinicalDocumentPresenceEntry = {
+  status: string;
+  episodeKey: string;
+  patientRut?: string;
+};
+
+const arePresenceEntriesEqual = (
+  left: readonly CachedClinicalDocumentPresenceEntry[],
+  right: readonly CachedClinicalDocumentPresenceEntry[]
+): boolean =>
+  left.length === right.length &&
+  left.every(
+    (entry, index) =>
+      entry.status === right[index]?.status &&
+      entry.episodeKey === right[index]?.episodeKey &&
+      entry.patientRut === right[index]?.patientRut
+  );
+
+const buildPresenceFiltersForEpisode = (episodeKey: string): QueryFilters => {
   const prefix = queryKeys.clinicalDocuments.presence;
-  const filters: QueryFilters = {
+  return {
     queryKey: prefix,
     predicate: query => query.queryKey.slice(prefix.length + 1).includes(episodeKey),
   };
+};
+
+// The census presence key contains the day followed by the episodes shown on it.
+const refreshPresenceForEpisode = async (episodeKey: string) => {
+  const filters = buildPresenceFiltersForEpisode(episodeKey);
   // An initial read may still carry the count from before the write.
   await queryClient.cancelQueries(filters);
   await queryClient.invalidateQueries(filters);
+};
+
+/**
+ * Reconciles cached census document-presence badges with a confirmed live snapshot
+ * from the clinical documents workspace without issuing an extra Firestore read.
+ */
+export const reconcileClinicalDocumentPresenceForEpisode = (
+  episodeKey: string,
+  records: ClinicalDocumentRecord[]
+): void => {
+  const normalizedEpisodeKey = episodeKey.trim();
+  if (!normalizedEpisodeKey) return;
+
+  const filters = buildPresenceFiltersForEpisode(normalizedEpisodeKey);
+  const nextEntries: CachedClinicalDocumentPresenceEntry[] = records
+    .filter(record => record.episodeKey === normalizedEpisodeKey)
+    .map(record => ({
+      status: record.status,
+      episodeKey: record.episodeKey,
+      patientRut: resolveClinicalDocumentPatientIdentifier(record),
+    }));
+
+  queryClient.setQueriesData<CachedClinicalDocumentPresenceEntry[]>(filters, current => {
+    if (!Array.isArray(current)) return current;
+    const existingForEpisode = current.filter(entry => entry.episodeKey === normalizedEpisodeKey);
+    if (arePresenceEntriesEqual(existingForEpisode, nextEntries)) {
+      return current;
+    }
+    return [...current.filter(entry => entry.episodeKey !== normalizedEpisodeKey), ...nextEntries];
+  });
 };
 
 export const executeCreateClinicalDocumentDraft = async (
@@ -135,7 +188,14 @@ export const subscribeClinicalDocumentsByEpisodeKeys = (
   const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   return clinicalDocumentPort.subscribeByEpisodeKeys(
     episodeKeys,
-    callback,
+    (documents, confirmed) => {
+      if (confirmed !== false) {
+        for (const episodeKey of episodeKeys) {
+          reconcileClinicalDocumentPresenceForEpisode(episodeKey, documents);
+        }
+      }
+      callback(documents, confirmed);
+    },
     hospitalId,
     dependencies.onError
   );

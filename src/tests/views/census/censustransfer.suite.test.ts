@@ -28,6 +28,7 @@ import {
 import {
   buildBedEpisodeBindings,
   countActiveClinicalDocumentsByBed,
+  projectClinicalDocumentPresence,
 } from '@/features/census/controllers/clinicalDocumentPresenceController';
 import type { BedEpisodeBinding } from '@/features/census/controllers/clinicalDocumentPresenceController';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
@@ -597,6 +598,41 @@ describe('clinicalDocumentPresenceController', () => {
       ];
 
       expect(countActiveClinicalDocumentsByBed(bindings, documents)).toEqual({ R1: 0 });
+    });
+
+    it('matches passports by full alphanumeric identity and never collides on stripped digits or patientFields mismatch', () => {
+      const bindings = [
+        {
+          bedId: 'R3',
+          episodeKey: 'ep_passport_r3',
+          currentPatientRut: 'C6XXXVHG5',
+        },
+      ];
+
+      const projected = projectClinicalDocumentPresence([
+        // Same passport (case/separator variant): matches
+        { status: 'draft', episodeKey: 'ep_passport_r3', patientRut: 'c6-xxxvhg5' },
+        // Different passport sharing only digits "65": must NOT match
+        { status: 'draft', episodeKey: 'ep_passport_r3', patientRut: 'A6B5' },
+        // Chilean RUT sharing digits "65": must NOT match passport
+        { status: 'draft', episodeKey: 'ep_passport_r3', patientRut: '6-5' },
+        // Empty patientRut with mismatched patientFields.rut: must NOT match (viewer also rejects)
+        {
+          status: 'draft',
+          episodeKey: 'ep_passport_r3',
+          patientRut: '',
+          patientFields: [{ id: 'rut', value: '10.000.102-0' }],
+        },
+        // Placeholder patientRut with matching passport in patientFields: matches
+        {
+          status: 'draft',
+          episodeKey: 'ep_passport_r3',
+          patientRut: 'SIN RUT',
+          patientFields: [{ id: 'rut', value: 'C6XXXVHG5' }],
+        },
+      ]);
+
+      expect(countActiveClinicalDocumentsByBed(bindings, projected)).toEqual({ R3: 2 });
     });
   });
 });

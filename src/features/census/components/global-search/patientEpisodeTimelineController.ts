@@ -67,7 +67,24 @@ export const buildPatientEpisodeTimelineState = (
   );
   const sourceEpisodes = historyEpisodes.length > 0 ? historyEpisodes : indexedEpisodes;
 
-  const groupedEpisodes = reconcileGroupedEpisodesWithHistory(sourceEpisodes, history);
+  const reconciledEpisodes = reconcileGroupedEpisodesWithHistory(sourceEpisodes, history);
+  const lastClinicalEpisodeId = patient.lastClinicalEpisodeId?.trim();
+  let appliedLastEpisodeId = false;
+  const groupedEpisodes = lastClinicalEpisodeId
+    ? reconciledEpisodes.map(episode => {
+        if (appliedLastEpisodeId || episode.clinicalEpisodeId) {
+          return episode;
+        }
+        const matchesLastAdmission = patient.lastAdmission
+          ? episode.admission.type === 'Ingreso' && episode.admission.date === patient.lastAdmission
+          : episode.admission.type === 'Ingreso' && !episode.discharge;
+        if (!matchesLastAdmission) {
+          return episode;
+        }
+        appliedLastEpisodeId = true;
+        return { ...episode, clinicalEpisodeId: lastClinicalEpisodeId };
+      })
+    : reconciledEpisodes;
 
   return {
     groupedEpisodes,

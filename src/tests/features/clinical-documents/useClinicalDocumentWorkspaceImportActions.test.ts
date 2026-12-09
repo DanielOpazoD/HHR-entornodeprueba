@@ -170,6 +170,71 @@ describe('useClinicalDocumentWorkspaceImportActions', () => {
     );
   });
 
+  it('rebinds an imported JSON document to the active workspace episode so it remains visible after reload', async () => {
+    const exportedFromAnotherEpisode = {
+      ...buildRecord(),
+      hospitalId: 'other-hospital',
+      episodeKey: 'legacy-episode-key',
+      patientRut: '99.999.999-9',
+      patientName: 'Paciente Exportado',
+      sourceBedId: 'R9',
+    };
+    const activeEpisode = {
+      patientRut: 'C6XXXVHG5',
+      patientName: 'Van Ackern Ulrich',
+      episodeKey: 'enc-r3-active',
+      admissionDate: '2026-12-06',
+      sourceDailyRecordDate: '2026-12-09',
+      sourceBedId: 'R3',
+      specialty: 'Med Interna',
+    };
+    vi.mocked(clinicalDocumentUseCases.executeCreateClinicalDocumentDraft).mockImplementation(
+      async record => ({
+        status: 'success',
+        data: { ...record, id: 'rebound-doc-id' },
+        issues: [],
+      })
+    );
+
+    const { result } = renderHook(() =>
+      useClinicalDocumentWorkspaceImportActions({
+        patient: { ...patient, rut: 'C6XXXVHG5', patientName: 'Van Ackern Ulrich' } as never,
+        role: 'doctor_urgency',
+        user: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
+        hospitalId: 'hhr',
+        episode: activeEpisode,
+        canEdit: true,
+        notify,
+        setSelectedDocumentId,
+        setDraft,
+        lastPersistedSnapshotRef,
+      })
+    );
+
+    await act(async () => {
+      await result.current.handleImportJson(
+        new File(
+          [JSON.stringify(buildClinicalDocumentJsonExport(exportedFromAnotherEpisode))],
+          'doc.json',
+          { type: 'application/json' }
+        )
+      );
+    });
+
+    expect(clinicalDocumentUseCases.executeCreateClinicalDocumentDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hospitalId: 'hhr',
+        episodeKey: 'enc-r3-active',
+        patientRut: 'C6XXXVHG5',
+        patientName: 'Van Ackern Ulrich',
+        admissionDate: '2026-12-06',
+        sourceDailyRecordDate: '2026-12-09',
+        sourceBedId: 'R3',
+      }),
+      'hhr'
+    );
+  });
+
   it('imports a transfer report with AI and opens the generated epicrisis traslado draft', async () => {
     const selectedDocument = buildRecord();
     vi.mocked(

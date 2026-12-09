@@ -33,9 +33,12 @@ export interface PatientHistoryLoadOptions {
 
 type HistoryPatient = Pick<
   PatientData,
-  'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime'
+  'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime' | 'clinicalEpisodeId'
 >;
-type HistoryCrib = Pick<NonNullable<PatientData['clinicalCrib']>, 'patientName' | 'admissionDate'>;
+type HistoryCrib = Pick<
+  NonNullable<PatientData['clinicalCrib']>,
+  'patientName' | 'admissionDate' | 'clinicalEpisodeId'
+>;
 type MatchesDocument = (rut: string | undefined, type?: PatientData['documentType']) => boolean;
 
 export interface PatientHistoryRecord {
@@ -43,11 +46,17 @@ export interface PatientHistoryRecord {
   beds: { bedId: string; patient: HistoryPatient | null; crib: HistoryCrib | null }[];
   discharges: Pick<
     DischargeData,
-    'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType'
+    'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType' | 'clinicalEpisodeId'
   >[];
   transfers: Pick<
     TransferData,
-    'bedId' | 'bedName' | 'bedType' | 'time' | 'evacuationMethod' | 'receivingCenter'
+    | 'bedId'
+    | 'bedName'
+    | 'bedType'
+    | 'time'
+    | 'evacuationMethod'
+    | 'receivingCenter'
+    | 'clinicalEpisodeId'
   >[];
 }
 
@@ -64,11 +73,18 @@ const projectPatientHistoryRecord = (
           admissionDate: patient.admissionDate,
           admissionOrigin: patient.admissionOrigin,
           admissionTime: patient.admissionTime,
+          ...(patient.clinicalEpisodeId ? { clinicalEpisodeId: patient.clinicalEpisodeId } : {}),
         }
       : null;
     const matchedCrib =
       clinicalCrib && matchesDocument(clinicalCrib.rut, clinicalCrib.documentType)
-        ? { patientName: clinicalCrib.patientName, admissionDate: clinicalCrib.admissionDate }
+        ? {
+            patientName: clinicalCrib.patientName,
+            admissionDate: clinicalCrib.admissionDate,
+            ...(clinicalCrib.clinicalEpisodeId
+              ? { clinicalEpisodeId: clinicalCrib.clinicalEpisodeId }
+              : {}),
+          }
         : null;
     if (matchedPatient || matchedCrib)
       beds.push({ bedId, patient: matchedPatient, crib: matchedCrib });
@@ -83,24 +99,36 @@ const projectPatientHistoryRecord = (
     beds,
     discharges: (record.discharges ?? [])
       .filter(matchesMovement)
-      .map(({ bedId, bedName, bedType, time, status, dischargeType }) => ({
+      .map(({ bedId, bedName, bedType, time, status, dischargeType, clinicalEpisodeId }) => ({
         bedId,
         bedName,
         bedType,
         time,
         status,
         dischargeType,
+        ...(clinicalEpisodeId ? { clinicalEpisodeId } : {}),
       })),
     transfers: (record.transfers ?? [])
       .filter(matchesMovement)
-      .map(({ bedId, bedName, bedType, time, evacuationMethod, receivingCenter }) => ({
-        bedId,
-        bedName,
-        bedType,
-        time,
-        evacuationMethod,
-        receivingCenter,
-      })),
+      .map(
+        ({
+          bedId,
+          bedName,
+          bedType,
+          time,
+          evacuationMethod,
+          receivingCenter,
+          clinicalEpisodeId,
+        }) => ({
+          bedId,
+          bedName,
+          bedType,
+          time,
+          evacuationMethod,
+          receivingCenter,
+          ...(clinicalEpisodeId ? { clinicalEpisodeId } : {}),
+        })
+      ),
   };
 };
 

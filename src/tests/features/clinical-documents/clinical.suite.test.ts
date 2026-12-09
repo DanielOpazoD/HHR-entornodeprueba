@@ -132,6 +132,12 @@ describe('clinicalAttachmentPathController', () => {
       expect(normalizeClinicalAttachmentRutKey('  9.876.543-K ')).toBe('9876543-k');
     });
 
+    it('preserves full alphanumeric passport keys instead of stripping letters to digits', () => {
+      expect(normalizeClinicalAttachmentRutKey('C6XXXVHG5')).toBe('c6xxxvhg5');
+      expect(normalizeClinicalAttachmentRutKey('  AB-12345  ')).toBe('ab-12345');
+      expect(normalizeClinicalAttachmentRutKey('ABCDEF')).toBe('abcdef');
+    });
+
     it('sanitizes filenames while preserving useful extensions', () => {
       expect(sanitizeClinicalAttachmentFileName(' Eco abdomen final (1).PDF ')).toBe(
         'Eco-abdomen-final-1.PDF'

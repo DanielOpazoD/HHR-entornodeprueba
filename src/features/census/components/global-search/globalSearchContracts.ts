@@ -58,6 +58,7 @@ export interface GroupedEpisode {
   diagnosis: string;
   bedName: string;
   daysOfStay: number | null;
+  clinicalEpisodeId?: string;
 }
 
 export interface PatientEpisodeTimelineState {
@@ -92,7 +93,7 @@ export interface UseGlobalPatientSearchReturn {
   /** Clinical documents loaded per episode key */
   episodeDocuments: Record<string, EpisodeDocuments>;
   /** Load clinical documents for a given episode key */
-  loadEpisodeDocuments: (episodeKey: string) => void;
+  loadEpisodeDocuments: (episodeKey: string, clinicalEpisodeId?: string) => void;
   /** Download a clinical document as PDF by its Firestore ID */
   downloadDocumentPdf: (docId: string, docType: string) => Promise<void>;
   /** Index of the currently highlighted result for keyboard nav */

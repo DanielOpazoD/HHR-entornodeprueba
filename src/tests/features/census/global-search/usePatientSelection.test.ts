@@ -100,6 +100,104 @@ describe('usePatientSelection', () => {
     );
   });
 
+  it('searches passport patients with documentType Pasaporte and resolves canonical clinicalEpisodeId documents', async () => {
+    const passportPatient: MasterPatient = {
+      ...basePatient,
+      rut: 'C6XXXVHG5',
+      fullName: 'Van Ackern Ulrich',
+      lastAdmission: '2026-12-06',
+      lastClinicalEpisodeId: 'enc-9001',
+      hospitalizations: [
+        {
+          id: 'ing-pas-1',
+          type: 'Ingreso',
+          date: '2026-12-06',
+          diagnosis: 'Med Interna',
+          bedName: 'R3',
+        },
+      ],
+    };
+    const history: PatientHistoryResult = {
+      patientName: passportPatient.fullName,
+      rut: passportPatient.rut,
+      totalDays: 3,
+      firstSeen: '2026-12-06',
+      lastSeen: '2026-12-09',
+      movements: [
+        {
+          date: '2026-12-06',
+          bedId: 'R3',
+          bedName: 'R3',
+          bedType: 'MEDIA',
+          type: 'admission',
+          clinicalEpisodeId: 'enc-9001',
+        },
+      ],
+    };
+
+    mockGetPatientMovementHistory.mockResolvedValue({ history, source: 'server' });
+    mockListClinicalDocumentsByEpisode.mockImplementation(async (episodeKey: string) =>
+      episodeKey === 'enc-9001'
+        ? [
+            {
+              id: 'doc-passport-1',
+              episodeKey: 'enc-9001',
+              patientRut: 'C6XXXVHG5',
+              documentType: 'epicrisis',
+              status: 'draft',
+              audit: {
+                createdAt: '2026-12-08T10:00:00.000Z',
+                updatedAt: '2026-12-08T10:30:00.000Z',
+                createdBy: { displayName: 'Medico' },
+              },
+            },
+            {
+              id: 'doc-archived',
+              episodeKey: 'enc-9001',
+              patientRut: 'C6XXXVHG5',
+              documentType: 'epicrisis',
+              status: 'archived',
+            },
+            {
+              id: 'doc-other-passport',
+              episodeKey: 'enc-9001',
+              patientRut: 'A6B5',
+              documentType: 'epicrisis',
+              status: 'draft',
+            },
+          ]
+        : []
+    );
+
+    const { result } = renderHook(() => usePatientSelection());
+
+    await act(async () => {
+      await result.current.selectPatient(passportPatient);
+    });
+
+    expect(mockGetPatientMovementHistory).toHaveBeenCalledWith(
+      'C6XXXVHG5',
+      expect.objectContaining({ documentType: 'Pasaporte', forceFullRemoteHydration: true })
+    );
+    expect(
+      result.current.selectedPatient?.timelineState.groupedEpisodes[0]?.clinicalEpisodeId
+    ).toBe('enc-9001');
+
+    const compositeKey = 'C6XXXVHG5__2026-12-06';
+    await act(async () => {
+      await result.current.loadEpisodeDocuments(compositeKey, 'enc-9001');
+    });
+
+    expect(mockListClinicalDocumentsByEpisode).toHaveBeenCalledWith('enc-9001');
+    expect(result.current.episodeDocuments[compositeKey]?.docs).toEqual([
+      expect.objectContaining({
+        id: 'doc-passport-1',
+        episodeKey: 'enc-9001',
+        documentType: 'epicrisis',
+      }),
+    ]);
+  });
+
   it('reuses an in-flight history lookup when the same patient is selected twice', async () => {
     let resolveHistory: (history: PatientHistoryResult) => void = () => undefined;
     const historyPromise = new Promise<PatientHistoryResult>(resolve => {

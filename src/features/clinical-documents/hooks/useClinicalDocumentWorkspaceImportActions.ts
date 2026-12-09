@@ -122,7 +122,8 @@ export const useClinicalDocumentWorkspaceImportActions = ({
         const actor = buildClinicalDocumentActor(user, role);
         const importDraftOutcome = prepareClinicalDocumentJsonImportDraft(
           await readClinicalDocumentJsonFileText(file),
-          actor
+          actor,
+          { hospitalId, episode }
         );
         const importError = resolveClinicalDocumentOutcomeError(
           importDraftOutcome,

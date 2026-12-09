@@ -23,6 +23,8 @@ import {
   parsePatientSelectionEpisodeLookupKey,
   summarizeClinicalDocuments,
 } from '@/features/census/components/global-search/patientSelectionDocumentController';
+import { doesClinicalDocumentMatchPatientIdentity } from '@/domain/clinical-episode/clinicalEpisode';
+import { hasNonRutLetter } from '@/utils/rutUtils';
 import { globalPatientSearchLogger } from '@/hooks/hookLoggers';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
@@ -56,7 +58,7 @@ export interface UsePatientSelectionReturn {
   selectPatient: (patient: MasterPatient) => void;
   clearSelection: () => void;
   episodeDocuments: Record<string, EpisodeDocuments>;
-  loadEpisodeDocuments: (episodeKey: string) => void;
+  loadEpisodeDocuments: (episodeKey: string, clinicalEpisodeId?: string) => void;
   downloadDocumentPdf: (docId: string, docType: string) => Promise<void>;
   resetSelection: () => void;
 }
@@ -125,7 +127,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
         const promise = loadPatientHistory()
           .then(historyModule =>
             historyModule.getPatientMovementHistoryDetailed(patient.rut, {
-              documentType: 'RUT',
+              documentType: hasNonRutLetter(patient.rut) ? 'Pasaporte' : 'RUT',
               forceFullRemoteHydration: true,
               hospitalizationHints: patient.hospitalizations ?? [],
               lastAdmission: patient.lastAdmission,
@@ -195,7 +197,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
   }, [cancelHistory]);
 
   const loadEpisodeDocuments = useCallback(
-    async (compositeKey: string) => {
+    async (compositeKey: string, explicitClinicalEpisodeId?: string) => {
       const parsed = parsePatientSelectionEpisodeLookupKey(compositeKey);
       if (!parsed) {
         globalPatientSearchLogger.warn(`Malformed episode key: ${compositeKey}`);
@@ -211,6 +213,20 @@ export function usePatientSelection(): UsePatientSelectionReturn {
           .filter(episode => episode.admission.type === 'Ingreso')
           .map(episode => episode.admission.date),
       ]);
+      const matchedGroupedEpisode = selectedPatient?.timelineState.groupedEpisodes.find(
+        episode =>
+          episode.admission.type === 'Ingreso' && episode.admission.date === parsed.admissionDate
+      );
+      const masterCanonicalEpisodeId =
+        selectedPatient?.master.lastClinicalEpisodeId?.trim() &&
+        (!selectedPatient.master.lastAdmission ||
+          selectedPatient.master.lastAdmission === parsed.admissionDate)
+          ? selectedPatient.master.lastClinicalEpisodeId.trim()
+          : undefined;
+      const canonicalEpisodeId =
+        explicitClinicalEpisodeId?.trim() ||
+        matchedGroupedEpisode?.clinicalEpisodeId?.trim() ||
+        masterCanonicalEpisodeId;
 
       setEpisodeDocuments(prev => {
         if (prev[compositeKey]?.isLoading || prev[compositeKey]?.docs.length) return prev;
@@ -222,28 +238,52 @@ export function usePatientSelection(): UsePatientSelectionReturn {
         const candidateKeys = buildPatientSelectionDocumentLookupKeys(parsed);
 
         let foundDocs: ClinicalDocSummary[] = [];
-        for (const candidateKey of candidateKeys) {
+        if (canonicalEpisodeId) {
           if (revision !== selectionRevisionRef.current) return;
-          const candidateDate = parsePatientSelectionEpisodeLookupKey(candidateKey)?.admissionDate;
-          const exactDay = candidateDate === parsed.admissionDate;
-          if (!candidateDate || (!exactDay && admissionDates.has(candidateDate))) continue;
-          const records = await docMod.ClinicalDocumentRepository.listByEpisode(candidateKey);
-          // An adjacent key is only a lookup hint. The saved admission or originating census
-          // must place a legacy document in the requested stay.
-          const docs = records.filter(document => {
-            if (!exactDay)
+          const canonicalRecords =
+            await docMod.ClinicalDocumentRepository.listByEpisode(canonicalEpisodeId);
+          const activeCanonicalDocs = canonicalRecords.filter(
+            document =>
+              document.status !== 'archived' &&
+              doesClinicalDocumentMatchPatientIdentity(document, parsed.rut)
+          );
+          if (activeCanonicalDocs.length > 0) {
+            foundDocs = summarizeClinicalDocuments(activeCanonicalDocs, canonicalEpisodeId);
+          }
+        }
+
+        if (foundDocs.length === 0) {
+          for (const candidateKey of candidateKeys) {
+            if (revision !== selectionRevisionRef.current) return;
+            const candidateDate =
+              parsePatientSelectionEpisodeLookupKey(candidateKey)?.admissionDate;
+            const exactDay = candidateDate === parsed.admissionDate;
+            if (!candidateDate || (!exactDay && admissionDates.has(candidateDate))) continue;
+            const records = await docMod.ClinicalDocumentRepository.listByEpisode(candidateKey);
+            // An adjacent key is only a lookup hint. The saved admission or originating census
+            // must place a legacy document in the requested stay.
+            const docs = records.filter(document => {
+              if (
+                document.status === 'archived' ||
+                !doesClinicalDocumentMatchPatientIdentity(document, parsed.rut)
+              ) {
+                return false;
+              }
+              if (!exactDay)
+                return (
+                  (document.admissionDate || document.sourceDailyRecordDate) ===
+                  parsed.admissionDate
+                );
               return (
-                (document.admissionDate || document.sourceDailyRecordDate) === parsed.admissionDate
+                !document.admissionDate ||
+                document.admissionDate === parsed.admissionDate ||
+                !admissionDates.has(document.admissionDate)
               );
-            return (
-              !document.admissionDate ||
-              document.admissionDate === parsed.admissionDate ||
-              !admissionDates.has(document.admissionDate)
-            );
-          });
-          if (docs.length > 0) {
-            foundDocs = summarizeClinicalDocuments(docs, candidateKey);
-            break;
+            });
+            if (docs.length > 0) {
+              foundDocs = summarizeClinicalDocuments(docs, candidateKey);
+              break;
+            }
           }
         }
 

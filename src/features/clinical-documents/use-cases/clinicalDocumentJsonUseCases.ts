@@ -2,6 +2,7 @@ import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
 } from '@/domain/clinical-documents/entities';
+import type { ClinicalDocumentEpisodeContext } from '@/features/clinical-documents/domain/clinicalDocumentEpisodeTypes';
 import { safeParseClinicalDocumentRecord } from '@/domain/clinical-documents/runtimeContracts';
 import { duplicateClinicalDocumentDraft } from '../domain/factories';
 import { hydrateClinicalDocumentRecord } from '@/domain/clinical-documents/compatibility';
@@ -65,7 +66,11 @@ export const stringifyClinicalDocumentJsonExport = (
 
 export const prepareClinicalDocumentJsonImportDraft = (
   rawJson: string,
-  actor: ClinicalDocumentAuditActor
+  actor: ClinicalDocumentAuditActor,
+  targetContext?: {
+    hospitalId?: string;
+    episode?: ClinicalDocumentEpisodeContext;
+  }
 ): ApplicationOutcome<ClinicalDocumentRecord | null> => {
   let payload: unknown;
 
@@ -96,8 +101,20 @@ export const prepareClinicalDocumentJsonImportDraft = (
     }
 
     const importedDraft = duplicateClinicalDocumentDraft(parsed.data, actor);
+    const targetEpisode = targetContext?.episode;
     return createApplicationSuccess({
       ...importedDraft,
+      ...(targetContext?.hospitalId ? { hospitalId: targetContext.hospitalId } : {}),
+      ...(targetEpisode
+        ? {
+            episodeKey: targetEpisode.episodeKey,
+            patientRut: targetEpisode.patientRut,
+            patientName: targetEpisode.patientName,
+            admissionDate: targetEpisode.admissionDate,
+            sourceDailyRecordDate: targetEpisode.sourceDailyRecordDate,
+            sourceBedId: targetEpisode.sourceBedId,
+          }
+        : {}),
       title: buildImportedClinicalDocumentTitle(parsed.data.title),
     });
   } catch {

@@ -165,10 +165,29 @@ const buildClosingEventFromHistory = (
   };
 };
 
+const resolveEpisodeClinicalIdFromHistory = (
+  episode: GroupedEpisode,
+  history: PatientHistoryResult
+): string | undefined => {
+  const startDate = episode.admission.date;
+  const endDate = episode.discharge?.date;
+  const matching = history.movements
+    .filter(
+      movement =>
+        Boolean(movement.clinicalEpisodeId?.trim()) &&
+        movement.date >= startDate &&
+        (!endDate || movement.date <= endDate)
+    )
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  return matching[matching.length - 1]?.clinicalEpisodeId?.trim() || undefined;
+};
+
 /**
  * Reconciles grouped episodes from PatientMaster with the concrete movement
  * history loaded from daily records. This closes stale "open" episodes when
- * the history already shows a discharge/transfer for the same admission.
+ * the history already shows a discharge/transfer for the same admission, and
+ * attaches the canonical Rayen `clinicalEpisodeId` when observed in history.
  */
 export const reconcileGroupedEpisodesWithHistory = (
   episodes: GroupedEpisode[],
@@ -179,15 +198,18 @@ export const reconcileGroupedEpisodesWithHistory = (
   }
 
   return episodes.map(episode => {
-    if (episode.discharge || episode.admission.type !== 'Ingreso') {
-      return episode;
-    }
+    const reconciled =
+      !episode.discharge && episode.admission.type === 'Ingreso'
+        ? (() => {
+            const historyClosingEvent = buildClosingEventFromHistory(episode, history);
+            return historyClosingEvent
+              ? buildClosedEpisode(episode.admission, historyClosingEvent)
+              : episode;
+          })()
+        : episode;
 
-    const historyClosingEvent = buildClosingEventFromHistory(episode, history);
-    if (!historyClosingEvent) {
-      return episode;
-    }
-
-    return buildClosedEpisode(episode.admission, historyClosingEvent);
+    const clinicalEpisodeId =
+      reconciled.clinicalEpisodeId || resolveEpisodeClinicalIdFromHistory(reconciled, history);
+    return clinicalEpisodeId ? { ...reconciled, clinicalEpisodeId } : reconciled;
   });
 };

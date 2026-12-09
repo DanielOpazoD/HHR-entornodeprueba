@@ -5,6 +5,7 @@ import {
   normalizeDateOnly,
   resolveClinicalDayForDateTime,
 } from '@/utils/clinicalDayUtils';
+import { documentIdentityKey, isSameDocument } from '@/utils/rutUtils';
 
 export interface ClinicalEpisode {
   patientRut: string;
@@ -35,6 +36,59 @@ export interface LegacyClinicalEpisodeKeyParts {
   admissionDate: string;
   admissionTime?: string;
 }
+
+export interface ClinicalDocumentIdentitySource {
+  patientRut?: string;
+  patientFields?: ReadonlyArray<{ id: string; value?: string }>;
+}
+
+const hasMeaningfulClinicalDocumentIdentifier = (value?: string): boolean =>
+  Boolean(documentIdentityKey(value));
+
+/**
+ * Resolves the canonical patient identifier carried by a clinical document,
+ * preferring a meaningful `patientRut` and falling back to the `rut`/`patientRut`
+ * header field when `patientRut` is empty or placeholder text (e.g. "SIN RUT").
+ */
+export const resolveClinicalDocumentPatientIdentifier = (
+  document: ClinicalDocumentIdentitySource
+): string | undefined => {
+  if (hasMeaningfulClinicalDocumentIdentifier(document.patientRut)) {
+    return document.patientRut?.trim();
+  }
+
+  const fieldRut = document.patientFields?.find(
+    field => field.id === 'rut' || field.id === 'patientRut'
+  )?.value;
+  if (hasMeaningfulClinicalDocumentIdentifier(fieldRut)) {
+    return fieldRut?.trim();
+  }
+
+  const trimmed = document.patientRut?.trim();
+  return trimmed || undefined;
+};
+
+/**
+ * Single source of truth for matching a clinical document against a bed/patient
+ * identifier across both census presence badges and the clinical documents viewer.
+ * Uses `isSameDocument` so foreign passports (e.g. "C6XXXVHG5") compare by full
+ * alphanumeric identity instead of having letters stripped by `normalizeRut`.
+ */
+export const doesClinicalDocumentMatchPatientIdentity = (
+  document: ClinicalDocumentIdentitySource,
+  currentPatientIdentifier?: string
+): boolean => {
+  if (!hasMeaningfulClinicalDocumentIdentifier(currentPatientIdentifier)) {
+    return true;
+  }
+
+  const resolvedDocumentIdentifier = resolveClinicalDocumentPatientIdentifier(document);
+  if (!hasMeaningfulClinicalDocumentIdentifier(resolvedDocumentIdentifier)) {
+    return true;
+  }
+
+  return isSameDocument(resolvedDocumentIdentifier, currentPatientIdentifier);
+};
 
 export const normalizeClinicalEpisodeTime = (admissionTime?: string): string =>
   String(admissionTime || '').trim();
