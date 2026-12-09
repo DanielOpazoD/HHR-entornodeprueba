@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Camera, RefreshCw } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
+import { useOptionalUI } from '@/context/UIContext';
 import {
   executeUpdatePhotoDescription,
   type EpisodeContext,
@@ -17,8 +19,6 @@ import { PhotoUploadButton } from './PhotoUploadButton';
 import { PhotoUploadModal, subscribePhotoUploadCompletions } from './PhotoUploadModal';
 import { generateConsentPdf } from '../services/consentPdfGenerator';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
-import { WoundCareToast } from './WoundCareToast';
-import { WoundCareErrorBoundary } from './WoundCareErrorBoundary';
 import { WoundCareEpisodeSection } from './WoundCareEpisodeSection';
 import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -79,13 +79,13 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
   episodeContext,
   readOnly = false,
 }) => {
+  const ui = useOptionalUI();
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [selectedPhotoDraft, setSelectedPhotoDraft] = useState<{
     file: File;
     episodeKey: string;
   } | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const scopeReset = useChangedOnRender([patientRut, isOpen]);
   if (scopeReset && (!isOpen || showConsentModal || showPhotoModal || selectedPhotoDraft)) {
     setShowConsentModal(false);
@@ -139,7 +139,7 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
     setShowPhotoModal(true);
   };
 
-  const showToast = (msg: string) => setToastMessage(msg);
+  const showToast = useCallback((msg: string) => ui?.success(msg), [ui]);
 
   const isSameActivePatient = (targetPatientRut: string) =>
     activeScopeRef.current.mounted &&
@@ -231,7 +231,7 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
       unsubscribeConsentCompletions();
       unsubscribePhotoCompletions();
     };
-  }, [applyUploadedConsent, applyUploadedPhoto, reload, reloadConsents]);
+  }, [applyUploadedConsent, applyUploadedPhoto, reload, reloadConsents, showToast]);
 
   const currentConsent = episodes.find(e => e.isCurrent)?.consent ?? null;
   const isConsentUploadInFlight = useSyncExternalStore(
@@ -271,7 +271,11 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
         bodyClassName="p-4 space-y-3"
         scrollableBody
       >
-        <WoundCareErrorBoundary patientName={patientName}>
+        <SectionErrorBoundary
+          sectionName={
+            patientName ? `el registro fotográfico de ${patientName}` : 'el registro fotográfico'
+          }
+        >
           <div className="space-y-3">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-12">
@@ -339,7 +343,7 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
               </>
             )}
           </div>
-        </WoundCareErrorBoundary>
+        </SectionErrorBoundary>
       </BaseModal>
 
       {showConsentModal && (
@@ -390,10 +394,6 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
           draftEpisodeKey={selectedPhotoDraft?.episodeKey}
           episodeContext={episodeContext}
         />
-      )}
-
-      {toastMessage && (
-        <WoundCareToast message={toastMessage} onDismiss={() => setToastMessage(null)} />
       )}
     </>
   );

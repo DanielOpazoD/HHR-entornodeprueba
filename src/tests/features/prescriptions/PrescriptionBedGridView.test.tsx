@@ -452,7 +452,9 @@ describe('PrescriptionBedGridView', () => {
     await screen.findByRole('dialog', { name: /vista ampliada/i });
 
     fireEvent.click(screen.getByRole('button', { name: /eliminar receta/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /eliminar respaldo/i }));
+    await screen.findByText(/confirme que el respaldo mensual/i);
+    const confirmButtons = screen.getAllByRole('button', { name: /^eliminar receta$/i });
+    fireEvent.click(confirmButtons.at(-1)!);
 
     await waitFor(() =>
       expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: record.id }))

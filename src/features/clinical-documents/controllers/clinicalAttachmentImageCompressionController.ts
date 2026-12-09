@@ -1,4 +1,5 @@
 import { CLINICAL_ATTACHMENT_DIRECT_IMAGE_MAX_BYTES } from '@/features/clinical-documents/controllers/clinicalAttachmentFilePolicy';
+import { calculateScaledDimensions } from '@/services/images/clientImageCompression';
 import { canvasToBlob } from '@/utils/canvasToBlob';
 
 export type ClinicalAttachmentImageCompressionResult =
@@ -61,10 +62,15 @@ export const compressClinicalAttachmentImage = async (
   try {
     const bitmap = await createBitmap(file);
     const maxWidth = options.maxWidth ?? 1800;
-    const scale = bitmap.width > maxWidth ? maxWidth / bitmap.width : 1;
+    const { width, height } = calculateScaledDimensions(
+      bitmap.width,
+      bitmap.height,
+      maxWidth,
+      Number.POSITIVE_INFINITY
+    );
     const canvas = createCanvas();
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) {
       bitmap.close?.();
@@ -74,7 +80,6 @@ export const compressClinicalAttachmentImage = async (
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close?.();
     const qualityAttempts = buildQualityAttempts(options.quality ?? 0.82);
-
     const contentTypeAttempts = buildContentTypeAttempts(file.type);
 
     for (const quality of qualityAttempts) {

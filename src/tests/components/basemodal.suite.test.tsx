@@ -544,41 +544,39 @@ describe('DateStripDropdownPanel', () => {
       const onExportPDF = vi.fn();
       const { container } = render(
         <div style={{ overflowX: 'auto' }}>
-          <HandoffSaveDropdown
-            onExportPDF={onExportPDF}
-            isBackingUp={false}
-            showFirebaseBackupOption={false}
-          />
+          <HandoffSaveDropdown onExportPDF={onExportPDF} isBackingUp={false} />
         </div>
       );
-      const trigger = screen.getByTitle('Opciones de guardado (PDF/Nube)');
+      const trigger = screen.getByTitle('PDF y respaldo de entrega de turno');
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       fireEvent.click(trigger);
-      const panel = screen.getByRole('group', { name: 'Opciones de guardado' });
+      const panel = screen.getByRole('group', { name: 'PDF y respaldo' });
       expect(container).not.toContainElement(panel);
       expect(document.body).toContainElement(panel);
       expect(trigger).toHaveAttribute('aria-controls', panel.id);
-      const exportAction = screen.getByRole('button', { name: /Descargar PDF/ });
+      const exportAction = screen.getByRole('button', { name: /Descargar y respaldar PDF/ });
       expect(exportAction).toHaveFocus();
       fireEvent.mouseDown(exportAction);
       expect(panel).toBeInTheDocument();
       fireEvent.click(exportAction);
       expect(onExportPDF).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('group', { name: 'Opciones de guardado' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).not.toBeInTheDocument();
     });
 
     it('returns focus to the trigger on Escape and dismisses on an outside click', () => {
       render(<HandoffSaveDropdown onExportPDF={vi.fn()} isBackingUp={false} />);
-      const trigger = screen.getByTitle('Opciones de guardado (PDF/Nube)');
+      const trigger = screen.getByTitle('PDF y respaldo de entrega de turno');
       trigger.focus();
       fireEvent.click(trigger);
-      fireEvent.keyDown(screen.getByRole('button', { name: /Descargar PDF/ }), { key: 'Escape' });
-      expect(screen.queryByRole('group', { name: 'Opciones de guardado' })).not.toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole('button', { name: /Descargar y respaldar PDF/ }), {
+        key: 'Escape',
+      });
+      expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       fireEvent.click(trigger);
       fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('group', { name: 'Opciones de guardado' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).not.toBeInTheDocument();
     });
 
     it('keeps blocked sending disabled and makes its explanation keyboard reachable', () => {

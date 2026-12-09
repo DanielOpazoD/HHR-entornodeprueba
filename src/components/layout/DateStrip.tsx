@@ -183,7 +183,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
   const canShowRoleRestrictedActions = !isGuest && !specialistCensusAccess;
 
   const showBookmarkAction = !isGuest && Boolean(onToggleBookmarks);
-  const showHandoffPdfButton = isHandoffModule && !isGuest && Boolean(onExportPDF);
   const showHandoffSaveDropdown = isHandoffModule && !isGuest;
   const showCensusExcelAction =
     currentModule === 'CENSUS' && canShowRoleRestrictedActions && Boolean(onExportExcel);
@@ -191,7 +190,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
   const showCensusPdfAction = currentModule === 'CENSUS' && Boolean(onExportPDF);
   const hasLeadingActions =
     showBookmarkAction ||
-    showHandoffPdfButton ||
     showHandoffSaveDropdown ||
     showCensusExcelAction ||
     showEmailAction ||
@@ -227,11 +225,9 @@ export const DateStrip: React.FC<DateStripProps> = ({
                   />
                 )}
 
-                {showHandoffPdfButton && onExportPDF && <PdfButton onExportPDF={onExportPDF} />}
-
                 {showHandoffSaveDropdown && (
                   <React.Suspense
-                    fallback={<DateStripActionFallback widthClassName="min-w-[40px]" />}
+                    fallback={<DateStripActionFallback widthClassName="min-w-[64px]" />}
                   >
                     <HandoffSaveDropdown
                       onExportPDF={onExportPDF}
@@ -239,7 +235,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
                       onBackupPDF={onBackupPDF}
                       isArchived={isArchived}
                       isBackingUp={isBackingUp}
-                      showFirebaseBackupOption={false}
                     />
                   </React.Suspense>
                 )}

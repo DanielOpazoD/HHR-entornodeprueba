@@ -1,15 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import {
   act,
   fireEvent,
-  render,
+  render as rtlRender,
   renderHook,
   screen,
   waitFor,
   within,
+  type RenderOptions,
 } from '@testing-library/react';
+import { UIProvider } from '@/context/UIContext';
 import { WoundCareModal } from '@/features/wound-care/components/WoundCareModal';
+
+const render = (ui: ReactNode, options?: Omit<RenderOptions, 'wrapper'>) =>
+  rtlRender(ui, { wrapper: UIProvider, ...options });
 import { useWoundCareUpload } from '@/features/wound-care/hooks/useWoundCareUpload';
 import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import type {
