@@ -31,12 +31,14 @@
         policy.schemaVersion == 1 &&
         policy.revision is int && policy.revision == expectedRevision &&
         policy.updatedAt == request.time && policy.updatedByUid == request.auth.uid &&
-        policy.destinations is map && policy.destinations.keys().hasOnly(['hospital-salvador', 'instituto-nacional-torax', 'hospital-calvo-mackenna', 'instituto-neurocirugia', 'hospital-asistencia-publica']) &&
-        policy.get('validationVersion', 0) == 2 &&
-        'validationId' in policy && policy.validationId is string && policy.validationId.matches('^[A-Za-z0-9_-]{20,80}$') &&
-        transferPaperworkPackAfter(hospitalId, 'hospital-salvador', policy) &&
-        transferPaperworkPackAfter(hospitalId, 'instituto-nacional-torax', policy) &&
-        transferPaperworkPackAfter(hospitalId, 'hospital-calvo-mackenna', policy) &&
-        transferPaperworkPackAfter(hospitalId, 'instituto-neurocirugia', policy) &&
-        transferPaperworkPackAfter(hospitalId, 'hospital-asistencia-publica', policy);
+        policy.destinations is map && policy.destinations.keys().hasOnly(['hospital-salvador', 'instituto-nacional-torax', 'hospital-calvo-mackenna', 'instituto-neurocirugia', 'hospital-asistencia-publica']) && (
+          policy.get('validationVersion', 1) == 2 ? (
+            policy.validationId is string && policy.validationId.matches('^[A-Za-z0-9_-]{20,80}$') &&
+            transferPaperworkPackAfter(hospitalId, 'hospital-salvador', policy) &&
+            transferPaperworkPackAfter(hospitalId, 'instituto-nacional-torax', policy) &&
+            transferPaperworkPackAfter(hospitalId, 'hospital-calvo-mackenna', policy) &&
+            transferPaperworkPackAfter(hospitalId, 'instituto-neurocirugia', policy) &&
+            transferPaperworkPackAfter(hospitalId, 'hospital-asistencia-publica', policy)
+          ) : false
+        );
     }
