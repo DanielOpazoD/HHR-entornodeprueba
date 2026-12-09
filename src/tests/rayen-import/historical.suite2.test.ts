@@ -22,7 +22,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('historicalDepartureAtomicRepair', () => {
   const { evaluateDailyRecordClinicalAuthority } = createRequire(import.meta.url)(
-    '../../../functions/lib/daily-record/dailyRecordClinicalAuthorityPolicy.js'
+    '../../../functions/lib/generated/sharedDailyRecordContracts.cjs'
   );
   const updatePartial = vi.fn<DailyRecordRepositoryPort['updatePartial']>();
   const save = vi.fn<DailyRecordRepositoryPort['save']>();

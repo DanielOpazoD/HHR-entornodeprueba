@@ -109,9 +109,9 @@ describe('rayenConnectionTimingContract', () => {
 describe('rayenEpisodeReferenceCompatibility', () => {
   const require = createRequire(import.meta.url);
   const serverGuard: typeof findPatientErasures =
-    require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js').findPatientErasures;
+    require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs').findPatientErasures;
   const downgradeGuard: (remote: DailyRecord, local: DailyRecord) => unknown[] =
-    require('../../../functions/lib/daily-record/dailyRecordErasureGuard.js').findPersistedEpisodeDowngrades;
+    require('../../../functions/lib/generated/sharedDailyRecordContracts.cjs').findPersistedEpisodeDowngrades;
   const reference = new Date('2026-07-08T20:00:00Z');
   const context = {
     idFactory: () => 'synthetic-movement',

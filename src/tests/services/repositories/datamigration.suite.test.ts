@@ -427,7 +427,7 @@ describe('patientIdentityGuardComposition', () => {
   // They are intentionally not equivalent; this pins where they diverge.
   const require = createRequire(import.meta.url);
   const { findPatientErasures: serverFindPatientErasures } =
-    require('../../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
+    require('../../../../functions/lib/generated/sharedDailyRecordContracts.cjs') as {
       findPatientErasures: typeof findPatientErasures;
     };
 

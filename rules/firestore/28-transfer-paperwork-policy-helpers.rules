@@ -8,44 +8,32 @@
              !document.hidden.hasAny(document.fixed.keys());
     }
 
-    function transferPaperworkSourceAndPhoneFixed(fixed) {
-      return fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-        fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$');
-    }
-
-    function transferPaperworkIaasControlMicrobiologyContacts(fixed) {
-      return fixed.get('iaasInfectionControlName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
-        fixed.get('iaasInfectionControlPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
-        fixed.get('iaasInfectionControlEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-        fixed.get('iaasMicrobiologyName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
-        fixed.get('iaasMicrobiologyPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
-        fixed.get('iaasMicrobiologyEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
-    }
-
-    function transferPaperworkIaasFullContacts(fixed) {
-      return fixed.get('iaasUgcName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
-        fixed.get('iaasUgcPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
-        fixed.get('iaasUgcEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-        transferPaperworkIaasControlMicrobiologyContacts(fixed);
-    }
-
     // Shared by Salvador, Calvo Mackenna, and Instituto de Neurocirugía bed-request forms.
     function transferPaperworkStandardBedPolicy(document) {
       return transferPaperworkDocumentShape(document, 'patientAddress,insuranceDetail,sourceService,bedRequestReason,bedRequestPriority,bedRequestRecipient,bedRequestUnit,preparedBy,formPreparedRole,originPhone,originEmail'.split(','), ['sourceService', 'bedRequestUnit', 'formPreparedRole', 'originPhone', 'originEmail']) &&
-        transferPaperworkSourceAndPhoneFixed(document.fixed) &&
-        document.fixed.get('bedRequestUnit', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-        document.fixed.get('formPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,39}$') &&
-        document.fixed.get('originEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('bedRequestUnit', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('formPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,39}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('originEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
     }
 
     function transferPaperworkSalvadorIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'iaasBasicBed,iaasIntermediateIcu,iaasMicrobiology,iaasMicrobiologySample1,iaasMicrobiologySample2,iaasMicrobiologySample3,iaasCarriageStudy,iaasVre,iaasCarbapenemase,iaasOtherOrganisms,iaasPrecautions,iaasContactPrecautions,iaasAirbornePrecautions,iaasDropletPrecautions,iaasProtectedEnvironment,iaasUgcName,iaasUgcPhone,iaasUgcEmail,iaasInfectionControlName,iaasInfectionControlPhone,iaasInfectionControlEmail,iaasMicrobiologyName,iaasMicrobiologyPhone,iaasMicrobiologyEmail,iaasTreatingTeamName,iaasTreatingTeamPhone,iaasTreatingTeamEmail,iaasPreparedBy,iaasPreparedDate'.split(','), ['iaasUgcName', 'iaasUgcPhone', 'iaasUgcEmail', 'iaasInfectionControlName', 'iaasInfectionControlPhone', 'iaasInfectionControlEmail', 'iaasMicrobiologyName', 'iaasMicrobiologyPhone', 'iaasMicrobiologyEmail']) &&
-        transferPaperworkIaasFullContacts(document.fixed);
+      document.fixed.get('iaasUgcName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasUgcPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasUgcEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('iaasInfectionControlName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasInfectionControlPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasInfectionControlEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('iaasMicrobiologyName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasMicrobiologyPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasMicrobiologyEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
     }
 
     function transferPaperworkSalvadorCovidPolicy(document) {
       return transferPaperworkDocumentShape(document, 'covidContact,covidCough,covidFever,covidTasteSmellLoss,covidHeadache,covidPreparedBy,covidPreparedRole'.split(','), ['covidPreparedRole']) &&
-        document.fixed.get('covidPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,29}$');
+      document.fixed.get('covidPreparedRole', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,29}$');
     }
 
     function transferPaperworkSalvadorAmbulancePolicy(document) {
@@ -63,18 +51,25 @@
 
     function transferPaperworkToraxBedPolicy(document) {
       return transferPaperworkDocumentShape(document, 'sourceService,familyPhone,toraxReason,toraxBedType,toraxCudyr,toraxGlasgow,iaasPrecautions,toraxPrecautionsType,ambulanceOxygen,toraxOxygenType,toraxFio2,toraxVasoactive,toraxVasoactiveDetail,toraxDialysis,toraxParenteral,toraxParenteralDays,toraxRestraints,toraxRestraintsDetail,toraxMonitor,toraxDeviceCvc,toraxDeviceCvcDays,toraxDeviceCup,toraxDeviceCupDays,toraxDeviceIrrigation,toraxDeviceIrrigationDays,toraxDeviceSny,toraxDeviceSnyDays,toraxDeviceSng,toraxDeviceSngDays,toraxDeviceArterial,toraxDeviceArterialDays,toraxDeviceReservoir,toraxDeviceReservoirDays,toraxDeviceVvp,toraxDeviceVvpDays,toraxDeviceOstomy,toraxDeviceOstomyDays,toraxDeviceOther,toraxDeviceOtherDays,toraxWoundSacral,toraxWoundSacralDetail,toraxWoundLegs,toraxWoundLegsDetail,toraxWoundArms,toraxWoundArmsDetail,toraxWoundOccipital,toraxWoundOccipitalDetail,toraxWoundOther,toraxWoundOtherDetail,toraxCovidContact,covidCough,toraxDyspnea,covidFever,toraxAnosmia,toraxAgeusia,covidHeadache,toraxOtherSymptoms,toraxExams,preparedBy,originPhone'.split(','), ['sourceService', 'originPhone']) &&
-        transferPaperworkSourceAndPhoneFixed(document.fixed);
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$');
     }
 
     function transferPaperworkToraxIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'sourceService,hospitalizationDays,iaasInfectionControlName,iaasInfectionControlPhone,iaasInfectionControlEmail,iaasMicrobiologyName,iaasMicrobiologyPhone,iaasMicrobiologyEmail,iaasTreatingTeamName,iaasTreatingTeamPhone,iaasTreatingTeamEmail,iaasMicrobiology,iaasPrecautions,iaasContactPrecautions,iaasDropletPrecautions,iaasAirbornePrecautions,iaasOtherPrecautions,organismSamrColonizationStatus,organismSamrInfectionStatus,organismSamrSite,organismSamrTreatment,organismVreColonizationStatus,organismVreInfectionStatus,organismVreSite,organismVreTreatment,organismCdiffColonizationStatus,organismCdiffInfectionStatus,organismCdiffSite,organismCdiffTreatment,organismAcinetobacterColonizationStatus,organismAcinetobacterInfectionStatus,organismAcinetobacterSite,organismAcinetobacterTreatment,organismKlebsiellaColonizationStatus,organismKlebsiellaInfectionStatus,organismKlebsiellaSite,organismKlebsiellaTreatment,organismEnterobacterColonizationStatus,organismEnterobacterInfectionStatus,organismEnterobacterSite,organismEnterobacterTreatment,organismPseudomonasColonizationStatus,organismPseudomonasInfectionStatus,organismPseudomonasSite,organismPseudomonasTreatment,organismSerratiaColonizationStatus,organismSerratiaInfectionStatus,organismSerratiaSite,organismSerratiaTreatment,organismStenotrophomonasColonizationStatus,organismStenotrophomonasInfectionStatus,organismStenotrophomonasSite,organismStenotrophomonasTreatment,organismCarbapenemaseColonizationStatus,organismCarbapenemaseInfectionStatus,organismCarbapenemaseSite,organismCarbapenemaseTreatment,organismOtherName,organismOtherColonizationStatus,organismOtherInfectionStatus,organismOtherSite,organismOtherTreatment,ambulancePhysician'.split(','), ['sourceService', 'iaasInfectionControlName', 'iaasInfectionControlPhone', 'iaasInfectionControlEmail', 'iaasMicrobiologyName', 'iaasMicrobiologyPhone', 'iaasMicrobiologyEmail']) &&
-        document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
-        transferPaperworkIaasControlMicrobiologyContacts(document.fixed);
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('iaasInfectionControlName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasInfectionControlPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasInfectionControlEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('iaasMicrobiologyName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasMicrobiologyPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasMicrobiologyEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
     }
 
     function transferPaperworkToraxAmbulancePolicy(document) {
       return transferPaperworkDocumentShape(document, 'sourceService,originPhone,ambulancePhysician,preparedBy,intAmbulanceType,intAmbulanceFrom,intAmbulanceCommune,intAmbulanceReason,intAmbulanceOtherReason,ambulanceOxygen,intOxygenFlow,ambulanceLying,ambulanceSeated,intAuthorizingPhysician,intAuthorizingRut'.split(','), ['sourceService', 'originPhone']) &&
-        transferPaperworkSourceAndPhoneFixed(document.fixed);
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$');
     }
 
     function transferPaperworkInstitutoNacionalToraxPolicy(documents) {
@@ -87,7 +82,15 @@
 
     function transferPaperworkCalvoIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'iaasMicrobiology,iaasPrecautions,iaasContactPrecautions,iaasDropletPrecautions,iaasAirbornePrecautions,iaasProtectedEnvironment,iaasAgentSummary,organismAcinetobacterColonization,organismAcinetobacterInfection,organismAcinetobacterSite,organismAcinetobacterTreatment,organismPseudomonasColonization,organismPseudomonasInfection,organismPseudomonasSite,organismPseudomonasTreatment,organismSamrColonization,organismSamrInfection,organismSamrSite,organismSamrTreatment,organismVreColonization,organismVreInfection,organismVreSite,organismVreTreatment,organismCdiffColonization,organismCdiffInfection,organismCdiffSite,organismCdiffTreatment,organismKlebsiellaColonization,organismKlebsiellaInfection,organismKlebsiellaSite,organismKlebsiellaTreatment,organismEnterobacterColonization,organismEnterobacterInfection,organismEnterobacterSite,organismEnterobacterTreatment,organismProteusColonization,organismProteusInfection,organismProteusSite,organismProteusTreatment,organismEcoliColonization,organismEcoliInfection,organismEcoliSite,organismEcoliTreatment,organismSerratiaColonization,organismSerratiaInfection,organismSerratiaSite,organismSerratiaTreatment,organismOtherName,organismOtherColonization,organismOtherInfection,organismOtherSite,organismOtherTreatment,iaasUgcName,iaasUgcPhone,iaasUgcEmail,iaasInfectionControlName,iaasInfectionControlPhone,iaasInfectionControlEmail,iaasMicrobiologyName,iaasMicrobiologyPhone,iaasMicrobiologyEmail,iaasTreatingTeamName,iaasTreatingTeamPhone,iaasTreatingTeamEmail,preparedBy'.split(','), ['iaasUgcName', 'iaasUgcPhone', 'iaasUgcEmail', 'iaasInfectionControlName', 'iaasInfectionControlPhone', 'iaasInfectionControlEmail', 'iaasMicrobiologyName', 'iaasMicrobiologyPhone', 'iaasMicrobiologyEmail']) &&
-        transferPaperworkIaasFullContacts(document.fixed);
+      document.fixed.get('iaasUgcName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasUgcPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasUgcEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('iaasInfectionControlName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasInfectionControlPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasInfectionControlEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('iaasMicrobiologyName', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,43}$') &&
+      document.fixed.get('iaasMicrobiologyPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$') &&
+      document.fixed.get('iaasMicrobiologyEmail', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
     }
 
     function transferPaperworkHospitalCalvoMackennaPolicy(documents) {
@@ -99,7 +102,8 @@
 
     function transferPaperworkIncaIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'patientCommune,sourceService,covidTest,covidTestDate,covidTestResult,iaasPrecautions,iaasContactPrecautions,iaasDropletPrecautions,iaasAirbornePrecautions,iaasOtherPrecautions,iaasMicrobiology,iaasCarbapenemaseSwab,organismSamrColonization,organismSamrInfection,organismSamrSite,organismSamrTreatment,organismVreColonization,organismVreInfection,organismVreSite,organismVreTreatment,organismCdiffColonization,organismCdiffInfection,organismCdiffSite,organismCdiffTreatment,organismAcinetobacterColonization,organismAcinetobacterInfection,organismAcinetobacterSite,organismAcinetobacterTreatment,organismKlebsiellaColonization,organismKlebsiellaInfection,organismKlebsiellaSite,organismKlebsiellaTreatment,organismEnterobacterColonization,organismEnterobacterInfection,organismEnterobacterSite,organismEnterobacterTreatment,organismPseudomonasColonization,organismPseudomonasInfection,organismPseudomonasSite,organismPseudomonasTreatment,organismSerratiaColonization,organismSerratiaInfection,organismSerratiaSite,organismSerratiaTreatment,organismCarbapenemaseColonization,organismCarbapenemaseInfection,organismCarbapenemaseSite,organismCarbapenemaseTreatment,organismOtherName,organismOtherColonization,organismOtherInfection,organismOtherSite,organismOtherTreatment,deviceCup,deviceCupDetail,deviceCvc,deviceCvcDetail,deviceVmi,deviceVmiDetail,deviceTqt,deviceTqtDetail,deviceDve,deviceDveDetail,deviceSpinal,deviceSpinalDetail,deviceOther1,deviceOther1Detail,deviceOther2,deviceOther2Detail,ambulancePhysician,preparedBy,originPhone'.split(','), ['sourceService', 'originPhone']) &&
-        transferPaperworkSourceAndPhoneFixed(document.fixed);
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$') &&
+      document.fixed.get('originPhone', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,23}$');
     }
 
     function transferPaperworkInstitutoNeurocirugiaPolicy(documents) {
@@ -111,7 +115,7 @@
 
     function transferPaperworkHuapIaasPolicy(document) {
       return transferPaperworkDocumentShape(document, 'formTime,huapDiagnosisSummary,sourceService,iaasCritical30Days,iaasCriticalUnit,iaasPrecautions,iaasContactPrecautions,iaasDropletPrecautions,iaasAirbornePrecautions,iaasPrecautionsDate,iaasProtectedEnvironment,ssmcCdiffStatus,ssmcCdiffDate,ssmcSamrStatus,ssmcSamrDate,ssmcVreStatus,ssmcVreDate,ssmcOtherAgent,ssmcOtherStatus,ssmcOtherDate,ssmcBleeAgent,ssmcBleeStatus,ssmcBleeDate,ssmcCarbapenemResistantAgent,ssmcCarbapenemResistantStatus,ssmcCarbapenemResistantDate,ssmcCarbapenemaseAgent,ssmcCarbapenemaseStatus,ssmcCarbapenemaseDate,ssmcColistinAgent,ssmcColistinStatus,ssmcColistinDate,ssmcCovidTest,ssmcCovidSymptomsDate,ssmcCovidContactWeek,ssmcCovidContactDate,ssmcSymptoms,preparedBy'.split(','), ['sourceService']) &&
-        document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
+      document.fixed.get('sourceService', '_').matches('^[^[:cntrl:][:space:]][^[:cntrl:]]{0,69}$');
     }
 
     function transferPaperworkHospitalAsistenciaPublicaPolicy(documents) {

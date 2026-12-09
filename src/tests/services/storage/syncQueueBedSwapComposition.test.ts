@@ -19,7 +19,7 @@ import {
 // transition goes through every guard a write meets, plus the real queue transport.
 const require = createRequire(import.meta.url);
 const { findPatientErasures: serverFindPatientErasures } =
-  require('../../../../functions/lib/daily-record/dailyRecordErasureGuard.js') as {
+  require('../../../../functions/lib/generated/sharedDailyRecordContracts.cjs') as {
     findPatientErasures: typeof findPatientErasures;
   };
 

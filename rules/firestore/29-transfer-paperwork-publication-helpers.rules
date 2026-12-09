@@ -29,11 +29,11 @@
       let policy = request.resource.data;
       return policy.keys().hasOnly(['schemaVersion', 'validationVersion', 'validationId', 'revision', 'destinations', 'updatedAt', 'updatedByUid']) &&
         policy.schemaVersion == 1 &&
-        policy.get('validationVersion', 0) == 2 &&
-        policy.get('validationId', '') is string && policy.get('validationId', '').matches('^[A-Za-z0-9_-]{20,80}$') &&
         policy.revision is int && policy.revision == expectedRevision &&
         policy.updatedAt == request.time && policy.updatedByUid == request.auth.uid &&
         policy.destinations is map && policy.destinations.keys().hasOnly(['hospital-salvador', 'instituto-nacional-torax', 'hospital-calvo-mackenna', 'instituto-neurocirugia', 'hospital-asistencia-publica']) &&
+        policy.get('validationVersion', 0) == 2 &&
+        'validationId' in policy && policy.validationId is string && policy.validationId.matches('^[A-Za-z0-9_-]{20,80}$') &&
         transferPaperworkPackAfter(hospitalId, 'hospital-salvador', policy) &&
         transferPaperworkPackAfter(hospitalId, 'instituto-nacional-torax', policy) &&
         transferPaperworkPackAfter(hospitalId, 'hospital-calvo-mackenna', policy) &&
