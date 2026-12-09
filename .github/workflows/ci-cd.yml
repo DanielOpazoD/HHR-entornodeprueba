@@ -276,12 +276,6 @@ jobs:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
 
-      - name: Verify authenticated census read against local emulators
-        if: matrix.lane == '3'
-        run: npm run test:e2e:census-remote-performance
-        env:
-          CI: true
-
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v7

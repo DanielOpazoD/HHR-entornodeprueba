@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
-
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   buildFirestoreRulesCriticalAccessMatrix,
   findCriticalAccessMatrixDrift,
-} from '../../../scripts/firestoreRulesCriticalAccessMatrixSupport.mjs';
+} from '../firestoreRulesCriticalAccessMatrixSupport.mjs';
 
 describe('firestore rules critical access matrix support', () => {
   it('tracks the expected access policy for clinically critical collections', () => {
@@ -29,7 +29,7 @@ describe('firestore rules critical access matrix support', () => {
       }
     `);
 
-    expect(matrix).toEqual([
+    assert.deepEqual(matrix, [
       {
         path: 'dailyRecords',
         read: 'canReadClinicalData()',
@@ -64,8 +64,10 @@ describe('firestore rules critical access matrix support', () => {
       }
     `;
 
-    expect(findCriticalAccessMatrixDrift(rules)).toContain(
-      'dailyRecords create expected canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout() but found canReadClinicalData()'
+    assert.ok(
+      findCriticalAccessMatrixDrift(rules).includes(
+        'dailyRecords create expected canEdit() && !isRayenClinicalWriteFenceActive(hospitalId) && !isSpecialtyDecisionFenceActive(hospitalId) && createsWithoutClinicalDerivedLayout() but found canReadClinicalData()'
+      )
     );
   });
 
@@ -81,10 +83,12 @@ describe('firestore rules critical access matrix support', () => {
     `;
 
     const issues = findCriticalAccessMatrixDrift(rules);
-    expect(issues).toContain('clinicalDerived create expected false but found canEdit()');
-    expect(issues).toContain('clinicalDerived delete expected false but found canEdit()');
-    expect(issues).toContain(
-      'dailyRecords update expected canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout() but found canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId)'
+    assert.ok(issues.includes('clinicalDerived create expected false but found canEdit()'));
+    assert.ok(issues.includes('clinicalDerived delete expected false but found canEdit()'));
+    assert.ok(
+      issues.includes(
+        'dailyRecords update expected canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId) && preservesClinicalDerivedLayout() but found canUpdatePersistedDailyRecord() && preservesServerOwnedClinicalState(hospitalId)'
+      )
     );
   });
 });

@@ -1,17 +1,16 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vitest';
-import { checkClinicalClock } from '../../../scripts/check-clinical-clock.mjs';
+import { afterEach, describe, it } from 'node:test';
+import { checkClinicalClock } from '../check-clinical-clock.mjs';
 
 const GUARD = path.resolve('scripts/check-clinical-clock.mjs');
 const CLOCK_SOURCE = "export const CLINICAL_TIME_ZONE = 'Pacific/Easter';\n";
-const roots: string[] = [];
+const roots = [];
 
-/** A synthetic repository made of `files`. */
-const createRepository = (files: Record<string, string>) => {
+const createRepository = files => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-clinical-clock-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries({
@@ -24,8 +23,7 @@ const createRepository = (files: Record<string, string>) => {
   return root;
 };
 
-/** Runs the guard, in this process, on a synthetic repository made of `files`. */
-const runGuard = (files: Record<string, string>) => {
+const runGuard = files => {
   const result = checkClinicalClock(createRepository(files), {});
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
@@ -39,16 +37,17 @@ describe('check-clinical-clock', () => {
     for (const [source, status] of [
       ['export const a = 1;\n', 0],
       ["\nconst zone = 'Pacific/Easter';\n", 1],
-    ] as const) {
+    ]) {
       const root = createRepository({ 'src/features/a.ts': source });
       const result = spawnSync(process.execPath, [GUARD], {
         cwd: root,
         encoding: 'utf8',
         env: { ...process.env, FOLDER_BOOK_BASE: '' },
       });
-      expect(result.error).toBeUndefined();
-      expect(result.status).toBe(status);
-      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual(
+      assert.equal(result.error, undefined);
+      assert.equal(result.status, status);
+      assert.deepEqual(
+        { status: result.status, stdout: result.stdout, stderr: result.stderr },
         checkClinicalClock(root, {})
       );
     }
@@ -66,8 +65,8 @@ describe('check-clinical-clock', () => {
       'src/tests/a.test.ts': 'const hour = new Date().getHours();\n',
     });
 
-    expect(output).toContain('Clinical clock checks passed');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Clinical clock checks passed'));
+    assert.equal(status, 0);
   });
 
   it('reports the zone literal anywhere but the clock source, Playwright configs included', () => {
@@ -77,28 +76,29 @@ describe('check-clinical-clock', () => {
       'playwright.census.config.ts': "export default { use: { timezoneId: 'Pacific/Easter' } };\n",
     });
 
-    expect(status).toBe(1);
-    expect(output).toContain('[zone-literal] src/features/a.ts:2');
-    expect(output).toContain('[zone-literal] e2e/a.spec.ts:1');
-    expect(output).toContain('[zone-literal] playwright.census.config.ts:1');
-    expect(output).not.toContain('src/utils/clinicalTimeZone.ts');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[zone-literal] src/features/a.ts:2'));
+    assert.ok(output.includes('[zone-literal] e2e/a.spec.ts:1'));
+    assert.ok(output.includes('[zone-literal] playwright.census.config.ts:1'));
+    assert.ok(!output.includes('src/utils/clinicalTimeZone.ts'));
   });
 
   it('reports every UTC "today" in production, unit tests and e2e specs', () => {
-    // Built from parts so this test file does not trip the guard it checks.
-    const utcToday = (cut: string) => ['new Date()', 'toISOString()', cut].join('.');
+    const utcToday = cut => ['new Date()', 'toISOString()', cut].join('.');
     const { output } = runGuard({
       'src/features/a.ts': `const today = ${utcToday("split('T')[0]")};\n`,
       'src/tests/a.test.ts': `const a = ${utcToday('slice(0, 10)')};\n\nconst b = ${utcToday('slice(0, 10)')};\n`,
       'e2e/a.spec.ts': `const day = process.env.E2E_FIXED_DATE ?? ${utcToday('substring(0, 10)')};\n`,
     });
 
-    expect(output).toContain(
-      '[utc-today] src/features/a.ts:1 — use getTodayISO() (hospital calendar) instead of the UTC date'
+    assert.ok(
+      output.includes(
+        '[utc-today] src/features/a.ts:1 — use getTodayISO() (hospital calendar) instead of the UTC date'
+      )
     );
-    expect(output).toContain('[utc-today] src/tests/a.test.ts:1');
-    expect(output).toContain('[utc-today] src/tests/a.test.ts:3');
-    expect(output).toContain('[utc-today] e2e/a.spec.ts:1');
+    assert.ok(output.includes('[utc-today] src/tests/a.test.ts:1'));
+    assert.ok(output.includes('[utc-today] src/tests/a.test.ts:3'));
+    assert.ok(output.includes('[utc-today] e2e/a.spec.ts:1'));
   });
 
   it('reports the device-clock "today" idiom', () => {
@@ -107,12 +107,10 @@ describe('check-clinical-clock', () => {
         'const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);\nconst iso = local.toISOString().split("T")[0];\n',
     });
 
-    expect(output).toContain('[device-clock-today] src/features/a.ts:1');
+    assert.ok(output.includes('[device-clock-today] src/features/a.ts:1'));
   });
 
   it('rejects the pre-fix Functions prescription clock from origin/main', () => {
-    // Exact todayIso excerpt from git show origin/main:functions/lib/prescriptions/prescriptionAccessFunctions.js
-    // at 4a65a7518. Keep the fixture independent of later merges and shallow CI checkouts.
     const source = [
       'const todayIso = () => {',
       '  const now = new Date();',
@@ -122,13 +120,15 @@ describe('check-clinical-clock', () => {
     const { status, output } = runGuard({
       'functions/lib/prescriptions/prescriptionAccessFunctions.js': source,
     });
-    expect(status).toBe(1);
-    expect(output).toContain(
-      '[server-clock-today] functions/lib/prescriptions/prescriptionAccessFunctions.js:2'
+    assert.equal(status, 1);
+    assert.ok(
+      output.includes(
+        '[server-clock-today] functions/lib/prescriptions/prescriptionAccessFunctions.js:2'
+      )
     );
   });
 
-  it.each([
+  for (const source of [
     'new Date(createdAt).getDate()',
     'new Date(Date.now()).getMonth()',
     'const created = new Date(createdAt);\ncreated.getFullYear()',
@@ -138,13 +138,15 @@ describe('check-clinical-clock', () => {
     'const created = new Date(createdAt);\n' +
       'const padding = 0;\n'.repeat(40) +
       'created.getDate()',
-  ])('rejects server-local instant calendar getters: %s', source => {
-    const { status, output } = runGuard({ 'functions/lib/clock.js': source });
-    expect(status).toBe(1);
-    expect(output).toContain('[server-clock-today] functions/lib/clock.js:1');
-  });
+  ]) {
+    it(`rejects server-local instant calendar getters: ${source.split('\n')[0]}`, () => {
+      const { status, output } = runGuard({ 'functions/lib/clock.js': source });
+      assert.equal(status, 1);
+      assert.ok(output.includes('[server-clock-today] functions/lib/clock.js:1'));
+    });
+  }
 
-  it.each([
+  for (const [file, source] of [
     [
       'prescriptionAccessFunctions.js',
       [
@@ -164,28 +166,34 @@ describe('check-clinical-clock', () => {
         'const monthFolderName = buildDriveMonthFolderName(now);',
       ].join('\n'),
     ],
-  ])('rejects the former server calendar code in %s', (file, source) => {
-    const { status, output } = runGuard({ [`functions/lib/${file}`]: source });
-    expect(status).toBe(1);
-    expect(output).toContain(`[server-clock-today] functions/lib/${file}`);
-  });
+  ]) {
+    it(`rejects the former server calendar code in ${file}`, () => {
+      const { status, output } = runGuard({ [`functions/lib/${file}`]: source });
+      assert.equal(status, 1);
+      assert.ok(output.includes(`[server-clock-today] functions/lib/${file}`));
+    });
+  }
 
-  it.each([
+  for (const source of [
     'const day = new Date().getDate();',
     'const created = new Date(createdAt);\nconst year = created.getFullYear();',
     'const today = new Date();\ntoday.setHours(0, 0, 0, 0);',
     'new Date().setHours(0, 0, 0, 0);',
-  ])('rejects device calendar getters or setHours on now or an instant in the app: %s', source => {
-    const { status, output } = runGuard({
-      'src/features/a.ts': source,
-      'src/tests/a.test.ts': 'const day = new Date().getDate();\n',
+  ]) {
+    it(`rejects device calendar getters or setHours on now or an instant in the app: ${source.split('\n')[0]}`, () => {
+      const { status, output } = runGuard({
+        'src/features/a.ts': source,
+        'src/tests/a.test.ts': 'const day = new Date().getDate();\n',
+      });
+      assert.equal(status, 1);
+      assert.ok(
+        output.includes(
+          '[device-calendar-today] src/features/a.ts:1 — use getClinicalCalendarDateISO()'
+        )
+      );
+      assert.ok(!output.includes('src/tests/a.test.ts'));
     });
-    expect(status).toBe(1);
-    expect(output).toContain(
-      '[device-calendar-today] src/features/a.ts:1 — use getClinicalCalendarDateISO()'
-    );
-    expect(output).not.toContain('src/tests/a.test.ts');
-  });
+  }
 
   it('allows app calendar arithmetic, UTC getters and a device calendar exception with a reason', () => {
     const { status, output } = runGuard({
@@ -203,11 +211,11 @@ describe('check-clinical-clock', () => {
       'functions/lib/a.js':
         '// clinical-clock-allow server-clock-today: a reasoned server exception.\nconst f = new Date(createdAt).getDate();\n',
     });
-    expect(status).toBe(1);
-    expect(output).toContain('[device-calendar-today] src/features/a.ts:7');
-    expect(output).toContain('[device-calendar-today] src/features/a.ts:9');
-    expect(output.match(/\[device-calendar-today\]/g)).toHaveLength(2);
-    expect(output).not.toContain('functions/lib/a.js');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[device-calendar-today] src/features/a.ts:7'));
+    assert.ok(output.includes('[device-calendar-today] src/features/a.ts:9'));
+    assert.equal(output.match(/\[device-calendar-today\]/g)?.length, 2);
+    assert.ok(!output.includes('functions/lib/a.js'));
   });
 
   it('keeps the calendar noon anchor in the app and server calendar modules only', () => {
@@ -221,22 +229,25 @@ describe('check-clinical-clock', () => {
       'functions/lib/a.js': anchor,
       'netlify/functions/a.ts': anchor,
     });
-    expect(status).toBe(1);
-    expect(output).toContain(
-      '[hand-calendar-anchor] src/features/a.ts:2 — use addCalendarDays() / diffCalendarDays() / isCalendarDate() / calendarDayAtUtcNoon() from src/utils/clinicalDateUtils'
+    assert.equal(status, 1);
+    assert.ok(
+      output.includes(
+        '[hand-calendar-anchor] src/features/a.ts:2 — use addCalendarDays() / diffCalendarDays() / isCalendarDate() / calendarDayAtUtcNoon() from src/utils/clinicalDateUtils'
+      )
     );
-    expect(output).toContain('[hand-calendar-anchor] src/features/b.ts:1');
-    expect(output).toContain('[hand-calendar-anchor] netlify/functions/a.ts:1');
-    expect(output).toContain(
-      '[hand-calendar-anchor] functions/lib/a.js:1 — use addCalendarDays() / isCalendarDay() / calendarDayAtUtcNoon() from functions/lib/hospitalCalendarDay'
+    assert.ok(output.includes('[hand-calendar-anchor] src/features/b.ts:1'));
+    assert.ok(output.includes('[hand-calendar-anchor] netlify/functions/a.ts:1'));
+    assert.ok(
+      output.includes(
+        '[hand-calendar-anchor] functions/lib/a.js:1 — use addCalendarDays() / isCalendarDay() / calendarDayAtUtcNoon() from functions/lib/hospitalCalendarDay'
+      )
     );
-    expect(output.match(/\[hand-calendar-anchor\]/g)).toHaveLength(4);
+    assert.equal(output.match(/\[hand-calendar-anchor\]/g)?.length, 4);
   });
 
   it('keeps the shift hours in the shift schedule and accepts a named hour with its reason', () => {
     const { status, output } = runGuard({
       'src/utils/clinicalDayScheduleUtils.ts': "const START = '08:00';\nconst NIGHT = 20 * 60;\n",
-      // The attribution fallback and handoff defaults before W15-CLK1.
       'src/hooks/a.ts': [
         'const schedule = { dayStart: \'08:00\', nightEnd: "09:00" };',
         'const nightStartMinutes = 20 * 60;',
@@ -255,9 +266,11 @@ describe('check-clinical-clock', () => {
       ].join('\n'),
       'src/tests/d.test.ts': "expect(isWithinDayShift('08:00')).toBe(true);\n",
     });
-    expect(status).toBe(1);
-    expect(output).toContain(
-      '[shift-start-literal] src/hooks/a.ts:1 — the shift hours live in src/utils/clinicalDayScheduleUtils.ts: use getShiftSchedule(), resolveClinicalDayBounds(), getCurrentShift(), DEFAULT_SHIFT_SCHEDULE or NIGHT_SHIFT_START_MINUTES from src/utils/clinicalDayUtils; an hour with another meaning gets its own named constant behind clinical-clock-allow shift-start-literal: <reason>'
+    assert.equal(status, 1);
+    assert.ok(
+      output.includes(
+        '[shift-start-literal] src/hooks/a.ts:1 — the shift hours live in src/utils/clinicalDayScheduleUtils.ts: use getShiftSchedule(), resolveClinicalDayBounds(), getCurrentShift(), DEFAULT_SHIFT_SCHEDULE or NIGHT_SHIFT_START_MINUTES from src/utils/clinicalDayUtils; an hour with another meaning gets its own named constant behind clinical-clock-allow shift-start-literal: <reason>'
+      )
     );
     for (const location of [
       'src/hooks/a.ts:2',
@@ -266,13 +279,12 @@ describe('check-clinical-clock', () => {
       'netlify/functions/b.ts:1',
       'src/features/c.ts:7',
     ])
-      expect(output).toContain(`[shift-start-literal] ${location} `);
-    expect(output.match(/\[shift-start-literal\]/g)).toHaveLength(6);
+      assert.ok(output.includes(`[shift-start-literal] ${location} `));
+    assert.equal(output.match(/\[shift-start-literal\]/g)?.length, 6);
   });
 
   it('reports a zone-less wall-clock time read as an instant and names the hospital clock', () => {
     const { status, output } = runGuard({
-      // The nurse window before 2026-11-17 (previousDayCorrections.ts).
       'src/features/a.ts': [
         'export const canWrite = (day: string, isAdmin: boolean): boolean =>',
         '  isAdmin || Date.now() - new Date(`${day}T00:00:00`).getTime() < 172_800_000;',
@@ -281,7 +293,6 @@ describe('check-clinical-clock', () => {
         'const midnight = new Date(`${day}T00:00:00.000`);',
         'const late = Date.now() >= midnight.valueOf();',
       ].join('\n'),
-      // The census lock before W14-TZ1 (stabilityRulesController.ts): a device noon.
       'src/hooks/c.ts': [
         'const recordDateAtNoon = new Date(`${record.date}T12:00:00`);',
         'const hours = (now.getTime() - recordDateAtNoon.getTime()) / 3_600_000;',
@@ -289,7 +300,7 @@ describe('check-clinical-clock', () => {
       ].join('\n'),
       'netlify/functions/b.ts': 'const past = (now as Date) > new Date(`${day}T00:00:00`);\n',
     });
-    expect(status).toBe(1);
+    assert.equal(status, 1);
     for (const location of [
       'src/features/a.ts:2',
       'src/features/a.ts:4',
@@ -297,22 +308,22 @@ describe('check-clinical-clock', () => {
       'src/hooks/c.ts:2',
       'src/hooks/c.ts:3',
     ])
-      expect(output).toContain(
-        `[device-wall-clock-instant] ${location} — a zone-less Thh:mm is the device's wall clock: use clinicalWallClockToDate(day, 'hh:mm') from src/utils/clinicalWallClock for the hospital's, a day-write predicate of src/shared/access/censusDayWriteAccessPolicy for the 48 h window, and diffCalendarDays() for day counts`
+      assert.ok(
+        output.includes(
+          `[device-wall-clock-instant] ${location} — a zone-less Thh:mm is the device's wall clock: use clinicalWallClockToDate(day, 'hh:mm') from src/utils/clinicalWallClock for the hospital's, a day-write predicate of src/shared/access/censusDayWriteAccessPolicy for the 48 h window, and diffCalendarDays() for day counts`
+        )
       );
-    expect(output).toContain('[device-wall-clock-instant] netlify/functions/b.ts:1');
-    expect(output.match(/\[device-wall-clock-instant\]/g)).toHaveLength(6);
+    assert.ok(output.includes('[device-wall-clock-instant] netlify/functions/b.ts:1'));
+    assert.equal(output.match(/\[device-wall-clock-instant\]/g)?.length, 6);
   });
 
   it('allows a zone-less wall-clock time read back as a calendar day, zoned times and the hospital midnight', () => {
     const { status, output } = runGuard({
       'src/features/a.ts': [
-        // clinicalDocumentPresentation.ts reads its label back with local getters.
         '// clinical-clock-allow device-calendar-today: local midnight read back with local getters.',
         'const parsed = new Date(`${value}T00:00:00`);',
         'if (Number.isNaN(parsed.getTime())) throw new Error(value);',
         'const utc = Date.now() - new Date(`${day}T00:00:00Z`).getTime();',
-        // clinicalDayScheduleUtils.ts reads a device noon back as its weekday.
         'const weekday = new Date(`${day}T12:00:00`).getDay();',
         'const offset = Date.now() - Date.parse(`${day}T00:00:00-05:00`);',
         "const open = Date.now() - clinicalWallClockToDate(day, '00:00').getTime() < 1;",
@@ -320,8 +331,8 @@ describe('check-clinical-clock', () => {
       ].join('\n'),
       'src/tests/a.test.ts': 'const m = Date.now() - new Date(`${day}T00:00:00`).getTime();\n',
     });
-    expect(output).toContain('Clinical clock checks passed');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Clinical clock checks passed'));
+    assert.equal(status, 0);
   });
 
   it('reports UTC today in Functions libraries and the entrypoint', () => {
@@ -330,13 +341,15 @@ describe('check-clinical-clock', () => {
       'functions/lib/upload.js': `const day = ${today};`,
       'functions/index.js': `const day = ${today};`,
     });
-    expect(status).toBe(1);
+    assert.equal(status, 1);
     for (const file of ['functions/lib/upload.js', 'functions/index.js']) {
-      expect(output).toContain(
-        `[utc-today] ${file}:1 — use hospitalCalendarDay() from functions/lib/hospitalCalendarDay instead of the UTC date`
+      assert.ok(
+        output.includes(
+          `[utc-today] ${file}:1 — use hospitalCalendarDay() from functions/lib/hospitalCalendarDay instead of the UTC date`
+        )
       );
     }
-    expect(output).not.toContain('getTodayISO()');
+    assert.ok(!output.includes('getTodayISO()'));
   });
 
   it('allows Functions timestamps, explicit hospital dates and calendar arithmetic', () => {
@@ -350,8 +363,8 @@ describe('check-clinical-clock', () => {
       'functions/lib/hospitalCalendarDay.js':
         "const previousDay = iso => { const date = new Date(iso + 'T12:00:00Z'); date.setUTCDate(date.getUTCDate() - 1); return date.toISOString().slice(0, 10); };",
     });
-    expect(output).toContain('Clinical clock checks passed');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Clinical clock checks passed'));
+    assert.equal(status, 0);
   });
 
   it('reports each date format call that leaves the zone to the device', () => {
@@ -367,9 +380,9 @@ describe('check-clinical-clock', () => {
     });
 
     for (const line of [1, 2, 3, 4, 5]) {
-      expect(output).toContain(`[zone-less-format] src/features/a.tsx:${line}`);
+      assert.ok(output.includes(`[zone-less-format] src/features/a.tsx:${line}`));
     }
-    expect(output).not.toContain('src/tests/a.test.ts');
+    assert.ok(!output.includes('src/tests/a.test.ts'));
   });
 
   it('reports hours and minutes read from the device clock', () => {
@@ -377,9 +390,10 @@ describe('check-clinical-clock', () => {
       'src/features/a.ts': 'const hh = date.getHours();\nconst mm = date.getMinutes();\n',
     });
 
-    expect(output).toContain('[device-clock-time] src/features/a.ts:1');
-    expect(output).toContain('[device-clock-time] src/features/a.ts:2');
+    assert.ok(output.includes('[device-clock-time] src/features/a.ts:1'));
+    assert.ok(output.includes('[device-clock-time] src/features/a.ts:2'));
   });
+
   it('reports device toTimeString calls as well as locale time calls without a zone', () => {
     const { status, output } = runGuard({
       'src/features/a.ts': [
@@ -388,10 +402,10 @@ describe('check-clinical-clock', () => {
         "const c = date.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE });",
       ].join('\n'),
     });
-    expect(status).toBe(1);
-    expect(output).toContain('[device-clock-time] src/features/a.ts:1');
-    expect(output).toContain('[zone-less-format] src/features/a.ts:2');
-    expect(output).not.toContain('src/features/a.ts:3');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[device-clock-time] src/features/a.ts:1'));
+    assert.ok(output.includes('[zone-less-format] src/features/a.ts:2'));
+    assert.ok(!output.includes('src/features/a.ts:3'));
   });
 
   it('reports UTC date cuts of stored instants including optional and fallback receivers', () => {
@@ -405,9 +419,9 @@ describe('check-clinical-clock', () => {
         'const f = event.uploadedAt . slice ( 0 , 10 );',
       ].join('\n'),
     });
-    expect(status).toBe(1);
+    assert.equal(status, 1);
     for (const line of [1, 2, 3, 4, 5, 6]) {
-      expect(output).toContain(`[instant-calendar-slice] src/features/a.ts:${line}`);
+      assert.ok(output.includes(`[instant-calendar-slice] src/features/a.ts:${line}`));
     }
   });
 
@@ -427,8 +441,8 @@ describe('check-clinical-clock', () => {
         'const allowed = (n.admissionAt as string).slice(0,10);',
       ].join('\n'),
     });
-    expect(output).toContain('Clinical clock checks passed');
-    expect(status).toBe(0);
+    assert.ok(output.includes('Clinical clock checks passed'));
+    assert.equal(status, 0);
   });
 
   it('does not treat a calendar fallback or a Date.UTC instant with noncalendar hours as calendar proof', () => {
@@ -438,12 +452,12 @@ describe('check-clinical-clock', () => {
         'new Date(Date.UTC(2026, 9, 25, hour, minute)).toISOString().slice(0,10);',
       ].join('\n'),
     });
-    expect(status).toBe(1);
-    expect(output).toContain('[instant-calendar-slice] src/features/a.ts:1');
-    expect(output).toContain('[instant-calendar-slice] src/features/a.ts:2');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:1'));
+    assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:2'));
   });
 
-  it.each([
+  for (const expression of [
     'const iso = n.updatedAt; iso.slice(0,10)',
     'n.updatedAt!.slice(0,10)',
     '(n.updatedAt as string).slice(0,10)',
@@ -452,29 +466,33 @@ describe('check-clinical-clock', () => {
     "isoNow.split('T')[0]",
     'new Date(x).toISOString().slice(0,10)',
     "v.toDate().toISOString().split('T')[0]",
-  ])('rejects hidden instant date cuts in src and Netlify: %s', expression => {
-    for (const file of ['src/features/a.ts', 'netlify/functions/a.ts']) {
-      const { status, output } = runGuard({ [file]: expression });
-      expect(output).toContain(`[instant-calendar-slice] ${file}:1`);
-      expect(status).toBe(1);
-    }
-  });
+  ]) {
+    it(`rejects hidden instant date cuts in src and Netlify: ${expression}`, () => {
+      for (const file of ['src/features/a.ts', 'netlify/functions/a.ts']) {
+        const { status, output } = runGuard({ [file]: expression });
+        assert.ok(output.includes(`[instant-calendar-slice] ${file}:1`));
+        assert.equal(status, 1);
+      }
+    });
+  }
 
   it('parses TypeScript angle assertions using the source extension', () => {
     const { status, output } = runGuard({
       'src/features/a.ts': '(<string>n.updatedAt).slice(0,10);',
     });
-    expect(status).toBe(1);
-    expect(output).toContain('[instant-calendar-slice] src/features/a.ts:1');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:1'));
   });
 
-  it.each(['', ' ', '   ', '\t'])('rejects an exception without a reason: %j', reason => {
-    const { status, output } = runGuard({
-      'src/features/a.ts': `// clinical-clock-allow instant-calendar-slice: ${reason}\nconst day = n.updatedAt.slice(0,10);`,
+  for (const reason of ['', ' ', '   ', '\t']) {
+    it(`rejects an exception without a reason: ${JSON.stringify(reason)}`, () => {
+      const { status, output } = runGuard({
+        'src/features/a.ts': `// clinical-clock-allow instant-calendar-slice: ${reason}\nconst day = n.updatedAt.slice(0,10);`,
+      });
+      assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:2'));
+      assert.equal(status, 1);
     });
-    expect(output).toContain('[instant-calendar-slice] src/features/a.ts:2');
-    expect(status).toBe(1);
-  });
+  }
 
   it('allows only a local date-cut exception with a reason', () => {
     const { status, output } = runGuard({
@@ -486,20 +504,19 @@ describe('check-clinical-clock', () => {
         'const c = evidence.createdAt.slice(0, 10);',
       ].join('\n'),
     });
-    expect(status).toBe(1);
-    expect(output).not.toContain('src/features/a.ts:2');
-    expect(output).toContain('[instant-calendar-slice] src/features/a.ts:3');
-    expect(output).toContain('[instant-calendar-slice] src/features/a.ts:5');
+    assert.equal(status, 1);
+    assert.ok(!output.includes('src/features/a.ts:2'));
+    assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:3'));
+    assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:5'));
   });
 
   it('counts every occurrence, so a second pattern on an existing line fails', () => {
     const one = '/^\\d{4}-\\d{2}-\\d{2}$/';
     const two = '/^\\d{4}-\\d{2}-\\d{2}\\/\\d{4}-\\d{2}-\\d{2}$/';
-    // The base holds three occurrences on two lines: one, and two on the same line.
     const root = createRepository({
       'src/features/a.ts': `const a = ${one};\nconst b = ${two};\n`,
     });
-    const git = (...args: string[]) =>
+    const git = (...args) =>
       spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' }).stdout.trim();
     git('init', '-q');
     git('add', '-A');
@@ -513,17 +530,16 @@ describe('check-clinical-clock', () => {
       'base'
     );
     const env = { FOLDER_BOOK_BASE: git('rev-parse', 'HEAD') };
-    const write = (content: string) => writeFileSync(path.join(root, 'src/features/a.ts'), content);
+    const write = content => writeFileSync(path.join(root, 'src/features/a.ts'), content);
 
     write(`const a = ${two};\nconst b = ${two};\n`);
     const grown = checkClinicalClock(root, env);
-    expect(grown.status).toBe(1);
-    expect(grown.stderr).toContain('4 hand-written \\d{4}-\\d{2}-\\d{2} patterns, 3 at the base');
-    // Three occurrences on three lines equal the base's three on two lines; one fewer passes too.
+    assert.equal(grown.status, 1);
+    assert.ok(grown.stderr.includes('4 hand-written \\d{4}-\\d{2}-\\d{2} patterns, 3 at the base'));
     write(`const a = ${one};\nconst b = ${one};\nconst c = ${one};\n`);
-    expect(checkClinicalClock(root, env).status).toBe(0);
+    assert.equal(checkClinicalClock(root, env).status, 0);
     write(`const a = ${one};\nconst b = ${one};\n`);
-    expect(checkClinicalClock(root, env).status).toBe(0);
+    assert.equal(checkClinicalClock(root, env).status, 0);
   });
 
   it('lets hand-written date patterns only go down from the base commit', () => {
@@ -533,7 +549,7 @@ describe('check-clinical-clock', () => {
       'src/utils/clinicalDateUtils.ts': pattern,
       'functions/lib/hospitalCalendarDay.js': pattern,
     });
-    const git = (...args: string[]) =>
+    const git = (...args) =>
       spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' }).stdout.trim();
     git('init', '-q');
     git('add', '-A');
@@ -547,39 +563,41 @@ describe('check-clinical-clock', () => {
       'base'
     );
     const env = { FOLDER_BOOK_BASE: git('rev-parse', 'HEAD') };
-    const write = (file: string, content: string) => {
+    const write = (file, content) => {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       writeFileSync(path.join(root, file), content);
     };
 
-    expect(checkClinicalClock(root, env).status).toBe(0);
+    assert.equal(checkClinicalClock(root, env).status, 0);
     for (const added of ['src/features/b.ts', 'functions/lib/b.js']) {
       write(added, pattern);
       const { status, stderr } = checkClinicalClock(root, env);
-      expect(status).toBe(1);
-      expect(stderr).toContain(
-        '[hand-date-pattern] src/ + functions/lib/ — 3 hand-written \\d{4}-\\d{2}-\\d{2} patterns, 2 at the base'
+      assert.equal(status, 1);
+      assert.ok(
+        stderr.includes(
+          '[hand-date-pattern] src/ + functions/lib/ — 3 hand-written \\d{4}-\\d{2}-\\d{2} patterns, 2 at the base'
+        )
       );
-      expect(stderr).toContain('isCalendarDate()');
+      assert.ok(stderr.includes('isCalendarDate()'));
       rmSync(path.join(root, added));
     }
-    // The calendar modules, tests and declarations do not count; going down always passes.
     write('src/utils/clinicalDateUtils.ts', pattern.repeat(4));
     write('functions/lib/hospitalCalendarDay.js', pattern.repeat(4));
     write('src/tests/a.test.ts', pattern);
     write('src/features/a.test.ts', pattern);
     write('src/types/a.d.ts', pattern);
-    expect(checkClinicalClock(root, env).status).toBe(0);
+    assert.equal(checkClinicalClock(root, env).status, 0);
     write('src/features/a.ts', pattern);
-    expect(checkClinicalClock(root, env).status).toBe(0);
-    // A base this checkout lacks fails; no base at all only warns.
-    expect(checkClinicalClock(root, { FOLDER_BOOK_BASE: 'deadbeef' }).stderr).toContain(
-      'FOLDER_BOOK_BASE=deadbeef no es un commit de este checkout'
+    assert.equal(checkClinicalClock(root, env).status, 0);
+    assert.ok(
+      checkClinicalClock(root, { FOLDER_BOOK_BASE: 'deadbeef' }).stderr.includes(
+        'FOLDER_BOOK_BASE=deadbeef no es un commit de este checkout'
+      )
     );
     write('src/features/b.ts', pattern.repeat(5));
     const withoutBase = checkClinicalClock(root, {});
-    expect(withoutBase.status).toBe(0);
-    expect(withoutBase.stdout).toContain('no se comparó la cuenta de fechas escritas a mano');
+    assert.equal(withoutBase.status, 0);
+    assert.ok(withoutBase.stdout.includes('no se comparó la cuenta de fechas escritas a mano'));
   });
 
   it('ignores comments and string decoys while still catching real AST clock violations', () => {
@@ -599,13 +617,13 @@ describe('check-clinical-clock', () => {
         "const callWithoutNew = Intl.DateTimeFormat('es-CL', { dateStyle: 'short' }).format(date);",
       ].join('\n'),
     });
-    expect(status).toBe(1);
-    expect(output).toContain('[zone-less-format] src/features/a.ts:11');
-    expect(output).toContain('[zone-less-format] src/features/a.ts:12');
-    expect(output.match(/\[zone-less-format\]/g)).toHaveLength(2);
-    expect(output).not.toContain('[device-calendar-today]');
-    expect(output).not.toContain('[shift-start-literal]');
-    expect(output).not.toContain('[device-clock-time]');
+    assert.equal(status, 1);
+    assert.ok(output.includes('[zone-less-format] src/features/a.ts:11'));
+    assert.ok(output.includes('[zone-less-format] src/features/a.ts:12'));
+    assert.equal(output.match(/\[zone-less-format\]/g)?.length, 2);
+    assert.ok(!output.includes('[device-calendar-today]'));
+    assert.ok(!output.includes('[shift-start-literal]'));
+    assert.ok(!output.includes('[device-clock-time]'));
   });
 
   it('rejects ad-hoc Date.parse + calendarStampInClinicalTimeZone(new Date(...)) and points to readClinicalTimestamp()', () => {
@@ -613,9 +631,11 @@ describe('check-clinical-clock', () => {
       'src/domain/census/probe.ts':
         'const stamp = calendarStampInClinicalTimeZone(new Date(Date.parse(rawValue)));\n',
     });
-    expect(status).toBe(1);
-    expect(output).toContain(
-      '[hand-timestamp-parse] src/domain/census/probe.ts:1 — use readClinicalTimestamp() from src/utils/clinicalTimeZone.ts'
+    assert.equal(status, 1);
+    assert.ok(
+      output.includes(
+        '[hand-timestamp-parse] src/domain/census/probe.ts:1 — use readClinicalTimestamp() from src/utils/clinicalTimeZone.ts'
+      )
     );
   });
 });

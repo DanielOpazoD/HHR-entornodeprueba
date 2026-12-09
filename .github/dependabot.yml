@@ -164,7 +164,6 @@ updates:
           - esbuild
           - fflate
           - lint-staged
-          - markdown-it
           - prettier
           - yaml
         update-types:

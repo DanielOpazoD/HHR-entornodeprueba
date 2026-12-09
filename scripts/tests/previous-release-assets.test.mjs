@@ -1,15 +1,16 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { MAX_RETIRED, planReleaseAssets } from '../../../scripts/link-previous-release-assets.mjs';
+import { describe, it } from 'node:test';
+import { MAX_RETIRED, planReleaseAssets } from '../link-previous-release-assets.mjs';
 
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const B = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 const C = 'cccccccccccccccccccccccc';
 const now = Date.parse('2026-11-05T12:00:00.000Z');
-const hoursAgo = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
-const plan = (live: unknown, ownFiles: string[], currentDeployId = C) =>
+const hoursAgo = hours => new Date(now - hours * 3_600_000).toISOString();
+const plan = (live, ownFiles, currentDeployId = C) =>
   planReleaseAssets({ live, ownFiles, currentDeployId, siteName: 'testinghhr', now });
-const rule = (file: string, deployId: string) =>
+const rule = (file, deployId) =>
   `/assets/${file}  https://${deployId}--testinghhr.netlify.app/assets/${file}  200`;
 
 describe('each release keeps recent release files reachable in one hop', () => {
@@ -19,9 +20,9 @@ describe('each release keeps recent release files reachable in one hop', () => {
       'shared.js',
       'App-new.js.br',
     ]);
-    expect(rules).toEqual([rule('App-old.js', B)]);
-    expect(manifest.assets).toEqual(['App-new.js', 'shared.js']);
-    expect(manifest.retired).toEqual([
+    assert.deepEqual(rules, [rule('App-old.js', B)]);
+    assert.deepEqual(manifest.assets, ['App-new.js', 'shared.js']);
+    assert.deepEqual(manifest.retired, [
       { file: 'App-old.js', deployId: B, retiredAt: new Date(now).toISOString() },
     ]);
   });
@@ -32,7 +33,7 @@ describe('each release keeps recent release files reachable in one hop', () => {
       assets: ['App-b.js'],
       retired: [{ file: 'App-a.js', deployId: A, retiredAt: hoursAgo(5) }],
     };
-    expect(plan(live, ['App-c.js']).rules).toEqual([rule('App-b.js', B), rule('App-a.js', A)]);
+    assert.deepEqual(plan(live, ['App-c.js']).rules, [rule('App-b.js', B), rule('App-a.js', A)]);
   });
 
   it('drops files retired more than seven days ago and files this release has again', () => {
@@ -44,7 +45,7 @@ describe('each release keeps recent release files reachable in one hop', () => {
         { file: 'back-again.js', deployId: A, retiredAt: hoursAgo(1) },
       ],
     };
-    expect(plan(live, ['back-again.js']).rules).toEqual([]);
+    assert.deepEqual(plan(live, ['back-again.js']).rules, []);
   });
 
   it(`keeps at most ${MAX_RETIRED} retired files, newest first`, () => {
@@ -54,11 +55,11 @@ describe('each release keeps recent release files reachable in one hop', () => {
       retiredAt: hoursAgo(i / 100),
     }));
     const { manifest } = plan({ deployId: B, assets: [], retired }, []);
-    expect(manifest.retired).toHaveLength(MAX_RETIRED);
-    expect(manifest.retired[0].file).toBe('chunk-0.js');
+    assert.equal(manifest.retired.length, MAX_RETIRED);
+    assert.equal(manifest.retired[0].file, 'chunk-0.js');
   });
 
-  it.each([
+  for (const [label, live] of [
     ['an unreadable live list', null],
     ['a live list from this same deploy', { deployId: C, assets: ['App-old.js'] }],
     ['a live list without a valid deploy id', { deployId: 'evil.example.com', assets: ['x.js'] }],
@@ -66,12 +67,15 @@ describe('each release keeps recent release files reachable in one hop', () => {
       'names that would inject rules',
       { deployId: B, assets: ['x.js  https://evil.example.com/ 200', '../index.html'] },
     ],
-  ])('links nothing from %s', (_case, live) => {
-    expect(plan(live, ['App-new.js']).rules).toEqual([]);
-  });
+  ]) {
+    it(`links nothing from ${label}`, () => {
+      assert.deepEqual(plan(live, ['App-new.js']).rules, []);
+    });
+  }
 
   it('runs after the build in every Netlify deploy', () => {
-    expect(readFileSync('netlify.toml', 'utf8')).toMatch(
+    assert.match(
+      readFileSync('netlify.toml', 'utf8'),
       /command = "npm ci && npm run build && node scripts\/link-previous-release-assets\.mjs"/
     );
   });

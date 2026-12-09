@@ -1,17 +1,18 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { afterEach, describe, it } from 'node:test';
 import { ESLint } from 'eslint';
-import { afterEach, describe, expect, it } from 'vitest';
-import { checkSourcePatterns } from '../../../scripts/check-source-patterns.mjs';
+import { checkSourcePatterns } from '../check-source-patterns.mjs';
 
 const ROOT = process.cwd();
 const GUARD = path.resolve('scripts/check-source-patterns.mjs');
 const eslint = new ESLint({ cwd: ROOT });
-const roots: string[] = [];
+const roots = [];
 
-const createFixtureRoot = (files: Record<string, string>) => {
+const createFixtureRoot = files => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-source-patterns-'));
   roots.push(root);
   for (const [relativePath, content] of Object.entries({ 'src/keep.ts': '', ...files })) {
@@ -21,7 +22,7 @@ const createFixtureRoot = (files: Record<string, string>) => {
   return root;
 };
 
-const runGuard = (files: Record<string, string>) => {
+const runGuard = files => {
   const root = createFixtureRoot(files);
   const result = checkSourcePatterns(root);
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
@@ -32,7 +33,8 @@ afterEach(() => {
 });
 
 describe('check-source-patterns (complementary text rules + empty-on-failure-reads)', () => {
-  const rejected: Array<[rule: string, file: string, source: string]> = [
+  const retiredViewerRole = `viewer_${'census'}`;
+  const rejected = [
     ['legacy-staff', 'src/a.ts', 'const n = record.nurses;'],
     ['legacy-staff', 'src/a.ts', 'const n = record. nurseName;'],
     [
@@ -56,17 +58,19 @@ describe('check-source-patterns (complementary text rules + empty-on-failure-rea
     ['runtime-asset-import-boundary', 'src/a.ts', "import { PDFDocument } from 'pdf-lib';"],
     ['critical-sync-outbox-contract', 'src/services/a.ts', 'queueSyncTask(task);'],
     ['original-data-layer-boundary', 'src/components/Row.tsx', 'const x = d.originalData;'],
-    ['retired-legacy-markers', 'src/services/a.ts', "const r = 'viewer_census';"],
+    ['retired-legacy-markers', 'src/services/a.ts', `const r = '${retiredViewerRole}';`],
     ['time-24h-policy', 'src/components/Clock.tsx', '<input type="time" />'],
     ['time-24h-policy', 'src/utils/t.ts', "new Date().toLocaleTimeString('es-CL');"],
   ];
 
-  it.each(rejected)('rejects %s in %s', (rule, file, source) => {
-    const result = runGuard({ [file]: source });
-    expect(result.status).toBe(1);
-    expect(result.output).toContain(`[${rule}]`);
-    expect(result.output).toContain(`${file}:1`);
-  });
+  for (const [rule, file, source] of rejected) {
+    it(`rejects ${rule} in ${file}`, () => {
+      const result = runGuard({ [file]: source });
+      assert.equal(result.status, 1);
+      assert.ok(result.output.includes(`[${rule}]`));
+      assert.ok(result.output.includes(`${file}:1`));
+    });
+  }
 
   it('allows exempted homes and valid patterns', () => {
     const result = runGuard({
@@ -75,46 +79,51 @@ describe('check-source-patterns (complementary text rules + empty-on-failure-rea
         "export const f = (s: string) => s.normalize('NFD');",
       'src/components/StaffSelector.tsx': 'export const StaffSelector = () => null;',
     });
-    expect(result.status).toBe(0);
-    expect(result.output).toContain('Source pattern checks passed');
+    assert.equal(result.status, 0);
+    assert.ok(result.output.includes('Source pattern checks passed'));
   });
 
   it('runs cleanly as a direct CLI against the repository', () => {
     const cli = spawnSync(process.execPath, [GUARD], { encoding: 'utf8' });
-    expect(cli.status).toBe(0);
-    expect(cli.stdout).toContain('Source pattern checks passed');
+    assert.equal(cli.status, 0);
+    assert.ok(cli.stdout.includes('Source pattern checks passed'));
   });
 });
 
 describe('ESLint-migrated source rules', () => {
-  const lint = async (file: string, code: string) => {
+  const lint = async (file, code) => {
     const [result] = await eslint.lintText(code, { filePath: path.join(ROOT, file) });
     return result.messages;
   };
 
   it('rejects console in core services, raw browser dialogs, direct firestoreRuntime/rolePermissions, inline code imports, and TODO comments', async () => {
-    expect(
+    assert.equal(
       (await lint('src/services/pdf/a.ts', 'console.warn("x");')).some(
         m => m.ruleId === 'no-console'
-      )
-    ).toBe(true);
-    expect(
-      (await lint('src/a.ts', 'window.open("x");')).some(m => m.ruleId === 'no-restricted-syntax')
-    ).toBe(true);
-    expect(
+      ),
+      true
+    );
+    assert.equal(
+      (await lint('src/a.ts', 'window.open("x");')).some(m => m.ruleId === 'no-restricted-syntax'),
+      true
+    );
+    assert.equal(
       (await lint('src/a.ts', 'if (confirm("x")) {}')).some(
         m => m.ruleId === 'no-restricted-syntax'
-      )
-    ).toBe(true);
-    expect(
+      ),
+      true
+    );
+    assert.equal(
       (
         await lint('src/a.ts', "import { can } from '@/shared/access/rolePermissions'; void can;")
-      ).some(m => m.ruleId === 'no-restricted-syntax')
-    ).toBe(true);
-    expect(
+      ).some(m => m.ruleId === 'no-restricted-syntax'),
+      true
+    );
+    assert.equal(
       (await lint('src/a.ts', "import x from './a.ts?inline'; void x;")).some(
         m => m.ruleId === 'no-restricted-syntax'
-      )
-    ).toBe(true);
+      ),
+      true
+    );
   });
 });

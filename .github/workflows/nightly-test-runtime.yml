@@ -50,6 +50,11 @@ jobs:
         env:
           CI: true
 
+      - name: Verify authenticated census read against local emulators
+        run: npm run test:e2e:census-remote-performance
+        env:
+          CI: true
+
       - name: Upload nightly stability artifacts
         if: always()
         uses: actions/upload-artifact@v7

@@ -1,19 +1,19 @@
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { afterEach, describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
-
 import {
   buildFunctionBundle,
   buildModernFunctionEsmArtifact,
   loadEsmArtifact,
   readNetlifyExternalModules,
   usesModernFunctionApi,
-} from '../../../scripts/netlifyFunctionBundleSupport.mjs';
+} from '../netlifyFunctionBundleSupport.mjs';
 
-const fixtures: string[] = [];
+const fixtures = [];
 
 afterEach(() => {
   for (const fixture of fixtures.splice(0)) fs.rmSync(fixture, { recursive: true, force: true });
@@ -23,7 +23,7 @@ describe('Netlify function bundle support', () => {
   it('builds the emitted CJS file using root config and measures that exact artifact', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'netlify-bundle-fixture-'));
     fixtures.push(root);
-    const write = (relativePath: string, content: string) => {
+    const write = (relativePath, content) => {
       const target = path.join(root, relativePath);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, content);
@@ -59,8 +59,8 @@ describe('Netlify function bundle support', () => {
     const built = await buildFunctionBundle({ root, entryPoint: 'function.ts', outDir });
     const emitted = fs.readFileSync(built.path);
 
-    expect(readNetlifyExternalModules(root)).toEqual(['fixture-native', 'other-native']);
-    expect(built).toEqual({
+    assert.deepEqual(readNetlifyExternalModules(root), ['fixture-native', 'other-native']);
+    assert.deepEqual(built, {
       name: 'function',
       path: path.join(outDir, 'function.cjs'),
       bytes: emitted.length,
@@ -69,11 +69,11 @@ describe('Netlify function bundle support', () => {
       googleApis: ['gmail'],
       externalImports: ['fixture-native'],
     });
-    expect(emitted.toString()).toContain('resolved-fixture-alias');
-    expect(emitted.toString()).toContain('require("fixture-native")');
+    assert.ok(emitted.toString().includes('resolved-fixture-alias'));
+    assert.ok(emitted.toString().includes('require("fixture-native")'));
 
     write('netlify.toml', '[functions]\nnode_bundler = "esbuild"');
-    expect(readNetlifyExternalModules(root)).toEqual([]);
+    assert.deepEqual(readNetlifyExternalModules(root), []);
   });
 });
 
@@ -81,7 +81,7 @@ describe('modern-API functions loaded as Netlify runs them', () => {
   const createFixtureRoot = () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'netlify-esm-fixture-'));
     fixtures.push(root);
-    const write = (relativePath: string, content: string) => {
+    const write = (relativePath, content) => {
       const target = path.join(root, relativePath);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, content);
@@ -91,17 +91,18 @@ describe('modern-API functions loaded as Netlify runs them', () => {
       JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@fixture/*': ['src/*'] } } })
     );
     write('src/value.ts', 'export const value: string = "resolved-fixture-alias";');
-    // A CommonJS package without an exports map, like googleapis.
     write('node_modules/fixture-cjs/package.json', '{"name":"fixture-cjs","main":"index.js"}');
     write('node_modules/fixture-cjs/lib/api/index.js', 'exports.ping = () => "pong";');
     return { root, write };
   };
 
   it('recognizes the modern API by its default export', () => {
-    expect(usesModernFunctionApi('export default async (request) => new Response("ok");')).toBe(
+    assert.equal(
+      usesModernFunctionApi('export default async (request) => new Response("ok");'),
       true
     );
-    expect(usesModernFunctionApi('export const handler = async () => ({ statusCode: 200 });')).toBe(
+    assert.equal(
+      usesModernFunctionApi('export const handler = async () => ({ statusCode: 200 });'),
       false
     );
   });
@@ -123,8 +124,8 @@ describe('modern-API functions loaded as Netlify runs them', () => {
       outDir: path.join(root, 'output'),
     });
 
-    expect(fs.readFileSync(artifact.path, 'utf8')).toContain('resolved-fixture-alias');
-    expect(loadEsmArtifact(artifact.path)).toContain('ERR_UNSUPPORTED_DIR_IMPORT');
+    assert.ok(fs.readFileSync(artifact.path, 'utf8').includes('resolved-fixture-alias'));
+    assert.ok(loadEsmArtifact(artifact.path)?.includes('ERR_UNSUPPORTED_DIR_IMPORT'));
   });
 
   it('loads the same import when it names the file', async () => {
@@ -144,7 +145,7 @@ describe('modern-API functions loaded as Netlify runs them', () => {
       outDir: path.join(root, 'output'),
     });
 
-    expect(fs.readFileSync(artifact.path, 'utf8')).toContain('fixture-cjs/lib/api/index.js');
-    expect(loadEsmArtifact(artifact.path)).toBeNull();
+    assert.ok(fs.readFileSync(artifact.path, 'utf8').includes('fixture-cjs/lib/api/index.js'));
+    assert.equal(loadEsmArtifact(artifact.path), null);
   });
 });

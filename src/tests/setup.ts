@@ -218,6 +218,12 @@ vi.mock('firebase/storage', () => ({
   }),
 }));
 
+vi.mock('firebase/functions', () => ({
+  getFunctions: vi.fn(() => ({})),
+  httpsCallable: vi.fn(() => vi.fn().mockResolvedValue({ data: {} })),
+  connectFunctionsEmulator: vi.fn(),
+}));
+
 const mockAuditService = {
   logAuditEvent: vi.fn(),
   logThrottledViewEvent: vi.fn(),

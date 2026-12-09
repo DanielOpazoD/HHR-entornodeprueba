@@ -1,13 +1,13 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vitest';
-import { checkEmptyOnFailureReads } from '../../../scripts/lib/emptyOnFailureReads.mjs';
+import { afterEach, describe, it } from 'node:test';
+import { checkEmptyOnFailureReads } from '../lib/emptyOnFailureReads.mjs';
 
 const GUARD = path.resolve('scripts/lib/emptyOnFailureReads.mjs');
-const roots: string[] = [];
+const roots = [];
 
 const READ_WITH_EMPTY_FALLBACK = [
   'export const getMonth = async (',
@@ -22,27 +22,26 @@ const READ_WITH_EMPTY_FALLBACK = [
   '};',
 ].join('\n');
 
-const createRepository = (files: Record<string, string>) => {
+const createRepository = files => {
   const root = mkdtempSync(path.join(tmpdir(), 'hhr-empty-reads-'));
   roots.push(root);
-  const write = (relativePath: string, content: string) => {
+  for (const [relativePath, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
     writeFileSync(path.join(root, relativePath), content);
-  };
-  for (const [relativePath, content] of Object.entries(files)) write(relativePath, content);
+  }
   return root;
 };
 
-/** Runs the guard in this process; the command and its arguments go through `runCommand`. */
-const runGuard = (root: string) => {
+const runGuard = root => {
   const result = checkEmptyOnFailureReads(root);
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
 
-const runCommand = (root: string, args: string[] = []) => {
+const runCommand = (root, args = []) => {
   const result = spawnSync(process.execPath, [GUARD, ...args], { cwd: root, encoding: 'utf8' });
-  expect(result.error).toBeUndefined();
-  expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual(
+  assert.equal(result.error, undefined);
+  assert.deepEqual(
+    { status: result.status, stdout: result.stdout, stderr: result.stderr },
     checkEmptyOnFailureReads(root)
   );
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
@@ -53,7 +52,7 @@ afterEach(() => {
 });
 
 describe('check-empty-on-failure-reads', () => {
-  it.each([
+  for (const [comment, status] of [
     ['', 1],
     ['// empty-on-failure-allow optional-capability: Storage unavailable; use memory.', 0],
     ['// empty-on-failure-allow optional-capability:   ', 1],
@@ -61,11 +60,16 @@ describe('check-empty-on-failure-reads', () => {
     ['// empty-on-failure-allow data-read: Ignore failure.', 1],
     ['// empty-on-failure-allow optional-capability: Storage may throw; use memory.\n', 1],
     ['// empty-on-failure-allow optional-capability: Use memory.\n    log(error);', 1],
-  ])('requires an adjacent optional-capability reason (%s)', (comment, status) => {
-    const source = READ_WITH_EMPTY_FALLBACK.replace('    return [];', `${comment}\n    return [];`);
-    const root = createRepository({ 'src/services/repositories/capability.ts': source });
-    expect(runGuard(root).status).toBe(status);
-  });
+  ]) {
+    it(`requires an adjacent optional-capability reason (${comment})`, () => {
+      const source = READ_WITH_EMPTY_FALLBACK.replace(
+        '    return [];',
+        `${comment}\n    return [];`
+      );
+      const root = createRepository({ 'src/services/repositories/capability.ts': source });
+      assert.equal(runGuard(root).status, status);
+    });
+  }
 
   it('does not reuse a reason from another catch or for another empty return', () => {
     const source = `export const probe = () => {
@@ -78,7 +82,7 @@ describe('check-empty-on-failure-reads', () => {
   }
 };`;
     const root = createRepository({ 'src/services/repositories/capability.ts': source });
-    expect(runGuard(root).status).toBe(1);
+    assert.equal(runGuard(root).status, 1);
   });
 
   it('requires a separate reason for every empty return in the same catch', () => {
@@ -92,22 +96,21 @@ describe('check-empty-on-failure-reads', () => {
   }
 };`;
     const root = createRepository({ 'src/services/repositories/capability.ts': source });
-    expect(runGuard(root).status).toBe(1);
+    assert.equal(runGuard(root).status, 1);
   });
 
   it('rejects a laboratory cache read that hides failure as an empty result', () => {
     const root = createRepository({
       'src/features/laboratory/services/labFirestoreService.ts': READ_WITH_EMPTY_FALLBACK,
     });
-    expect(runGuard(root)).toEqual({
-      status: 1,
-      output: expect.stringContaining(
-        'new: src/features/laboratory/services/labFirestoreService.ts::getMonth'
-      ),
-    });
+    const res = runGuard(root);
+    assert.equal(res.status, 1);
+    assert.ok(
+      res.output.includes('new: src/features/laboratory/services/labFirestoreService.ts::getMonth')
+    );
   });
 
-  it.each([
+  for (const filePath of [
     'src/features/radiology/services/mmradService.ts',
     'src/features/census/services/patientUpcHistoryService.ts',
     'src/features/laboratory/services/syslabService.ts',
@@ -119,25 +122,22 @@ describe('check-empty-on-failure-reads', () => {
     'src/services/user-profile/userSignatureService.ts',
     'src/services/user-profile/userAvatarProfileService.ts',
     'src/services/admin/healthService.ts',
-  ])('rejects empty-on-failure reads across expanded clinical service area: %s', filePath => {
-    const root = createRepository({
-      [filePath]: READ_WITH_EMPTY_FALLBACK,
+  ]) {
+    it(`rejects empty-on-failure reads across expanded clinical service area: ${filePath}`, () => {
+      const root = createRepository({ [filePath]: READ_WITH_EMPTY_FALLBACK });
+      const res = runGuard(root);
+      assert.equal(res.status, 1);
+      assert.ok(res.output.includes(`new: ${filePath}::getMonth`));
     });
-    expect(runGuard(root)).toEqual({
-      status: 1,
-      output: expect.stringContaining(`new: ${filePath}::getMonth`),
-    });
-  });
+  }
 
   it('fails a new data-layer read that turns a failure into an empty result', () => {
     const root = createRepository({
       'src/services/storage/firestore/reads.ts': READ_WITH_EMPTY_FALLBACK,
     });
-
     const { status, output } = runGuard(root);
-
-    expect(status).toBe(1);
-    expect(output).toContain('new: src/services/storage/firestore/reads.ts::getMonth');
+    assert.equal(status, 1);
+    assert.ok(output.includes('new: src/services/storage/firestore/reads.ts::getMonth'));
   });
 
   it('accepts reads that rethrow and code outside the data layer', () => {
@@ -148,15 +148,13 @@ describe('check-empty-on-failure-reads', () => {
       ),
       'src/features/view.ts': READ_WITH_EMPTY_FALLBACK,
     });
-    expect(runCommand(root)).toEqual({
-      status: 0,
-      output: expect.stringContaining('OK (no reads return empty on failure)'),
-    });
+    const res = runCommand(root);
+    assert.equal(res.status, 0);
+    assert.ok(res.output.includes('OK (no reads return empty on failure)'));
   });
 
-  it.each([{ args: [] }, { args: ['--write-baseline'] }])(
-    'cannot accept a failing read through legacy configuration or arguments: %j',
-    ({ args }) => {
+  for (const { args } of [{ args: [] }, { args: ['--write-baseline'] }]) {
+    it(`cannot accept a failing read through legacy configuration or arguments: ${JSON.stringify(args)}`, () => {
       const legacyPath = 'scripts/config/empty-on-failure-reads-baseline.json';
       const legacy = JSON.stringify({
         version: 1,
@@ -166,22 +164,23 @@ describe('check-empty-on-failure-reads', () => {
         'src/services/storage/indexeddb/reads.ts': READ_WITH_EMPTY_FALLBACK,
         [legacyPath]: legacy,
       });
-      expect(runCommand(root, args)).toEqual({
-        status: 1,
-        output: expect.stringContaining(
+      const res = runCommand(root, args);
+      assert.equal(res.status, 1);
+      assert.ok(
+        res.output.includes(
           'src/services/storage/indexeddb/reads.ts::getMonth returns empty on failure'
-        ),
-      });
+        )
+      );
       const withoutLegacy = createRepository({
         'src/services/storage/indexeddb/reads.ts': READ_WITH_EMPTY_FALLBACK,
       });
-      expect(runCommand(withoutLegacy, args).status).toBe(1);
-      expect(existsSync(path.join(withoutLegacy, legacyPath))).toBe(false);
-    }
-  );
+      assert.equal(runCommand(withoutLegacy, args).status, 1);
+      assert.equal(existsSync(path.join(withoutLegacy, legacyPath)), false);
+    });
+  }
 
   it('rejects a subscription error emitted as an empty feed but accepts a genuine empty snapshot', () => {
-    const subscribe = (failure: string) => `export const subscribe = () => {
+    const subscribe = failure => `export const subscribe = () => {
   return onSnapshot(ref, snapshot => callback([]), error => { ${failure} });
 };`;
     const bad = createRepository({
@@ -189,16 +188,17 @@ describe('check-empty-on-failure-reads', () => {
         'onError(error); callback([]);'
       ),
     });
-    expect(runGuard(bad)).toEqual({
-      status: 1,
-      output: expect.stringContaining(
+    const badRes = runGuard(bad);
+    assert.equal(badRes.status, 1);
+    assert.ok(
+      badRes.output.includes(
         'new: src/features/reminders/services/ReminderRepository.ts::subscribe'
-      ),
-    });
+      )
+    );
     const good = createRepository({
       'src/features/reminders/services/ReminderRepository.ts': subscribe('onError(error);'),
     });
-    expect(runGuard(good).status).toBe(0);
+    assert.equal(runGuard(good).status, 0);
   });
 
   it('handles onSnapshot options without confusing a missing document with a read failure', () => {
@@ -207,32 +207,37 @@ describe('check-empty-on-failure-reads', () => {
   return onSnapshot(ref, { includeMetadataChanges: true }, snap => callback(null, snap.metadata), error => onError(error));
 };`,
     });
-    expect(runGuard(root).status).toBe(0);
+    assert.equal(runGuard(root).status, 0);
     const bad = createRepository({
       'src/features/reminders/services/ReminderRepository.ts': `export const subscribe = () => {
   return onSnapshot(ref, {}, snap => callback(snap), error => callback([]));
 };`,
     });
-    expect(runGuard(bad).status).toBe(1);
+    assert.equal(runGuard(bad).status, 1);
   });
-  it.each([
+
+  for (const call of [
     'onSnapshot(ref, {}, snap => callback([]))',
     'onSnapshot(ref, snap => callback([]), error => onError(error), () => callback([]))',
     'onSnapshot(ref, { next: snap => callback([]) })',
-  ])('accepts successful empty feeds and completion callbacks: %s', call => {
-    const root = createRepository({ 'src/features/reminders/services/feed.ts': call });
-    expect(runGuard(root).status).toBe(0);
-  });
+  ]) {
+    it(`accepts successful empty feeds and completion callbacks: ${call}`, () => {
+      const root = createRepository({ 'src/features/reminders/services/feed.ts': call });
+      assert.equal(runGuard(root).status, 0);
+    });
+  }
 
-  it.each([
+  for (const call of [
     'onSnapshot(ref, snap => callback(snap), error => callback([]), () => done())',
     'onSnapshot(ref, {}, snap => callback(snap), error => callback([]), () => done())',
     'onSnapshot(ref, { next: snap => callback(snap), error: error => callback([]) })',
     'onSnapshot(ref, {}, { next: snap => callback(snap), error(error) { callback([]); } })',
-  ])('rejects empty failure callbacks in supported overloads: %s', call => {
-    const root = createRepository({ 'src/features/reminders/services/feed.ts': call });
-    expect(runGuard(root).status).toBe(1);
-  });
+  ]) {
+    it(`rejects empty failure callbacks in supported overloads: ${call}`, () => {
+      const root = createRepository({ 'src/features/reminders/services/feed.ts': call });
+      assert.equal(runGuard(root).status, 1);
+    });
+  }
 
   it('cannot be bypassed by braces inside strings or the word throw in comments', () => {
     const root = createRepository({
@@ -246,9 +251,8 @@ describe('check-empty-on-failure-reads', () => {
   }
 };`,
     });
-    expect(runGuard(root)).toEqual({
-      status: 1,
-      output: expect.stringContaining('new: src/services/repositories/bracesInStrings.ts::load'),
-    });
+    const res = runGuard(root);
+    assert.equal(res.status, 1);
+    assert.ok(res.output.includes('new: src/services/repositories/bracesInStrings.ts::load'));
   });
 });

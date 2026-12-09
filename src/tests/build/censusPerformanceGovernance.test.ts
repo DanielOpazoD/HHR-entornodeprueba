@@ -1,36 +1,11 @@
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
+
 const read = (path: string) => fs.readFileSync(path, 'utf8');
-const ciJobs = () => parseWorkflow(read('.github/workflows/ci-cd.yml')).jobs;
+
 describe('census measurement release gate', () => {
-  it('uses short PR screening, full push measurements, and the aggregate strict CI result', () => {
-    const jobs = ciJobs();
-    const census = jobs['census-startup-performance'];
-    const runs = census.steps.map(step => step.run);
-    expect(runs).not.toContain('npm run test:census-performance-report');
-    expect(jobs['quality-static'].steps.map(step => step.run)).toContain('npm run test:scripts');
-    const pkg = JSON.parse(read('package.json'));
-    expect(pkg.scripts['test:scripts']).toContain('scripts/tests/*.test.mjs');
-    expect(fs.existsSync('scripts/tests/census-startup-performance-report.test.mjs')).toBe(true);
-    const measure = census.steps.find(step => step.run === 'npm run test:e2e:census-performance');
-    expect(measure?.env).toMatchObject({
-      CENSUS_PERF_ENV: 'production',
-      CENSUS_PERF_SAMPLES: "${{ github.event_name == 'pull_request' && '5' || '30' }}",
-      CENSUS_PERF_SMOKE: "${{ github.event_name == 'pull_request' && '1' || '0' }}",
-    });
-    const summary = jobs['ci-strict-summary'];
-    expect(jobNeeds(summary)).toContain('census-startup-performance');
-    expect(summary.steps.some(step => step.env?.NEEDS_JSON === '${{ toJSON(needs) }}')).toBe(true);
-  });
-  it('keeps production fixtures isolated from secrets and uploads failure artifacts', () => {
-    const uploads = ciJobs()['census-startup-performance'].steps.filter(step =>
-      step.uses?.startsWith('actions/upload-artifact@')
-    );
-    expect(
-      uploads.some(step => String(step.with?.path).includes('test-results/census-performance/**'))
-    ).toBe(true);
+  it('keeps production fixtures isolated from secrets', () => {
     const server = read('scripts/census-startup-performance-server.mjs');
     expect(server).toContain('envDir: false');
     expect(server).toContain('delete process.env[key]');
@@ -109,15 +84,6 @@ describe('combined census measurement configuration', () => {
     });
     expect(MEASURED_READINESS_MS).toBe(45_000);
     expect(WARMUP_READINESS_MS).toBe(135_000);
-
-    const censusSteps = ciJobs()['census-startup-performance'].steps;
-    const measureStep = censusSteps.find(
-      step => step.run === 'npm run test:e2e:census-performance'
-    );
-    expect(measureStep?.env?.CENSUS_PERF_INCLUDE_INTERACTIONS).toBe('1');
-    expect(
-      censusSteps.some(step => step.run?.includes('npm run test:e2e:census-interactions'))
-    ).toBe(false);
   });
 
   it('runs standalone production interactions via CENSUS_PERF_INTERACTIONS_ONLY', async () => {

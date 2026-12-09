@@ -1,16 +1,17 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
 
-const roots: string[] = [];
+const roots = [];
 
 afterEach(() => {
   roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
 });
 
-const writeFixtureWorkspace = (extraRunbookContent?: string) => {
+const writeFixtureWorkspace = extraRunbookContent => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'operational-runbooks-check-'));
   roots.push(root);
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
@@ -31,7 +32,7 @@ const writeFixtureWorkspace = (extraRunbookContent?: string) => {
     JSON.stringify({ scripts: { 'audit:legacy-viewer-alias': 'echo ok' } })
   );
 
-  const docs: Record<string, string> = {
+  const docs = {
     'docs/DOCUMENTATION_MAP.md': [
       '- [Sync](./RUNBOOK_SYNC_RESILIENCE.md)',
       '- [Support](./RUNBOOK_SUPPORT_OPERATIONS.md)',
@@ -59,8 +60,8 @@ describe('check-operational-runbooks.mjs', () => {
       { cwd: root, encoding: 'utf8' }
     );
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('[operational-runbooks] OK');
+    assert.equal(result.status, 0);
+    assert.ok(result.stdout.includes('[operational-runbooks] OK'));
   });
 
   it('fails naming the runbook and missing script when an incident runbook references a nonexistent npm command', () => {
@@ -71,10 +72,10 @@ describe('check-operational-runbooks.mjs', () => {
       { cwd: root, encoding: 'utf8' }
     );
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md');
-    expect(result.stderr).toContain('npm run report:does-not-exist');
-    expect(result.stderr).toContain('package.json');
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes('docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md'));
+    assert.ok(result.stderr.includes('npm run report:does-not-exist'));
+    assert.ok(result.stderr.includes('package.json'));
   });
 
   it('fails when any nested markdown file under docs/ references a nonexistent npm command', () => {
@@ -90,8 +91,8 @@ describe('check-operational-runbooks.mjs', () => {
       { cwd: root, encoding: 'utf8' }
     );
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('docs/architecture/GUIDE.md');
-    expect(result.stderr).toContain('npm run check:ghost-command');
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes('docs/architecture/GUIDE.md'));
+    assert.ok(result.stderr.includes('npm run check:ghost-command'));
   });
 });

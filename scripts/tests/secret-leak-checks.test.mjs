@@ -1,39 +1,43 @@
-import { describe, expect, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   findForbiddenTrackedPaths,
   findFunctionSourcesMissingLocalSecretIgnore,
   findSecretLeakFailuresForFile,
-} from '../../../scripts/lib/secretLeakChecks.mjs';
+} from '../lib/secretLeakChecks.mjs';
 
 const buildPrivateKeyFixture = () =>
   ['-----BEGIN ', 'PRIVATE KEY-----\\nabc\\n-----END ', 'PRIVATE KEY-----\\n'].join('');
 
 describe('secretLeakChecks', () => {
   it('requires the local emulator secret to be excluded from Firebase uploads', () => {
-    expect(
+    assert.deepEqual(
       findFunctionSourcesMissingLocalSecretIgnore({
         functions: [{ source: 'functions', codebase: 'default', ignore: ['node_modules'] }],
-      })
-    ).toEqual(['default']);
-    expect(findFunctionSourcesMissingLocalSecretIgnore({ functions: { ignore: [] } })).toEqual([
+      }),
+      ['default']
+    );
+    assert.deepEqual(findFunctionSourcesMissingLocalSecretIgnore({ functions: { ignore: [] } }), [
       'functions',
     ]);
-    expect(
+    assert.deepEqual(
       findFunctionSourcesMissingLocalSecretIgnore({
         functions: [
           { source: 'functions', codebase: 'default', ignore: ['node_modules', '.secret.local'] },
         ],
-      })
-    ).toEqual([]);
+      }),
+      []
+    );
   });
+
   it('flags forbidden tracked credential filenames', () => {
-    expect(findForbiddenTrackedPaths(['functions/llave-beta.json'])).toEqual([
+    assert.deepEqual(findForbiddenTrackedPaths(['functions/llave-beta.json']), [
       'functions/llave-beta.json',
     ]);
-    expect(findForbiddenTrackedPaths(['functions/firebase-adminsdk-prod.json'])).toEqual([
+    assert.deepEqual(findForbiddenTrackedPaths(['functions/firebase-adminsdk-prod.json']), [
       'functions/firebase-adminsdk-prod.json',
     ]);
-    expect(findForbiddenTrackedPaths(['functions/.secret.local'])).toEqual([
+    assert.deepEqual(findForbiddenTrackedPaths(['functions/.secret.local']), [
       'functions/.secret.local',
     ]);
   });
@@ -52,8 +56,9 @@ describe('secretLeakChecks', () => {
       ),
     });
 
-    expect(failures.map(failure => failure.check.id)).toContain('tracked-gcp-service-account-json');
-    expect(failures.map(failure => failure.check.id)).toContain('tracked-private-key-material');
+    const ids = failures.map(failure => failure.check.id);
+    assert.ok(ids.includes('tracked-gcp-service-account-json'));
+    assert.ok(ids.includes('tracked-private-key-material'));
   });
 
   it('flags standalone private key material even outside service account JSON', () => {
@@ -62,7 +67,7 @@ describe('secretLeakChecks', () => {
       content: `temporary key\\n${buildPrivateKeyFixture()}`,
     });
 
-    expect(failures.map(failure => failure.check.id)).toContain('tracked-private-key-material');
+    assert.ok(failures.map(failure => failure.check.id).includes('tracked-private-key-material'));
   });
 
   it('does not flag the detector implementation for its own private-key regex literal', () => {
@@ -71,7 +76,7 @@ describe('secretLeakChecks', () => {
       content: 'hasPattern(content, /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/)',
     });
 
-    expect(failures).toEqual([]);
+    assert.deepEqual(failures, []);
   });
 
   it('flags hardcoded Firebase web configuration inside source files', () => {
@@ -86,21 +91,25 @@ describe('secretLeakChecks', () => {
       ].join('\n'),
     });
 
-    expect(failures.map(failure => failure.check.id)).toContain(
-      'client-hardcoded-firebase-web-config'
+    assert.ok(
+      failures.map(failure => failure.check.id).includes('client-hardcoded-firebase-web-config')
     );
   });
 
   it('flags a developer-only key read outside the files that guard it', () => {
     const read = 'const key = import.meta.env.VITE_LOCAL_GEMINI_API_KEY;';
-    const ids = (file: string) =>
+    const ids = file =>
       findSecretLeakFailuresForFile({ file, content: read }).map(failure => failure.check.id);
 
-    expect(ids('src/features/clinical-documents/services/cie10AISearch.ts')).toContain(
-      'client-dev-only-env-outside-guarded-files'
+    assert.ok(
+      ids('src/features/clinical-documents/services/cie10AISearch.ts').includes(
+        'client-dev-only-env-outside-guarded-files'
+      )
     );
-    expect(ids('src/features/clinical-documents/services/aiProviderConfig.ts')).not.toContain(
-      'client-dev-only-env-outside-guarded-files'
+    assert.ok(
+      !ids('src/features/clinical-documents/services/aiProviderConfig.ts').includes(
+        'client-dev-only-env-outside-guarded-files'
+      )
     );
   });
 
@@ -110,6 +119,6 @@ describe('secretLeakChecks', () => {
       content: 'Configure service account credentials via environment secrets.',
     });
 
-    expect(failures).toEqual([]);
+    assert.deepEqual(failures, []);
   });
 });

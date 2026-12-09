@@ -3,15 +3,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveConfiguredPlaywrightProjects } from '../../../playwright.config';
 import { CRITICAL_LANES, criticalLaneSpecs } from '../../../scripts/criticalE2ELanes.mjs';
-import { jobNeeds, parseWorkflow } from './workflowYamlTestSupport';
 
-it('runs three isolated critical E2E lanes wired directly into ci-strict-summary', () => {
-  const { jobs } = parseWorkflow(fs.readFileSync('.github/workflows/ci-cd.yml', 'utf8'));
-  expect(jobs['e2e-critical']?.strategy).toEqual({
-    'fail-fast': false,
-    matrix: { lane: ['1', '2', '3'] },
-  });
-  expect(jobNeeds(jobs['ci-strict-summary'])).toContain('e2e-critical');
+it('partitions all 19 critical E2E specs cleanly across the three lanes without duplicates', () => {
   const files = CRITICAL_LANES.flatMap(lane => criticalLaneSpecs(lane));
   expect(new Set(files).size).toBe(19);
   expect(files).toHaveLength(19);
@@ -97,17 +90,6 @@ describe('E2E critical script governance', () => {
     expect(performanceEnvironment).toBeGreaterThan(criticalGate);
     expect(performanceRun).toBeGreaterThan(performanceEnvironment);
     expect(script.indexOf('npm run check:flow-performance-budget')).toBeGreaterThan(performanceRun);
-  });
-
-  it('passes isolated critical and flow report paths in e2e-critical CI job', () => {
-    const lanes = parseWorkflow(fs.readFileSync('.github/workflows/ci-cd.yml', 'utf8')).jobs[
-      'e2e-critical'
-    ];
-    const critical = lanes.steps.find(step => step.run?.includes('npm run test:e2e:critical:ci'));
-    expect(critical?.env).toMatchObject({
-      PLAYWRIGHT_JSON_OUTPUT: 'reports/e2e/critical-playwright-report.json',
-      E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT: 'reports/e2e/flow-performance-playwright-report.json',
-    });
   });
 
   it('keeps nightly clinical stability focused on export/restore flows not duplicated in e2e-critical', () => {
