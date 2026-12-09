@@ -1,24 +1,30 @@
 import type { Workbook, Worksheet } from 'exceljs';
 import { createWorkbook, BORDER_THIN } from '@/services/exporters/excelUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import type { CategoryCounts, CudyrDailySummary, CudyrMonthlySummary } from './cudyrSummary';
 import {
   addMonthlySummarySheet,
+  buildComplianceFormulaCellValue,
   buildMonthlyCutoffLabel,
   CATEGORIES,
   MONTHS_ES,
-  safeResult,
+  resolveCudyrWorkbookLabels,
+  sumBedGroupCounts,
+  type CudyrWorkbookDaySummary,
+  type CudyrWorkbookLabels,
+  type CudyrWorkbookSummary,
+  type CudyrWorkbookTotals,
+  type ResolvedCudyrWorkbookLabels,
 } from './cudyrWorkbookSections';
 
 const addDailySummaryTable = (
   sheet: Worksheet,
-  counts: CategoryCounts,
-  utiTotal: number,
-  mediaTotal: number,
+  totals: CudyrWorkbookTotals,
+  labels: ResolvedCudyrWorkbookLabels,
   startRow: number
 ): number => {
+  const { intermediaTotal, mediaTotal } = sumBedGroupCounts(totals);
   const headerRow = sheet.getRow(startRow);
-  headerRow.values = ['CAT', 'UTI', 'MEDIA', 'TOTAL'];
+  headerRow.values = ['CAT', labels.intermediaHeader, labels.mediaHeader, 'TOTAL'];
   headerRow.font = { bold: true };
   headerRow.alignment = { horizontal: 'center' };
   ['A', 'B', 'C', 'D'].forEach(col => {
@@ -30,9 +36,9 @@ const addDailySummaryTable = (
   let currentRow = startRow + 1;
   CATEGORIES.forEach(cat => {
     const row = sheet.getRow(currentRow);
-    const utiCount = counts.uti[cat];
-    const mediaCount = counts.media[cat];
-    row.values = [cat, utiCount, mediaCount, utiCount + mediaCount];
+    const intermediaCount = totals.categories[cat]?.intermedia ?? 0;
+    const mediaCount = totals.categories[cat]?.media ?? 0;
+    row.values = [cat, intermediaCount, mediaCount, intermediaCount + mediaCount];
     row.alignment = { horizontal: 'center' };
     ['A', 'B', 'C', 'D'].forEach(col => {
       sheet.getCell(`${col}${currentRow}`).border = BORDER_THIN;
@@ -41,7 +47,7 @@ const addDailySummaryTable = (
   });
 
   const totalRow = sheet.getRow(currentRow);
-  totalRow.values = ['TOTAL', utiTotal, mediaTotal, utiTotal + mediaTotal];
+  totalRow.values = ['TOTAL', intermediaTotal, mediaTotal, intermediaTotal + mediaTotal];
   totalRow.font = { bold: true };
   totalRow.alignment = { horizontal: 'center' };
   ['A', 'B', 'C', 'D'].forEach(col => {
@@ -55,42 +61,49 @@ const addDailySummaryTable = (
 
 const addDailyOccupationStats = (
   sheet: Worksheet,
-  occupiedCount: number,
+  eligibleCount: number,
   categorizedCount: number,
+  labels: ResolvedCudyrWorkbookLabels,
   startRow: number
 ): number => {
   const sectionRow = sheet.getRow(startRow);
-  sectionRow.values = ['Estadisticas de Ocupacion'];
+  sectionRow.values = [labels.dailyStatsTitle];
   sectionRow.font = { bold: true, size: 11 };
   sheet.mergeCells(`A${startRow}:D${startRow}`);
 
-  const occupiedRow = sheet.getRow(startRow + 1);
-  occupiedRow.values = ['Camas Ocupadas', occupiedCount];
-  occupiedRow.getCell(1).font = { bold: true };
-  occupiedRow.getCell(2).alignment = { horizontal: 'center' };
+  const eligibleRow = sheet.getRow(startRow + 1);
+  eligibleRow.values = [labels.dailyEligibleLabel, eligibleCount];
+  eligibleRow.getCell(1).font = { bold: true };
+  eligibleRow.getCell(2).alignment = { horizontal: 'center' };
 
   const categorizedRow = sheet.getRow(startRow + 2);
-  categorizedRow.values = ['Pacientes Categorizados', categorizedCount];
+  categorizedRow.values = [labels.categorizedLabel, categorizedCount];
   categorizedRow.getCell(1).font = { bold: true };
   categorizedRow.getCell(2).alignment = { horizontal: 'center' };
 
-  const indexVal = occupiedCount > 0 ? Math.round((categorizedCount / occupiedCount) * 100) : 0;
   const indexRow = sheet.getRow(startRow + 3);
-  indexRow.values = ['Indice de Categorizacion'];
+  indexRow.values = [labels.indexLabel];
   indexRow.getCell(1).font = { bold: true };
 
   const indexCell = sheet.getCell(`B${startRow + 3}`);
-  indexCell.value = {
-    formula: `IF(B${startRow + 1}=0,0,ROUND(B${startRow + 2}/B${startRow + 1}*100,0))`,
-    result: safeResult(indexVal),
-  };
+  indexCell.value = buildComplianceFormulaCellValue(
+    startRow + 1,
+    startRow + 2,
+    eligibleCount,
+    categorizedCount,
+    labels.emptyDenominatorBlank
+  );
   indexCell.numFmt = '0"%"';
   indexCell.alignment = { horizontal: 'center' };
 
   return startRow + 4;
 };
 
-const addDailySheets = (workbook: Workbook, dailySummaries: CudyrDailySummary[]): string[] => {
+const addDailySheets = (
+  workbook: Workbook,
+  dailySummaries: CudyrWorkbookDaySummary[],
+  labels: ResolvedCudyrWorkbookLabels
+): string[] => {
   const dailySheetNames: string[] = [];
 
   dailySummaries.forEach(daySummary => {
@@ -104,34 +117,39 @@ const addDailySheets = (workbook: Workbook, dailySummaries: CudyrDailySummary[])
     daySheet.getCell('A1').font = { bold: true, size: 12 };
     daySheet.mergeCells('A1:D1');
 
-    addDailySummaryTable(
+    addDailySummaryTable(daySheet, daySummary.totals, labels, 3);
+    addDailyOccupationStats(
       daySheet,
-      daySummary.counts,
-      daySummary.utiTotal,
-      daySummary.mediaTotal,
-      3
+      daySummary.totals.eligible,
+      daySummary.totals.categorized,
+      labels,
+      18
     );
-    addDailyOccupationStats(daySheet, daySummary.occupiedCount, daySummary.categorizedCount, 18);
   });
 
   return dailySheetNames;
 };
 
-interface BuildCudyrWorkbookParams {
+export interface BuildCudyrWorkbookParams {
   year: number;
   month: number;
   endDate?: string;
-  monthlySummary: CudyrMonthlySummary;
+  monthlySummary: CudyrWorkbookSummary;
+  labels?: CudyrWorkbookLabels;
   afterSummary?: (workbook: Workbook) => void;
 }
+
+export type { CudyrWorkbookDaySummary, CudyrWorkbookLabels, CudyrWorkbookSummary };
 
 export const buildCudyrWorkbook = async ({
   year,
   month,
   endDate,
   monthlySummary,
+  labels,
   afterSummary,
 }: BuildCudyrWorkbookParams): Promise<{ workbook: Workbook; fileName: string }> => {
+  const resolvedLabels = resolveCudyrWorkbookLabels(labels);
   const workbook = await createWorkbook();
   workbook.creator = 'Hospital Hanga Roa';
   workbook.created = new Date();
@@ -157,10 +175,11 @@ export const buildCudyrWorkbook = async ({
     endDate,
     monthlySummary,
     dailySheetNames,
+    resolvedLabels,
     BORDER_THIN
   );
   afterSummary?.(workbook);
-  addDailySheets(workbook, monthlySummary.dailySummaries);
+  addDailySheets(workbook, monthlySummary.dailySummaries, resolvedLabels);
 
   return {
     workbook,

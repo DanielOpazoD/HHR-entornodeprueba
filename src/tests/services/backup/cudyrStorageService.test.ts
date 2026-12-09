@@ -2,10 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   uploadCudyrExcel,
   uploadCudyrExcelWithResult,
-  cudyrExists,
   cudyrExistsDetailed,
   deleteCudyrFile,
-  deleteCudyrFileWithResult,
 } from '@/services/backup/cudyrStorageService';
 import { uploadBytes, getDownloadURL, getMetadata, deleteObject } from 'firebase/storage';
 
@@ -69,47 +67,55 @@ describe('cudyrStorageService', () => {
     });
   });
 
-  describe('cudyrExists', () => {
-    it('should return true if metadata is found', async () => {
+  describe('cudyrExistsDetailed', () => {
+    it('should return available if metadata is found', async () => {
       vi.mocked(getMetadata).mockResolvedValue({} as Awaited<ReturnType<typeof getMetadata>>);
 
-      const exists = await cudyrExists(mockDate);
-      expect(exists).toBe(true);
+      await expect(cudyrExistsDetailed(mockDate)).resolves.toEqual({
+        exists: true,
+        status: 'available',
+      });
     });
 
-    it('should return false if object not found', async () => {
+    it('should return missing if object not found', async () => {
       vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/object-not-found' });
 
-      const exists = await cudyrExists(mockDate);
-      expect(exists).toBe(false);
+      await expect(cudyrExistsDetailed(mockDate)).resolves.toEqual({
+        exists: false,
+        status: 'missing',
+      });
     });
 
-    it('should return false for unauthorized/unauthenticated lookups', async () => {
+    it('returns restricted status for unauthorized/unauthenticated lookups', async () => {
       vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthorized' });
-      expect(await cudyrExists(mockDate)).toBe(false);
+      await expect(cudyrExistsDetailed(mockDate)).resolves.toEqual({
+        exists: false,
+        status: 'restricted',
+      });
 
       vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthenticated' });
-      expect(await cudyrExists(mockDate)).toBe(false);
-    });
-
-    it('returns detailed restricted status for unauthorized lookups', async () => {
-      vi.mocked(getMetadata).mockRejectedValue({ code: 'storage/unauthorized' });
       await expect(cudyrExistsDetailed(mockDate)).resolves.toEqual({
         exists: false,
         status: 'restricted',
       });
     });
 
-    it('should return false when storage reports 403/404 through unknown error payload', async () => {
+    it('returns restricted when storage reports 403/404 through unknown error payload', async () => {
       vi.mocked(getMetadata).mockRejectedValue({
         code: 'storage/unknown',
         customData: { serverResponse: 'status=403 Forbidden' },
       });
-      expect(await cudyrExists(mockDate)).toBe(false);
+      await expect(cudyrExistsDetailed(mockDate)).resolves.toEqual({
+        exists: false,
+        status: 'restricted',
+      });
     });
 
-    it('returns false for invalid date format without throwing', async () => {
-      await expect(cudyrExists('01-01-2025')).resolves.toBe(false);
+    it('returns invalid_date for invalid date format without throwing', async () => {
+      await expect(cudyrExistsDetailed('01-01-2025')).resolves.toEqual({
+        exists: false,
+        status: 'invalid_date',
+      });
     });
   });
 
@@ -126,13 +132,6 @@ describe('cudyrStorageService', () => {
 
     it('ignores invalid dates during delete', async () => {
       await expect(deleteCudyrFile('01-01-2025')).resolves.toBeUndefined();
-      expect(deleteObject).not.toHaveBeenCalled();
-    });
-
-    it('returns structured invalid-date delete failures', async () => {
-      const result = await deleteCudyrFileWithResult('01-01-2025');
-
-      expect(result.status).toBe('invalid_date');
       expect(deleteObject).not.toHaveBeenCalled();
     });
   });

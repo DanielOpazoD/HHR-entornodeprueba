@@ -6,7 +6,6 @@ import type { CudyrReportDataset, CudyrReportExportMode } from '@/types/domain/c
 import { buildCudyrWorkbook } from './cudyrWorkbookBuilder';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { cudyrReportTotals } from './cudyrReportModel';
-import { cudyrWorkbookSummary as summary } from './cudyrWorkbookSummary';
 import { addCudyrReportContextTable } from './cudyrReportContextTable';
 import { addCudyrReportTables } from './cudyrReportWorkbookTables';
 import { addCudyrStatisticsTables } from './cudyrStatisticsWorkbook';
@@ -28,23 +27,17 @@ export const buildCudyrReportWorkbook = async (
       ...data.rows.map(row => row.date),
     ]),
   ].sort();
-  const total = summary(data.rows);
+  const totals = cudyrReportTotals(data.rows);
   const { workbook } = await buildCudyrWorkbook({
     year,
     month,
     endDate: data.to,
     monthlySummary: {
-      year,
-      month,
+      totals,
       dailySummaries: dates.map(date => ({
         date,
-        ...summary(data.rows.filter(row => row.date === date)),
+        totals: cudyrReportTotals(data.rows.filter(row => row.date === date)),
       })),
-      totals: total.counts,
-      utiTotal: total.utiTotal,
-      mediaTotal: total.mediaTotal,
-      totalOccupied: total.occupiedCount,
-      totalCategorized: total.categorizedCount,
     },
   });
   workbook.created = new Date(data.generatedAt);
@@ -68,18 +61,10 @@ export const buildCudyrReportWorkbook = async (
       fitToHeight: 1,
       printArea: `A1:D${sheet.rowCount}`,
     };
-    sheet.getCell('B3').value = 'INTERMEDIAS';
-    sheet.getCell('C3').value = 'MEDIAS';
     sheet.getColumn(1).width = 39;
     sheet.getColumn(2).width = 19;
     sheet.getColumn(3).width = 19;
     sheet.getColumn(4).width = 17;
-    sheet.eachRow(row => {
-      if (row.getCell(1).value === 'Camas Ocupadas')
-        row.getCell(1).value = 'Pacientes-día elegibles conocidos';
-      if (row.getCell(1).value === 'Indice de Categorizacion')
-        row.getCell(1).value = 'Categorizados / elegibles conocidos';
-    });
     sheet.getCell('A2').value = preliminary
       ? 'REVISIÓN PENDIENTE · consultar Cobertura y Detalle diario'
       : 'Consultar metodología y exclusiones';
@@ -120,7 +105,6 @@ export const buildCudyrReportWorkbook = async (
   } else {
     addCudyrStatisticsTables(workbook, data);
   }
-  const totals = cudyrReportTotals(data.rows);
   addCudyrDataSheet(
     workbook,
     'Metodología',

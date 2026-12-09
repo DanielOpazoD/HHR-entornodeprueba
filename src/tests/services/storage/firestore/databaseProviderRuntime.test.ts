@@ -4,7 +4,7 @@ const { firestoreProviderConstructor } = vi.hoisted(() => ({
   firestoreProviderConstructor: vi.fn(),
 }));
 
-vi.mock('@/services/infrastructure/db/FirestoreProvider', () => ({
+vi.mock('@/services/storage/firestore/FirestoreProvider', () => ({
   FirestoreProvider: class MockFirestoreProvider {
     constructor(options: unknown) {
       firestoreProviderConstructor(options);

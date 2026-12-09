@@ -1,7 +1,60 @@
 import type { Workbook, Worksheet } from 'exceljs';
+import type { CudyrReportTotals } from '@/types/domain/cudyrReport';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import type { CudyrCategory } from './cudyrSummary';
 
-import type { CategoryCounts, CudyrCategory, CudyrMonthlySummary } from './cudyrSummary';
+export type CudyrWorkbookTotals = Pick<
+  CudyrReportTotals,
+  'categories' | 'eligible' | 'categorized'
+>;
+
+export interface CudyrWorkbookDaySummary {
+  date: string;
+  totals: CudyrWorkbookTotals;
+}
+
+export interface CudyrWorkbookSummary {
+  totals: CudyrWorkbookTotals;
+  dailySummaries: CudyrWorkbookDaySummary[];
+}
+
+export interface CudyrWorkbookLabels {
+  intermediaHeader?: string;
+  mediaHeader?: string;
+  dailyStatsTitle?: string;
+  dailyEligibleLabel?: string;
+  monthlyStatsTitle?: string;
+  monthlyEligibleLabel?: string;
+  categorizedLabel?: string;
+  indexLabel?: string;
+  emptyDenominatorBlank?: boolean;
+}
+
+export interface ResolvedCudyrWorkbookLabels {
+  intermediaHeader: string;
+  mediaHeader: string;
+  dailyStatsTitle: string;
+  dailyEligibleLabel: string;
+  monthlyStatsTitle: string;
+  monthlyEligibleLabel: string;
+  categorizedLabel: string;
+  indexLabel: string;
+  emptyDenominatorBlank: boolean;
+}
+
+export const resolveCudyrWorkbookLabels = (
+  labels: CudyrWorkbookLabels = {}
+): ResolvedCudyrWorkbookLabels => ({
+  intermediaHeader: labels.intermediaHeader ?? 'INTERMEDIAS',
+  mediaHeader: labels.mediaHeader ?? 'MEDIAS',
+  dailyStatsTitle: labels.dailyStatsTitle ?? 'Estadisticas de Ocupacion',
+  dailyEligibleLabel: labels.dailyEligibleLabel ?? 'Pacientes-día elegibles conocidos',
+  monthlyStatsTitle: labels.monthlyStatsTitle ?? 'Estadisticas de Ocupacion (Acumulado)',
+  monthlyEligibleLabel: labels.monthlyEligibleLabel ?? 'Pacientes-día elegibles conocidos',
+  categorizedLabel: labels.categorizedLabel ?? 'Pacientes Categorizados',
+  indexLabel: labels.indexLabel ?? 'Categorizados / elegibles conocidos',
+  emptyDenominatorBlank: labels.emptyDenominatorBlank ?? false,
+});
 
 export const CATEGORIES: CudyrCategory[] = [
   'A1',
@@ -34,8 +87,19 @@ export const MONTHS_ES = [
 ];
 
 const DAILY_SHEET_CATEGORY_START_ROW = 4;
-const DAILY_SHEET_OCCUPIED_ROW = 19;
+const DAILY_SHEET_ELIGIBLE_ROW = 19;
 const DAILY_SHEET_CATEGORIZED_ROW = 20;
+
+export const sumBedGroupCounts = (
+  totals: CudyrWorkbookTotals
+): { intermediaTotal: number; mediaTotal: number } =>
+  CATEGORIES.reduce(
+    (acc, category) => ({
+      intermediaTotal: acc.intermediaTotal + (totals.categories[category]?.intermedia ?? 0),
+      mediaTotal: acc.mediaTotal + (totals.categories[category]?.media ?? 0),
+    }),
+    { intermediaTotal: 0, mediaTotal: 0 }
+  );
 
 export const buildMonthlyCutoffLabel = (year: number, month: number, endDate?: string): string => {
   const endDateFormatted = endDate
@@ -53,17 +117,37 @@ const escapeSheetName = (name: string): string => {
 
 export const safeResult = (value: number | string): number | string => (value === 0 ? '0' : value);
 
+export const buildComplianceFormulaCellValue = (
+  eligibleRow: number,
+  categorizedRow: number,
+  eligibleCount: number,
+  categorizedCount: number,
+  emptyDenominatorBlank: boolean
+): { formula: string; result: number | string } => {
+  const indexVal = eligibleCount > 0 ? Math.round((categorizedCount / eligibleCount) * 100) : 0;
+  if (emptyDenominatorBlank) {
+    return {
+      formula: `IF(B${eligibleRow}=0,"",ROUND(B${categorizedRow}/B${eligibleRow}*100,0))`,
+      result: eligibleCount > 0 ? indexVal : '',
+    };
+  }
+  return {
+    formula: `IF(B${eligibleRow}=0,0,ROUND(B${categorizedRow}/B${eligibleRow}*100,0))`,
+    result: safeResult(indexVal),
+  };
+};
+
 const addMonthlySummaryTableWithFormulas = (
   sheet: Worksheet,
   sheetNames: string[],
   startRow: number,
-  totals: CategoryCounts,
-  utiTotal: number,
-  mediaTotal: number,
+  totals: CudyrWorkbookTotals,
+  labels: ResolvedCudyrWorkbookLabels,
   borderThin: Partial<import('exceljs').Borders>
 ): number => {
+  const { intermediaTotal, mediaTotal } = sumBedGroupCounts(totals);
   const headerRow = sheet.getRow(startRow);
-  headerRow.values = ['CAT', 'UTI', 'MEDIA', 'TOTAL'];
+  headerRow.values = ['CAT', labels.intermediaHeader, labels.mediaHeader, 'TOTAL'];
   headerRow.font = { bold: true };
   headerRow.alignment = { horizontal: 'center' };
   ['A', 'B', 'C', 'D'].forEach(col => {
@@ -76,9 +160,9 @@ const addMonthlySummaryTableWithFormulas = (
   CATEGORIES.forEach((category, index) => {
     const dailyDataRow = DAILY_SHEET_CATEGORY_START_ROW + index;
     const row = sheet.getRow(currentRow);
-    const utiValue = totals.uti[category];
-    const mediaValue = totals.media[category];
-    const totalValue = utiValue + mediaValue;
+    const intermediaValue = totals.categories[category]?.intermedia ?? 0;
+    const mediaValue = totals.categories[category]?.media ?? 0;
+    const totalValue = intermediaValue + mediaValue;
 
     row.getCell(1).value = category;
     row.getCell(1).alignment = { horizontal: 'center' };
@@ -86,7 +170,7 @@ const addMonthlySummaryTableWithFormulas = (
 
     row.getCell(2).value = {
       formula: sheetNames.map(name => `${escapeSheetName(name)}!B${dailyDataRow}`).join('+'),
-      result: safeResult(utiValue),
+      result: safeResult(intermediaValue),
     };
     row.getCell(2).alignment = { horizontal: 'center' };
     row.getCell(2).border = borderThin;
@@ -115,9 +199,9 @@ const addMonthlySummaryTableWithFormulas = (
   totalRow.getCell(1).border = borderThin;
 
   for (const [column, value] of [
-    ['B', utiTotal],
+    ['B', intermediaTotal],
     ['C', mediaTotal],
-    ['D', utiTotal + mediaTotal],
+    ['D', intermediaTotal + mediaTotal],
   ] as const) {
     const cell = totalRow.getCell(column);
     cell.value = {
@@ -137,27 +221,28 @@ const addMonthlyOccupationStatsWithFormulas = (
   sheet: Worksheet,
   sheetNames: string[],
   startRow: number,
-  totalOccupied: number,
-  totalCategorized: number
+  totalEligible: number,
+  totalCategorized: number,
+  labels: ResolvedCudyrWorkbookLabels
 ) => {
   const sectionRow = sheet.getRow(startRow);
-  sectionRow.values = ['Estadisticas de Ocupacion (Acumulado)'];
+  sectionRow.values = [labels.monthlyStatsTitle];
   sectionRow.font = { bold: true, size: 11 };
   sheet.mergeCells(`A${startRow}:D${startRow}`);
 
-  const occupiedRow = sheet.getRow(startRow + 1);
-  occupiedRow.getCell(1).value = 'Camas Ocupadas';
-  occupiedRow.getCell(1).font = { bold: true };
-  occupiedRow.getCell(2).value = {
+  const eligibleRow = sheet.getRow(startRow + 1);
+  eligibleRow.getCell(1).value = labels.monthlyEligibleLabel;
+  eligibleRow.getCell(1).font = { bold: true };
+  eligibleRow.getCell(2).value = {
     formula: sheetNames
-      .map(name => `${escapeSheetName(name)}!B${DAILY_SHEET_OCCUPIED_ROW}`)
+      .map(name => `${escapeSheetName(name)}!B${DAILY_SHEET_ELIGIBLE_ROW}`)
       .join('+'),
-    result: safeResult(totalOccupied),
+    result: safeResult(totalEligible),
   };
-  occupiedRow.getCell(2).alignment = { horizontal: 'center' };
+  eligibleRow.getCell(2).alignment = { horizontal: 'center' };
 
   const categorizedRow = sheet.getRow(startRow + 2);
-  categorizedRow.getCell(1).value = 'Pacientes Categorizados';
+  categorizedRow.getCell(1).value = labels.categorizedLabel;
   categorizedRow.getCell(1).font = { bold: true };
   categorizedRow.getCell(2).value = {
     formula: sheetNames
@@ -167,14 +252,16 @@ const addMonthlyOccupationStatsWithFormulas = (
   };
   categorizedRow.getCell(2).alignment = { horizontal: 'center' };
 
-  const indexValue = totalOccupied > 0 ? Math.round((totalCategorized / totalOccupied) * 100) : 0;
   const indexRow = sheet.getRow(startRow + 3);
-  indexRow.getCell(1).value = 'Indice de Categorizacion';
+  indexRow.getCell(1).value = labels.indexLabel;
   indexRow.getCell(1).font = { bold: true };
-  indexRow.getCell(2).value = {
-    formula: `IF(B${startRow + 1}=0,0,ROUND(B${startRow + 2}/B${startRow + 1}*100,0))`,
-    result: safeResult(indexValue),
-  };
+  indexRow.getCell(2).value = buildComplianceFormulaCellValue(
+    startRow + 1,
+    startRow + 2,
+    totalEligible,
+    totalCategorized,
+    labels.emptyDenominatorBlank
+  );
   indexRow.getCell(2).numFmt = '0"%"';
   indexRow.getCell(2).alignment = { horizontal: 'center' };
 };
@@ -184,8 +271,9 @@ export const addMonthlySummarySheet = (
   year: number,
   month: number,
   endDate: string | undefined,
-  monthlySummary: CudyrMonthlySummary,
+  monthlySummary: CudyrWorkbookSummary,
   dailySheetNames: string[],
+  labels: ResolvedCudyrWorkbookLabels,
   borderThin: Partial<import('exceljs').Borders>
 ): void => {
   const summarySheet = workbook.addWorksheet('Resumen CUDYR Mensual', {
@@ -211,8 +299,7 @@ export const addMonthlySummarySheet = (
       dailySheetNames,
       3,
       monthlySummary.totals,
-      monthlySummary.utiTotal,
-      monthlySummary.mediaTotal,
+      labels,
       borderThin
     ) + 2;
 
@@ -220,7 +307,8 @@ export const addMonthlySummarySheet = (
     summarySheet,
     dailySheetNames,
     summaryTableEndRow,
-    monthlySummary.totalOccupied,
-    monthlySummary.totalCategorized
+    monthlySummary.totals.eligible,
+    monthlySummary.totals.categorized,
+    labels
   );
 };

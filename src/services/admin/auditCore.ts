@@ -1,5 +1,5 @@
 import { firestoreDb, type IDatabaseProvider } from '@/services/storage/firestore';
-import type { QueryOptions } from '@/services/infrastructure/db/types';
+import type { QueryOptions } from '@/services/storage/firestore/databaseProviderTypes';
 import { AuditAction } from '@/types/auditActionTypes';
 import { AuditLogEntry, maskRut } from '@/types/auditLogTypes';
 import {

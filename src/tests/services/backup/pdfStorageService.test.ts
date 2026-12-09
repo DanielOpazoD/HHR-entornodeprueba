@@ -75,11 +75,14 @@ describe('pdfStorageService file contracts', () => {
   ] as const)('uses the real path generator for the %s shift', async (shift, label) => {
     const service = createPdfStorageService(runtime);
 
-    await expect(service.getPdfUrl('2026-01-03', shift)).resolves.toBe(downloadUrl);
+    await expect(service.pdfExistsDetailed('2026-01-03', shift)).resolves.toEqual({
+      exists: true,
+      status: 'available',
+    });
 
     const fullPath = `entregas-enfermeria/2026/01/03-01-2026 - Turno ${label}.pdf`;
     expect(ref).toHaveBeenCalledExactlyOnceWith(storage, fullPath);
-    expect(getDownloadURL).toHaveBeenCalledExactlyOnceWith({ fullPath });
+    expect(getMetadata).toHaveBeenCalledExactlyOnceWith({ fullPath });
   });
 
   it.each([

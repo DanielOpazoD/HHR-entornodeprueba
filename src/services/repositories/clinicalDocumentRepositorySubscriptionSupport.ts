@@ -1,5 +1,5 @@
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
-import type { QueryOptions } from '@/services/infrastructure/db/types';
+import type { QueryOptions } from '@/services/storage/firestore/databaseProviderTypes';
 
 interface SubscribeByEpisodeKeysParams {
   episodeKeys: string[];
