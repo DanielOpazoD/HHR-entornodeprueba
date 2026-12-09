@@ -5,7 +5,12 @@ const {
   getPatient,
 } = require('./specialtyDecisionContract');
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @returns {DailyRecordPatientDoc[]}
+ */
 const targets = record => {
+  /** @type {DailyRecordPatientDoc[]} */
   const entries = [];
   for (const bedId of Object.keys(record?.beds || {})) {
     for (const target of ['bed', 'clinicalCrib']) {
@@ -16,6 +21,11 @@ const targets = record => {
   return entries;
 };
 
+/**
+ * @param {FirestoreDocumentRefLike} hospitalRef
+ * @param {import('./specialtyDecisionContract').SpecialtyAssignmentMeta} meta
+ * @returns {FirestoreDocumentRefLike}
+ */
 const auditRefFor = (hospitalRef, meta) =>
   hospitalRef
     .collection('dailyRecords')
@@ -25,6 +35,14 @@ const auditRefFor = (hospitalRef, meta) =>
 
 // Direct clients cannot create audit documents. This verifies that provenance
 // seen before catalog activation was actually produced by the server.
+/**
+ * @param {{
+ *   transaction: FirestoreTransactionLike,
+ *   hospitalRef: FirestoreDocumentRefLike,
+ *   patient: DailyRecordPatientDoc | JsonRecord | null | undefined,
+ * }} params
+ * @returns {Promise<void>}
+ */
 const assertTrustedSpecialtyPatient = async ({ transaction, hospitalRef, patient }) => {
   const meta = patient?.specialtyAssignment;
   if (!validExistingMeta(meta, patient)) {
@@ -37,13 +55,21 @@ const assertTrustedSpecialtyPatient = async ({ transaction, hospitalRef, patient
     audit.recordDate !== meta.recordDate ||
     audit.decisionId !== meta.decisionId ||
     audit.episodeId !== meta.episodeId ||
-    audit.value !== patient.specialty ||
+    audit.value !== patient?.specialty ||
     !isDeepStrictEqual(audit.metadata, meta)
   ) {
     throw new SpecialtyDecisionError('failed-precondition', 'Unverified specialty provenance.');
   }
 };
 
+/**
+ * @param {{
+ *   transaction: FirestoreTransactionLike,
+ *   hospitalRef: FirestoreDocumentRefLike,
+ *   records: Array<DailyRecordDoc | JsonRecord | null | undefined>,
+ * }} params
+ * @returns {Promise<void[]>}
+ */
 const assertTrustedSpecialtyAssignments = async ({ transaction, hospitalRef, records }) =>
   Promise.all(
     records
@@ -51,6 +77,14 @@ const assertTrustedSpecialtyAssignments = async ({ transaction, hospitalRef, rec
       .map(patient => assertTrustedSpecialtyPatient({ transaction, hospitalRef, patient }))
   );
 
+/**
+ * @param {{
+ *   transaction: FirestoreTransactionLike,
+ *   docRef: FirestoreDocumentRefLike,
+ *   decisions: Array<{ decisionId: string }>,
+ * }} params
+ * @returns {Promise<void>}
+ */
 const assertUnusedSpecialtyDecisionIds = async ({ transaction, docRef, decisions }) => {
   const snapshots = await Promise.all(
     decisions.map(decision =>

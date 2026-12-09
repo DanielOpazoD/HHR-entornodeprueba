@@ -8,8 +8,44 @@ const {
 const DEFAULT_SENDER = 'Hospital Hanga Roa <hospitalizados@hospitalhangaroa.cl>';
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+/**
+ * @typedef {{
+ *   clientId: string;
+ *   clientSecret: string;
+ *   refreshToken: string;
+ * }} GmailRestCredentials
+ */
+
+/**
+ * @typedef {{
+ *   filename: string;
+ *   contentType?: string;
+ *   buffer: Buffer | Uint8Array;
+ * }} GmailAttachment
+ */
+
+/**
+ * @typedef {{
+ *   from: string;
+ *   recipients: string[];
+ *   subject: string;
+ *   body: string;
+ *   attachment?: GmailAttachment;
+ *   messageId?: string;
+ *   alwaysEncodeSubject?: boolean;
+ * }} BuildRawMimeMessageParams
+ */
+
+/**
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {GmailRestCredentials | null}
+ */
 const getGmailRestConfig = (env = process.env) => resolveGmailRestCredentials(env);
 
+/**
+ * @param {BuildRawMimeMessageParams} params
+ * @returns {string}
+ */
 const buildRawMimeMessage = params => buildRawGmailMimeMessage(params);
 
 /**
@@ -17,12 +53,13 @@ const buildRawMimeMessage = params => buildRawGmailMimeMessage(params);
  *   recipients?: string | string[];
  *   subject: string;
  *   body: string;
- *   attachment?: { filename: string; contentType?: string; buffer: Buffer | Uint8Array };
+ *   attachment?: GmailAttachment;
  *   from?: string;
  *   timeoutMs?: number;
  *   env?: NodeJS.ProcessEnv;
  *   fetchImpl?: typeof fetch;
  * }} params
+ * @returns {Promise<{ id: string }>}
  */
 const sendGmailMessage = async ({
   recipients,
@@ -40,7 +77,7 @@ const sendGmailMessage = async ({
   }
 
   const normalizedRecipients = (Array.isArray(recipients) ? recipients : [recipients])
-    .map(sanitizeGmailHeaderValue)
+    .map(recipient => sanitizeGmailHeaderValue(recipient || ''))
     .filter(Boolean);
   if (normalizedRecipients.length === 0) {
     throw new Error('At least one email recipient is required.');

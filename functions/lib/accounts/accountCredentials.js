@@ -20,17 +20,60 @@ const {
 const { rateLimit, verifyPassword } = require('./accountTransport');
 const { credentialLock, completeCredentialOperation } = require('./accountCredentialOperation');
 
+/**
+ * @typedef {{
+ *   auth: import('./accountPolicy').AccountAuth;
+ *   firestore: import('./accountPolicy').AccountFirestore;
+ *   now?: () => number;
+ *   passwordVerifier?: import('./accountTransport').PasswordVerifierFn;
+ * }} AccountCredentialsDependencies
+ * @typedef {{
+ *   recoveryEmail?: unknown;
+ *   activationToken?: unknown;
+ *   rut?: unknown;
+ *   password?: unknown;
+ * }} ActivateAccountInput
+ * @typedef {{
+ *   rut?: unknown;
+ *   password?: unknown;
+ *   apiKey?: unknown;
+ * }} SignInWithRutInput
+ * @typedef {{
+ *   password?: unknown;
+ *   currentPassword?: unknown;
+ *   apiKey?: unknown;
+ * }} ChangeAccountPasswordInput
+ */
+
+/**
+ * @param {AccountCredentialsDependencies} deps
+ */
 const createAccountCredentials = ({
   auth,
   firestore,
   now = Date.now,
   passwordVerifier = verifyPassword,
 }) => {
+  /**
+   * @param {string} uid
+   * @param {number} version
+   * @returns {Promise<void>}
+   */
   const publishVersion = async (uid, version) => {
-    const account = (await firestore.collection(ACCESS).doc(uid).get()).data();
+    const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+      (await firestore.collection(ACCESS).doc(uid).get()).data()
+    );
     if (!account) throw genericFailure();
     await auth.setCustomUserClaims(uid, { hhrAccountVersion: version, role: account.role });
   };
+
+  /**
+   * @param {string} uid
+   * @param {string} operationId
+   * @param {string} password
+   * @param {number} version
+   * @returns {Promise<{ credentialEmail: string }>}
+   */
   const finalizePassword = async (uid, operationId, password, version) => {
     const ref = firestore.collection(ACCESS).doc(uid);
     // Serialize credential changes across activation/recovery. A suspension can revoke
@@ -45,7 +88,9 @@ const createAccountCredentials = ({
       throw genericFailure();
     }
     const activated = await firestore.runTransaction(async tx => {
-      const current = (await tx.get(ref)).data();
+      const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+        (await tx.get(ref)).data()
+      );
       if (current?.credentialOperation !== operationId) throw genericFailure();
       const valid =
         current.operationId === operationId &&
@@ -79,13 +124,20 @@ const createAccountCredentials = ({
     return { credentialEmail: `${uid}@accounts.hhr.invalid` };
   };
 
+  /**
+   * @param {ActivateAccountInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   * @returns {Promise<{ credentialEmail: string }>}
+   */
   const activateAccount = async (data, context) => {
     const recoveryEmail = normalizeRecoveryEmail(data?.recoveryEmail);
     const rawToken = typeof data?.activationToken === 'string' ? data.activationToken : '';
     const [id, secret] = rawToken.split('.');
     if (
-      !/^[a-f0-9-]{36}$/.test(id || '') ||
-      !/^[A-Za-z0-9_-]{43}$/.test(secret || '') ||
+      !id ||
+      !secret ||
+      !/^[a-f0-9-]{36}$/.test(id) ||
+      !/^[A-Za-z0-9_-]{43}$/.test(secret) ||
       rawToken.length !== 80
     )
       throw genericFailure();
@@ -93,7 +145,9 @@ const createAccountCredentials = ({
     const inviteRef = firestore.collection(INVITES).doc(id);
     const operationId = randomUUID();
     const claimed = await firestore.runTransaction(async tx => {
-      const invite = (await tx.get(inviteRef)).data();
+      const invite = /** @type {import('./accountPolicy').AccountInvitationDoc | undefined} */ (
+        (await tx.get(inviteRef)).data()
+      );
       if (
         !invite ||
         invite.status !== 'issued' ||
@@ -104,8 +158,12 @@ const createAccountCredentials = ({
       )
         throw genericFailure();
       const accessRef = firestore.collection(ACCESS).doc(invite.uid);
-      const account = (await tx.get(accessRef)).data();
-      const privateData = (await tx.get(firestore.collection(PRIVATE).doc(invite.uid))).data();
+      const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+        (await tx.get(accessRef)).data()
+      );
+      const privateData = /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
+        (await tx.get(firestore.collection(PRIVATE).doc(invite.uid))).data()
+      );
       if (normalizeRut(data?.rut) !== privateData?.rut) throw genericFailure();
       assertPassword(data?.password);
       if (account?.status !== 'pending' || account.version !== invite.version)
@@ -120,24 +178,31 @@ const createAccountCredentials = ({
       tx.update(firestore.collection(PRIVATE).doc(invite.uid), { recoveryEmail });
       return { uid: invite.uid, version: invite.version };
     });
+    if (typeof data?.password !== 'string') throw genericFailure();
     // Consumed before the external Auth write; crashes fail closed until an admin repairs the operation.
     return finalizePassword(claimed.uid, operationId, data.password, claimed.version);
   };
 
+  /**
+   * @param {SignInWithRutInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   */
   const signInWithRut = async (data, context) => {
     const startedAt = performance.now();
     const rut = normalizeRut(data?.rut);
     /** @type {import('./accountTransport').RateLimitTimings} */
     const limitTimings = {};
-    const uid = (
-      await rateLimit(
-        firestore,
-        context,
-        digest(rut),
-        firestore.collection(INDEX).doc(digest(rut)),
-        limitTimings
-      )
-    )?.data()?.uid;
+    const uid = /** @type {string | undefined} */ (
+      (
+        await rateLimit(
+          firestore,
+          context,
+          digest(rut),
+          firestore.collection(INDEX).doc(digest(rut)),
+          limitTimings
+        )
+      )?.data()?.uid
+    );
     const limitsCheckedAt = performance.now();
     const initial = await beginInitialPassword({
       firestore,
@@ -184,6 +249,11 @@ const createAccountCredentials = ({
     return { credentialEmail: email, uid, role };
   };
 
+  /**
+   * @param {ChangeAccountPasswordInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   * @returns {Promise<{ credentialEmail: string }>}
+   */
   const changeAccountPassword = async (data, context) => {
     const uid = context?.auth?.uid;
     if (!uid) throw genericFailure();
@@ -192,6 +262,8 @@ const createAccountCredentials = ({
     const account = (await ref.get()).data();
     if (!hasCurrentAccountSession(account, context, now())) throw genericFailure();
     assertPassword(data?.password);
+    const nextPassword = data?.password;
+    if (typeof nextPassword !== 'string') throw genericFailure();
     const verifiedUid = await passwordVerifier({
       auth,
       email: `${uid}@accounts.hhr.invalid`,
@@ -212,7 +284,7 @@ const createAccountCredentials = ({
       });
       return nextVersion;
     });
-    return finalizePassword(uid, operationId, data.password, version);
+    return finalizePassword(uid, operationId, nextPassword, version);
   };
   return { activateAccount, signInWithRut, changeAccountPassword, finalizePassword };
 };

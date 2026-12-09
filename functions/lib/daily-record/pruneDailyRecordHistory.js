@@ -14,6 +14,25 @@ const DELETE_BATCH_SIZE = 20;
 // instead of re-reading every year of already-pruned history). Manual backfills pass null.
 const NIGHTLY_PRUNE_LOOKBACK_DAYS = 60;
 
+/**
+ * @typedef {FirestoreLike | import('firebase-admin/firestore').Firestore} PruneFirestoreLike
+ */
+/**
+ * @typedef {FirestoreCollectionRefLike & {
+ *   listDocuments(): Promise<FirestoreDocumentRefLike[]>,
+ * }} ListableFirestoreCollectionRefLike
+ */
+
+/**
+ * @param {{
+ *   firestore: PruneFirestoreLike,
+ *   apply?: boolean,
+ *   now?: Date,
+ *   lookbackDays?: number | null,
+ *   elapsedMs?: () => number,
+ *   maxDurationMs?: number,
+ * }} params
+ */
 const runDailyRecordHistoryPrune = async ({
   firestore,
   apply = false,
@@ -25,6 +44,7 @@ const runDailyRecordHistoryPrune = async ({
   })(),
   maxDurationMs = 480_000,
 }) => {
+  const db = /** @type {FirestoreLike} */ (/** @type {unknown} */ (firestore));
   const counts = {
     daysReviewed: 0,
     snapshotsDeleted: 0,
@@ -39,11 +59,14 @@ const runDailyRecordHistoryPrune = async ({
   };
   const cutoffDay = historyRetentionCutoff(now);
   const earliestDay =
-    Number.isInteger(lookbackDays) && lookbackDays > 0
+    typeof lookbackDays === 'number' && Number.isInteger(lookbackDays) && lookbackDays > 0
       ? addCalendarDays(cutoffDay, -lookbackDays)
       : null;
   if (outOfTime()) return counts;
-  const rawDays = await getHospitalRef(firestore).collection('dailyRecords').listDocuments();
+  const dailyRecords = /** @type {ListableFirestoreCollectionRefLike} */ (
+    getHospitalRef(db).collection('dailyRecords')
+  );
+  const rawDays = await dailyRecords.listDocuments();
   // Bounded nightly runs prune newest-eligible days first so newly expired history is never
   // starved behind older days if a run hits the time budget.
   const days = earliestDay
@@ -62,7 +85,7 @@ const runDailyRecordHistoryPrune = async ({
       cutoffDay,
       snapshots: copies.docs.map(copy => ({
         id: copy.id,
-        snapshotTimestamp: copy.get('snapshotTimestamp'),
+        snapshotTimestamp: copy.get?.('snapshotTimestamp'),
       })),
     });
     counts.snapshotsToDelete += deleteIds.length;
@@ -73,7 +96,7 @@ const runDailyRecordHistoryPrune = async ({
     for (let offset = 0; offset < deleteIds.length; offset += DELETE_BATCH_SIZE) {
       if (outOfTime()) break;
       const ids = deleteIds.slice(offset, offset + DELETE_BATCH_SIZE);
-      const batch = firestore.batch();
+      const batch = db.batch();
       for (const id of ids) batch.delete(history.doc(id));
       await batch.commit();
       counts.snapshotsDeleted += ids.length;
@@ -84,6 +107,9 @@ const runDailyRecordHistoryPrune = async ({
   return counts;
 };
 
+/**
+ * @param {{ firestore: PruneFirestoreLike }} params
+ */
 const createDailyRecordHistoryFunctions = ({ firestore }) => ({
   // Cloud Scheduler is not available in southamerica-west1; southamerica-east1 is the closest supported region.
   pruneDailyRecordHistoryV2: onSchedule(

@@ -2,11 +2,17 @@ const DEFAULT_HOSPITAL_ID = 'hanga_roa';
 const DEFAULT_HOSPITAL_CAPACITY = 18;
 const DEFAULT_FIREBASE_PROJECT_ID = 'hhr-pruebas';
 
+/**
+ * @param {unknown} value
+ * @param {number} fallback
+ * @returns {number}
+ */
 const toPositiveInteger = (value, fallback) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 };
 
+/** @returns {string} */
 const resolveFirebaseProjectId = () => {
   const explicitProjectId = String(
     process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || process.env.GCP_PROJECT || ''
@@ -31,6 +37,7 @@ const resolveFirebaseProjectId = () => {
   return DEFAULT_FIREBASE_PROJECT_ID;
 };
 
+/** @returns {string} */
 const ensureFirebaseProjectRuntimeEnv = () => {
   const projectId = resolveFirebaseProjectId();
 
@@ -54,7 +61,15 @@ const HOSPITAL_CAPACITY = toPositiveInteger(
   DEFAULT_HOSPITAL_CAPACITY
 );
 
-const getHospitalRef = firestore => firestore.collection('hospitals').doc(HOSPITAL_ID);
+/**
+ * @template {FirestoreLike | import('firebase-admin/firestore').Firestore} T
+ * @param {T} firestore
+ * @returns {ReturnType<ReturnType<T['collection']>['doc']>}
+ */
+const getHospitalRef = firestore =>
+  /** @type {ReturnType<ReturnType<T['collection']>['doc']>} */ (
+    firestore.collection('hospitals').doc(HOSPITAL_ID)
+  );
 
 module.exports = {
   DEFAULT_FIREBASE_PROJECT_ID,

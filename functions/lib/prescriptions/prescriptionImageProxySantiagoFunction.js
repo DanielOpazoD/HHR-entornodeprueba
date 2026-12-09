@@ -21,12 +21,57 @@ const MAX_STORAGE_PATH_LENGTH = 512;
 const PRESCRIPTION_STORAGE_PATH_PATTERN =
   /^prescriptions\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+$/;
 
+/**
+ * @typedef {FirebaseStorageLike | import('firebase-admin/storage').Storage} PrescriptionStorage
+ */
+
+/**
+ * @typedef {{ ok: true; buffer: Buffer }
+ *   | { ok: false; status: number; error: string }} DownloadStorageResult
+ */
+
+/**
+ * @typedef {(
+ *   input: Uint8Array,
+ *   options: { width: number; quality: number }
+ * ) => Promise<Buffer | Uint8Array>} ImageTransformerFn
+ */
+
+/**
+ * @typedef {{
+ *   verifyIdToken?: (
+ *     token: string
+ *   ) => Promise<import('../http/santiagoHttpBoundary').DecodedIdTokenLike>;
+ *   resolveRoleForEmail?: ResolveRoleForEmailFn;
+ *   getStorage?: () => PrescriptionStorage | null | undefined;
+ *   downloadStorageFile?: (
+ *     storagePath: string,
+ *     options: { maxBytes: number; signal: AbortSignal }
+ *   ) => Promise<DownloadStorageResult>;
+ *   transformImage?: ImageTransformerFn;
+ *   timeoutMs?: number;
+ *   maxImageBytes?: number;
+ *   isRateLimited?: (key: string, now?: number) => boolean;
+ * }} PrescriptionImageProxyDeps
+ */
+
+/**
+ * @param {unknown} value
+ * @param {number} fallback
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
 const parseBoundedNumber = (value, fallback, min, max) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.round(parsed)));
 };
 
+/**
+ * @param {Uint8Array} bytes
+ * @returns {'image/jpeg' | 'image/png' | 'image/webp' | null}
+ */
 const detectPassthroughImageType = bytes => {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return 'image/jpeg';
@@ -60,12 +105,20 @@ const detectPassthroughImageType = bytes => {
   return null;
 };
 
+/**
+ * @param {string} objectPath
+ * @returns {boolean}
+ */
 const hasUnsafeStorageObjectSegments = objectPath => {
   if (!objectPath || objectPath.includes('\\') || objectPath.includes('\0')) return true;
   if (objectPath.includes('//')) return true;
   return objectPath.split('/').some(segment => segment === '.' || segment === '..');
 };
 
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
 const isAllowedPrescriptionStoragePath = value => {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
@@ -75,6 +128,11 @@ const isAllowedPrescriptionStoragePath = value => {
   return PRESCRIPTION_STORAGE_PATH_PATTERN.test(trimmed);
 };
 
+/**
+ * @param {Uint8Array} input
+ * @param {{ width: number; quality: number }} options
+ * @returns {Promise<Buffer>}
+ */
 const defaultTransformImage = async (input, options) => {
   const sharpModule = require('sharp');
   const sharp = /** @type {any} */ (sharpModule.default || sharpModule);
@@ -89,6 +147,12 @@ const defaultTransformImage = async (input, options) => {
     .toBuffer();
 };
 
+/**
+ * @param {(() => PrescriptionStorage | null | undefined) | undefined} getStorage
+ * @param {string} storagePath
+ * @param {{ maxBytes: number; signal?: AbortSignal }} options
+ * @returns {Promise<DownloadStorageResult>}
+ */
 const downloadPrescriptionStorageObject = async (getStorage, storagePath, { maxBytes, signal }) => {
   const storage = typeof getStorage === 'function' ? getStorage() : null;
   if (!storage || typeof storage.bucket !== 'function') {
@@ -107,7 +171,7 @@ const downloadPrescriptionStorageObject = async (getStorage, storagePath, { maxB
       };
     }
   } catch (error) {
-    const err = /** @type {any} */ (error);
+    const err = error && typeof error === 'object' ? /** @type {JsonRecord} */ (error) : undefined;
     const code = Number(err?.code ?? err?.status ?? 0);
     if (code === 404) {
       return { ok: false, status: 404, error: 'Imagen de receta no encontrada.' };
@@ -115,12 +179,19 @@ const downloadPrescriptionStorageObject = async (getStorage, storagePath, { maxB
     throw error;
   }
 
+  if (typeof file.createReadStream !== 'function') {
+    return { ok: false, status: 503, error: 'Almacenamiento de recetas no disponible.' };
+  }
+  const createReadStream = file.createReadStream.bind(file);
+
   return new Promise((resolve, reject) => {
-    const stream = file.createReadStream();
+    const stream = /** @type {import('node:stream').Readable} */ (createReadStream());
+    /** @type {Buffer[]} */
     const chunks = [];
     let totalBytes = 0;
     let settled = false;
 
+    /** @param {DownloadStorageResult} result */
     const finish = result => {
       if (settled) return;
       settled = true;
@@ -128,6 +199,7 @@ const downloadPrescriptionStorageObject = async (getStorage, storagePath, { maxB
       resolve(result);
     };
 
+    /** @param {unknown} error */
     const fail = error => {
       if (settled) return;
       settled = true;
@@ -150,34 +222,54 @@ const downloadPrescriptionStorageObject = async (getStorage, storagePath, { maxB
     }
     signal?.addEventListener('abort', onAbort, { once: true });
 
-    stream.on('data', chunk => {
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      totalBytes += buf.length;
-      if (totalBytes > maxBytes) {
-        stream.destroy();
-        finish({
-          ok: false,
-          status: 413,
-          error: 'La imagen de receta supera el tamaño máximo permitido.',
-        });
-        return;
+    stream.on(
+      'data',
+      /** @param {Buffer | Uint8Array | string} chunk */
+      chunk => {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += buf.length;
+        if (totalBytes > maxBytes) {
+          stream.destroy();
+          finish({
+            ok: false,
+            status: 413,
+            error: 'La imagen de receta supera el tamaño máximo permitido.',
+          });
+          return;
+        }
+        chunks.push(buf);
       }
-      chunks.push(buf);
-    });
+    );
 
     stream.on('end', () => finish({ ok: true, buffer: Buffer.concat(chunks, totalBytes) }));
-    stream.on('error', error => {
-      if (settled) return;
-      const code = Number(error?.code ?? error?.status ?? 0);
-      if (code === 404) {
-        finish({ ok: false, status: 404, error: 'Imagen de receta no encontrada.' });
-        return;
+    stream.on(
+      'error',
+      /** @param {unknown} error */
+      error => {
+        if (settled) return;
+        const err =
+          error && typeof error === 'object' ? /** @type {JsonRecord} */ (error) : undefined;
+        const code = Number(err?.code ?? err?.status ?? 0);
+        if (code === 404) {
+          finish({ ok: false, status: 404, error: 'Imagen de receta no encontrada.' });
+          return;
+        }
+        fail(error);
       }
-      fail(error);
-    });
+    );
   });
 };
 
+/**
+ * @param {import('../http/santiagoHttpBoundary').SantiagoHttpResponse} res
+ * @param {Buffer} boundedBytes
+ * @param {{
+ *   width: number;
+ *   quality: number;
+ *   transformImage: ImageTransformerFn;
+ * }} options
+ * @returns {Promise<unknown>}
+ */
 const sendOptimizedPrescriptionImage = async (
   res,
   boundedBytes,
@@ -215,7 +307,13 @@ const sendOptimizedPrescriptionImage = async (
   return res.end(transformed);
 };
 
-/** @param {any} [deps] */
+/**
+ * @param {PrescriptionImageProxyDeps} [deps]
+ * @returns {(
+ *   req: import('../http/santiagoHttpBoundary').SantiagoHttpRequest,
+ *   res: import('../http/santiagoHttpBoundary').SantiagoHttpResponse
+ * ) => Promise<unknown>}
+ */
 const createPrescriptionImageProxySantiagoHandler = ({
   verifyIdToken = undefined,
   resolveRoleForEmail = undefined,
@@ -226,6 +324,7 @@ const createPrescriptionImageProxySantiagoHandler = ({
   maxImageBytes = DEFAULT_MAX_IMAGE_BYTES,
   isRateLimited = createRateLimiter(RATE_LIMIT_MAX_PER_MINUTE, 60_000),
 } = {}) => {
+  /** @type {(storagePath: string, options: { maxBytes: number; signal: AbortSignal }) => Promise<DownloadStorageResult>} */
   const readStorageObject =
     downloadStorageFile ??
     ((storagePath, options) => downloadPrescriptionStorageObject(getStorage, storagePath, options));
@@ -309,6 +408,9 @@ const createPrescriptionImageProxySantiagoHandler = ({
   };
 };
 
+/**
+ * @param {PrescriptionImageProxyDeps} [dependencies]
+ */
 const createPrescriptionImageProxySantiagoFunction = dependencies =>
   createSantiagoHttpFunction(createPrescriptionImageProxySantiagoHandler(dependencies), {
     options: {

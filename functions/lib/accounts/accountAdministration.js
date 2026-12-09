@@ -28,28 +28,68 @@ const {
   audit,
 } = require('./accountPolicy');
 
+/**
+ * @typedef {{
+ *   auth: import('./accountPolicy').AccountAuth;
+ *   firestore: import('./accountPolicy').AccountFirestore;
+ *   helpers: {
+ *     resolveRoleForEmail: (
+ *       email: string | undefined,
+ *       context?: import('./accountPolicy').AccountCallableContext
+ *     ) => Promise<string | null | undefined>;
+ *   };
+ *   now?: () => number;
+ * }} AccountAdministrationDependencies
+ * @typedef {{
+ *   rut?: unknown;
+ *   name?: unknown;
+ *   role?: unknown;
+ *   identityVerified?: unknown;
+ *   sourceReference?: unknown;
+ * }} CreateAccountInput
+ */
+
+/**
+ * @param {AccountAdministrationDependencies} deps
+ */
 const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now }) => {
+  /**
+   * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
+   * @returns {Promise<{ uid: string; token: FirebaseAuthTokenLike }>}
+   */
   const assertAdmin = async context => {
     const email = context?.auth?.token?.email;
     if (!context?.auth || !isAdminRole(await helpers.resolveRoleForEmail(email, context))) {
       throw new HttpsError('permission-denied', 'Se requiere una sesión administradora vigente.');
     }
+    const token = context.auth.token;
     if (
-      !Number.isFinite(context.auth.token.auth_time) ||
-      now() / 1000 - context.auth.token.auth_time > 900
+      !token ||
+      typeof token.auth_time !== 'number' ||
+      !Number.isFinite(token.auth_time) ||
+      now() / 1000 - token.auth_time > 900
     ) {
       throw new HttpsError('failed-precondition', 'Vuelve a ingresar para administrar accesos.');
     }
+    return { uid: context.auth.uid, token };
   };
 
+  /**
+   * @param {unknown} uid
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   */
   const issueInvitation = async (uid, context) => {
     if (typeof uid !== 'string' || !/^hhrn_[a-f0-9-]{36}$/.test(uid)) throw genericFailure();
+    const actorUid = context.auth?.uid;
+    if (!actorUid) throw genericFailure();
     const id = randomUUID();
     const secret = newSecret();
     const at = now();
     const ref = firestore.collection(ACCESS).doc(uid);
     await firestore.runTransaction(async tx => {
-      const account = (await tx.get(ref)).data();
+      const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+        (await tx.get(ref)).data()
+      );
       if (
         !account ||
         account.credentialOperation ||
@@ -72,7 +112,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         version,
         status: 'issued',
       });
-      audit(firestore, tx, context.auth.uid, uid, 'invitation_issued', at);
+      audit(firestore, tx, actorUid, uid, 'invitation_issued', at);
     });
     // The version change denies already-issued HHR tokens even if Auth is unavailable.
     await auth.revokeRefreshTokens(uid);
@@ -82,8 +122,12 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     return { activationToken: `${id}.${secret}`, expiresAt: at + INVITE_MS };
   };
 
+  /**
+   * @param {CreateAccountInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   */
   const createAccount = async (data, context) => {
-    await assertAdmin(context);
+    const adminAuth = await assertAdmin(context);
     const rut = normalizeRut(data?.rut);
     const { name, role } = accountProfile(data);
     if (name.length < 3 || name.length > 120 || data?.identityVerified !== true) {
@@ -92,6 +136,10 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         'Verifica el RUT y nombre con el funcionario antes de habilitarlo.'
       );
     }
+    const sourceReference =
+      typeof data?.sourceReference === 'string' && data.sourceReference.trim()
+        ? data.sourceReference.trim().slice(0, 120)
+        : 'Verificación individual por administrador';
     const uid = `hhrn_${randomUUID()}`;
     const index = firestore.collection(INDEX).doc(digest(rut));
     const at = now();
@@ -113,14 +161,11 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
       });
       tx.create(firestore.collection(PRIVATE).doc(uid), {
         rut,
-        verifiedBy: context.auth.uid,
+        verifiedBy: adminAuth.uid,
         verifiedAt: at,
-        sourceReference:
-          typeof data.sourceReference === 'string' && data.sourceReference.trim()
-            ? data.sourceReference.trim().slice(0, 120)
-            : 'Verificación individual por administrador',
+        sourceReference,
       });
-      audit(firestore, tx, context.auth.uid, uid, 'account_created', at);
+      audit(firestore, tx, adminAuth.uid, uid, 'account_created', at);
     });
     // Opaque internal email: no RUT or personal mailbox is exposed by Firebase tokens.
     await auth.createUser({
@@ -134,7 +179,9 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     const initialPasswordExpiresAt = at + INITIAL_PASSWORD_MS;
     const provisioned = await firestore.runTransaction(async tx => {
       const ref = firestore.collection(ACCESS).doc(uid);
-      const current = (await tx.get(ref)).data();
+      const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+        (await tx.get(ref)).data()
+      );
       if (current?.credentialOperation !== operationId) throw genericFailure();
       const valid =
         current.operationId === operationId &&
@@ -160,6 +207,10 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     };
   };
 
+  /**
+   * @param {unknown} _data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   */
   const listAccounts = async (_data, context) => {
     await assertAdmin(context);
     const snapshot = await firestore.collection(ACCESS).limit(501).get();
@@ -170,10 +221,14 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
       );
     const accounts = await Promise.all(
       snapshot.docs.map(async doc => {
-        const privateData = (await firestore.collection(PRIVATE).doc(doc.id).get()).data();
-        const { name, status, role, createdAt, updatedAt, credentialOperation } = doc.data();
+        const privateData = /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
+          (await firestore.collection(PRIVATE).doc(doc.id).get()).data()
+        );
+        const accountData = /** @type {import('./accountPolicy').AccountAccessDoc} */ (doc.data());
+        const { name, status, role, createdAt, updatedAt, credentialOperation } = accountData;
+        /** @type {import('./accountPolicy').AccountAuthUserRecord | null} */
         let suspendedAuth = null;
-        if (status === 'suspended' && !credentialOperation && !doc.data().suspendedFrom) {
+        if (status === 'suspended' && !credentialOperation && !accountData.suspendedFrom) {
           try {
             suspendedAuth = await auth.getUser(doc.id);
           } catch (error) {
@@ -192,8 +247,8 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
           canEnable:
             status === 'suspended' &&
             !credentialOperation &&
-            Boolean(resumableStatus(doc.data(), suspendedAuth)),
-          deletedAt: doc.data().deletedAt || null,
+            Boolean(resumableStatus(accountData, suspendedAuth)),
+          deletedAt: accountData.deletedAt || null,
           recoveryRequired: Boolean(credentialOperation) || status === 'provisioning',
         };
       })
@@ -207,11 +262,18 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     };
   };
 
+  /**
+   * @param {import('./accountManagement').ManageAccountInput | null | undefined} data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   */
   const manageAccount = async (data, context) => {
-    await assertAdmin(context);
+    const adminAuth = await assertAdmin(context);
     const { uid, action } = data || {};
-    if (['reset', 'repair_reset', 'update', 'enable', 'delete'].includes(action))
-      return manageAccountProfile({ auth, firestore, now }, data, context);
+    if (
+      typeof action === 'string' &&
+      ['reset', 'repair_reset', 'update', 'enable', 'delete'].includes(action)
+    )
+      return manageAccountProfile({ auth, firestore, now }, data || {}, context);
     if (action === 'invite') return issueInvitation(uid, context);
     if (action === 'recover') {
       if (typeof uid !== 'string' || !/^hhrn_[a-f0-9-]{36}$/.test(uid)) throw genericFailure();
@@ -219,6 +281,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
       return issueInvitation(uid, context);
     }
     if (
+      typeof action !== 'string' ||
       !['suspend', 'retire', 'revoke'].includes(action) ||
       typeof uid !== 'string' ||
       !/^hhrn_[a-f0-9-]{36}$/.test(uid)
@@ -227,7 +290,9 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     const ref = firestore.collection(ACCESS).doc(uid);
     const operationId = randomUUID();
     const transition = await firestore.runTransaction(async tx => {
-      const account = (await tx.get(ref)).data();
+      const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+        (await tx.get(ref)).data()
+      );
       if (
         !account ||
         account.status === 'retired' ||
@@ -246,7 +311,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         operationId,
         ...(!account.credentialOperation ? credentialLock(operationId, now()) : {}),
       });
-      audit(firestore, tx, context.auth.uid, uid, action, now());
+      audit(firestore, tx, adminAuth.uid, uid, action, now());
       return {
         ownsLock: !account.credentialOperation,
         version: account.version + 1,
@@ -269,9 +334,15 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     return { success: true };
   };
 
+  /**
+   * @param {unknown} _data
+   * @param {import('./accountPolicy').AccountCallableContext} context
+   */
   const enableIndividualOnly = async (_data, context) => {
-    await assertAdmin(context);
+    const adminAuth = await assertAdmin(context);
+    /** @type {Record<string, string>} */
     const protectedGoogle = {};
+    /** @type {Record<string, string | undefined>} */
     const protectedRoles = {};
     for (const email of Object.keys(PROTECTED)) {
       const user = await auth.getUserByEmail(email);
@@ -290,9 +361,9 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     }
     // Keep a verified administrator at cutover; neither UI nor account endpoints can remove it.
     if (
-      context.auth.uid !== protectedGoogle['daniel.opazo@hospitalhangaroa.cl'] ||
-      context.auth.token.email_verified !== true ||
-      context.auth.token.firebase?.sign_in_provider !== 'google.com'
+      adminAuth.uid !== protectedGoogle['daniel.opazo@hospitalhangaroa.cl'] ||
+      adminAuth.token.email_verified !== true ||
+      adminAuth.token.firebase?.sign_in_provider !== 'google.com'
     )
       throw genericFailure();
     await firestore.runTransaction(async tx => {
@@ -301,9 +372,9 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         protectedGoogle,
         protectedRoles,
         enabledAt: now(),
-        enabledBy: context.auth.uid,
+        enabledBy: adminAuth.uid,
       });
-      audit(firestore, tx, context.auth.uid, context.auth.uid, 'individual_access_enabled', now());
+      audit(firestore, tx, adminAuth.uid, adminAuth.uid, 'individual_access_enabled', now());
     });
     return { success: true };
   };

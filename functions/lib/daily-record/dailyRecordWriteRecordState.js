@@ -9,24 +9,42 @@ const {
   normalizeShortString,
 } = require('./dailyRecordWriteRequest');
 
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
 const clonePlainValue = value => {
   if (Array.isArray(value)) {
-    return value.map(clonePlainValue);
+    return /** @type {T} */ (value.map(item => clonePlainValue(item)));
   }
 
-  if (value instanceof Date || typeof value?.toDate === 'function') {
+  if (
+    value instanceof Date ||
+    (value !== null &&
+      typeof value === 'object' &&
+      typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function')
+  ) {
     return value;
   }
 
   if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, nestedValue]) => [key, clonePlainValue(nestedValue)])
+    return /** @type {T} */ (
+      Object.fromEntries(
+        Object.entries(value).map(([key, nestedValue]) => [key, clonePlainValue(nestedValue)])
+      )
     );
   }
 
   return value;
 };
 
+/**
+ * @param {JsonRecord} target
+ * @param {string} path
+ * @param {unknown} value
+ * @returns {void}
+ */
 const setValueAtPath = (target, path, value) => {
   const parts = String(path)
     .split('.')
@@ -46,12 +64,18 @@ const setValueAtPath = (target, path, value) => {
     );
   }
 
+  /** @type {JsonRecord} */
   let cursor = target;
   for (const part of parts.slice(0, -1)) {
-    if (!isPlainObject(cursor[part])) {
-      cursor[part] = {};
+    const next = cursor[part];
+    if (!isPlainObject(next)) {
+      /** @type {JsonRecord} */
+      const created = {};
+      cursor[part] = created;
+      cursor = created;
+    } else {
+      cursor = next;
     }
-    cursor = cursor[part];
   }
 
   const lastPart = parts[parts.length - 1];
@@ -59,7 +83,16 @@ const setValueAtPath = (target, path, value) => {
   cursor[lastPart] = value === undefined ? null : clonePlainValue(value);
 };
 
+/**
+ * @param {{
+ *   date: string,
+ *   remoteData: DailyRecordDoc | JsonRecord | null | undefined,
+ *   patch: JsonRecord,
+ * }} params
+ * @returns {DailyRecordDoc}
+ */
 const applyPatchToRecord = ({ date, remoteData, patch }) => {
+  /** @type {DailyRecordDoc} */
   const record = clonePlainValue(remoteData || {});
   Object.entries(patch).forEach(([path, value]) => setValueAtPath(record, path, value));
   record.date = date;
@@ -73,11 +106,16 @@ const applyPatchToRecord = ({ date, remoteData, patch }) => {
 // The first two are the fields phase 1a moves out of the day (clinicalDerivedContract).
 const HEAVY_DERIVED_BED_FIELDS = [...CLINICAL_DERIVED_MOVED_FIELDS, 'evaluationScores'];
 
+/**
+ * @param {unknown} bed
+ * @returns {unknown}
+ */
 const slimHistoryBed = bed => {
   if (!bed || typeof bed !== 'object' || Array.isArray(bed)) {
     return bed;
   }
-  const copy = { ...bed };
+  /** @type {JsonRecord} */
+  const copy = { .../** @type {JsonRecord} */ (bed) };
   HEAVY_DERIVED_BED_FIELDS.forEach(field => {
     delete copy[field];
   });
@@ -86,7 +124,8 @@ const slimHistoryBed = bed => {
     typeof copy.clinicalCrib === 'object' &&
     !Array.isArray(copy.clinicalCrib)
   ) {
-    const crib = { ...copy.clinicalCrib };
+    /** @type {JsonRecord} */
+    const crib = { .../** @type {JsonRecord} */ (copy.clinicalCrib) };
     HEAVY_DERIVED_BED_FIELDS.forEach(field => {
       delete crib[field];
     });
@@ -100,12 +139,18 @@ const slimHistoryBed = bed => {
  * (identidad, camas, diagnóstico, movimientos) sin los campos derivados
  * pesados ni el historial Rayen embebido. Nadie lee estos snapshots
  * programáticamente (la restauración de versiones usa conflictSnapshots/).
+ *
+ * @param {DailyRecordDoc | JsonRecord} record
+ * @param {unknown} now
+ * @returns {JsonRecord}
  */
 const buildSlimHistorySnapshot = (record, now) => {
+  /** @type {JsonRecord} */
   const beds = {};
-  Object.entries(record.beds || {}).forEach(([bedId, bed]) => {
+  Object.entries(isPlainObject(record.beds) ? record.beds : {}).forEach(([bedId, bed]) => {
     beds[bedId] = slimHistoryBed(bed);
   });
+  /** @type {JsonRecord} */
   const snapshot = {
     ...record,
     beds,
@@ -116,24 +161,47 @@ const buildSlimHistorySnapshot = (record, now) => {
   return snapshot;
 };
 
+/**
+ * @param {unknown} record
+ * @param {string} path
+ * @returns {unknown}
+ */
 const readValueAtPath = (record, path) =>
   String(path)
     .split('.')
-    .reduce((current, segment) => {
-      if (!current || typeof current !== 'object') return undefined;
-      return current[segment];
-    }, record);
+    .reduce(
+      /**
+       * @param {unknown} current
+       * @param {string} segment
+       * @returns {unknown}
+       */
+      (current, segment) => {
+        if (!current || typeof current !== 'object') return undefined;
+        return /** @type {JsonRecord} */ (current)[segment];
+      },
+      record
+    );
 
 // Keep track of fields that the server, rather than the incoming patch,
 // changes while preserving a confirmed episode or applying a rule. A partial
 // Firestore update must include those fields as well as the client paths.
+/**
+ * @param {DailyRecordDoc | JsonRecord} record
+ * @returns {Map<string, string | undefined>}
+ */
 const specialtyFieldSnapshot = record => {
+  /** @type {Map<string, string | undefined>} */
   const fields = new Map();
-  Object.entries(record.beds || {}).forEach(([bedId, bed]) => {
-    for (const [target, patient] of [
+  const recordBeds = isPlainObject(record.beds)
+    ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (record.beds)
+    : {};
+  Object.entries(recordBeds).forEach(([bedId, bed]) => {
+    /** @type {Array<['bed' | 'clinicalCrib', unknown]>} */
+    const targets = [
       ['bed', bed],
       ['clinicalCrib', bed?.clinicalCrib],
-    ]) {
+    ];
+    for (const [target, patient] of targets) {
       if (!isPlainObject(patient)) continue;
       const prefix = target === 'bed' ? `beds.${bedId}` : `beds.${bedId}.clinicalCrib`;
       for (const field of [
@@ -152,16 +220,42 @@ const specialtyFieldSnapshot = record => {
   return fields;
 };
 
+/**
+ * @param {SyncContractInput | JsonRecord | null | undefined} syncContract
+ * @returns {string[]}
+ */
 const collectChangedPaths = syncContract =>
   Array.isArray(syncContract?.changedPaths)
     ? syncContract.changedPaths
-        .filter(path => typeof path === 'string' && path.trim())
+        .filter(
+          /** @returns {path is string} */
+          path => typeof path === 'string' && Boolean(path.trim())
+        )
         .map(path => path.trim())
     : [];
 
 /**
  * `writtenPaths`: the fields this write changes (`*`, the default: the whole day); `writerUid`: the
  * signed-in account that sends it.
+ *
+ * @param {{
+ *   remoteData: DailyRecordDoc | JsonRecord | null | undefined,
+ *   syncContract?: SyncContractInput | JsonRecord | null,
+ *   now: unknown,
+ *   record: DailyRecordDoc | JsonRecord,
+ *   writtenPaths?: string[] | null,
+ *   fenced?: boolean,
+ *   writerUid?: string | null,
+ * }} params
+ * @returns {JsonRecord & {
+ *   revision: number,
+ *   lastMutationId: string | null,
+ *   lastWriterClientId: string | null,
+ *   lastWriterTabId: string | null,
+ *   lastChangedPaths: string[],
+ *   updatedAt: unknown,
+ *   fieldWrites: import('./dailyRecordFieldWrites').FieldWritesMap,
+ * }}
  */
 const buildNextMeta = ({
   remoteData,
@@ -198,17 +292,26 @@ const buildNextMeta = ({
   };
 };
 
+/**
+ * @param {unknown} value
+ * @returns {unknown}
+ */
 const toClientRecordValue = value => {
   if (Array.isArray(value)) {
     return value.map(toClientRecordValue);
   }
 
   const timestamp = toIsoTimestamp(value);
-  if (
-    value instanceof Date ||
-    typeof value?.toDate === 'function' ||
-    Number.isFinite(value?.seconds)
-  ) {
+  const hasToDate =
+    value !== null &&
+    typeof value === 'object' &&
+    typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function';
+  const hasSeconds =
+    value !== null &&
+    typeof value === 'object' &&
+    typeof (/** @type {{ seconds?: unknown }} */ (value).seconds) === 'number' &&
+    Number.isFinite(/** @type {{ seconds: number }} */ (value).seconds);
+  if (value instanceof Date || hasToDate || hasSeconds) {
     return timestamp;
   }
 
@@ -221,21 +324,33 @@ const toClientRecordValue = value => {
   return value;
 };
 
+/**
+ * @param {{
+ *   record: unknown,
+ *   lastUpdated: unknown,
+ *   meta: unknown,
+ * }} params
+ * @returns {{ lastUpdated: string, meta: JsonRecord, record: JsonRecord } | undefined}
+ */
 const buildAuthorityRecordState = ({ record, lastUpdated, meta }) => {
   const normalizedLastUpdated = toIsoTimestamp(lastUpdated);
   if (!normalizedLastUpdated || !isPlainObject(meta) || !isPlainObject(record)) return undefined;
+  const clientMeta = /** @type {JsonRecord} */ (toClientRecordValue(meta));
+  /** @type {JsonRecord} */
   const normalizedMeta = {
-    ...toClientRecordValue(meta),
+    ...clientMeta,
     updatedAt: toIsoTimestamp(meta.updatedAt) || normalizedLastUpdated,
   };
   return {
     lastUpdated: normalizedLastUpdated,
     meta: normalizedMeta,
-    record: toClientRecordValue({
-      ...record,
-      lastUpdated: normalizedLastUpdated,
-      meta: normalizedMeta,
-    }),
+    record: /** @type {JsonRecord} */ (
+      toClientRecordValue({
+        ...record,
+        lastUpdated: normalizedLastUpdated,
+        meta: normalizedMeta,
+      })
+    ),
   };
 };
 
@@ -245,16 +360,26 @@ const buildAuthorityRecordState = ({ record, lastUpdated, meta }) => {
  * (each field the request writes, with the value it writes) still holds that very value, and
  * nothing wrote their beds since: another computer saved elsewhere after it, and its answer was
  * lost. A request with another value for a field is never the same edit.
+ *
+ * @param {{
+ *   snapshot: FirestoreDocumentSnapshotLike,
+ *   syncContract?: SyncContractInput | JsonRecord | null,
+ *   values?: unknown,
+ *   uid?: string | null,
+ * }} params
+ * @returns {boolean}
  */
 const hasAlreadyAppliedMutation = ({ snapshot, syncContract, values, uid }) => {
   if (!snapshot.exists) {
     return false;
   }
 
-  const remoteMutationId = normalizeShortString(snapshot.data()?.meta?.lastMutationId);
+  const remoteData = snapshot.data();
+  const remoteMeta = isPlainObject(remoteData?.meta) ? remoteData.meta : null;
+  const remoteMutationId = normalizeShortString(remoteMeta?.lastMutationId);
   const localMutationId = normalizeShortString(syncContract?.mutationId);
   if (remoteMutationId && localMutationId && remoteMutationId === localMutationId) return true;
-  return isStillWrittenBy(snapshot.data(), values, {
+  return isStillWrittenBy(remoteData, values, {
     mutationId: localMutationId,
     uid: normalizeShortString(uid, 128),
     clientId: normalizeShortString(syncContract?.clientId),

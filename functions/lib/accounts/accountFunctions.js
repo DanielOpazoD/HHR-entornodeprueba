@@ -7,6 +7,16 @@ const { createSantiagoAccountFunction } = require('./accountSantiagoFunction');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiagoCallable');
 
+/**
+ * @typedef {import('./accountAdministration').AccountAdministrationDependencies & {
+ *   passwordVerifier?: import('./accountTransport').PasswordVerifierFn;
+ *   sendMail?: (params: { email: string; code: string }) => Promise<void>;
+ * }} AccountFunctionsDependencies
+ */
+
+/**
+ * @param {AccountFunctionsDependencies} dependencies
+ */
 const createAccountFunctions = dependencies => {
   const admin = createAccountAdministration(dependencies);
   const credentials = createAccountCredentials(dependencies);
@@ -14,6 +24,12 @@ const createAccountFunctions = dependencies => {
     ...dependencies,
     finalizePassword: credentials.finalizePassword,
   });
+  /**
+   * @template TData
+   * @template TResult
+   * @param {(data: TData, context: import('./accountPolicy').AccountCallableContext) => Promise<TResult>} handler
+   * @returns {(data: TData, context: import('./accountPolicy').AccountCallableContext) => Promise<TResult>}
+   */
   const wrapAccountHandler = handler => async (data, context) => {
     try {
       return await handler(data, context);
@@ -23,6 +39,11 @@ const createAccountFunctions = dependencies => {
       throw new HttpsError('internal', 'No se pudo completar la operación de acceso.');
     }
   };
+  /**
+   * @template TData
+   * @template TResult
+   * @param {(data: TData, context: import('./accountPolicy').AccountCallableContext) => Promise<TResult>} handler
+   */
   const santiagoCallable = handler =>
     createSantiagoCallable(wrapAccountHandler(handler), {
       memory: '256MiB',

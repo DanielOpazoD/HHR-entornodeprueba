@@ -1,10 +1,40 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const SOURCE = 'Eloísa · informe mensual';
 const DOCUMENTARY_FIELD_CONTRACT_VERSION = 3;
+/** @typedef {import('./rayenClinicalEnrichmentPayloadParser').ClinicalEnrichmentTarget} ClinicalEnrichmentTarget */
+/** @typedef {import('./rayenClinicalEnrichmentPayloadParser').ParsedClinicalEnrichmentPayload} ParsedClinicalEnrichmentPayload */
+/**
+ * @typedef {{
+ *   rut?: unknown,
+ *   patientName?: unknown,
+ *   clinicalEpisodeId?: unknown,
+ *   documentType?: unknown,
+ *   neonatalMaternalRut?: unknown,
+ *   admissionDate?: unknown,
+ *   admissionTime?: unknown,
+ *   movementDate?: unknown,
+ *   time?: unknown,
+ * }} DocumentaryIdentityRecord
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {value is JsonRecord}
+ */
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const documentKey = value =>
   String(value || '')
     .replace(/[.\s-]/g, '')
     .toUpperCase();
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const nameKey = value =>
   String(value || '')
     .normalize('NFD')
@@ -14,54 +44,100 @@ const nameKey = value =>
     .filter(Boolean)
     .sort()
     .join(' ');
+/**
+ * @param {string} day
+ * @returns {string}
+ */
 const nextCalendarDay = day => {
-  const [year, month, date] = day.split('-').map(Number);
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
   const next = new Date(Date.UTC(year, month - 1, date + 1));
   return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
 };
-const identities = record => [
-  ...Object.values(record.beds || {}).flatMap(p =>
-    p?.clinicalCrib ? [p, p.clinicalCrib] : p ? [p] : []
-  ),
-  ...[...(record.discharges || []), ...(record.transfers || []), ...(record.cma || [])].flatMap(
-    m =>
-      m.deletedAt
-        ? []
-        : [
-            {
-              rut: m.rut,
-              patientName: m.patientName,
-              clinicalEpisodeId: m.clinicalEpisodeId || m.originalData?.clinicalEpisodeId,
-              documentType: m.documentType,
-              neonatalMaternalRut: m.neonatalMaternalRut,
-              admissionDate: m.admissionDate,
+/**
+ * @param {DailyRecordDoc | JsonRecord} record
+ * @returns {DocumentaryIdentityRecord[]}
+ */
+const identities = record => {
+  const beds = isRecord(record.beds)
+    ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (record.beds)
+    : {};
+  const movements = [
+    ...(Array.isArray(record.discharges) ? record.discharges : []),
+    ...(Array.isArray(record.transfers) ? record.transfers : []),
+    ...(Array.isArray(record.cma) ? record.cma : []),
+  ];
+  return [
+    ...Object.values(beds).flatMap(p => (p?.clinicalCrib ? [p, p.clinicalCrib] : p ? [p] : [])),
+    ...movements.flatMap(rawMovement => {
+      const m = isRecord(rawMovement) ? rawMovement : {};
+      if (m.deletedAt) return [];
+      const originalData = isRecord(m.originalData) ? m.originalData : null;
+      const originalCrib = isRecord(originalData?.clinicalCrib) ? originalData.clinicalCrib : null;
+      return [
+        {
+          rut: m.rut,
+          patientName: m.patientName,
+          clinicalEpisodeId: m.clinicalEpisodeId || originalData?.clinicalEpisodeId,
+          documentType: m.documentType,
+          neonatalMaternalRut: m.neonatalMaternalRut,
+          admissionDate: m.admissionDate,
+          movementDate: m.movementDate,
+          time: m.time,
+        },
+        ...(originalData
+          ? [originalData, ...(originalCrib ? [originalCrib] : [])].map(p => ({
+              ...p,
               movementDate: m.movementDate,
               time: m.time,
-            },
-            ...(m.originalData
-              ? [
-                  m.originalData,
-                  ...(m.originalData.clinicalCrib ? [m.originalData.clinicalCrib] : []),
-                ].map(p => ({ ...p, movementDate: m.movementDate, time: m.time }))
-              : []),
-          ]
-  ),
-];
+            }))
+          : []),
+      ];
+    }),
+  ];
+};
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const isoDay = value => {
   const day = String(value || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
 };
+/**
+ * @param {unknown} date
+ * @param {unknown} time
+ * @returns {string}
+ */
 const isoStamp = (date, time) => {
   const day = isoDay(date);
   return day && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || '')) ? `${day}T${time}` : '';
 };
+/**
+ * @param {ParsedClinicalEnrichmentPayload} payload
+ * @returns {ClinicalEnrichmentTarget[]}
+ */
 const documentaryTargets = payload =>
   payload.patches.filter(target => {
-    const cudyr = target.fields?.evaluationScores?.cudyr;
-    return cudyr?.source === SOURCE || cudyr?.documentaryEvidence;
+    const scores = isRecord(target.fields?.evaluationScores)
+      ? target.fields.evaluationScores
+      : null;
+    const cudyr = isRecord(scores?.cudyr) ? scores.cudyr : null;
+    return cudyr?.source === SOURCE || Boolean(cudyr?.documentaryEvidence);
   });
 
-/** The source calendar day and owning night are one atomic identity context, including creation. */
+/**
+ * The source calendar day and owning night are one atomic identity context, including creation.
+ *
+ * @param {{
+ *   payload: ParsedClinicalEnrichmentPayload,
+ *   record: DailyRecordDoc | JsonRecord,
+ *   hospitalRef: FirestoreDocumentRefLike,
+ *   read: (ref: FirestoreDocumentRefLike) => Promise<FirestoreDocumentSnapshotLike>,
+ *   authorityRecord?: DailyRecordDoc | JsonRecord | null,
+ *   valuesEqual: (left: unknown, right: unknown) => boolean,
+ * }} params
+ * @returns {Promise<void>}
+ */
 const assertDocumentaryCudyrAuthority = async ({
   payload,
   record,
@@ -70,29 +146,37 @@ const assertDocumentaryCudyrAuthority = async ({
   authorityRecord,
   valuesEqual,
 }) => {
+  const beds = isRecord(record.beds)
+    ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (record.beds)
+    : {};
   for (const target of payload.patches) {
     if (!Object.prototype.hasOwnProperty.call(target.fields, 'evaluationScores')) continue;
-    const patient = target.clinicalCrib
-      ? record.beds?.[target.bedId]?.clinicalCrib
-      : record.beds?.[target.bedId];
-    if (patient?.evaluationScores?.cudyr?.source !== SOURCE) continue;
-    const requested = target.fields.evaluationScores;
-    if (!(requested?.cudyr && valuesEqual(patient.evaluationScores.cudyr, requested.cudyr)))
+    const patient = target.clinicalCrib ? beds[target.bedId]?.clinicalCrib : beds[target.bedId];
+    const patientScores = isRecord(patient?.evaluationScores) ? patient.evaluationScores : null;
+    const patientCudyr = isRecord(patientScores?.cudyr) ? patientScores.cudyr : null;
+    if (patientCudyr?.source !== SOURCE) continue;
+    const requested = isRecord(target.fields.evaluationScores)
+      ? target.fields.evaluationScores
+      : null;
+    if (!(requested?.cudyr && valuesEqual(patientCudyr, requested.cudyr)))
       throw new HttpsError(
         'failed-precondition',
         'An accepted documentary CUDYR cannot be replaced or removed by synchronization.'
       );
   }
   const targets = documentaryTargets(payload).filter(target => {
-    const patient = target.clinicalCrib
-      ? record.beds?.[target.bedId]?.clinicalCrib
-      : record.beds?.[target.bedId];
-    const current = patient?.evaluationScores?.cudyr;
-    const proposed = target.fields.evaluationScores.cudyr;
+    const patient = target.clinicalCrib ? beds[target.bedId]?.clinicalCrib : beds[target.bedId];
+    const patientScores = isRecord(patient?.evaluationScores) ? patient.evaluationScores : null;
+    const current = patientScores?.cudyr;
+    const requestedScores = isRecord(target.fields.evaluationScores)
+      ? target.fields.evaluationScores
+      : null;
+    const proposed = requestedScores?.cudyr;
     // Existing accepted documentary scores may be echoed while an adjacent scale changes.
     return !current || !valuesEqual(current, proposed);
   });
   if (!targets.length) return;
+  /** @returns {never} */
   const reject = () => {
     throw new HttpsError(
       'failed-precondition',
@@ -106,19 +190,24 @@ const assertDocumentaryCudyrAuthority = async ({
       ? authorityRecord
       : (await read(hospitalRef.collection('dailyRecords').doc(sourceDate))).data();
   const context = [record, ...(sourceRecord ? [sourceRecord] : [])];
+  const signatureByScope = isRecord(record.medicalSignatureByScope)
+    ? record.medicalSignatureByScope
+    : {};
   if (
     record.cudyrLocked ||
     record.cudyrCompletedAt ||
     record.medicalSignature ||
-    Object.values(record.medicalSignatureByScope || {}).some(Boolean)
+    Object.values(signatureByScope).some(Boolean)
   )
     reject();
   for (const target of targets) {
-    const patient = target.clinicalCrib
-      ? record.beds?.[target.bedId]?.clinicalCrib
-      : record.beds?.[target.bedId];
-    const cudyr = target.fields.evaluationScores.cudyr;
-    const proof = cudyr.documentaryEvidence;
+    const patient = target.clinicalCrib ? beds[target.bedId]?.clinicalCrib : beds[target.bedId];
+    const patientScores = isRecord(patient?.evaluationScores) ? patient.evaluationScores : null;
+    const requestedScores = isRecord(target.fields.evaluationScores)
+      ? target.fields.evaluationScores
+      : null;
+    const cudyr = isRecord(requestedScores?.cudyr) ? requestedScores.cudyr : null;
+    const proof = isRecord(cudyr?.documentaryEvidence) ? cudyr.documentaryEvidence : null;
     if (
       !patient ||
       patient.documentType !== 'RUT' ||
@@ -126,10 +215,12 @@ const assertDocumentaryCudyrAuthority = async ({
       patient.identityStatus === 'provisional' ||
       patient.clinicalEpisodeId !== target.clinicalEpisodeId ||
       patient.cudyr ||
-      patient.evaluationScores?.cudyr ||
+      patientScores?.cudyr ||
+      !cudyr ||
       cudyr.source !== SOURCE ||
       !proof ||
       !proof.reportId ||
+      typeof proof.sourceRow !== 'number' ||
       !Number.isInteger(proof.sourceRow) ||
       proof.documentType !== 'RUT' ||
       proof.sourceDate !== sourceDate ||
@@ -140,6 +231,7 @@ const assertDocumentaryCudyrAuthority = async ({
       documentKey(proof.document) !== documentKey(patient.rut) ||
       nameKey(proof.patientName) !== nameKey(patient.patientName) ||
       proof.clinicalEpisodeId !== target.clinicalEpisodeId ||
+      typeof cudyr.category !== 'string' ||
       !/^[A-D][1-3]$/.test(cudyr.category) ||
       cudyr.recordedAt ||
       cudyr.author ||
@@ -150,6 +242,7 @@ const assertDocumentaryCudyrAuthority = async ({
       reject();
     // A readmission outside the evaluated night is not an ambiguity: it began after that census
     // day, or ended before this episode began. Missing dates stay ambiguous.
+    /** @param {DocumentaryIdentityRecord} p */
     const outsideNight = p => {
       if (p.clinicalEpisodeId === target.clinicalEpisodeId) return false;
       const admitted = isoDay(p.admissionDate);
@@ -172,7 +265,7 @@ const assertDocumentaryCudyrAuthority = async ({
       )
     )
       reject();
-    const bedMatches = Object.values(record.beds || {})
+    const bedMatches = Object.values(beds)
       .flatMap(p => [p, p?.clinicalCrib])
       .filter(p => p?.clinicalEpisodeId === target.clinicalEpisodeId);
     if (bedMatches.length !== 1) reject();

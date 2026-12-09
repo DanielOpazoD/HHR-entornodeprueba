@@ -12,8 +12,12 @@ const {
   parseClinicalEnrichmentPayload,
 } = require('./rayenClinicalEnrichmentPayloadParser');
 
+/** @typedef {import('./rayenClinicalEnrichmentPayloadParser').ClinicalEnrichmentTarget} ClinicalEnrichmentTarget */
+/** @typedef {import('./rayenClinicalEnrichmentPayloadParser').ParsedClinicalEnrichmentPayload} ParsedClinicalEnrichmentPayload */
+
 const MAX_RECEIPTS = 16;
 
+/** @type {Readonly<Record<string, 'devices' | 'scores' | 'vitals' | 'checkpoints'>>} */
 const MISMATCH_SECTION_BY_FIELD = Object.freeze({
   devices: 'devices',
   deviceDetails: 'devices',
@@ -27,18 +31,40 @@ const MISMATCH_SECTION_BY_FIELD = Object.freeze({
 
 const ADMIN_CUDYR_SOURCE = 'HHR · ajuste administrativo';
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @returns {number}
+ */
 const resolveRecordRevision = record => {
-  const revision = Number(record?.meta?.revision);
+  const meta = isPlainObject(record?.meta) ? record.meta : null;
+  const revision = Number(meta?.revision);
   return Number.isFinite(revision) && revision >= 0 ? revision : 0;
 };
 
+/**
+ * @param {unknown} value
+ * @returns {number}
+ */
 const toMillis = value => {
   if (!value) return 0;
-  if (typeof value.toDate === 'function') return value.toDate().getTime();
-  const millis = new Date(value).getTime();
+  if (
+    typeof value === 'object' &&
+    typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function'
+  ) {
+    return /** @type {FirestoreTimestampLike} */ (value).toDate().getTime();
+  }
+  const millis =
+    value instanceof Date || typeof value === 'string' || typeof value === 'number'
+      ? new Date(value).getTime()
+      : Number.NaN;
   return Number.isFinite(millis) ? millis : 0;
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ParsedClinicalEnrichmentPayload} payload
+ * @returns {number}
+ */
 const assertRecordRevision = (record, payload) => {
   const currentRevision = resolveRecordRevision(record);
   if (payload.baseRevision !== undefined && currentRevision !== payload.baseRevision) {
@@ -56,8 +82,16 @@ const assertRecordRevision = (record, payload) => {
   return currentRevision;
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ClinicalEnrichmentTarget} target
+ * @returns {DailyRecordPatientDoc}
+ */
 const assertTargetMatchesEpisode = (record, target) => {
-  const bed = record?.beds?.[target.bedId];
+  const beds = isPlainObject(record?.beds)
+    ? /** @type {Record<string, DailyRecordPatientDoc | undefined>} */ (record.beds)
+    : null;
+  const bed = beds?.[target.bedId];
   const patient = target.clinicalCrib ? bed?.clinicalCrib : bed;
   if (!isPlainObject(patient) || patient.isBlocked === true) {
     throw new HttpsError('failed-precondition', 'Clinical enrichment target is no longer active.');
@@ -71,6 +105,11 @@ const assertTargetMatchesEpisode = (record, target) => {
   return patient;
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ParsedClinicalEnrichmentPayload} payload
+ * @returns {void}
+ */
 const assertHistoricalCudyrPayload = (record, payload) => {
   if (payload.date === payload.authorityDate) return;
   if (payload.checkpoints.length > 0 || payload.patches.length === 0) {
@@ -119,13 +158,20 @@ const assertHistoricalCudyrPayload = (record, payload) => {
  * A synchronization proposal cannot replace an administrator-owned CUDYR result. The client
  * normally removes these operations after its authoritative read; this backend fence covers stale
  * or older clients without exposing any patient or clinical value in the error.
+ *
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ParsedClinicalEnrichmentPayload} payload
+ * @returns {void}
  */
 const assertAdministrativeCudyrAuthority = (record, payload) => {
   payload.patches.forEach(target => {
     if (!Object.prototype.hasOwnProperty.call(target.fields, 'evaluationScores')) return;
     const requestedScores = target.fields.evaluationScores;
     const patient = assertTargetMatchesEpisode(record, target);
-    const currentCudyr = patient?.evaluationScores?.cudyr;
+    const currentScores = isPlainObject(patient?.evaluationScores)
+      ? patient.evaluationScores
+      : null;
+    const currentCudyr = currentScores?.cudyr;
     if (!isPlainObject(currentCudyr) || currentCudyr.source !== ADMIN_CUDYR_SOURCE) return;
     const hasRequestedCudyr =
       isPlainObject(requestedScores) &&
@@ -142,6 +188,11 @@ const assertAdministrativeCudyrAuthority = (record, payload) => {
   });
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ParsedClinicalEnrichmentPayload} payload
+ * @returns {ClinicalEnrichmentTarget[]}
+ */
 const resolveHistoricalCudyrTargets = (record, payload) => {
   if (payload.date === payload.authorityDate) return payload.targets;
   return payload.targets.map(target => {
@@ -149,24 +200,30 @@ const resolveHistoricalCudyrTargets = (record, payload) => {
     const currentScores = isPlainObject(patient.evaluationScores)
       ? clonePlainValue(patient.evaluationScores)
       : {};
+    const requestedScores = isPlainObject(target.fields.evaluationScores)
+      ? target.fields.evaluationScores
+      : null;
     return {
       ...target,
       fields: {
         evaluationScores: {
           ...currentScores,
-          cudyr: clonePlainValue(target.fields.evaluationScores.cudyr),
+          cudyr: clonePlainValue(requestedScores?.cudyr),
         },
       },
     };
   });
 };
 
+/**
+ * @param {DailyRecordDoc} record
+ * @param {ClinicalEnrichmentTarget[]} patches
+ * @returns {DailyRecordDoc}
+ */
 const applyClinicalEnrichment = (record, patches) => {
   const next = clonePlainValue(record);
   patches.forEach(target => {
-    assertTargetMatchesEpisode(next, target);
-    const bed = next.beds[target.bedId];
-    const patient = target.clinicalCrib ? bed.clinicalCrib : bed;
+    const patient = assertTargetMatchesEpisode(next, target);
     Object.entries(target.fields).forEach(([field, value]) => {
       patient[field] = applyEstablishedPatchValue(patient[field], value);
     });
@@ -174,6 +231,11 @@ const applyClinicalEnrichment = (record, patches) => {
   return next;
 };
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ClinicalEnrichmentTarget[]} targets
+ * @returns {boolean}
+ */
 const clinicalEnrichmentMatches = (record, targets) =>
   targets.every(target => {
     const patient = assertTargetMatchesEpisode(record, target);
@@ -182,6 +244,10 @@ const clinicalEnrichmentMatches = (record, targets) =>
     );
   });
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ClinicalEnrichmentTarget[]} targets
+ */
 const summarizeClinicalEnrichmentMismatches = (record, targets) => {
   const summary = {
     mismatchTargetCount: 0,
@@ -211,13 +277,26 @@ const summarizeClinicalEnrichmentMismatches = (record, targets) => {
   return summary;
 };
 
-const resolveReceipts = record =>
-  Array.isArray(record?.meta?.clinicalEnrichmentReceipts)
-    ? record.meta.clinicalEnrichmentReceipts.filter(isPlainObject)
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @returns {JsonRecord[]}
+ */
+const resolveReceipts = record => {
+  const meta = isPlainObject(record?.meta) ? record.meta : null;
+  return Array.isArray(meta?.clinicalEnrichmentReceipts)
+    ? meta.clinicalEnrichmentReceipts.filter(isPlainObject)
     : [];
+};
 
+/**
+ * @param {DailyRecordDoc | JsonRecord | null | undefined} record
+ * @param {ParsedClinicalEnrichmentPayload} payload
+ * @param {string} batchDigest
+ * @returns {{ status: 'idempotent', receipt: JsonRecord } | { status: 'new', receipt: null }}
+ */
 const classifyIdempotency = (record, payload, batchDigest) => {
   const receipts = resolveReceipts(record);
+  /** @param {JsonRecord} receipt */
   const matchesReceipt = receipt =>
     receipt.fieldContractVersion === payload.fieldContractVersion &&
     receipt.canonicalDigest === batchDigest;
@@ -242,6 +321,15 @@ const classifyIdempotency = (record, payload, batchDigest) => {
   return { status: 'new', receipt: null };
 };
 
+/**
+ * @param {{
+ *   record: DailyRecordDoc | JsonRecord | null | undefined,
+ *   payload: ParsedClinicalEnrichmentPayload,
+ *   canonicalDigest: string,
+ *   now: unknown,
+ * }} params
+ * @returns {DailyRecordMetaDoc}
+ */
 const buildClinicalEnrichmentMeta = ({ record, payload, canonicalDigest, now }) => {
   const receipts = resolveReceipts(record)
     .filter(receipt => receipt.mutationId !== payload.mutationId)
@@ -255,7 +343,7 @@ const buildClinicalEnrichmentMeta = ({ record, payload, canonicalDigest, now }) 
         field => `beds.${target.bedId}${target.clinicalCrib ? '.clinicalCrib' : ''}.${field}`
       )
     ),
-    updatedAt: now,
+    updatedAt: /** @type {FirestoreTimestampLike | string} */ (now),
     clinicalEnrichmentReceipts: [
       ...receipts,
       {
@@ -271,6 +359,10 @@ const buildClinicalEnrichmentMeta = ({ record, payload, canonicalDigest, now }) 
   };
 };
 
+/**
+ * @param {string} runId
+ * @returns {string}
+ */
 const buildHistorySnapshotId = runId => `rayen-clinical-${digestValue(runId).slice(0, 24)}`;
 
 module.exports = {

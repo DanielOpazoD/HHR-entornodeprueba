@@ -13,21 +13,72 @@ const ALLOWED_FIELDS = new Set(RAYEN_CLINICAL_FIELDS);
 const CHECKPOINT_FIELD = 'clinicalSyncCheckpoint';
 const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
+/**
+ * @typedef {{
+ *   bedId: string,
+ *   clinicalEpisodeId: string,
+ *   clinicalCrib: boolean,
+ *   fields: JsonRecord,
+ * }} ClinicalEnrichmentTarget
+ */
+/**
+ * @typedef {{
+ *   date: string,
+ *   authorityDate: string,
+ *   runId: string,
+ *   mutationId: string,
+ *   mode: 'enforced',
+ *   fieldContractVersion: 2 | 3,
+ *   patches: ClinicalEnrichmentTarget[],
+ *   checkpoints: ClinicalEnrichmentTarget[],
+ *   targets: ClinicalEnrichmentTarget[],
+ *   expectedLastUpdated: string,
+ *   baseRevision: number | undefined,
+ * }} ParsedClinicalEnrichmentPayload
+ */
+
+/**
+ * @param {string} left
+ * @param {string} right
+ * @returns {number}
+ */
 const compareCodeUnits = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
+/**
+ * @param {unknown} value
+ * @returns {value is JsonRecord}
+ */
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
 const clonePlainValue = value => {
-  if (Array.isArray(value)) return value.map(clonePlainValue);
-  if (value instanceof Date || typeof value?.toDate === 'function') return value;
+  if (Array.isArray(value)) return /** @type {T} */ (value.map(item => clonePlainValue(item)));
+  if (
+    value instanceof Date ||
+    (value !== null &&
+      typeof value === 'object' &&
+      typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function')
+  ) {
+    return value;
+  }
   if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, nested]) => [key, clonePlainValue(nested)])
+    return /** @type {T} */ (
+      Object.fromEntries(
+        Object.entries(value).map(([key, nested]) => [key, clonePlainValue(nested)])
+      )
     );
   }
   return value;
 };
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const canonicalize = value => {
   if (value === undefined) return 'undefined';
   if (value == null || typeof value !== 'object') return JSON.stringify(value);
@@ -39,15 +90,35 @@ const canonicalize = value => {
     .join(',')}}`;
 };
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 const digestValue = value => crypto.createHash('sha256').update(canonicalize(value)).digest('hex');
 
 // Contract v2+ declares that every allowlisted field is a complete canonical value assembled by
 // the frontend mergers so removed optional leaves do not survive and subsequent runs converge.
+/**
+ * @param {unknown} _current
+ * @param {unknown} requested
+ * @returns {unknown}
+ */
 const applyEstablishedPatchValue = (_current, requested) => clonePlainValue(requested);
 
+/**
+ * @param {unknown} current
+ * @param {unknown} requested
+ * @returns {boolean}
+ */
 const establishedPatchValueMatches = (current, requested) =>
   canonicalize(current) === canonicalize(requested);
 
+/**
+ * @param {unknown} value
+ * @param {string} fieldName
+ * @param {number} maxLength
+ * @returns {string}
+ */
 const assertString = (value, fieldName, maxLength) => {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > maxLength) {
     throw new HttpsError(
@@ -58,6 +129,11 @@ const assertString = (value, fieldName, maxLength) => {
   return value.trim();
 };
 
+/**
+ * @param {unknown} value
+ * @param {string} [path]
+ * @returns {void}
+ */
 const assertJsonValue = (value, path = 'value') => {
   if (value === undefined || typeof value === 'function' || typeof value === 'symbol') {
     throw new HttpsError(
@@ -81,6 +157,10 @@ const assertJsonValue = (value, path = 'value') => {
   });
 };
 
+/**
+ * @param {unknown} value
+ * @returns {void}
+ */
 const assertPersistedDocumentSize = value => {
   if (Buffer.byteLength(JSON.stringify(value), 'utf8') > MAX_PERSISTED_DOCUMENT_BYTES) {
     throw new HttpsError(
@@ -90,6 +170,11 @@ const assertPersistedDocumentSize = value => {
   }
 };
 
+/**
+ * @param {unknown} target
+ * @param {number} index
+ * @returns {ClinicalEnrichmentTarget}
+ */
 const parseTarget = (target, index) => {
   if (!isPlainObject(target) || !isPlainObject(target.fields)) {
     throw new HttpsError(
@@ -129,8 +214,17 @@ const parseTarget = (target, index) => {
   };
 };
 
+/**
+ * @param {Pick<ClinicalEnrichmentTarget, 'bedId' | 'clinicalCrib'>} target
+ * @returns {string}
+ */
 const targetKey = target => `${target.bedId}|${target.clinicalCrib ? 'crib' : 'patient'}`;
 
+/**
+ * @param {unknown} target
+ * @param {number} index
+ * @returns {ClinicalEnrichmentTarget}
+ */
 const parseCheckpointTarget = (target, index) => {
   if (!isPlainObject(target) || !Object.prototype.hasOwnProperty.call(target, 'checkpoint')) {
     throw new HttpsError(
@@ -147,6 +241,11 @@ const parseCheckpointTarget = (target, index) => {
   );
 };
 
+/**
+ * @param {unknown} value
+ * @param {string} field
+ * @returns {string}
+ */
 const assertIsoCalendarDate = (value, field) => {
   const date = assertString(value, field, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -159,9 +258,14 @@ const assertIsoCalendarDate = (value, field) => {
   return date;
 };
 
+/**
+ * @param {unknown} data
+ * @returns {ParsedClinicalEnrichmentPayload}
+ */
 const parseClinicalEnrichmentPayload = data => {
-  const date = assertIsoCalendarDate(data?.date, 'date');
-  const authorityDate = assertIsoCalendarDate(data?.authorityDate, 'authorityDate');
+  const payload = isPlainObject(data) ? data : {};
+  const date = assertIsoCalendarDate(payload.date, 'date');
+  const authorityDate = assertIsoCalendarDate(payload.authorityDate, 'authorityDate');
   const allowedHistoricalDate = addCalendarDays(authorityDate, -1);
   if (date !== authorityDate && date !== allowedHistoricalDate) {
     throw new HttpsError(
@@ -169,32 +273,32 @@ const parseClinicalEnrichmentPayload = data => {
       'Clinical enrichment may target only the run day or its immediately preceding census day.'
     );
   }
-  const runId = assertString(data?.runId, 'runId', 120);
-  const mutationId = assertString(data?.mutationId, 'mutationId', 160);
-  if (data?.mode !== 'enforced') {
+  const runId = assertString(payload.runId, 'runId', 120);
+  const mutationId = assertString(payload.mutationId, 'mutationId', 160);
+  if (payload.mode !== 'enforced') {
     throw new HttpsError('invalid-argument', 'Clinical enrichment mode must be enforced.');
   }
-  const mode = data.mode;
+  const mode = payload.mode;
   if (
-    data?.fieldContractVersion !== CANONICAL_FIELD_CONTRACT_VERSION &&
-    data?.fieldContractVersion !== DOCUMENTARY_FIELD_CONTRACT_VERSION
+    payload.fieldContractVersion !== CANONICAL_FIELD_CONTRACT_VERSION &&
+    payload.fieldContractVersion !== DOCUMENTARY_FIELD_CONTRACT_VERSION
   ) {
     throw new HttpsError(
       'invalid-argument',
       'Clinical enrichment fieldContractVersion is not supported.'
     );
   }
-  const fieldContractVersion = data.fieldContractVersion;
-  const expectedLastUpdated = assertString(data?.expectedLastUpdated, 'expectedLastUpdated', 80);
+  const fieldContractVersion = payload.fieldContractVersion;
+  const expectedLastUpdated = assertString(payload.expectedLastUpdated, 'expectedLastUpdated', 80);
   if (!Number.isFinite(Date.parse(expectedLastUpdated))) {
     throw new HttpsError(
       'invalid-argument',
       'expectedLastUpdated must be a valid date-time value.'
     );
   }
-  const rawPatches = Array.isArray(data?.patches) ? data.patches.map(parseTarget) : [];
-  const rawCheckpoints = Array.isArray(data?.checkpoints)
-    ? data.checkpoints.map(parseCheckpointTarget)
+  const rawPatches = Array.isArray(payload.patches) ? payload.patches.map(parseTarget) : [];
+  const rawCheckpoints = Array.isArray(payload.checkpoints)
+    ? payload.checkpoints.map(parseCheckpointTarget)
     : [];
   if (
     rawPatches.length + rawCheckpoints.length === 0 ||
@@ -207,7 +311,9 @@ const parseClinicalEnrichmentPayload = data => {
     );
   }
 
+  /** @type {ClinicalEnrichmentTarget[]} */
   const clinicalPatches = [];
+  /** @type {Map<string, ClinicalEnrichmentTarget>} */
   const checkpointsByTarget = new Map();
   rawPatches.forEach(target => {
     const clinicalFields = Object.fromEntries(
@@ -240,6 +346,7 @@ const parseClinicalEnrichmentPayload = data => {
     }
     checkpointsByTarget.set(key, target);
   });
+  /** @type {Set<string>} */
   const clinicalKeys = new Set();
   clinicalPatches.forEach(target => {
     const key = targetKey(target);
@@ -251,6 +358,7 @@ const parseClinicalEnrichmentPayload = data => {
     }
     clinicalKeys.add(key);
   });
+  /** @type {Map<string, ClinicalEnrichmentTarget>} */
   const targetsByKey = new Map();
   [...clinicalPatches, ...checkpointsByTarget.values()].forEach(target => {
     const key = targetKey(target);
@@ -276,8 +384,8 @@ const parseClinicalEnrichmentPayload = data => {
   // (prepareClinicalEnrichmentBatchPayload). The parsed targets add `clinicalCrib: false` and wrap
   // each checkpoint, so measuring them rejected a batch the client had already sized as valid.
   const receivedSections = {
-    patches: Array.isArray(data.patches) ? data.patches : [],
-    ...(rawCheckpoints.length > 0 ? { checkpoints: data.checkpoints } : {}),
+    patches: Array.isArray(payload.patches) ? payload.patches : [],
+    ...(rawCheckpoints.length > 0 ? { checkpoints: payload.checkpoints } : {}),
   };
   if (Buffer.byteLength(JSON.stringify(receivedSections), 'utf8') > MAX_BATCH_BYTES) {
     throw new HttpsError(
@@ -287,9 +395,11 @@ const parseClinicalEnrichmentPayload = data => {
   }
 
   const baseRevision =
-    data?.baseRevision === null || data?.baseRevision === undefined || data?.baseRevision === ''
+    payload.baseRevision === null ||
+    payload.baseRevision === undefined ||
+    payload.baseRevision === ''
       ? undefined
-      : Number(data.baseRevision);
+      : Number(payload.baseRevision);
   return {
     date,
     authorityDate,

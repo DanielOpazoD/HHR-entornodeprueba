@@ -9,9 +9,27 @@ const SENSITIVE_KEYS = new Set([
   'token',
 ]);
 
+/**
+ * @overload
+ * @param {string} value
+ * @returns {string}
+ */
+/**
+ * @overload
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+/**
+ * @param {unknown} value
+ * @returns {unknown}
+ */
 const redactText = value =>
   typeof value === 'string' ? value.replace(EMAIL_REGEX, '[redacted-email]') : value;
 
+/**
+ * @param {unknown} error
+ * @returns {unknown}
+ */
 const redactError = error => {
   if (error instanceof Error) {
     return {
@@ -27,6 +45,10 @@ const redactError = error => {
   return error;
 };
 
+/**
+ * @param {unknown} value
+ * @returns {unknown}
+ */
 const sanitizeLogValue = value => {
   if (value == null) return value;
   if (typeof value === 'string') return redactText(value);

@@ -1,7 +1,23 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 
+/**
+ * @typedef {((
+ *   request: import('firebase-functions/v2/https').Request,
+ *   response: import('firebase-functions/v2/https').Response
+ * ) => void | Promise<void>) & {
+ *   __endpoint?: { platform?: string };
+ *   run?: (...args: any[]) => unknown;
+ * }} AccountCallableHandler
+ */
+
 // The existing callable owns its protocol, CORS, authentication and error policy.
+/**
+ * @param {AccountCallableHandler} callableHandler
+ * @returns {import('firebase-functions/v2/https').HttpsFunction & {
+ *   run?: (request?: ({ data?: unknown } & JsonRecord)) => unknown;
+ * }}
+ */
 const createSantiagoAccountFunction = callableHandler => {
   const fn = onRequest(
     {
@@ -20,10 +36,13 @@ const createSantiagoAccountFunction = callableHandler => {
   );
   if (typeof callableHandler?.run === 'function') {
     Object.defineProperty(fn, 'run', {
+      /**
+       * @param {({ data?: unknown } & JsonRecord) | undefined} request
+       */
       value: request =>
         callableHandler.__endpoint?.platform === 'gcfv2'
-          ? callableHandler.run(request)
-          : callableHandler.run(request?.data, request),
+          ? callableHandler.run?.(request)
+          : callableHandler.run?.(request?.data, request),
       enumerable: false,
     });
   }

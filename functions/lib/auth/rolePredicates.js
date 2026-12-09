@@ -44,13 +44,50 @@ const PRESCRIPTION_STORAGE_READ_ROLES = new Set([
   'viewer',
 ]);
 
+/**
+ * @param {unknown} role
+ * @returns {role is 'admin'}
+ */
 const isAdminRole = role => role === 'admin';
+
+/**
+ * @param {unknown} role
+ * @returns {role is 'nurse_hospital'}
+ */
 const isHospitalNurseRole = role => role === 'nurse_hospital';
-const isAdminOrHospitalNurseRole = role => ADMIN_OR_HOSPITAL_NURSE_ROLES.has(role);
-const isClinicalStaffRole = role => CLINICAL_STAFF_ROLES.has(role);
-const canWriteDailyRecordRole = role => DAILY_RECORD_WRITE_ROLES.has(role);
-const canRenderClinicalDocumentPdfRole = role => CLINICAL_DOCUMENT_PDF_RENDER_ROLES.has(role);
-const canAccessMmradRole = role => MMRAD_ALLOWED_ROLES.has(role);
+
+/**
+ * @param {unknown} role
+ * @returns {role is 'admin' | 'nurse_hospital'}
+ */
+const isAdminOrHospitalNurseRole = role =>
+  typeof role === 'string' && ADMIN_OR_HOSPITAL_NURSE_ROLES.has(role);
+
+/**
+ * @param {unknown} role
+ * @returns {role is 'admin' | 'nurse_hospital' | 'doctor_urgency' | 'doctor_specialist'}
+ */
+const isClinicalStaffRole = role => typeof role === 'string' && CLINICAL_STAFF_ROLES.has(role);
+
+/**
+ * @param {unknown} role
+ * @returns {role is 'admin' | 'nurse_hospital' | 'doctor_urgency' | 'doctor_specialist' | 'editor'}
+ */
+const canWriteDailyRecordRole = role =>
+  typeof role === 'string' && DAILY_RECORD_WRITE_ROLES.has(role);
+
+/**
+ * @param {unknown} role
+ * @returns {role is 'admin' | 'nurse_hospital' | 'doctor_urgency' | 'doctor_specialist' | 'editor'}
+ */
+const canRenderClinicalDocumentPdfRole = role =>
+  typeof role === 'string' && CLINICAL_DOCUMENT_PDF_RENDER_ROLES.has(role);
+
+/**
+ * @param {unknown} role
+ * @returns {role is 'admin' | 'nurse_hospital' | 'doctor_urgency' | 'doctor_specialist' | 'editor' | 'viewer'}
+ */
+const canAccessMmradRole = role => typeof role === 'string' && MMRAD_ALLOWED_ROLES.has(role);
 
 module.exports = {
   ADMIN_ONLY_ROLES,

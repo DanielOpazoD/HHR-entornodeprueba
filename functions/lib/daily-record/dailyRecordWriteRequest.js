@@ -2,8 +2,34 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { parseSpecialtyIntent } = require('../specialty/specialtyDecisionContract');
 
+/**
+ * @typedef {{
+ *   presenceOnly?: true,
+ *   clinicalEpisodeId?: string,
+ *   rut?: string,
+ *   patientName?: string,
+ *   firstSeenDate?: string,
+ *   admissionDate?: string,
+ *   admissionTime?: string,
+ * }} ConfirmedBedOccupantIdentity
+ */
+/**
+ * @typedef {{
+ *   bedId: string,
+ *   target: 'bed' | 'clinicalCrib',
+ *   confirmedLastUpdated: string,
+ *   confirmedOccupant: ConfirmedBedOccupantIdentity | null,
+ *   confirmedAssociatedCrib?: ConfirmedBedOccupantIdentity | null,
+ * }} ParsedIntentionalBedClear
+ */
+
 const FORBIDDEN_PATCH_PATH_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor']);
 
+/**
+ * @param {unknown} value
+ * @param {string} fieldName
+ * @returns {string}
+ */
 const assertStringField = (value, fieldName) => {
   if (typeof value !== 'string' || !value.trim()) {
     throw new HttpsError('invalid-argument', `Missing required field: ${fieldName}`);
@@ -12,14 +38,34 @@ const assertStringField = (value, fieldName) => {
   return value.trim();
 };
 
+/**
+ * @param {unknown} value
+ * @returns {value is JsonRecord}
+ */
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/**
+ * @param {unknown} value
+ * @param {string} [fallback]
+ * @returns {string}
+ */
 const normalizeOrigin = (value, fallback = 'direct_save') =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : fallback;
 
+/**
+ * @param {unknown} value
+ * @param {number} [maxLength]
+ * @returns {string | undefined}
+ */
 const normalizeShortString = (value, maxLength = 120) =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : undefined;
 
+/**
+ * @param {unknown} value
+ * @param {string} fieldName
+ * @param {{ allowPresenceOnly?: boolean }} [options]
+ * @returns {ConfirmedBedOccupantIdentity}
+ */
 const parseConfirmedBedOccupantIdentity = (
   value,
   fieldName,
@@ -38,6 +84,7 @@ const parseConfirmedBedOccupantIdentity = (
       `Intentional bed clear does not allow presence-only confirmation for ${fieldName}.`
     );
   }
+  /** @type {ConfirmedBedOccupantIdentity} */
   const confirmedOccupant = {
     ...(presenceOnly ? { presenceOnly: true } : {}),
     clinicalEpisodeId: normalizeShortString(value.clinicalEpisodeId),
@@ -61,12 +108,17 @@ const parseConfirmedBedOccupantIdentity = (
   return confirmedOccupant;
 };
 
+/**
+ * @param {unknown} value
+ * @returns {ParsedIntentionalBedClear | null}
+ */
 const parseIntentionalBedClear = value => {
   if (value === undefined || value === null) return null;
   if (!isPlainObject(value)) {
     throw new HttpsError('invalid-argument', 'Intentional bed clear metadata must be an object.');
   }
   const bedId = assertStringField(value.bedId, 'intentionalBedClear.bedId');
+  /** @type {'bed' | 'clinicalCrib'} */
   const target = value.target === 'clinicalCrib' ? 'clinicalCrib' : 'bed';
   if (value.target !== undefined && value.target !== 'bed' && value.target !== 'clinicalCrib') {
     throw new HttpsError('invalid-argument', 'Intentional bed clear contains an invalid target.');
@@ -82,6 +134,7 @@ const parseIntentionalBedClear = value => {
           value.confirmedOccupant,
           'intentionalBedClear.confirmedOccupant'
         );
+  /** @type {ConfirmedBedOccupantIdentity | null | undefined} */
   let confirmedAssociatedCrib;
   if (target === 'bed') {
     confirmedAssociatedCrib =
@@ -105,9 +158,22 @@ const parseIntentionalBedClear = value => {
   };
 };
 
+/**
+ * @param {unknown} data
+ * @returns {{
+ *   date: string,
+ *   record: DailyRecordDoc,
+ *   mode: 'enforced',
+ *   origin: string,
+ *   dryRun: boolean,
+ *   syncContract: SyncContractInput | undefined,
+ *   expectedLastUpdated: string | undefined,
+ * }}
+ */
 const parsePayload = data => {
-  const date = assertStringField(data?.date, 'date');
-  const record = data?.record;
+  const input = isPlainObject(data) ? data : {};
+  const date = assertStringField(input.date, 'date');
+  const record = input.record;
   if (!isPlainObject(record)) {
     throw new HttpsError('invalid-argument', 'Daily record payload must be an object.');
   }
@@ -121,25 +187,45 @@ const parsePayload = data => {
 
   return {
     date,
-    record,
+    record: /** @type {DailyRecordDoc} */ (record),
     mode: 'enforced',
-    origin: normalizeOrigin(data?.origin),
-    dryRun: data?.dryRun === true,
-    syncContract: isPlainObject(data?.syncContract) ? data.syncContract : undefined,
+    origin: normalizeOrigin(input.origin),
+    dryRun: input.dryRun === true,
+    syncContract: isPlainObject(input.syncContract)
+      ? /** @type {SyncContractInput} */ (input.syncContract)
+      : undefined,
     expectedLastUpdated:
-      typeof data?.expectedLastUpdated === 'string' ? data.expectedLastUpdated : undefined,
+      typeof input.expectedLastUpdated === 'string' ? input.expectedLastUpdated : undefined,
   };
 };
 
+/**
+ * @param {unknown} data
+ * @returns {{
+ *   date: string,
+ *   patch: JsonRecord,
+ *   mode: 'enforced',
+ *   origin: string,
+ *   dryRun: boolean,
+ *   syncContract: SyncContractInput | undefined,
+ *   specialtyIntent: import('../specialty/specialtyDecisionContract').ParsedSpecialtyIntent | null,
+ *   intentionalBedClear: ParsedIntentionalBedClear | null,
+ *   historyPolicy: 'skip' | 'snapshot',
+ *   expectedLastUpdated: string | undefined,
+ * }}
+ */
 const parsePatchPayload = data => {
-  if (data && Object.hasOwn(data, 'rayenClinicalWriteGuard'))
+  if (data && typeof data === 'object' && Object.hasOwn(data, 'rayenClinicalWriteGuard'))
     throw new HttpsError(
       'failed-precondition',
       'Legacy Rayen clinical write guards are no longer supported.'
     );
-  const date = assertStringField(data?.date, 'date');
-  const patch = data?.patch;
-  const syncContract = isPlainObject(data?.syncContract) ? data.syncContract : undefined;
+  const input = isPlainObject(data) ? data : {};
+  const date = assertStringField(input.date, 'date');
+  const patch = input.patch;
+  const syncContract = isPlainObject(input.syncContract)
+    ? /** @type {SyncContractInput} */ (input.syncContract)
+    : undefined;
   if (!isPlainObject(patch) || Object.keys(patch).length === 0) {
     throw new HttpsError(
       'invalid-argument',
@@ -151,15 +237,15 @@ const parsePatchPayload = data => {
     date,
     patch,
     mode: 'enforced',
-    origin: normalizeOrigin(data?.origin, 'direct_partial_update'),
-    dryRun: data?.dryRun === true,
+    origin: normalizeOrigin(input.origin, 'direct_partial_update'),
+    dryRun: input.dryRun === true,
     syncContract,
-    specialtyIntent: parseSpecialtyIntent(data?.specialtyIntent),
-    intentionalBedClear: parseIntentionalBedClear(data?.intentionalBedClear),
-    historyPolicy: data?.historyPolicy === 'skip' ? 'skip' : 'snapshot',
+    specialtyIntent: parseSpecialtyIntent(input.specialtyIntent),
+    intentionalBedClear: parseIntentionalBedClear(input.intentionalBedClear),
+    historyPolicy: input.historyPolicy === 'skip' ? 'skip' : 'snapshot',
     expectedLastUpdated:
-      typeof data?.expectedLastUpdated === 'string'
-        ? data.expectedLastUpdated
+      typeof input.expectedLastUpdated === 'string'
+        ? input.expectedLastUpdated
         : typeof syncContract?.expectedVersion === 'string'
           ? syncContract.expectedVersion
           : undefined,
