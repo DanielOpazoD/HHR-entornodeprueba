@@ -172,17 +172,20 @@ export const admitLocalRecords = async (
       });
     }
     return db.transaction('rw', [db.dailyRecords, db.syncQueue], async () => {
-      const queuedKeys = new Set(
-        await db.syncQueue
+      const dates = unique.map(({ record }) => record.date);
+      const [queuedKeyList, storedRecords] = await Promise.all([
+        db.syncQueue
           .where('key')
-          .anyOf(unique.map(({ record }) => `daily:${record.date}`))
-          .uniqueKeys()
-      );
+          .anyOf(dates.map(date => `daily:${date}`))
+          .uniqueKeys(),
+        Promise.all(dates.map(date => db.dailyRecords.get(date))),
+      ]);
+      const queuedKeys = new Set(queuedKeyList);
       const decisions: LocalRecordAdmissionResult[] = [];
       const writable: DailyRecord[] = [];
-      for (const candidate of unique) {
+      for (const [index, candidate] of unique.entries()) {
         const { record, expectedBase, remoteRecord, isCurrent, serverConfirmed } = candidate;
-        const stored = (await db.dailyRecords.get(record.date)) ?? null;
+        const stored = storedRecords[index] ?? null;
         if (!session.isCurrent() || (isCurrent && !isCurrent())) {
           decisions.push({ date: record.date, status: 'superseded', record: stored });
           continue;

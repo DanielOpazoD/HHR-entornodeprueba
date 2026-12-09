@@ -44,10 +44,12 @@ export const subscribeDetailed = (
       const revision = ++issued;
       if (hasPendingWrites) return;
       void (async () => {
-        const base = await captureLocalRecordBase(date);
-        const remoteReadResult = await describeRemoteDailyRecord(date, record, {
-          serverConfirmed: isServerConfirmedSnapshot(metadata),
-        });
+        const [base, remoteReadResult] = await Promise.all([
+          captureLocalRecordBase(date),
+          describeRemoteDailyRecord(date, record, {
+            serverConfirmed: isServerConfirmedSnapshot(metadata),
+          }),
+        ]);
         return resolveRemoteGoldenPathReadResult({
           date,
           remoteReadResult,

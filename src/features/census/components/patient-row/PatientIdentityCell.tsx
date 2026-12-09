@@ -14,7 +14,10 @@ import React, { useContext, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { DebouncedInput } from '@/components/ui/DebouncedInput';
-import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
+import {
+  isValidPatientAgeInput,
+  isValidPatientNameInput,
+} from '@/features/census/validation/inputSchemas';
 import { isValidRut } from '@/utils/rutUtils';
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { parseTimeMinutes } from '@/utils/clinicalDayUtils';
@@ -104,10 +107,8 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
       : null;
   const examOrderSelected = useIsExamOrderPatientSelected(examOrderDate, examOrderKey);
 
-  const hasNameValidationError =
-    Boolean(fullName) && !PatientInputSchema.shape.patientName.safeParse(fullName).success;
-  const hasAgeValidationError =
-    Boolean(data.age) && !PatientInputSchema.shape.age.safeParse(data.age).success;
+  const hasNameValidationError = Boolean(fullName) && !isValidPatientNameInput(fullName);
+  const hasAgeValidationError = Boolean(data.age) && !isValidPatientAgeInput(data.age);
 
   const documentType = data.documentType || 'RUT';
   const rutValue = (data.rut || '').trim();

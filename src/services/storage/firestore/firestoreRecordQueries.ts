@@ -1,4 +1,5 @@
 import { recordCensusServerSnapshot } from '@/shared/runtime/censusStartupPerf';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import {
   doc,
   getDoc,
@@ -375,6 +376,7 @@ export const subscribeToRecord = (
   pendingInitialServerListeners.get(listenerKey)?.cancel();
   pendingInitialServerListeners.set(listenerKey, entry);
 
+  let cancelIdleTelemetry: (() => void) | null = null;
   const unsubscribe = onSnapshot(
     docRef,
     { includeMetadataChanges: true },
@@ -403,11 +405,15 @@ export const subscribeToRecord = (
         }
         callback(record, metadata.hasPendingWrites, metadata);
         if (serverConfirmed) {
-          try {
-            observeDailyRecordServerSnapshot(date, data);
-          } catch {
-            // Measurement only: it must never break the census listener.
-          }
+          cancelIdleTelemetry?.();
+          cancelIdleTelemetry = scheduleWhenIdle(() => {
+            cancelIdleTelemetry = null;
+            try {
+              observeDailyRecordServerSnapshot(date, data);
+            } catch {
+              // Measurement only: it must never break the census listener.
+            }
+          }, 1_000);
         }
       } else {
         if (serverConfirmed) {
@@ -432,6 +438,8 @@ export const subscribeToRecord = (
   );
 
   return () => {
+    cancelIdleTelemetry?.();
+    cancelIdleTelemetry = null;
     entry.cancel();
     unsubscribe();
   };
