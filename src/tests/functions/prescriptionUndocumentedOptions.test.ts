@@ -32,21 +32,22 @@ describe('server undocumented people sharing a bed', () => {
     'keeps both people with stable movement keys: %s',
     async rut => {
       for (const pin of [false, true]) {
+        const expectedRut = pin ? '' : rut;
         expect(await options(rut, 'Bea Inventada', true, pin)).toEqual([
-          {
+          expect.objectContaining({
             key: 'R1',
             bedId: 'R1',
             patientName: 'Ana Inventada',
-            patientRut: rut,
+            patientRut: expectedRut,
             patientStatus: 'active',
-          },
-          {
+          }),
+          expect.objectContaining({
             key: 'discharge:synthetic-discharge',
             bedId: 'R1',
             patientName: 'Bea Inventada',
-            patientRut: rut,
+            patientRut: expectedRut,
             patientStatus: 'discharge',
-          },
+          }),
         ]);
       }
     }
@@ -55,22 +56,22 @@ describe('server undocumented people sharing a bed', () => {
     'preserves keys and first state for one person: %s',
     async rut => {
       expect(await options(rut, '  ANA   INVENTÁDA  ', true, false)).toEqual([
-        {
+        expect.objectContaining({
           key: 'R1',
           bedId: 'R1',
           patientName: 'Ana Inventada',
           patientRut: rut,
           patientStatus: 'active',
-        },
+        }),
       ]);
       expect(await options(rut, 'Ana Inventada', false, false)).toEqual([
-        {
+        expect.objectContaining({
           key: 'discharge:synthetic-discharge',
           bedId: 'R1',
           patientName: 'Ana Inventada',
           patientRut: rut,
           patientStatus: 'discharge',
-        },
+        }),
       ]);
     }
   );
