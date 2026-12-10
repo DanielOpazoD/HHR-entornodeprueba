@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
-const GUARD = path.resolve('scripts/check-declared-dependencies.mjs');
+const GUARD = path.resolve('scripts/lib/declaredDependenciesCheck.mjs');
 const roots = [];
 
 const runGuard = (declared, files) => {

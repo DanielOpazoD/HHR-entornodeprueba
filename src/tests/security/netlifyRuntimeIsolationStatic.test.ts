@@ -16,16 +16,19 @@ describe('netlify runtime isolation', () => {
     .filter(fileName => /\.(ts|js)$/.test(fileName))
     .map(fileName => path.join(NETLIFY_DIR, 'lib', fileName));
 
+  const allFiles = [...entryFiles, ...libFiles].map(filePath => ({
+    filePath,
+    content: readFileSync(filePath, 'utf8'),
+  }));
+
   it('does not import firebase-functions runtime from netlify functions', () => {
-    for (const filePath of [...entryFiles, ...libFiles]) {
-      const content = readFileSync(filePath, 'utf8');
+    for (const { content } of allFiles) {
       expect(content).not.toMatch(/firebase-functions(?:\/v1)?/);
     }
   });
 
   it('allows only pure bridges from firebase functions modules', () => {
-    for (const filePath of [...entryFiles, ...libFiles]) {
-      const content = readFileSync(filePath, 'utf8');
+    for (const { content } of allFiles) {
       const matches = [
         ...content.matchAll(/from ['"](\.\.\/\.\.\/\.\.\/functions\/lib\/[^'"]+)['"]/g),
       ];

@@ -21,10 +21,25 @@ describe('daily record restore deployed inventory', () => {
       ],
       { cwd: process.cwd(), encoding: 'utf8' }
     );
+    const regionSpecs = execFileSync(
+      process.execPath,
+      ['scripts/list-firebase-function-targets.mjs', '--region-specs'],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          HHR_NURSING_HANDOFF_DEVICE_ORIGIN: 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        },
+      }
+    )
+      .trim()
+      .split('\n');
     const workflow = readFileSync('.github/workflows/deploy-functions.yml', 'utf8');
+    expect(workflow).toContain('node scripts/list-firebase-function-targets.mjs --region-specs');
     for (const name of ['previewDailyRecordRestoreSantiago', 'restoreDailyRecordSantiago']) {
       expect(output).toContain(name);
-      expect(workflow).toContain(name);
+      expect(regionSpecs).toContain(`${name}@southamerica-west1`);
     }
     expect(output).toContain('southamerica-west1');
     expect(output).toContain('1024');

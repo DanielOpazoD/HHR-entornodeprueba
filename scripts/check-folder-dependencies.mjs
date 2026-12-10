@@ -17,12 +17,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { checkDeclaredDependencies } from './lib/declaredDependenciesCheck.mjs';
+import { checkImportCycles } from './lib/importCyclesCheck.mjs';
 import {
   listProductionSources,
   readClassifiedReferences,
   resolveSpecifier,
   usesGlobal,
 } from './lib/sourceModules.mjs';
+import { checkUnreachableModules } from './lib/unreachableModulesCheck.mjs';
 
 export const POLICY_PATH = 'scripts/folder-dependency-matrix.json';
 const ENTRY_POINTS_PATH = 'scripts/config/unreachable-modules.json';
@@ -420,6 +423,20 @@ export const checkFolderDependencies = (root = process.cwd()) => {
   return { status: 0, stdout: `${summary}\n`, stderr: '' };
 };
 
+export const runBoundaryChecks = (root = process.cwd()) => {
+  const checks = [
+    checkFolderDependencies(root),
+    checkImportCycles(root),
+    checkDeclaredDependencies(root),
+    checkUnreachableModules(root),
+  ];
+  return {
+    status: checks.some(result => result.status !== 0) ? 1 : 0,
+    stdout: checks.map(result => result.stdout).join(''),
+    stderr: checks.map(result => result.stderr).join(''),
+  };
+};
+
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   if (process.argv.includes('--ownership')) {
     const analysis = analyzeFolderDependencies();
@@ -428,7 +445,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
       process.exitCode = 1;
     } else process.stdout.write(formatOwnership(analysis));
   } else {
-    const { status, stdout, stderr } = checkFolderDependencies();
+    const { status, stdout, stderr } = runBoundaryChecks(process.cwd());
     process.stdout.write(stdout);
     process.stderr.write(stderr);
     process.exitCode = status;

@@ -1,6 +1,6 @@
 # Documentation Map
 
-Índice operativo único del repositorio. `npm run check:operational-runbooks` valida que todo `RUNBOOK_*.md` esté indexado aquí y que los enlaces locales y comandos `npm run` existan.
+Índice operativo único del repositorio. `npm run check:repo-hygiene` valida que todo `RUNBOOK_*.md` esté indexado aquí y que los enlaces locales y comandos `npm run` existan.
 
 Las reglas de arquitectura, capas, reloj clínico, acceso y dominio viven en código ejecutable, tipos, ESLint, scripts (`scripts/check-*.mjs`) y pruebas (`src/tests/`).
 
@@ -12,7 +12,7 @@ Las reglas de arquitectura, capas, reloj clínico, acceso y dominio viven en có
 
 ## Contratos y guías operativas
 
-- Contratos serverless: `src/shared/contracts/serverless.ts` (paridad de runtime Node y endpoints retirados verificados por `npm run check:serverless-runtime-governance`)
+- Contratos serverless: `src/shared/contracts/serverless.ts` (paridad de runtime Node verificada por `npm run check:repo-hygiene`)
 - [CI_GATES_AND_FAILURE_RUNBOOKS.md](CI_GATES_AND_FAILURE_RUNBOOKS.md) — gates de CI, guardrails de calidad y recuperación
 - [GUIA_TURNO_ENFERMERIA.md](GUIA_TURNO_ENFERMERIA.md) — guía de una página para enfermería en el computador compartido
 

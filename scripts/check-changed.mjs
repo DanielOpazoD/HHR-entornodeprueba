@@ -25,11 +25,6 @@ try {
   const matches = pattern => [...changed].some(file => pattern.test(file));
   const checks = [
     [
-      'declared-dependencies',
-      /^(src\/|netlify\/|e2e\/|scripts\/|[^/]+\.(?:[cm]?[jt]sx?|json)$)/,
-      'Declara cada paquete importado en package.json.',
-    ],
-    [
       'source-patterns',
       /^src\//,
       'Corrige el patrón prohibido o conserva los datos conocidos y propaga el error de lectura.',
@@ -40,19 +35,14 @@ try {
       'Retira secretos y artefactos prohibidos; revisa el diagnóstico anterior.',
     ],
     [
-      'import-cycles',
-      /^(src\/|functions\/lib\/|netlify\/functions\/)/,
-      'Rompe el ciclo de imports indicado por el control.',
-    ],
-    [
       'repo-hygiene',
-      /^(?:Formularios\/|Hospital Salvador\/|printables\/|apps\/horas-extras\/|[^/]+\.png$|AGENTS\.md$)/i,
-      'Restaura los archivos que el responsable protege o registra su aprobación, mantén aislada apps/horas-extras, o acorta AGENTS.md, como indica el control.',
+      /^(?:Formularios\/|Hospital Salvador\/|printables\/|apps\/horas-extras\/|docs\/|[^/]+\.png$|AGENTS\.md$|\.nvmrc$|netlify\.toml$)/i,
+      'Corrige higiene de repo, enlaces de runbooks o paridad de Node como indica el control.',
     ],
     [
       'folder-dependencies',
-      /^(src\/|netlify\/functions\/)/,
-      'Respeta la dirección entre capas: mueve hacia abajo lo compartido o lleva a su feature lo que solo usa ella, como indica el control.',
+      /^(src\/|functions\/lib\/|netlify\/|e2e\/|scripts\/|[^/]+\.(?:[cm]?[jt]sx?|json)$)/,
+      'Corrige dependencias entre capas, ciclos, paquetes no declarados o módulos inalcanzables como indica el control.',
     ],
     [
       'clinical-clock',
@@ -60,14 +50,9 @@ try {
       'Usa el reloj del hospital (src/utils/clinicalTimeZone.ts) como indica el control.',
     ],
     [
-      'cudyr-source-parser',
-      /^(src\/|functions\/)/,
-      'El analizador CUDYR del servidor quedó distinto de su fuente: ejecuta node scripts/build-cudyr-source-parser.mjs y agrega functions/lib/generated/cudyrSourceParser.cjs al commit.',
-    ],
-    [
       'shared-functions-contracts',
       /^(src\/|functions\/)/,
-      'Los contratos compartidos del servidor quedaron distintos de su fuente: ejecuta node scripts/build-shared-functions-contracts.mjs y node scripts/build-census-email-bundle.mjs y agrega los bundles generados en functions/lib/generated/ al commit.',
+      'Los contratos compartidos o el analizador CUDYR del servidor quedaron distintos de su fuente: regenera los bundles en functions/lib/generated/ y agrégalos al commit.',
     ],
   ];
   const tasks = [];

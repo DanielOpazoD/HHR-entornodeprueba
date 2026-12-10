@@ -318,11 +318,8 @@ jobs:
       - name: Validate Netlify functions bundle
         run: npm run check:netlify-functions-bundle
 
-      - name: Enforce bundle budget
+      - name: Enforce bundle budget and chunk graph
         run: npm run check:bundle-budget
-
-      - name: Validate chunk import graph
-        run: npm run check:chunk-graph
 
       - name: Upload production build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

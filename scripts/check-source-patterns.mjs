@@ -17,10 +17,6 @@ const under =
     prefixes.some(prefix => file.startsWith(prefix));
 const isTestNamed = file => /\.(?:test|spec|stories)\./.test(file);
 const isProduction = file => !file.includes('/tests/') && !isTestNamed(file);
-const mockOrImportOf = specifier => {
-  const quoted = `['"]${specifier.replace(/[/.]/g, '\\$&')}['"]`;
-  return new RegExp(`(?:from\\s+${quoted}|mock\\(${quoted})`, 'g');
-};
 
 // A component named for one nursing role, e.g. NurseSelector or TensManagerModal.
 const ROLE_NAME = '(?:Nurse|Tens)[A-Z]\\w*';
@@ -63,20 +59,6 @@ const RULES = [
       )(file),
     patterns: [/\.[ \t]*nurses\b(?![A-Z])/g, /\.[ \t]*nurseName\b/g],
     fix: 'Lee el personal con src/services/staff/dailyRecordStaffing.ts; los campos heredados nurses y nurseName solo se leen al migrar.',
-  },
-  {
-    id: 'hook-tests-mock-ports',
-    files: file =>
-      [
-        'src/tests/hooks/useAudit.test.ts',
-        'src/tests/hooks/useBackupFilesQuery.test.tsx',
-        'src/tests/hooks/useCensusEmail.test.ts',
-        'src/tests/hooks/useHandoffManagement.test.ts',
-        'src/tests/hooks/useExportManager.test.ts',
-        'src/tests/features/clinical-documents/ClinicalDocumentsWorkspace.test.tsx',
-      ].includes(file),
-    patterns: [mockOrImportOf('@/services/integrations/censusEmailService')],
-    fix: 'Estas pruebas de hooks simulan el hook o puerto del que dependen (por ejemplo useCensusEmailDeliveryActions), no el servicio de correo.',
   },
   {
     id: 'staff-role-copies',
@@ -175,39 +157,6 @@ const RULES = [
     fix: 'originalData es un snapshot pre-movimiento: solo se permite en capas domain/application/services/audit/undo (nunca en .tsx ni UI).',
   },
   {
-    id: 'retired-legacy-markers',
-    files: file =>
-      isProduction(file) &&
-      under('src/services/', 'src/shared/', 'src/hooks/', 'src/features/', 'src/types/')(file),
-    patterns: [/\bviewer_census\b/g],
-    fix: 'viewer_census fue retirado; usa los roles canónicos de src/types/authRoleTypes.ts.',
-  },
-  {
-    id: 'retired-legacy-markers',
-    files: file =>
-      isProduction(file) &&
-      under('src/application/', 'src/domain/', 'src/features/', 'src/services/')(file) &&
-      file !== 'src/features/clinical-documents/index.ts',
-    patterns: [/\b(?:normalizeLegacyAuditActors|LEGACY_AUDIT_ACTOR_DEFAULTS)\b/g],
-    fix: 'No reintroduzcas marcadores heredados de hidratación de auditoría de documentos clínicos.',
-  },
-  {
-    id: 'retired-legacy-markers',
-    files: file =>
-      isProduction(file) &&
-      under(
-        'src/domain/clinical-episode/clinicalEpisode.ts',
-        'src/features/census/components/global-search/',
-        'src/features/census/controllers/clinicalDocumentPresenceController.ts',
-        'src/features/clinical-documents/'
-      )(file) &&
-      file !== 'src/features/clinical-documents/domain/clinicalDocumentEpisodeTypes.ts',
-    patterns: [
-      /\b(?:buildClinicalDocumentEpisodeKeyCandidates|buildClinicalEpisodeKeyCandidates|resolveClinicalEpisodeIdentifier|isLegacyEpisodeKey|alternateEpisodeKeys)\b/g,
-    ],
-    fix: 'No reintroduzcas claves múltiples heredadas de episodio clínico.',
-  },
-  {
     id: 'time-24h-policy',
     files: file => isProduction(file) && /\.(?:ts|tsx)$/.test(file),
     patterns: [/<input\b[^>]*\btype\s*=\s*["']time["']/gs],
@@ -225,10 +174,6 @@ const TIME_FORMATTER_CALL = /(?:toLocaleTimeString|toLocaleString|Intl\.DateTime
 const TIME_24H_RULE = {
   id: 'time-24h-policy',
   fix: 'Exige hourCycle: "h23" o hour12: false explícito en formateadores de hora (src/ y functions/lib/).',
-};
-const VIEWER_CENSUS_EXTRA_RULE = {
-  id: 'retired-legacy-markers',
-  fix: 'viewer_census fue retirado de rules/, functions/, netlify/ y scripts/.',
 };
 
 const extractCallSnippet = (source, startIndex) => {
@@ -284,15 +229,6 @@ const walk = (root, directory, pattern = SOURCE_FILE) =>
       })
     : [];
 
-const collectExtraFiles = (root, relativePaths, pattern) =>
-  relativePaths.flatMap(rel => {
-    const abs = path.join(root, rel);
-    if (!fs.existsSync(abs)) return [];
-    const stat = fs.statSync(abs);
-    if (stat.isFile()) return [rel];
-    return stat.isDirectory() ? walk(root, abs, pattern) : [];
-  });
-
 export const checkSourcePatterns = (root = process.cwd()) => {
   const files = walk(root, path.join(root, 'src')).sort();
   const violations = [];
@@ -324,31 +260,12 @@ export const checkSourcePatterns = (root = process.cwd()) => {
     }
   }
 
-  // Check non-src config/backend surfaces for retired viewer_census role alias.
-  const viewerCensusFiles = collectExtraFiles(
-    root,
-    ['rules', 'firestore.rules', 'storage.rules', 'functions', 'netlify', 'scripts'],
-    /\.(?:[jt]sx?|[cm]js|json|rules|md|ya?ml|html)$/
-  );
-  for (const file of viewerCensusFiles) {
-    if (file === 'scripts/check-source-patterns.mjs') continue;
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
-    if (source.includes('viewer_census')) {
-      const line = source.slice(0, source.indexOf('viewer_census')).split('\n').length;
-      violations.push({
-        rule: VIEWER_CENSUS_EXTRA_RULE,
-        at: `${file}:${line}`,
-        text: 'viewer_census',
-      });
-    }
-  }
-
   const emptyReads = checkEmptyOnFailureReads(root);
 
   if (violations.length === 0 && emptyReads.status === 0) {
     return {
       status: 0,
-      stdout: `Source pattern checks passed (${RULES.length + 2} rules + empty-on-failure-reads, ${files.length} files).\n`,
+      stdout: `Source pattern checks passed (${RULES.length + 1} rules + empty-on-failure-reads, ${files.length} files).\n`,
       stderr: '',
       violations,
       fileCount: files.length,

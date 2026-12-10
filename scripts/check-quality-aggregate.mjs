@@ -8,15 +8,9 @@ import {
 
 export const QUALITY_CHECKS = Object.freeze([
   Object.freeze({ id: 'check:source-patterns', group: 'boundaries' }),
-  Object.freeze({ id: 'check:serverless-runtime-governance', group: 'governance' }),
-  Object.freeze({ id: 'check:operational-runbooks', group: 'governance' }),
-  Object.freeze({ id: 'check:cudyr-source-parser', group: 'governance' }),
   Object.freeze({ id: 'check:shared-functions-contracts', group: 'governance' }),
   Object.freeze({ id: 'check:folder-dependencies', group: 'boundaries' }),
   Object.freeze({ id: 'check:clinical-clock', group: 'boundaries' }),
-  Object.freeze({ id: 'check:declared-dependencies', group: 'hygiene' }),
-  Object.freeze({ id: 'check:import-cycles', group: 'boundaries' }),
-  Object.freeze({ id: 'check:unreachable-modules', group: 'boundaries' }),
   Object.freeze({ id: 'check:repo-hygiene', group: 'hygiene' }),
   Object.freeze({ id: 'check:security', group: 'security' }),
 ]);

@@ -56,5 +56,5 @@ Antes de habilitar cualquier proveedor de la lista blanca en producción (`hhr-h
 
 ```bash
 npm run test:risk:platform
-npm run check:serverless-runtime-governance
+npm run check:repo-hygiene
 ```

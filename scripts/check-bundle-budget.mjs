@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from './config/onlineOnlyAssets.mjs';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
+import { checkChunkGraph } from './lib/chunkGraphCheck.mjs';
 import { extractStaticRelativeJsImports } from './lib/staticChunkImports.mjs';
 
 const toKb = value => `${(value / 1024).toFixed(1)} KB`;
@@ -421,5 +422,11 @@ if (isDirectCliEntry(import.meta.url)) {
   }
   if (result.status !== 0) {
     process.exit(result.status);
+  }
+  const graphResult = checkChunkGraph(process.cwd());
+  if (graphResult.stdout) process.stdout.write(graphResult.stdout);
+  if (graphResult.stderr) process.stderr.write(graphResult.stderr);
+  if (graphResult.status !== 0) {
+    process.exit(graphResult.status);
   }
 }

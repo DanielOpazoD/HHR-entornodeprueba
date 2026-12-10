@@ -45,7 +45,7 @@ curl -si -X OPTIONS -H 'Origin: https://hhr-hospitalizados.app' \
 ## Comandos de diagnóstico técnico
 
 ```bash
-npm run check:operational-runbooks
+npm run check:repo-hygiene
 npm run typecheck
 npm run check:quality
 npm run test:risk:admin-health

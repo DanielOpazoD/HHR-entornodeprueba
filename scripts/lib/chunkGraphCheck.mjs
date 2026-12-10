@@ -1,25 +1,7 @@
-#!/usr/bin/env node
-
-/**
- * Post-build chunk graph validator.
- *
- * Ensures that vendor chunks never import feature/app chunks, which would
- * create circular load-order dependencies that can crash production when
- * module-scope calls like React.createContext() execute before their
- * dependency (vendor-react) is available.
- *
- * Rules enforced:
- * 1. vendor-* chunks may only import other vendor-* chunks.
- * 2. No circular dependency exists between vendor and feature/app chunks.
- *
- * Run after `npm run build`:
- *   node scripts/check-chunk-graph.mjs
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractAssetChunkImports } from './lib/staticChunkImports.mjs';
+import { extractAssetChunkImports } from './staticChunkImports.mjs';
 
 export const checkChunkGraph = (rootDir = process.cwd()) => {
   const stdoutLines = [];
@@ -80,8 +62,6 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
     return finish(1);
   }
 
-  /* ── Additional: detect vendor ↔ vendor cycles ────────────────────────── */
-
   const vendorGraph = new Map();
 
   for (const file of jsFiles) {
@@ -93,7 +73,6 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
     vendorGraph.set(file, vendorDeps);
   }
 
-  /** DFS cycle detection among vendor chunks. */
   const detectCycles = graph => {
     const WHITE = 0,
       GRAY = 1,
@@ -108,7 +87,6 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
       color.set(node, GRAY);
       for (const neighbor of graph.get(node) || []) {
         if (color.get(neighbor) === GRAY) {
-          // Reconstruct cycle
           const cycle = [neighbor, node];
           let cur = node;
           while (parent.has(cur) && parent.get(cur) !== neighbor) {
@@ -140,8 +118,6 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
     return finish(1);
   }
 
-  /* ── The login screen paints before loading the clinical shell and its databases ── */
-
   const LOGIN_FORBIDDEN_CHUNKS = [
     'app-authenticated-shell-',
     'vendor-firebase-firestore-',
@@ -166,7 +142,6 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
     [...entryHtml.matchAll(/<script type="module"[^>]*src="\/assets\/([^"]+)"/g)].map(m => m[1])
   );
   const loginChunks = collectStaticChunks(jsFiles.filter(file => file.startsWith('App-')));
-  // App can use local storage for authentication; the clinical workspace and Firestore load separately.
   const forbiddenStartup = new Set([
     ...[...startupChunks].filter(file =>
       LOGIN_FORBIDDEN_CHUNKS.some(prefix => file.startsWith(prefix))

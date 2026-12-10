@@ -7,6 +7,7 @@ import { afterEach, describe, it } from 'node:test';
 import {
   analyzeFolderDependencies,
   checkFolderDependencies,
+  runBoundaryChecks,
 } from '../check-folder-dependencies.mjs';
 
 const POLICY = 'scripts/folder-dependency-matrix.json';
@@ -709,10 +710,15 @@ describe('one direction rule between the folders of src/', () => {
   });
 
   it('prints and exits as the command exactly what it decides in process', () => {
+    const baseManifest = {
+      'package.json': JSON.stringify({ name: 'fixture-app', dependencies: {} }),
+      'index.html': '<script type="module" src="/src/services/target.ts"></script>\n',
+    };
     for (const [files, status] of [
-      [target('src/services/target.ts'), 0],
+      [{ ...baseManifest, ...target('src/services/target.ts') }, 0],
       [
         {
+          ...baseManifest,
           'src/utils/probe.ts': "import('@/services/target');",
           ...target('src/services/target.ts'),
         },
@@ -731,7 +737,7 @@ describe('one direction rule between the folders of src/', () => {
       assert.equal(result.status, status);
       assert.deepEqual(
         { status: result.status, stdout: result.stdout, stderr: result.stderr },
-        checkFolderDependencies(root)
+        runBoundaryChecks(root)
       );
     }
   });
