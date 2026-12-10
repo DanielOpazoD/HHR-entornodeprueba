@@ -14,6 +14,7 @@ const {
   evaluateDailyRecordClinicalAuthority,
   findPatientErasures,
   findPersistedEpisodeDowngrades,
+  isClinicalAuthorityBedScalarPath,
 } = require('../generated/sharedDailyRecordContracts.cjs');
 const {
   RAYEN_BATCH_ONLY_CLINICAL_FIELDS,
@@ -28,6 +29,7 @@ const { FORBIDDEN_PATCH_PATH_SEGMENTS, isPlainObject } = require('./dailyRecordW
  *   kind: 'structuralField' | 'patientField' | 'bedTypeOverride',
  *   bedId: string,
  *   field: string,
+ *   target?: 'bed' | 'clinicalCrib',
  * }} ParsedAuthorizedPatchPath
  */
 
@@ -73,18 +75,26 @@ const parseAuthorizedPatchPath = (path, role, intentionalBedClear = null) => {
 
   const bedId = parts[1];
   const patientField = parts[2];
-  if (
+  const hasForbiddenSegment = parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part));
+  const isCribField = parts.length === 4 && parts[2] === 'clinicalCrib';
+  const resolvedField = isCribField ? parts[3] : patientField;
+  const isDirectAllowedBedField =
     parts.length === 3 &&
     parts[0] === 'beds' &&
     typeof bedId === 'string' &&
     typeof patientField === 'string' &&
-    !parts.some(part => FORBIDDEN_PATCH_PATH_SEGMENTS.has(part)) &&
-    ALLOWED_DAILY_RECORD_PATCH_FIELDS.has(patientField)
+    ALLOWED_DAILY_RECORD_PATCH_FIELDS.has(patientField);
+  if (
+    !hasForbiddenSegment &&
+    typeof bedId === 'string' &&
+    typeof resolvedField === 'string' &&
+    (isClinicalAuthorityBedScalarPath(path) || isDirectAllowedBedField)
   ) {
     return {
       kind: 'patientField',
       bedId,
-      field: patientField,
+      field: resolvedField,
+      target: isCribField ? 'clinicalCrib' : 'bed',
     };
   }
 
@@ -218,6 +228,12 @@ const inspectAuthorizedPatch = ({ remoteData, patch, role, intentionalBedClear =
       throw new HttpsError(
         'failed-precondition',
         `Daily record patch target bed is blocked: ${bedId}`
+      );
+    }
+    if (parsedPath.target === 'clinicalCrib' && !isPlainObject(patient.clinicalCrib)) {
+      throw new HttpsError(
+        'failed-precondition',
+        `Daily record patch target clinical crib is not present: ${bedId}`
       );
     }
     if (
