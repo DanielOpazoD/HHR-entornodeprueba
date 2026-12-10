@@ -8,7 +8,7 @@ import {
   DICOM_PREVIEW_SPECS,
   GRAPHICS_STRESS_TAG,
   readPreviewSmokeSpecs,
-} from '../previewSmokeLaneSupport.mjs';
+} from '../run-preview-smoke-lane.mjs';
 
 describe('preview smoke lanes', () => {
   it('runs preview smoke against the built dist artifact with full parallelism', () => {

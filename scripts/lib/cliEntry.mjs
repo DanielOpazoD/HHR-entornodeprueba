@@ -11,15 +11,3 @@ export const isDirectCliEntry = importMetaUrl => {
     return false;
   }
 };
-
-/** Prints a governance check result and sets exit status consistently. */
-export const runIssueListCli = ({ tag, failureHeader, issues, okMessage }) => {
-  if (issues.length > 0) {
-    console.error(`[${tag}] ${failureHeader}`);
-    for (const issue of issues) {
-      console.error(`- ${issue}`);
-    }
-    process.exit(1);
-  }
-  console.log(`[${tag}] ${okMessage}`);
-};

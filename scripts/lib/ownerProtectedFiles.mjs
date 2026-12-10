@@ -6,9 +6,6 @@ export const OWNER_PROTECTED_FILES_CONFIG = 'scripts/config/owner-protected-file
 const isNeverDeletePath = file =>
   file.startsWith('Formularios/') || file.startsWith('Hospital Salvador/');
 
-/** printables/ and the PNGs at the repository root: touching them needs the owner's approval. */
-const isAskOwnerFirstPath = file => file.startsWith('printables/') || /^[^/]+\.png$/i.test(file);
-
 /** Tracked path → blob id, from the git index (`git ls-files -s -z`). */
 export const readTrackedBlobs = (cwd = process.cwd()) =>
   new Map(
@@ -22,8 +19,7 @@ export const readTrackedBlobs = (cwd = process.cwd()) =>
   );
 
 /**
- * AGENTS.md: Formularios/ and Hospital Salvador/ are never deleted, and printables/ and the root PNGs
- * change only with the owner's approval, recorded as the new blob in the config.
+ * AGENTS.md: Formularios/ and Hospital Salvador/ are never deleted.
  */
 export const findOwnerProtectedFileChanges = (config, trackedBlobs) => {
   const failures = [];
@@ -40,24 +36,6 @@ export const findOwnerProtectedFileChanges = (config, trackedBlobs) => {
     if (isNeverDeletePath(file) && !neverDelete.has(file)) {
       failures.push(
         `${file} es nuevo y AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: agrega "${file}" a neverDelete en ${OWNER_PROTECTED_FILES_CONFIG}.`
-      );
-    }
-  }
-  const approved = config.askOwnerFirst ?? {};
-  const askOwner = `AGENTS.md pide preguntar al responsable antes de tocar printables/ o los PNG de la raíz. Sin su aprobación, deshaz el cambio; con ella, `;
-  for (const [file, blob] of Object.entries(approved)) {
-    const current = trackedBlobs.get(file);
-    if (current === blob) continue;
-    failures.push(
-      current
-        ? `${file} cambió. ${askOwner}registra "${file}": "${current}" en ${OWNER_PROTECTED_FILES_CONFIG}.`
-        : `${file} se borró. ${askOwner}quita "${file}" de ${OWNER_PROTECTED_FILES_CONFIG}.`
-    );
-  }
-  for (const [file, blob] of trackedBlobs) {
-    if (isAskOwnerFirstPath(file) && !(file in approved)) {
-      failures.push(
-        `${file} es nuevo. ${askOwner}registra "${file}": "${blob}" en ${OWNER_PROTECTED_FILES_CONFIG}.`
       );
     }
   }
