@@ -30,18 +30,21 @@
     }
 
     // Esquemas compartidos de «Planificación libre» de la extensión Eloísa (0-PHI):
-    // cualquier cuenta activa de HHR (o sesión autenticada de HHR) puede leer, guardar y mantener
-    // esquemas comunes de horarios para todo el hospital. Sin datos de pacientes.
-    function hasSharedExtensionSession() {
+    // solo cuentas individuales activas de HHR (incluyendo sesión extendida de la extensión)
+    // o roles clínicos autorizados pueden leer y publicar; solo el autor o un admin pueden
+    // modificar o borrar un esquema existente. Sin datos de pacientes.
+    function hasActiveManagedExtensionSession() {
       let authTime = request.auth.token.get('auth_time', 0);
-      return isAuthenticated() || (
-        request.auth != null && request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
+      return request.auth != null && request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
         hasManagedAccount() && managedAccount().status == 'active' &&
         managedAccount().get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == managedAccount().version &&
         request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
-        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60
-      );
+        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
+    }
+
+    function canWriteSharedFreePlanPreset() {
+      return canEdit() || hasActiveManagedExtensionSession();
     }
 
     function isValidSharedFreePlanPreset(data) {
@@ -49,19 +52,28 @@
         'name', 'days', 'times', 'observation', 'skipPast',
         'authorName', 'authorUid', 'createdAt', 'updatedAt'
       ]) &&
-        data.keys().hasAll(['name', 'days', 'times', 'observation', 'skipPast', 'createdAt', 'updatedAt']) &&
+        data.keys().hasAll([
+          'name', 'days', 'times', 'observation', 'skipPast', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 60 &&
         data.days is int && data.days >= 1 && data.days <= 30 &&
         data.times is list && data.times.size() > 0 && data.times.size() <= 24 &&
         data.observation is string && data.observation.size() <= 200 &&
         data.skipPast is bool &&
         (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 80)) &&
-        (!('authorUid' in data) || (data.authorUid is string && data.authorUid.size() <= 64)) &&
+        data.authorUid is string && data.authorUid.size() > 0 && data.authorUid.size() <= 64 &&
         data.createdAt is timestamp && data.updatedAt is timestamp;
     }
 
     match /shared_free_plan_presets/{presetId} {
-      allow read, delete: if hasSharedExtensionSession();
-      allow create, update: if hasSharedExtensionSession() && presetId.matches('[A-Za-z0-9_-]{8,40}') &&
-        isValidSharedFreePlanPreset(request.resource.data);
+      allow read: if canReadClinicalData() || hasActiveManagedExtensionSession();
+      allow create: if canWriteSharedFreePlanPreset() &&
+        presetId.matches('[A-Za-z0-9_-]{8,40}') &&
+        isValidSharedFreePlanPreset(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid;
+      allow update: if (isAdmin() || (canWriteSharedFreePlanPreset() && resource.data.get('authorUid', '') == request.auth.uid)) &&
+        presetId.matches('[A-Za-z0-9_-]{8,40}') &&
+        isValidSharedFreePlanPreset(request.resource.data) &&
+        request.resource.data.authorUid == resource.data.get('authorUid', '');
+      allow delete: if isAdmin() || (canWriteSharedFreePlanPreset() && resource.data.get('authorUid', '') == request.auth.uid);
     }

@@ -66,17 +66,20 @@
           ? canCreateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(1, hospitalId)
-          : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
+          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
+          ? canEdit()
+          : isAdmin();
         allow update: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canUpdateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1, hospitalId)
-          : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
-        allow delete: if settingId == 'specialtyAssignment' ? false
-          : settingId in ['rayenImportPolicy', 'transferPaperworkPolicy']
+          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
+          ? canEdit()
+          : isAdmin();
+        allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy']
           ? false
-          : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
+          : isAdmin();
       }
 
       match /settings/transferPaperworkPolicy/versions/{publicationId}/destinations/{packId} {
@@ -152,7 +155,10 @@
 
       match /woundCareConsents/{consentId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
+        allow create: if canEdit();
+        allow update: if isAdmin() || (canEdit() && resource.data.status == 'signed' &&
+          request.resource.data.status == 'revoked' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt', 'revokedBy', 'revocationReason']));
         allow delete: if isAdmin();
       }
 

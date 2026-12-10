@@ -677,17 +677,20 @@ service cloud.firestore {
           ? canCreateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(1, hospitalId)
-          : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
+          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
+          ? canEdit()
+          : isAdmin();
         allow update: if settingId == 'specialtyAssignment' ? false
           : settingId == 'rayenImportPolicy'
           ? canUpdateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1, hospitalId)
-          : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
-        allow delete: if settingId == 'specialtyAssignment' ? false
-          : settingId in ['rayenImportPolicy', 'transferPaperworkPolicy']
+          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
+          ? canEdit()
+          : isAdmin();
+        allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy']
           ? false
-          : (settingId == 'aiProviderRouting' ? isAdmin() : canEdit());
+          : isAdmin();
       }
       match /settings/transferPaperworkPolicy/versions/{publicationId}/destinations/{packId} {
         allow read: if canReadClinicalData();
@@ -746,7 +749,10 @@ service cloud.firestore {
       }
       match /woundCareConsents/{consentId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
+        allow create: if canEdit();
+        allow update: if isAdmin() || (canEdit() && resource.data.status == 'signed' &&
+          request.resource.data.status == 'revoked' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt', 'revokedBy', 'revocationReason']));
         allow delete: if isAdmin();
       }
       match /woundCarePhotos/{photoId} {
@@ -780,36 +786,46 @@ service cloud.firestore {
       allow create, update: if hasNurseTemplatesSession(userId) && itemId.matches('[A-Za-z0-9_-]{8,40}') &&
         isValidNurseTemplate(request.resource.data);
     }
-    function hasSharedExtensionSession() {
+    function hasActiveManagedExtensionSession() {
       let authTime = request.auth.token.get('auth_time', 0);
-      return isAuthenticated() || (
-        request.auth != null && request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
+      return request.auth != null && request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
         hasManagedAccount() && managedAccount().status == 'active' &&
         managedAccount().get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == managedAccount().version &&
         request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
-        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60
-      );
+        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
+    }
+    function canWriteSharedFreePlanPreset() {
+      return canEdit() || hasActiveManagedExtensionSession();
     }
     function isValidSharedFreePlanPreset(data) {
       return data.keys().hasOnly([
         'name', 'days', 'times', 'observation', 'skipPast',
         'authorName', 'authorUid', 'createdAt', 'updatedAt'
       ]) &&
-        data.keys().hasAll(['name', 'days', 'times', 'observation', 'skipPast', 'createdAt', 'updatedAt']) &&
+        data.keys().hasAll([
+          'name', 'days', 'times', 'observation', 'skipPast', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 60 &&
         data.days is int && data.days >= 1 && data.days <= 30 &&
         data.times is list && data.times.size() > 0 && data.times.size() <= 24 &&
         data.observation is string && data.observation.size() <= 200 &&
         data.skipPast is bool &&
         (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 80)) &&
-        (!('authorUid' in data) || (data.authorUid is string && data.authorUid.size() <= 64)) &&
+        data.authorUid is string && data.authorUid.size() > 0 && data.authorUid.size() <= 64 &&
         data.createdAt is timestamp && data.updatedAt is timestamp;
     }
     match /shared_free_plan_presets/{presetId} {
-      allow read, delete: if hasSharedExtensionSession();
-      allow create, update: if hasSharedExtensionSession() && presetId.matches('[A-Za-z0-9_-]{8,40}') &&
-        isValidSharedFreePlanPreset(request.resource.data);
+      allow read: if canReadClinicalData() || hasActiveManagedExtensionSession();
+      allow create: if canWriteSharedFreePlanPreset() &&
+        presetId.matches('[A-Za-z0-9_-]{8,40}') &&
+        isValidSharedFreePlanPreset(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid;
+      allow update: if (isAdmin() || (canWriteSharedFreePlanPreset() && resource.data.get('authorUid', '') == request.auth.uid)) &&
+        presetId.matches('[A-Za-z0-9_-]{8,40}') &&
+        isValidSharedFreePlanPreset(request.resource.data) &&
+        request.resource.data.authorUid == resource.data.get('authorUid', '');
+      allow delete: if isAdmin() || (canWriteSharedFreePlanPreset() && resource.data.get('authorUid', '') == request.auth.uid);
     }
     match /hospitals/{hospitalId}/dailyRecords/{date}/specialtyDecisions/{decisionId} {
       allow read: if canReadClinicalData();

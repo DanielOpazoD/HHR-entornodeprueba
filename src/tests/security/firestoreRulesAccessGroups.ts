@@ -1041,5 +1041,47 @@ export function registerFirestoreRulesAccessGroups({
     it('Unauthenticated users cannot read settings', async () => {
       await assertFails(unauth().doc(settingsPath).get());
     });
+
+    it('Rejects unknown settings documents for non-admin clinical roles (allowlist)', async () => {
+      const unknownSettingPath = 'hospitals/H1/settings/desconocido';
+      await assertFails(nurse().doc(unknownSettingPath).set({ arbitrary: true }));
+      await assertSucceeds(admin().doc(unknownSettingPath).set({ managedByAdmin: true }));
+      await assertFails(nurse().doc(unknownSettingPath).update({ arbitrary: true }));
+      await assertFails(nurse().doc(settingsPath).delete());
+    });
+  });
+
+  describe('Wound Care Consents immutability', () => {
+    const consentPath = 'hospitals/H1/woundCareConsents/consent-1';
+    const signedConsent = {
+      id: 'consent-1',
+      patientRut: '11.111.111-1',
+      episodeKey: 'ep-1',
+      status: 'signed',
+      storagePath: 'wound-care/consent-1.pdf',
+      signedAt: '2026-11-01T10:00:00Z',
+    };
+
+    it('allows nursing to create or revoke a signed consent, but blocks tampering with signed fields', async () => {
+      await assertSucceeds(nurse().doc(consentPath).set(signedConsent));
+      // Tampering with signed metadata is rejected for nursing
+      await assertFails(
+        nurse().doc(consentPath).update({ patientRut: '22.222.222-2', storagePath: 'tampered.pdf' })
+      );
+      // Legitimate revocation transition (signed -> revoked) with only revocation fields succeeds
+      await assertSucceeds(
+        nurse()
+          .doc(consentPath)
+          .update({
+            status: 'revoked',
+            revokedAt: '2026-11-01T12:00:00Z',
+            revokedBy: { uid: 'user_nurse', name: 'Enfermería' },
+            revocationReason: 'Solicitud del paciente',
+          })
+      );
+      // Un-revoking or mutating a revoked consent is rejected for nursing, allowed for admin
+      await assertFails(nurse().doc(consentPath).update({ status: 'signed' }));
+      await assertSucceeds(admin().doc(consentPath).update({ status: 'signed' }));
+    });
   });
 }
