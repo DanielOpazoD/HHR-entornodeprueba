@@ -36,8 +36,8 @@ try {
     ],
     [
       'repo-hygiene',
-      /^(?:Formularios\/|Hospital Salvador\/|printables\/|apps\/horas-extras\/|docs\/|[^/]+\.png$|AGENTS\.md$|\.nvmrc$|netlify\.toml$)/i,
-      'Corrige higiene de repo, enlaces de runbooks o paridad de Node como indica el control.',
+      /^(?:Formularios\/|Hospital Salvador\/|apps\/horas-extras\/|AGENTS\.md$|\.nvmrc$|netlify\.toml$)/i,
+      'Corrige higiene de repo, archivos protegidos o paridad de Node como indica el control.',
     ],
     [
       'folder-dependencies',

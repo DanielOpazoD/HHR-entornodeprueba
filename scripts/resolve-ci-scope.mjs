@@ -50,7 +50,7 @@ const DICOM_TRIGGER_PATTERNS = [
   /^functions\/lib\/mmrad\//,
   /^e2e\/dicom-.*\.spec\.ts$/,
   /^e2e\/fixtures\/dicom/,
-  /^scripts\/(?:previewSmokeLaneSupport|run-preview-smoke-lane)\.mjs$/,
+  /^scripts\/run-preview-smoke-lane\.mjs$/,
   /^(?:vite\.config\.ts|playwright\.preview\.config\.ts|netlify\.toml|package\.json|package-lock\.json)$/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];

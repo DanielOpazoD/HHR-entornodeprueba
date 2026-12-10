@@ -5,7 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
-import { findHorasExtrasIsolationViolations } from '../check-repo-hygiene.mjs';
+import {
+  checkServerlessRuntimeGovernance,
+  findHorasExtrasIsolationViolations,
+} from '../check-repo-hygiene.mjs';
 import { findOwnerProtectedFileChanges } from '../lib/ownerProtectedFiles.mjs';
 
 const require = createRequire(import.meta.url);
@@ -74,14 +77,11 @@ describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
 describe('owner-protected files (AGENTS.md)', () => {
   const config = {
     neverDelete: ['Formularios/consentimiento.pdf', 'Hospital Salvador/Correos.txt'],
-    askOwnerFirst: { 'printables/poster.pdf': 'aaa', 'Rapa.png': 'bbb' },
   };
   const tree = (changes = {}) => {
     const blobs = new Map([
       ['Formularios/consentimiento.pdf', 'f1'],
       ['Hospital Salvador/Correos.txt', 'h1'],
-      ['printables/poster.pdf', 'aaa'],
-      ['Rapa.png', 'bbb'],
       ['src/assets/icon.png', 'ccc'],
     ]);
     for (const [file, blob] of Object.entries(changes)) {
@@ -91,7 +91,7 @@ describe('owner-protected files (AGENTS.md)', () => {
     return blobs;
   };
 
-  it('accepts the recorded tree and PNGs outside the root', () => {
+  it('accepts the recorded tree', () => {
     assert.deepEqual(findOwnerProtectedFileChanges(config, tree()), []);
   });
 
@@ -118,27 +118,49 @@ describe('owner-protected files (AGENTS.md)', () => {
       ]
     );
   });
+});
 
-  it('rejects changing, deleting or adding printables and root PNGs without the owner', () => {
-    const failures = findOwnerProtectedFileChanges(
-      config,
-      tree({ 'printables/poster.pdf': 'zzz', 'Rapa.png': null, 'captura.PNG': 'ddd' })
-    );
-    assert.equal(failures.length, 3);
-    assert.ok(
-      failures[0].includes('printables/poster.pdf cambió. AGENTS.md pide preguntar al responsable')
-    );
-    assert.ok(
-      failures[0].includes(
-        'registra "printables/poster.pdf": "zzz" en scripts/config/owner-protected-files.json'
-      )
-    );
-    assert.ok(failures[1].includes('Rapa.png se borró.'));
-    assert.ok(
-      failures[1].includes('quita "Rapa.png" de scripts/config/owner-protected-files.json')
-    );
-    assert.ok(failures[2].includes('captura.PNG es nuevo.'));
-    assert.ok(failures[2].includes('registra "captura.PNG": "ddd"'));
+describe('serverless runtime Node parity', () => {
+  const roots = [];
+  const runGuard = (files = {}) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hhr-serverless-gov-'));
+    roots.push(root);
+    const tree = {
+      '.nvmrc': '22\n',
+      'package.json': JSON.stringify({ engines: { node: '22.x' } }),
+      'functions/package.json': JSON.stringify({ engines: { node: '22' } }),
+      'netlify.toml': '[build.environment]\nNODE_VERSION = "22"\n',
+      ...files,
+    };
+    for (const [file, content] of Object.entries(tree)) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), content);
+    }
+    const result = checkServerlessRuntimeGovernance(root);
+    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  };
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('passes when Node runtimes are aligned', () => {
+    assert.equal(runGuard().status, 0);
+    assert.equal(checkServerlessRuntimeGovernance(process.cwd()).status, 0);
+  });
+
+  it('rejects Node major drift between .nvmrc, package.json and netlify.toml', () => {
+    const result = runGuard({
+      'netlify.toml': '[build.environment]\nNODE_VERSION = "20"\n',
+    });
+    assert.equal(result.status, 1);
+    assert.ok(result.output.includes('Root runtime drift'));
+  });
+
+  it('rejects missing functions engines.node', () => {
+    const result = runGuard({ 'functions/package.json': JSON.stringify({}) });
+    assert.equal(result.status, 1);
+    assert.ok(result.output.includes('functions/package.json must declare engines.node'));
   });
 });
 

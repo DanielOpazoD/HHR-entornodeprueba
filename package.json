@@ -59,7 +59,6 @@
     "typecheck:local": "node scripts/lib/parallelCommandRunner.mjs ./node_modules/.bin/tsc --noEmit --skipLibCheck -p tsconfig.json --incremental --tsBuildInfoFile output/typecheck/tsconfig.json.tsbuildinfo :: ./node_modules/.bin/tsc --noEmit --skipLibCheck -p tsconfig.prod.json --incremental --tsBuildInfoFile output/typecheck/tsconfig.prod.json.tsbuildinfo :: ./node_modules/.bin/tsc --noEmit --skipLibCheck -p tsconfig.netlify.json --incremental --tsBuildInfoFile output/typecheck/tsconfig.netlify.json.tsbuildinfo :: ./node_modules/.bin/tsc --noEmit --skipLibCheck -p functions/tsconfig.json --incremental --tsBuildInfoFile output/typecheck/tsconfig.functions.json.tsbuildinfo :: ./node_modules/.bin/tsc --noEmit --skipLibCheck -p functions/tsconfig.strict.json --incremental --tsBuildInfoFile output/typecheck/tsconfig.functions.strict.json.tsbuildinfo",
     "test:rules": "RUN_FIRESTORE_RULES_TESTS=1 vitest run -c vitest.rules.config.ts src/tests/security/firestore-rules.test.ts",
     "test:rules:ci": "bash scripts/run-emulator-ci.sh firestore-rules",
-    "test:rules:all:ci": "bash scripts/run-emulator-ci.sh all-rules",
     "test:rules-and-sync:ci": "bash scripts/run-emulator-ci.sh rules-and-sync",
     "test:storage-rules": "RUN_STORAGE_RULES_TESTS=1 vitest run -c vitest.rules.config.ts src/tests/security/storage-rules.test.ts",
     "test:storage-rules:ci": "bash scripts/run-emulator-ci.sh storage-rules",

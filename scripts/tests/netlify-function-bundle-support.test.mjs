@@ -11,7 +11,7 @@ import {
   loadEsmArtifact,
   readNetlifyExternalModules,
   usesModernFunctionApi,
-} from '../netlifyFunctionBundleSupport.mjs';
+} from '../check-netlify-functions-bundle.mjs';
 
 const fixtures = [];
 
