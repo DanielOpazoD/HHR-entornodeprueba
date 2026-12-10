@@ -16,6 +16,7 @@ import {
 export type SyncQueueSelectedTruth =
   | 'authority_intent_invariants'
   | 'remote_already_applied'
+  | 'stale_occupant_discarded'
   | 'legacy_direct_publish'
   | 'blocked_before_publish';
 
@@ -171,6 +172,42 @@ export const recordSyncQueueStaleClaimTelemetry = (
       contexts: task.contexts,
       leaseOwner: task.leaseOwner,
       attemptId: task.attemptId,
+    },
+  });
+};
+
+export const recordSyncQueueStaleOccupantDiscardedTelemetry = (
+  task: Pick<SyncTask, 'id' | 'type' | 'key' | 'contexts' | 'origin'>,
+  input: {
+    strippedPaths: readonly string[];
+    strippedBedIds: readonly string[];
+    remainingPathsCount: number;
+    phase: 'replay' | 'adopt';
+  }
+): void => {
+  if (input.strippedPaths.length === 0) {
+    return;
+  }
+
+  recordOperationalTelemetry({
+    category: 'sync',
+    operation: 'sync_queue_stale_occupant_discarded',
+    status: 'degraded',
+    runtimeState: 'recoverable',
+    issues: [
+      `Se descartaron ${input.strippedPaths.length} cambios locales porque cambio el paciente de la cama.`,
+    ],
+    context: {
+      taskId: task.id,
+      type: task.type,
+      key: task.key,
+      contexts: task.contexts,
+      origin: task.origin,
+      phase: input.phase,
+      strippedCount: input.strippedPaths.length,
+      strippedBedIds: [...input.strippedBedIds],
+      strippedPaths: [...input.strippedPaths],
+      remainingPathsCount: input.remainingPathsCount,
     },
   });
 };

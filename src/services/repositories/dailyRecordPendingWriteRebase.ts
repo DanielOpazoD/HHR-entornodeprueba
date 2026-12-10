@@ -4,11 +4,12 @@ import type { PendingDailyRecordSyncTaskSnapshot } from '@/services/storage/sync
 import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
+import { RAYEN_BATCH_ONLY_CLINICAL_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
 
 const BED_SCOPED_PATH = /^beds\.([^.]+)(?:\.(clinicalCrib)(?:\.|$)|(?:\.|$))/;
 const BED_SLOT_METADATA_FIELDS = new Set(['isBlocked', 'blockedReason']);
-const RAYEN_OWNED_FIELDS = new Set<string>(RAYEN_OWNED_CLINICAL_FIELDS);
+const RAYEN_BATCH_ONLY_FIELDS = new Set<string>(RAYEN_BATCH_ONLY_CLINICAL_FIELDS);
 
 const readPath = (source: unknown, path: string): unknown =>
   path.split('.').reduce<unknown>((current, segment) => {
@@ -126,7 +127,7 @@ const buildAuthoritativeClinicalFieldProtection = (
     if (!fieldPath) {
       protect(rootPath, RAYEN_OWNED_CLINICAL_FIELDS);
       if (!clinicalCrib) protect(`${rootPath}.clinicalCrib`, RAYEN_OWNED_CLINICAL_FIELDS);
-    } else if (field && RAYEN_OWNED_FIELDS.has(field)) {
+    } else if (field && RAYEN_BATCH_ONLY_FIELDS.has(field)) {
       protect(rootPath, [field]);
     }
   });

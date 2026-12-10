@@ -133,6 +133,10 @@ export interface StrippedOccupantWork {
   /** The day task without the stale occupant paths, and its payload restored from remote there. */
   task: SyncTask;
   record: DailyRecord;
+  /** Exact field paths discarded because the bed or crib now holds another occupant. */
+  strippedPaths: string[];
+  /** Distinct bed IDs affected by stale occupant path stripping (no PHI). */
+  strippedBedIds: string[];
 }
 
 /**
@@ -165,6 +169,7 @@ export const stripStaleOccupantPaths = (
   );
   if (!stale.length) return null;
   const stripped = stale.flatMap(group => group.paths);
+  const strippedBedIds = Array.from(new Set(stale.map(group => group.bedId)));
   const remoteValues = Object.fromEntries(
     stripped.map(path => [path, getValueAtPath(remote, path)])
   );
@@ -177,6 +182,8 @@ export const stripStaleOccupantPaths = (
       },
     },
     record: applyPatches(record, remoteValues as DailyRecordPatch),
+    strippedPaths: stripped,
+    strippedBedIds,
   };
 };
 
