@@ -220,6 +220,18 @@ describe('ClinicalDocumentRepository', () => {
       'rut-2__2026-03-02': 0,
     });
     expect(firestoreDb.countDocs).toHaveBeenCalledTimes(2);
+    expect(firestoreDb.countDocs).toHaveBeenNthCalledWith(1, 'hospitals/hhr/clinicalDocuments', {
+      where: [
+        { field: 'episodeKey', operator: '==', value: 'rut-1__2026-03-01' },
+        { field: 'status', operator: '!=', value: 'archived' },
+      ],
+    });
+    expect(firestoreDb.countDocs).toHaveBeenNthCalledWith(2, 'hospitals/hhr/clinicalDocuments', {
+      where: [
+        { field: 'episodeKey', operator: '==', value: 'rut-2__2026-03-02' },
+        { field: 'status', operator: '!=', value: 'archived' },
+      ],
+    });
     expect(firestoreDb.getDocs).not.toHaveBeenCalled();
     expect(parseSpy).not.toHaveBeenCalled();
     parseSpy.mockRestore();
