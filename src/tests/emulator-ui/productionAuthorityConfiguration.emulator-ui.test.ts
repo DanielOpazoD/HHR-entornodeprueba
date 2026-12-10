@@ -160,7 +160,7 @@ const FIELD_CHANGED_NOTICE = [
   [
     'warning',
     'Cambio pendiente de revisión',
-    'El campo cambió en otro equipo. La edición pendiente se conserva para revisión.',
+    'El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
   ],
 ];
 const normalize = (value: unknown) =>
