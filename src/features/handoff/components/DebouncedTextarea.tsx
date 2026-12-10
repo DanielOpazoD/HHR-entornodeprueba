@@ -27,6 +27,10 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
   const localValueRef = useRef(localValue);
   const propValueRef = useRef(value);
   const onChangeValueRef = useRef(onChangeValue);
+  // True only while the user has an un-flushed edit in the current focus
+  // session. Prevents a stale focused textarea from overwriting a remote
+  // handoff update when blur fires without any actual user typing.
+  const hasUserEditedRef = useRef(false);
 
   useLayoutEffect(() => {
     localValueRef.current = localValue;
@@ -64,7 +68,8 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
-        if (localValueRef.current !== propValueRef.current) {
+        if (hasUserEditedRef.current && localValueRef.current !== propValueRef.current) {
+          hasUserEditedRef.current = false;
           onChangeValueRef.current(localValueRef.current);
         }
       }
@@ -74,6 +79,7 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value;
     localValueRef.current = newValue;
+    hasUserEditedRef.current = true;
     setLocalValue(newValue);
 
     // Clear existing timer
@@ -84,6 +90,7 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
     // Set new debounce timer
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
+      hasUserEditedRef.current = false;
       onChangeValueRef.current(newValue);
     }, debounceMs);
   };
@@ -97,15 +104,22 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
       debounceTimerRef.current = null;
     }
 
-    if (localValue !== value) {
+    if (hasUserEditedRef.current && localValue !== value) {
       onChangeValue(localValue);
+    } else if (localValue !== value) {
+      localValueRef.current = value;
+      setLocalValue(value);
+      setPrevValue(value);
     }
+
+    hasUserEditedRef.current = false;
 
     if (props.onBlur) props.onBlur(e);
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
     setIsFocused(true);
+    hasUserEditedRef.current = false;
     if (props.onFocus) props.onFocus(e);
   };
 
