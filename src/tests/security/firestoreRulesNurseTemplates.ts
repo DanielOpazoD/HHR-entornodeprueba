@@ -106,31 +106,63 @@ export function registerNurseTemplatesRules({
         ...extra,
       });
 
-      it('allows any active HHR account to share, read, update and delete presets across users', async () => {
+      it('allows active HHR accounts to read shared presets and only author or admin to update/delete', async () => {
         await account(owner);
         await account(other);
         const ownerOldSession = session(owner, { auth_time: nowSeconds - 72 * 3600 });
         await assertSucceeds(ownerOldSession.doc(presetPath()).set(preset()));
         await assertSucceeds(session(other).collection('shared_free_plan_presets').get());
-        await assertSucceeds(
+
+        // Another active HHR user cannot overwrite or delete someone else's preset
+        await assertFails(
           session(other)
             .doc(presetPath())
-            .set(preset({ days: 7 }))
+            .set(preset({ days: 7, authorUid: other }))
         );
-        await assertSucceeds(session(other).doc(presetPath()).delete());
-        await assertSucceeds(admin().doc(presetPath('presetAdmin001')).set(preset()));
+        await assertFails(session(other).doc(presetPath()).delete());
+
+        // Author can update own preset without changing authorUid, and admin can moderate
+        await assertSucceeds(
+          ownerOldSession.doc(presetPath()).set(preset({ days: 7, authorUid: owner }))
+        );
+        await assertSucceeds(admin().doc(presetPath()).delete());
+        await assertSucceeds(
+          admin()
+            .doc(presetPath('presetAdmin001'))
+            .set(preset({ authorUid: 'user_admin' }))
+        );
       });
 
-      it('rejects unauthenticated, suspended, revoked or malformed shared presets', async () => {
+      it('rejects role-less Google sessions, forged authorUid, suspended, revoked or malformed presets', async () => {
+        const googleNoRole = firestoreForUser('outsider-google-uid', {
+          email: 'outsider@gmail.com',
+          email_verified: true,
+          firebase: { sign_in_provider: 'google.com' },
+        });
+        await account(owner);
+        await setupDocBypass(presetPath(), preset());
+        await assertFails(googleNoRole.doc(presetPath()).get());
+        await assertFails(
+          googleNoRole
+            .doc(presetPath('presetOutsider1'))
+            .set(preset({ authorUid: 'outsider-google-uid' }))
+        );
+        await assertFails(googleNoRole.doc(presetPath()).delete());
+
         await account(owner, { status: 'suspended' });
         await assertFails(session(owner).doc(presetPath()).get());
+
         await account(owner);
         const db = session(owner);
-        await assertFails(db.doc(presetPath()).set(preset({ patientRut: '11111111-1' })));
-        await assertFails(db.doc(presetPath()).set(preset({ name: '' })));
-        await assertFails(db.doc(presetPath()).set(preset({ days: 0 })));
-        await assertFails(db.doc(presetPath()).set(preset({ days: 31 })));
-        await assertFails(db.doc(presetPath()).set(preset({ times: [] })));
+        // Forged authorUid rejected on create
+        await assertFails(db.doc(presetPath('presetForged01')).set(preset({ authorUid: other })));
+        await assertFails(
+          db.doc(presetPath('presetBad00001')).set(preset({ patientRut: '11111111-1' }))
+        );
+        await assertFails(db.doc(presetPath('presetBad00002')).set(preset({ name: '' })));
+        await assertFails(db.doc(presetPath('presetBad00003')).set(preset({ days: 0 })));
+        await assertFails(db.doc(presetPath('presetBad00004')).set(preset({ days: 31 })));
+        await assertFails(db.doc(presetPath('presetBad00005')).set(preset({ times: [] })));
         await assertFails(db.doc(presetPath('bad!')).set(preset()));
       });
     });
