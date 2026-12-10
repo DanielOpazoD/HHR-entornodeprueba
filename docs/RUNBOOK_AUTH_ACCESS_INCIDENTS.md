@@ -150,6 +150,20 @@ Señal de regresión típica:
 4. si la sesión ya no es válida, el comportamiento esperado es volver a login, no restaurar shell.
 5. si la app quedó bloqueada por mismatch de runtime/schema, tratarlo como incidente de versión, no de navegación.
 
+## Caso 6: acceso por RUT y ruta regional (`signInWithRutSantiago`)
+
+- **Ingreso aceptado seguido de cierre inmediato:** el monitor de sesión admite todos los roles administrables; si lecturas básicas devuelven `permission-denied`, comparar el ruleset desplegado en `hhr-pruebas` contra el SHA validado antes de repetir pruebas con cuenta sintética.
+- **Ruta regional:** en `hhr-pruebas` el cliente usa `southamerica-west1` por defecto (fallback automático 1 vez a `us-central1` ante `internal`/`unavailable`/`deadline-exceeded`, registrando `rut_sign_in_region_fallback`). En el navegador un 500 de plataforma puede verse como CORS; probar preflight (sano = `204` con `Access-Control-Allow-Origin`):
+
+```bash
+curl -si -X OPTIONS -H 'Origin: https://hhr-hospitalizados.app' \
+  -H 'Access-Control-Request-Method: POST' \
+  https://southamerica-west1-hhr-pruebas.cloudfunctions.net/signInWithRutSantiago
+```
+
+- **Override temporal a US:** fijar `VITE_ACCOUNT_FUNCTIONS_REGION=us-central1` y reconstruir el cliente de pruebas; nunca relajar límites de rate-limit (100/IP, 10/cuenta cada 5 min) ni IAM para "arreglar" un fallo de transporte.
+- **Login Google redirect/popup:** marcas `hhr_auth_bootstrap_pending_v1` (timeout 45 s) y `hhr_google_login_lock_v1` evitan rebotes; si falla `BroadcastChannel` al salir, `signOut` y limpieza de sesión continúan en best-effort conservando la cola local.
+
 ## Señales esperadas del sistema sano
 
 - usuario autorizado:

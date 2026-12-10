@@ -128,5 +128,5 @@ Aplicar para cualquier secreto del inventario. Pasos específicos por secreto en
 ## Qué **NO** hace este runbook
 
 - No reemplaza `RUNBOOK_AUTH_ACCESS_INCIDENTS.md` para incidentes de acceso de usuario.
-- No reemplaza `RUNBOOK_AI_PROVIDER_OPERATIONS.md` para troubleshooting de providers AI (sólo cubre rotación).
+- No reemplaza `RUNBOOK_CLINICAL_INTEGRATIONS.md` para troubleshooting de providers AI (sólo cubre rotación).
 - No cubre rotación de dependencias npm — eso vive en el workflow `.github/workflows/security-audit.yml`.
