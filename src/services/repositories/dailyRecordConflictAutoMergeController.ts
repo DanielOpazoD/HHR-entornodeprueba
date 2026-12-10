@@ -55,7 +55,7 @@ export const attemptConflictAutoMergeRecovery = async (
   const effectiveChangedPaths = resolveEffectiveChangedPaths(changedPaths);
 
   try {
-    const remoteRecord = await getRecordFromFirestore(date);
+    const remoteRecord = await getRecordFromFirestore(date, { source: 'server' });
     if (!remoteRecord) {
       return { status: 'not_possible' };
     }

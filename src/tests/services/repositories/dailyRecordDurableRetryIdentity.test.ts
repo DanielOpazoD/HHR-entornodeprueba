@@ -25,6 +25,7 @@ const boundary = vi.hoisted(() => ({ read: vi.fn(), publish: vi.fn() }));
 vi.mock('firebase/firestore', async original => ({
   ...(await original<typeof import('firebase/firestore')>()),
   getDoc: boundary.read,
+  getDocFromServer: boundary.read,
 }));
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreShared')>()),

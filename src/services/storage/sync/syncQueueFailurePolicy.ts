@@ -74,13 +74,20 @@ export const resolveHeldConflictState = (
   };
 };
 
+const isTransientConnectivityError = (
+  classification: ReturnType<typeof classifySyncError>
+): boolean => classification.category === 'network' && !classification.code.includes('internal');
+
 const computeBackoffMs = (
   attempt: number,
   baseRetryDelayMs: number,
   maxRetryDelayMs: number
 ): number => {
   const jitter = Math.random() * 500;
-  const delay = Math.min(baseRetryDelayMs * Math.pow(2, attempt - 1), maxRetryDelayMs);
+  const delay = Math.min(
+    baseRetryDelayMs * Math.pow(2, Math.min(Math.max(attempt - 1, 0), 10)),
+    maxRetryDelayMs
+  );
   return delay + jitter;
 };
 
@@ -133,6 +140,24 @@ export const resolveSyncQueueFailureDecision = ({
   }
 
   const newRetryCount = task.retryCount + 1;
+  // En enlaces satelitales intermitentes el navegador puede creerse online
+  // mientras las solicitudes vencen por red: nunca quemar presupuesto ni dejar
+  // trabajo clínico en FAILED por cortes transitorios de conectividad.
+  if (isTransientConnectivityError(classification)) {
+    return {
+      status: 'PENDING',
+      retryCount: newRetryCount,
+      nextAttemptAt:
+        now +
+        computeBackoffMs(newRetryCount, baseRetryDelayMs, maxRetryDelayMs) *
+          Math.max(1, domainProfile.delayMultiplier),
+      contexts,
+      recoveryPolicy,
+      shouldLogPermanentFailure: false,
+      ...errorMeta,
+    };
+  }
+
   const retryBudget = Math.min(maxRetries, domainProfile.retryBudget);
   if (newRetryCount >= retryBudget) {
     return {

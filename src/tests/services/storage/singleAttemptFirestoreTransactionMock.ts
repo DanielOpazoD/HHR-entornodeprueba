@@ -23,7 +23,12 @@ export const createSingleAttemptFirestoreMock = () => {
   const getDoc = vi.fn().mockResolvedValue({ exists: () => false, data: () => undefined });
   const setDoc = vi.fn().mockResolvedValue(undefined);
   mockedSetDoc = setDoc;
-  return { getDoc, setDoc, runTransaction: singleAttemptFirestoreTransactionMock(getDoc, setDoc) };
+  return {
+    getDoc,
+    getDocFromServer: getDoc,
+    setDoc,
+    runTransaction: singleAttemptFirestoreTransactionMock(getDoc, setDoc),
+  };
 };
 
 type AuthorityClient =

@@ -95,6 +95,11 @@ describe('production authority route', () => {
       name: 'sync publication',
       origin: 'full_save_retry',
       run: () => {
+        mocks.readback.mockResolvedValueOnce({
+          exists: () => false,
+          metadata: { fromCache: false, hasPendingWrites: false },
+          data: () => undefined,
+        });
         const task: SyncTask = {
           id: 1,
           opId: mutationId,
@@ -133,7 +138,8 @@ describe('production authority route', () => {
         })
       );
       expect(mocks.invoke.mock.calls[0][0]).not.toHaveProperty('dryRun');
-      expect(mocks.readback).toHaveBeenCalledTimes(lost ? 1 : 0);
+      const expectedReadbacks = (origin === 'full_save_retry' ? 1 : 0) + (lost ? 1 : 0);
+      expect(mocks.readback).toHaveBeenCalledTimes(expectedReadbacks);
       if (lost) {
         expect(mocks.readback).toHaveBeenCalledWith({ date });
         expect(result).toMatchObject(

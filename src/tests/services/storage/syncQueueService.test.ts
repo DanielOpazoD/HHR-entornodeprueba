@@ -424,8 +424,59 @@ describe('storage/sync public entrypoint', () => {
     expect(tasks[0].status).toBe('PENDING');
   });
 
-  it('marks task as failed after exhausting max retries', async () => {
-    vi.mocked(setDoc).mockRejectedValue(new Error('Network down'));
+  it('keeps transient network failures pending across prolonged intermittent outages and publishes once connectivity returns', async () => {
+    const now = FIXED_NOW;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+
+    vi.mocked(setDoc).mockRejectedValue({
+      code: 'unavailable',
+      message: 'Service unavailable on satellite link',
+    });
+
+    await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord('2025-01-09', 'v1'), {
+      contexts: ['clinical'],
+      origin: 'full_save_retry',
+    });
+
+    // Simulate > 10 minutes of intermittent failures (25 consecutive attempts) while browser reports online
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    for (let attempt = 0; attempt < 25; attempt++) {
+      await hospitalDB.syncQueue
+        .where('status')
+        .equals('PENDING')
+        .modify(task => {
+          task.nextAttemptAt = 0;
+        });
+      await processSyncQueue();
+    }
+
+    const pendingTasks = await hospitalDB.syncQueue.toArray();
+    expect(pendingTasks).toHaveLength(1);
+    expect(pendingTasks[0].status).toBe('PENDING');
+    expect(pendingTasks[0].retryCount).toBe(25);
+    expect(pendingTasks[0].nextAttemptAt).toBe(now + 30_000);
+    expect(vi.mocked(logError)).not.toHaveBeenCalled();
+
+    // Link recovers -> publishes cleanly without manual intervention
+    vi.mocked(setDoc).mockResolvedValue(undefined);
+    await hospitalDB.syncQueue
+      .where('status')
+      .equals('PENDING')
+      .modify(task => {
+        task.nextAttemptAt = 0;
+      });
+    await processSyncQueue();
+
+    await expect(hospitalDB.syncQueue.toArray()).resolves.toHaveLength(0);
+    vi.restoreAllMocks();
+  });
+
+  it('marks task as failed after exhausting max retries for non-connectivity retryable errors', async () => {
+    vi.mocked(setDoc).mockRejectedValue({
+      code: 'internal',
+      message: 'Internal server error',
+    });
 
     await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord('2025-01-08', 'v1'), {
       contexts: ['clinical'],
@@ -448,7 +499,7 @@ describe('storage/sync public entrypoint', () => {
     expect(tasks[0].retryCount).toBe(5);
     expect(vi.mocked(logError)).toHaveBeenCalledWith(
       'Sync task permanently failed',
-      expect.any(Error),
+      undefined,
       expect.objectContaining({
         type: 'UPDATE_DAILY_RECORD',
         retryCount: 5,
@@ -456,8 +507,11 @@ describe('storage/sync public entrypoint', () => {
     );
   });
 
-  it('applies a lower retry budget to metadata-only tasks', async () => {
-    vi.mocked(setDoc).mockRejectedValue(new Error('Network down'));
+  it('applies a lower retry budget to metadata-only tasks for non-connectivity retryable errors', async () => {
+    vi.mocked(setDoc).mockRejectedValue({
+      code: 'internal',
+      message: 'Internal server error',
+    });
 
     await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord('2025-01-10', 'v1'), {
       contexts: ['metadata'],

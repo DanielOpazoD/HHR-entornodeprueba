@@ -190,7 +190,7 @@ describe('opaque daily-record base review', () => {
     ['granular semantic conflict', ['tensDayShift'], 'functions/aborted', 'blocked', 'retry'],
     ['granular revision', [' tensDayShift '], 'functions/aborted', 'revision_mismatch', 'retry'],
     ['granular version', ['tensDayShift'], 'functions/aborted', 'version_mismatch', 'retry'],
-    ['network', ['*'], 'functions/unavailable', 'synthetic offline', 'retry'],
+    ['internal server', ['*'], 'functions/internal', 'synthetic internal error', 'retry'],
     [
       'authorization',
       ['*'],
