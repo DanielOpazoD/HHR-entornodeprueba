@@ -43,7 +43,7 @@ Operación y diagnóstico de `applyRayenClinicalEnrichmentBatchSantiago` (`south
 - **Secuencia de despliegue segura:** desplegar **primero** Firebase Functions (`Deploy Firebase Functions`, secreto `FIREBASE_SERVICE_ACCOUNT_HHR`, Node 22) y **después** la web; nunca al revés.
 - **Días divididos (`HHR_CLINICAL_DERIVED_SPLIT_FROM`):** no modificar sin aprobación explícita del responsable. Desde esa fecha, el servidor guarda `clinicalSyncCheckpoint` y `vitalSignsHistory` en `dailyRecords/{fecha}/clinicalDerived/{clinicalEpisodeId}`. Rechazos bloqueantes (`failed-precondition`): `clinical_derived_layout_unsupported`, `clinical_derived_client_outdated` (`clientRuntimeContractVersion < 3`), `clinical_derived_field_contract_unsupported`.
 - **Recuperación ante fallo:**
-  - Fallo solo en información clínica: usar **Reintentar información clínica** desde la barra o historial (reutiliza pendientes sin recapturar Ficha Médico/Gestión de Camas).
+  - Fallo parcial o solo en información clínica: volver a pulsar **Sincronizar** en la tarjeta de Eloísa para quedar al día con una lectura fresca.
   - Revisión estructural pendiente: resolver primero el censo; los episodios confirmados se conservan.
   - Conflicto CAS: no reintentar ciegamente; replantear contra la revisión confirmada de Firestore.
 

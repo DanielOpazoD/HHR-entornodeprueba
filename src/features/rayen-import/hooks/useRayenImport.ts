@@ -121,18 +121,6 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     [ensureEngine]
   );
 
-  const retryClinicalFill = useCallback<RayenImportEngineValue['retryClinicalFill']>(
-    async (...args) => {
-      try {
-        const engine = await ensureEngine();
-        await engine.retryClinicalFill(...args);
-      } catch {
-        // Error surfaced through engineLoadError state.
-      }
-    },
-    [ensureEngine]
-  );
-
   const previewSnapshot = useCallback<RayenImportEngineValue['previewSnapshot']>(
     async (...args) => {
       const engine = await ensureEngine();
@@ -212,7 +200,6 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
       staffingProposalError: null,
       refreshStaffingProposal,
       triggerImport,
-      retryClinicalFill,
       previewSnapshot,
       confirm,
       cancel,
@@ -229,7 +216,6 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     isAdmin,
     refreshStaffingProposal,
     triggerImport,
-    retryClinicalFill,
     previewSnapshot,
     confirm,
     cancel,

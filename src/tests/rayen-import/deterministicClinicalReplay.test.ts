@@ -121,7 +121,6 @@ describe('deterministic sanitized clinical replay', () => {
       tone: 'success',
       unresolved: false,
     });
-    expect(result.recovery).toBeNull();
     expect(result.record.rayenSync).toMatchObject({
       runId: result.terminalEvent.id,
       status: 'complete',
@@ -190,11 +189,6 @@ describe('deterministic sanitized clinical replay', () => {
       tone: 'warning',
       unresolved: true,
     });
-    expect(result.recovery).toMatchObject({
-      title: 'Información clínica pendiente',
-      action: 'retry_full',
-      actionLabel: 'Reintentar sincronización',
-    });
     expect(result.record.rayenSync).toMatchObject({
       runId: result.terminalEvent.id,
       status: 'partial',
@@ -231,11 +225,6 @@ describe('deterministic sanitized clinical replay', () => {
       detail: '1 cambio del censo no se aplicó',
       tone: 'warning',
       unresolved: true,
-    });
-    expect(result.recovery).toMatchObject({
-      title: 'Censo pendiente de revisión',
-      action: 'retry_full',
-      actionLabel: 'Revisar censo',
     });
   });
 

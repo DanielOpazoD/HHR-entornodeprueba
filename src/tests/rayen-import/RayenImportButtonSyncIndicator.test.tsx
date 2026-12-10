@@ -29,6 +29,13 @@ vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
     refresh: vi.fn(),
   }),
 }));
+vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({
+  useSyncQueueMonitor: () => ({
+    stats: { pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 },
+    operations: [],
+    refresh: vi.fn(),
+  }),
+}));
 vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
   RayenImportPreviewModal: () => null,
 }));

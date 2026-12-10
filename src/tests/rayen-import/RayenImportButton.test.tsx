@@ -14,7 +14,6 @@ import {
 
 const mocks = vi.hoisted(() => ({
   triggerImport: vi.fn(),
-  retryClinicalFill: vi.fn(),
   useDailyRecordData: vi.fn(),
   useRayenImport: vi.fn(),
   useRayenFillProgress: vi.fn(),
@@ -53,7 +52,6 @@ describe('RayenImportButton', () => {
     mocks.useRayenImport.mockReturnValue(
       createRayenImportState({
         triggerImport: mocks.triggerImport,
-        retryClinicalFill: mocks.retryClinicalFill,
         confirm: mocks.confirm,
       })
     );
@@ -432,12 +430,6 @@ describe('RayenImportButton', () => {
         /Esta ejecución anterior registró 1 paciente con información clínica incompleta y 1 lectura de fuente pendiente/i
       )
     ).toBeInTheDocument();
-    expect(screen.getByText('Información clínica pendiente')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar sincronización' }));
-    expect(screen.getByRole('button', { name: 'Sincronizando…' })).toBeDisabled();
-    await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
-    expect(mocks.refreshHealth).toHaveBeenCalledTimes(1);
-    expect(mocks.retryClinicalFill).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('rayen-sync-recovery-notice')).not.toBeInTheDocument();
   });
 });

@@ -8,8 +8,6 @@ import {
   formatRayenSyncIslandTime,
   formatRayenSyncTargetDate,
 } from './rayenSyncPresentation';
-import { type RayenSyncRecoveryPresentation } from './rayenSyncRecoveryPresentation';
-import { RayenSyncRecoveryNotice } from './RayenSyncRecoveryNotice';
 import { RayenSyncClinicalSection } from './RayenSyncHistorySections';
 import { RayenSyncSessionReportButton } from './RayenSyncSessionReportButton';
 import { RayenSyncIssueActions } from './RayenSyncIssueActions';
@@ -20,9 +18,6 @@ interface RayenSyncHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   history: RayenSyncEvent[];
-  recovery: RayenSyncRecoveryPresentation | null;
-  recoveryBusy: boolean;
-  onRecoveryAction: () => void;
   targetDate?: string | null;
 }
 
@@ -209,9 +204,6 @@ export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
   isOpen,
   onClose,
   history,
-  recovery,
-  recoveryBusy,
-  onRecoveryAction,
   targetDate,
 }) => {
   const items = React.useMemo(() => groupHistory(history), [history]);
@@ -228,11 +220,6 @@ export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
       dataModule="rayen-import"
       dataTestId="rayen-sync-history-modal"
     >
-      <RayenSyncRecoveryNotice
-        presentation={recovery}
-        busy={recoveryBusy}
-        onAction={onRecoveryAction}
-      />
       {history.length > 0 && <RayenSyncSessionReportButton history={history} />}
       {history.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">

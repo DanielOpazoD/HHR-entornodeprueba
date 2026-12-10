@@ -7,7 +7,6 @@ import {
 import { buildRayenSyncBarViewModel } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import type { RayenSyncBarViewModelInput } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import { rayenFailureReasonLabel } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { presentRayenSyncRecovery } from '@/features/rayen-import/components/rayenSyncRecoveryPresentation';
 import {
   highestSyncTone,
   SYNC_BAR_TONE_LEVEL,
@@ -20,7 +19,6 @@ import type { RayenSyncStage } from '@/features/rayen-import/hooks/rayenSyncExec
 import type { RayenExtensionConnectionState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import type { SyncQueueStats } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 import { RAYEN_SYNC_FAILURE_REASONS } from '@/types/domain/rayenSync';
-import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -134,42 +132,6 @@ describe('syncTone', () => {
     'offline',
   ];
 
-  const event = (overrides: Partial<RayenSyncEvent>): RayenSyncEvent =>
-    ({
-      id: 'run-1',
-      startedAt: '2026-11-13T14:00:00.000Z',
-      by: 'enfermera@hospital.test',
-      status: 'failed',
-      ...overrides,
-    }) as RayenSyncEvent;
-
-  const recoveryStates = (): PresentedState[] => {
-    const states: PresentedState[] = [];
-    const events = [
-      ...failureReasons.map(reason => event({ failureReason: reason })),
-      event({ status: 'partial', coverage: coverage(1) }),
-      event({ status: 'applied' }),
-    ];
-    for (const candidate of events)
-      for (const connection of connections)
-        for (const running of [false, true])
-          for (const clinicalRetry of [false, true]) {
-            const presentation = presentRayenSyncRecovery(
-              candidate,
-              connection,
-              running,
-              clinicalRetry
-            );
-            if (!presentation) continue;
-            states.push({
-              id: `C ${candidate.status}/${candidate.failureReason ?? '-'}/${connection}/${running}/${clinicalRetry}`,
-              level: presentation.level,
-              texts: [presentation.title, presentation.detail, presentation.actionLabel ?? ''],
-            });
-          }
-    return states;
-  };
-
   const stats = (overrides: Partial<SyncQueueStats>): SyncQueueStats =>
     ({
       pending: 0,
@@ -202,8 +164,8 @@ describe('syncTone', () => {
       ] as const
     ).map(([id, value, text]) => ({ id, level: localSyncAttentionLevel(value)!, texts: [text] }));
 
-  const connectionStates = (): PresentedState[] =>
-    connections.flatMap(connection =>
+  const connectionStates = (): PresentedState[] => [
+    ...connections.flatMap(connection =>
       (['fichaMedico', 'gestionCamas'] as const).map(blockedBy => ({
         id: `D ${connection}/${blockedBy}`,
         level: (connection === 'ready' || connection === 'checking'
@@ -211,11 +173,16 @@ describe('syncTone', () => {
           : 'review') as SyncToneLevel,
         texts: [rayenSourceStateLabel(connection, blockedBy === 'gestionCamas', false, blockedBy)],
       }))
-    );
+    ),
+    {
+      id: 'D working',
+      level: 'info' as SyncToneLevel,
+      texts: [rayenSourceStateLabel('ready', true, true)],
+    },
+  ];
 
   const allStates = (): PresentedState[] => [
     ...barStates(),
-    ...recoveryStates(),
     ...localStates(),
     ...connectionStates(),
     ...failureReasons.map(reason => ({
@@ -228,7 +195,7 @@ describe('syncTone', () => {
   describe('sync box tone', () => {
     it('places every state of the inventory in exactly one of the three levels', () => {
       const states = allStates();
-      expect(states.length).toBeGreaterThan(60);
+      expect(states.length).toBeGreaterThan(40);
       for (const state of states) expect(SYNC_TONE_LEVELS, state.id).toContain(state.level);
     });
 

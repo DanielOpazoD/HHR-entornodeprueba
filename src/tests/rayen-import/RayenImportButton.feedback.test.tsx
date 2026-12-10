@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
+import { rayenSourceStateLabel } from '@/features/rayen-import/components/RayenConnectionMonitor';
 import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQueueTelemetryController';
 import { buildSyncQueueStats } from '@/features/rayen-import/hooks/syncQueueMonitorController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
@@ -14,7 +15,6 @@ import {
 const mocks = vi.hoisted(() => ({
   useSyncQueueMonitor: vi.fn(),
   triggerImport: vi.fn(),
-  retryClinicalFill: vi.fn(),
   useDailyRecordData: vi.fn(),
   useRayenImport: vi.fn(),
   useRayenFillProgress: vi.fn(),
@@ -68,7 +68,6 @@ describe('RayenImportButton feedback', () => {
     mocks.useRayenImport.mockReturnValue(
       createRayenImportState({
         triggerImport: mocks.triggerImport,
-        retryClinicalFill: mocks.retryClinicalFill,
       })
     );
   });
@@ -446,5 +445,19 @@ describe('RayenImportButton feedback', () => {
       screen.queryByRole('button', { name: 'Ver información de la última sincronización' })
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('rayen-sync-history-button')).toBeInTheDocument();
+  });
+
+  it('omits local sync queue fallback and details in the Eloísa popover when queue is empty', async () => {
+    render(<RayenImportButton />);
+    await clickLazyControl(screen.getByTestId('rayen-connection-monitor-trigger'));
+
+    expect(screen.getByTestId('rayen-connection-monitor')).toBeInTheDocument();
+    expect(screen.queryByText(/Leyendo guardados locales/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('rayen-local-sync-details')).not.toBeInTheDocument();
+  });
+
+  it('shows Sincronizando while working instead of Comprobando', () => {
+    expect(rayenSourceStateLabel('ready', true, true)).toBe('Sincronizando');
+    expect(rayenSourceStateLabel('checking', false, false)).toBe('Comprobando');
   });
 });

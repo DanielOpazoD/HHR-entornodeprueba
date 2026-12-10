@@ -11,11 +11,10 @@ import { RayenConnectionMonitor } from './RayenConnectionMonitor';
 import { RayenImportToolbarModals } from './RayenImportToolbarModals';
 import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 import { localSyncAttentionLevel } from './localSyncPresentation';
-import { highestSyncTone, SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
+import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
 import { RayenSyncStatusLine } from './RayenSyncStatusLine';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { formatRayenLastSync, rayenPrimaryActionLabel } from './rayenSyncPresentation';
-import { presentRayenSyncRecovery } from './rayenSyncRecoveryPresentation';
 import type {
   RayenImportCaptureOptions,
   RayenImportTriggerOutcome,
@@ -56,7 +55,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   onAutoStartHandled,
 }) => {
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  const [recoveryBusy, setRecoveryBusy] = React.useState(false);
   const [connectionMonitorOpen, setConnectionMonitorOpen] = React.useState(false);
   const [operationLimit, setOperationLimit] = React.useState(SYNC_QUEUE_PAGE_SIZE);
   // One extra row establishes whether another page exists, including sends already in flight.
@@ -66,6 +64,10 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   });
   const queueAttentionLevel = localSyncAttentionLevel(queue.stats);
   const queueAttention = queueAttentionLevel !== null;
+  const hasLocalSyncQueueDetails =
+    queue.stats.pending + queue.stats.failed + queue.stats.conflict > 0 ||
+    queue.stats.readState === 'unavailable' ||
+    queue.stats.recentOperationsReadState === 'unavailable';
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
   const syncPreflightInFlightRef = React.useRef(false);
@@ -84,7 +86,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     staffingProposalError,
     refreshStaffingProposal,
     triggerImport,
-    retryClinicalFill,
     confirm,
     cancel,
     confirmStaffingProposal,
@@ -121,7 +122,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     executionStage: execution?.stage,
     targetDate,
   };
-  const mainWorking = buildRayenSyncBarViewModel(flowStatus).ariaBusy || recoveryBusy;
+  const mainWorking = buildRayenSyncBarViewModel(flowStatus).ariaBusy;
   // The shared single-flight lock can survive this view. It blocks duplicate writes without
   // rewriting a contextual terminal outcome as an active synchronization.
   const captureBlocked = mainWorking || fill.running;
@@ -133,20 +134,8 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
     [recordForSelectedDate?.rayenSyncHistory]
   );
-  const recovery = React.useMemo(
-    () =>
-      presentRayenSyncRecovery(
-        history[0],
-        extension.connection,
-        captureBlocked,
-        execution?.stage?.type === 'partial' &&
-          execution.stage.retry === 'clinical_only' &&
-          (execution.context?.runId ?? execution.pending?.runId) === history[0]?.id
-      ),
-    [extension.connection, history, captureBlocked, execution]
-  );
 
-  const historyAttentionLevel = highestSyncTone(recovery?.level, queueAttentionLevel) ?? 'info';
+  const historyAttentionLevel = queueAttentionLevel ?? 'info';
 
   const handleSync = React.useCallback(
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
@@ -227,31 +216,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     setHistoryOpen(false);
     queueMicrotask(() => historyTriggerRef.current?.focus());
   }, []);
-  const handleRecoveryAction = async (): Promise<void> => {
-    if (!recovery?.action) return;
-    setRecoveryBusy(true);
-    try {
-      if (recovery.action === 'retry_clinical') {
-        const health = await refreshExtension({
-          timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
-          showChecking: true,
-        });
-        if (!health.canSync) {
-          setConnectionMonitorOpen(true);
-          return;
-        }
-        closeHistory();
-        await retryClinicalFill();
-      } else if (recovery.action === 'retry_full') {
-        closeHistory();
-        await handleSync();
-      } else {
-        await extension.refresh();
-      }
-    } finally {
-      setRecoveryBusy(false);
-    }
-  };
 
   return (
     <div
@@ -270,19 +234,21 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           extension={extension}
           working={working}
           syncQueueDetail={
-            <React.Suspense fallback={<span>Leyendo guardados locales…</span>}>
-              <RayenSyncQueueDetails
-                stats={queue.stats}
-                operations={queue.operations.slice(0, operationLimit)}
-                refresh={queue.refresh}
-                working={working}
-                isAdmin={isAdmin}
-                pagination={{
-                  hasMore: queue.operations.length > operationLimit,
-                  onShowMore: () => setOperationLimit(limit => limit + SYNC_QUEUE_PAGE_SIZE),
-                }}
-              />
-            </React.Suspense>
+            hasLocalSyncQueueDetails ? (
+              <React.Suspense fallback={null}>
+                <RayenSyncQueueDetails
+                  stats={queue.stats}
+                  operations={queue.operations.slice(0, operationLimit)}
+                  refresh={queue.refresh}
+                  working={working}
+                  isAdmin={isAdmin}
+                  pagination={{
+                    hasMore: queue.operations.length > operationLimit,
+                    onShowMore: () => setOperationLimit(limit => limit + SYNC_QUEUE_PAGE_SIZE),
+                  }}
+                />
+              </React.Suspense>
+            ) : null
           }
           lastSyncLine={
             <RayenSyncStatusLine
@@ -313,7 +279,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             className="relative inline-flex size-8 min-h-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
           >
             <History size={14} aria-hidden="true" />
-            {(recovery || queueAttention) && (
+            {queueAttention && (
               <span
                 className={`absolute -right-0.5 -top-0.5 size-2 rounded-full border border-white ${
                   working ? SYNC_TONE_INFO_VARIANT.idle.dot : SYNC_TONE[historyAttentionLevel].dot
@@ -400,9 +366,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         historyOpen={historyOpen}
         onCloseHistory={closeHistory}
         history={history}
-        recovery={recovery}
-        recoveryBusy={working}
-        onRecoveryAction={() => void handleRecoveryAction()}
         historyTargetDate={historyTargetDate}
         staffingReviewOpen={staffingReviewOpen}
         staffingProposal={staffingProposal}

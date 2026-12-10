@@ -66,13 +66,11 @@ const DIALOGS = [
   'RayenSyncHistorySections.tsx',
   'RayenSyncIssueActions.tsx',
   'RayenSyncQueueDetails.tsx',
-  'RayenSyncRecoveryNotice.tsx',
   'RayenSyncSessionReportButton.tsx',
   'RayenSyncStructuralReviewDetail.tsx',
   'StaffingBoundaryExclusions.tsx',
   'localSyncPresentation.ts',
   'rayenSyncPresentation.ts',
-  'rayenSyncRecoveryPresentation.ts',
 ];
 
 /**

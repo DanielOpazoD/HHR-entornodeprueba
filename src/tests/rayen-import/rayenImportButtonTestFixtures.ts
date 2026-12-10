@@ -20,7 +20,6 @@ export const createRayenImportState = (overrides: Record<string, unknown> = {}) 
   isStaffingProposalBusy: false,
   staffingProposalError: null,
   triggerImport: vi.fn(),
-  retryClinicalFill: vi.fn(),
   confirm: vi.fn(),
   cancel: vi.fn(),
   confirmStaffingProposal: vi.fn(),

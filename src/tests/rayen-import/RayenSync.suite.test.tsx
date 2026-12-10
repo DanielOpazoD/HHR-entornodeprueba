@@ -131,9 +131,6 @@ describe('RayenSyncHistoryModal.recovery', () => {
       <RayenSyncHistoryModal
         isOpen
         onClose={vi.fn()}
-        recovery={null}
-        recoveryBusy={false}
-        onRecoveryAction={vi.fn()}
         history={[
           {
             id: 'synthetic-partial',
@@ -189,9 +186,6 @@ describe('RayenSyncHistoryModal.staffing', () => {
         <RayenSyncHistoryModal
           isOpen
           onClose={vi.fn()}
-          recovery={null}
-          recoveryBusy={false}
-          onRecoveryAction={vi.fn()}
           history={[
             {
               id: 'run-1',
@@ -253,9 +247,6 @@ describe('RayenSyncHistoryModal.staffing', () => {
         <RayenSyncHistoryModal
           isOpen
           onClose={vi.fn()}
-          recovery={null}
-          recoveryBusy={false}
-          onRecoveryAction={vi.fn()}
           history={[
             {
               id: 'run-repeated-evidence',

@@ -12,7 +12,6 @@ import { RayenImportPreviewModal } from '@/features/rayen-import/components/Raye
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
 import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenSyncHistoryModal';
 import { RayenSyncQueueDetails } from '@/features/rayen-import/components/RayenSyncQueueDetails';
-import { presentRayenSyncRecovery } from '@/features/rayen-import/components/rayenSyncRecoveryPresentation';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
@@ -224,20 +223,11 @@ describe('sync dialogs rendered calm tone', () => {
         ],
       },
     };
-    const recovery = presentRayenSyncRecovery(partialEvent, 'ready', false, false);
     const view = render(
-      <RayenSyncHistoryModal
-        isOpen
-        onClose={vi.fn()}
-        recovery={recovery}
-        recoveryBusy={false}
-        onRecoveryAction={vi.fn()}
-        history={[partialEvent]}
-      />
+      <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[partialEvent]} />
     );
     fireEvent.click(screen.getByText('Qué quedó pendiente en la información clínica'));
     const dialog = screen.getByRole('dialog');
-    expect(screen.getByTestId('rayen-sync-recovery-notice')).toHaveAttribute('data-tone', 'review');
     expect(renderedAlarmClasses(dialog)).toEqual([]);
     expect(dialog.textContent ?? '').not.toMatch(DIALOG_FAILURE);
     view.unmount();
