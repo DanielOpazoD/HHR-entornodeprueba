@@ -27,8 +27,7 @@ import {
 } from '@/features/census/controllers/censusViewController';
 import {
   buildBedEpisodeBindings,
-  countActiveClinicalDocumentsByBed,
-  projectClinicalDocumentPresence,
+  mapClinicalDocumentCountsToBeds,
 } from '@/features/census/controllers/clinicalDocumentPresenceController';
 import type { BedEpisodeBinding } from '@/features/census/controllers/clinicalDocumentPresenceController';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
@@ -399,14 +398,6 @@ describe('clinicalDocumentPresenceController', () => {
     { bedId: 'NEO1', episodeKey: 'ep_canonical_neo' },
   ];
 
-  const records = [
-    { status: 'published', episodeKey: 'ep_canonical_r1' },
-    { status: 'draft', episodeKey: 'ep_canonical_r1' },
-    { status: 'published', episodeKey: 'ep_canonical_r2' },
-    { status: 'archived', episodeKey: 'ep_canonical_r1' },
-    { status: 'archived', episodeKey: 'ep_canonical_neo' },
-  ];
-
   describe('clinicalDocumentPresenceController', () => {
     describe('buildBedEpisodeBindings', () => {
       it('binds occupied patients exclusively to their canonical clinicalEpisodeId', () => {
@@ -436,57 +427,16 @@ describe('clinicalDocumentPresenceController', () => {
       });
     });
 
-    it('counts drafts and published documents for the episode and excludes archives', () => {
-      expect(countActiveClinicalDocumentsByBed(bindings, records)).toEqual({
+    it('maps aggregated per-episode counts to bound beds with zero defaults', () => {
+      expect(
+        mapClinicalDocumentCountsToBeds(bindings, { ep_canonical_r1: 2, ep_canonical_r2: 1 })
+      ).toEqual({
         R1: 2,
         R2: 1,
         NEO1: 0,
       });
+      expect(mapClinicalDocumentCountsToBeds([], { ep_canonical_r1: 2 })).toEqual({});
     });
-
-    it('returns zero per bound bed after a successful empty read', () => {
-      expect(countActiveClinicalDocumentsByBed(bindings, [])).toEqual({ R1: 0, R2: 0, NEO1: 0 });
-      expect(countActiveClinicalDocumentsByBed([], records)).toEqual({});
-    });
-  });
-
-  it('checks the status of each document at most once across 20 beds', () => {
-    let statusReads = 0;
-    const beds = Array.from({ length: 20 }, (_, i) => ({ bedId: `B${i}`, episodeKey: `ep${i}` }));
-    const documents = Array.from({ length: 300 }, (_, i) => ({
-      episodeKey: `ep${i % 20}`,
-      get status() {
-        statusReads++;
-        return 'draft';
-      },
-    }));
-    const counts = countActiveClinicalDocumentsByBed(beds, documents);
-    expect(Object.values(counts)).toEqual(Array(20).fill(15));
-    console.info('DOCUMENT_STATUS_VISITS', statusReads);
-    expect(statusReads).toBeLessThanOrEqual(documents.length);
-  });
-
-  it('enforces exact episode match, archived exclusion and patient identity in document counts', () => {
-    const counts = countActiveClinicalDocumentsByBed(
-      [
-        {
-          bedId: 'R1',
-          episodeKey: 'ep_canonical',
-          currentPatientRut: '12.345.678-K',
-        },
-        { bedId: 'R2', episodeKey: 'ep_canonical', currentPatientRut: '9-0' },
-        { bedId: 'R3', episodeKey: 'ep_absent' },
-      ],
-      [
-        { episodeKey: 'ep_canonical', status: 'draft', patientRut: '12345678-k' },
-        { episodeKey: 'legacy_tuple', status: 'published', patientRut: '12.345.678-K' },
-        { episodeKey: 'ep_canonical', status: 'archived', patientRut: '12.345.678-K' },
-        { episodeKey: 'ep_canonical', status: 'published', patientRut: '9-0' },
-        { episodeKey: 'ep_canonical', status: 'draft' },
-        { episodeKey: 'unrelated', status: 'published', patientRut: '12.345.678-K' },
-      ]
-    );
-    expect(counts).toEqual({ R1: 2, R2: 2, R3: 0 });
   });
 
   describe('clinical document presence for census rows', () => {
@@ -536,103 +486,6 @@ describe('clinicalDocumentPresenceController', () => {
           currentPatientRut: '11.111.111-1',
         },
       ]);
-    });
-
-    it('keeps document presence when the same episode moves to a different bed', () => {
-      const bindings = [
-        {
-          bedId: 'R3',
-          episodeKey: 'ep_shared_hospitalization',
-          currentPatientRut: '11.111.111-1',
-        },
-      ];
-      const documents = [
-        {
-          status: 'draft',
-          episodeKey: 'ep_shared_hospitalization',
-          patientRut: '11.111.111-1',
-        },
-      ];
-
-      expect(countActiveClinicalDocumentsByBed(bindings, documents)).toEqual({ R3: 1 });
-    });
-
-    it('does not show previous same-day admission documents when the current episode has a canonical id', () => {
-      const bindings = [
-        {
-          bedId: 'R4',
-          episodeKey: 'ep_afternoon_readmission',
-          currentPatientRut: '11.111.111-1',
-        },
-      ];
-      const documents = [
-        {
-          status: 'draft',
-          episodeKey: '11.111.111-1__2026-03-05__08:00',
-          patientRut: '11.111.111-1',
-        },
-        {
-          status: 'draft',
-          episodeKey: '11.111.111-1__2026-03-05',
-          patientRut: '11.111.111-1',
-        },
-      ];
-
-      expect(countActiveClinicalDocumentsByBed(bindings, documents)).toEqual({ R4: 0 });
-    });
-
-    it('does not count documents from another patient even if an episode key collides', () => {
-      const bindings = [
-        {
-          bedId: 'R1',
-          episodeKey: '11.111.111-1__2026-03-05',
-          currentPatientRut: '11.111.111-1',
-        },
-      ];
-      const documents = [
-        {
-          status: 'draft',
-          episodeKey: '11.111.111-1__2026-03-05',
-          patientRut: '22.222.222-2',
-        },
-      ];
-
-      expect(countActiveClinicalDocumentsByBed(bindings, documents)).toEqual({ R1: 0 });
-    });
-
-    it('matches passports by full alphanumeric identity and never collides on stripped digits or patientFields mismatch', () => {
-      const bindings = [
-        {
-          bedId: 'R3',
-          episodeKey: 'ep_passport_r3',
-          currentPatientRut: 'C6XXXVHG5',
-        },
-      ];
-
-      const projected = projectClinicalDocumentPresence([
-        // Same passport (case/separator variant): matches
-        { status: 'draft', episodeKey: 'ep_passport_r3', patientRut: 'c6-xxxvhg5' },
-        // Different passport sharing only digits "65": must NOT match
-        { status: 'draft', episodeKey: 'ep_passport_r3', patientRut: 'A6B5' },
-        // Chilean RUT sharing digits "65": must NOT match passport
-        { status: 'draft', episodeKey: 'ep_passport_r3', patientRut: '6-5' },
-        // Empty patientRut with mismatched patientFields.rut: must NOT match (viewer also rejects)
-        {
-          status: 'draft',
-          episodeKey: 'ep_passport_r3',
-          patientRut: '',
-          patientFields: [{ id: 'rut', value: '10.000.102-0' }],
-        },
-        // Placeholder patientRut with matching passport in patientFields: matches
-        {
-          status: 'draft',
-          episodeKey: 'ep_passport_r3',
-          patientRut: 'SIN RUT',
-          patientFields: [{ id: 'rut', value: 'C6XXXVHG5' }],
-        },
-      ]);
-
-      expect(countActiveClinicalDocumentsByBed(bindings, projected)).toEqual({ R3: 2 });
     });
   });
 });

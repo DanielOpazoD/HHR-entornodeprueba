@@ -97,7 +97,7 @@ export const DailyRecordProvider: React.FC<{
 
 /**
  * Access only the current DailyRecord without subscribing to syncStatus,
- * lastSyncTime, bootstrapPhase, inventory, or stabilityRules ticks.
+ * lastSyncTime, bootstrapPhase, or stabilityRules ticks.
  */
 export const useDailyRecordRecord = () => {
   const context = useContext(DailyRecordRecordContext);

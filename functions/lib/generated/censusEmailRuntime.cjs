@@ -774,7 +774,9 @@ function addHeaderSection(sheet, record2, startRow, snapshotLabel) {
 }
 
 // src/domain/movements/movementTombstonePolicy.ts
-var isMovementDeleted = (movement) => Boolean(String(movement.deletedAt || "").trim());
+var isMovementDeleted = (movement) => Boolean(
+  movement && typeof movement === "object" && String(movement.deletedAt || "").trim()
+);
 var getActiveMovements = (movements) => (movements || []).filter((movement) => !isMovementDeleted(movement));
 var getActiveDischarges = getActiveMovements;
 var isClinicalCribDischarge = (movement) => movement.isNested === true || (movement.originalData?.bedMode || movement.bedType) === "Cuna";

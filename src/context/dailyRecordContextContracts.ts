@@ -21,17 +21,6 @@ import type { ConfirmedBedOccupantIdentity } from '@/types/domain/intentionalBed
 
 export type SyncStatus = 'idle' | 'saving' | 'saved' | 'local' | 'error';
 
-export interface InventoryStats {
-  occupiedCount: number;
-  blockedCount: number;
-  availableCount: number;
-  occupancyRate: number;
-  occupiedBeds: string[];
-  freeBeds: string[];
-  blockedBeds: string[];
-  isFull: boolean;
-}
-
 export interface UseDailyRecordSyncResult {
   record: DailyRecord | null;
   setRecord: (
@@ -52,7 +41,6 @@ export interface DailyRecordDataContextType {
   hasSaveException?: boolean;
   lastSyncTime: Date | null;
   bootstrapPhase: DailyRecordBootstrapPhase;
-  inventory: InventoryStats;
   stabilityRules: StabilityRules;
 }
 

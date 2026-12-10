@@ -61,7 +61,12 @@ describe('an error-service alert says what failed without the message', () => {
   });
 
   it('keeps the Firebase code of a logged Firebase failure', async () => {
-    errorService.logFirebaseError({ code: 'permission-denied' }, 'saveRecord');
+    errorService.logError({
+      message: 'Firebase saveRecord failed: permission-denied',
+      severity: 'high',
+      error: { code: 'permission-denied' },
+      context: { operation: 'saveRecord', firebaseCode: 'permission-denied' },
+    });
 
     const body = await mailForLastError();
     expect(body).toContain('- errorSource: logged');

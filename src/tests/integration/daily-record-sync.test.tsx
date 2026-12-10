@@ -97,7 +97,6 @@ vi.mock('../../context/UIContext', () => ({
 
 // Mock Utils
 vi.mock('../../services/utils/errorService', () => ({
-  logFirebaseError: vi.fn(),
   getUserFriendlyErrorMessage: vi.fn(_err => 'Friendly Error'),
 }));
 

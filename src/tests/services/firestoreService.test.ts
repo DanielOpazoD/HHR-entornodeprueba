@@ -12,7 +12,6 @@ import {
   getMonthRecordsFromFirestore,
   moveRecordToTrash,
   subscribeToTensCatalog,
-  isFirestoreAvailable,
   ConcurrencyError,
 } from '@/services/storage/firestore';
 import * as firestore from 'firebase/firestore';
@@ -201,14 +200,6 @@ describe('firestoreService', () => {
 
     expect(callback).toHaveBeenCalled();
     expect(typeof unsub).toBe('function');
-  });
-
-  it('should check if firestore is available', async () => {
-    const getDocMock = vi.mocked(firestore.getDoc);
-    getDocMock.mockResolvedValueOnce(createDocSnapshot({}, { exists: true }));
-
-    const available = await isFirestoreAvailable();
-    expect(available).toBe(true);
   });
 
   it('should fetch nurse catalog from firestore', async () => {

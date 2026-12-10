@@ -10,7 +10,6 @@ import { classifyErrorForService } from '@/services/utils/errorServiceController
 describe('errorService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    errorService.clearErrors();
   });
 
   describe('isRetryableError', () => {
@@ -26,11 +25,15 @@ describe('errorService', () => {
   });
 
   describe('logError', () => {
-    it('adds error to the service', () => {
+    it('forwards logged errors to errorService.logError', () => {
+      const spy = vi.spyOn(errorService, 'logError');
       logError('Test error');
-      const errors = errorService.getAllErrors();
-      expect(errors.length).toBe(1);
-      expect(errors[0].message).toBe('Test error');
+      expect(spy).toHaveBeenCalledWith({
+        message: 'Test error',
+        error: undefined,
+        context: undefined,
+      });
+      spy.mockRestore();
     });
   });
 
@@ -58,17 +61,6 @@ describe('errorService', () => {
           code: 'unavailable',
         })
       );
-    });
-  });
-
-  describe('ErrorService instance', () => {
-    it('clears all errors', () => {
-      logError('Error 1');
-      logError('Error 2');
-      expect(errorService.getAllErrors()).toHaveLength(2);
-
-      errorService.clearErrors();
-      expect(errorService.getAllErrors()).toHaveLength(0);
     });
   });
 });

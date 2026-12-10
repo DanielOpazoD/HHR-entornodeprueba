@@ -53,16 +53,6 @@ const createDailyRecordContextValue = (
     syncStatus: 'idle',
     lastSyncTime: null,
     bootstrapPhase: 'record_ready',
-    inventory: {
-      occupiedCount: 0,
-      blockedCount: 0,
-      availableCount: 0,
-      occupancyRate: 0,
-      occupiedBeds: [],
-      freeBeds: [],
-      blockedBeds: [],
-      isFull: false,
-    },
     stabilityRules: {
       isDateLocked: false,
       isDayShiftLocked: false,

@@ -120,7 +120,6 @@ describe('CensusStaffHeader', () => {
       record: { date: '2026-02-15' },
       syncStatus: 'idle',
       lastSyncTime: null,
-      inventory: null,
       stabilityRules: null,
     });
     mockedUseDailyRecordBeds.mockReturnValue({
@@ -223,7 +222,6 @@ describe('CensusStaffHeader', () => {
       record: null,
       syncStatus: 'idle',
       lastSyncTime: null,
-      inventory: null,
       stabilityRules: null,
     });
     mockedUseDailyRecordBeds.mockReturnValue(null);
@@ -257,7 +255,6 @@ describe('CensusStaffHeader', () => {
       record: { date: '2026-02-15', beds: { R1: patient } },
       syncStatus: 'idle',
       lastSyncTime: null,
-      inventory: null,
       stabilityRules: null,
     });
     const renderMedicalHandoffAction = vi.fn(({ record, visibleBeds }) => (

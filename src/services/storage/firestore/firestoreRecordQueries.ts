@@ -1,7 +1,6 @@
 import { recordCensusServerSnapshot } from '@/shared/runtime/censusStartupPerf';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import {
-  doc,
   getDoc,
   getDocFromServer,
   getDocs,
@@ -19,13 +18,12 @@ import {
 } from 'firebase/firestore';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
-import { COLLECTIONS, getActiveHospitalId } from '@/constants/firestorePaths';
+import { getActiveHospitalId } from '@/constants/firestorePaths';
 import {
   docToRecord,
   getRecordDocRef,
   getRecordsCollection,
 } from '@/services/storage/firestore/firestoreShared';
-import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { observeDailyRecordServerSnapshot } from '@/services/storage/firestore/dailyRecordSizeTelemetry';
 import { firestoreQueryLogger } from '@/services/storage/storageLoggers';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
@@ -444,20 +442,6 @@ export const subscribeToRecord = (
     entry.cancel();
     unsubscribe();
   };
-};
-
-export const isFirestoreAvailable = async (): Promise<boolean> => {
-  try {
-    const docRef = doc(
-      defaultFirestoreServiceRuntime.getDb(),
-      COLLECTIONS.HOSPITALS,
-      getActiveHospitalId()
-    );
-    await getDoc(docRef);
-    return true;
-  } catch (_error) {
-    return false;
-  }
 };
 
 const padDatePart = (value: number): string => String(value).padStart(2, '0');

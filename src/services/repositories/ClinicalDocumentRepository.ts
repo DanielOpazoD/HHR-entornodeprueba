@@ -236,36 +236,6 @@ export const ClinicalDocumentRepository = {
     return normalizeReadDocuments(documents);
   },
 
-  async listByEpisodeKeys(
-    episodeKeys: string[],
-    hospitalId: string = getActiveHospitalId()
-  ): Promise<ClinicalDocumentRecord[]> {
-    const sanitizedEpisodeKeys = normalizeEpisodeKeys(episodeKeys);
-    if (sanitizedEpisodeKeys.length === 0) {
-      return [];
-    }
-    if (!isFirestoreEnabled()) {
-      return selectLocalEpisodeDocuments(
-        readLocalHospitalDocuments(hospitalId),
-        sanitizedEpisodeKeys
-      );
-    }
-
-    const chunks = chunkArray(sanitizedEpisodeKeys, EPISODE_KEY_QUERY_CHUNK_SIZE);
-    const chunkedResults = await Promise.all(
-      chunks.map(chunk =>
-        firestoreDb.getDocs<ClinicalDocumentRecord>(
-          getClinicalDocumentsCollectionPath(hospitalId),
-          {
-            where: [{ field: 'episodeKey', operator: 'in', value: chunk }],
-          }
-        )
-      )
-    );
-
-    return normalizeReadDocuments(chunkedResults.flat());
-  },
-
   async countByEpisodeKeys(
     episodeKeys: string[],
     hospitalId: string = getActiveHospitalId()

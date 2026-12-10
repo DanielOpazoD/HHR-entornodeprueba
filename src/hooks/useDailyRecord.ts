@@ -10,7 +10,6 @@ import { useDailyRecordSyncQuery } from './useDailyRecordSyncQuery';
 import { useRepositories } from '@/context/RepositoryContext';
 import { useNotification } from '@/context/UIContext';
 import { useBedManagement } from '@/hooks/useBedManagement';
-import { useInventory } from '@/hooks/useInventory';
 import { useStabilityRules } from '@/hooks/useStabilityRules';
 import type { StaleDayEditGuard } from '@/hooks/useStaleDayEditGuard';
 import { useDailyRecordCopyActions } from '@/hooks/useDailyRecordCopyActions';
@@ -54,7 +53,6 @@ export const useDailyRecord = (
     setRecord,
   });
 
-  const inventory = useInventory(record);
   const stabilityRules = useStabilityRules(record);
   const bedManagement = useBedManagement(record, patchRecord, ensureStaleDayEditAllowed);
 
@@ -78,7 +76,6 @@ export const useDailyRecord = (
       hasSaveException,
       lastSyncTime,
       bootstrapPhase,
-      inventory,
       stabilityRules,
       createDay,
       resetDay,
@@ -104,7 +101,6 @@ export const useDailyRecord = (
       hasSaveException,
       lastSyncTime,
       bootstrapPhase,
-      inventory,
       stabilityRules,
       createDay,
       resetDay,

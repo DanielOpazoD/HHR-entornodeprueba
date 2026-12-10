@@ -195,7 +195,6 @@ const PLANNING_UNFINISHED = 'La conciliación del censo quedó sin terminar. Vue
 describe('structural planning that fails part way through a synchronization', () => {
   afterEach(() => {
     setSessionGeneration(null);
-    errorService.clearErrors();
     vi.restoreAllMocks();
   });
 

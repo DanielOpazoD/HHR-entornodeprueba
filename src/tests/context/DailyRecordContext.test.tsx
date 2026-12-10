@@ -35,16 +35,6 @@ describe('DailyRecordContext', () => {
     },
     syncStatus: 'synced',
     lastSyncTime: new Date('2026-02-20T00:00:00.000Z'),
-    inventory: {
-      occupiedCount: 1,
-      blockedCount: 0,
-      availableCount: 23,
-      occupancyRate: 4,
-      occupiedBeds: [],
-      freeBeds: [],
-      blockedBeds: [],
-      isFull: false,
-    },
     stabilityRules: {
       isDateLocked: false,
       isDayShiftLocked: false,

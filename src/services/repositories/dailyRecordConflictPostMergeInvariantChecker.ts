@@ -6,6 +6,7 @@ import {
 import { shouldPreserveLocalPatientNarrative } from '@/services/repositories/patientEpisodeNarrativePolicy';
 import { buildMedicalHandoffSummary } from '@/domain/handoff/specialty';
 import { findActiveMovementLineageConflicts } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
+import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { finalizeCudyrCompletion } from '@/domain/cudyr/cudyrCompletion';
 import { collectClosedCudyrInvariantViolations } from '@/services/repositories/dailyRecordCudyrPostMergeInvariantChecker';
 
@@ -57,9 +58,6 @@ type MedicalHandoffEntryLike = {
 
 const normalizeId = (value: unknown): string => String(value || '').trim();
 
-const isDeletedMovement = (movement: MovementLike | undefined): boolean =>
-  Boolean(String(movement?.deletedAt || '').trim());
-
 const hasText = (value: unknown): boolean => String(value || '').trim().length > 0;
 
 const getMovementItems = (record: DailyRecord, field: MovementField): MovementLike[] =>
@@ -107,10 +105,10 @@ const collectMovementInvariantViolations = ({
       const localMovement = localById.get(id);
       const resolvedMovement = resolvedById.get(id);
       const sourceHasTombstone =
-        isDeletedMovement(remoteMovement) || isDeletedMovement(localMovement);
+        isMovementDeleted(remoteMovement) || isMovementDeleted(localMovement);
 
       if (sourceHasTombstone) {
-        if (!isDeletedMovement(resolvedMovement)) {
+        if (!isMovementDeleted(resolvedMovement)) {
           violations.push({
             type: 'movement_tombstone_revived',
             path: `${field}.${id}`,
@@ -123,7 +121,7 @@ const collectMovementInvariantViolations = ({
         return;
       }
 
-      if (!resolvedMovement || isDeletedMovement(resolvedMovement)) {
+      if (!resolvedMovement || isMovementDeleted(resolvedMovement)) {
         violations.push({
           type: 'movement_missing_after_merge',
           path: `${field}.${id}`,

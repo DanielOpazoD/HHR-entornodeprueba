@@ -23,17 +23,11 @@ import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocu
 
 import { buildDoc } from './clinicalDocumentRepositoryFixture';
 
-describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
+describe('ClinicalDocumentRepository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     vi.mocked(isFirestoreEnabled).mockReturnValue(true);
-  });
-
-  it('returns empty and avoids querying when no episode keys are provided', async () => {
-    const result = await ClinicalDocumentRepository.listByEpisodeKeys([], 'hhr');
-    expect(result).toEqual([]);
-    expect(firestoreDb.getDocs).not.toHaveBeenCalled();
   });
 
   it('persists and serves local-only draft documents without querying Firestore when disabled', async () => {
@@ -57,9 +51,6 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
     });
     await expect(
       ClinicalDocumentRepository.listByEpisode('rut-1__2026-03-01', 'hhr')
-    ).resolves.toEqual([expect.objectContaining({ id: 'doc-local' })]);
-    await expect(
-      ClinicalDocumentRepository.listByEpisodeKeys(['rut-1__2026-03-01'], 'hhr')
     ).resolves.toEqual([expect.objectContaining({ id: 'doc-local' })]);
     await expect(ClinicalDocumentRepository.get('doc-local', 'hhr')).resolves.toMatchObject({
       id: 'doc-local',
@@ -96,87 +87,6 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
     }
   );
 
-  it('trims, deduplicates and ignores blank episode keys before querying', async () => {
-    vi.mocked(firestoreDb.getDocs).mockResolvedValueOnce([
-      buildDoc('d-1', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z'),
-    ]);
-
-    await ClinicalDocumentRepository.listByEpisodeKeys(
-      ['  ', 'rut-1__2026-03-01', ' rut-1__2026-03-01 ', '\n'],
-      'hhr'
-    );
-
-    expect(firestoreDb.getDocs).toHaveBeenCalledTimes(1);
-    expect(firestoreDb.getDocs).toHaveBeenCalledWith(
-      'hospitals/hhr/clinicalDocuments',
-      expect.objectContaining({
-        where: [
-          expect.objectContaining({
-            field: 'episodeKey',
-            operator: 'in',
-            value: ['rut-1__2026-03-01'],
-          }),
-        ],
-      })
-    );
-  });
-
-  it('chunks by 10, queries each chunk, and deduplicates by document id', async () => {
-    vi.mocked(firestoreDb.getDocs)
-      .mockResolvedValueOnce([
-        buildDoc('d-1', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z'),
-        buildDoc('d-2', 'rut-2__2026-03-01', '2026-03-05T11:00:00.000Z'),
-      ])
-      .mockResolvedValueOnce([
-        buildDoc('d-2', 'rut-2__2026-03-01', '2026-03-05T11:00:00.000Z'),
-        buildDoc('d-3', 'rut-11__2026-03-01', '2026-03-05T12:00:00.000Z'),
-      ]);
-
-    const result = await ClinicalDocumentRepository.listByEpisodeKeys(
-      [
-        'rut-1__2026-03-01',
-        'rut-2__2026-03-01',
-        'rut-3__2026-03-01',
-        'rut-4__2026-03-01',
-        'rut-5__2026-03-01',
-        'rut-6__2026-03-01',
-        'rut-7__2026-03-01',
-        'rut-8__2026-03-01',
-        'rut-9__2026-03-01',
-        'rut-10__2026-03-01',
-        'rut-11__2026-03-01',
-      ],
-      'hhr'
-    );
-
-    expect(firestoreDb.getDocs).toHaveBeenCalledTimes(2);
-    expect(firestoreDb.getDocs).toHaveBeenNthCalledWith(
-      1,
-      'hospitals/hhr/clinicalDocuments',
-      expect.objectContaining({
-        where: [expect.objectContaining({ field: 'episodeKey', operator: 'in' })],
-      })
-    );
-    expect(firestoreDb.getDocs).toHaveBeenNthCalledWith(
-      2,
-      'hospitals/hhr/clinicalDocuments',
-      expect.objectContaining({
-        where: [expect.objectContaining({ field: 'episodeKey', operator: 'in' })],
-      })
-    );
-
-    const firstChunk = (
-      vi.mocked(firestoreDb.getDocs).mock.calls[0][1] as { where: Array<{ value: string[] }> }
-    ).where[0].value;
-    const secondChunk = (
-      vi.mocked(firestoreDb.getDocs).mock.calls[1][1] as { where: Array<{ value: string[] }> }
-    ).where[0].value;
-    expect(firstChunk).toHaveLength(10);
-    expect(secondChunk).toHaveLength(1);
-
-    expect(result.map(document => document.id)).toEqual(['d-3', 'd-2', 'd-1']);
-  });
-
   it('filters invalid documents returned by the repository query', async () => {
     const invalid: Partial<ClinicalDocumentRecord> = {
       ...buildDoc('broken', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z'),
@@ -187,7 +97,7 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
       invalid as ClinicalDocumentRecord,
     ]);
 
-    const result = await ClinicalDocumentRepository.listByEpisodeKeys(['rut-1__2026-03-01'], 'hhr');
+    const result = await ClinicalDocumentRepository.listByEpisode('rut-1__2026-03-01', 'hhr');
 
     expect(result.map(document => document.id)).toEqual(['d-1']);
   });
@@ -208,7 +118,7 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
     } as unknown as ClinicalDocumentRecord;
     vi.mocked(firestoreDb.getDocs).mockResolvedValueOnce([incompleteAuditDocument]);
 
-    const result = await ClinicalDocumentRepository.listByEpisodeKeys(['rut-1__2026-03-01'], 'hhr');
+    const result = await ClinicalDocumentRepository.listByEpisode('rut-1__2026-03-01', 'hhr');
 
     expect(result).toEqual([]);
   });
@@ -227,7 +137,7 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
     } as unknown as ClinicalDocumentRecord;
     vi.mocked(firestoreDb.getDocs).mockResolvedValueOnce([structurallyBroken]);
 
-    const result = await ClinicalDocumentRepository.listByEpisodeKeys(['rut-1__2026-03-01'], 'hhr');
+    const result = await ClinicalDocumentRepository.listByEpisode('rut-1__2026-03-01', 'hhr');
 
     expect(result).toEqual([]);
   });
@@ -240,10 +150,7 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
       },
     ]);
 
-    const [result] = await ClinicalDocumentRepository.listByEpisodeKeys(
-      ['rut-1__2026-03-01'],
-      'hhr'
-    );
+    const [result] = await ClinicalDocumentRepository.listByEpisode('rut-1__2026-03-01', 'hhr');
 
     expect(result.status).toBe('draft');
     expect(result.isLocked).toBe(false);

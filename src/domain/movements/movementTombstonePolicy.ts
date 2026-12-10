@@ -10,8 +10,12 @@ export interface TombstoneMovementOptions {
 
 const DEFAULT_DELETED_REASON = 'manual_delete';
 
-export const isMovementDeleted = (movement: { deletedAt?: unknown }): boolean =>
-  Boolean(String(movement.deletedAt || '').trim());
+export const isMovementDeleted = (movement: unknown): boolean =>
+  Boolean(
+    movement &&
+    typeof movement === 'object' &&
+    String((movement as { deletedAt?: unknown }).deletedAt || '').trim()
+  );
 
 export const getActiveMovements = <TMovement extends object>(
   movements: readonly TMovement[] | null | undefined

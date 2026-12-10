@@ -46,15 +46,11 @@ describe('ClinicalDocumentRepository local recovery', () => {
     const read = vi.mocked(localStorage.getItem);
     const storeReads = () => read.mock.calls.filter(([key]) => key === storageKey).length;
 
-    const documents = await ClinicalDocumentRepository.listByEpisodeKeys(keys, 'hhr');
-    expect(documents.map(doc => doc.id)).toEqual(expected);
-    expect(storeReads()).toBe(1);
-
-    read.mockClear();
     const callback = vi.fn();
     const unsubscribe = ClinicalDocumentRepository.subscribeByEpisodeKeys(keys, callback, 'hhr');
     try {
-      expect(callback).toHaveBeenCalledExactlyOnceWith(documents);
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback.mock.calls[0][0].map((doc: { id: string }) => doc.id)).toEqual(expected);
       expect(storeReads()).toBe(1);
       await ClinicalDocumentRepository.delete(second.id, 'hhr');
       expect(callback).toHaveBeenLastCalledWith([
@@ -96,7 +92,7 @@ describe('ClinicalDocumentRepository local recovery', () => {
       expect(callback).toHaveBeenLastCalledWith([
         expect.objectContaining({ title: 'Latest draft' }),
       ]);
-      await expect(ClinicalDocumentRepository.listByEpisodeKeys(keys, 'hhr')).resolves.toEqual([
+      expect(batchCallback).toHaveBeenLastCalledWith([
         expect.objectContaining({ title: 'Latest draft' }),
       ]);
       await ClinicalDocumentRepository.delete(document.id, 'hhr');
@@ -116,9 +112,9 @@ describe('ClinicalDocumentRepository local recovery', () => {
       await expect(ClinicalDocumentRepository.get('other', 'hhr')).resolves.toMatchObject({
         title: 'Other tab edit',
       });
-      await expect(ClinicalDocumentRepository.listByEpisodeKeys(keys, 'hhr')).resolves.toEqual([
-        expect.objectContaining({ id: 'other', title: 'Other tab edit' }),
-      ]);
+      await expect(
+        ClinicalDocumentRepository.listByEpisode('other-episode', 'hhr')
+      ).resolves.toEqual([expect.objectContaining({ id: 'other', title: 'Other tab edit' })]);
       write.mockImplementation(persist);
       await ClinicalDocumentRepository.createDraft({ ...document, id: 'recovered' }, 'hhr');
       await expect(ClinicalDocumentRepository.get(document.id, 'hhr')).resolves.toBeNull();

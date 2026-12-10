@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
-import { errorService } from '@/services/utils/errorService';
+import { saveErrorLog } from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { buildRecentUserHealthEvents } from '@/hooks/controllers/systemHealthReporterController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
@@ -52,16 +52,21 @@ const fail = async (captured: SyncTask) => {
     baseRetryDelayMs: 1000,
     maxRetryDelayMs: 30000,
   };
+  vi.mocked(saveErrorLog).mockClear();
   await createSyncQueueEngine(options as unknown as CreateSyncQueueEngineOptions).processQueue();
-  const log = errorService
-    .getAllErrors()
-    .find(entry => entry.message === 'Sync task permanently failed');
-  expect(log).toBeDefined();
+  const log = await vi.waitFor(() => {
+    const entry = vi
+      .mocked(saveErrorLog)
+      .mock.calls.map(([item]) => item)
+      .find(item => item.message === 'Sync task permanently failed');
+    expect(entry).toBeDefined();
+    return entry!;
+  });
   expect(readCurrent).not.toHaveBeenCalled();
-  return log!;
+  return log;
 };
 afterEach(() => {
-  errorService.clearErrors();
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
 it('records captured episode A and bed without patientName despite current bed occupant B', async () => {

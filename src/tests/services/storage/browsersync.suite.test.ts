@@ -6,12 +6,7 @@ import {
 } from '@/shared/runtime/localRuntimeOverrides';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import {
-  getStorageAutoRecoveryKey,
   getStorageFallbackNotice,
-  hasAttemptedStorageAutoRecovery,
-  markStorageAutoRecoveryAttempted,
-  markStoragePersistentFallbackObserved,
-  shouldAttemptStorageAutoRecovery,
   shouldShowStorageFallbackUi,
 } from '@/services/storage/storageFallbackUiPolicy';
 import {
@@ -221,14 +216,9 @@ describe('storageFallbackUiPolicy', () => {
       window.sessionStorage.clear();
     });
 
-    it('never auto-reloads on fallback and shows fallback UI directly', () => {
-      expect(shouldAttemptStorageAutoRecovery(true)).toBe(false);
+    it('shows fallback UI directly when fallback mode is active', () => {
       expect(shouldShowStorageFallbackUi(true)).toBe(true);
       expect(shouldShowStorageFallbackUi(false)).toBe(false);
-      markStorageAutoRecoveryAttempted();
-      markStoragePersistentFallbackObserved();
-      expect(hasAttemptedStorageAutoRecovery()).toBe(true);
-      expect(getStorageAutoRecoveryKey()).toBe('hhr_storage_auto_recovery_attempted_v1');
     });
 
     it('exposes a degraded operational notice for fallback mode', () => {
