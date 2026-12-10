@@ -1,6 +1,7 @@
 import { getTabOwnerKey } from '@/services/session/authoringSession';
 import type { UserRole } from '@/types/authRoleTypes';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { clearOperationalTelemetryStore } from '@/services/observability/operationalTelemetryStore';
 import { extractOperationalErrorName } from '@/services/observability/operationalError';
 import {
   getLogoutGeneration,
@@ -64,13 +65,9 @@ const KEYS_SURVIVING_LOGOUT = new Set([
 
 /**
  * Key families that survive logout. Undelivered audit connection events (one key each, see
- * auditConnectionOutbox) must outlive the session that recorded them, and retired medical
- * handoff drafts remain untouched (never deleted, never read across sessions).
+ * auditConnectionOutbox) must outlive the session that recorded them.
  */
-const KEY_PREFIXES_SURVIVING_LOGOUT = [
-  'hhr_audit_connection_outbox_v1:',
-  'hhr.medicalHandoffDraft.',
-];
+const KEY_PREFIXES_SURVIVING_LOGOUT = ['hhr_audit_connection_outbox_v1:'];
 
 const survivesLogout = (key: string): boolean =>
   KEYS_SURVIVING_LOGOUT.has(key) ||
@@ -93,6 +90,7 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'cie10_ai_cache',
   'hanga_roa_hospital_data',
   'hanga_roa_audit_logs',
+  'operationalTelemetryEvents',
 ];
 
 const isHhrScopedStorageKey = (key: string): boolean =>
@@ -109,6 +107,7 @@ const clearUserScopedLocalStorage = (): void => {
   }
   keysToRemove.forEach(key => localStorage.removeItem(key));
   LEGACY_KEYS_CLEARED_ON_LOGOUT.forEach(key => localStorage.removeItem(key));
+  clearOperationalTelemetryStore();
 };
 
 const clearUserScopedSessionStorage = (): void => {
@@ -234,6 +233,12 @@ export const reconcileAuthorizedSessionOwner = (
     setSessionGeneration(generation, ownerKey, role);
     failedCleanupGeneration = undefined;
     setSessionCleanupFailed(false);
+    try {
+      const { purgeExpiredRetainedSyncQueueTasks } = await import('./sessionSyncQueuePreservation');
+      await purgeExpiredRetainedSyncQueueTasks();
+    } catch {
+      // Best-effort TTL hygiene on session admission; never blocks sign-in.
+    }
     if (!previousOwnerKey || previousOwnerKey === ownerKey) return;
     recordSyncQueueOwnershipTelemetry('session_owner_changed', {
       previousOwnerKey,

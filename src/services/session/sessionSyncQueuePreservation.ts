@@ -7,8 +7,15 @@ import { dispatchDailyRecordStoreChanged } from '@/services/storage/indexeddb/in
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { sessionClosedTaskState } from '@/services/storage/sync/syncQueueTaskFactory';
-import { holdsDailyRecordProjection } from '@/services/storage/sync/dexieSyncQueueQuarantine';
+import {
+  deleteExpiredRetainedSyncTasksInTx,
+  holdsDailyRecordProjection,
+  purgeExpiredRetainedSyncQueueTasks as purgeExpiredInQuarantine,
+  RETAINED_SYNC_QUEUE_TTL_MS,
+} from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
+
+export { RETAINED_SYNC_QUEUE_TTL_MS };
 
 /** A whole-day write that still holds the stored day, whose copy logout clears. */
 const holdsClearedDay = (task: SyncTask): boolean => {
@@ -17,33 +24,47 @@ const holdsClearedDay = (task: SyncTask): boolean => {
 };
 
 /**
+ * Purges retained tasks from closed sessions that exceeded the 72 h TTL so
+ * uncollected clinical payloads never linger indefinitely on shared PCs.
+ */
+export const purgeExpiredRetainedSyncQueueTasks = async (now = Date.now()): Promise<number> => {
+  await ensureDbReady();
+  return purgeExpiredInQuarantine(now);
+};
+
+/**
  * Keep owned edits recoverable after logout, without allowing the next actor to publish them.
  * Every day write, of any owner, loses its stored copy with the days: it is released and blocked,
  * with no attempt left to continue, so no session reads, absorbs or publishes it as that day again
- * and its owner finds it ready for review.
+ * and its owner finds it ready for review (subject to the 72 h retention TTL).
  */
-const preserveSessionSyncQueue = async (ownerKey: string | null): Promise<void> => {
+const preserveSessionSyncQueue = async (
+  ownerKey: string | null,
+  now = Date.now()
+): Promise<void> => {
+  await deleteExpiredRetainedSyncTasksInTx(now);
   for (const task of await hospitalDB.syncQueue.toArray()) {
     if (task.id === undefined) continue;
     const owned = !task.ownerKey || task.ownerKey === ownerKey;
     const releases = holdsClearedDay(task);
     if (!owned && !releases) continue;
+    const transitionsToClosed = task.status === 'PENDING' || task.status === 'PROCESSING';
     await hospitalDB.syncQueue.update(task.id, {
       ...(releases ? { projectionReleased: true as const } : {}),
       // Unattributed legacy work is not silently adopted by the person signing in next.
       ...(owned ? { ownerKey: task.ownerKey || `unattributed:${task.opId}` } : {}),
       // Already blocked sends and retired backups keep their original status and diagnosis.
-      ...(task.status === 'PENDING' || task.status === 'PROCESSING'
-        ? sessionClosedTaskState()
+      ...(transitionsToClosed
+        ? { ...sessionClosedTaskState(), retainedAt: task.retainedAt ?? now }
         : {}),
     });
   }
 };
 
 /**
- * Clears every stored day and keeps the queue recoverable, in one transaction when the days live in
- * IndexedDB: either both commit or neither does. Any failure fails the logout, which keeps the next
- * person out and retries this step.
+ * Clears every stored day, audit log and local error log while keeping recent unsent queue work
+ * recoverable (up to 72 h), in one transaction when IndexedDB is active: either all commit or
+ * none does. Any failure fails the logout, keeping the next person out until retry succeeds.
  */
 export const clearSessionDailyRecords = async (ownerKey: string | null): Promise<void> => {
   try {
@@ -53,20 +74,26 @@ export const clearSessionDailyRecords = async (ownerKey: string | null): Promise
       // even if the queue step fails, and a failed clear has not changed the queue. The failed
       // cleanup stands this document's queue worker down until this step succeeds on retry.
       localPersistence.records.clear();
-      await hospitalDB.transaction('rw', hospitalDB.syncQueue, hospitalDB.auditLogs, async () => {
-        await preserveSessionSyncQueue(ownerKey);
-        await hospitalDB.auditLogs.clear();
-      });
+      await hospitalDB.transaction(
+        'rw',
+        hospitalDB.syncQueue,
+        hospitalDB.auditLogs,
+        hospitalDB.errorLogs,
+        async () => {
+          await preserveSessionSyncQueue(ownerKey);
+          await hospitalDB.auditLogs.clear();
+          await hospitalDB.errorLogs.clear();
+        }
+      );
     } else {
       await hospitalDB.transaction(
         'rw',
-        hospitalDB.dailyRecords,
-        hospitalDB.auditLogs,
-        hospitalDB.syncQueue,
+        [hospitalDB.dailyRecords, hospitalDB.auditLogs, hospitalDB.errorLogs, hospitalDB.syncQueue],
         async () => {
           await preserveSessionSyncQueue(ownerKey);
           await hospitalDB.dailyRecords.clear();
           await hospitalDB.auditLogs.clear();
+          await hospitalDB.errorLogs.clear();
         }
       );
     }

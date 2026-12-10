@@ -201,3 +201,47 @@ export const releaseClosedWindowRefusals = async (
   }
   return released;
 };
+
+/** Maximum lifetime for sync tasks retained across logout on shared computers (72 hours). */
+export const RETAINED_SYNC_QUEUE_TTL_MS = 72 * 60 * 60 * 1000;
+
+const isRetainedClosedSessionTask = (task: SyncTask): boolean =>
+  task.lastErrorCode === 'session_owner_logged_out' ||
+  task.projectionReleased === true ||
+  typeof task.retainedAt === 'number';
+
+const resolveRetainedSince = (task: SyncTask): number | null => {
+  if (typeof task.retainedAt === 'number') return task.retainedAt;
+  if (isRetainedClosedSessionTask(task) && typeof task.lastErrorAt === 'number') {
+    return task.lastErrorAt;
+  }
+  if (
+    (task.status === 'FAILED' || task.status === 'CONFLICT') &&
+    typeof task.lastErrorAt === 'number'
+  ) {
+    return task.lastErrorAt;
+  }
+  return null;
+};
+
+export const isExpiredRetainedSyncTask = (task: SyncTask, now: number): boolean => {
+  const retainedSince = resolveRetainedSince(task);
+  return retainedSince !== null && now - retainedSince >= RETAINED_SYNC_QUEUE_TTL_MS;
+};
+
+/** Deletes expired retained tasks inside an active Dexie `rw` transaction on `syncQueue`. */
+export const deleteExpiredRetainedSyncTasksInTx = async (now = Date.now()): Promise<number> => {
+  let purged = 0;
+  for (const task of await hospitalDB.syncQueue.toArray()) {
+    if (task.id === undefined) continue;
+    if (isExpiredRetainedSyncTask(task, now)) {
+      await hospitalDB.syncQueue.delete(task.id);
+      purged += 1;
+    }
+  }
+  return purged;
+};
+
+/** Purges retained closed-session tasks that exceeded the 72 h shared-computer TTL. */
+export const purgeExpiredRetainedSyncQueueTasks = (now = Date.now()): Promise<number> =>
+  hospitalDB.transaction('rw', hospitalDB.syncQueue, () => deleteExpiredRetainedSyncTasksInTx(now));

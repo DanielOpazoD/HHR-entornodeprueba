@@ -12,6 +12,7 @@ import {
   clearSessionScopedClientState,
   reconcileAuthorizedSessionOwner,
 } from '@/services/session/sessionScopedStorageService';
+import { RETAINED_SYNC_QUEUE_TTL_MS } from '@/services/session/sessionSyncQueuePreservation';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   appendOperationalTelemetryEvent,
@@ -24,25 +25,28 @@ vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
 }));
 const ownerA = 'user:hhrn_synthetic-a';
 const ownerB = 'user:hhrn_synthetic-b';
-const day = { date: '2026-11-01' };
+const day = { date: '2026-11-01', beds: { R1: { patientName: 'SYNTHETIC PATIENT A' } } };
 
 beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   persistOperationalTelemetryEvents([]);
   await hospitalDB.errorLogs.clear();
+  await hospitalDB.syncQueue.clear();
   await reconcileAuthorizedSessionOwner(ownerA);
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await hospitalDB.errorLogs.clear();
+  await hospitalDB.syncQueue.clear();
   localStorage.clear();
   sessionStorage.clear();
   setSessionGeneration(null);
   persistOperationalTelemetryEvents([]);
 });
 
-describe('shared Chrome profile: retained drafts and isolated diagnostics', () => {
-  it('isolates A telemetry and error history from B local diagnostic readers', async () => {
+describe('shared Chrome profile: zero residual PHI after logout and 72h queue TTL', () => {
+  it('clears errorLogs, operationalTelemetryEvents and retired handoff drafts on logout', async () => {
     const event = {
       category: 'sync' as const,
       status: 'failed' as const,
@@ -59,88 +63,66 @@ describe('shared Chrome profile: retained drafts and isolated diagnostics', () =
       userId: ownerA,
       context: event.context,
     });
-    localStorage.setItem('hhr_private_probe', 'SYNTHETIC PRIVATE');
+    const draftSlot = `hhr.medicalHandoffDraft.v2:${ownerA}:synthetic-writer:synthetic-key`;
+    localStorage.setItem(
+      draftSlot,
+      JSON.stringify({ date: day.date, value: 'SYNTHETIC PATIENT A HANDOFF' })
+    );
+    localStorage.setItem('hhr_private_probe', 'SYNTHETIC PATIENT A PRIVATE');
+
     await clearSessionScopedClientState('manual');
     await reconcileAuthorizedSessionOwner(ownerB);
 
     expect(localStorage.getItem('hhr_private_probe')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('operationalTelemetryEvents') ?? '[]')).toEqual([event]);
-    // Retention is deliberate; the unmet contract is reader isolation, never deletion.
-    expect(await hospitalDB.errorLogs.get('synthetic-error-a')).toMatchObject({ userId: ownerA });
-    const visible = { telemetry: readOperationalTelemetryEvents(), errors: await getErrorLogs() };
-    expect(visible).toEqual({ telemetry: [], errors: [] });
+    expect(localStorage.getItem(draftSlot)).toBeNull();
+    expect(localStorage.getItem('operationalTelemetryEvents')).toBeNull();
+    expect(await hospitalDB.errorLogs.count()).toBe(0);
+    expect({ telemetry: readOperationalTelemetryEvents(), errors: await getErrorLogs() }).toEqual({
+      telemetry: [],
+      errors: [],
+    });
+    expect(JSON.stringify(localStorage)).not.toContain('SYNTHETIC PATIENT A');
   });
 
-  it("clears only what the person can see: their own history, or the team's for an admin", async () => {
-    const log = (id: string) => ({
+  it("clears only what the person can see during an active session: own history, or the team's for an admin", async () => {
+    const log = (id: string, localOwnerKey: string) => ({
       id,
       timestamp: new Date().toISOString(),
       severity: 'medium' as const,
       message: id,
+      localOwnerKey,
     });
-    await saveErrorLog(log('owned-a'));
-    await clearSessionScopedClientState('manual');
-    await reconcileAuthorizedSessionOwner(ownerB);
-    await saveErrorLog(log('owned-b'));
+    await hospitalDB.errorLogs.add(log('owned-a', ownerA));
+    await hospitalDB.errorLogs.add(log('owned-b', ownerB));
+    setSessionGeneration('gen-b', ownerB);
 
     await clearErrorLogs();
     expect((await hospitalDB.errorLogs.toArray()).map(entry => entry.id)).toEqual(['owned-a']);
 
-    await saveErrorLog(log('owned-b-again'));
+    await saveErrorLog({
+      id: 'owned-b-again',
+      timestamp: new Date().toISOString(),
+      severity: 'medium',
+      message: 'owned-b-again',
+    });
     await clearErrorLogs('admin');
     expect(await hospitalDB.errorLogs.count()).toBe(0);
   });
 
-  it('returns only own events across A/B/A, retaining legacy entries and foreign history on append', async () => {
+  it('isolates telemetry readers by active session owner', () => {
     const event = {
       category: 'sync' as const,
       status: 'failed' as const,
       operation: 'firestore_write' as const,
       timestamp: new Date().toISOString(),
-      context: { patientName: 'SYNTHETIC PATIENT A' },
+      context: { bedLabel: 'beds.R1' },
     };
-    persistOperationalTelemetryEvents([event]); // Legacy: cannot prove ownership.
+    persistOperationalTelemetryEvents([event]);
     appendOperationalTelemetryEvent(event);
-    await saveErrorLog({
-      id: 'owned-a',
-      timestamp: event.timestamp,
-      severity: 'medium',
-      message: 'A',
-    });
-    await hospitalDB.errorLogs.add({
-      id: 'legacy',
-      timestamp: event.timestamp,
-      severity: 'medium',
-      message: 'legacy',
-    });
     expect(readOperationalTelemetryEvents()).toEqual([event]);
-    expect((await getErrorLogs()).map(log => log.id)).toEqual(['owned-a']);
-    const retainedA = JSON.parse(localStorage.getItem('operationalTelemetryEvents') ?? '[]');
-    // Rehydrate the persisted copy after discarding the in-memory cache.
-    persistOperationalTelemetryEvents([]);
-    localStorage.setItem('operationalTelemetryEvents', JSON.stringify(retainedA));
-    expect(readOperationalTelemetryEvents()).toEqual([event]);
-    await clearSessionScopedClientState('manual');
-    await reconcileAuthorizedSessionOwner(ownerB);
+
+    setSessionGeneration('gen-b', ownerB);
     expect(readOperationalTelemetryEvents()).toEqual([]);
-    expect(await getErrorLogs()).toEqual([]);
-    appendOperationalTelemetryEvent({ ...event, context: { actor: ownerB } });
-    await saveErrorLog({
-      id: 'owned-b',
-      timestamp: event.timestamp,
-      severity: 'medium',
-      message: 'B',
-    });
-    expect(readOperationalTelemetryEvents()).toHaveLength(1);
-    expect((await getErrorLogs(1)).map(log => log.id)).toEqual(['owned-b']);
-    expect(
-      JSON.parse(localStorage.getItem('operationalTelemetryEvents') ?? '[]').slice(0, 2)
-    ).toEqual(retainedA);
-    await clearSessionScopedClientState('manual');
-    await reconcileAuthorizedSessionOwner(ownerA);
-    expect(readOperationalTelemetryEvents()).toEqual([event]);
-    expect((await getErrorLogs(1)).map(log => log.id)).toEqual(['owned-a']);
-    expect(await hospitalDB.errorLogs.count()).toBe(3);
   });
 
   it('rejects an error history read overtaken by a session change', async () => {
@@ -157,14 +139,41 @@ describe('shared Chrome profile: retained drafts and isolated diagnostics', () =
     ready.mockRestore();
   });
 
-  it('leaves a draft of the retired medical handoff untouched across logout', async () => {
-    // Text typed in the old medical handoff view before it was retired: no code reads it now,
-    // and nothing deletes it.
-    const slot = `hhr.medicalHandoffDraft.v2:${ownerA}:synthetic-writer:synthetic-key`;
-    const draft = JSON.stringify({ date: day.date, value: 'SYNTHETIC UNCONFIRMED HANDOFF' });
-    localStorage.setItem(slot, draft);
+  it('retains unsent syncQueue across logout for < 72h and purges it after 73h', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = new Date('2026-11-01T12:00:00.000Z').getTime();
+    vi.setSystemTime(t0);
+
+    await hospitalDB.syncQueue.add({
+      opId: 'synthetic-unsent-edit',
+      ownerKey: ownerA,
+      type: 'UPDATE_DAILY_RECORD',
+      key: `daily:${day.date}`,
+      payload: day,
+      timestamp: t0,
+      retryCount: 0,
+      status: 'PENDING',
+      syncContract: { changedPaths: ['beds.R1.pathology'] },
+    });
+
     await clearSessionScopedClientState('manual');
     await reconcileAuthorizedSessionOwner(ownerB);
-    expect(localStorage.getItem(slot)).toBe(draft);
+
+    // Within 72h, unsent clinical work remains recoverable in syncQueue (0 outside syncQueue)
+    const retained = await hospitalDB.syncQueue.toArray();
+    expect(retained).toHaveLength(1);
+    expect(retained[0].retainedAt).toBe(t0);
+    expect(await hospitalDB.errorLogs.count()).toBe(0);
+    expect(JSON.stringify(localStorage)).not.toContain('SYNTHETIC PATIENT A');
+
+    // After 73h, next session admission purges expired retained syncQueue tasks completely
+    vi.setSystemTime(t0 + RETAINED_SYNC_QUEUE_TTL_MS + 60 * 60 * 1000);
+    await clearSessionScopedClientState('manual');
+    await reconcileAuthorizedSessionOwner(ownerB);
+
+    expect(await hospitalDB.syncQueue.toArray()).toEqual([]);
+    expect(JSON.stringify(await hospitalDB.syncQueue.toArray())).not.toContain(
+      'SYNTHETIC PATIENT A'
+    );
   });
 });
