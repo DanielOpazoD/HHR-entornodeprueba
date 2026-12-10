@@ -38,6 +38,7 @@ const { collectChangedPaths } = require('./dailyRecordWriteRecordState');
  *   meta: JsonRecord,
  *   record?: unknown,
  *   delta?: AuthorityRecordDelta,
+ *   acceptedAsSent?: boolean,
  * }} AuthorityRecordState
  *
  * @typedef {{

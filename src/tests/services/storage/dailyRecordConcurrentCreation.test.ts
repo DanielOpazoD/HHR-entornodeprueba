@@ -46,7 +46,14 @@ beforeEach(async () => {
           Timestamp: { now: () => new Date(stamp) },
           resolveRoleForEmail: async () => 'admin',
         }).saveDailyRecordWithClinicalAuthoritySantiago.run({ data: payload, ...makeContext() });
-        h.remote = JSON.parse(JSON.stringify(response.recordState.record));
+        const { reconstructAuthorityFullSaveResponse } =
+          await import('@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor');
+        const hydrated = reconstructAuthorityFullSaveResponse(
+          response,
+          (payload as { record?: Parameters<typeof reconstructAuthorityFullSaveResponse>[1] })
+            .record
+        );
+        h.remote = JSON.parse(JSON.stringify(hydrated.recordState?.record));
         return response;
       } catch (error) {
         throw authority.normalizeDailyRecordAuthorityError(error);

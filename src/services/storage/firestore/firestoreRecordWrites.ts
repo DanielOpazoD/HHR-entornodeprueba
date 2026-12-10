@@ -52,6 +52,7 @@ import {
 } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 import {
   canRequestAuthorityPatchDelta,
+  reconstructAuthorityFullSaveResponse,
   reconstructAuthorityPatchResponse,
 } from '@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor';
 import {
@@ -138,7 +139,7 @@ export const saveRecordToFirestore = async (
 ) => {
   try {
     assertDailyRecordClinicalAuthority(record);
-    return await withRetry(
+    const response = await withRetry(
       () =>
         saveDailyRecordWithClinicalAuthorityCallable(
           {
@@ -148,6 +149,7 @@ export const saveRecordToFirestore = async (
             mode: 'enforced',
             origin: options.origin ?? 'direct_save',
             syncContract: options.syncContract,
+            responseMode: 'compact',
           },
           options.assertCanPublish
         ),
@@ -157,6 +159,7 @@ export const saveRecordToFirestore = async (
         shouldRetry: unlessSessionChanged(options, shouldRetryDailyRecordAuthorityError),
       }
     );
+    return reconstructAuthorityFullSaveResponse(response, record);
   } catch (error) {
     logFirestoreWriteError('save', record.date, error);
     throw error;

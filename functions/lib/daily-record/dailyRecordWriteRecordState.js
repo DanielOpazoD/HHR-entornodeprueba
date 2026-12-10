@@ -449,8 +449,36 @@ const buildAuthorityRecordDeltaState = ({
   };
 };
 
+/**
+ * Compact authority state for fullSave clients when the server persisted the incoming record
+ * without server-side mutations: returns only `lastUpdated`, `meta`, and `acceptedAsSent: true`
+ * (< 1 KB) instead of echoing the entire ~0.5 MB day back over the wire.
+ *
+ * @param {{
+ *   lastUpdated: unknown,
+ *   meta: unknown,
+ * }} params
+ * @returns {{ lastUpdated: string, meta: JsonRecord, acceptedAsSent: true } | undefined}
+ */
+const buildAuthorityRecordCompactState = ({ lastUpdated, meta }) => {
+  const normalizedLastUpdated = toIsoTimestamp(lastUpdated);
+  if (!normalizedLastUpdated || !isPlainObject(meta)) return undefined;
+  const clientMeta = /** @type {JsonRecord} */ (toClientRecordValue(meta));
+  /** @type {JsonRecord} */
+  const normalizedMeta = {
+    ...clientMeta,
+    updatedAt: toIsoTimestamp(meta.updatedAt) || normalizedLastUpdated,
+  };
+  return {
+    lastUpdated: normalizedLastUpdated,
+    meta: normalizedMeta,
+    acceptedAsSent: true,
+  };
+};
+
 module.exports = {
   applyPatchToRecord,
+  buildAuthorityRecordCompactState,
   buildAuthorityRecordDeltaState,
   buildAuthorityRecordState,
   buildNextMeta,

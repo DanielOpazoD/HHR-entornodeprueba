@@ -50,6 +50,7 @@ export interface DailyRecordAuthorityCallablePayload {
   mode: 'enforced';
   origin?: string;
   syncContract?: SyncTaskContract;
+  responseMode?: 'full' | 'compact';
   dryRun?: boolean;
 }
 
@@ -71,6 +72,7 @@ export interface DailyRecordAuthorityCallableResponse {
     meta: Record<string, unknown>;
     record?: DailyRecord;
     delta?: DailyRecordAuthorityRecordDelta;
+    acceptedAsSent?: boolean;
   };
   coverage?: {
     activePatients: number;
