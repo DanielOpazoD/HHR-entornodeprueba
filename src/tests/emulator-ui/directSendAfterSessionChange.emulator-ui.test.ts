@@ -217,17 +217,14 @@ describe('a census edit on its way when the session changes', () => {
       state: result.state,
       feedback: resolveSaveOutcomeFeedback(result),
     }));
-  const editField =
-    (patch: DailyRecordPatch, extra: { historyPolicy?: 'snapshot' } = {}) =>
-    (shown: DailyRecord) =>
-      updatePartialDetailed(date, patch, {
-        authoringSession: captureAuthoringSession(),
-        baseRecord: shown,
-        ...extra,
-      }).then(result => ({
-        state: result.state,
-        feedback: resolvePatchOutcomeFeedback(result),
-      }));
+  const editField = (patch: DailyRecordPatch) => (shown: DailyRecord) =>
+    updatePartialDetailed(date, patch, {
+      authoringSession: captureAuthoringSession(),
+      baseRecord: shown,
+    }).then(result => ({
+      state: result.state,
+      feedback: resolvePatchOutcomeFeedback(result),
+    }));
   const writeNote = editField({ handoffNovedadesNightShift: 'NOTA SINTETICA DE P1' });
   // «Dar de alta» as the census saves it: kept here and queued, then sent by the queue.
   const dischargeThroughQueue = async (shown: DailyRecord) => {
@@ -285,14 +282,6 @@ describe('a census edit on its way when the session changes', () => {
   > = {
     // A field edit: the read of the day before its transaction waits for the network.
     'field edit': { held: { read: dayPath }, send: writeNote },
-    // The same edit, with the read of its history copy waiting for the network.
-    'field edit and its history copy': {
-      held: { read: dayPath, skip: 1 },
-      send: editField(
-        { handoffNovedadesNightShift: 'NOTA SINTETICA DE P1' },
-        { historyPolicy: 'snapshot' }
-      ),
-    },
     // A bed edit: its call to the authority waits for the network.
     'bed edit through the authority': {
       held: 'authority',

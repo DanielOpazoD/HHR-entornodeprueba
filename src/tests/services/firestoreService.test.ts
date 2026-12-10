@@ -133,11 +133,8 @@ describe('firestoreService', () => {
     const getDocMock = vi.mocked(firestore.getDoc);
 
     const stored = createDocSnapshot({});
-    // The reachability read, the history copy and the write's transaction each read the day.
-    getDocMock
-      .mockResolvedValueOnce(stored)
-      .mockResolvedValueOnce(stored)
-      .mockResolvedValueOnce(stored);
+    // The reachability read and the write's transaction each read the day.
+    getDocMock.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
 
     await updateRecordPartial(mockDate, {
       handoffNovedadesDayShift: 'Novedad sintética',
@@ -150,10 +147,7 @@ describe('firestoreService', () => {
     const getDocMock = vi.mocked(firestore.getDoc);
 
     const newer = createDocSnapshot({ lastUpdated: Timestamp.now() });
-    getDocMock
-      .mockResolvedValueOnce(newer)
-      .mockResolvedValueOnce(newer)
-      .mockResolvedValueOnce(newer);
+    getDocMock.mockResolvedValueOnce(newer).mockResolvedValueOnce(newer);
 
     await expect(
       updateRecordPartial(
