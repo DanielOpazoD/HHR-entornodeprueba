@@ -364,4 +364,38 @@ describe('UIContext', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('focuses the cancel button by default on destructive danger confirmation dialogs', async () => {
+    const Requester = () => {
+      const { confirm } = useUI();
+      return (
+        <button
+          onClick={() =>
+            confirm({
+              title: 'Eliminar registro',
+              message: 'Acción destructiva de prueba',
+              variant: 'danger',
+              confirmText: 'Eliminar',
+              cancelText: 'Cancelar',
+            })
+          }
+        >
+          Trigger Danger Confirm
+        </button>
+      );
+    };
+
+    render(
+      <UIProvider>
+        <Requester />
+      </UIProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Danger Confirm' }));
+    const cancelBtn = await screen.findByRole('button', { name: 'Cancelar' });
+    const dangerBtn = screen.getByRole('button', { name: 'Eliminar' });
+
+    expect(cancelBtn).toHaveFocus();
+    expect(dangerBtn).not.toHaveFocus();
+  });
 });

@@ -60,6 +60,9 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
   const isInputValid =
     !requiresInput || normalize(inputValue) === normalize(dialog.requireInputConfirm ?? '');
 
+  const isDangerConfirm = !requiresInput && !dialog.isAlert && dialog.variant === 'danger';
+  const shouldAutoFocusConfirm = !requiresInput && !isDangerConfirm;
+
   return createPortal(
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 animate-fade-in no-print"
@@ -131,6 +134,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
               type="button"
               onClick={onCancel}
               className="min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600"
+              autoFocus={isDangerConfirm}
             >
               {dialog.cancelText}
             </button>
@@ -140,7 +144,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
             onClick={onConfirm}
             disabled={!isInputValid}
             className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-medical-600 ${styles.button} ${!isInputValid ? 'opacity-50 cursor-not-allowed' : ''}`}
-            autoFocus={!requiresInput}
+            autoFocus={shouldAutoFocusConfirm}
           >
             {dialog.confirmText}
           </button>
