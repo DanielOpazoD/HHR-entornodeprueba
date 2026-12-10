@@ -152,67 +152,70 @@ export const createHandleLogout =
   async (reason: 'manual' | 'automatic' = 'manual') => {
     // The login form shows at once, but a sign-in there waits until this logout has finished.
     const finishLogout = beginPendingLogout();
-    // 1. Synchronous operations first — cannot be interrupted by navigation or tab close.
-    // Clear private caches before exposing the unauthenticated state so no consumer can
-    // observe the login screen while previous clinical data remains in memory.
-    clearQueryCache();
-    clearCachedUserAvatarProfiles();
-    setSessionState(createUnauthenticatedAuthSessionState());
-    resetLocationToLoginRoute();
-
-    clearConfirmedAuthRole();
-    clearRecentAuthenticatedSessionHint();
-    // A refresh can happen while the audit still uses the Firebase user in memory.
-    clearPersistedFirebaseAuthState();
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('hhr_e2e_bootstrap_user');
-      }
-    } catch {
-      // Test-only hint cleanup must never interrupt a real logout.
-    }
-    if (reason === 'manual') {
-      markRecentManualLogout();
-    } else if (reason === 'automatic') {
-      markRecentInactivityLogout();
-    }
+      // 1. Synchronous operations first — cannot be interrupted by navigation or tab close.
+      // Clear private caches before exposing the unauthenticated state so no consumer can
+      // observe the login screen while previous clinical data remains in memory.
+      clearQueryCache();
+      clearCachedUserAvatarProfiles();
+      setSessionState(createUnauthenticatedAuthSessionState());
+      resetLocationToLoginRoute();
 
-    // Notify other tabs so they can perform their own cleanup
-    broadcastLogout(reason);
-
-    // 2. Close the audit connection while still signed in: Firestore authenticates a write when
-    //    it is sent, so an end event racing sign-out could be rejected. The whole step, loading
-    //    the audit module included, is bounded. Anything undelivered
-    //    stays queued on the device for the next sign-in.
-    // Who is leaving is fixed before any wait: a late callback must not end the next person's
-    // connection.
-    const email = user?.email;
-    const uid = user?.uid;
-    if (email) {
-      await settleWithin(
-        loadAuditPort()
-          .then(({ defaultAuditPort }) => defaultAuditPort.logUserLogout(email, reason, uid))
-          .catch(error => authStateLogger.warn('Logout audit step rejected', error)),
-        LOGOUT_AUDIT_BUDGET_MS
-      );
-    }
-
-    // 3. Async cleanup — best-effort, one failure does not block others
-    const results = await Promise.allSettled([
-      clearSessionScopedClientState(reason, async () => {
-        try {
-          await signOut();
-        } finally {
-          clearPersistedFirebaseAuthState();
+      clearConfirmedAuthRole();
+      clearRecentAuthenticatedSessionHint();
+      // A refresh can happen while the audit still uses the Firebase user in memory.
+      clearPersistedFirebaseAuthState();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('hhr_e2e_bootstrap_user');
         }
-      }),
-    ]);
-    finishLogout();
-
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        authStateLogger.warn('Logout async step rejected', result.reason);
+      } catch {
+        // Test-only hint cleanup must never interrupt a real logout.
       }
+      if (reason === 'manual') {
+        markRecentManualLogout();
+      } else if (reason === 'automatic') {
+        markRecentInactivityLogout();
+      }
+
+      // Notify other tabs so they can perform their own cleanup
+      broadcastLogout(reason);
+
+      // 2. Close the audit connection while still signed in: Firestore authenticates a write when
+      //    it is sent, so an end event racing sign-out could be rejected. The whole step, loading
+      //    the audit module included, is bounded. Anything undelivered
+      //    stays queued on the device for the next sign-in.
+      // Who is leaving is fixed before any wait: a late callback must not end the next person's
+      // connection.
+      const email = user?.email;
+      const uid = user?.uid;
+      if (email) {
+        await settleWithin(
+          loadAuditPort()
+            .then(({ defaultAuditPort }) => defaultAuditPort.logUserLogout(email, reason, uid))
+            .catch(error => authStateLogger.warn('Logout audit step rejected', error)),
+          LOGOUT_AUDIT_BUDGET_MS
+        );
+      }
+
+      // 3. Async cleanup — best-effort, one failure does not block others
+      const results = await Promise.allSettled([
+        clearSessionScopedClientState(reason, async () => {
+          try {
+            await signOut();
+          } finally {
+            clearPersistedFirebaseAuthState();
+          }
+        }),
+      ]);
+
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          authStateLogger.warn('Logout async step rejected', result.reason);
+        }
+      }
+    } finally {
+      finishLogout();
     }
   };
 

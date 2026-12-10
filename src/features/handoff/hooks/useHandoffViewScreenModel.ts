@@ -55,8 +55,7 @@ export const useHandoffViewScreenModel = ({
 }: UseHandoffViewScreenModelParams) => {
   const { selectedShift, setSelectedShift } = ui;
   const record = useDailyRecordRecord();
-  const { updatePatient, updatePatientMultiple, updateClinicalCribMultiple } =
-    useDailyRecordBedActions();
+  const { updatePatientMultiple, updateClinicalCribMultiple } = useDailyRecordBedActions();
   const { patchRecord } = useDailyRecordPersistenceActions();
   const { updateHandoffChecklist, updateHandoffNovedades, updateHandoffReceives } =
     useHandoffManagement(record, patchRecord);
@@ -197,7 +196,7 @@ export const useHandoffViewScreenModel = ({
 
   // ========== CLINICAL EVENTS ==========
   const handleClinicalEventAdd = useCallback(
-    (bedId: string, event: Omit<ClinicalEvent, 'id' | 'createdAt'>) => {
+    async (bedId: string, event: Omit<ClinicalEvent, 'id' | 'createdAt'>) => {
       const currentRecord = recordRef.current;
       if (!currentRecord) return;
       const patient = currentRecord.beds[bedId];
@@ -208,6 +207,11 @@ export const useHandoffViewScreenModel = ({
         () => crypto.randomUUID(),
         () => new Date().toISOString()
       );
+      const saved = await updatePatientMultiple(bedId, {
+        clinicalEvents: appendClinicalEvent(patient, newEvent),
+      });
+      if (!saved) return;
+
       const auditPayload = buildClinicalEventAuditPayload(
         'CLINICAL_EVENT_ADDED',
         bedId,
@@ -215,8 +219,6 @@ export const useHandoffViewScreenModel = ({
         currentRecord.date
       );
       const successFeedback = buildClinicalEventSuccessFeedback(event.name);
-
-      updatePatient(bedId, 'clinicalEvents', appendClinicalEvent(patient, newEvent));
 
       logDebouncedEvent(
         auditPayload.action,
@@ -231,7 +233,7 @@ export const useHandoffViewScreenModel = ({
 
       success(successFeedback.title, successFeedback.description);
     },
-    [logDebouncedEvent, success, updatePatient]
+    [logDebouncedEvent, success, updatePatientMultiple]
   );
 
   const handleClinicalEventUpdate = useCallback(
@@ -241,20 +243,23 @@ export const useHandoffViewScreenModel = ({
       const patient = currentRecord.beds[bedId];
       if (!patient || !patient.clinicalEvents) return;
 
-      updatePatient(bedId, 'clinicalEvents', updateClinicalEventList(patient, eventId, data));
+      void updatePatientMultiple(bedId, {
+        clinicalEvents: updateClinicalEventList(patient, eventId, data),
+      });
     },
-    [updatePatient]
+    [updatePatientMultiple]
   );
 
   const handleClinicalEventDelete = useCallback(
-    (bedId: string, eventId: string) => {
+    async (bedId: string, eventId: string) => {
       const currentRecord = recordRef.current;
       if (!currentRecord) return;
       const patient = currentRecord.beds[bedId];
       if (!patient || !patient.clinicalEvents) return;
 
       const { nextEvents, deletedEvent } = removeClinicalEventFromList(patient, eventId);
-      updatePatient(bedId, 'clinicalEvents', nextEvents);
+      const saved = await updatePatientMultiple(bedId, { clinicalEvents: nextEvents });
+      if (!saved) return;
 
       if (deletedEvent) {
         const auditPayload = buildClinicalEventAuditPayload(
@@ -275,7 +280,7 @@ export const useHandoffViewScreenModel = ({
         );
       }
     },
-    [logDebouncedEvent, updatePatient]
+    [logDebouncedEvent, updatePatientMultiple]
   );
 
   // Who may open this screen and edit it is decided once, by the router's access predicate

@@ -206,20 +206,20 @@ describe('useHandoffViewScreenModel', () => {
     );
   });
 
-  it('adds and deletes clinical events, tells the person it worked and audits both', () => {
+  it('adds and deletes clinical events, tells the person it worked and audits both', async () => {
     const { result } = renderScreen('day');
 
-    act(() =>
-      result.current.clinicalEventActions.onAdd?.('R1', {
+    await act(async () => {
+      await result.current.clinicalEventActions.onAdd?.('R1', {
         name: 'Broncoscopía',
         date: '2025-01-02',
         note: '',
-      })
-    );
+      });
+    });
 
-    expect(bedActions.updatePatient).toHaveBeenCalledWith('R1', 'clinicalEvents', [
-      expect.objectContaining({ name: 'Broncoscopía' }),
-    ]);
+    expect(bedActions.updatePatientMultiple).toHaveBeenCalledWith('R1', {
+      clinicalEvents: [expect.objectContaining({ name: 'Broncoscopía' })],
+    });
     expect(mockSuccess).toHaveBeenCalledWith(
       'Evento agregado',
       'Se ha registrado el evento: Broncoscopía'
@@ -247,9 +247,13 @@ describe('useHandoffViewScreenModel', () => {
       })
     );
     const { result: withEvent } = renderScreen('day');
-    act(() => withEvent.current.clinicalEventActions.onDelete?.('R1', 'evt-1'));
+    await act(async () => {
+      await withEvent.current.clinicalEventActions.onDelete?.('R1', 'evt-1');
+    });
 
-    expect(bedActions.updatePatient).toHaveBeenLastCalledWith('R1', 'clinicalEvents', []);
+    expect(bedActions.updatePatientMultiple).toHaveBeenLastCalledWith('R1', {
+      clinicalEvents: [],
+    });
     expect(mockLogDebouncedEvent).toHaveBeenLastCalledWith(
       'CLINICAL_EVENT_DELETED',
       'patient',
@@ -260,6 +264,42 @@ describe('useHandoffViewScreenModel', () => {
       undefined,
       10000
     );
+  });
+
+  it('does not show success toast or emit audit when adding or deleting a clinical event is rejected', async () => {
+    bedActions.updatePatientMultiple.mockResolvedValueOnce(false);
+    const { result } = renderScreen('day');
+
+    await act(async () => {
+      await result.current.clinicalEventActions.onAdd?.('R1', {
+        name: 'Endoscopía',
+        date: '2025-01-02',
+        note: '',
+      });
+    });
+
+    expect(mockSuccess).not.toHaveBeenCalled();
+    expect(mockLogDebouncedEvent).not.toHaveBeenCalled();
+
+    setRecord(
+      buildRecord({
+        beds: {
+          R1: patient({
+            clinicalEvents: [
+              { id: 'evt-1', name: 'Cirugía', date: '2025-01-02', note: '', createdAt: '' },
+            ],
+          }),
+        },
+      })
+    );
+    bedActions.updatePatientMultiple.mockResolvedValueOnce(false);
+    const { result: withEvent } = renderScreen('day');
+
+    await act(async () => {
+      await withEvent.current.clinicalEventActions.onDelete?.('R1', 'evt-1');
+    });
+
+    expect(mockLogDebouncedEvent).not.toHaveBeenCalled();
   });
 
   it('offers no clinical event actions on a read-only screen', () => {
