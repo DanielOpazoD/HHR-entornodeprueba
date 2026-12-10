@@ -6,6 +6,7 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { hasSameBedOccupant } from '@/services/storage/sync/bedOccupantIdentity';
 import {
   getValueAtPath,
@@ -162,13 +163,20 @@ export const stripStaleOccupantPaths = (
     group.changesOccupant ||= IDENTITY_FIELDS.has(target.field);
     groups.set(id, group);
   }
-  const stale = [...groups.values()].filter(
-    group =>
-      !group.changesOccupant &&
-      (!hasSameBedOccupant(slotOccupant(record, group), slotOccupant(remote, group)) ||
-        (group.target === 'clinicalCrib' &&
-          !hasSameBedOccupant(record.beds?.[group.bedId], remote.beds?.[group.bedId])))
-  );
+  const stale = [...groups.values()].filter(group => {
+    if (group.changesOccupant) return false;
+    const localSlot = slotOccupant(record, group);
+    const remoteSlot = slotOccupant(remote, group);
+    if (!hasSameBedOccupant(localSlot, remoteSlot)) return true;
+    const hasAccreditedCribIdentity =
+      Boolean(resolveAccreditedClinicalEpisodeId(localSlot)) &&
+      Boolean(resolveAccreditedClinicalEpisodeId(remoteSlot));
+    return (
+      group.target === 'clinicalCrib' &&
+      !hasAccreditedCribIdentity &&
+      !hasSameBedOccupant(record.beds?.[group.bedId], remote.beds?.[group.bedId])
+    );
+  });
   if (!stale.length) return null;
   const stripped = stale.flatMap(group => group.paths);
   const strippedBedIds = Array.from(new Set(stale.map(group => group.bedId)));
