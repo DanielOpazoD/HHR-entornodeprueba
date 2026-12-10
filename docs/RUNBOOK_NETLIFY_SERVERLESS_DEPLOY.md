@@ -14,7 +14,7 @@ Diagnosticar rápido fallos de build, bundling y runtime en `netlify/functions`.
 ## Checklist de pre-deploy
 
 1. Confirmar que `.nvmrc`, `package.json > engines.node` y `netlify.toml > NODE_VERSION` estén alineados.
-2. Ejecutar `npm run check:serverless-runtime-governance`.
+2. Ejecutar `npm run check:repo-hygiene`.
 3. Ejecutar `npm run check:netlify-functions-bundle`.
 4. Ejecutar `npm run build`.
 5. Confirmar variables de entorno obligatorias del endpoint afectado.
@@ -23,7 +23,7 @@ Diagnosticar rápido fallos de build, bundling y runtime en `netlify/functions`.
 
 ### 1. Build local funciona y Netlify falla
 
-1. Ejecutar `npm run check:serverless-runtime-governance`.
+1. Ejecutar `npm run check:repo-hygiene`.
 2. Confirmar versión de Node usada por Netlify.
 3. Revisar warnings `EBADENGINE` en el log de instalación.
 4. Repetir `npm run check:netlify-functions-bundle` localmente.
@@ -88,7 +88,7 @@ Los flujos clínicos autenticados de correo, IA, MMRAD, Syslab/Exalab y proxy de
 ## Comandos
 
 ```bash
-npm run check:serverless-runtime-governance
+npm run check:repo-hygiene
 npm run check:netlify-functions-bundle
 npm run build
 ```

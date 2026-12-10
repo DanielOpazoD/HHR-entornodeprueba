@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { checkImportCycles } from '../check-import-cycles.mjs';
+import { checkImportCycles } from '../lib/importCyclesCheck.mjs';
 
-const GUARD = path.resolve('scripts/check-import-cycles.mjs');
+const GUARD = path.resolve('scripts/lib/importCyclesCheck.mjs');
 const roots = [];
 
 const createFixtureRoot = files => {

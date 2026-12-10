@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
-const GUARD = path.resolve('scripts/check-unreachable-modules.mjs');
+const GUARD = path.resolve('scripts/lib/unreachableModulesCheck.mjs');
 const CONFIG = 'scripts/config/unreachable-modules.json';
 const INDEX_HTML = '<script type="module" src="/src/index.tsx"></script>\n';
 const roots = [];

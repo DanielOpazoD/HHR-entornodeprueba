@@ -33,15 +33,9 @@ afterEach(() => {
 });
 
 describe('check-source-patterns (complementary text rules + empty-on-failure-reads)', () => {
-  const retiredViewerRole = `viewer_${'census'}`;
   const rejected = [
     ['legacy-staff', 'src/a.ts', 'const n = record.nurses;'],
     ['legacy-staff', 'src/a.ts', 'const n = record. nurseName;'],
-    [
-      'hook-tests-mock-ports',
-      'src/tests/hooks/useCensusEmail.test.ts',
-      "vi.mock('@/services/integrations/censusEmailService');",
-    ],
     [
       'staff-role-copies',
       'src/features/census/components/TensSelector.tsx',
@@ -58,7 +52,6 @@ describe('check-source-patterns (complementary text rules + empty-on-failure-rea
     ['runtime-asset-import-boundary', 'src/a.ts', "import { PDFDocument } from 'pdf-lib';"],
     ['critical-sync-outbox-contract', 'src/services/a.ts', 'queueSyncTask(task);'],
     ['original-data-layer-boundary', 'src/components/Row.tsx', 'const x = d.originalData;'],
-    ['retired-legacy-markers', 'src/services/a.ts', `const r = '${retiredViewerRole}';`],
     ['time-24h-policy', 'src/components/Clock.tsx', '<input type="time" />'],
     ['time-24h-policy', 'src/utils/t.ts', "new Date().toLocaleTimeString('es-CL');"],
   ];

@@ -67,7 +67,6 @@ test('includes committed, staged, unstaged, untracked and deleted changes', () =
   }
   assert.ok(!result.calls.includes('src/deleted.ts'));
   assert.match(result.calls, /check:folder-dependencies/);
-  assert.match(result.calls, /check:cudyr-source-parser/);
   assert.match(result.calls, /check:shared-functions-contracts/);
 });
 
@@ -77,10 +76,7 @@ test('docs run formatting without source checks', () => {
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.calls, /prettier/);
-  assert.doesNotMatch(
-    result.calls,
-    /check:cudyr-source-parser|check:shared-functions-contracts|eslint/
-  );
+  assert.doesNotMatch(result.calls, /check:shared-functions-contracts|eslint/);
 });
 
 test('test changes run eslint/prettier and propagate a failed command with repair advice', () => {

@@ -12,6 +12,11 @@ import {
   isFirebaseFunctionAlreadyAbsent,
 } from '../../../scripts/functionDeploymentSupport.mjs';
 
+const DEPLOY_WORKFLOW_TEXT = readFileSync(
+  path.join(process.cwd(), '.github/workflows/deploy-functions.yml'),
+  'utf8'
+);
+
 const SAVE = 'saveDailyRecordWithClinicalAuthority';
 const PATCH = 'patchDailyRecordWithClinicalAuthority';
 
@@ -59,13 +64,10 @@ describe('Firebase retired function deletion', () => {
   });
 
   it('keeps the workflow classifier fail-closed instead of matching generic errors inline', () => {
-    const workflow = readFileSync(
-      path.join(process.cwd(), '.github/workflows/deploy-functions.yml'),
-      'utf8'
+    expect(DEPLOY_WORKFLOW_TEXT).toContain(
+      'node scripts/functionDeploymentSupport.mjs --check-delete-result'
     );
-
-    expect(workflow).toContain('node scripts/functionDeploymentSupport.mjs --check-delete-result');
-    expect(workflow).not.toContain("grep -Eiq 'not found|does not exist|no function'");
+    expect(DEPLOY_WORKFLOW_TEXT).not.toContain("grep -Eiq 'not found|does not exist|no function'");
   });
 
   it('redeploys functions when a deployment helper changes', () => {
@@ -235,15 +237,31 @@ describe('clinical callable regional rollout', () => {
     expect(parsed.santiago.availableMemoryMb).toBe(1024);
   });
 
-  it('verifies Santiago presence and retired Gen 1 absence in deploy-functions.yml', () => {
-    const workflow = readFileSync('.github/workflows/deploy-functions.yml', 'utf8');
+  it('verifies Santiago presence dynamically from functions/index.js and retired Gen 1 absence in deploy-functions.yml', () => {
+    const regionSpecs = execFileSync(
+      process.execPath,
+      ['scripts/list-firebase-function-targets.mjs', '--region-specs'],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          HHR_NURSING_HANDOFF_DEVICE_ORIGIN: 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        },
+      }
+    )
+      .trim()
+      .split('\n');
     const required = [`${BATCH_NAME}@southamerica-west1`];
     const forbidden = [
       `${RETIRED_GEN1_BATCH_NAME}@southamerica-east1`,
       `${RETIRED_GEN1_BATCH_NAME}@us-central1`,
     ];
-    required.forEach(spec => expect(workflow).toContain(spec));
-    forbidden.forEach(spec => expect(workflow).toContain(`'!${spec}'`));
+    expect(DEPLOY_WORKFLOW_TEXT).toContain(
+      'node scripts/list-firebase-function-targets.mjs --region-specs'
+    );
+    required.forEach(spec => expect(regionSpecs).toContain(spec));
+    forbidden.forEach(spec => expect(DEPLOY_WORKFLOW_TEXT).toContain(`'!${spec}'`));
     expect(
       evaluateFirebaseFunctionRegions(
         { result: [{ id: RETIRED_GEN1_BATCH_NAME, region: 'southamerica-east1' }] },

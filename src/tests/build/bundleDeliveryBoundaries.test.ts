@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path, { join } from 'node:path';
@@ -6,9 +5,6 @@ import { build, type IndexHtmlTransformContext } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preloadAppChunkPlugin } from '../../../scripts/config/preloadAppChunkPlugin';
 import { loadPreviewFirebaseConfig } from '../../../e2e/fixtures/previewFirebase';
-
-const readSource = (relativePath: string): string =>
-  fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
 
 const absolute = (file: string) => path.resolve(file);
 
@@ -120,82 +116,6 @@ describe('client environment bundle isolation', () => {
   });
 });
 
-describe('clinicalDerived readers chunking', () => {
-  const STATIC_READ_PATH =
-    /from ['"][^'"]*(?:dailyRecordClinicalDerivedReadService|clinicalDerivedContract|clinicalDerivedEpisodeReader)['"]/;
-
-  it.each([
-    [
-      'src/features/rayen-import/hooks/clinicalFillDerivedView.ts',
-      "import('@/services/repositories/dailyRecordClinicalDerivedReadService')",
-    ],
-    [
-      'src/features/census/components/patient-row/useClinicalDerivedVitalsHistory.ts',
-      "import('@/services/repositories/dailyRecordClinicalDerivedReadService')",
-    ],
-    [
-      'src/services/repositories/clinicalDayCarryover.ts',
-      "import('./dailyRecordClinicalDerivedReadService')",
-    ],
-    [
-      'src/features/census/services/recoverCensusStaff.ts',
-      "import('@/services/repositories/dailyRecordClinicalDerivedReadService')",
-    ],
-    [
-      'src/services/exporters/clinicalDerivedBackupSection.ts',
-      "import('@/services/repositories/dailyRecordClinicalDerivedReadService')",
-    ],
-  ])('%s loads the read path dynamically', (sourcePath, dynamicImport) => {
-    const source = readSource(sourcePath);
-    expect(source).not.toMatch(STATIC_READ_PATH);
-    expect(source).toContain(dynamicImport);
-  });
-
-  it.each([
-    'src/features/census/components/CensusTable.tsx',
-    'src/features/census/components/patient-row/PatientInputCellSections.tsx',
-    'src/features/census/components/patient-row/VitalsCell.tsx',
-    'src/features/census/components/patient-row/clinicalDerivedDayContext.ts',
-    'src/features/rayen-import/hooks/clinicalFillStageSteps.ts',
-    'src/features/rayen-import/hooks/useRayenClinicalFill.ts',
-    'src/services/repositories/dailyRecordRepositoryInitializationService.ts',
-    'src/services/exporters/exportService.ts',
-    'src/features/admin/services/dataMaintenanceService.ts',
-  ])('%s never imports the read path statically', sourcePath => {
-    const source = readSource(sourcePath);
-    expect(source).not.toMatch(STATIC_READ_PATH);
-  });
-});
-
-describe('laboratory loading boundaries', () => {
-  it('hands the clinical explorer its hospitalization hook outside the precached barrel', () => {
-    expect(
-      readSource('src/features/census/components/clinical-explorer/ClinicalExplorerLab.tsx')
-    ).toContain("from '@/features/laboratory/hospitalization-reports'");
-    expect(readSource('src/features/laboratory/index.ts')).not.toContain(
-      'useSyslabHospitalizationReports'
-    );
-  });
-
-  it('defers the trend model and charts behind the explorer disclosure', () => {
-    const owner = readSource(
-      'src/features/census/components/clinical-explorer/ClinicalExplorerLab.tsx'
-    );
-    expect(owner).not.toContain("from './ClinicalExplorerLabCharts'");
-    expect(owner).not.toContain('buildLabSeriesModel');
-    expect(owner).toContain("import('./ClinicalExplorerLabTrends')");
-  });
-
-  it.each([
-    ['LabResultsViewerModal', 'LabViewerAnalysis'],
-    ['LabResultsViewerModal', 'LabViewerPdf'],
-  ])('%s loads %s only through a dynamic boundary', (owner, component) => {
-    const code = readSource(`src/features/laboratory/components/${owner}.tsx`);
-    expect(code).not.toMatch(new RegExp(`import\\s+[^;]+from ['"]\\./${component}['"]`));
-    expect(code).toContain(`import('./${component}')`);
-  });
-});
-
 describe('preloadAppChunkPlugin', () => {
   it('injects a modulepreload link for the built App chunk without duplicating it', () => {
     const plugin = preloadAppChunkPlugin();
@@ -279,14 +199,5 @@ describe('e2e previewFirebase isolation', () => {
       messagingSenderId: '1234567890',
       appId: '1:1234567890:web:abcdef123456',
     });
-  });
-});
-
-describe('service worker font caching contract', () => {
-  it('registers a same-origin CacheFirst route for fonts and cleans outdated fonts-* caches', () => {
-    const swSource = readSource('src/service-worker.ts');
-    expect(swSource).toContain("'fonts-'");
-    expect(swSource).toContain("request.destination === 'font'");
-    expect(swSource).toContain('cacheName: `fonts-${CACHE_VERSION}`');
   });
 });

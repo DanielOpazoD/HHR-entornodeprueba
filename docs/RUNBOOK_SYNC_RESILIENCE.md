@@ -93,7 +93,7 @@ Con `settings/rayenImportPolicy` (`schemaVersion: 2`) activo en producción, las
 ```bash
 npm run typecheck
 npm run check:quality
-npm run check:operational-runbooks
+npm run check:repo-hygiene
 npm run test:emulator:sync:ci
 npm run test:rules:ci
 ```

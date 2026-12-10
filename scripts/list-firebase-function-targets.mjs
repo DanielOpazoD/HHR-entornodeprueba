@@ -19,13 +19,30 @@ try {
   console.error = originalError;
 }
 
-const targets = Object.keys(functionsIndex)
-  .sort()
-  .map(functionName => `functions:${functionName}`);
+const exportedNames = Object.keys(functionsIndex).sort();
 
-if (targets.length === 0) {
+if (exportedNames.length === 0) {
   console.error('[firebase-function-targets] No exported Firebase functions found.');
   process.exit(1);
 }
 
+if (process.argv.includes('--region-specs')) {
+  const specs = [];
+  for (const functionName of exportedNames) {
+    const fn = functionsIndex[functionName];
+    const rawRegions = fn?.__endpoint?.region ?? fn?.__trigger?.regions;
+    const regions = Array.isArray(rawRegions) ? rawRegions : rawRegions ? [rawRegions] : [];
+    if (regions.length === 0) {
+      console.error(`[firebase-function-targets] Missing region metadata for ${functionName}.`);
+      process.exit(1);
+    }
+    for (const region of regions) {
+      specs.push(`${functionName}@${region}`);
+    }
+  }
+  console.log(specs.join('\n'));
+  process.exit(0);
+}
+
+const targets = exportedNames.map(functionName => `functions:${functionName}`);
 console.log(targets.join(','));

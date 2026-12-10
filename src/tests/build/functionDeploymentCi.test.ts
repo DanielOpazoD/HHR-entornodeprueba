@@ -17,6 +17,11 @@ import {
   verifyFunctionDeploymentCi,
 } from '../../../scripts/functionDeploymentSupport.mjs';
 
+const CI_WORKFLOW_TEXT = readFileSync('.github/workflows/ci-cd.yml', 'utf8');
+const DEPLOY_WORKFLOW_TEXT = readFileSync('.github/workflows/deploy-functions.yml', 'utf8');
+const CI_WORKFLOW = parse(CI_WORKFLOW_TEXT);
+const DEPLOY_WORKFLOW = parse(DEPLOY_WORKFLOW_TEXT);
+
 const sha = 'a'.repeat(40);
 const run = {
   id: 42,
@@ -151,8 +156,8 @@ describe('validated Functions deployment', () => {
   });
 
   it('orders credentials after preflight and deploys the immutable revision with the installed CLI', () => {
-    const caller = parse(readFileSync('.github/workflows/ci-cd.yml', 'utf8'));
-    const workflow = parse(readFileSync('.github/workflows/deploy-functions.yml', 'utf8'));
+    const caller = CI_WORKFLOW;
+    const workflow = DEPLOY_WORKFLOW;
     expect(caller.jobs['function-deploy-scope'].needs).toContain('ci-strict-summary');
     expect(caller.jobs['deploy-functions'].needs).toContain('ci-strict-summary');
     expect(caller.jobs['deploy-functions'].uses).toBe('./.github/workflows/deploy-functions.yml');
@@ -172,9 +177,7 @@ describe('validated Functions deployment', () => {
       step.uses?.startsWith('actions/checkout@')
     );
     expect(checkout.with.ref).toBe('${{ github.sha }}');
-    expect(readFileSync('.github/workflows/deploy-functions.yml', 'utf8')).not.toContain(
-      'firebase-tools@latest'
-    );
+    expect(DEPLOY_WORKFLOW_TEXT).not.toContain('firebase-tools@latest');
   });
 
   const historyApi = (runs: { id: number; head_sha: string; jobs: object[] }[]) =>
@@ -316,8 +319,8 @@ describe('validated Functions deployment', () => {
   });
 
   it('lets the scope read earlier runs and verifies the deployment through the retrying capture', () => {
-    const caller = parse(readFileSync('.github/workflows/ci-cd.yml', 'utf8'));
-    const workflow = parse(readFileSync('.github/workflows/deploy-functions.yml', 'utf8'));
+    const caller = CI_WORKFLOW;
+    const workflow = DEPLOY_WORKFLOW;
     const scopeJob = caller.jobs['function-deploy-scope'];
     expect(scopeJob.permissions).toEqual({ actions: 'read', contents: 'read' });
     expect(scopeJob.steps.at(-1).env.GITHUB_TOKEN).toBe('${{ github.token }}');
@@ -329,9 +332,23 @@ describe('validated Functions deployment', () => {
       'node scripts/capture-firebase-functions-list.mjs --project hhr-pruebas'
     );
     expect(verifyStep.run).not.toContain('firebase functions:list');
-    expect(verifyStep.run).toContain('pruneDailyRecordHistoryV2');
-    expect(verifyStep.run).toContain('pruneDailyRecordHistoryV2@southamerica-east1');
+    expect(verifyStep.run).toContain('scripts/list-firebase-function-targets.mjs --region-specs');
     expect(verifyStep.run).toContain("'!pruneDailyRecordHistory@southamerica-east1'");
+    const regionSpecs = execFileSync(
+      process.execPath,
+      ['scripts/list-firebase-function-targets.mjs', '--region-specs'],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          HHR_NURSING_HANDOFF_DEVICE_ORIGIN: 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        },
+      }
+    )
+      .trim()
+      .split('\n');
+    expect(regionSpecs).toContain('pruneDailyRecordHistoryV2@southamerica-east1');
     expect(workflow.jobs.deploy['timeout-minutes']).toBe(30);
     // The lookup matches the job name GitHub builds from both workflow files.
     expect(`${caller.jobs['deploy-functions'].name} / ${workflow.jobs.deploy.name}`).toBe(
@@ -431,7 +448,7 @@ describe('validated Functions deployment', () => {
   });
 
   it('lists deployed functions once with retries before running conditional deletes in deploy-functions.yml', () => {
-    const workflow = parse(readFileSync('.github/workflows/deploy-functions.yml', 'utf8'));
+    const workflow = DEPLOY_WORKFLOW;
     const deleteStep = workflow.jobs.deploy.steps.find(
       (step: { name?: string }) => step.name === 'Delete retired and orphaned functions if present'
     );

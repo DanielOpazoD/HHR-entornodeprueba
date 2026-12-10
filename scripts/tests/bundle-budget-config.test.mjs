@@ -204,7 +204,7 @@ describe('bundle budget messages', () => {
   it('preserves the CLI success output and exit code below the limits', () => {
     const result = runBudgetCli(createBudgetFixture(1024, 'entry'));
     assert.equal(result.status, 0);
-    assert.equal(result.stdout, '');
+    assert.ok(result.stdout.includes('[chunk-graph] ✅'));
     assert.equal(
       result.stderr,
       '[bundle-budget] OK\n' +

@@ -1,32 +1,12 @@
-#!/usr/bin/env node
-
-/**
- * Blocks runtime import cycles in production code (`src/`, the Firebase Functions in `functions/lib`
- * and the Netlify Functions in `netlify/functions`; tests excluded).
- *
- * In a cycle of static value imports, module evaluation order depends on which file loads
- * first, so a module can read another one's exports before they exist (`undefined`, or a TDZ
- * error). That only shows up at runtime, and only from some entry points. Type-only imports
- * (`import type`, `export type`, or every named specifier marked `type`) are erased when
- * compiling, and dynamic `import()` loads lazily, so neither creates that hazard and neither
- * counts as an edge here. CommonJS is different: a `require()` placed inside a function is how
- * Functions code hides a cycle, and it still runs against a half-loaded module if the cycle is
- * entered from the other side, so every `require()` of a local file counts.
- *
- * The baseline is zero with no allowlist. The last such cycle (the sync runtime and the
- * session cleanup service) was broken when this check was added.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDirectCliEntry } from './lib/cliEntry.mjs';
-import { listProductionSources, resolveSpecifier } from './lib/sourceModules.mjs';
+import { isDirectCliEntry } from './cliEntry.mjs';
+import { listProductionSources, resolveSpecifier } from './sourceModules.mjs';
 
 const ROOTS = ['src', 'functions/lib', 'netlify/functions'];
 const STATEMENT =
   /^[ \t]*(?:import|export)[ \t]+([^;]*?)[ \t]*\bfrom[ \t]*['"]([^'"]+)['"]|^[ \t]*import[ \t]*['"]([^'"]+)['"]|\brequire\([ \t]*['"]([^'"]+)['"][ \t]*\)/gm;
 
-/** True when the import or export clause only names types, so nothing remains at runtime. */
 const isTypeOnly = clause => {
   if (/^type\b/.test(clause)) return true;
   const named = clause.match(/^\{([\s\S]*)\}$/);
@@ -38,7 +18,6 @@ const isTypeOnly = clause => {
   return specifiers.length > 0 && specifiers.every(specifier => /^type\b/.test(specifier));
 };
 
-/** Runtime import graph: file → files it imports by value at module evaluation. */
 const buildRuntimeImportGraph = (root, files) => {
   const fileSet = new Set(files);
   const graph = new Map();
@@ -57,7 +36,6 @@ const buildRuntimeImportGraph = (root, files) => {
   return graph;
 };
 
-/** Strongly connected components with more than one file, or a file importing itself. */
 const findCycles = graph => {
   let index = 0;
   const indexes = new Map();

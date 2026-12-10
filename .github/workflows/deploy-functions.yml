@@ -237,83 +237,17 @@ jobs:
       - name: Verify deployed clinical fast path
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase/service-account.json
+          HHR_NURSING_HANDOFF_DEVICE_ORIGIN: ${{ vars.HHR_NURSING_HANDOFF_DEVICE_ORIGIN }}
         run: |
           node scripts/capture-firebase-functions-list.mjs \
             --project hhr-pruebas \
             "$RUNNER_TEMP/firebase/functions-list.json"
-          node scripts/functionDeploymentSupport.mjs --check-deployed \
-            "$RUNNER_TEMP/firebase/functions-list.json" \
-            applyRayenClinicalEnrichmentBatchSantiago \
-            saveDailyRecordWithClinicalAuthoritySantiago \
-            patchDailyRecordWithClinicalAuthoritySantiago \
-            archiveCudyrHistorySantiago \
-            readCudyrHistorySantiago \
-            checkUserRoleSantiago \
-            signInWithRutSantiago \
-            createNursingAccountSantiago \
-            listNursingAccountsSantiago \
-            setAdminCudyrResultSantiago \
-            previewDailyRecordRestoreSantiago \
-            restoreDailyRecordSantiago \
-            configureSpecialtyPolicySantiago \
-            publishSpecialtyMemorySantiago \
-            requestSpecialtyJevSuggestionSantiago \
-            clinicalAiSantiago \
-            sendFugaNotificationSantiago \
-            syslabProxySantiago \
-            exalabProxySantiago \
-            mmradDicomSantiago \
-            mmradSearchSantiago \
-            sendCensusEmailSantiago \
-            prescriptionImageProxySantiago \
-            deliverNursingPasswordRecoverySantiago \
-            nursingHandoffHostedSantiago \
-            nursingHandoffDeviceSantiago \
-            registerNursingHandoffDeviceSantiago \
-            pruneDailyRecordHistoryV2
-          # Todas las callables clínicas, de roles, cuentas de enfermería y entrega de turno viven
-          # en southamerica-west1 (Gen 2) y ninguna copia Gen 1 retirada sigue desplegada.
+          # Todas las funciones exportadas y sus regiones se derivan de functions/index.js
+          # como única fuente de verdad, verificando además la ausencia de copias Gen 1 retiradas.
+          mapfile -t REGION_SPECS < <(node scripts/list-firebase-function-targets.mjs --region-specs)
           node scripts/functionDeploymentSupport.mjs --check-regions \
             "$RUNNER_TEMP/firebase/functions-list.json" \
-            pruneDailyRecordHistoryV2@southamerica-east1 \
-            deliverNursingPasswordRecoverySantiago@southamerica-west1 \
-            nursingHandoffHostedSantiago@southamerica-west1 \
-            registerNursingHandoffDeviceSantiago@southamerica-west1 \
-            nursingHandoffDeviceSantiago@southamerica-west1 \
-            applyRayenClinicalEnrichmentBatchSantiago@southamerica-west1 \
-            saveDailyRecordWithClinicalAuthoritySantiago@southamerica-west1 \
-            patchDailyRecordWithClinicalAuthoritySantiago@southamerica-west1 \
-            archiveCudyrHistorySantiago@southamerica-west1 \
-            readCudyrHistorySantiago@southamerica-west1 \
-            checkUserRoleSantiago@southamerica-west1 \
-            setUserRoleSantiago@southamerica-west1 \
-            syncCurrentUserRoleClaimSantiago@southamerica-west1 \
-            signInWithRutSantiago@southamerica-west1 \
-            createNursingAccountSantiago@southamerica-west1 \
-            listNursingAccountsSantiago@southamerica-west1 \
-            manageNursingAccountSantiago@southamerica-west1 \
-            enableIndividualAccountsSantiago@southamerica-west1 \
-            activateNursingAccountSantiago@southamerica-west1 \
-            requestNursingPasswordRecoverySantiago@southamerica-west1 \
-            resetNursingPasswordSantiago@southamerica-west1 \
-            changeNursingPasswordSantiago@southamerica-west1 \
-            setAdminCudyrResultSantiago@southamerica-west1 \
-            previewDailyRecordRestoreSantiago@southamerica-west1 \
-            restoreDailyRecordSantiago@southamerica-west1 \
-            configureSpecialtyPolicySantiago@southamerica-west1 \
-            publishSpecialtyMemorySantiago@southamerica-west1 \
-            requestSpecialtyJevSuggestionSantiago@southamerica-west1 \
-            clinicalChecklistsSantiago@southamerica-west1 \
-            openMedicalHandoffSpreadsheetSantiago@southamerica-west1 \
-            renderClinicalDocumentPdfFromHtmlSantiago@southamerica-west1 \
-            clinicalAiSantiago@southamerica-west1 \
-            sendFugaNotificationSantiago@southamerica-west1 \
-            syslabProxySantiago@southamerica-west1 \
-            exalabProxySantiago@southamerica-west1 \
-            mmradDicomSantiago@southamerica-west1 \
-            mmradSearchSantiago@southamerica-west1 \
-            sendCensusEmailSantiago@southamerica-west1 \
-            prescriptionImageProxySantiago@southamerica-west1 \
+            "${REGION_SPECS[@]}" \
             '!applyRayenClinicalEnrichmentBatch@southamerica-east1' \
             '!applyRayenClinicalEnrichmentBatch@us-central1' \
             '!pruneDailyRecordHistory@southamerica-east1'

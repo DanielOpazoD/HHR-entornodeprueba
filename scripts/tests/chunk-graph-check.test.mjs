@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { checkChunkGraph } from '../check-chunk-graph.mjs';
+import { checkChunkGraph } from '../lib/chunkGraphCheck.mjs';
 import {
   extractAssetChunkImports,
   extractDynamicRelativeJsImports,
@@ -173,7 +173,7 @@ describe('check-chunk-graph.mjs', () => {
       'entry.js': 'import"./vendor-a.js";',
       'vendor-a.js': 'export const a=1;',
     });
-    const result = spawnSync(process.execPath, [path.resolve('scripts/check-chunk-graph.mjs')], {
+    const result = spawnSync(process.execPath, [path.resolve('scripts/lib/chunkGraphCheck.mjs')], {
       cwd: root,
       encoding: 'utf8',
     });

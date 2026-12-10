@@ -54,7 +54,7 @@ Regla operativa:
 Si estos valores cambian:
 
 1. revisar `docs/RUNBOOK_SYNC_RESILIENCE.md`
-2. correr `npm run check:operational-runbooks`
+2. correr `npm run check:repo-hygiene`
 
 ## Conflictos por Contexto
 
@@ -153,5 +153,5 @@ Regla práctica:
 
 ```bash
 npm run check:bundle-budget
-npm run check:operational-runbooks
+npm run check:repo-hygiene
 ```

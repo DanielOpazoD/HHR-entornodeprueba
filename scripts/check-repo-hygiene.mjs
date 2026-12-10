@@ -10,6 +10,10 @@ import {
   OWNER_PROTECTED_FILES_CONFIG,
   readTrackedBlobs,
 } from './lib/ownerProtectedFiles.mjs';
+import {
+  checkOperationalRunbooks,
+  checkServerlessRuntimeGovernance,
+} from './lib/repoGovernanceChecks.mjs';
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx']);
 const HORAS_EXTRAS_CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
@@ -261,6 +265,13 @@ const runRepoHygieneCli = () => {
   }
 
   console.log('Repository hygiene checks passed.');
+
+  for (const check of [checkServerlessRuntimeGovernance, checkOperationalRunbooks]) {
+    const result = check(root);
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    if (result.status !== 0) process.exit(result.status);
+  }
 };
 
 if (isDirectCliEntry(import.meta.url)) {

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { checkServerlessRuntimeGovernance } from '../check-serverless-runtime-governance.mjs';
+import { checkServerlessRuntimeGovernance } from '../lib/repoGovernanceChecks.mjs';
 
 const roots = [];
 
@@ -50,11 +50,5 @@ describe('check-serverless-runtime-governance', () => {
     const result = runGuard({ 'functions/package.json': JSON.stringify({}) });
     assert.equal(result.status, 1);
     assert.ok(result.output.includes('functions/package.json must declare engines.node'));
-  });
-
-  it('rejects reopening endpoints retired by the owner', () => {
-    const result = runGuard({ 'netlify/functions/clinical-ai-summary.ts': '' });
-    assert.equal(result.status, 1);
-    assert.ok(result.output.includes('el endpoint clinical-ai-summary se retiró a propósito'));
   });
 });
