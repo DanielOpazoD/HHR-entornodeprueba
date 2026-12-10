@@ -1,4 +1,5 @@
 import type { PatientData } from '@/types/domain/patient';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
 
 const hasIdentity = (patient: PatientData | undefined): boolean =>
@@ -9,10 +10,27 @@ const hasIdentity = (patient: PatientData | undefined): boolean =>
     )
   );
 
-const documentOf = (patient: PatientData): string =>
-  `${patient.documentType ?? 'RUT'}:${String(patient.rut ?? '')
+const documentTypeOf = (patient: PatientData): 'RUT' | 'Pasaporte' =>
+  patient.documentType === 'Pasaporte' ? 'Pasaporte' : 'RUT';
+
+const normalizeDocumentValue = (patient: PatientData): string => {
+  const raw = String(patient.rut ?? '')
     .trim()
-    .toUpperCase()}`;
+    .toUpperCase();
+  return documentTypeOf(patient) === 'RUT' ? raw.replace(/[.\-\s]/g, '') : raw;
+};
+
+const hasSameDocument = (left: PatientData, right: PatientData): boolean => {
+  if (documentTypeOf(left) !== documentTypeOf(right)) return false;
+  const leftAccredited = resolveAccreditedClinicalEpisodeId(left);
+  const rightAccredited = resolveAccreditedClinicalEpisodeId(right);
+  // Two slots sharing the same accredited episode ID represent the same admission even when a
+  // colleague corrects a typo in the patient's document number (still forbidding RUT <-> Pasaporte).
+  if (leftAccredited && rightAccredited && leftAccredited === rightAccredited) {
+    return true;
+  }
+  return normalizeDocumentValue(left) === normalizeDocumentValue(right);
+};
 
 /** Both slots empty, or the same patient and episode. A RUT never matches a passport. */
 export const hasSameBedOccupant = (
@@ -26,6 +44,6 @@ export const hasSameBedOccupant = (
     hasIdentity(left) &&
     hasIdentity(right) &&
     hasSamePatientEpisodeIdentity(left, right) &&
-    documentOf(left) === documentOf(right)
+    hasSameDocument(left, right)
   );
 };
