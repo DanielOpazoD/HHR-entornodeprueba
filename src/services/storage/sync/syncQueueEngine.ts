@@ -267,6 +267,14 @@ export const createSyncQueueEngine = ({
       orphanedTasks: foreignCount,
     };
   };
+  const getAlertCounts = async (): Promise<{ failed: number; conflict: number }> => {
+    const ownerKey = runtime.getOwnerKey();
+    if (store.countAlertTasks) {
+      return store.countAlertTasks(ownerKey);
+    }
+    const { failed, conflict } = await getTelemetry();
+    return { failed, conflict };
+  };
 
   const listRecentOperations = async (limit: number): Promise<SyncQueueOperationSnapshot[]> => {
     const rows = await store.listRecent(limit, runtime.getOwnerKey());
@@ -444,6 +452,7 @@ export const createSyncQueueEngine = ({
     replacePendingDailyRecordTaskWithLocalRecord,
     processQueue,
     getTelemetry,
+    getAlertCounts,
     listRecentOperations,
     ensureOnlineListener,
     triggerProcessing,

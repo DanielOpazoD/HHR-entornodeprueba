@@ -11,6 +11,7 @@ export {
   discardQuarantinedSyncTask,
   retryQuarantinedSyncTask,
   ensureSyncQueueOnlineListener,
+  getSyncQueueAlertCounts,
   getSyncQueueDomainMetrics,
   getSyncQueueStats,
   getSyncQueueTelemetry,

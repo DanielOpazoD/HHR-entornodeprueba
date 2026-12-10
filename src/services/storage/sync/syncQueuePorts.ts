@@ -183,6 +183,8 @@ export interface SyncQueueStorePort {
     rows: SyncQueueTelemetryRow[];
     foreignCount: number;
   }>;
+  /** Index-only fast path for alert badges: counts FAILED and CONFLICT tasks without reading full payloads when empty. */
+  countAlertTasks?(ownerKey: string | null): Promise<{ failed: number; conflict: number }>;
 }
 
 export interface SyncRuntimePort {

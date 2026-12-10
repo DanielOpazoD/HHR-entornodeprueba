@@ -2,7 +2,12 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
-import { getSyncQueueStats, getSyncQueueTelemetry } from '@/services/storage/sync/publicSyncQueue';
+import {
+  getSyncQueueAlertCounts,
+  getSyncQueueStats,
+  getSyncQueueTelemetry,
+} from '@/services/storage/sync/publicSyncQueue';
+import { resetSyncQueueBudgetTelemetryState } from '@/services/storage/sync/syncQueueTelemetryController';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
@@ -67,6 +72,7 @@ beforeEach(async () => {
   if (!hospitalDB.isOpen()) await hospitalDB.open();
   await hospitalDB.syncQueue.clear();
   events.mockClear();
+  resetSyncQueueBudgetTelemetryState();
   enter(OWNER_A);
 });
 afterEach(() => {
@@ -199,4 +205,27 @@ it('reports no live sends for a table containing only retained backups', async (
     readState: 'ok',
   });
   expect(await hospitalDB.syncQueue.count()).toBe(2);
+});
+
+it('counts FAILED and CONFLICT tasks by owner without reading payloads when no alerts exist', async () => {
+  await hospitalDB.syncQueue.bulkAdd([task(1, 'PENDING', OWNER_A), task(2, 'PROCESSING', OWNER_B)]);
+  const readHook = vi.fn((row: SyncTask) => row);
+  asDexieDatabase(hospitalDB).syncQueue.hook('reading', readHook);
+  try {
+    expect(await getSyncQueueAlertCounts()).toEqual({ failed: 0, conflict: 0 });
+    expect(readHook).not.toHaveBeenCalled();
+  } finally {
+    asDexieDatabase(hospitalDB).syncQueue.hook('reading').unsubscribe(readHook);
+  }
+
+  await hospitalDB.syncQueue.bulkAdd([
+    task(3, 'FAILED', OWNER_A),
+    task(4, 'FAILED', OWNER_B),
+    task(5, 'CONFLICT', undefined),
+  ]);
+  expect(await getSyncQueueAlertCounts()).toEqual({ failed: 1, conflict: 1 });
+  enter(OWNER_B);
+  expect(await getSyncQueueAlertCounts()).toEqual({ failed: 1, conflict: 1 });
+  enter(null);
+  expect(await getSyncQueueAlertCounts()).toEqual({ failed: 0, conflict: 1 });
 });
