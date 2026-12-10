@@ -13,6 +13,10 @@ import {
   SYNC_STALE_OCCUPANT_DISCARDED_EVENT,
   type SyncStaleOccupantDiscardedDetail,
 } from '@/shared/storage/syncStaleOccupantEvent';
+import {
+  SESSION_INACTIVITY_WARNING_EVENT,
+  type SessionInactivityWarningDetail,
+} from '@/shared/runtime/sessionInactivityEvent';
 
 const LazyConfirmDialogRenderer = React.lazy(() =>
   import('@/context/ui/ConfirmDialogRenderer').then(module => ({
@@ -132,9 +136,22 @@ export const UIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       });
     };
 
+    const handleInactivityWarning = (event: Event) => {
+      const detail = (event as CustomEvent<SessionInactivityWarningDetail>).detail;
+      const minutes = Math.max(1, Math.round((detail?.remainingMs ?? 120_000) / 60_000));
+      notify({
+        type: 'warning',
+        title: 'Cierre de sesión por inactividad',
+        message: `Tu sesión se cerrará en ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'} por inactividad. Mueve el cursor o presiona una tecla para mantenerla activa.`,
+        duration: 15_000,
+      });
+    };
+
     window.addEventListener(SYNC_STALE_OCCUPANT_DISCARDED_EVENT, handleStaleOccupantDiscarded);
+    window.addEventListener(SESSION_INACTIVITY_WARNING_EVENT, handleInactivityWarning);
     return () => {
       window.removeEventListener(SYNC_STALE_OCCUPANT_DISCARDED_EVENT, handleStaleOccupantDiscarded);
+      window.removeEventListener(SESSION_INACTIVITY_WARNING_EVENT, handleInactivityWarning);
     };
   }, [notify]);
 

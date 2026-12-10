@@ -1,7 +1,12 @@
 import { clearConfirmedAuthRole } from '@/services/auth/authRoleLookup';
 import { useEffect, useRef, useState } from 'react';
 import { startSessionActivityMonitor } from '@/services/auth/sessionActivityMonitor';
-import { beginPendingLogout, markRecentManualLogout } from '@/services/auth/authLogoutState';
+import {
+  beginPendingLogout,
+  markRecentInactivityLogout,
+  markRecentManualLogout,
+} from '@/services/auth/authLogoutState';
+import { dispatchSessionInactivityWarning } from '@/shared/runtime/sessionInactivityEvent';
 import {
   clearPersistedFirebaseAuthState,
   clearRecentAuthenticatedSessionHint,
@@ -168,6 +173,8 @@ export const createHandleLogout =
     }
     if (reason === 'manual') {
       markRecentManualLogout();
+    } else if (reason === 'automatic') {
+      markRecentInactivityLogout();
     }
 
     // Notify other tabs so they can perform their own cleanup
@@ -220,9 +227,18 @@ export const useInactivityLogout = (
   }, [handleLogout]);
   useEffect(() => {
     if (!userId) return;
-    return startSessionActivityMonitor(userId, () => {
-      authStateLogger.warn('Logout due to inactivity');
-      void logoutRef.current('automatic');
-    });
+    return startSessionActivityMonitor(
+      userId,
+      () => {
+        authStateLogger.warn('Logout due to inactivity');
+        void logoutRef.current('automatic');
+      },
+      window,
+      {
+        onWarning: remainingMs => {
+          dispatchSessionInactivityWarning(remainingMs);
+        },
+      }
+    );
   }, [userId]);
 };

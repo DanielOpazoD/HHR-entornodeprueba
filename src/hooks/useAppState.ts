@@ -19,6 +19,7 @@ import {
   shouldShowPrintButtonForModule,
   syncModuleToUrl,
 } from '@/hooks/controllers/appStateNavigationController';
+import { getCurrentShift } from '@/utils/clinicalDayAdmissionUtils';
 
 const resolveInitialModule = (): ModuleType => {
   if (typeof window === 'undefined') return 'CENSUS';
@@ -81,8 +82,8 @@ export function useAppState(options: UseAppStateOptions = {}): UseAppStateReturn
   // Bookmarks bar toggle
   const [showBookmarksBar, setShowBookmarksBar] = useState(false);
 
-  // Shift state
-  const [selectedShift, setSelectedShift] = useState<'day' | 'night'>('day');
+  // Shift state — initialized from the Rapa Nui clinical clock (day 08:00/09:00–20:00, night otherwise).
+  const [selectedShift, setSelectedShift] = useState<'day' | 'night'>(() => getCurrentShift());
 
   // Derived state
   const showPrintButton = shouldShowPrintButtonForModule(currentModule);

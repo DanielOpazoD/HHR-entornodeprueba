@@ -170,4 +170,34 @@ describe('shared inactivity', () => {
     expect(listeners.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('fires onWarning 2 minutes before the 60-minute inactivity timeout and resets on activity', () => {
+    const expired = vi.fn();
+    const warned = vi.fn();
+    const target = tab();
+    cleanups.push(startSessionActivityMonitor('warn-user', expired, target, { onWarning: warned }));
+
+    // At 57m59s: no warning yet
+    vi.advanceTimersByTime(SESSION_TIMEOUT_MS - 120_000 - 1_000);
+    expect(warned).not.toHaveBeenCalled();
+    expect(expired).not.toHaveBeenCalled();
+
+    // At 58m00s: warning fires once with 2 minutes remaining
+    vi.advanceTimersByTime(1_000);
+    expect(warned).toHaveBeenCalledTimes(1);
+    expect(expired).not.toHaveBeenCalled();
+
+    // Activity resets the inactivity window; no expiry at 60m
+    target.dispatchEvent(new Event('keydown'));
+    vi.advanceTimersByTime(125_000);
+    expect(expired).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledTimes(1);
+
+    // Advance remaining time to next 58m warning, then 60m expiry
+    vi.advanceTimersByTime(SESSION_TIMEOUT_MS - 125_000 - 120_000);
+    expect(warned).toHaveBeenCalledTimes(2);
+    expect(expired).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(121_000);
+    expect(expired).toHaveBeenCalledTimes(1);
+  });
 });

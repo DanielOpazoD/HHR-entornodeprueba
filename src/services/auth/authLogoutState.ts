@@ -2,6 +2,11 @@ import { clearPendingProfessionalIdentity } from '@/services/user-profile/sessio
 
 const RECENT_MANUAL_LOGOUT_KEY = 'hhr_recent_manual_logout_v1';
 const RECENT_MANUAL_LOGOUT_TTL_MS = 120_000;
+const RECENT_INACTIVITY_LOGOUT_KEY = 'hhr_recent_inactivity_logout_v1';
+const RECENT_INACTIVITY_LOGOUT_TTL_MS = 30 * 60 * 1000;
+
+export const INACTIVITY_LOGOUT_NOTICE_MESSAGE =
+  'Tu sesión se cerró automáticamente tras 60 minutos de inactividad. Inicia sesión nuevamente para continuar.';
 
 type ManualLogoutState = {
   reason: 'manual';
@@ -59,6 +64,35 @@ export const clearRecentManualLogout = (): void => {
     resolveSessionStorage()?.removeItem(RECENT_MANUAL_LOGOUT_KEY);
   } catch {
     // Best-effort cleanup.
+  }
+};
+
+export const markRecentInactivityLogout = (): void => {
+  try {
+    resolveSessionStorage()?.setItem(
+      RECENT_INACTIVITY_LOGOUT_KEY,
+      JSON.stringify({ reason: 'automatic', at: Date.now() })
+    );
+  } catch {
+    // Best-effort hint; a blocked store must never interrupt logout.
+  }
+};
+
+export const consumeRecentInactivityLogout = (): boolean => {
+  try {
+    const storage = resolveSessionStorage();
+    if (!storage) return false;
+    const raw = storage.getItem(RECENT_INACTIVITY_LOGOUT_KEY);
+    if (!raw) return false;
+    storage.removeItem(RECENT_INACTIVITY_LOGOUT_KEY);
+    const parsed = JSON.parse(raw) as { reason?: unknown; at?: unknown };
+    return (
+      parsed.reason === 'automatic' &&
+      typeof parsed.at === 'number' &&
+      Date.now() - parsed.at <= RECENT_INACTIVITY_LOGOUT_TTL_MS
+    );
+  } catch {
+    return false;
   }
 };
 
