@@ -12,9 +12,7 @@ import {
  * as the Firestore rules do. The authority Functions write with the Admin SDK, so they must not
  * take the window from a `dateTimestamp` the client sends or that an earlier save stored.
  */
-const enabled =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST;
-(enabled ? describe : describe.skip)('nurse editing window in the authority Functions', () => {
+describe('nurse editing window in the authority Functions', () => {
   const date = '2026-05-13';
   const stamp = '2026-05-13T12:00:00.000Z';
   const dayPath = `hospitals/hanga_roa/dailyRecords/${date}`;

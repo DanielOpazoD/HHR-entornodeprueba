@@ -36,7 +36,6 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 }));
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
-const describeEmulator = host ? describe : describe.skip;
 const PREVIOUS = '2026-03-10';
 const TODAY = '2026-03-11';
 const path = (date: string) => `hospitals/hanga_roa/dailyRecords/${date}`;
@@ -46,7 +45,7 @@ const withPatient = (date: string, doctor: string): DailyRecord => {
   return day;
 };
 
-describeEmulator('census date index and previous day need server confirmation', () => {
+describe('census date index and previous day need server confirmation', () => {
   let environment: RulesTestEnvironment;
   let client = 0;
   let offline: {

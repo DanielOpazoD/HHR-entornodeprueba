@@ -16,9 +16,7 @@ const {
   createCudyrHistoryFunctions,
 } = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const { dischargeKey } = require('../../../functions/lib/cudyr/cudyrDischargeContract.js');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-describeEmulator('actual discharge authority and immutable audit', () => {
+describe('actual discharge authority and immutable audit', () => {
   let app: App;
   let db: Firestore;
   const hospital = 'hospitals/hanga_roa';

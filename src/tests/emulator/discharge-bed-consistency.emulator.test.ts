@@ -8,11 +8,6 @@ import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 let activeDb: unknown;
 type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
@@ -84,7 +79,7 @@ const buildEmptyBed = (bedId: string): PatientData =>
 const CURRENT_RECORD_DATE = '2026-05-16';
 const isoAt = (date: string, time: string): string => `${date}T${time}.000Z`;
 
-describeEmulator('Firestore discharge-bed consistency flow', () => {
+describe('Firestore discharge-bed consistency flow', () => {
   let testEnv: RulesTestEnvironment;
   let nurseDb: TestFirestore;
 

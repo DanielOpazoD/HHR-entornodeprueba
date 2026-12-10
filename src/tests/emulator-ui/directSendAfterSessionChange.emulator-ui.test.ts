@@ -166,8 +166,7 @@ const readServer = async (): Promise<DailyRecord> => {
   );
 };
 
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)('a census edit on its way when the session changes', () => {
+describe('a census edit on its way when the session changes', () => {
   beforeAll(async () => {
     const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
       process.env.FIRESTORE_EMULATOR_HOST ?? ''

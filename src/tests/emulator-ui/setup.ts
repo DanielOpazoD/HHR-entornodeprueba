@@ -3,6 +3,12 @@ import { notifyManager } from '@tanstack/query-core';
 import { act, configure } from '@testing-library/react';
 import { wrapConsoleForOperationalNoise } from '@/tests/utils/operationalConsoleNoiseFilter';
 
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error(
+    'Firestore emulator required (FIRESTORE_EMULATOR_HOST is not set). Run with npm run test:emulator:sync:ci -- --suite ui.'
+  );
+}
+
 wrapConsoleForOperationalNoise(['warn', 'error']);
 
 // Emulator UI suites run 35 files concurrently against a live Firestore emulator;

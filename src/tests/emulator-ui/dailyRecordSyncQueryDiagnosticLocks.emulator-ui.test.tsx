@@ -26,12 +26,6 @@ import { clearPendingDailyRecordPatchesForTests } from '@/hooks/controllers/dail
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
-const runEmulatorUiTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-
-const describeUiEmulator = runEmulatorUiTests ? describe : describe.skip;
-
 const mockNotifyWarning = vi.fn();
 const TODAY_ISO = getTodayISO();
 
@@ -125,7 +119,7 @@ const buildRecord = (date: string, patientName: string, pathology: string): Dail
     handoffNightChecklist: {},
   });
 
-describeUiEmulator('UI sync flow silent refresh with Firestore emulator', () => {
+describe('UI sync flow silent refresh with Firestore emulator', () => {
   let testEnv: RulesTestEnvironment;
   const unmounts: Array<() => void> = [];
   let app: App;

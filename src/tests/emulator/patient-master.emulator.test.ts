@@ -8,7 +8,6 @@ import type { MasterPatient } from '@/types/domain/patientMaster';
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({ db: null, auth: null }));
 import { createPatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 
-const describeEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
 const path = 'hospitals/hanga_roa/patients';
 const patient = (i: number): MasterPatient => ({
   rut: `synthetic-${i}`,
@@ -24,7 +23,7 @@ const target: MasterPatient = {
   lastClinicalEpisodeId: 'synthetic-episode-a',
 };
 
-describeEmulator('patient master with real Firestore', () => {
+describe('patient master with real Firestore', () => {
   let environment: RulesTestEnvironment;
   let repository: ReturnType<typeof createPatientMasterRepository>;
   beforeAll(async () => {

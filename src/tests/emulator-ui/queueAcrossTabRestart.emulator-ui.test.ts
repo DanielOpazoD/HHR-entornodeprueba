@@ -194,8 +194,7 @@ const openTab = async () => {
 };
 type Tab = Awaited<ReturnType<typeof openTab>>;
 
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)('a census change in the queue when the tab closes', () => {
+describe('a census change in the queue when the tab closes', () => {
   let env: RulesTestEnvironment;
   let app: App;
   let admin: Firestore;

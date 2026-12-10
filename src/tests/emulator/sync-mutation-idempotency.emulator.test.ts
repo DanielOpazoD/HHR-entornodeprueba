@@ -14,12 +14,6 @@ const { mockAuthorityCallable } = vi.hoisted(() => ({
   mockAuthorityCallable: vi.fn(),
 }));
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 let activeDb: unknown;
 type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
@@ -94,7 +88,7 @@ const buildEmptyBed = (bedId: string): PatientData =>
     clinicalEpisodeId: '',
   });
 
-describeEmulator('Firestore emulator mutation idempotency', () => {
+describe('Firestore emulator mutation idempotency', () => {
   let testEnv: RulesTestEnvironment;
   let nurseDb: TestFirestore;
 

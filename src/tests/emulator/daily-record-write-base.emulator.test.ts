@@ -7,9 +7,7 @@ import {
   makeRecord,
 } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 
-const enabled =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST;
-(enabled ? describe : describe.skip)('verifiable daily-record authority base', () => {
+describe('verifiable daily-record authority base', () => {
   const date = '2026-05-13';
   const stamp = '2026-05-13T12:00:00.000Z';
   const dayPath = `hospitals/hanga_roa/dailyRecords/${date}`;

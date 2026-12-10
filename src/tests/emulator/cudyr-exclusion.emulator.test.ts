@@ -15,9 +15,7 @@ const {
 } = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
 const { createHash } = require('node:crypto') as typeof import('node:crypto');
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-describeEmulator('daily CUDYR eligibility decisions', () => {
+describe('daily CUDYR eligibility decisions', () => {
   let app: App, db: Firestore;
   const hospital = 'hospitals/hanga_roa';
   const context = {

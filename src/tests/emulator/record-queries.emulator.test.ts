@@ -23,7 +23,6 @@ import {
   subscribeToRecord,
 } from '@/services/storage/firestore/firestoreRecordQueries';
 
-const describeEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
 const path = (id: string) => `hospitals/hanga_roa/dailyRecords/${id}`;
 const record = (date: string) => ({
   date,
@@ -36,7 +35,7 @@ const record = (date: string) => ({
   lastUpdated: `${date}T12:00:00Z`,
 });
 
-describeEmulator('record queries against the real server', () => {
+describe('record queries against the real server', () => {
   let environment: RulesTestEnvironment;
   beforeAll(async () => {
     const config = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);

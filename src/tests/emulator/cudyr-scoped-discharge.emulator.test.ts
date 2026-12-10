@@ -19,10 +19,7 @@ const {
   sourceVersion,
 } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
 const { dischargeKey } = require('../../../functions/lib/cudyr/cudyrDischargeContract.js');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-
-describeEmulator('episode-scoped official CUDYR revisions', () => {
+describe('episode-scoped official CUDYR revisions', () => {
   let app: App;
   let db: Firestore;
   const hospital = 'hospitals/hanga_roa';

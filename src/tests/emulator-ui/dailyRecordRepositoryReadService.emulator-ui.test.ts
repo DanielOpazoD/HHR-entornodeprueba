@@ -41,7 +41,6 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 }));
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
-const describeEmulator = host ? describe : describe.skip;
 const date = '2026-03-19';
 const recordPath = (id: string) => `hospitals/hanga_roa/dailyRecords/${id}`;
 
@@ -81,7 +80,7 @@ const newPatient = (fields: Record<string, unknown>) => ({
   ...fields,
 });
 
-describeEmulator('daily record read service against the real server and local store', () => {
+describe('daily record read service against the real server and local store', () => {
   let environment: RulesTestEnvironment;
   let reader: ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>;
 

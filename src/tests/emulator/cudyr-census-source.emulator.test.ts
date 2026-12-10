@@ -15,9 +15,7 @@ const { getFirestore } = requireFunctions(
 const {
   createCudyrHistoryFunctions,
 } = require('../../../functions/lib/cudyr/cudyrHistoryFunctions.js');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-describeEmulator('daily source archive', () => {
+describe('daily source archive', () => {
   let app: App;
   let db: Firestore;
   const hospital = 'hospitals/hanga_roa';

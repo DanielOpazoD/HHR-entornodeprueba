@@ -43,7 +43,6 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 }));
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
-const describeEmulator = host ? describe : describe.skip;
 const date = getTodayISO();
 const recordPath = `hospitals/hanga_roa/dailyRecords/${date}`;
 const a = 'user:synthetic-tab-a';
@@ -51,7 +50,7 @@ const b = 'user:synthetic-tab-b';
 
 // B signs in in another tab while this tab still has A admitted. Once B holds the shared browser,
 // stale tab A stops reading, receiving updates, or creating days in B's shared storage.
-describeEmulator('this tab stops acting for A after B signs in in another tab', () => {
+describe('this tab stops acting for A after B signs in in another tab', () => {
   let environment: RulesTestEnvironment;
   const cleanups: Array<() => void> = [];
 

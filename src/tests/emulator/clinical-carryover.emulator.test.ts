@@ -9,9 +9,7 @@ import {
   makeRecord,
 } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 
-const enabled =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST;
-(enabled ? describe : describe.skip)('trusted clinical carryover persistence', () => {
+describe('trusted clinical carryover persistence', () => {
   let app: App;
   let db: Firestore;
   const hospital = 'hospitals/hanga_roa';

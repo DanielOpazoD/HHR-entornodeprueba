@@ -19,12 +19,9 @@ import {
 
 type Data = FirebaseFirestore.DocumentData;
 
-const enabled =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST;
-
 // Phase 1a P5 on a real Firestore: the SDK enforces reads before writes, dotted update paths with
 // FieldValue.delete() and exclusive creates. Synthetic data only, local emulator only.
-(enabled ? describe : describe.skip)('phase 1a server split on Firestore', () => {
+describe('phase 1a server split on Firestore', () => {
   let app: App;
   let db: Firestore;
   const hospital = 'hospitals/hanga_roa';

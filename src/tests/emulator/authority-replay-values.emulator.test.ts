@@ -15,7 +15,6 @@ const {
   createDailyRecordWriteAuthorityFunctions,
 } = require('../../../functions/lib/daily-record/dailyRecordWriteAuthorityFunctions.js');
 
-const emulator = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 const projectId = 'demo-hhr-authority-replay-values';
 const root = 'hospitals/hanga_roa';
 const context = (uid: string) => ({ auth: { uid, token: { email: `${uid}@example.invalid` } } });
@@ -30,7 +29,7 @@ const patient = (bedId: string, rut: string) => ({
   isBlocked: false,
 });
 
-emulator('the value a resend asks for, after another computer saved another bed', () => {
+describe('the value a resend asks for, after another computer saved another bed', () => {
   let app: App;
   let db: Firestore;
   type Handler = { run: (request: unknown) => Promise<unknown> };

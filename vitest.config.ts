@@ -34,6 +34,13 @@ export default defineConfig({
     server: VITEST_ELOISA_SERVER_CONFIG,
     setupFiles: ['./src/tests/setup.ts'],
     include: ['src/tests/**/*.test.ts', 'src/tests/**/*.test.tsx'],
+    exclude: [
+      ...VITEST_SHARED_TEST_DEFAULTS.exclude,
+      'src/tests/emulator/**',
+      'src/tests/emulator-ui/**',
+      'src/tests/security/firestore-rules.test.ts',
+      'src/tests/security/storage-rules.test.ts',
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

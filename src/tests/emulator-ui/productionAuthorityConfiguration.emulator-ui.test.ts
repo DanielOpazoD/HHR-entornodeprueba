@@ -167,8 +167,7 @@ const normalize = (value: unknown) =>
   Array.isArray(value) ? value.filter(item => item !== '') : value;
 
 // No real Firebase config, credentials, Functions endpoint or patient data are loaded.
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)('daily record writes under the production authority', () => {
+describe('daily record writes under the production authority', () => {
   let env: RulesTestEnvironment;
   let app: App;
   let admin: Firestore;

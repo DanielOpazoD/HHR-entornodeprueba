@@ -20,12 +20,6 @@ import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 let activeDb: unknown;
 
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
@@ -117,7 +111,7 @@ type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
 >;
 
-describeEmulator('Firestore emulator atomic partial committed record', () => {
+describe('Firestore emulator atomic partial committed record', () => {
   let testEnv: RulesTestEnvironment;
   let nurseDb: TestFirestore;
   let otherNurseDb: TestFirestore;

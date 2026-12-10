@@ -36,10 +36,6 @@ import {
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
 const patientId = 'synthetic-history-1';
 const period = { startDate: '2026-03-06', endDate: '2026-03-08' };
 const record = (date: string, overrides: Partial<DailyRecord> = {}): DailyRecord => ({
@@ -83,7 +79,7 @@ const discharged = (date: string) =>
   });
 const recordPath = (date: string) => `hospitals/hanga_roa/dailyRecords/${date}`;
 
-describeEmulator('patient history range and authoritative reads', () => {
+describe('patient history range and authoritative reads', () => {
   let environment: RulesTestEnvironment;
   beforeAll(async () => {
     const config = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);

@@ -147,13 +147,11 @@ export type MissingRemoteDayHarness = {
 };
 
 // No real Firebase config, credentials, Functions endpoint or patient data are loaded.
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-
 export const describeMissingRemoteDay = (
   projectId: string,
   defineTests: (harness: MissingRemoteDayHarness) => void
 ) =>
-  (enabled ? describe : describe.skip)('daily record writes under the production authority', () => {
+  describe('daily record writes under the production authority', () => {
     let env: RulesTestEnvironment;
     let app: App;
     let admin: Firestore;

@@ -16,11 +16,7 @@ const { ACCESS, PRIVATE, digest } = require('../../../functions/lib/accounts/acc
 const {
   createDeviceHandoffHandlers,
 } = require('../../../functions/lib/handoff/nursingHandoffDevice.js');
-const enabled = Boolean(
-  process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST
-);
-
-it.skipIf(!enabled).each(['nurse_hospital', 'admin'])(
+it.each(['nurse_hospital', 'admin'])(
   'guarda con HHR cerrado y conserva el autor de la cuenta individual %s',
   async role => {
     for (const address of [

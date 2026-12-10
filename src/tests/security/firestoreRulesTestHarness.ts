@@ -30,11 +30,12 @@ export type FirestoreRulesHarness = {
   setupDocBypass: (path: string, data: Record<string, unknown>) => Promise<unknown>;
 };
 
-const runRulesTests =
-  process.env.RUN_FIRESTORE_RULES_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error(
+    'Firestore emulator required for rules suite (FIRESTORE_EMULATOR_HOST is not set). Run with npm run test:rules:ci.'
+  );
+}
 
-const describeRules = runRulesTests ? describe : describe.skip;
 const NOW_MS = Date.now();
 const THREE_DAYS_MS = 3 * 86400000;
 const CURRENT_RECORD_DATE = new Date(NOW_MS).toISOString().slice(0, 10);
@@ -49,7 +50,7 @@ async function setupDoc(db: FirestoreLike, path: string, data: Record<string, un
 export function registerFirestoreRulesSuite(
   registerGroups: (harness: FirestoreRulesHarness) => void
 ): void {
-  describeRules('Firestore Security Rules', () => {
+  describe('Firestore Security Rules', () => {
     let testEnv: RulesTestEnvironment;
 
     const harness: FirestoreRulesHarness = {

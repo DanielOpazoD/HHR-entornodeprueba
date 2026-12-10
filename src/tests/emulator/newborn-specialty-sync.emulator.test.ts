@@ -12,12 +12,7 @@ const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,
 } = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
-const enabled =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-const describeEmulator = enabled ? describe : describe.skip;
-
-describeEmulator('newborn specialty through persisted census and clinical synchronization', () => {
+describe('newborn specialty through persisted census and clinical synchronization', () => {
   let app: App;
   let db: Firestore;
   const date = '2026-05-13'; // Historical day: diagnosis catalog rules must remain inactive.

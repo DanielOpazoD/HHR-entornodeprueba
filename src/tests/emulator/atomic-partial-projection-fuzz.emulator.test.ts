@@ -19,12 +19,6 @@ import { prepareFirestorePartialData } from '@/services/storage/firestore/firest
 import { updateRecordPartiallyAtomically } from '@/services/storage/firestore/firestoreWriteSupport';
 import { projectFirestoreUpdate } from '@/services/storage/firestore/firestoreUpdateProjection';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 // Synthetic data only. Rules are disabled: this pins update() semantics, not access control.
 const DATE = '2026-10-23';
 const RECORD_PATH = `hospitals/hanga_roa/dailyRecords/${DATE}`;
@@ -84,7 +78,7 @@ const randomPath = (rng: Rng): string =>
     ...Array.from({ length: Math.floor(rng() * 4) }, () => pick(rng, FUZZ_KEYS)),
   ].join('.');
 
-describeEmulator('Firestore emulator atomic partial projection fuzz', () => {
+describe('Firestore emulator atomic partial projection fuzz', () => {
   let testEnv: RulesTestEnvironment;
 
   const withAdminDb = async <T>(run: (db: Firestore) => Promise<T>): Promise<T> => {
