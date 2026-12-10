@@ -35,15 +35,7 @@ describe('RayenSyncHistoryModal.cudyrRecovery', () => {
 
   const showEvent = (event: ReturnType<typeof eventWith>) => {
     render(
-      <RayenSyncHistoryModal
-        isOpen
-        onClose={vi.fn()}
-        history={[event]}
-        targetDate="2026-10-27"
-        recovery={null}
-        recoveryBusy={false}
-        onRecoveryAction={vi.fn()}
-      />
+      <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[event]} targetDate="2026-10-27" />
     );
     fireEvent.click(screen.getByText('Qué quedó pendiente en la información clínica'));
   };
