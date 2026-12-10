@@ -74,7 +74,11 @@ export function registerNurseTemplatesRules({
       await account(owner, { credentialOperation: 'password-reset' });
       await assertFails(session(owner).doc(path(owner)).get());
       await account(owner);
-      await assertFails(session(owner, { firebase: { sign_in_provider: 'google.com' } }).doc(path(owner)).get());
+      await assertFails(
+        session(owner, { firebase: { sign_in_provider: 'google.com' } })
+          .doc(path(owner))
+          .get()
+      );
     });
 
     it('only a title and a text of bounded size, with their dates, and a safe identifier', async () => {
@@ -85,6 +89,50 @@ export function registerNurseTemplatesRules({
       await assertFails(db.doc(path(owner)).set(template({ body: 'x'.repeat(4001) })));
       await assertFails(db.doc(path(owner)).set(template({ updatedAt: '2026-11-28' })));
       await assertFails(db.doc(path(owner, 'no!')).set(template()));
+    });
+
+    describe('Shared free-plan presets (0-PHI)', () => {
+      const presetPath = (id = 'presetABC12345') => `shared_free_plan_presets/${id}`;
+      const preset = (extra: Record<string, unknown> = {}) => ({
+        name: 'Control CSV',
+        days: 5,
+        times: ['08:00', '14:00', '20:00'],
+        observation: 'CONTROL SIGNOS VITALES',
+        skipPast: true,
+        authorName: 'Enfermería HHR',
+        authorUid: owner,
+        createdAt: Timestamp.fromMillis(NOW_MS),
+        updatedAt: Timestamp.fromMillis(NOW_MS),
+        ...extra,
+      });
+
+      it('allows any active HHR account to share, read, update and delete presets across users', async () => {
+        await account(owner);
+        await account(other);
+        const ownerOldSession = session(owner, { auth_time: nowSeconds - 72 * 3600 });
+        await assertSucceeds(ownerOldSession.doc(presetPath()).set(preset()));
+        await assertSucceeds(session(other).collection('shared_free_plan_presets').get());
+        await assertSucceeds(
+          session(other)
+            .doc(presetPath())
+            .set(preset({ days: 7 }))
+        );
+        await assertSucceeds(session(other).doc(presetPath()).delete());
+        await assertSucceeds(admin().doc(presetPath('presetAdmin001')).set(preset()));
+      });
+
+      it('rejects unauthenticated, suspended, revoked or malformed shared presets', async () => {
+        await account(owner, { status: 'suspended' });
+        await assertFails(session(owner).doc(presetPath()).get());
+        await account(owner);
+        const db = session(owner);
+        await assertFails(db.doc(presetPath()).set(preset({ patientRut: '11111111-1' })));
+        await assertFails(db.doc(presetPath()).set(preset({ name: '' })));
+        await assertFails(db.doc(presetPath()).set(preset({ days: 0 })));
+        await assertFails(db.doc(presetPath()).set(preset({ days: 31 })));
+        await assertFails(db.doc(presetPath()).set(preset({ times: [] })));
+        await assertFails(db.doc(presetPath('bad!')).set(preset()));
+      });
     });
   });
 }
