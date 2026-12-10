@@ -17,6 +17,7 @@ import {
 } from '@/features/radiology/services/dicomImageRegistry';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { logger } from '@/services/utils/loggerService';
 
 vi.mock('@/services/session/sessionSyncQueuePreservation', () => ({
   clearSessionDailyRecords: vi.fn().mockResolvedValue(undefined),
@@ -317,6 +318,9 @@ describe('session cleanup isolation', () => {
       setFirestoreEnabled(true);
     }
 
+    logger.warn('session-test', 'entry that must not survive logout');
+    expect(logger.getEntries().length).toBeGreaterThan(0);
+
     await clearSessionScopedClientState('manual');
 
     expect(localStorage.getItem('hhr.tableConfig.lastKnown')).toBeNull();
@@ -327,5 +331,6 @@ describe('session cleanup isolation', () => {
       cudyrReportCache(cacheOwner, 'scope:old', true).get('2026-03-01', '2026-03-01')
     ).toBeUndefined();
     expect(dicomImageInfo('dicom:img-1')).toBeUndefined();
+    expect(logger.getEntries()).toEqual([]);
   });
 });

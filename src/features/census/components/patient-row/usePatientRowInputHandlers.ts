@@ -29,6 +29,24 @@ const runHarmonizeEpisodeDemographicsHistory = (params: {
     .catch(() => undefined);
 };
 
+const scheduleHarmonizeIfSaved = (
+  result: PatientRowSaveResult,
+  params: Parameters<typeof runHarmonizeEpisodeDemographicsHistory>[0]
+): void => {
+  if (result === false) return;
+  if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+    void Promise.resolve(result)
+      .then(saved => {
+        if (saved !== false) {
+          runHarmonizeEpisodeDemographicsHistory(params);
+        }
+      })
+      .catch(() => undefined);
+    return;
+  }
+  runHarmonizeEpisodeDemographicsHistory(params);
+};
+
 const CLINICAL_INITIAL_BLOCK_COALESCE_MS = 400;
 const CLINICAL_INITIAL_BLOCK_FIELDS = new Set<PatientRowPatientField>(['pathology']);
 const isClinicalInitialBlockField = (field: PatientRowPatientField): boolean =>
@@ -264,7 +282,7 @@ export const usePatientRowMainInputHandlers = ({
   const handleDemographicsSave = useCallback(
     (updatedFields: PatientRowPatientPatch) => {
       const result = commandHandlers.handleDemographicsSave(updatedFields);
-      runHarmonizeEpisodeDemographicsHistory({
+      scheduleHarmonizeIfSaved(result, {
         currentDate: currentDateString,
         sourcePatient: data,
         updatedFields,
@@ -305,7 +323,7 @@ export const usePatientRowCribInputHandlers = ({
         return result;
       }
 
-      runHarmonizeEpisodeDemographicsHistory({
+      scheduleHarmonizeIfSaved(result, {
         currentDate: currentDateString,
         sourcePatient: data,
         updatedFields,

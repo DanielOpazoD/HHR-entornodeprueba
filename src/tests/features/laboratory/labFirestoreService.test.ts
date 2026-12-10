@@ -83,17 +83,14 @@ describe('labFirestoreService', () => {
     await expect(getLabResults('11.111.111-1')).rejects.toThrow('Invalid lab results document');
   });
 
-  it('downgrades permission-denied cache writes to a warning', async () => {
+  it('downgrades permission-denied cache writes to a warning without logging patient RUT', async () => {
     setDoc.mockRejectedValue({ code: 'permission-denied' });
 
     await saveLabResults('1.000.116-1', 'Raul Araki', details, exams);
 
     expect(loggerMocks.warn).toHaveBeenCalledWith(
       'Lab results persisted only in memory because Firestore rejected the cache write',
-      expect.objectContaining({
-        code: 'permission-denied',
-        rut: '1000116-1',
-      })
+      { code: 'permission-denied' }
     );
     expect(loggerMocks.error).not.toHaveBeenCalledWith(
       'Failed to save lab results to Firestore',

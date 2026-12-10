@@ -176,7 +176,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
       );
     } catch (err) {
       if (selectionRevisionRef.current !== selectionRevision) return;
-      globalPatientSearchLogger.warn(`Failed to load history for ${patient.rut}`, err);
+      globalPatientSearchLogger.warn('Failed to load patient episode history', err);
       setSelectedPatient(prev =>
         prev && prev.master.rut === patient.rut
           ? {
