@@ -1,6 +1,6 @@
 import { formatDateDDMMYYYY as formatDate } from '@/utils/dateDisplayUtils';
 import { resolveSendingRecipients } from '@/features/census/email/controllers/censusEmailRecipientsController';
-import { buildCensusWorkbookPlan } from '@/features/census/email/controllers/censusExcelSheetController';
+import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import {
   buildCensusEmailConfirmationText,
   buildMonthIntegrityDates,

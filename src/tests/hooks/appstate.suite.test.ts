@@ -13,7 +13,7 @@ import {
 import {
   buildCensusWorkbookPlan,
   buildCensusWorkbookSheetDescriptors,
-} from '@/features/census/email/controllers/censusExcelSheetController';
+} from '@/services/exporters/censusExcelSheetPlan';
 import {
   resolveInitialModuleFromLocation,
   resolveModuleFromPathname,

@@ -19,8 +19,10 @@ import {
   type RemoteSyncRuntimeStatus,
 } from '@/services/repositories/repositoryConfig';
 import { dailyRecordObservability } from '@/services/repositories/dailyRecordOperationalTelemetry';
-import { markDailyRecordRemoteConfirmed } from '@/hooks/controllers/dailyRecordFreshnessGateController';
-import { didDailyRecordFreshnessHydrateNewerRemote } from '@/hooks/controllers/dailyRecordFreshnessHydrationController';
+import {
+  didDailyRecordFreshnessHydrateNewerRemote,
+  markDailyRecordRemoteConfirmed,
+} from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import {
   isServerConfirmedRead,
   reconcileDailyRecordQueryResult,

@@ -8,7 +8,7 @@ import clsx from 'clsx';
 import { PatientStatus } from '@/domain/handoff/patientContracts';
 import { ClinicalEventsPanel } from './ClinicalEventsPanel';
 import { MedicalBadge } from '@/components/ui/base/MedicalBadge';
-import type { MedicalBadgeVariant } from '@/shared/ui/medicalBadgeContracts';
+import type { MedicalBadgeVariant } from '@/components/ui/base/MedicalBadge';
 
 interface HandoffDiagnosisCellProps {
   patient: PatientData;

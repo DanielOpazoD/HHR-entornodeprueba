@@ -6,8 +6,12 @@ import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { BEDS } from '@/constants/beds';
 import { getBedTypeForRecord } from '@/utils/bedTypeUtils';
 import { TITLE_STYLE, HEADER_FILL, BORDER_THIN, FREE_FILL, BLOCKED_FILL } from '../styles';
-import { mapBedType, formatAge, formatDateDDMMYYYY } from '../formatters';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import { formatAge } from '@/utils/ageDisplayUtils';
 import { resolveUpcExportLabel } from '@/shared/census/upcBedPolicy';
+
+const mapBedType = (type: string): string =>
+  type.toLowerCase() === 'cuna' ? 'MEDIA' : type.toUpperCase();
 
 export function addCensusTable(
   sheet: Worksheet,

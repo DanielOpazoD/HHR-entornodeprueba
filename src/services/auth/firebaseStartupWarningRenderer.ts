@@ -2,7 +2,9 @@ import {
   getFirebaseStartupWarningCopy,
   type FirebaseStartupWarningCopy,
 } from './firebaseStartupUiPolicy';
-import { firebaseStartupWarningLogger } from '@/services/auth/authLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+
+const firebaseStartupWarningLogger = createScopedLogger('FirebaseStartupWarningRenderer');
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 const ENV_TOKEN_PATTERN =

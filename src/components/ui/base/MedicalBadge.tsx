@@ -1,8 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
-import type { MedicalBadgeVariant } from '@/shared/ui/medicalBadgeContracts';
 
-export type { MedicalBadgeVariant } from '@/shared/ui/medicalBadgeContracts';
+export type MedicalBadgeVariant = 'red' | 'orange' | 'green' | 'blue' | 'slate' | 'pink' | 'purple';
 
 interface MedicalBadgeProps {
   children: React.ReactNode;

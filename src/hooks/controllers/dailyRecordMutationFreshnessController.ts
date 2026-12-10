@@ -8,8 +8,8 @@ import {
   DailyRecordFreshnessGateError,
   ensureDailyRecordRemoteFreshness,
   getDailyRecordLastRemoteConfirmedAt,
+  didDailyRecordFreshnessHydrateNewerRemote,
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
-import { didDailyRecordFreshnessHydrateNewerRemote } from '@/hooks/controllers/dailyRecordFreshnessHydrationController';
 import { PENDING_DAILY_RECORD_PATCH_TTL_MS } from '@/hooks/controllers/dailyRecordPendingPatchController';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';

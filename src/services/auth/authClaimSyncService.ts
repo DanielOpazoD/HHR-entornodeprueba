@@ -4,7 +4,9 @@ import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRu
 import type { FunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { isGeneralLoginRole } from '@/shared/access/roleAccessMatrix';
-import { authClaimSyncLogger } from '@/services/auth/authLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+
+const authClaimSyncLogger = createScopedLogger('AuthClaimSync');
 import { emitAuthOperationalEvent } from '@/services/auth/authOperationalTelemetry';
 
 export type AuthClaimSyncStatus = 'idle' | 'verified' | 'pending' | 'failed';

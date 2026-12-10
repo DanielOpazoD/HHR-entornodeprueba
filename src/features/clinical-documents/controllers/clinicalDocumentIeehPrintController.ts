@@ -11,7 +11,7 @@
  */
 
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
-import type { DischargeFormData } from '@/features/clinical-documents/services/ieehPdfContracts';
+import type { DischargeFormData } from '@/features/clinical-documents/services/ieehPdfSupport';
 import { normalizeCalendarDate } from '@/utils/clinicalDateUtils';
 import { hasNonRutLetter } from '@/utils/rutUtils';
 

@@ -2,8 +2,29 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { calculateAge, formatDateToCL, splitPatientName } from '@/utils/clinicalUtils';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
-import type { DischargeFormData } from './ieehPdfContracts';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+
+export interface DischargeFormData {
+  dischargeDate?: string;
+  dischargeTime?: string;
+  destination?: string;
+  daysOfStay?: number;
+  establishmentName?: string;
+  establishmentCode?: string;
+  diagnosticoPrincipal?: string;
+  cie10Code?: string;
+  condicionEgreso?: string;
+  intervencionQuirurgica?: string;
+  intervencionQuirurgDescrip?: string;
+  intervencionCodigo?: string;
+  procedimiento?: string;
+  procedimientoDescrip?: string;
+  procedimientoCodigo?: string;
+  tratanteApellido1?: string;
+  tratanteApellido2?: string;
+  tratanteNombre?: string;
+  tratanteRut?: string;
+}
 
 const CHAR_SPACING = 1;
 

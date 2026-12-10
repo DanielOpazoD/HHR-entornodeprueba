@@ -19,7 +19,7 @@ import { presentRayenSyncRecovery } from './rayenSyncRecoveryPresentation';
 import type {
   RayenImportCaptureOptions,
   RayenImportTriggerOutcome,
-} from '../hooks/rayenImportCaptureContracts';
+} from '../hooks/useRayenImportCapture';
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 import { rayenSyncExecutionDate } from '../hooks/rayenSyncExecutionState';
 import { buildRayenSyncBarViewModel } from './rayenSyncBarViewModel';

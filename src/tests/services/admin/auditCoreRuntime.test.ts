@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createAuditCoreService } from '@/services/admin/auditCore';
+vi.unmock('@/services/admin/auditService');
+
+import { createAuditCoreService } from '@/services/admin/auditService';
 import {
   enqueueAuditConnectionEntry,
   markAuditConnectionEntrySent,

@@ -11,8 +11,13 @@ import {
   ReferenceArea,
 } from 'recharts';
 import type { LabTrendPoint } from '@/types/domain/labAnalyticsTypes';
-import { formatLabTrendAxisDate, formatLabTrendValue } from './LabTrendChartHelpers';
-import { DASH_PATTERNS, LABEL_OFFSETS, LINE_COLORS } from '../constants/labChartConstants';
+import {
+  DASH_PATTERNS,
+  formatLabTrendAxisDate,
+  formatLabTrendValue,
+  LABEL_OFFSETS,
+  LINE_COLORS,
+} from './LabTrendChartHelpers';
 
 export const StaggeredLabel: React.FC<{
   x?: number;
