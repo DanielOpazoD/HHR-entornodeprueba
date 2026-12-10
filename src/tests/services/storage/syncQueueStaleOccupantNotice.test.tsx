@@ -5,6 +5,7 @@ import { act, render, screen } from '@testing-library/react';
 import { UIProvider } from '@/context/UIContext';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { hasSameBedOccupant } from '@/services/storage/sync/bedOccupantIdentity';
 import { stripStaleOccupantPaths } from '@/services/storage/sync/dayTaskReplayGuard';
 import {
   SYNC_STALE_OCCUPANT_DISCARDED_EVENT,
@@ -69,6 +70,116 @@ describe('stale occupant discard visibility & telemetry', () => {
     expect(stripped?.strippedBedIds).toEqual(['R1']);
     expect(stripped?.task.syncContract?.changedPaths).toEqual([]);
     expect(stripped?.record.beds.R1.pathology).toBe('Diagnóstico vigente');
+  });
+
+  it('preserves queued crib edits when RUT formatting dots/hyphens change, while failing closed when the RUT number changes or crosses with Pasaporte', () => {
+    const date = '2026-08-29';
+    const baseCrib = DataFactory.createMockPatient('R1', {
+      patientName: 'RN Sintetico',
+      rut: '',
+      clinicalEpisodeId: undefined,
+      firstSeenDate: date,
+      admissionDate: date,
+      admissionTime: '07:20',
+      pathology: 'BORRADOR DIAGNOSTICO RN',
+    });
+    const makeCribTask = (payload: ReturnType<typeof DataFactory.createMockDailyRecord>) => ({
+      opId: 'op-crib',
+      type: 'UPDATE_DAILY_RECORD' as const,
+      payload,
+      timestamp: 1,
+      retryCount: 0,
+      status: 'PENDING' as const,
+      key: `daily:${date}`,
+      syncContract: { changedPaths: ['beds.R1.clinicalCrib.pathology'] },
+    });
+
+    // 1. Legacy mother RUT dot-removal: normalized RUT matches, so queued crib edit survives.
+    const legacyDotsLocal = DataFactory.createMockDailyRecord(date, {
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: undefined,
+          firstSeenDate: date,
+          admissionDate: date,
+          admissionTime: '05:40',
+          rut: '11.111.111-1',
+          clinicalCrib: baseCrib,
+        }),
+      },
+    });
+    const legacyNoDotsRemote = DataFactory.createMockDailyRecord(date, {
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: undefined,
+          firstSeenDate: date,
+          admissionDate: date,
+          admissionTime: '05:40',
+          rut: '11111111-1',
+          clinicalCrib: { ...baseCrib, pathology: 'DX INICIAL RN' },
+        }),
+      },
+    });
+    expect(
+      stripStaleOccupantPaths(makeCribTask(legacyDotsLocal), legacyDotsLocal, legacyNoDotsRemote)
+    ).toBeNull();
+
+    // 2. Different RUT number fails closed even if clinicalEpisodeId stayed unchanged.
+    const sameEpisodeDifferentRutLocal = DataFactory.createMockDailyRecord(date, {
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: 'ep_madre_a',
+          rut: '11.111.111-1',
+          clinicalCrib: baseCrib,
+        }),
+      },
+    });
+    const sameEpisodeDifferentRutRemote = DataFactory.createMockDailyRecord(date, {
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: 'ep_madre_a',
+          rut: '12.345.678-5',
+          clinicalCrib: { ...baseCrib, pathology: 'DX INICIAL RN' },
+        }),
+      },
+    });
+    const stripped = stripStaleOccupantPaths(
+      makeCribTask(sameEpisodeDifferentRutLocal),
+      sameEpisodeDifferentRutLocal,
+      sameEpisodeDifferentRutRemote
+    );
+    expect(stripped?.strippedPaths).toEqual(['beds.R1.clinicalCrib.pathology']);
+
+    // 3. RUT never matches Pasaporte, and untyped passport strings never collide with RUTs.
+    expect(
+      hasSameBedOccupant(
+        DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: 'ep_1',
+          documentType: 'RUT',
+          rut: '12.345.678-5',
+        }),
+        DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: 'ep_1',
+          documentType: 'Pasaporte',
+          rut: '12.345.678-5',
+        })
+      )
+    ).toBe(false);
+    expect(
+      hasSameBedOccupant(
+        DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: undefined,
+          firstSeenDate: date,
+          admissionDate: date,
+          rut: '12.345.678-5',
+        }),
+        DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: undefined,
+          firstSeenDate: date,
+          admissionDate: date,
+          rut: 'P123456785',
+        })
+      )
+    ).toBe(false);
   });
 
   it('emits telemetry and browser notice when adoptAuthoritativeDailyRecord strips stale occupant paths', async () => {

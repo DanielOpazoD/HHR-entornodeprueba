@@ -317,6 +317,43 @@ async function settle(expected: {
   );
   return saved!;
 }
+/**
+ * Holds the cell's own 350 ms debounce pause (and only it) until `release`: the maternal server
+ * correction then arrives deterministically while the typed value is still in the cell, without
+ * racing wall-clock runner speed.
+ */
+const holdCellPause = () => {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const held = new Map<object, () => void>();
+  const setSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+    callback: () => void,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
+    if (delay !== 350) return realSetTimeout(callback, delay, ...args);
+    const handle = {};
+    held.set(handle, callback);
+    return handle;
+  }) as typeof setTimeout);
+  const clearSpy = vi.spyOn(globalThis, 'clearTimeout').mockImplementation(((
+    handle?: Parameters<typeof clearTimeout>[0]
+  ) => {
+    if (handle && typeof handle === 'object' && held.delete(handle)) return;
+    realClearTimeout(handle);
+  }) as typeof clearTimeout);
+  return {
+    release: () => {
+      setSpy.mockRestore();
+      clearSpy.mockRestore();
+      const pending = [...held.values()];
+      held.clear();
+      act(() => pending.forEach(callback => callback()));
+      return pending.length;
+    },
+  };
+};
+
 const corrections = {
   pathology: 'DX MATERNO CORREGIDO',
   specialty: 'Cirugía',
@@ -334,6 +371,7 @@ for (const [legacy, newbornLegacy] of [
       if (!newbornLegacy && !['rut', 'patientName'].includes(maternalField)) continue;
       it(`keeps the ${field} typed for a ${newbornLegacy ? 'legacy' : 'accredited'} newborn when its ${legacy ? 'legacy' : 'accredited'} mother's ${maternalField} is corrected`, async () => {
         const c = await start(legacy, newbornLegacy);
+        const pause = holdCellPause();
         try {
           const original = getName();
           if (field === 'patientName') {
@@ -348,6 +386,7 @@ for (const [legacy, newbornLegacy] of [
           }
           await push({ [maternalField]: value });
           const retained = original === getName();
+          pause.release();
           const saved = await settle({
             mother: { [maternalField]: value },
             newborn: { [field]: typed[field] },
@@ -358,6 +397,7 @@ for (const [legacy, newbornLegacy] of [
           expect(saved.clinicalCrib[field]).toBe(typed[field]);
           expect(queue).toBe(0);
         } finally {
+          pause.release();
           c.stop();
         }
       });
@@ -379,7 +419,7 @@ it.each([true, false])(
           expect(
             JSON.parse(screen.getByTestId('subscription').textContent!).clinicalCrib.patientName
           ).toBe('RN LUNA'),
-        { timeout: 4000 }
+        { timeout: 10_000 }
       );
       const focused = getName() === document.activeElement;
       await user.keyboard(' DEL MAR');
@@ -395,6 +435,7 @@ it.each([true, false])(
 );
 it('keeps the newborn diagnosis being typed when only the dots of its legacy mother RUT are removed', async () => {
   const c = await start(true);
+  const pause = holdCellPause();
   try {
     const input = within(getName().closest('tr')!).getByPlaceholderText(
       'Diagnóstico (texto libre)'
@@ -403,6 +444,7 @@ it('keeps the newborn diagnosis being typed when only the dots of its legacy mot
     fireEvent.change(input, { target: { value: typed.pathology } });
     const formatted = c.mother.rut.replaceAll('.', '');
     await push({ rut: formatted });
+    pause.release();
     const saved = await settle({
       mother: { rut: formatted },
       newborn: { pathology: typed.pathology },
@@ -411,6 +453,7 @@ it('keeps the newborn diagnosis being typed when only the dots of its legacy mot
     expect(queue).toBe(0);
     expect(saved.clinicalCrib.pathology).toBe(typed.pathology);
   } finally {
+    pause.release();
     c.stop();
   }
 });

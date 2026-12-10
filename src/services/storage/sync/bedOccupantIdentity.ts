@@ -9,10 +9,14 @@ const hasIdentity = (patient: PatientData | undefined): boolean =>
     )
   );
 
-const documentOf = (patient: PatientData): string =>
-  `${patient.documentType ?? 'RUT'}:${String(patient.rut ?? '')
+const documentOf = (patient: PatientData): string => {
+  const type = patient.documentType === 'Pasaporte' ? 'Pasaporte' : 'RUT';
+  const raw = String(patient.rut ?? '')
     .trim()
-    .toUpperCase()}`;
+    .toUpperCase();
+  const normalized = type === 'RUT' ? raw.replace(/[.\-\s]/g, '') : raw;
+  return `${type}:${normalized}`;
+};
 
 /** Both slots empty, or the same patient and episode. A RUT never matches a passport. */
 export const hasSameBedOccupant = (
