@@ -74,7 +74,7 @@ export const MoaSequence = ({
         </span>
       )}
       <img
-        src={`/images/moa/moa-${scene}-v2.png`}
+        src={`/images/moa/moa-${scene}-v2.webp`}
         alt=""
         width={1728}
         height={168}
