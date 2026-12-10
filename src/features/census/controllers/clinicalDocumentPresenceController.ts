@@ -87,3 +87,15 @@ export const countActiveClinicalDocumentsByBed = (
   }
   return counts;
 };
+
+/** Maps server-aggregated per-episode document counts to occupied census beds. */
+export const mapClinicalDocumentCountsToBeds = (
+  bindings: BedEpisodeBinding[],
+  countsByEpisode: Record<string, number>
+): ClinicalDocumentCountsByBed => {
+  const counts: Record<string, number> = {};
+  for (const binding of bindings) {
+    counts[binding.bedId] = countsByEpisode[binding.episodeKey] ?? 0;
+  }
+  return counts;
+};

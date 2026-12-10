@@ -34,10 +34,10 @@ it('retries the module import on the next query after a transient import failure
   await waitFor(() => expect(queryClient.getQueryCache().getAll()[0].state.status).toBe('error'));
 
   vi.doMock('@/application/clinical-documents/clinicalDocumentUseCases', () => ({
-    executeListClinicalDocumentsByEpisodeKeys: vi.fn().mockResolvedValue({
+    executeCountClinicalDocumentsByEpisodeKeys: vi.fn().mockResolvedValue({
       status: 'success',
       issues: [],
-      data: [{ status: 'draft', episodeKey: '1-9__2026-03-05', patientRut: '1-9' }],
+      data: { '1-9__2026-03-05': 1 },
     }),
   }));
   await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });

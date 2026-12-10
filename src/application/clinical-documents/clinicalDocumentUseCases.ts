@@ -4,7 +4,6 @@ import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
 } from '@/domain/clinical-documents/entities';
-import { resolveClinicalDocumentPatientIdentifier } from '@/domain/clinical-episode/clinicalEpisode';
 import { appendClinicalDocumentVersionHistory } from '@/domain/clinical-documents/versionHistory';
 import {
   createApplicationFailed,
@@ -24,6 +23,7 @@ export type ClinicalDocumentPort = Pick<
   | 'get'
   | 'listByEpisode'
   | 'listByEpisodeKeys'
+  | 'countByEpisodeKeys'
   | 'saveDraft'
   | 'createDraft'
   | 'delete'
@@ -73,23 +73,7 @@ const appendVersionAudit = (
   };
 };
 
-type CachedClinicalDocumentPresenceEntry = {
-  status: string;
-  episodeKey: string;
-  patientRut?: string;
-};
-
-const arePresenceEntriesEqual = (
-  left: readonly CachedClinicalDocumentPresenceEntry[],
-  right: readonly CachedClinicalDocumentPresenceEntry[]
-): boolean =>
-  left.length === right.length &&
-  left.every(
-    (entry, index) =>
-      entry.status === right[index]?.status &&
-      entry.episodeKey === right[index]?.episodeKey &&
-      entry.patientRut === right[index]?.patientRut
-  );
+export type CachedClinicalDocumentCountsByEpisode = Record<string, number>;
 
 const buildPresenceFiltersForEpisode = (episodeKey: string): QueryFilters => {
   const prefix = queryKeys.clinicalDocuments.presence;
@@ -119,21 +103,19 @@ export const reconcileClinicalDocumentPresenceForEpisode = (
   if (!normalizedEpisodeKey) return;
 
   const filters = buildPresenceFiltersForEpisode(normalizedEpisodeKey);
-  const nextEntries: CachedClinicalDocumentPresenceEntry[] = records
-    .filter(record => record.episodeKey === normalizedEpisodeKey)
-    .map(record => ({
-      status: record.status,
-      episodeKey: record.episodeKey,
-      patientRut: resolveClinicalDocumentPatientIdentifier(record),
-    }));
+  const nextCount = records.filter(
+    record => record.episodeKey === normalizedEpisodeKey && record.status !== 'archived'
+  ).length;
 
-  queryClient.setQueriesData<CachedClinicalDocumentPresenceEntry[]>(filters, current => {
-    if (!Array.isArray(current)) return current;
-    const existingForEpisode = current.filter(entry => entry.episodeKey === normalizedEpisodeKey);
-    if (arePresenceEntriesEqual(existingForEpisode, nextEntries)) {
+  queryClient.setQueriesData<CachedClinicalDocumentCountsByEpisode>(filters, current => {
+    if (!current || typeof current !== 'object' || Array.isArray(current)) return current;
+    if (current[normalizedEpisodeKey] === nextCount) {
       return current;
     }
-    return [...current.filter(entry => entry.episodeKey !== normalizedEpisodeKey), ...nextEntries];
+    return {
+      ...current,
+      [normalizedEpisodeKey]: nextCount,
+    };
   });
 };
 
@@ -152,6 +134,28 @@ export const executeCreateClinicalDocumentDraft = async (
       {
         kind: 'unknown',
         message: error instanceof Error ? error.message : 'No se pudo crear el borrador clínico.',
+      },
+    ]);
+  }
+};
+
+export const executeCountClinicalDocumentsByEpisodeKeys = async (
+  episodeKeys: string[],
+  hospitalId?: string,
+  dependencies: ClinicalDocumentUseCaseDependencies = {}
+): Promise<ApplicationOutcome<Record<string, number>>> => {
+  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
+  try {
+    const counts = await clinicalDocumentPort.countByEpisodeKeys(episodeKeys, hospitalId);
+    return createApplicationSuccess(counts);
+  } catch (error) {
+    return createApplicationFailed({}, [
+      {
+        kind: 'unknown',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'No se pudo consultar el conteo de documentos clínicos.',
       },
     ]);
   }

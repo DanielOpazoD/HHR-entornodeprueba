@@ -266,6 +266,44 @@ export const ClinicalDocumentRepository = {
     return normalizeReadDocuments(chunkedResults.flat());
   },
 
+  async countByEpisodeKeys(
+    episodeKeys: string[],
+    hospitalId: string = getActiveHospitalId()
+  ): Promise<Record<string, number>> {
+    const sanitizedEpisodeKeys = normalizeEpisodeKeys(episodeKeys);
+    if (sanitizedEpisodeKeys.length === 0) {
+      return {};
+    }
+    if (!isFirestoreEnabled()) {
+      const localDocs = readLocalHospitalDocuments(hospitalId);
+      const counts: Record<string, number> = Object.fromEntries(
+        sanitizedEpisodeKeys.map(key => [key, 0])
+      );
+      for (const document of localDocs) {
+        if (document.status === 'archived') continue;
+        if (Object.prototype.hasOwnProperty.call(counts, document.episodeKey)) {
+          counts[document.episodeKey] = (counts[document.episodeKey] ?? 0) + 1;
+        }
+      }
+      return counts;
+    }
+
+    const countDocs = firestoreDb.countDocs?.bind(firestoreDb);
+    if (!countDocs) {
+      throw new Error('Firestore provider does not support countDocs aggregation.');
+    }
+    const collectionPath = getClinicalDocumentsCollectionPath(hospitalId);
+    const entries = await Promise.all(
+      sanitizedEpisodeKeys.map(async episodeKey => {
+        const count = await countDocs(collectionPath, {
+          where: [{ field: 'episodeKey', operator: '==', value: episodeKey }],
+        });
+        return [episodeKey, count] as const;
+      })
+    );
+    return Object.fromEntries(entries);
+  },
+
   async get(
     documentId: string,
     hospitalId: string = getActiveHospitalId()

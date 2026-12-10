@@ -445,10 +445,10 @@ describe('clinicalDocumentUseCases', () => {
         draft.episodeKey,
         'other-episode',
       ];
-      queryClient.setQueryData(presenceQueryKey, [
-        { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
-        { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
-      ]);
+      queryClient.setQueryData(presenceQueryKey, {
+        [draft.episodeKey]: 1,
+        'other-episode': 1,
+      });
 
       let emitSnapshot: ((docs: ClinicalDocumentRecord[], confirmed?: boolean) => void) | undefined;
       const clinicalDocumentPort = {
@@ -469,23 +469,24 @@ describe('clinicalDocumentUseCases', () => {
 
         // Unconfirmed cache empty snapshot must not wipe the census badge cache.
         emitSnapshot?.([], false);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
-          { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
-          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
-        ]);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
+          [draft.episodeKey]: 1,
+          'other-episode': 1,
+        });
 
-        // Confirmed empty server snapshot clears only the target episode from presence cache.
+        // Confirmed empty server snapshot clears only the target episode count in presence cache.
         emitSnapshot?.([], true);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
-          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
-        ]);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
+          [draft.episodeKey]: 0,
+          'other-episode': 1,
+        });
 
-        // Confirmed non-empty snapshot restores the episode entry with resolved identity.
+        // Confirmed non-empty snapshot restores the episode count.
         emitSnapshot?.([draft], true);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
-          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
-          { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
-        ]);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
+          [draft.episodeKey]: 1,
+          'other-episode': 1,
+        });
 
         unsubscribe();
 
@@ -498,10 +499,10 @@ describe('clinicalDocumentUseCases', () => {
           { clinicalDocumentPort }
         );
         emitSnapshot?.([], true);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual([
-          { status: 'draft', episodeKey: 'other-episode', patientRut: '22.222.222-2' },
-          { status: 'draft', episodeKey: draft.episodeKey, patientRut: draft.patientRut },
-        ]);
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
+          [draft.episodeKey]: 1,
+          'other-episode': 1,
+        });
         localUnsubscribe();
       } finally {
         setFirestoreEnabled(true);

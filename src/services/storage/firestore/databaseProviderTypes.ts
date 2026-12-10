@@ -30,6 +30,9 @@ export interface IDatabaseProvider {
   /** Get multiple documents matching constraints */
   getDocs<T>(collectionName: string, options?: QueryOptions): Promise<T[]>;
 
+  /** Count documents matching constraints without downloading document bodies */
+  countDocs?(collectionName: string, options?: QueryOptions): Promise<number>;
+
   /** Set (create or overwrite) a document */
   setDoc<T>(
     collectionName: string,

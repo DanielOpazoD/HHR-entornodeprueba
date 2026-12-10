@@ -4,6 +4,7 @@ import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entitie
 vi.mock('@/services/storage/firestore', () => ({
   firestoreDb: {
     getDocs: vi.fn(),
+    countDocs: vi.fn(),
     getDoc: vi.fn(),
     setDoc: vi.fn(),
     updateDoc: vi.fn(),
@@ -294,5 +295,26 @@ describe('ClinicalDocumentRepository.listByEpisodeKeys', () => {
         content: 'Contenido inicial.',
       }),
     ]);
+  });
+
+  it('counts episode documents via server aggregation without downloading or Zod-parsing bodies', async () => {
+    const runtimeContracts = await import('@/domain/clinical-documents/runtimeContracts');
+    const parseSpy = vi.spyOn(runtimeContracts, 'safeParseClinicalDocumentRecord');
+    const countDocsMock = vi.mocked(firestoreDb.countDocs!);
+    countDocsMock.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+
+    const counts = await ClinicalDocumentRepository.countByEpisodeKeys(
+      ['rut-1__2026-03-01', 'rut-2__2026-03-02', 'rut-1__2026-03-01'],
+      'hhr'
+    );
+
+    expect(counts).toEqual({
+      'rut-1__2026-03-01': 2,
+      'rut-2__2026-03-02': 0,
+    });
+    expect(firestoreDb.countDocs).toHaveBeenCalledTimes(2);
+    expect(firestoreDb.getDocs).not.toHaveBeenCalled();
+    expect(parseSpy).not.toHaveBeenCalled();
+    parseSpy.mockRestore();
   });
 });
