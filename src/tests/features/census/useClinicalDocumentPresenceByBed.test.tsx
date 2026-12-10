@@ -4,7 +4,7 @@ import { focusManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
-import { executeListClinicalDocumentsByEpisodeKeys } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { executeCountClinicalDocumentsByEpisodeKeys } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import {
   createQueryClientTestWrapper,
   alwaysRefetchDefaults,
@@ -14,7 +14,7 @@ import { BedType } from '@/types/domain/beds';
 const warnMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', () => ({
-  executeListClinicalDocumentsByEpisodeKeys: vi.fn(),
+  executeCountClinicalDocumentsByEpisodeKeys: vi.fn(),
 }));
 
 vi.mock('@/services/utils/loggerService', () => ({
@@ -42,9 +42,9 @@ describe('useClinicalDocumentPresenceByBed', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys).mockResolvedValue({
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValue({
       status: 'success',
-      data: [],
+      data: {},
       issues: [],
     });
   });
@@ -62,11 +62,13 @@ describe('useClinicalDocumentPresenceByBed', () => {
     );
 
     expect(result.current).toEqual({});
-    expect(executeListClinicalDocumentsByEpisodeKeys).not.toHaveBeenCalled();
+    expect(executeCountClinicalDocumentsByEpisodeKeys).not.toHaveBeenCalled();
   });
 
   it('leaves the count unknown when the first read fails', async () => {
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys).mockRejectedValueOnce(new Error('denied'));
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockRejectedValueOnce(
+      new Error('denied')
+    );
     const { wrapper, queryClient } = createQueryClientTestWrapper();
 
     const { result } = renderHook(
@@ -85,21 +87,15 @@ describe('useClinicalDocumentPresenceByBed', () => {
   });
 
   it('keeps confirmed document indicators during a failed refresh and recovers on success', async () => {
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys)
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys)
       .mockResolvedValueOnce({
         status: 'success',
-        data: [
-          {
-            status: 'draft',
-            episodeKey: '1-9__2026-03-05',
-            patientRut: '1-9',
-          },
-        ] as never,
+        data: { '1-9__2026-03-05': 1 },
         issues: [],
       })
       .mockResolvedValueOnce({
         status: 'failed',
-        data: [],
+        data: {},
         userSafeMessage: 'No se pudo actualizar la presencia documental.',
         issues: [{ kind: 'unknown', message: 'temporary failure' }],
       });
@@ -117,7 +113,7 @@ describe('useClinicalDocumentPresenceByBed', () => {
     await waitFor(() => expect(result.current.R1).toBe(1));
     await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });
 
-    expect(executeListClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
     expect(result.current.R1).toBe(1);
     expect(warnMock).toHaveBeenCalledWith(
       'Failed to resolve clinical document presence',
@@ -128,30 +124,17 @@ describe('useClinicalDocumentPresenceByBed', () => {
     await waitFor(() => expect(result.current.R1).toBe(0));
   });
 
-  it('caches only presence fields and keeps badge data stable when document content changes', async () => {
-    const presence = { status: 'draft', episodeKey: '1-9__2026-03-05', patientRut: '1-9' };
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys)
+  it('caches only episode counts and keeps badge data stable when counts do not change', async () => {
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys)
       .mockResolvedValueOnce({
         status: 'success',
         issues: [],
-        data: [
-          {
-            ...presence,
-            renderedText: 'Primera versión sintética',
-            versionHistory: [{ version: 1 }],
-          },
-        ] as never,
+        data: { '1-9__2026-03-05': 1 },
       })
       .mockResolvedValueOnce({
         status: 'success',
         issues: [],
-        data: [
-          {
-            ...presence,
-            renderedText: 'Segunda versión sintética',
-            versionHistory: [{ version: 1 }, { version: 2 }],
-          },
-        ] as never,
+        data: { '1-9__2026-03-05': 1 },
       });
     const { wrapper, queryClient } = createQueryClientTestWrapper();
     const { result } = renderHook(
@@ -167,23 +150,17 @@ describe('useClinicalDocumentPresenceByBed', () => {
     const query = queryClient.getQueryCache().getAll()[0];
     const cached = query.state.data;
     const badges = result.current;
-    expect(cached).toEqual([presence]);
+    expect(cached).toEqual({ '1-9__2026-03-05': 1 });
     await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });
-    expect(executeListClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
     expect(query.state.data).toBe(cached);
     expect(result.current).toBe(badges);
   });
 
-  it('does not mark a bed as having documents when the returned document rut belongs to another patient', async () => {
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
+  it('defaults beds without matching episode count to zero', async () => {
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
       status: 'success',
-      data: [
-        {
-          status: 'draft',
-          episodeKey: '1-9__2026-03-05',
-          patientRut: '10.000.102-0',
-        },
-      ] as never,
+      data: { '10.000.102-0__2026-03-05': 3 },
       issues: [],
     });
     const { wrapper } = createQueryClientTestWrapper();
@@ -203,16 +180,10 @@ describe('useClinicalDocumentPresenceByBed', () => {
     });
   });
 
-  it('marks a bed as having documents when the returned document rut matches the current patient', async () => {
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
+  it('marks a bed with the aggregated count for its episode key', async () => {
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
       status: 'success',
-      data: [
-        {
-          status: 'draft',
-          episodeKey: '1-9__2026-03-05',
-          patientRut: '1-9',
-        },
-      ] as never,
+      data: { '1-9__2026-03-05': 2 },
       issues: [],
     });
     const { wrapper } = createQueryClientTestWrapper();
@@ -228,14 +199,14 @@ describe('useClinicalDocumentPresenceByBed', () => {
     );
 
     await waitFor(() => {
-      expect(result.current).toEqual({ R1: 1 });
+      expect(result.current).toEqual({ R1: 2 });
     });
   });
 
-  it('prefers userSafeMessage when the presence listing fails with a typed outcome', async () => {
-    vi.mocked(executeListClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
+  it('prefers userSafeMessage when the presence count fails with a typed outcome', async () => {
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
       status: 'failed',
-      data: [],
+      data: {},
       userSafeMessage: 'La presencia documental no está disponible temporalmente.',
       issues: [{ kind: 'unknown', message: 'raw failure' }],
     });
@@ -266,7 +237,7 @@ describe('useClinicalDocumentPresenceByBed', () => {
     const { queryClient, wrapper } = createQueryClientTestWrapper({
       config: { defaultOptions: alwaysRefetchDefaults },
     });
-    const reads = () => vi.mocked(executeListClinicalDocumentsByEpisodeKeys).mock.calls.length;
+    const reads = () => vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mock.calls.length;
     const returnToTab = () =>
       act(() => {
         focusManager.setFocused(false);

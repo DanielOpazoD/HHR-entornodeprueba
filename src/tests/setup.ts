@@ -180,6 +180,7 @@ vi.mock('firebase/firestore', () => {
     doc: vi.fn(() => ({ id: 'mock-doc-path' })),
     getDoc: vi.fn().mockResolvedValue(mockSnap),
     getDocFromServer: vi.fn().mockResolvedValue(mockSnap),
+    getCountFromServer: vi.fn().mockResolvedValue({ data: () => ({ count: 0 }) }),
     getDocs: vi.fn().mockResolvedValue({ docs: [], empty: true, size: 0 }),
     getDocsFromServer: vi.fn().mockResolvedValue({
       docs: [],

@@ -13,6 +13,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  type getCountFromServer,
   type QuerySnapshot,
   type DocumentReference,
   type Firestore,
@@ -26,6 +27,7 @@ export interface FirestoreProviderApi {
   collection: typeof collection;
   deleteDoc: typeof deleteDoc;
   doc: typeof doc;
+  getCountFromServer?: typeof getCountFromServer;
   getDoc: typeof getDoc;
   getDocs: typeof getDocs;
   getDocsFromServer?: typeof getDocsFromServer;
@@ -137,6 +139,16 @@ export class FirestoreProvider implements IDatabaseProvider {
       throw new Error('Server read unavailable: Firestore returned cached results.');
     }
     return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }) as T);
+  }
+
+  async countDocs(collectionName: string, options?: QueryOptions): Promise<number> {
+    const firestore = await this.resolveFirestoreInstanceAsync();
+    const constraints = this.buildConstraints(options);
+    const collectionRef = this.api.collection(firestore, collectionName);
+    const readCount =
+      this.api.getCountFromServer ?? (await import('firebase/firestore')).getCountFromServer;
+    const snapshot = await readCount(this.api.query(collectionRef, ...constraints));
+    return snapshot.data().count;
   }
 
   async setDoc<T>(
