@@ -15,9 +15,6 @@ const runGuard = (files = {}) => {
     'package.json': JSON.stringify({ engines: { node: '22.x' } }),
     'functions/package.json': JSON.stringify({ engines: { node: '22' } }),
     'netlify.toml': '[build.environment]\nNODE_VERSION = "22"\n',
-    'docs/RUNBOOK_NETLIFY_SERVERLESS_DEPLOY.md': '',
-    'docs/RUNBOOK_AI_PROVIDER_OPERATIONS.md': '',
-    'netlify/functions/operational-telemetry.ts': 'export const handler = () => {};',
     ...files,
   };
   for (const [file, content] of Object.entries(tree)) {

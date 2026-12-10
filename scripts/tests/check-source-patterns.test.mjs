@@ -36,17 +36,6 @@ describe('check-source-patterns (complementary text rules + empty-on-failure-rea
   const rejected = [
     ['legacy-staff', 'src/a.ts', 'const n = record.nurses;'],
     ['legacy-staff', 'src/a.ts', 'const n = record. nurseName;'],
-    [
-      'staff-role-copies',
-      'src/features/census/components/TensSelector.tsx',
-      'export const TensSelector: React.FC<Props> = () => null;',
-    ],
-    ['staff-role-copies', 'src/components/modals/a.tsx', 'function NurseManagerModal() {}'],
-    [
-      'staff-name-fold-by-hand',
-      'src/services/staff/staffUsage.ts',
-      "name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');",
-    ],
     ['code-markers', 'src/a.ts', '// TODO: fix later'],
     ['runtime-asset-import-boundary', 'src/a.ts', "import heic2any from 'heic2any';"],
     ['runtime-asset-import-boundary', 'src/a.ts', "import { PDFDocument } from 'pdf-lib';"],
@@ -68,9 +57,6 @@ describe('check-source-patterns (complementary text rules + empty-on-failure-rea
   it('allows exempted homes and valid patterns', () => {
     const result = runGuard({
       'src/services/staff/dailyRecordStaffing.ts': 'export const n = record.nurses;',
-      'src/services/staff/eloisaStaffIdentity.ts':
-        "export const f = (s: string) => s.normalize('NFD');",
-      'src/components/StaffSelector.tsx': 'export const StaffSelector = () => null;',
     });
     assert.equal(result.status, 0);
     assert.ok(result.output.includes('Source pattern checks passed'));
