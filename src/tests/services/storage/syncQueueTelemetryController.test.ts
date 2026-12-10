@@ -3,6 +3,7 @@ import {
   buildSyncQueueTelemetryFromRows,
   recordSyncQueueBudgetTelemetry,
   recordSyncQueueTruthSelectionTelemetry,
+  resetSyncQueueBudgetTelemetryState,
 } from '@/services/storage/sync/syncQueueTelemetryController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { sanitizeSyncContractForOperationalSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
@@ -26,6 +27,7 @@ const baseTask = (overrides: Partial<SyncTask> = {}): SyncTask => ({
 describe('syncQueueTelemetryController', () => {
   beforeEach(() => {
     mockRecordOperationalTelemetry.mockClear();
+    resetSyncQueueBudgetTelemetryState();
   });
 
   it('builds degraded telemetry when retrying reaches warning threshold', () => {
@@ -90,20 +92,25 @@ describe('syncQueueTelemetryController', () => {
     expect(telemetry.runtimeState).toBe('blocked');
   });
 
-  it('records budget telemetry only when queue exceeds operational thresholds', () => {
-    recordSyncQueueBudgetTelemetry({
+  it('records budget telemetry only on state transitions and deduplicates repeated polls', () => {
+    const degradedSnapshot = {
       pending: 1,
       failed: 0,
       conflict: 0,
       retrying: 1,
       oldestPendingAgeMs: 1000,
       batchSize: 25,
-      pendingBudgetState: 'ok',
-      oldestPendingBudgetState: 'ok',
-      retryingBudgetState: 'warning',
-      runtimeState: 'degraded',
-    });
+      pendingBudgetState: 'ok' as const,
+      oldestPendingBudgetState: 'ok' as const,
+      retryingBudgetState: 'warning' as const,
+      runtimeState: 'degraded' as const,
+    };
 
+    recordSyncQueueBudgetTelemetry(degradedSnapshot, { ownerKey: 'user:a' });
+    recordSyncQueueBudgetTelemetry(degradedSnapshot, { ownerKey: 'user:a' });
+    recordSyncQueueBudgetTelemetry(degradedSnapshot, { ownerKey: 'user:a' });
+
+    expect(mockRecordOperationalTelemetry).toHaveBeenCalledTimes(1);
     expect(mockRecordOperationalTelemetry).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'sync',
@@ -112,6 +119,28 @@ describe('syncQueueTelemetryController', () => {
         runtimeState: 'degraded',
       })
     );
+
+    // A genuine state escalation emits once more.
+    recordSyncQueueBudgetTelemetry(
+      { ...degradedSnapshot, failed: 1, runtimeState: 'blocked' },
+      { ownerKey: 'user:a' }
+    );
+    expect(mockRecordOperationalTelemetry).toHaveBeenCalledTimes(2);
+
+    // Recovery to ok resets the transition guard so a later degradation emits again.
+    recordSyncQueueBudgetTelemetry(
+      {
+        ...degradedSnapshot,
+        retrying: 0,
+        retryingBudgetState: 'ok',
+        runtimeState: 'ok',
+      },
+      { ownerKey: 'user:a' }
+    );
+    expect(mockRecordOperationalTelemetry).toHaveBeenCalledTimes(2);
+
+    recordSyncQueueBudgetTelemetry(degradedSnapshot, { ownerKey: 'user:a' });
+    expect(mockRecordOperationalTelemetry).toHaveBeenCalledTimes(3);
   });
 
   it('sanitizes client and tab identifiers in operational sync snapshots', () => {

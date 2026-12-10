@@ -426,4 +426,25 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
     }
     return { rows, foreignCount };
   },
+  async countAlertTasks(ownerKey) {
+    const [totalFailed, totalConflict] = await Promise.all([
+      hospitalDB.syncQueue.where('status').equals('FAILED').count(),
+      hospitalDB.syncQueue.where('status').equals('CONFLICT').count(),
+    ]);
+    if (totalFailed === 0 && totalConflict === 0) {
+      return { failed: 0, conflict: 0 };
+    }
+    const [failedRows, conflictRows] = await Promise.all([
+      totalFailed > 0
+        ? hospitalDB.syncQueue.where('status').equals('FAILED').toArray()
+        : Promise.resolve([]),
+      totalConflict > 0
+        ? hospitalDB.syncQueue.where('status').equals('CONFLICT').toArray()
+        : Promise.resolve([]),
+    ]);
+    return {
+      failed: failedRows.filter(task => matchesOwner(ownerKey, task.ownerKey)).length,
+      conflict: conflictRows.filter(task => matchesOwner(ownerKey, task.ownerKey)).length,
+    };
+  },
 });

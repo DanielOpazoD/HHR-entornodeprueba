@@ -8,7 +8,8 @@ export interface SyncQueueAlertCounts {
 }
 
 const EMPTY_COUNTS: SyncQueueAlertCounts = { failed: 0, conflict: 0 };
-const POLL_INTERVAL_MS = 6_000;
+// Alerts refresh immediately on store/broadcast/visibility events; polling is only a safety net.
+const POLL_INTERVAL_MS = 30_000;
 
 export const useSyncQueueAlertCounts = (enabled = true): SyncQueueAlertCounts => {
   const [counts, setCounts] = useState<SyncQueueAlertCounts>(EMPTY_COUNTS);
@@ -26,8 +27,8 @@ export const useSyncQueueAlertCounts = (enabled = true): SyncQueueAlertCounts =>
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       inFlight = true;
       try {
-        const { getSyncQueueStats } = await import('@/services/storage/sync');
-        const stats = await getSyncQueueStats();
+        const { getSyncQueueAlertCounts } = await import('@/services/storage/sync');
+        const stats = await getSyncQueueAlertCounts();
         if (cancelled) return;
         setCounts(prev =>
           prev.failed === stats.failed && prev.conflict === stats.conflict

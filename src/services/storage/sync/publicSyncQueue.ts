@@ -140,6 +140,32 @@ export const isConflictSyncError = (error: unknown): boolean =>
   classifySyncError(error).category === 'conflict';
 export const isRetryableSyncError = (error: unknown): boolean => classifySyncError(error).retryable;
 
+export const getSyncQueueAlertCounts = async (): Promise<{
+  failed: number;
+  conflict: number;
+}> => {
+  try {
+    const session = captureReadSession();
+    return await runWithIndexedDbConnectionRecovery(
+      async () => {
+        const counts = await syncQueueEngine.getAlertCounts();
+        session.assertCurrent();
+        return counts;
+      },
+      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
+    );
+  } catch (error) {
+    if (!(error instanceof SyncSessionChangedError)) {
+      syncObservability.logger.warn('Failed to read queue alert counts', error);
+      recordSyncRuntimeReadFailure('sync_queue_stats_unavailable', error, {
+        source: 'public_sync_queue',
+        scope: 'alert_counts',
+      });
+    }
+    return { failed: 0, conflict: 0 };
+  }
+};
+
 export const getSyncQueueStats = async (): Promise<{
   pending: number;
   failed: number;

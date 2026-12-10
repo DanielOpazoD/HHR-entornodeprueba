@@ -212,13 +212,39 @@ export const recordSyncQueueStaleOccupantDiscardedTelemetry = (
   });
 };
 
+let lastRecordedBudgetSignature: string | null = null;
+
+export const resetSyncQueueBudgetTelemetryState = (): void => {
+  lastRecordedBudgetSignature = null;
+};
+
+const buildBudgetSignature = (telemetry: SyncQueueTelemetry, ownerKey?: unknown): string =>
+  [
+    telemetry.runtimeState,
+    telemetry.pendingBudgetState ?? 'ok',
+    telemetry.oldestPendingBudgetState,
+    telemetry.directQueueBudgetState ?? 'ok',
+    telemetry.retryingBudgetState,
+    telemetry.failed,
+    telemetry.conflict,
+    telemetry.retrying,
+    String(ownerKey ?? ''),
+  ].join('|');
+
 export const recordSyncQueueBudgetTelemetry = (
   telemetry: SyncQueueTelemetry,
   context: Record<string, unknown> = {}
 ): void => {
   if (telemetry.runtimeState === 'ok') {
+    lastRecordedBudgetSignature = null;
     return;
   }
+
+  const signature = buildBudgetSignature(telemetry, context.ownerKey);
+  if (signature === lastRecordedBudgetSignature) {
+    return;
+  }
+  lastRecordedBudgetSignature = signature;
 
   recordOperationalTelemetry({
     category: 'sync',
