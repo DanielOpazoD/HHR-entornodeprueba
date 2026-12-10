@@ -150,4 +150,36 @@ describe('netlify security headers', () => {
     expect(content).toContain('url.origin === self.location.origin');
     expect(content).toContain("request.destination === 'image'");
   });
+
+  it('caches public non-hashed static assets with stale-while-revalidate without relaxing entry no-cache rules', () => {
+    const content = readFileSync('netlify.toml', 'utf-8');
+
+    for (const route of [
+      '/vendor/*',
+      '/images/*',
+      '/avatars/*',
+      '/data/*',
+      '/moa-library/assets/*',
+    ]) {
+      const headers = extractHeaderBlock(content, route);
+      expect(headers, route).toContain(
+        'Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"'
+      );
+      expect(headers, route).not.toContain('immutable');
+    }
+
+    const docsHeaders = extractHeaderBlock(content, '/docs/*');
+    expect(docsHeaders).toContain(
+      'Cache-Control = "public, max-age=3600, stale-while-revalidate=86400"'
+    );
+    expect(docsHeaders).not.toContain('immutable');
+
+    expect(extractHeaderBlock(content, '/index.html')).toContain('Cache-Control = "no-cache"');
+    expect(extractHeaderBlock(content, '/version.json')).toContain(
+      'Cache-Control = "no-cache, no-store, must-revalidate"'
+    );
+    expect(extractHeaderBlock(content, '/runtime-contract.json')).toContain(
+      'Cache-Control = "no-cache, no-store, must-revalidate"'
+    );
+  });
 });

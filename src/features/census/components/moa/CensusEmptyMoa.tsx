@@ -60,7 +60,7 @@ export const CensusEmptyMoa: React.FC = () => {
         setPending(false);
       }
     }, 10_000);
-    candidate.src = `/images/moa/moa-${moaScenes[next] ?? 'wave'}-v2.png`;
+    candidate.src = `/images/moa/moa-${moaScenes[next] ?? 'wave'}-v2.webp`;
   };
   return (
     <button

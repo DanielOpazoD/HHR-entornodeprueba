@@ -664,4 +664,40 @@ describe('chunkingPolicy', () => {
 
     expect(rewriteLucideNamedImports("import React from 'react';", exportMap)).toBeNull();
   });
+
+  it('keeps online-only signature, excel validation and clinical-document modules out of offline-shared chunks', () => {
+    const graphWithSharedImporters = (id: string) =>
+      ({
+        getModuleIds: () => [id],
+        getModuleInfo: (moduleId: string) =>
+          moduleId === id
+            ? {
+                id,
+                isEntry: false,
+                importedIds: [],
+                dynamicImporters: [],
+                importers: [
+                  '/repo/src/features/census/components/exam-request/ExamRequestForm.tsx',
+                  '/repo/src/features/census/components/imaging-request/ImagingViewer.tsx',
+                ],
+              }
+            : null,
+      }) as unknown as Parameters<typeof chunkForModule>[1];
+
+    for (const modulePath of [
+      '/repo/src/utils/signatureImageUtils.ts',
+      '/repo/src/utils/signaturePlacementUtils.ts',
+      '/repo/src/utils/excelValidation.ts',
+      '/repo/src/components/shared/DraggableSignatureBox.tsx',
+      '/repo/src/components/shared/DraggableInlineSignatureItem.tsx',
+      '/repo/src/domain/clinical-documents/versionHistory.ts',
+      '/repo/src/domain/clinical-documents/runtimeContracts.ts',
+      '/repo/src/domain/clinical-documents/compatibility.ts',
+    ]) {
+      expect(
+        chunkForModule(modulePath, graphWithSharedImporters(modulePath)),
+        modulePath
+      ).toBeUndefined();
+    }
+  });
 });
