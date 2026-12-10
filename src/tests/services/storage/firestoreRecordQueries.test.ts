@@ -58,6 +58,7 @@ import { getDoc, getDocFromServer, getDocsFromServer, onSnapshot } from 'firebas
 import {
   CensusMonthUnavailableError,
   getRecordFromFirestore,
+  getPreviousRecordDateFromFirestore,
   getRecordFromFirestoreDetailed,
   getRecordPagesFromFirestore,
   getRecordsRangeFromFirestore,
@@ -243,6 +244,18 @@ describe('record query deterministic transport faults', () => {
     });
     expect(() => subscribeToRecord(date, callback)).not.toThrow();
     expect(callback).toHaveBeenCalledTimes(4);
+  });
+
+  it('propagates a window read failure in getPreviousRecordDateFromFirestore without falling back to a full collection scan', async () => {
+    vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('synthetic network timeout'));
+
+    await expect(getPreviousRecordDateFromFirestore('2026-04-01')).rejects.toThrow(
+      'synthetic network timeout'
+    );
+    expect(getDocsFromServer).toHaveBeenCalledTimes(1);
+    expect(state.logger).toHaveBeenCalledWith('Firestore query failed: getPreviousRecordDate', {
+      error: expect.any(Error),
+    });
   });
 
   it('reports availability failure for the hospital path', async () => {

@@ -219,9 +219,9 @@ const readCensusDateWindow = async (fromDate: string, beforeDate?: string): Prom
 };
 
 /**
- * Closest earlier census date, confirmed by the server. Reads a bounded window; only a gap
- * longer than the window, or a failed window read, falls back to the expensive full scan.
- * If the full scan fails too it throws: «no earlier day» must come from the server.
+ * Closest earlier census date, confirmed by the server. Reads a bounded 30-day window; only a
+ * confirmed empty window (genuine gap longer than 30 days) falls back to the full date scan.
+ * Transient read/network errors propagate directly instead of triggering a second doomed full scan.
  */
 export const getPreviousRecordDateFromFirestore = async (date: string): Promise<string | null> => {
   try {
@@ -233,6 +233,7 @@ export const getPreviousRecordDateFromFirestore = async (date: string): Promise<
     }
   } catch (error) {
     logFirestoreQueryError('getPreviousRecordDate', error);
+    throw error;
   }
 
   const allDates = await getAvailableDatesFromFirestore();

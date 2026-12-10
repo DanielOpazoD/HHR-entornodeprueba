@@ -26,20 +26,60 @@ export const getValueAtPath = (source: unknown, path: string): unknown => {
   return cursor;
 };
 
-const toComparablePatchValue = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(toComparablePatchValue);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, entryValue]) => entryValue !== undefined)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, entryValue]) => [key, toComparablePatchValue(entryValue)])
-  );
+const isJsonNullScalar = (value: unknown): boolean =>
+  value === null || (typeof value === 'number' && !Number.isFinite(value));
+
+const isOmittedInJsonObject = (value: unknown): boolean =>
+  value === undefined || typeof value === 'function' || typeof value === 'symbol';
+
+const isComparableEqual = (left: unknown, right: unknown, inArray: boolean): boolean => {
+  if (left === right) return true;
+
+  const leftIsNull = isJsonNullScalar(left) || (inArray && isOmittedInJsonObject(left));
+  const rightIsNull = isJsonNullScalar(right) || (inArray && isOmittedInJsonObject(right));
+  if (leftIsNull || rightIsNull) return leftIsNull && rightIsNull;
+
+  if (!inArray && isOmittedInJsonObject(left) && isOmittedInJsonObject(right)) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+    return false;
+  }
+
+  const leftIsArray = Array.isArray(left);
+  if (leftIsArray !== Array.isArray(right)) return false;
+  if (leftIsArray) {
+    const rightArr = right as unknown[];
+    if ((left as unknown[]).length !== rightArr.length) return false;
+    for (let i = 0; i < (left as unknown[]).length; i += 1) {
+      if (!isComparableEqual((left as unknown[])[i], rightArr[i], true)) return false;
+    }
+    return true;
+  }
+
+  const leftObj = left as Record<string, unknown>;
+  const rightObj = right as Record<string, unknown>;
+  for (const key of Object.keys(leftObj)) {
+    const leftVal = leftObj[key];
+    if (isOmittedInJsonObject(leftVal)) continue;
+    if (!Object.prototype.propertyIsEnumerable.call(rightObj, key)) return false;
+    const rightVal = rightObj[key];
+    if (isOmittedInJsonObject(rightVal)) return false;
+    if (!isComparableEqual(leftVal, rightVal, false)) return false;
+  }
+  for (const key of Object.keys(rightObj)) {
+    if (isOmittedInJsonObject(rightObj[key])) continue;
+    if (
+      !Object.prototype.propertyIsEnumerable.call(leftObj, key) ||
+      isOmittedInJsonObject(leftObj[key])
+    ) {
+      return false;
+    }
+  }
+  return true;
 };
 
 /** Key order and Firestore-omitted undefined values do not change a value. */
 export const hasSameComparableValue = (left: unknown, right: unknown): boolean =>
-  JSON.stringify(toComparablePatchValue(left)) === JSON.stringify(toComparablePatchValue(right));
+  isComparableEqual(left, right, false);
 
 /** Compare every requested patch path after normalizing Firestore-omitted undefined values. */
 export const hasSameValuesAtPaths = (

@@ -211,6 +211,12 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
       store.delete(key);
       return Promise.resolve();
     },
+    bulkDelete: (keys: readonly TKey[]) => {
+      keys.forEach(key => {
+        store.delete(key);
+      });
+      return Promise.resolve();
+    },
     clear: () => {
       store.clear();
       return Promise.resolve();
@@ -253,6 +259,20 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
             buildFiltered(reversedEntries, predicate),
         };
       },
+      limit: (n: number) => ({
+        toArray: () =>
+          Promise.resolve(
+            getSortedEntries(keyPath)
+              .slice(0, n)
+              .map(([, value]) => value)
+          ),
+        primaryKeys: () =>
+          Promise.resolve(
+            getSortedEntries(keyPath)
+              .slice(0, n)
+              .map(([key]) => key)
+          ),
+      }),
       count: () => Promise.resolve(store.size),
       toArray: () => Promise.resolve(getSortedEntries(keyPath).map(([, value]) => value)),
     }),
