@@ -386,8 +386,72 @@ const hasAlreadyAppliedMutation = ({ snapshot, syncContract, values, uid }) => {
   });
 };
 
+/**
+ * Compact authority state for delta-capable patch clients: returns the exact committed values for
+ * `writtenPaths` alongside `lastUpdated` and `meta` instead of re-sending the entire ~0.5 MB day.
+ *
+ * @param {{
+ *   record: unknown,
+ *   lastUpdated: unknown,
+ *   meta: unknown,
+ *   baseRevision: number,
+ *   baseLastUpdated: string,
+ *   writtenPaths: string[],
+ * }} params
+ * @returns {{
+ *   lastUpdated: string,
+ *   meta: JsonRecord,
+ *   delta: { baseRevision: number, baseLastUpdated: string, values: JsonRecord },
+ * } | undefined}
+ */
+const buildAuthorityRecordDeltaState = ({
+  record,
+  lastUpdated,
+  meta,
+  baseRevision,
+  baseLastUpdated,
+  writtenPaths,
+}) => {
+  const normalizedLastUpdated = toIsoTimestamp(lastUpdated);
+  if (
+    !normalizedLastUpdated ||
+    !isPlainObject(meta) ||
+    !isPlainObject(record) ||
+    !Number.isSafeInteger(baseRevision) ||
+    baseRevision <= 0 ||
+    !baseLastUpdated ||
+    !Array.isArray(writtenPaths) ||
+    writtenPaths.length === 0
+  ) {
+    return undefined;
+  }
+  const clientMeta = /** @type {JsonRecord} */ (toClientRecordValue(meta));
+  /** @type {JsonRecord} */
+  const normalizedMeta = {
+    ...clientMeta,
+    updatedAt: toIsoTimestamp(meta.updatedAt) || normalizedLastUpdated,
+  };
+  /** @type {JsonRecord} */
+  const values = {};
+  for (const path of new Set(writtenPaths)) {
+    if (typeof path !== 'string' || !path.trim()) return undefined;
+    const finalValue = readValueAtPath(record, path);
+    values[path] = finalValue === undefined ? null : toClientRecordValue(finalValue);
+  }
+  return {
+    lastUpdated: normalizedLastUpdated,
+    meta: normalizedMeta,
+    delta: {
+      baseRevision,
+      baseLastUpdated,
+      values,
+    },
+  };
+};
+
 module.exports = {
   applyPatchToRecord,
+  buildAuthorityRecordDeltaState,
   buildAuthorityRecordState,
   buildNextMeta,
   buildSlimHistorySnapshot,

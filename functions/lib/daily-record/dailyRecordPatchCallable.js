@@ -3,6 +3,7 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const {
   resolveCurrentRevision,
   resolveMonotonicTimestamp,
+  toIsoTimestamp,
   assertExpectedRevision,
   assertExpectedVersion,
   assertVerifiableWriteBase,
@@ -43,6 +44,7 @@ const {
 const { assertIntentionalBedClearRequest } = require('./dailyRecordIntentionalBedClear');
 const {
   applyPatchToRecord,
+  buildAuthorityRecordDeltaState,
   buildAuthorityRecordState,
   buildNextMeta,
   buildSlimHistorySnapshot,
@@ -99,7 +101,7 @@ const createPatchHandler =
       historyMs,
     });
     const parsed = parsePatchPayload(data);
-    const { date, mode, origin, dryRun, expectedLastUpdated } = parsed;
+    const { date, mode, origin, dryRun, expectedLastUpdated, responseMode } = parsed;
     const patch = /** @type {JsonRecord} */ (parsed.patch);
     const syncContract = /** @type {SyncContractInput | undefined} */ (parsed.syncContract);
     const intentionalBedClear =
@@ -387,12 +389,41 @@ const createPatchHandler =
         authority = assertClinicalAuthority(patchedRecord);
         coverage = collectClinicalEpisodeCoverage(patchedRecord);
         revision = nextMeta.revision;
-        recordState = buildAuthorityRecordState({
-          // D8: on a split day, the day exactly as persisted (never an overlaid record).
-          record: derivedWrite?.persistedRecord ?? patchedRecord,
-          lastUpdated: now,
-          meta: nextMeta,
-        });
+        const remoteRevision = resolveCurrentRevision(remoteData);
+        const remoteLastUpdatedIso = toIsoTimestamp(remoteData.lastUpdated);
+        const expectedMatchesRemoteVersion =
+          typeof remoteLastUpdatedIso === 'string' &&
+          remoteLastUpdatedIso.length > 0 &&
+          typeof expectedLastUpdated === 'string' &&
+          expectedLastUpdated.length > 0 &&
+          (remoteLastUpdatedIso === expectedLastUpdated ||
+            Date.parse(remoteLastUpdatedIso) === Date.parse(expectedLastUpdated));
+        const canReturnDeltaState =
+          responseMode === 'delta' &&
+          !dryRun &&
+          !derivedSplit &&
+          Number.isSafeInteger(remoteRevision) &&
+          remoteRevision > 0 &&
+          Number(syncContract?.baseRevision) === remoteRevision &&
+          expectedMatchesRemoteVersion &&
+          writtenPaths.length > 0;
+        recordState =
+          (canReturnDeltaState && remoteLastUpdatedIso
+            ? buildAuthorityRecordDeltaState({
+                record: patchedRecord,
+                lastUpdated: now,
+                meta: nextMeta,
+                baseRevision: remoteRevision,
+                baseLastUpdated: remoteLastUpdatedIso,
+                writtenPaths,
+              })
+            : undefined) ??
+          buildAuthorityRecordState({
+            // D8: on a split day, the day exactly as persisted (never an overlaid record).
+            record: derivedWrite?.persistedRecord ?? patchedRecord,
+            lastUpdated: now,
+            meta: nextMeta,
+          });
 
         if (authority.status !== 'ok') {
           throw new HttpsError(

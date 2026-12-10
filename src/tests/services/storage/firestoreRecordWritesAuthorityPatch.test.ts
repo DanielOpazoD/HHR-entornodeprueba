@@ -462,4 +462,142 @@ describe('firestoreRecordWrites authority patch routing', () => {
     expect(mockAuthorityCallable).not.toHaveBeenCalled();
     expect(updateDoc).not.toHaveBeenCalled();
   });
+
+  it('requests delta responses when allowDeltaResponse is enabled with a matching baseRecord and reconstructs recordState.record', async () => {
+    mockGetCurrentUser.mockReturnValue({
+      uid: 'nurse-1',
+      email: 'nurse@example.com',
+      isAnonymous: false,
+    });
+    const baseRecord = {
+      date: '2026-03-14',
+      lastUpdated: '2026-03-14T10:00:00.000Z',
+      meta: { revision: 4 },
+      beds: {
+        R1: {
+          bedId: 'R1',
+          patientName: 'Paciente Uno',
+          pathology: 'Inicial',
+          specialty: 'Medicina',
+        },
+        R2: {
+          bedId: 'R2',
+          patientName: 'Paciente Dos',
+          pathology: 'Sin cambios',
+        },
+      },
+    } as never;
+    mockAuthorityCallable.mockResolvedValue({
+      data: {
+        success: true,
+        date: '2026-03-14',
+        mode: 'enforced',
+        authorityStatus: 'ok',
+        revision: 5,
+        violations: [],
+        recordState: {
+          lastUpdated: '2026-03-14T10:01:00.000Z',
+          meta: { revision: 5, lastMutationId: 'mut-delta-1' },
+          delta: {
+            baseRevision: 4,
+            baseLastUpdated: '2026-03-14T10:00:00.000Z',
+            values: {
+              'beds.R1.pathology': 'Actualizado',
+              'beds.R1.specialty': 'Cirugía',
+            },
+          },
+        },
+      },
+    });
+
+    const result = await updateRecordPartial(
+      '2026-03-14',
+      { 'beds.R1.pathology': 'Actualizado' },
+      '2026-03-14T10:00:00.000Z',
+      {
+        allowDeltaResponse: true,
+        baseRecord,
+        syncContract: {
+          expectedVersion: '2026-03-14T10:00:00.000Z',
+          baseRevision: 4,
+          changedPaths: ['beds.R1.pathology'],
+          mutationId: 'mut-delta-1',
+        },
+      }
+    );
+
+    expect(mockAuthorityCallable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        responseMode: 'delta',
+      })
+    );
+    expect(result?.recordState?.record).toMatchObject({
+      date: '2026-03-14',
+      lastUpdated: '2026-03-14T10:01:00.000Z',
+      meta: { revision: 5, lastMutationId: 'mut-delta-1' },
+      beds: {
+        R1: {
+          bedId: 'R1',
+          patientName: 'Paciente Uno',
+          pathology: 'Actualizado',
+          specialty: 'Cirugía',
+        },
+        R2: {
+          bedId: 'R2',
+          patientName: 'Paciente Dos',
+          pathology: 'Sin cambios',
+        },
+      },
+    });
+  });
+
+  it('fails closed (omits recordState) if a delta response references a mismatched baseRevision', async () => {
+    mockGetCurrentUser.mockReturnValue({
+      uid: 'nurse-1',
+      email: 'nurse@example.com',
+      isAnonymous: false,
+    });
+    mockAuthorityCallable.mockResolvedValue({
+      data: {
+        success: true,
+        date: '2026-03-14',
+        mode: 'enforced',
+        authorityStatus: 'ok',
+        revision: 6,
+        violations: [],
+        recordState: {
+          lastUpdated: '2026-03-14T10:01:00.000Z',
+          meta: { revision: 6 },
+          delta: {
+            baseRevision: 5,
+            baseLastUpdated: '2026-03-14T10:00:00.000Z',
+            values: { 'beds.R1.pathology': 'Actualizado' },
+          },
+        },
+      },
+    });
+
+    const result = await updateRecordPartial(
+      '2026-03-14',
+      { 'beds.R1.pathology': 'Actualizado' },
+      '2026-03-14T10:00:00.000Z',
+      {
+        allowDeltaResponse: true,
+        baseRecord: {
+          date: '2026-03-14',
+          lastUpdated: '2026-03-14T10:00:00.000Z',
+          meta: { revision: 4 },
+          beds: {},
+        } as never,
+        syncContract: {
+          expectedVersion: '2026-03-14T10:00:00.000Z',
+          baseRevision: 4,
+          changedPaths: ['beds.R1.pathology'],
+          mutationId: 'mut-delta-mismatch',
+        },
+      }
+    );
+
+    expect(result?.recordState).toBeUndefined();
+  });
 });

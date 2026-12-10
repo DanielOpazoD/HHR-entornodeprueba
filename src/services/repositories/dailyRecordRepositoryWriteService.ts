@@ -370,6 +370,9 @@ const updatePartialDetailedWithinLock = async (
         baseRevision: unsentBase.baseRevision,
       };
     }
+  } else {
+    // Only request compact delta responses when `current` is the exact synced server base.
+    remoteWriteOptions.allowDeltaResponse = true;
   }
   // The outbox applies this patch again on the day's stored projection (#1024).
   const patchWrite = {
