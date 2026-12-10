@@ -1,4 +1,4 @@
-export const CLINICAL_AI_PROVIDERS = ['gemini', 'openai', 'anthropic', 'deepseek'] as const;
+export const CLINICAL_AI_PROVIDERS = ['gemini', 'openai', 'anthropic'] as const;
 export type ClinicalAIProvider = (typeof CLINICAL_AI_PROVIDERS)[number];
 
 export const CLINICAL_AI_ACTIONS = [
@@ -12,11 +12,6 @@ export const CLINICAL_AI_ACTIONS = [
     label: 'Búsqueda CIE-10/FONASA',
     description: 'Apoya codificación diagnóstica y búsqueda terminológica bajo demanda.',
   },
-  {
-    id: 'clinical_attachment_name_suggestion',
-    label: 'Nombre de archivos del episodio',
-    description: 'Sugiere nombres breves y seguros para archivos anexos de una hospitalización.',
-  },
 ] as const;
 
 export type ClinicalAIActionId = (typeof CLINICAL_AI_ACTIONS)[number]['id'];
@@ -25,7 +20,6 @@ export const CLINICAL_AI_PROVIDER_LABELS: Record<ClinicalAIProvider, string> = {
   gemini: 'Gemini',
   openai: 'OpenAI',
   anthropic: 'Anthropic',
-  deepseek: 'DeepSeek',
 };
 
 export interface ClinicalAIProviderRoutingRule {
@@ -83,7 +77,7 @@ export const createDefaultClinicalAIProviderRoutingDocument =
         action.id,
         {
           enabled: true,
-          provider: action.id === 'clinical_attachment_name_suggestion' ? 'deepseek' : null,
+          provider: null,
           model: null,
         },
       ])

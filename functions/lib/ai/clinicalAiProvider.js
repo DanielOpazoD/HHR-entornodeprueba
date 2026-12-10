@@ -3,20 +3,16 @@ const { HOSPITAL_ID } = require('../runtime/runtimeConfig');
 const AI_PROVIDER_FETCH_TIMEOUT_MS = 25_000;
 const ROUTING_DOC_ID = 'aiProviderRouting';
 
-const SUPPORTED_ACTIONS = new Set([
-  'clinical_document_import',
-  'cie10_search',
-  'clinical_attachment_name_suggestion',
-]);
+const SUPPORTED_ACTIONS = new Set(['clinical_document_import', 'cie10_search']);
 
-const SUPPORTED_PROVIDERS = ['gemini', 'openai', 'anthropic', 'deepseek'];
+// Explicit allowlist of providers eligible for contractual zero-training / DPA terms.
+const SUPPORTED_PROVIDERS = ['gemini', 'openai', 'anthropic'];
 const SUPPORTED_PROVIDER_SET = new Set(SUPPORTED_PROVIDERS);
 
 const DEFAULT_PROVIDER_MODELS = {
   gemini: 'gemini-3-flash-preview',
   openai: 'gpt-4o-mini',
   anthropic: 'claude-sonnet-4-6',
-  deepseek: 'deepseek-chat',
 };
 
 const normalizeProvider = value => {
@@ -33,14 +29,14 @@ const getProviderApiKey = (provider, env) => {
   if (provider === 'gemini') return env.GEMINI_API_KEY || env.API_KEY;
   if (provider === 'openai') return env.OPENAI_API_KEY;
   if (provider === 'anthropic') return env.ANTHROPIC_API_KEY;
-  return env.DEEPSEEK_API_KEY;
+  return undefined;
 };
 
 const getProviderModel = (provider, env) => {
   if (provider === 'gemini') return env.GEMINI_MODEL;
   if (provider === 'openai') return env.OPENAI_MODEL;
   if (provider === 'anthropic') return env.ANTHROPIC_MODEL;
-  return env.DEEPSEEK_MODEL;
+  return undefined;
 };
 
 const getProviderEndpoint = (provider, env) => {
@@ -49,9 +45,6 @@ const getProviderEndpoint = (provider, env) => {
       env.OPENAI_BASE_URL,
       'https://api.openai.com/v1/chat/completions'
     );
-  }
-  if (provider === 'deepseek') {
-    return resolveChatCompletionsEndpoint(env.DEEPSEEK_BASE_URL, 'https://api.deepseek.com');
   }
   return undefined;
 };
@@ -123,12 +116,7 @@ const resolveClinicalAIProviderConfig = (options = {}) => {
   if (routedProvider) return buildConfig(routedProvider, actionRule?.model);
   if (explicitProvider) return buildConfig(explicitProvider);
 
-  const fallbackOrder =
-    action === 'clinical_attachment_name_suggestion'
-      ? ['deepseek', 'gemini', 'openai', 'anthropic']
-      : ['gemini', 'openai', 'anthropic', 'deepseek'];
-
-  for (const provider of fallbackOrder) {
+  for (const provider of SUPPORTED_PROVIDERS) {
     const config = buildConfig(provider);
     if (config) return config;
   }
@@ -262,10 +250,13 @@ const generateAnthropicText = async ({
 
 const generateClinicalAIText = async params => {
   if (params.config.provider === 'gemini') return generateGeminiText(params);
-  if (params.config.provider === 'openai' || params.config.provider === 'deepseek') {
+  if (params.config.provider === 'openai') {
     return generateOpenAICompatibleText(params);
   }
-  return generateAnthropicText(params);
+  if (params.config.provider === 'anthropic') {
+    return generateAnthropicText(params);
+  }
+  throw new Error(`Unsupported clinical AI provider: ${String(params.config.provider)}`);
 };
 
 module.exports = {

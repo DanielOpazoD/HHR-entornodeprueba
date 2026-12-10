@@ -244,7 +244,7 @@ describe('clinicalAiSantiagoFunction', () => {
     });
   });
 
-  it('rejects viewer role on clinical document routes and sanitizes attachment names', async () => {
+  it('rejects viewer role on clinical document routes and derives deterministic attachment names without calling AI', async () => {
     const viewerHandler = createClinicalAiSantiagoHandler(
       baseDeps({ resolveRoleForEmail: vi.fn(async () => 'viewer') })
     );
@@ -260,9 +260,10 @@ describe('clinicalAiSantiagoFunction', () => {
     );
     expect(deniedRes.result.statusCode).toBe(403);
 
-    const attachmentGenerateText = vi.fn(async () => '```text\n"Informe: cardiologia/2026"\n```');
+    const attachmentGenerateText = vi.fn(async () => 'should-not-be-called');
     const okHandler = createClinicalAiSantiagoHandler(
       baseDeps({
+        env: {},
         generateTextImpl: attachmentGenerateText,
       })
     );
@@ -275,25 +276,83 @@ describe('clinicalAiSantiagoFunction', () => {
             originalFileName: 'Paciente_Juan_Perez_12.345.678-9_eco_abdomen.PDF',
             displayName: 'RUT: 12345678-9 eco',
             fileKind: 'pdf',
+            documentType: 'epicrisis_traslado',
+            admissionDate: '2026-05-04',
           },
         },
       }),
       okRes
     );
     expect(okRes.result.statusCode).toBe(200);
-    expect(attachmentGenerateText).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userPrompt: expect.not.stringContaining('12.345.678-9'),
-      })
-    );
-    expect(attachmentGenerateText).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userPrompt: expect.not.stringContaining('12345678-9'),
-      })
-    );
+    expect(attachmentGenerateText).not.toHaveBeenCalled();
     expect(okRes.result.body).toMatchObject({
       available: true,
-      suggestedName: 'Informe cardiologia 2026.pdf',
+      provider: 'deterministic',
+      suggestedName: 'Epicrisis traslado 2026-05-04.pdf',
+    });
+  });
+
+  it('blocks DeepSeek from provider allowlist, routing and /admin-test and removes "nombres propios" prompt contradiction', async () => {
+    const { buildClinicalDocumentImportPrompt } =
+      await import('../../../functions/lib/ai/clinicalAiPrompts');
+    const { redactText, sanitizeLogValue } =
+      await import('../../../functions/lib/logging/redaction');
+
+    expect(
+      listClinicalAIProviderAvailability({
+        GEMINI_API_KEY: 'k',
+        DEEPSEEK_API_KEY: 'blocked-key',
+      }).map(entry => entry.provider)
+    ).toEqual(['gemini', 'openai', 'anthropic']);
+
+    expect(
+      parseClinicalAIRoutingConfig({
+        actions: {
+          clinical_document_import: { enabled: true, provider: 'deepseek', model: 'deepseek-chat' },
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      resolveClinicalAIProviderConfig({
+        env: { AI_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: 'blocked-key' },
+        action: 'clinical_document_import',
+      })
+    ).toBeNull();
+
+    const handler = createClinicalAiSantiagoHandler(baseDeps());
+    const testRes = createMockRes();
+    await handler(
+      createReq({
+        method: 'POST',
+        path: '/admin-test',
+        body: { action: 'cie10_search', provider: 'deepseek' },
+      }),
+      testRes
+    );
+    expect(testRes.result.statusCode).toBe(400);
+
+    const prompt = buildClinicalDocumentImportPrompt('Paciente estable.');
+    expect(prompt.userPrompt.toLowerCase()).not.toContain('nombres propios');
+
+    expect(redactText('Error para RUT 12.345.678-K y 12345678-9')).toBe(
+      'Error para RUT [redacted-rut] y [redacted-rut]'
+    );
+    expect(
+      sanitizeLogValue({
+        bedId: 'R1',
+        patientName: 'Juan Perez',
+        patientRut: '12.345.678-9',
+        nested: { rut: '11111111-1', note: 'Paciente 12.345.678-9 enf@hhr.cl' },
+      })
+    ).toEqual({
+      bedId: 'R1',
+      patientName: '[redacted]',
+      patientRut: '[redacted]',
+      nested: {
+        rut: '[redacted]',
+        note: 'Paciente [redacted-rut] [redacted-email]',
+      },
     });
   });
 

@@ -66,8 +66,10 @@ export function PrescriptionListItem<
   const assignmentScope = resolvePrescriptionAssignmentScope(record);
   const isUnassigned = assignmentScope === 'unassigned';
   const isStock = assignmentScope === 'hospitalized_stock';
+  const prescriptionType = record.prescriptionType;
   const badgeClass =
-    TYPE_BADGE_CLASS[record.prescriptionType] || 'border-slate-200 bg-slate-100 text-slate-700';
+    (prescriptionType && TYPE_BADGE_CLASS[prescriptionType]) ||
+    'border-slate-200 bg-slate-100 text-slate-700';
 
   return (
     <button
@@ -107,10 +109,14 @@ export function PrescriptionListItem<
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
           <span
-            title={PRESCRIPTION_TYPE_LABELS[record.prescriptionType]}
+            title={
+              prescriptionType
+                ? PRESCRIPTION_TYPE_LABELS[prescriptionType]
+                : 'Tipo protegido en modo QR + PIN'
+            }
             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badgeClass}`}
           >
-            {TYPE_BADGE_LABEL[record.prescriptionType] || record.prescriptionType}
+            {prescriptionType ? TYPE_BADGE_LABEL[prescriptionType] || prescriptionType : 'Receta'}
           </span>
           {isUnassigned && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">

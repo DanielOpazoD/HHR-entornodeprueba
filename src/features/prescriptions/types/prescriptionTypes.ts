@@ -131,10 +131,12 @@ export interface PrescriptionRecord {
 
 /**
  * Projection returned by `listPrescriptionUploadReadonlyRecords`.
- * For anonymous QR + PIN callers, the backend strips RUT, uploader email/uid,
- * free-text notes, Storage paths and signed image download URLs.
+ * For anonymous QR + PIN callers, the backend minimizes `patientName` to initials,
+ * omits `prescriptionType`, and strips RUT, uploader email/uid, free-text notes,
+ * Storage paths and signed image download URLs.
  */
-export type ReadonlyPrescriptionRecord = Omit<PrescriptionRecord, 'image'> & {
+export type ReadonlyPrescriptionRecord = Omit<PrescriptionRecord, 'image' | 'prescriptionType'> & {
+  prescriptionType?: PrescriptionType;
   image: Omit<PrescriptionImageMeta, 'storagePath' | 'thumbnailStoragePath'> & {
     storagePath?: string;
     thumbnailStoragePath?: string;

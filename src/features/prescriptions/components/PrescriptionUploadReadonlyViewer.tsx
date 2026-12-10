@@ -113,8 +113,8 @@ export const PrescriptionUploadReadonlyViewer: React.FC<PrescriptionUploadReadon
             </div>
             {accessPin && (
               <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
-                Modo QR + PIN: se muestra confirmación de carga sin RUT ni imagen. Inicia sesión
-                clínica para ver la foto completa.
+                Modo QR + PIN: se muestra confirmación de carga con iniciales y cama, sin RUT, tipo
+                de receta ni imagen. Inicia sesión clínica para ver el detalle completo.
               </p>
             )}
           </div>

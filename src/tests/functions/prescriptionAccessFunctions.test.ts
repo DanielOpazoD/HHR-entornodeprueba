@@ -657,10 +657,11 @@ describe('listPrescriptionUploadReadonlyRecords', () => {
     expect(sanitized).toMatchObject({
       id: 'rx-today',
       bedId: 'H5C1',
-      patientName: 'Paciente rx-today',
+      patientName: 'P. R.',
       uploader: { source: 'authenticated', displayName: 'Farmacia' },
       image: { byteSize: 120000, width: 1200, height: 900, contentType: 'image/jpeg' },
     });
+    expect(sanitized).not.toHaveProperty('prescriptionType');
     expect(sanitized).not.toHaveProperty('patientRut');
     expect(sanitized).not.toHaveProperty('notes');
     expect(sanitized.uploader).not.toHaveProperty('email');

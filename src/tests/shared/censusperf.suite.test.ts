@@ -127,13 +127,13 @@ describe('censusPerfModel', () => {
 
 describe('clinicalAIProviderRouting', () => {
   describe('clinicalAIProviderRouting', () => {
-    it('normalizes only supported action/provider pairs', () => {
+    it('normalizes only supported action/provider pairs and rejects removed providers', () => {
       const normalized = normalizeClinicalAIProviderRoutingDocument({
         actions: {
           clinical_document_import: {
             enabled: true,
-            provider: 'deepseek',
-            model: 'deepseek-chat',
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-6',
           },
           unknown_action: {
             enabled: true,
@@ -141,12 +141,11 @@ describe('clinicalAIProviderRouting', () => {
           },
           cie10_search: {
             enabled: true,
-            provider: 'unknown-provider',
+            provider: 'deepseek',
           },
           clinical_attachment_name_suggestion: {
             enabled: true,
-            provider: 'deepseek',
-            model: 'deepseek-chat',
+            provider: 'gemini',
           },
         },
         updatedAt: '2026-05-11T00:00:00.000Z',
@@ -157,18 +156,13 @@ describe('clinicalAIProviderRouting', () => {
         actions: {
           clinical_document_import: {
             enabled: true,
-            provider: 'deepseek',
-            model: 'deepseek-chat',
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-6',
           },
           cie10_search: {
             enabled: true,
             provider: null,
             model: null,
-          },
-          clinical_attachment_name_suggestion: {
-            enabled: true,
-            provider: 'deepseek',
-            model: 'deepseek-chat',
           },
         },
         updatedAt: '2026-05-11T00:00:00.000Z',
@@ -176,12 +170,11 @@ describe('clinicalAIProviderRouting', () => {
       });
     });
 
-    it('creates default routing without forcing a provider over Netlify env', () => {
+    it('creates default routing without forcing a provider over server env', () => {
       expect(createDefaultClinicalAIProviderRoutingDocument()).toMatchObject({
         actions: {
           clinical_document_import: { enabled: true, provider: null },
           cie10_search: { enabled: true, provider: null },
-          clinical_attachment_name_suggestion: { enabled: true, provider: 'deepseek' },
         },
       });
     });
