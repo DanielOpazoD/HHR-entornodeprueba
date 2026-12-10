@@ -10,7 +10,9 @@ import type {
 import { hasSameComparableValue } from '@/services/repositories/conflictResolutionUtils';
 import { isNursingHandoffPath } from './nursingHandoffTasks';
 import { clearSyncTaskRuntimeState } from './syncQueueTaskFactory';
-import { stripStaleOccupantPaths } from './dayTaskReplayGuard';
+import { stripStaleOccupantPaths, type StrippedOccupantWork } from './dayTaskReplayGuard';
+import { recordSyncQueueStaleOccupantDiscardedTelemetry } from './syncQueueTelemetryController';
+import { dispatchSyncStaleOccupantDiscarded } from '@/shared/storage/syncStaleOccupantEvent';
 
 import {
   REUSABLE_TASK_STATES,
@@ -167,60 +169,90 @@ export const completeClaimedSyncTask = (
 
 export const adoptAuthoritativeDailyRecordInOutbox: NonNullable<
   SyncQueueStorePort['adoptAuthoritativeDailyRecord']
-> = (authoritativeRecord, ownerKey, buildReplacement) =>
-  hospitalDB.transaction('rw', hospitalDB.dailyRecords, hospitalDB.syncQueue, async () => {
-    const unresolvedTasks = (
-      await listDailyRecordProjectionHolders(authoritativeRecord.date)
-    ).filter(task => matchesOwner(ownerKey, task.ownerKey));
-    const blocked = { status: 'blocked' as const };
-    if (unresolvedTasks.length === 0) {
-      await hospitalDB.dailyRecords.put(authoritativeRecord);
-      return { status: 'adopted' as const, record: authoritativeRecord };
+> = async (authoritativeRecord, ownerKey, buildReplacement) => {
+  const committedStrips: Array<{
+    task: Parameters<typeof recordSyncQueueStaleOccupantDiscardedTelemetry>[0];
+    stripped: StrippedOccupantWork;
+  }> = [];
+  const result = await hospitalDB.transaction(
+    'rw',
+    hospitalDB.dailyRecords,
+    hospitalDB.syncQueue,
+    async () => {
+      const unresolvedTasks = (
+        await listDailyRecordProjectionHolders(authoritativeRecord.date)
+      ).filter(task => matchesOwner(ownerKey, task.ownerKey));
+      const blocked = { status: 'blocked' as const };
+      if (unresolvedTasks.length === 0) {
+        await hospitalDB.dailyRecords.put(authoritativeRecord);
+        return { status: 'adopted' as const, record: authoritativeRecord };
+      }
+      const [heldTask] = unresolvedTasks;
+      if (unresolvedTasks.length !== 1 || !heldTask) return blocked;
+      const localRecord = await hospitalDB.dailyRecords.get(authoritativeRecord.date);
+      const pendingPayload = heldTask.payload as Partial<DailyRecord> | null | undefined;
+      if (
+        !REUSABLE_TASK_STATES.has(heldTask.status) ||
+        !localRecord ||
+        pendingPayload?.date !== localRecord.date ||
+        pendingPayload.lastUpdated !== localRecord.lastUpdated
+      ) {
+        return blocked;
+      }
+      // The confirmed command emptied a bed or put another patient in it (ID-01, ID-05): edits
+      // written for the patient who left are stripped and never rebased onto the new occupant.
+      const stripped = stripStaleOccupantPaths(
+        heldTask,
+        pendingPayload as DailyRecord,
+        authoritativeRecord
+      );
+      const pendingTask = stripped?.task ?? heldTask;
+      const replacement =
+        stripped && !pendingTask.syncContract?.changedPaths?.length
+          ? { record: authoritativeRecord, task: null }
+          : buildReplacement(localRecord, pendingTask);
+      // A confirmed command may fully supersede quarantine. Residual edits must
+      // remain quarantined; reconciliation alone does not authorize retrying them.
+      if (
+        !replacement ||
+        !pendingTask.id ||
+        (pendingTask.status !== 'PENDING' && replacement.task !== null)
+      )
+        return blocked;
+      await hospitalDB.dailyRecords.put(replacement.record);
+      if (stripped) {
+        committedStrips.push({ task: pendingTask, stripped });
+      }
+      if (replacement.task === null) {
+        // Supersesión total: el comando confirmado ya cubre todo lo pendiente.
+        // Reemplazarla re-declararía paths ya aplicados y mantendría viva la
+        // propiedad del subárbol, bloqueando el siguiente comando cama–cuna.
+        await hospitalDB.syncQueue.delete(pendingTask.id);
+        return { status: 'adopted' as const, record: replacement.record };
+      }
+      await hospitalDB.syncQueue.put({
+        ...pendingTask,
+        ...replacement.task,
+        id: pendingTask.id,
+      });
+      return { status: 'replaced' as const, record: replacement.record };
     }
-    const [heldTask] = unresolvedTasks;
-    if (unresolvedTasks.length !== 1 || !heldTask) return blocked;
-    const localRecord = await hospitalDB.dailyRecords.get(authoritativeRecord.date);
-    const pendingPayload = heldTask.payload as Partial<DailyRecord> | null | undefined;
-    if (
-      !REUSABLE_TASK_STATES.has(heldTask.status) ||
-      !localRecord ||
-      pendingPayload?.date !== localRecord.date ||
-      pendingPayload.lastUpdated !== localRecord.lastUpdated
-    ) {
-      return blocked;
-    }
-    // The confirmed command emptied a bed or put another patient in it (ID-01, ID-05): edits
-    // written for the patient who left are stripped and never rebased onto the new occupant.
-    const stripped = stripStaleOccupantPaths(
-      heldTask,
-      pendingPayload as DailyRecord,
-      authoritativeRecord
-    );
-    const pendingTask = stripped?.task ?? heldTask;
-    const replacement =
-      stripped && !pendingTask.syncContract?.changedPaths?.length
-        ? { record: authoritativeRecord, task: null }
-        : buildReplacement(localRecord, pendingTask);
-    // A confirmed command may fully supersede quarantine. Residual edits must
-    // remain quarantined; reconciliation alone does not authorize retrying them.
-    if (
-      !replacement ||
-      !pendingTask.id ||
-      (pendingTask.status !== 'PENDING' && replacement.task !== null)
-    )
-      return blocked;
-    await hospitalDB.dailyRecords.put(replacement.record);
-    if (replacement.task === null) {
-      // Supersesión total: el comando confirmado ya cubre todo lo pendiente.
-      // Reemplazarla re-declararía paths ya aplicados y mantendría viva la
-      // propiedad del subárbol, bloqueando el siguiente comando cama–cuna.
-      await hospitalDB.syncQueue.delete(pendingTask.id);
-      return { status: 'adopted' as const, record: replacement.record };
-    }
-    await hospitalDB.syncQueue.put({
-      ...pendingTask,
-      ...replacement.task,
-      id: pendingTask.id,
+  );
+  const committedStrip = committedStrips[0];
+  if (committedStrip && (result.status === 'adopted' || result.status === 'replaced')) {
+    const { task, stripped } = committedStrip;
+    recordSyncQueueStaleOccupantDiscardedTelemetry(task, {
+      strippedPaths: stripped.strippedPaths,
+      strippedBedIds: stripped.strippedBedIds,
+      remainingPathsCount: stripped.task.syncContract?.changedPaths?.length ?? 0,
+      phase: 'adopt',
     });
-    return { status: 'replaced' as const, record: replacement.record };
-  });
+    dispatchSyncStaleOccupantDiscarded({
+      date: authoritativeRecord.date,
+      bedIds: stripped.strippedBedIds,
+      strippedCount: stripped.strippedPaths.length,
+      phase: 'adopt',
+    });
+  }
+  return result;
+};

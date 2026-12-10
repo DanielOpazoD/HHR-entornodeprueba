@@ -331,6 +331,62 @@ describe('rebasePendingDailyRecordWrite', () => {
     expect(result.changedPaths).not.toContain('beds.R1.pathology');
     expect(result.changedPaths.every(path => path.startsWith('beds.R2'))).toBe(true);
   });
+
+  it('preserves explicit pending manual nursing devices on rebase while still protecting Rayen batch-only fields', () => {
+    const date = '2026-08-29';
+    const authoritativeRecord = DataFactory.createMockDailyRecord(date, {
+      lastUpdated: '2026-08-29T10:01:00.000Z',
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: 'parent-episode',
+          devices: ['VVP'],
+          deviceDetails: { VVP: { installationDate: date, note: 'Remoto' } },
+          clinicalSyncCheckpoint: { version: 2, fingerprintVersion: 1, sources: {} },
+        }),
+        R2: DataFactory.createMockPatient('R2', { clinicalEpisodeId: 'other-episode' }),
+      },
+    });
+    const pendingRecord = DataFactory.createMockDailyRecord(date, {
+      lastUpdated: '2026-08-29T10:00:00.000Z',
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          clinicalEpisodeId: 'parent-episode',
+          devices: ['VVP', 'CVC'],
+          deviceDetails: {
+            VVP: { installationDate: date, note: 'Remoto' },
+            CVC: { installationDate: date, note: 'Instalado en turno' },
+          },
+          clinicalSyncCheckpoint: { version: 1, fingerprintVersion: 1, sources: {} },
+        }),
+        R2: DataFactory.createMockPatient('R2', { clinicalEpisodeId: 'other-episode' }),
+      },
+    });
+
+    const result = rebasePendingDailyRecordWrite({
+      authoritativeRecord,
+      pendingTask: {
+        taskId: 1,
+        record: pendingRecord,
+        recordRevision: pendingRecord.lastUpdated,
+        changedPaths: [
+          'beds.R1.devices',
+          'beds.R1.deviceDetails',
+          'beds.R1.clinicalSyncCheckpoint',
+        ],
+      },
+      alreadyAppliedPatch: { 'beds.R2.pathology': 'Cambio en otra cama' },
+    });
+
+    // Explicit manual device edits survive rebase
+    expect(result.record.beds.R1.devices).toEqual(['VVP', 'CVC']);
+    expect(result.record.beds.R1.deviceDetails?.CVC?.note).toBe('Instalado en turno');
+    // Rayen batch-only clinical fields stay protected by authoritative server state
+    expect(result.record.beds.R1.clinicalSyncCheckpoint).toEqual({
+      version: 2,
+      fingerprintVersion: 1,
+      sources: {},
+    });
+  });
 });
 
 describe('atomic authoritative daily-record adoption', () => {

@@ -241,6 +241,7 @@ export const OPERATIONAL_TELEMETRY_OPERATIONS = [
   'sync_queue_quarantine_retry_failure',
   'sync_queue_recent_operations_unavailable',
   'sync_queue_stale_claim_noop',
+  'sync_queue_stale_occupant_discarded',
   'sync_queue_stats_unavailable',
   'sync_queue_task_conflict',
   'sync_queue_task_failure',

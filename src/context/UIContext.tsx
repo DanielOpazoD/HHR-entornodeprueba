@@ -9,6 +9,10 @@ import type { ConfirmOptions, Notification } from '@/context/uiContracts';
 import { ToastRenderer } from '@/context/ui/ToastRenderer';
 import { useDialogController } from '@/context/ui/useDialogController';
 import { useNotificationController } from '@/context/ui/useNotificationController';
+import {
+  SYNC_STALE_OCCUPANT_DISCARDED_EVENT,
+  type SyncStaleOccupantDiscardedDetail,
+} from '@/shared/storage/syncStaleOccupantEvent';
 
 const LazyConfirmDialogRenderer = React.lazy(() =>
   import('@/context/ui/ConfirmDialogRenderer').then(module => ({
@@ -96,6 +100,43 @@ export const UIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       resolvePendingDialogAsCancelled();
     };
   }, [clearAllNotificationTimers, resolvePendingDialogAsCancelled]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return () => undefined;
+    }
+
+    const handleStaleOccupantDiscarded = (event: Event) => {
+      const detail = (event as CustomEvent<SyncStaleOccupantDiscardedDetail>).detail;
+      if (!detail || detail.strippedCount <= 0) {
+        return;
+      }
+
+      const bedSummary = detail.bedIds.length
+        ? `en ${detail.bedIds.length === 1 ? `cama ${detail.bedIds[0]}` : `camas ${detail.bedIds.join(', ')}`}`
+        : '';
+      const countText =
+        detail.strippedCount === 1
+          ? '1 cambio pendiente no se aplicó'
+          : `${detail.strippedCount} cambios pendientes no se aplicaron`;
+
+      notify({
+        type: 'warning',
+        title: 'Edición pendiente no aplicada',
+        message:
+          `${countText} ${bedSummary} porque cambió el paciente de la cama. El registro del paciente actual se mantuvo intacto.`.replace(
+            /\s+/g,
+            ' '
+          ),
+        duration: 0,
+      });
+    };
+
+    window.addEventListener(SYNC_STALE_OCCUPANT_DISCARDED_EVENT, handleStaleOccupantDiscarded);
+    return () => {
+      window.removeEventListener(SYNC_STALE_OCCUPANT_DISCARDED_EVENT, handleStaleOccupantDiscarded);
+    };
+  }, [notify]);
 
   // ========================================================================
   // Render

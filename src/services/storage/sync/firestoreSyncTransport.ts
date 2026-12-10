@@ -26,7 +26,11 @@ import {
   recordClinicalEpisodeIdCoverageTelemetry,
 } from '@/services/repositories/dailyRecordClinicalAuthorityPolicy';
 import { saveDailyRecordWithClinicalAuthorityCallable } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
-import { recordSyncQueueTruthSelectionTelemetry } from '@/services/storage/sync/syncQueueTelemetryController';
+import {
+  recordSyncQueueStaleOccupantDiscardedTelemetry,
+  recordSyncQueueTruthSelectionTelemetry,
+} from '@/services/storage/sync/syncQueueTelemetryController';
+import { dispatchSyncStaleOccupantDiscarded } from '@/shared/storage/syncStaleOccupantEvent';
 import {
   assertNoSamePathRemoteMutation,
   assertUnchangedReplayPatchBase,
@@ -145,8 +149,26 @@ const resolveRecordForSyncTask = async (
   assertKnownWholeRecordBase(task, remoteData);
   if (stripped) {
     ({ task, record } = stripped);
-    // Nothing else to publish: the stored day stays as it is.
-    if (!task.syncContract?.changedPaths?.length) return alreadyApplied();
+    const remainingPathsCount = task.syncContract?.changedPaths?.length ?? 0;
+    recordSyncQueueStaleOccupantDiscardedTelemetry(task, {
+      strippedPaths: stripped.strippedPaths,
+      strippedBedIds: stripped.strippedBedIds,
+      remainingPathsCount,
+      phase: 'replay',
+    });
+    dispatchSyncStaleOccupantDiscarded({
+      date: record.date,
+      bedIds: stripped.strippedBedIds,
+      strippedCount: stripped.strippedPaths.length,
+      phase: 'replay',
+    });
+    // Nothing else to publish: the stored day stays as it is, with visible notice & telemetry.
+    if (!remainingPathsCount) {
+      return {
+        ...alreadyApplied(),
+        stripped,
+      };
+    }
   }
 
   const remoteRecord = docToRecord(remoteData, record.date);
@@ -276,7 +298,7 @@ const syncDailyRecord = async (
         recordSyncQueueTruthSelectionTelemetry(task, {
           resolution: resolved.resolution,
           acceptedVersion: resolved.acceptedVersion,
-          selectedTruth: 'remote_already_applied',
+          selectedTruth: resolved.stripped ? 'stale_occupant_discarded' : 'remote_already_applied',
         });
         return { authoritativeRecord: resolved.record };
       }
