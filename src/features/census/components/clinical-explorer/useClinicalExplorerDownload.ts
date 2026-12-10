@@ -321,7 +321,7 @@ export const useClinicalExplorerDownload = (
       const plan = planLabPart(settlement, request.range);
       if ('outcome' in plan) return plan.outcome;
       report('lab', 'Preparando el PDF de exámenes…');
-      const bytes = bundle.renderLabResultsPdf({
+      const bytes = await bundle.renderLabResultsPdf({
         ...heading,
         range: request.range,
         groups: plan.groups,
@@ -359,7 +359,7 @@ export const useClinicalExplorerDownload = (
           const bytes =
             source === 'pdf' && exam.pdf_url
               ? await bundle.readBlobBytes(await fetchMMRADPdfBlob(exam.pdf_url, signal))
-              : bundle.renderCtReportTextPdf({ ...heading, exam });
+              : await bundle.renderCtReportTextPdf({ ...heading, exam });
           stopIfStale();
           documents.push({ part: 'ct', fileName: ctFileName(patientName, exam), bytes });
         } catch {

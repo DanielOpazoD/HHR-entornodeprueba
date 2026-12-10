@@ -348,6 +348,9 @@ export const chunkForModule = (
   }
 
   if (inNodeModules) {
+    if (has('/node_modules/d3-') || has('/node_modules/internmap/')) {
+      return 'vendor-charts-d3';
+    }
     // Imaging is explicitly opened; keep its renderer, parser and codecs out of census startup.
     if (has('/node_modules/@cornerstonejs/core/')) return 'vendor-dicom-core';
     if (has('/node_modules/@cornerstonejs/tools/')) return 'vendor-dicom-tools';
@@ -448,6 +451,14 @@ export const chunkForModule = (
       return 'vendor-pdfjs';
     }
 
+    if (has('/node_modules/pdf-lib/node_modules/pako/')) {
+      return 'vendor-pdf-pako';
+    }
+
+    if (has('/node_modules/pdf-lib/') || has('/node_modules/@pdf-lib/')) {
+      return 'vendor-pdf-lib';
+    }
+
     if (
       has('/node_modules/jszip/') ||
       has('/node_modules/pako/') ||
@@ -455,9 +466,6 @@ export const chunkForModule = (
       has('/node_modules/compress-commons/')
     ) {
       return 'vendor-excel-zip';
-    }
-    if (has('/node_modules/pdf-lib/')) {
-      return 'vendor-pdf-lib';
     }
 
     if (has('/node_modules/jspdf-autotable/')) {

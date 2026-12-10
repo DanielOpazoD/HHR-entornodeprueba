@@ -23,7 +23,7 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
     glob: '**/assets/exceljs.min-*.js',
     reason: 'Duplicate ExcelJS bundle forbidden from precache.',
   },
-  { glob: '**/assets/pdf.worker-*.mjs', reason: 'Heavy PDF.js worker loaded on demand.' },
+  { glob: '**/assets/pdf.worker*.mjs', reason: 'Heavy PDF.js worker loaded on demand.' },
   { glob: '**/assets/vendor-pdfjs-*.js', reason: 'Heavy PDF.js runtime loaded on demand.' },
   { glob: '**/assets/pdf-*.js', reason: 'Heavy PDF viewer chunks loaded on demand.' },
   { glob: '**/assets/vendor-pdf-*.js', reason: 'PDF vendor libraries loaded on demand.' },
@@ -35,6 +35,10 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
   {
     glob: '**/assets/LineChart-*.js',
     reason: 'Recharts trend chart loaded by online analysis views.',
+  },
+  {
+    glob: '**/assets/vendor-charts-d3-*.js',
+    reason: 'Shared d3 scale/time helpers loaded on demand by charts and imaging.',
   },
   {
     glob: '**/assets/terminologyService-*.js',

@@ -39,6 +39,34 @@ function stubUnusedJsPdfRenderersPlugin(): Plugin {
   };
 }
 
+function dedupePdfLibPakoPlugin(): Plugin {
+  // pdf-lib, @pdf-lib/upng and @pdf-lib/standard-fonts each nest identical pako@1.0.11 copies.
+  // Redirecting nested @pdf-lib/* imports to pdf-lib's copy avoids shipping 3 copies of pako.
+  const sharedPakoEntry = path.resolve(
+    __dirname,
+    'node_modules',
+    'pdf-lib',
+    'node_modules',
+    'pako',
+    'index.js'
+  );
+  return {
+    name: 'dedupe-pdf-lib-pako',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (
+        source === 'pako' &&
+        importer &&
+        importer.replace(/\\/g, '/').includes('/node_modules/@pdf-lib/') &&
+        fs.existsSync(sharedPakoEntry)
+      ) {
+        return sharedPakoEntry;
+      }
+      return null;
+    },
+  };
+}
+
 function excelJsRuntimeAssetPlugin(): Plugin {
   const runtimeAssetPath = path.resolve(
     __dirname,
@@ -124,6 +152,7 @@ export default defineConfig(({ mode }) => {
       preloadAppChunkPlugin(),
       lucideDirectImportPlugin(__dirname),
       stubUnusedJsPdfRenderersPlugin(),
+      dedupePdfLibPakoPlugin(),
       extensionDownloadPlugin(__dirname),
       versionRuntimePlugin(buildVersionInfo),
       excelJsRuntimeAssetPlugin(),

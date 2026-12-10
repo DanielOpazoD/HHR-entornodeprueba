@@ -3,8 +3,7 @@
  * Eloísa bridge, and the PDF and ZIP libraries that read the history, write the Syslab results and
  * the CT report text, and join or pack everything. Nothing here is kept or sent anywhere.
  */
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import type { jsPDF as JsPdfInstance } from 'jspdf';
 import PizZip from 'pizzip';
 import { formatMmradStamp, type MMRADExam } from '@/features/radiology/public';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
@@ -94,7 +93,7 @@ interface PatientHeading {
   generatedAt: string;
 }
 
-const writeFooter = (doc: jsPDF, text: string): void => {
+const writeFooter = (doc: JsPdfInstance, text: string): void => {
   const pages = doc.getNumberOfPages();
   const height = doc.internal.pageSize.getHeight();
   const width = doc.internal.pageSize.getWidth() - MARGIN * 2;
@@ -108,7 +107,7 @@ const writeFooter = (doc: jsPDF, text: string): void => {
   }
 };
 
-const writeHeading = (doc: jsPDF, title: string, lines: string[]): number => {
+const writeHeading = (doc: JsPdfInstance, title: string, lines: string[]): number => {
   doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
@@ -119,22 +118,36 @@ const writeHeading = (doc: jsPDF, title: string, lines: string[]): number => {
   return 24 + lines.length * 5 + 2;
 };
 
-const pdfBytes = (doc: jsPDF): Uint8Array => new Uint8Array(doc.output('arraybuffer'));
+const pdfBytes = (doc: JsPdfInstance): Uint8Array => new Uint8Array(doc.output('arraybuffer'));
+
+const loadJsPdf = async () => {
+  const { jsPDF } = await import('jspdf');
+  return jsPDF;
+};
+
+const loadJsPdfWithAutoTable = async () => {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  return { jsPDF, autoTable };
+};
 
 /** The results as Syslab reported them, one block per report, oldest first. */
-export const renderLabResultsPdf = ({
+export const renderLabResultsPdf = async ({
   patientName,
   rut,
   generatedAt,
   range,
   groups,
-}: PatientHeading & { range: DownloadRange; groups: LabReportGroup[] }): Uint8Array => {
-  const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
+}: PatientHeading & { range: DownloadRange; groups: LabReportGroup[] }): Promise<Uint8Array> => {
+  const JsPDF = await loadJsPdfWithAutoTable();
+  const doc = new JsPDF.jsPDF({ format: 'a4', unit: 'mm', compress: true });
   const startY = writeHeading(doc, 'Exámenes de laboratorio · Syslab', [
     `${patientName} · RUT ${rut}`,
     `Informes ${describeRange(range)} · ${groups.length} ${groups.length === 1 ? 'informe' : 'informes'}`,
   ]);
-  autoTable(doc, {
+  JsPDF.autoTable(doc, {
     startY,
     head: [['Examen', 'Resultado', 'Unidad', 'Referencia']],
     body: groups.flatMap(group => [
@@ -166,13 +179,14 @@ export const renderLabResultsPdf = ({
 };
 
 /** The text of a CT report MMRAD published without its original PDF. */
-export const renderCtReportTextPdf = ({
+export const renderCtReportTextPdf = async ({
   patientName,
   rut,
   generatedAt,
   exam,
-}: PatientHeading & { exam: MMRADExam }): Uint8Array => {
-  const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
+}: PatientHeading & { exam: MMRADExam }): Promise<Uint8Array> => {
+  const JsPDF = await loadJsPdf();
+  const doc = new JsPDF({ format: 'a4', unit: 'mm', compress: true });
   const report = exam.report;
   let y = writeHeading(doc, report?.title?.trim() || exam.nombre_examen, [
     `${patientName} · RUT ${rut}`,
