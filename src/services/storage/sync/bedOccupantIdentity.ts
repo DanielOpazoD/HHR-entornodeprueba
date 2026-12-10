@@ -1,5 +1,4 @@
 import type { PatientData } from '@/types/domain/patient';
-import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
 
 const hasIdentity = (patient: PatientData | undefined): boolean =>
@@ -10,26 +9,13 @@ const hasIdentity = (patient: PatientData | undefined): boolean =>
     )
   );
 
-const documentTypeOf = (patient: PatientData): 'RUT' | 'Pasaporte' =>
-  patient.documentType === 'Pasaporte' ? 'Pasaporte' : 'RUT';
-
-const normalizeDocumentValue = (patient: PatientData): string => {
+const documentOf = (patient: PatientData): string => {
+  const type = patient.documentType === 'Pasaporte' ? 'Pasaporte' : 'RUT';
   const raw = String(patient.rut ?? '')
     .trim()
     .toUpperCase();
-  return documentTypeOf(patient) === 'RUT' ? raw.replace(/[.\-\s]/g, '') : raw;
-};
-
-const hasSameDocument = (left: PatientData, right: PatientData): boolean => {
-  if (documentTypeOf(left) !== documentTypeOf(right)) return false;
-  const leftAccredited = resolveAccreditedClinicalEpisodeId(left);
-  const rightAccredited = resolveAccreditedClinicalEpisodeId(right);
-  // Two slots sharing the same accredited episode ID represent the same admission even when a
-  // colleague corrects a typo in the patient's document number (still forbidding RUT <-> Pasaporte).
-  if (leftAccredited && rightAccredited && leftAccredited === rightAccredited) {
-    return true;
-  }
-  return normalizeDocumentValue(left) === normalizeDocumentValue(right);
+  const normalized = type === 'RUT' ? raw.replace(/[.\-\s]/g, '') : raw;
+  return `${type}:${normalized}`;
 };
 
 /** Both slots empty, or the same patient and episode. A RUT never matches a passport. */
@@ -44,6 +30,6 @@ export const hasSameBedOccupant = (
     hasIdentity(left) &&
     hasIdentity(right) &&
     hasSamePatientEpisodeIdentity(left, right) &&
-    hasSameDocument(left, right)
+    documentOf(left) === documentOf(right)
   );
 };
