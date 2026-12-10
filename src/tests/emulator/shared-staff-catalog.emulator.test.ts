@@ -44,8 +44,7 @@ const project = (
     };
   }
 ).HhrFichaMedicoHistoryReadModel.project;
-const run = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
-run('shared staff catalog emulator', () => {
+describe('shared staff catalog emulator', () => {
   let env: RulesTestEnvironment;
   const path = (id: string) => `hospitals/${getActiveHospitalId()}/settings/${id}`;
   beforeAll(async () => {

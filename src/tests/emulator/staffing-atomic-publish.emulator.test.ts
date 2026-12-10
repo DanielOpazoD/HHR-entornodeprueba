@@ -112,75 +112,72 @@ afterAll(async () => {
   if (environment) await environment.cleanup();
 });
 
-it.skipIf(!enabled)(
-  'preserves concurrent staffing and accepts the second edit only after a fresh base',
-  async () => {
-    await environment.withSecurityRulesDisabled(async context => {
-      await context.firestore().doc(`hospitals/hanga_roa/dailyRecords/${date}`).set(base());
-    });
-    const first = environment
-      .authenticatedContext('synthetic-staff-a', { role: 'admin' })
-      .firestore() as unknown as Firestore;
-    const second = environment
-      .authenticatedContext('synthetic-staff-b', { role: 'admin' })
-      .firestore() as unknown as Firestore;
-    const firstRef = getRecordDocRef(date, { getDb: () => first, ready: Promise.resolve() });
-    race.secondDb = getRecordDocRef(date, {
-      getDb: () => second,
-      ready: Promise.resolve(),
-    }).firestore;
-    let release = () => {};
-    const firstRead = new Promise<void>(resolve => {
-      race.firstRead = resolve;
-    });
-    const bothRead = new Promise<void>(resolve => {
-      race.bothRead = resolve;
-    });
-    race.release = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    race.firstCommitted = new Promise<void>(resolve => {
-      race.commitFirst = resolve;
-    });
-    race.reads = 0;
-    race.armed = true;
-    const patch = (role: 'nurse' | 'tens', name: string, record = base()) =>
-      buildDetailedStaffingPatch(
-        updateDetailedStaffingStandardSlot(
-          resolveDetailedStaffingState(record, date),
-          'day',
-          role,
-          0,
-          name
-        )
-      );
-    race.db = first;
-    const a = updateRecordPartial(date, patch('nurse', 'SYNTHETIC A'), base().lastUpdated, {
-      historyPolicy: 'skip',
-    });
-    await firstRead;
-    race.db = second;
-    const b = updateRecordPartial(date, patch('tens', 'SYNTHETIC B'), base().lastUpdated, {
-      historyPolicy: 'skip',
-    });
-    const resultsPromise = Promise.allSettled([a, b]);
-    await bothRead;
-    release();
-    const results = await resultsPromise;
-    race.armed = false;
-    expect(race.reads).toBeGreaterThanOrEqual(2);
-    const stored = await getDocFromServer(firstRef);
-    if (!stored.exists()) throw new Error('Missing synthetic census after concurrent writes');
-    expect(stored.data()?.nursesDayShift).toContain('SYNTHETIC A');
-    expect(results[0].status).toBe('fulfilled');
-    expect(results[1]).toMatchObject({ status: 'rejected', reason: { name: 'ConcurrencyError' } });
-    const fresh = docToRecord(stored.data(), date);
-    race.db = second;
-    await updateRecordPartial(date, patch('tens', 'SYNTHETIC B', fresh), fresh.lastUpdated, {
-      historyPolicy: 'skip',
-    });
-    const final = await getDocFromServer(firstRef);
-    expect(final.data()?.nursesDayShift).toContain('SYNTHETIC A');
-    expect(final.data()?.tensDayShift).toContain('SYNTHETIC B');
-  }
-);
+it('preserves concurrent staffing and accepts the second edit only after a fresh base', async () => {
+  await environment.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc(`hospitals/hanga_roa/dailyRecords/${date}`).set(base());
+  });
+  const first = environment
+    .authenticatedContext('synthetic-staff-a', { role: 'admin' })
+    .firestore() as unknown as Firestore;
+  const second = environment
+    .authenticatedContext('synthetic-staff-b', { role: 'admin' })
+    .firestore() as unknown as Firestore;
+  const firstRef = getRecordDocRef(date, { getDb: () => first, ready: Promise.resolve() });
+  race.secondDb = getRecordDocRef(date, {
+    getDb: () => second,
+    ready: Promise.resolve(),
+  }).firestore;
+  let release = () => {};
+  const firstRead = new Promise<void>(resolve => {
+    race.firstRead = resolve;
+  });
+  const bothRead = new Promise<void>(resolve => {
+    race.bothRead = resolve;
+  });
+  race.release = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  race.firstCommitted = new Promise<void>(resolve => {
+    race.commitFirst = resolve;
+  });
+  race.reads = 0;
+  race.armed = true;
+  const patch = (role: 'nurse' | 'tens', name: string, record = base()) =>
+    buildDetailedStaffingPatch(
+      updateDetailedStaffingStandardSlot(
+        resolveDetailedStaffingState(record, date),
+        'day',
+        role,
+        0,
+        name
+      )
+    );
+  race.db = first;
+  const a = updateRecordPartial(date, patch('nurse', 'SYNTHETIC A'), base().lastUpdated, {
+    historyPolicy: 'skip',
+  });
+  await firstRead;
+  race.db = second;
+  const b = updateRecordPartial(date, patch('tens', 'SYNTHETIC B'), base().lastUpdated, {
+    historyPolicy: 'skip',
+  });
+  const resultsPromise = Promise.allSettled([a, b]);
+  await bothRead;
+  release();
+  const results = await resultsPromise;
+  race.armed = false;
+  expect(race.reads).toBeGreaterThanOrEqual(2);
+  const stored = await getDocFromServer(firstRef);
+  if (!stored.exists()) throw new Error('Missing synthetic census after concurrent writes');
+  expect(stored.data()?.nursesDayShift).toContain('SYNTHETIC A');
+  expect(results[0].status).toBe('fulfilled');
+  expect(results[1]).toMatchObject({ status: 'rejected', reason: { name: 'ConcurrencyError' } });
+  const fresh = docToRecord(stored.data(), date);
+  race.db = second;
+  await updateRecordPartial(date, patch('tens', 'SYNTHETIC B', fresh), fresh.lastUpdated, {
+    historyPolicy: 'skip',
+  });
+  const final = await getDocFromServer(firstRef);
+  expect(final.data()?.nursesDayShift).toContain('SYNTHETIC A');
+  expect(final.data()?.tensDayShift).toContain('SYNTHETIC B');
+});

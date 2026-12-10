@@ -13,10 +13,7 @@ const { getFirestore } = requireFunctions(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
 const { readOfficialReport } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-
-describeEmulator('official CUDYR saved before discharge revision markers', () => {
+describe('official CUDYR saved before discharge revision markers', () => {
   let app: App;
   let db: Firestore;
   beforeAll(() => {

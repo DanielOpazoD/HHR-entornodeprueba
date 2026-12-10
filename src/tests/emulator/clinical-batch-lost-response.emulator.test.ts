@@ -37,14 +37,9 @@ const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,
 } = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST
-    ? describe
-    : describe.skip;
-
 // Real client retry and production handlers against local Firestore. Only the callable
 // transport acknowledgement is injected; no synthetic server success is returned.
-describeEmulator('clinical batch client recovers a lost committed response', () => {
+describe('clinical batch client recovers a lost committed response', () => {
   let app: App;
   let db: Firestore;
   const date = '2026-05-13';

@@ -38,8 +38,7 @@ const day = {
   meta: { revision: 4 },
   clinicalDerivedLayout: { version: 1, generation: GENERATION },
 };
-const describeEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
-describeEmulator('clinical derived reader against real Firestore', () => {
+describe('clinical derived reader against real Firestore', () => {
   let environment: RulesTestEnvironment;
   beforeAll(async () => {
     const config = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);

@@ -191,8 +191,7 @@ const movedNames = (record: DailyRecord | undefined, movement: Movement) =>
     .filter(item => !item.deleted)
     .map(item => item.patientName);
 
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)('a movement that frees a bed, saved by one person', () => {
+describe('a movement that frees a bed, saved by one person', () => {
   let env: RulesTestEnvironment;
   let app: App;
   let admin: Firestore;

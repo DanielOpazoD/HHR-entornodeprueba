@@ -13,10 +13,7 @@ const {
   digest,
 } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore');
 const { attestOfficialRestore } = require('../../../functions/lib/cudyr/cudyrOfficialRestore');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
-
-describeEmulator('official artifact after Firestore metadata regeneration', () => {
+describe('official artifact after Firestore metadata regeneration', () => {
   let app: App;
   let source: Firestore;
   let restored: Firestore;

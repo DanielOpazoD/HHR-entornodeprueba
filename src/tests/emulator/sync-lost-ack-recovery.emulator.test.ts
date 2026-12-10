@@ -27,10 +27,6 @@ import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST
-    ? describe
-    : describe.skip;
 const DATE = getTodayISO();
 const RECORD_PATH = `hospitals/hanga_roa/dailyRecords/${DATE}`;
 const at = (time: string) => `${DATE}T${time}.000Z`;
@@ -66,7 +62,7 @@ const createEngine = () =>
 
 // Actual queue, IndexedDB adapter and Firestore reads. The callable is a fault injector:
 // it persists a synthetic commit in the emulator before dropping its response, not a server test.
-describeEmulator('Queue recovery after a persisted remote commit loses its response', () => {
+describe('Queue recovery after a persisted remote commit loses its response', () => {
   let env: RulesTestEnvironment;
   let now: number;
   const remoteRead = async () => {

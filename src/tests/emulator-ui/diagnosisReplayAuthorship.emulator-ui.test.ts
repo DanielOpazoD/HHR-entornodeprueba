@@ -234,274 +234,270 @@ const shownNotice = (result: DailyRecordWriteResult) => {
   return shown;
 };
 
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)(
-  'a census diagnosis saved through the production authority',
-  () => {
-    let env: RulesTestEnvironment;
-    let app: App;
-    let admin: Firestore;
-    let computer: { db: unknown; uid: string; role: string };
-    const asP1 = <T>(action: () => T): T => scope.run(computer, action);
-    const readServer = async () => {
-      const data = (await admin.doc(dayPath).get()).data();
-      if (!data) throw new Error('Synthetic census missing');
-      const stamp = data.lastUpdated;
-      return docToRecord(
-        { ...data, lastUpdated: stamp instanceof Timestamp ? stamp.toDate().toISOString() : stamp },
-        date
-      );
-    };
-    const serverDiagnosis = async () => (await readServer()).beds.R1.pathology;
-    const cellDiagnosis = async () => (await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology;
-    /**
-     * What the census does when the person types in the R1 diagnosis cell; `screen` is the day the
-     * census shows, by default this computer's stored copy.
-     */
-    const typeDiagnosis = async (value = DIAGNOSIS, screen?: DailyRecord) => {
-      const shown = screen ?? ((await hospitalDB.dailyRecords.get(date)) as DailyRecord);
-      const patch = bedManagementReducer(shown, {
-        type: 'UPDATE_PATIENT',
-        bedId: 'R1',
-        field: 'pathology',
-        value,
-      });
-      if (!patch) throw new Error('The census produced no patch');
-      return asP1(() =>
-        updatePartialDetailed(date, patch, {
-          authoringSession: captureAuthoringSession(),
-          baseRecord: shown,
+describe('a census diagnosis saved through the production authority', () => {
+  let env: RulesTestEnvironment;
+  let app: App;
+  let admin: Firestore;
+  let computer: { db: unknown; uid: string; role: string };
+  const asP1 = <T>(action: () => T): T => scope.run(computer, action);
+  const readServer = async () => {
+    const data = (await admin.doc(dayPath).get()).data();
+    if (!data) throw new Error('Synthetic census missing');
+    const stamp = data.lastUpdated;
+    return docToRecord(
+      { ...data, lastUpdated: stamp instanceof Timestamp ? stamp.toDate().toISOString() : stamp },
+      date
+    );
+  };
+  const serverDiagnosis = async () => (await readServer()).beds.R1.pathology;
+  const cellDiagnosis = async () => (await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology;
+  /**
+   * What the census does when the person types in the R1 diagnosis cell; `screen` is the day the
+   * census shows, by default this computer's stored copy.
+   */
+  const typeDiagnosis = async (value = DIAGNOSIS, screen?: DailyRecord) => {
+    const shown = screen ?? ((await hospitalDB.dailyRecords.get(date)) as DailyRecord);
+    const patch = bedManagementReducer(shown, {
+      type: 'UPDATE_PATIENT',
+      bedId: 'R1',
+      field: 'pathology',
+      value,
+    });
+    if (!patch) throw new Error('The census produced no patch');
+    return asP1(() =>
+      updatePartialDetailed(date, patch, {
+        authoringSession: captureAuthoringSession(),
+        baseRecord: shown,
+      })
+    );
+  };
+  const waiting = async () => {
+    const telemetry = await asP1(() => getSyncQueueTelemetry());
+    return telemetry.pending + telemetry.failed + telemetry.conflict;
+  };
+  beforeAll(async () => {
+    const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
+      process.env.FIRESTORE_EMULATOR_HOST ?? ''
+    );
+    if (!endpoint) throw new Error('A loopback Firestore emulator is required');
+    env = await initializeTestEnvironment({
+      projectId,
+      firestore: {
+        host: endpoint[1],
+        port: Number(endpoint[2]),
+        rules: readFileSync('firestore.rules', 'utf8'),
+      },
+    });
+    app = initializeApp({ projectId }, 'diagnosis-replay-authorship');
+    admin = getFirestore(app);
+    admin.settings({ ignoreUndefinedProperties: true });
+    network.api = createDailyRecordWriteAuthorityFunctions({
+      firestore: admin,
+      Timestamp,
+      resolveRoleForEmail: async () => 'nurse_hospital',
+    });
+    computer = {
+      uid: 'synthetic-P1',
+      role: 'nurse_hospital',
+      db: env
+        .authenticatedContext('synthetic-P1', {
+          email: 'synthetic-P1@example.invalid',
+          role: 'nurse_hospital',
         })
-      );
+        .firestore(),
     };
-    const waiting = async () => {
-      const telemetry = await asP1(() => getSyncQueueTelemetry());
-      return telemetry.pending + telemetry.failed + telemetry.conflict;
-    };
-    beforeAll(async () => {
-      const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
-        process.env.FIRESTORE_EMULATOR_HOST ?? ''
-      );
-      if (!endpoint) throw new Error('A loopback Firestore emulator is required');
-      env = await initializeTestEnvironment({
-        projectId,
-        firestore: {
-          host: endpoint[1],
-          port: Number(endpoint[2]),
-          rules: readFileSync('firestore.rules', 'utf8'),
+  }, 120_000);
+  beforeEach(async () => {
+    // What production runs since 2026-11-07: the schema-v2 policy with enforced clinical batches.
+    // The queue runs only when the test says so: the browser's own wake-ups are steps here.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    Object.assign(network, {
+      delivered: [],
+      statuses: [],
+      requestsLost: 0,
+      answerLost: undefined,
+      afterFirstReply: undefined,
+      down: 0,
+    });
+    collision.active = false;
+    await env.clearFirestore();
+    await admin.doc('hospitals/hanga_roa/settings/rayenImportPolicy').set({
+      schemaVersion: 2,
+      mode: 'preview',
+      revision: 7,
+      clinicalBatchMode: 'enforced',
+    });
+    await admin.doc(dayPath).set(baseRecord());
+    // Isolated fake IndexedDB only; never operate on a browser's real outbox.
+    await hospitalDB.dailyRecords.clear();
+    await hospitalDB.syncQueue.clear();
+    localStorage.clear();
+    setFirestoreEnabled(true);
+    await asP1(() => reconcileAuthorizedSessionOwner(OWNER));
+    await hospitalDB.dailyRecords.put(baseRecord());
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    setFirestoreEnabled(true);
+  });
+  afterAll(async () => {
+    await env?.cleanup();
+    await admin?.terminate();
+    if (app) await deleteApp(app);
+  });
+
+  let otherWrites = 0;
+  /** Another computer saves `patch` through the same authority handler, with its own identity. */
+  const otherComputerSaves = async (patch: Record<string, unknown>, id?: string) => {
+    const stored = (await admin.doc(dayPath).get()).data()!;
+    const stamp = stored.lastUpdated;
+    await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
+        date,
+        patch,
+        expectedLastUpdated:
+          stamp instanceof Timestamp ? stamp.toDate().toISOString() : String(stamp),
+        mode: 'enforced',
+        syncContract: {
+          mutationId: id ?? `synthetic-P2-mutation-${++otherWrites}`,
+          clientId: 'synthetic-P2-client',
+          tabId: 'synthetic-P2-tab',
+          changedPaths: Object.keys(patch),
+          baseRevision: stored.meta?.revision,
         },
-      });
-      app = initializeApp({ projectId }, 'diagnosis-replay-authorship');
-      admin = getFirestore(app);
-      admin.settings({ ignoreUndefinedProperties: true });
-      network.api = createDailyRecordWriteAuthorityFunctions({
-        firestore: admin,
-        Timestamp,
-        resolveRoleForEmail: async () => 'nurse_hospital',
-      });
-      computer = {
-        uid: 'synthetic-P1',
-        role: 'nurse_hospital',
-        db: env
-          .authenticatedContext('synthetic-P1', {
-            email: 'synthetic-P1@example.invalid',
-            role: 'nurse_hospital',
-          })
-          .firestore(),
-      };
-    }, 120_000);
-    beforeEach(async () => {
-      // What production runs since 2026-11-07: the schema-v2 policy with enforced clinical batches.
-      // The queue runs only when the test says so: the browser's own wake-ups are steps here.
-      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-      Object.assign(network, {
-        delivered: [],
-        statuses: [],
-        requestsLost: 0,
-        answerLost: undefined,
-        afterFirstReply: undefined,
-        down: 0,
-      });
-      collision.active = false;
-      await env.clearFirestore();
-      await admin.doc('hospitals/hanga_roa/settings/rayenImportPolicy').set({
-        schemaVersion: 2,
-        mode: 'preview',
-        revision: 7,
-        clinicalBatchMode: 'enforced',
-      });
-      await admin.doc(dayPath).set(baseRecord());
-      // Isolated fake IndexedDB only; never operate on a browser's real outbox.
-      await hospitalDB.dailyRecords.clear();
-      await hospitalDB.syncQueue.clear();
-      localStorage.clear();
-      setFirestoreEnabled(true);
-      await asP1(() => reconcileAuthorizedSessionOwner(OWNER));
-      await hospitalDB.dailyRecords.put(baseRecord());
+      },
+      auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
     });
-    afterEach(() => {
-      vi.restoreAllMocks();
-      vi.unstubAllEnvs();
-      setFirestoreEnabled(true);
-    });
-    afterAll(async () => {
-      await env?.cleanup();
-      await admin?.terminate();
-      if (app) await deleteApp(app);
-    });
+  };
+  it('confirms a diagnosis whose answer was lost after another computer saved another bed', async () => {
+    network.answerLost = { downAfterCut: 0 };
+    network.afterFirstReply = () => otherComputerSaves({ 'beds.R2.pathology': OTHER });
 
-    let otherWrites = 0;
-    /** Another computer saves `patch` through the same authority handler, with its own identity. */
-    const otherComputerSaves = async (patch: Record<string, unknown>, id?: string) => {
-      const stored = (await admin.doc(dayPath).get()).data()!;
-      const stamp = stored.lastUpdated;
-      await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
-        data: {
-          date,
-          patch,
-          expectedLastUpdated:
-            stamp instanceof Timestamp ? stamp.toDate().toISOString() : String(stamp),
-          mode: 'enforced',
-          syncContract: {
-            mutationId: id ?? `synthetic-P2-mutation-${++otherWrites}`,
-            clientId: 'synthetic-P2-client',
-            tabId: 'synthetic-P2-tab',
-            changedPaths: Object.keys(patch),
-            baseRevision: stored.meta?.revision,
-          },
+    const result = await typeDiagnosis(DIAGNOSIS);
+
+    expect(result.state).toBe('confirmed');
+    expect(shownNotice(result)).toEqual(['success']);
+    expect(await serverDiagnosis()).toBe(DIAGNOSIS);
+    expect(await cellDiagnosis()).toBe(DIAGNOSIS);
+    expect((await readServer()).beds.R2.pathology).toBe(OTHER);
+    expect(await waiting()).toBe(0);
+    // Transport: one commit, the retry answered as already applied, no second write.
+    expect(network.statuses).toEqual(['ok', 'idempotent']);
+    expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(3);
+  });
+
+  it('saves a correction whose identifier repeats another computer’s edit', async () => {
+    collision.active = true;
+    const patch = bedManagementReducer(await readServer(), {
+      type: 'UPDATE_PATIENT',
+      bedId: 'R1',
+      field: 'pathology',
+      value: DIAGNOSIS,
+    });
+    if (!patch) throw new Error('Missing diagnosis patch');
+    await otherComputerSaves(patch, 'review-shared-id');
+    await otherComputerSaves({ 'beds.R1.status': 'Grave' }, 'review-different-id');
+    await hospitalDB.dailyRecords.put(await readServer());
+
+    const result = await typeDiagnosis(CORRECTED);
+
+    expect(result.state).toBe('confirmed');
+    expect(await serverDiagnosis()).toBe(CORRECTED);
+    expect(await cellDiagnosis()).toBe(CORRECTED);
+    expect(await waiting()).toBe(0);
+    expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(4);
+  });
+
+  it('saves a correction after the same account’s computer without an identifier used its edit identifier', async () => {
+    collision.active = true;
+    // A computer of the same account saved the first text without `clientId`.
+    const day = await readServer();
+    const patch = bedManagementReducer(day, {
+      type: 'UPDATE_PATIENT',
+      bedId: 'R1',
+      field: 'pathology',
+      value: DIAGNOSIS,
+    });
+    if (!patch) throw new Error('Missing diagnosis patch');
+    await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
+      data: {
+        date,
+        patch,
+        expectedLastUpdated: day.lastUpdated,
+        mode: 'enforced',
+        syncContract: {
+          mutationId: 'review-shared-id',
+          changedPaths: Object.keys(patch),
+          baseRevision: 1,
         },
-        auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
-      });
-    };
-    it('confirms a diagnosis whose answer was lost after another computer saved another bed', async () => {
-      network.answerLost = { downAfterCut: 0 };
-      network.afterFirstReply = () => otherComputerSaves({ 'beds.R2.pathology': OTHER });
-
-      const result = await typeDiagnosis(DIAGNOSIS);
-
-      expect(result.state).toBe('confirmed');
-      expect(shownNotice(result)).toEqual(['success']);
-      expect(await serverDiagnosis()).toBe(DIAGNOSIS);
-      expect(await cellDiagnosis()).toBe(DIAGNOSIS);
-      expect((await readServer()).beds.R2.pathology).toBe(OTHER);
-      expect(await waiting()).toBe(0);
-      // Transport: one commit, the retry answered as already applied, no second write.
-      expect(network.statuses).toEqual(['ok', 'idempotent']);
-      expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(3);
+      },
+      auth: { uid: computer.uid, token: { email: `${computer.uid}@example.invalid` } },
     });
+    await otherComputerSaves({ 'beds.R2.pathology': OTHER }, 'independent-edit');
+    await hospitalDB.dailyRecords.put(await readServer());
 
-    it('saves a correction whose identifier repeats another computer’s edit', async () => {
-      collision.active = true;
-      const patch = bedManagementReducer(await readServer(), {
-        type: 'UPDATE_PATIENT',
-        bedId: 'R1',
-        field: 'pathology',
-        value: DIAGNOSIS,
-      });
-      if (!patch) throw new Error('Missing diagnosis patch');
-      await otherComputerSaves(patch, 'review-shared-id');
-      await otherComputerSaves({ 'beds.R1.status': 'Grave' }, 'review-different-id');
-      await hospitalDB.dailyRecords.put(await readServer());
+    const result = await typeDiagnosis(CORRECTED);
 
-      const result = await typeDiagnosis(CORRECTED);
+    expect(result.state).toBe('confirmed');
+    expect(await serverDiagnosis()).toBe(CORRECTED);
+    expect(await cellDiagnosis()).toBe(CORRECTED);
+    expect(await waiting()).toBe(0);
+    expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(4);
+  });
 
-      expect(result.state).toBe('confirmed');
-      expect(await serverDiagnosis()).toBe(CORRECTED);
-      expect(await cellDiagnosis()).toBe(CORRECTED);
-      expect(await waiting()).toBe(0);
-      expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(4);
-    });
-
-    it('saves a correction after the same account’s computer without an identifier used its edit identifier', async () => {
-      collision.active = true;
-      // A computer of the same account saved the first text without `clientId`.
-      const day = await readServer();
-      const patch = bedManagementReducer(day, {
-        type: 'UPDATE_PATIENT',
-        bedId: 'R1',
-        field: 'pathology',
-        value: DIAGNOSIS,
-      });
-      if (!patch) throw new Error('Missing diagnosis patch');
-      await network.api!.patchDailyRecordWithClinicalAuthoritySantiago.run({
-        data: {
-          date,
-          patch,
-          expectedLastUpdated: day.lastUpdated,
-          mode: 'enforced',
-          syncContract: {
-            mutationId: 'review-shared-id',
-            changedPaths: Object.keys(patch),
-            baseRevision: 1,
-          },
-        },
-        auth: { uid: computer.uid, token: { email: `${computer.uid}@example.invalid` } },
-      });
-      await otherComputerSaves({ 'beds.R2.pathology': OTHER }, 'independent-edit');
-      await hospitalDB.dailyRecords.put(await readServer());
-
-      const result = await typeDiagnosis(CORRECTED);
-
-      expect(result.state).toBe('confirmed');
-      expect(await serverDiagnosis()).toBe(CORRECTED);
-      expect(await cellDiagnosis()).toBe(CORRECTED);
-      expect(await waiting()).toBe(0);
-      expect((await admin.doc(dayPath).get()).data()?.meta?.revision).toBe(4);
-    });
-
-    it('does not credit a resend of the former occupant’s diagnosis to the next episode', async () => {
-      network.answerLost = { downAfterCut: 0 };
-      network.afterFirstReply = async () => {
-        // Another computer moves the patient to R2 and admits the next one in R1, same text.
-        const current = await readServer();
-        await expect(
-          network.api!.saveDailyRecordWithClinicalAuthoritySantiago.run({
-            data: {
-              date,
-              record: {
-                ...current,
-                beds: {
-                  ...current.beds,
-                  R1: {
-                    ...current.beds.R1,
-                    patientName: 'NUEVO SINTETICO',
-                    rut: '10.000.013-K',
-                    clinicalEpisodeId: 'synthetic-next',
-                    admissionTime: '12:00',
-                  },
-                  R2: { ...current.beds.R1, bedId: 'R2', pathology: OTHER },
+  it('does not credit a resend of the former occupant’s diagnosis to the next episode', async () => {
+    network.answerLost = { downAfterCut: 0 };
+    network.afterFirstReply = async () => {
+      // Another computer moves the patient to R2 and admits the next one in R1, same text.
+      const current = await readServer();
+      await expect(
+        network.api!.saveDailyRecordWithClinicalAuthoritySantiago.run({
+          data: {
+            date,
+            record: {
+              ...current,
+              beds: {
+                ...current.beds,
+                R1: {
+                  ...current.beds.R1,
+                  patientName: 'NUEVO SINTETICO',
+                  rut: '10.000.013-K',
+                  clinicalEpisodeId: 'synthetic-next',
+                  admissionTime: '12:00',
                 },
-              },
-              expectedLastUpdated: current.lastUpdated,
-              mode: 'enforced',
-              syncContract: {
-                mutationId: 'other-admission',
-                clientId: 'synthetic-P2-client',
-                baseRevision: 2,
-                changedPaths: ['beds.R1'],
+                R2: { ...current.beds.R1, bedId: 'R2', pathology: OTHER },
               },
             },
-            auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
-          })
-        ).resolves.toMatchObject({ revision: 3 });
-      };
+            expectedLastUpdated: current.lastUpdated,
+            mode: 'enforced',
+            syncContract: {
+              mutationId: 'other-admission',
+              clientId: 'synthetic-P2-client',
+              baseRevision: 2,
+              changedPaths: ['beds.R1'],
+            },
+          },
+          auth: { uid: 'synthetic-P2', token: { email: 'synthetic-P2@example.invalid' } },
+        })
+      ).resolves.toMatchObject({ revision: 3 });
+    };
 
-      const result = await typeDiagnosis(DIAGNOSIS);
+    const result = await typeDiagnosis(DIAGNOSIS);
 
-      const server = await readServer();
-      expect(server.beds.R1.clinicalEpisodeId).toBe('synthetic-next');
-      expect(server.beds.R2).toMatchObject({
-        clinicalEpisodeId: 'synthetic-episode-R1',
-        pathology: OTHER,
-      });
-      // As main: held for review with a notice, the edit kept here for its own episode.
-      expect(result.state).toBe('held');
-      expect(shownNotice(result)).toEqual(['warning']);
-      expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.clinicalEpisodeId).toBe(
-        'synthetic-episode-R1'
-      );
-      expect(await waiting()).toBe(1);
-      expect(network.statuses).not.toContain('idempotent');
+    const server = await readServer();
+    expect(server.beds.R1.clinicalEpisodeId).toBe('synthetic-next');
+    expect(server.beds.R2).toMatchObject({
+      clinicalEpisodeId: 'synthetic-episode-R1',
+      pathology: OTHER,
     });
-  }
-);
+    // As main: held for review with a notice, the edit kept here for its own episode.
+    expect(result.state).toBe('held');
+    expect(shownNotice(result)).toEqual(['warning']);
+    expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.clinicalEpisodeId).toBe(
+      'synthetic-episode-R1'
+    );
+    expect(await waiting()).toBe(1);
+    expect(network.statuses).not.toContain('idempotent');
+  });
+});

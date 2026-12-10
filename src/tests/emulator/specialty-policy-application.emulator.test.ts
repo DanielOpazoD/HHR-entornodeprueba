@@ -14,10 +14,6 @@ const require = createRequire(import.meta.url);
 const {
   createSpecialtyPolicyFunctions,
 } = require('../../../functions/lib/specialty/specialtyPolicyFunctions.js');
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST
-    ? describe
-    : describe.skip;
 const date = '2026-10-16';
 const hospital = 'hospitals/hanga_roa';
 const policyPath = `${hospital}/specialtyPolicies/active`;
@@ -48,7 +44,7 @@ const pendingRecord = (day = date) => ({
   beds: { R1: { ...makeRecord().beds.R1, cie10Code: 'J18.9', specialty: '' } },
 });
 
-describeEmulator('specialty policy publication and current census transaction', () => {
+describe('specialty policy publication and current census transaction', () => {
   let environment: RulesTestEnvironment;
   beforeAll(async () => {
     const config = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);

@@ -17,6 +17,7 @@ jobs:
   scope:
     name: ci-scope
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -48,6 +49,7 @@ jobs:
   quality-static:
     name: quality-static (${{ matrix.check }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     strategy:
@@ -73,6 +75,7 @@ jobs:
   quality-checks:
     name: quality-checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -90,6 +93,7 @@ jobs:
   unit:
     name: unit-shard-${{ matrix.shard }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     strategy:
@@ -111,6 +115,7 @@ jobs:
   clinical-sync:
     name: clinical-sync-simulator
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     steps:
@@ -128,6 +133,7 @@ jobs:
   rules-emulator:
     name: rules-emulator
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     steps:
@@ -157,6 +163,7 @@ jobs:
   emulator-ui:
     name: emulator-ui
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     steps:
@@ -184,6 +191,7 @@ jobs:
   accounts-emulator:
     name: accounts-emulator
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     steps:
@@ -212,6 +220,7 @@ jobs:
   e2e-critical:
     name: e2e-critical lane ${{ matrix.lane }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     strategy:
@@ -291,6 +300,7 @@ jobs:
   build:
     name: build-budget
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: [scope]
     if: needs.scope.outputs.docs_only != 'true'
     steps:
@@ -326,6 +336,7 @@ jobs:
   preview-smoke:
     name: preview-smoke (app)
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: [scope, build]
     if: needs.scope.outputs.docs_only != 'true'
     steps:
@@ -364,6 +375,7 @@ jobs:
   preview-smoke-dicom:
     name: preview-smoke (${{ matrix.lane }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: [scope, build]
     if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.run_dicom == 'true'
     strategy:
@@ -444,6 +456,7 @@ jobs:
   ci-strict-summary:
     name: ci-summary
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: always()
     permissions: {}
     needs:
@@ -506,6 +519,7 @@ jobs:
     needs: [ci-strict-summary]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-strict-summary.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
       contents: read

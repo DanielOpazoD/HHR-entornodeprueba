@@ -49,9 +49,6 @@ import { restoreClinicalDerivedBackupDay } from '@/services/exporters/clinicalDe
 
 type Data = FirebaseFirestore.DocumentData;
 
-const enabled =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST;
-
 const checkpoint = (watermark: string) => ({
   version: 3,
   fingerprintVersion: 1,
@@ -61,7 +58,7 @@ const HISTORY = [vitals(DAY, 72), vitals(PRIOR_DAY, 70)];
 
 // Delete -> restore from a JSON backup -> next split write, on a real Firestore: the restore is
 // the administrator importer, its save the authority callable. Synthetic data, local emulator only.
-(enabled ? describe : describe.skip)('restore of a split day on Firestore', () => {
+describe('restore of a split day on Firestore', () => {
   let app: App;
   let db: Firestore;
   let rules: RulesTestEnvironment;

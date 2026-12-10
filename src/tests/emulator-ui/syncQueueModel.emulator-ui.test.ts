@@ -857,8 +857,7 @@ const resetWorld = async () => {
   return m;
 };
 
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)('the save queue against its reference model', () => {
+describe('the save queue against its reference model', () => {
   beforeAll(async () => {
     const endpoint = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(
       process.env.FIRESTORE_EMULATOR_HOST ?? ''

@@ -10,12 +10,7 @@ import {
   makeContext,
 } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
-describeEmulator('specialty decision with real Firestore transactions', () => {
+describe('specialty decision with real Firestore transactions', () => {
   let environment: RulesTestEnvironment;
   const date = '2026-09-23';
   const recordPath = `hospitals/hanga_roa/dailyRecords/${date}`;

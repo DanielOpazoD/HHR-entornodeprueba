@@ -16,7 +16,6 @@ vi.mock('@/services/storage/firestore', () => ({
 }));
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
-const describeEmulator = host ? describe : describe.skip;
 const uid = 'u1';
 
 const status = () =>
@@ -87,7 +86,7 @@ const status = () =>
     },
   });
 
-describeEmulator('health report against the deployed rules', () => {
+describe('health report against the deployed rules', () => {
   let environment: RulesTestEnvironment;
 
   const reporter = () =>

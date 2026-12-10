@@ -12,12 +12,6 @@ import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 import { createEmulatorAuthorityBridge } from '@/tests/support/emulatorAuthorityBridge';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 let activeDb: unknown;
 type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
@@ -104,7 +98,7 @@ const CURRENT_RECORD_DATE = getTodayISO();
 
 const isoAt = (date: string, time: string): string => `${date}T${time}.000Z`;
 
-describeEmulator('Firestore emulator sync concurrency flow', () => {
+describe('Firestore emulator sync concurrency flow', () => {
   let testEnv: RulesTestEnvironment;
   let nurseDb: TestFirestore;
   let adminDb: TestFirestore;

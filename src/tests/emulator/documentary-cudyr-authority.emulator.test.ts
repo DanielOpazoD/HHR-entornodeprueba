@@ -20,7 +20,6 @@ const require = createRequire(import.meta.url);
 const {
   createRayenClinicalEnrichmentFunctions,
 } = require('../../../functions/lib/rayen/rayenClinicalEnrichmentFunctions.js');
-const local = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ? describe : describe.skip;
 const night = '2026-05-13',
   sourceDate = '2026-05-14',
   root = 'hospitals/hanga_roa';
@@ -45,7 +44,7 @@ const score = () => ({
     documentType: 'RUT',
   },
 });
-local('documentary CUDYR transaction authority', () => {
+describe('documentary CUDYR transaction authority', () => {
   let app: App, db: Firestore;
   beforeAll(() => {
     if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? ''))

@@ -77,8 +77,7 @@ const baseRecord = () => ({
 });
 
 // No real Firebase config, credentials, Functions endpoint or patient data are loaded.
-const enabled = process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1';
-(enabled ? describe : describe.skip)('two independent SDK clients on one synthetic census', () => {
+describe('two independent SDK clients on one synthetic census', () => {
   let env: RulesTestEnvironment;
   let app: App;
   let admin: Firestore;

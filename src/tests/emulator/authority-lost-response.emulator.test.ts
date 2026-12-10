@@ -22,10 +22,6 @@ import {
   patchDailyRecordWithClinicalAuthorityCallable as patch,
 } from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
 
-const describeEmulator =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' || process.env.FIRESTORE_EMULATOR_HOST
-    ? describe
-    : describe.skip;
 const date = '2026-10-19';
 const recordPath = `hospitals/hanga_roa/dailyRecords/${date}`;
 const record = {
@@ -43,7 +39,7 @@ const record = {
   cudyrLockedAt: `${date}T09:00:00.000Z`,
 } satisfies DailyRecord;
 
-describeEmulator('authority lost response with server-only Firestore evidence', () => {
+describe('authority lost response with server-only Firestore evidence', () => {
   let env: RulesTestEnvironment;
   beforeAll(async () => {
     env = await initializeTestEnvironment({

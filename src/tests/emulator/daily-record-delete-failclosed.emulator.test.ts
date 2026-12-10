@@ -7,11 +7,6 @@ import * as path from 'node:path';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 let activeDb: unknown;
 type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
@@ -53,7 +48,7 @@ const buildRecord = (date: string): DailyRecord => ({
 // The real production deletion path that usePersistence.resetDay routes through.
 const deleteRecord = (date: string) => defaultDailyRecordWritePort.delete(date);
 
-describeEmulator('Firestore emulator — DAILY_RECORD_DELETED fail-closed', () => {
+describe('Firestore emulator — DAILY_RECORD_DELETED fail-closed', () => {
   let testEnv: RulesTestEnvironment;
   let adminDb: TestFirestore;
 

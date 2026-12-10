@@ -10,11 +10,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
-const runStorageRulesTests =
-  process.env.RUN_STORAGE_RULES_TESTS === '1' ||
-  process.env.FIREBASE_STORAGE_EMULATOR_HOST !== undefined;
-
-const describeStorageRules = runStorageRulesTests ? describe : describe.skip;
+if (!process.env.FIREBASE_STORAGE_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error(
+    'Storage and Firestore emulators required for storage rules suite (FIREBASE_STORAGE_EMULATOR_HOST and FIRESTORE_EMULATOR_HOST must be set). Run with npm run test:storage-rules:ci.'
+  );
+}
 
 const parseStorageEmulatorHost = (): { host: string; port: number } => {
   const configured = process.env.FIREBASE_STORAGE_EMULATOR_HOST || '127.0.0.1:9199';
@@ -35,7 +35,7 @@ const uploadClinicalAttachment = (
   contentType: string
 ) => uploadBytes(ref(storage, filePath), new Blob([bytes], { type: contentType }), { contentType });
 
-describeStorageRules('Storage Security Rules - clinical attachments', () => {
+describe('Storage Security Rules - clinical attachments', () => {
   let testEnv: RulesTestEnvironment;
 
   beforeAll(async () => {

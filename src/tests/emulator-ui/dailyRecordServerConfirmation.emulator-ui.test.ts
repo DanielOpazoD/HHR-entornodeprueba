@@ -44,11 +44,10 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
 }));
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
-const describeEmulator = host ? describe : describe.skip;
 const date = getTodayISO();
 const recordPath = `hospitals/hanga_roa/dailyRecords/${date}`;
 
-describeEmulator('server confirmation with real Firestore cache metadata', () => {
+describe('server confirmation with real Firestore cache metadata', () => {
   let environment: RulesTestEnvironment;
   const cleanups: Array<() => void> = [];
 

@@ -9,11 +9,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
 import { createEmulatorAuthorityBridge } from '@/tests/support/emulatorAuthorityBridge';
 
-const runEmulatorTests =
-  process.env.RUN_FIRESTORE_EMULATOR_TESTS === '1' ||
-  process.env.FIRESTORE_EMULATOR_HOST !== undefined;
-const describeEmulator = runEmulatorTests ? describe : describe.skip;
-
 let activeDb: unknown;
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   get db() {
@@ -63,7 +58,7 @@ const localRecord = async (): Promise<DailyRecord> => {
   return record;
 };
 
-describeEmulator('the outbox publishes compacted offline work through Firestore', () => {
+describe('the outbox publishes compacted offline work through Firestore', () => {
   let testEnv: RulesTestEnvironment;
   const authority = createEmulatorAuthorityBridge('demo-hhr-sync-outbox-compaction', () => ({
     uid: 'synthetic_nurse',
