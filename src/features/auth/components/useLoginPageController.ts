@@ -24,6 +24,10 @@ import {
   resolveInitialLoginBackgroundMode,
 } from '@/hooks/controllers/loginBackgroundModeController';
 import { clearRecentAuthRoleLookups } from '@/services/auth/authRoleLookup';
+import {
+  consumeRecentInactivityLogout,
+  INACTIVITY_LOGOUT_NOTICE_MESSAGE,
+} from '@/services/auth/authLogoutState';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import {
   beginAuthPerfAttempt,
@@ -92,8 +96,15 @@ export const useLoginPageController = (
   initialAuthError?: LoginPageInitialAuthError | null,
   onPreloadPostLoginRoute?: () => void
 ): LoginPageControllerState => {
-  const [error, setError] = useState<string | null>(initialAuthError?.message ?? null);
-  const [errorCode, setErrorCode] = useState<string | null>(initialAuthError?.code ?? null);
+  const [initialInactivityNotice] = useState<boolean>(() =>
+    !initialAuthError?.message ? consumeRecentInactivityLogout() : false
+  );
+  const [error, setError] = useState<string | null>(
+    initialAuthError?.message ?? (initialInactivityNotice ? INACTIVITY_LOGOUT_NOTICE_MESSAGE : null)
+  );
+  const [errorCode, setErrorCode] = useState<string | null>(
+    initialAuthError?.code ?? (initialInactivityNotice ? 'auth/inactivity-timeout' : null)
+  );
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [backgroundMode, setBackgroundMode] = useState<LoginBackgroundMode>(
     resolveInitialLoginBackgroundMode

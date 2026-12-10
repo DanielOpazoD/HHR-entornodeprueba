@@ -78,6 +78,7 @@ const SESSION_KEYS_SURVIVING_LOGOUT = new Set([
   'hhr_bootstrap_recovery_v1',
   'hhr_bootstrap_storage_repair_v1',
   'hhr_recent_manual_logout_v1',
+  'hhr_recent_inactivity_logout_v1',
 ]);
 
 import { purgePrivateStorageObjectsFromCaches } from '@/services/pwa/privateStorageObjectCache';

@@ -9,6 +9,9 @@
 // responsable (01-11-2026): varias personas se turnan en un mismo computador.
 export const SESSION_TIMEOUT_MS = 60 * 60 * 1000;
 
+// Aviso previo al cierre automático por inactividad (2 minutos antes de los 60 min).
+export const SESSION_INACTIVITY_WARNING_LEAD_MS = 2 * 60 * 1000;
+
 // Events that count as user activity for resetting the session timer
 export const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll'];
 

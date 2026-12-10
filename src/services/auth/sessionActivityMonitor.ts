@@ -1,13 +1,23 @@
-import { ACTIVITY_EVENTS, SESSION_TIMEOUT_MS } from '@/constants/security';
+import {
+  ACTIVITY_EVENTS,
+  SESSION_INACTIVITY_WARNING_LEAD_MS,
+  SESSION_TIMEOUT_MS,
+} from '@/constants/security';
 import { broadcastSessionActivity, onAuthChannelMessage } from './authBroadcastChannel';
 
 const PUBLISH_INTERVAL_MS = 15_000;
+
+export interface SessionActivityMonitorOptions {
+  /** Called once per inactivity window, 2 minutes before automatic logout. */
+  onWarning?: (remainingMs: number) => void;
+}
 
 /** One timer per tab; the expiry decision always rereads activity shared by the same user. */
 export const startSessionActivityMonitor = (
   userId: string,
   onExpired: () => void,
-  target: Window = window
+  target: Window = window,
+  options?: SessionActivityMonitorOptions
 ): (() => void) => {
   const key = `hhr_auth_activity:${userId}`;
   let lastActivity = Date.now();
@@ -15,7 +25,9 @@ export const startSessionActivityMonitor = (
   let lastPublishedActivity = 0;
   let stopped = false;
   let awaitingChannel = false;
+  let warnedForActivityAt = -1;
   let expiryTimer: ReturnType<typeof setTimeout>;
+  let warningTimer: ReturnType<typeof setTimeout> | undefined;
   let publishTimer: ReturnType<typeof setTimeout> | undefined;
   const accept = (at: number) => {
     if (Number.isFinite(at) && at > 0 && at <= Date.now()) {
@@ -45,9 +57,39 @@ export const startSessionActivityMonitor = (
     lastPublished = Date.now();
     lastPublishedActivity = lastActivity;
   };
+  const scheduleWarning = (remaining: number) => {
+    clearTimeout(warningTimer);
+    warningTimer = undefined;
+    if (!options?.onWarning || stopped || remaining <= 0) return;
+    const delayUntilWarning = remaining - SESSION_INACTIVITY_WARNING_LEAD_MS;
+    if (delayUntilWarning <= 0) {
+      if (warnedForActivityAt !== lastActivity) {
+        warnedForActivityAt = lastActivity;
+        options.onWarning(remaining);
+      }
+      return;
+    }
+    warningTimer = setTimeout(() => {
+      warningTimer = undefined;
+      if (stopped) return;
+      readSharedActivity();
+      const refreshedRemaining = SESSION_TIMEOUT_MS - (Date.now() - lastActivity);
+      if (refreshedRemaining <= 0) return;
+      if (refreshedRemaining <= SESSION_INACTIVITY_WARNING_LEAD_MS) {
+        if (warnedForActivityAt !== lastActivity) {
+          warnedForActivityAt = lastActivity;
+          options.onWarning?.(refreshedRemaining);
+        }
+      } else {
+        scheduleWarning(refreshedRemaining);
+      }
+    }, delayUntilWarning);
+  };
   const checkExpiry = (allowChannelGrace = true) => {
     if (stopped || awaitingChannel) return;
     clearTimeout(expiryTimer);
+    clearTimeout(warningTimer);
+    warningTimer = undefined;
     // A suspended tab can run its timeout before queued channel/storage events.
     lastActivity = Math.min(lastActivity, Date.now());
     readSharedActivity();
@@ -66,6 +108,7 @@ export const startSessionActivityMonitor = (
       clearTimeout(publishTimer);
       onExpired();
     } else {
+      scheduleWarning(remaining);
       expiryTimer = setTimeout(() => checkExpiry(), remaining);
     }
   };
@@ -100,6 +143,7 @@ export const startSessionActivityMonitor = (
   return () => {
     stopped = true;
     clearTimeout(expiryTimer);
+    clearTimeout(warningTimer);
     clearTimeout(publishTimer);
     unsubscribe();
     ACTIVITY_EVENTS.forEach(event => target.removeEventListener(event, onActivity));
