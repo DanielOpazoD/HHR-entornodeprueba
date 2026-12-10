@@ -237,16 +237,8 @@ const mockAuditService = {
   writeAuditConnectionEntry: vi.fn().mockResolvedValue(undefined),
   getAuditLogsInRange: vi.fn().mockResolvedValue([]),
   getAuditLogsByIds: vi.fn().mockResolvedValue([]),
-  logPatientAdmission: vi.fn(),
-  logPatientDischarge: vi.fn(),
-  logPatientTransfer: vi.fn(),
-  logPatientCleared: vi.fn(),
-  logPatientView: vi.fn(),
-  logDailyRecordDeleted: vi.fn(),
-  logDailyRecordCreated: vi.fn(),
   getAuditLogs: vi.fn().mockResolvedValue([]),
   getAuditLogsForDate: vi.fn().mockResolvedValue([]),
-  getLocalAuditLogs: vi.fn().mockReturnValue([]),
 };
 vi.mock('@/services/admin/auditService', () => mockAuditService);
 

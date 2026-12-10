@@ -1,7 +1,7 @@
 /**
- * The rules, the index exemptions, the storage-policy operator and the critical access matrix spell
- * the clinicalDerived contract names as literals. Renaming a constant or moving another field must
- * fail here instead of silently leaving the rules guard or an exemption behind.
+ * The rules, the index exemptions and the storage-policy operator spell the clinicalDerived
+ * contract names as literals. Renaming a constant or moving another field must fail here instead
+ * of silently leaving the rules guard or an exemption behind.
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +12,6 @@ import {
   CLINICAL_DERIVED_LAYOUT_FIELD,
   CLINICAL_DERIVED_MOVED_FIELDS,
 } from '@/services/storage/clinicalDerivedContract';
-import { CRITICAL_FIRESTORE_ACCESS_MATRIX } from '../../../scripts/firestoreRulesCriticalAccessMatrixSupport.mjs';
 
 const read = (file: string) => fs.readFileSync(path.resolve(process.cwd(), file), 'utf8');
 const { CLINICAL_DERIVED_PREVIOUS_FIELD } = createRequire(import.meta.url)(
@@ -26,12 +25,14 @@ describe('clinicalDerived contract · deployment artifacts', () => {
 
   it('the rules guard the episode collection and the day marker by their contract names', () => {
     const rules = read('firestore.rules');
-    expect(rules).toContain(`match ${matchPath} {`);
+    const ruleHeader = `match ${matchPath} {`;
+    const ruleStart = rules.indexOf(ruleHeader);
+    expect(ruleStart).toBeGreaterThan(-1);
+    const bodyStart = ruleStart + ruleHeader.length;
+    const ruleBlock = rules.slice(bodyStart, rules.indexOf('}', bodyStart));
+    expect(ruleBlock).toContain('allow create, update, delete: if false;');
     expect(rules).toContain(`['${CLINICAL_DERIVED_LAYOUT_FIELD}']`);
     expect(rules).toContain(`('${CLINICAL_DERIVED_LAYOUT_FIELD}' in resource.data)`);
-    expect(
-      CRITICAL_FIRESTORE_ACCESS_MATRIX.find(entry => entry.path === CLINICAL_DERIVED_COLLECTION)
-    ).toMatchObject({ matchPath, create: 'false', update: 'false', delete: 'false' });
   });
 
   it('every moved field is exempt from indexing in the episode collection group', () => {
