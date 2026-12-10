@@ -113,7 +113,7 @@ describe('HandoffView Component', () => {
   it('renders nursing handoff with correct title', () => {
     const record = createMockRecord('2024-12-11');
 
-    render(<HandoffView />, {
+    render(<HandoffView ui={createMockUIState({ selectedShift: 'day' })} />, {
       contextValue: createMockDailyRecordContext(record),
     });
 
@@ -230,9 +230,12 @@ describe('HandoffView Component', () => {
     const record = createMockRecord('2024-12-11');
     record.handoffNovedadesDayShift = 'Initial novedades';
 
-    const { mockContext } = render(<HandoffView />, {
-      contextValue: createMockDailyRecordContext(record),
-    });
+    const { mockContext } = render(
+      <HandoffView ui={createMockUIState({ selectedShift: 'day' })} />,
+      {
+        contextValue: createMockDailyRecordContext(record),
+      }
+    );
 
     const textarea = screen.getByPlaceholderText(/Escriba las novedades del turno aquí/i);
     expect(textarea).toHaveValue('Initial novedades');
