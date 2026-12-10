@@ -320,6 +320,7 @@ export const createSyncQueueEngine = ({
         async () => {
           while (true) {
             if (stopped()) return;
+            pendingWakeup = false;
             const now = Date.now();
             const readyTasks = await store.claimReadyPending(
               now,
@@ -413,7 +414,7 @@ export const createSyncQueueEngine = ({
               }
             }
 
-            if (readyTasks.length < batchSize) {
+            if (readyTasks.length < batchSize && !pendingWakeup) {
               return;
             }
           }

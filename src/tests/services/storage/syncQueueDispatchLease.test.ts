@@ -133,9 +133,7 @@ describe('sync queue dispatch ownership', () => {
     });
 
     await engine.processQueue();
-    await vi.waitFor(() => {
-      expect(transported).toEqual(['first-task', 'late-task']);
-    });
+    expect(transported).toEqual(['first-task', 'late-task']);
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 });
