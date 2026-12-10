@@ -229,4 +229,19 @@ describe('service worker and owner-only Storage objects', () => {
     expect(mockMatchPrecache).toHaveBeenCalledWith('/index.html');
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it('caches same-origin /data/ and /vendor/ static assets in static-assets runtime cache without caching /api/ routes', async () => {
+    const dataUrl = `${self.location.origin}/data/cie10_spanish.json`;
+    const vendorUrl = `${self.location.origin}/vendor/exceljs.bare.min.js`;
+    const apiUrl = `${self.location.origin}/api/entrega-turno`;
+
+    await fetchThroughWorker(dataUrl);
+    await fetchThroughWorker(vendorUrl);
+    await fetchThroughWorker(apiUrl);
+
+    const staticCache = await cacheStorage.open('static-assets-v2.4.0');
+    const storedUrls = [...staticCache.entries.keys()].sort();
+    expect(storedUrls).toEqual([dataUrl, vendorUrl].sort());
+    expect(cacheStorage.cachedUrls()).not.toContain(apiUrl);
+  });
 });

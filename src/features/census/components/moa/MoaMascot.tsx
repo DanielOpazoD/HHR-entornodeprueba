@@ -10,7 +10,7 @@ export const MoaMascot = ({ className }: { className: string }) => {
     <span className={`hhr-moa ${className}`} aria-hidden="true">
       <span className="hhr-moa-window">
         <img
-          src="/images/moa/moa-wave-v2.png"
+          src="/images/moa/moa-wave-v2.webp"
           alt=""
           className="moa-rest-frames"
           width={1728}
