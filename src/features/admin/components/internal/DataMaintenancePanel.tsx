@@ -4,15 +4,9 @@ import {
   exportMonthRecordsWithOutcome,
   exportYearToDateRecordsWithOutcome,
 } from '@/features/admin/services/dataMaintenanceService';
-import {
-  auditAdmissionDateBackfill,
-  applyAdmissionDateBackfill,
-  type AdmissionDateBackfillResult,
-} from '@/features/admin/services/admissionDateBackfillService';
 import { DataImportModal } from './DataImportModal';
 import { DataMaintenanceExportCard } from './DataMaintenanceExportCard';
 import { DataMaintenanceImportCard } from './DataMaintenanceImportCard';
-import { AdmissionDateBackfillPanel } from './AdmissionDateBackfillPanel';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 
 interface DataMaintenancePanelProps {
@@ -30,12 +24,6 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
   const [exportWarning, setExportWarning] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [exportingScope, setExportingScope] = useState<'month' | 'year' | null>(null);
-  const [isAuditingAdmissionDates, setIsAuditingAdmissionDates] = useState(false);
-  const [isApplyingAdmissionDates, setIsApplyingAdmissionDates] = useState(false);
-  const [admissionDateBackfillResult, setAdmissionDateBackfillResult] =
-    useState<AdmissionDateBackfillResult | null>(null);
-  const [admissionDateBackfillError, setAdmissionDateBackfillError] = useState<string | null>(null);
-  const [backfillProgress, setBackfillProgress] = useState({ current: 0, total: 0 });
 
   const today = getClinicalCalendarDateISO();
   const currentYear = Number(today.slice(0, 4));
@@ -90,37 +78,6 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
     } finally {
       setIsExporting(false);
       setExportingScope(null);
-    }
-  };
-
-  const handleAuditAdmissionDates = async () => {
-    setIsAuditingAdmissionDates(true);
-    setAdmissionDateBackfillError(null);
-    try {
-      const result = await auditAdmissionDateBackfill();
-      setAdmissionDateBackfillResult(result);
-    } catch (err) {
-      setAdmissionDateBackfillError(err instanceof Error ? err.message : 'No se pudo auditar.');
-    } finally {
-      setIsAuditingAdmissionDates(false);
-    }
-  };
-
-  const handleApplyAdmissionDates = async () => {
-    setIsApplyingAdmissionDates(true);
-    setAdmissionDateBackfillError(null);
-    setBackfillProgress({ current: 0, total: 0 });
-    try {
-      const result = await applyAdmissionDateBackfill((current, total) => {
-        setBackfillProgress({ current, total });
-      });
-      setAdmissionDateBackfillResult(result);
-    } catch (err) {
-      setAdmissionDateBackfillError(
-        err instanceof Error ? err.message : 'No se pudo aplicar la corrección.'
-      );
-    } finally {
-      setIsApplyingAdmissionDates(false);
     }
   };
 
@@ -180,16 +137,6 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
           </div>
         </div>
       </div>
-
-      <AdmissionDateBackfillPanel
-        isAuditing={isAuditingAdmissionDates}
-        isApplying={isApplyingAdmissionDates}
-        result={admissionDateBackfillResult}
-        error={admissionDateBackfillError}
-        progress={backfillProgress}
-        onAudit={() => void handleAuditAdmissionDates()}
-        onApply={() => void handleApplyAdmissionDates()}
-      />
 
       {/* Warning Section */}
       <div className="bg-amber-50 border-2 border-amber-100 rounded-3xl p-6 flex items-start gap-4">

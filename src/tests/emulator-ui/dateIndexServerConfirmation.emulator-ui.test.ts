@@ -14,7 +14,6 @@ import {
 } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { copyPatientToDateDetailed } from '@/services/repositories/dailyRecordRepositoryInitializationService';
 import { fetchExistingDaysInMonth } from '@/services/records/recordQueryService';
-import { auditAdmissionDateBackfill } from '@/features/admin/services/admissionDateBackfillService';
 
 let activeDb: unknown;
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
@@ -122,25 +121,18 @@ describe('census date index and previous day need server confirmation', () => {
     expect((await getPreviousDayWithMeta(TODAY)).record?.medicalHandoffDoctor).toBe(
       'Dra. Servidor'
     );
-    const audit = await auditAdmissionDateBackfill();
-    expect(audit.outcome).not.toBe('blocked');
-    expect(audit.scannedDays).toBe(1);
   });
 
-  it('with network and no earlier day anywhere, still audits clean', async () => {
+  it('with network and no earlier day anywhere, returns an empty date list', async () => {
     await openClient({ network: true });
 
     await expect(getAvailableDates()).resolves.toEqual([]);
-    expect(await auditAdmissionDateBackfill()).toMatchObject({ outcome: 'clean', scannedDays: 0 });
   });
 
   it('without network, an empty cache is neither a complete history nor a missing previous day', async () => {
     await seedServer(withPatient(PREVIOUS, 'Dra. Servidor'));
     await openClient({ network: false });
 
-    const audit = await auditAdmissionDateBackfill();
-    expect(audit.outcome).toBe('blocked');
-    expect(audit.userSafeMessage).toMatch(/lista de días/);
     await expect(getAvailableDates()).rejects.toMatchObject({
       status: 'partial',
       failed: 'remote',
