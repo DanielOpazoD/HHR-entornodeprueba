@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
-  extractE2EForcedMovementAuthorityPatch,
-  isE2EForcedMovementAuthorityPatch,
-} from '@/services/storage/firestore/firestoreRecordWrites';
+  extractForcedMovementAuthorityPatch,
+  isForcedMovementAuthorityPatch,
+} from '@/shared/runtime/localRuntimeOverrides';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import {
   getStorageAutoRecoveryKey,
@@ -180,12 +180,12 @@ describe('storageBrowserRuntimeContracts', () => {
         dateTimestamp: 1773360000000,
       };
 
-      expect(isE2EForcedMovementAuthorityPatch(movementPatch)).toBe(false);
+      expect(isForcedMovementAuthorityPatch(movementPatch)).toBe(false);
 
       localStorage.setItem('hhr_e2e_force_authority_callable', 'true');
-      expect(isE2EForcedMovementAuthorityPatch(movementPatch)).toBe(true);
-      expect(isE2EForcedMovementAuthorityPatch({ ...movementPatch, handoff: 'mixed' })).toBe(false);
-      expect(extractE2EForcedMovementAuthorityPatch(movementPatch)).toEqual({
+      expect(isForcedMovementAuthorityPatch(movementPatch)).toBe(true);
+      expect(isForcedMovementAuthorityPatch({ ...movementPatch, handoff: 'mixed' })).toBe(false);
+      expect(extractForcedMovementAuthorityPatch(movementPatch)).toEqual({
         discharges: movementPatch.discharges,
         transfers: [],
         cma: [],

@@ -72,7 +72,7 @@ describe('updateRecordPartiallyAtomically', () => {
     localStorage.clear();
   });
 
-  it('checks the base and commits the movement patch plus history in one transaction', async () => {
+  it('checks the base and commits the movement patch without writing client-side history', async () => {
     const tx = makeTx({
       exists: () => true,
       data: () => ({ lastUpdated: '2026-07-14T10:00:00.000Z', discharges: [] }),
@@ -89,7 +89,7 @@ describe('updateRecordPartiallyAtomically', () => {
       'movement reclassification'
     );
 
-    expect(tx.set).toHaveBeenCalledTimes(1);
+    expect(tx.set).not.toHaveBeenCalled();
     expect(tx.update).toHaveBeenCalledWith(
       { kind: 'docRef' },
       { discharges: [], cma: [{ id: 'cma-1' }] }
@@ -245,11 +245,7 @@ describe('updateRecordPartiallyAtomically committed base', () => {
     );
 
     expect(committedBase).toEqual({ lastUpdated: base, discharges: [{ id: 'old' }], note: 'B' });
-    // The history copy still comes from the committed attempt's base.
-    expect(committedAttempt.set).toHaveBeenCalledWith(
-      { kind: 'doc', args: expect.anything() },
-      expect.objectContaining({ note: 'B', snapshotTimestamp: expect.anything() })
-    );
+    expect(committedAttempt.set).not.toHaveBeenCalled();
     expect(committedAttempt.update).toHaveBeenCalledOnce();
   });
 

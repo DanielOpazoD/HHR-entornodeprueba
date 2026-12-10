@@ -59,10 +59,8 @@ export interface PartialUpdateDailyRecordOptions {
    */
   baseRecord?: DailyRecord | null;
   /**
-   * Automated multi-patch jobs capture one record snapshot before their first successful write and
-   * skip repeated multi-megabyte snapshots for the remaining patches in the same logical run.
-   * Without a policy, direct writes copy at most hourly per device (historySnapshotCadence):
-   * 'snapshot' always copies and 'skip' never does.
+   * Retained for backward compatibility with existing callers. History snapshots are now written
+   * exclusively on the server by the clinical authority callables (`buildSlimHistorySnapshot`).
    */
   historyPolicy?: 'snapshot' | 'skip';
   /**

@@ -1,9 +1,6 @@
 import {
-  collection,
   doc,
-  getDoc,
   runTransaction,
-  setDoc,
   Timestamp,
   updateDoc,
   type DocumentData,
@@ -12,11 +9,6 @@ import {
 import { COLLECTIONS, getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
 import { createOperationalError } from '@/services/observability/operationalError';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import { getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
-import {
-  isHistorySnapshotDue,
-  markHistorySnapshotTaken,
-} from '@/services/storage/firestore/historySnapshotCadence';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
@@ -34,12 +26,14 @@ const getRemoteLastUpdatedIso = (data: Record<string, unknown>): string | undefi
 
 /**
  * Applies a dot-notation partial update in the same transaction that verifies the caller's base
- * version and snapshots the previous document (hourly cadence unless `historyPolicy` says
- * otherwise). Without `acceptsOtherVersion` any other version is refused, as mutations whose
+ * version. Without `acceptsOtherVersion` any other version is refused, as mutations whose
  * invariant spans more than one field need (for example, moving one egreso classification to
  * another). `acceptsOtherVersion` decides, from the stored document, whether a patch may still
  * commit over a version other than its base; returning a `DocumentData` object substitutes the
  * reconciled payload to write in this attempt.
+ *
+ * Historical snapshots are owned by the server-side authority callables (slim snapshots post-commit);
+ * direct client partial updates do not duplicate full day documents into `history/`.
  *
  * Resolves with the document data the committing attempt read. update() carries an updateTime
  * precondition on that read and no trigger writes daily records, so the committed document is
@@ -52,7 +46,6 @@ export const updateRecordPartiallyAtomically = async (
   conflictMessage: string,
   contextLabel: string,
   {
-    historyPolicy,
     acceptsOtherVersion,
     assertCanCommit,
   }: {
@@ -64,9 +57,6 @@ export const updateRecordPartiallyAtomically = async (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
 ): Promise<DocumentData> => {
   const db = runtime.getDb();
-  const captureHistory =
-    historyPolicy === 'snapshot' || (historyPolicy !== 'skip' && isHistorySnapshotDue(docRef.path));
-  let historyWritten = false;
   const refuse = (context: Record<string, unknown>): never => {
     recordOperationalErrorTelemetry(
       'firestore',
@@ -90,7 +80,6 @@ export const updateRecordPartiallyAtomically = async (
 
   // runTransaction resolves with the value of the attempt that committed.
   const baseData = await runTransaction(db, async transaction => {
-    historyWritten = false;
     const snap = await transaction.get(docRef);
 
     // A partial mutation can never reconstruct a deleted daily record safely. Reclassification
@@ -124,73 +113,16 @@ export const updateRecordPartiallyAtomically = async (
     }
 
     assertCanCommit?.();
-    if (captureHistory) {
-      const historyRef = doc(collection(docRef, 'history'), new Date().toISOString());
-      transaction.set(historyRef, {
-        ...data,
-        snapshotTimestamp: Timestamp.now(),
-      });
-      historyWritten = true;
-    }
     // The returned base is exact only while this stays a precondition-carrying update().
     transaction.update(docRef, payloadToCommit);
     return data;
   });
-  if (historyWritten) markHistorySnapshotTaken(docRef.path);
   if (baseData) return baseData;
   // A day not stored yet: the server refuses the update, as rules or not-found, and the caller
   // recovers from that answer as from any plain update.
   assertCanCommit?.();
   await updateDoc(docRef, partialData);
   return {};
-};
-
-/**
- * `force` is for explicit 'snapshot' requests, such as the one copy before an import run.
- * `assertCanCommit` runs after the read and before the copy is written; its throw stops the write
- * and reaches the caller instead of counting as an ordinary history failure.
- */
-export const saveHistorySnapshot = async (
-  date: string,
-  { force = false, assertCanCommit }: { force?: boolean; assertCanCommit?: () => void } = {}
-): Promise<void> => {
-  let documentPath: string | undefined;
-  try {
-    const docRef = getRecordDocRef(date);
-    documentPath = docRef.path;
-    if (!force && !isHistorySnapshotDue(documentPath)) return;
-    const docSnap = await getDoc(docRef);
-
-    if (!docSnap.exists()) {
-      return;
-    }
-
-    const data = docSnap.data();
-    const historyRef = doc(collection(docRef, 'history'), new Date().toISOString());
-    assertCanCommit?.();
-
-    await setDoc(historyRef, {
-      ...data,
-      snapshotTimestamp: Timestamp.now(),
-    });
-    markHistorySnapshotTaken(docRef.path);
-  } catch (error) {
-    assertCanCommit?.();
-    // Roles the rules do not let write history would otherwise re-read the whole day on every
-    // save; one denied attempt per hour is enough.
-    if (documentPath && (error as { code?: unknown })?.code === 'permission-denied') {
-      markHistorySnapshotTaken(documentPath);
-    }
-    recordOperationalErrorTelemetry('firestore', 'save_history_snapshot', error, {
-      code: 'firestore_history_snapshot_failed',
-      message: 'No se pudo crear el snapshot histórico del registro.',
-      severity: 'warning',
-      userSafeMessage: 'No se pudo crear el snapshot histórico del registro.',
-      context: {
-        date,
-      },
-    });
-  }
 };
 
 export const createDeletedRecordRef = (

@@ -64,7 +64,6 @@ vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
   createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-  saveHistorySnapshot: vi.fn(),
 }));
 
 vi.mock('@/services/storage/storageLoggers', () => ({
@@ -98,7 +97,6 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 
 import { updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { saveHistorySnapshot } from '@/services/storage/firestore/firestoreWriteSupport';
 
 describe('firestoreRecordWrites authority patch routing', () => {
   beforeEach(() => {
@@ -159,7 +157,6 @@ describe('firestoreRecordWrites authority patch routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
 
   it('routes clinical patches through the authority callable even when repository invariants add derived fields', async () => {
@@ -206,7 +203,6 @@ describe('firestoreRecordWrites authority patch routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
 
   it('routes Qx classification patches through the clinical authority callable in enforced mode', async () => {
@@ -249,7 +245,6 @@ describe('firestoreRecordWrites authority patch routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
 
   it('routes the bed and crib UPC journals and the bed override in a single authority call', async () => {
@@ -324,7 +319,6 @@ describe('firestoreRecordWrites authority patch routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
 
   it('routes structural bed edits through the preserving authority callable in enforced mode', async () => {
@@ -363,7 +357,6 @@ describe('firestoreRecordWrites authority patch routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
 
   it.each(['off', 'shadow'] as const)(

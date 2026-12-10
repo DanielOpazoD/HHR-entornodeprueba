@@ -149,16 +149,13 @@ export interface LocalPersistenceRuntimeSnapshot {
   runtimeState: 'ok' | 'recoverable';
 }
 
-export const hasE2ERuntimeOverride = (): boolean =>
-  typeof window !== 'undefined' && Boolean(window.__HHR_E2E_OVERRIDE__);
-
 export const shouldExposeDatabaseFallbackToUi = ({
   fallbackMode,
-  e2eOverrideActive,
+  localOverrideActive,
 }: {
   fallbackMode: boolean;
-  e2eOverrideActive: boolean;
-}): boolean => fallbackMode && !e2eOverrideActive;
+  localOverrideActive: boolean;
+}): boolean => fallbackMode && !localOverrideActive;
 
 export const buildLocalPersistenceRuntimeSnapshot = ({
   indexedDbAvailable,

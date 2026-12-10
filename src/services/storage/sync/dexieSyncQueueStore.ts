@@ -20,7 +20,7 @@ import {
   isAuthoringSessionCurrent,
   type AuthoringSession,
 } from '@/services/session/authoringSession';
-import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
+import { mirrorLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import {
   discardQuarantinedTask,
   findReusableSyncTask,
@@ -104,19 +104,16 @@ const withPendingTask = (
   });
 
 const mirrorTransactionalDailyRecordWrite = (record: DailyRecord): void => {
-  if (isE2ERuntimeEnabled() && typeof window !== 'undefined' && window.__HHR_E2E_OVERRIDE__) {
-    try {
-      localPersistence.records.save(record);
-      window.__HHR_E2E_OVERRIDE__[record.date] = record;
-    } catch (error) {
-      recordOperationalErrorTelemetry('indexeddb', 'sync_outbox_record_mirror_failed', error, {
-        code: 'sync_outbox_record_mirror_failed',
-        message: 'La transacción quedó guardada, pero falló su espejo local de pruebas.',
-        severity: 'warning',
-        userSafeMessage: 'La transacción principal quedó guardada.',
-        context: { date: record.date },
-      });
-    }
+  try {
+    mirrorLocalRecordOverride(record, value => localPersistence.records.save(value));
+  } catch (error) {
+    recordOperationalErrorTelemetry('indexeddb', 'sync_outbox_record_mirror_failed', error, {
+      code: 'sync_outbox_record_mirror_failed',
+      message: 'La transacción quedó guardada, pero falló su espejo local de pruebas.',
+      severity: 'warning',
+      userSafeMessage: 'La transacción principal quedó guardada.',
+      context: { date: record.date },
+    });
   }
 
   dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });

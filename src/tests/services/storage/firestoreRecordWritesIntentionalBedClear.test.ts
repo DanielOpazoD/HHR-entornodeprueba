@@ -64,7 +64,6 @@ vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
   createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-  saveHistorySnapshot: vi.fn(),
 }));
 
 vi.mock('@/services/storage/storageLoggers', () => ({
@@ -98,7 +97,6 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 
 import { updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { saveHistorySnapshot } from '@/services/storage/firestore/firestoreWriteSupport';
 
 describe('firestoreRecordWrites intentional bed clear routing', () => {
   beforeEach(() => {
@@ -177,7 +175,6 @@ describe('firestoreRecordWrites intentional bed clear routing', () => {
       })
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
     expect(mockAssertFirestoreConcurrency).not.toHaveBeenCalled();
   });
 
