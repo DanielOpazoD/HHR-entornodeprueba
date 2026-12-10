@@ -750,14 +750,9 @@ service cloud.firestore {
       match /woundCareConsents/{consentId} {
         allow read: if canReadClinicalData();
         allow create: if canEdit();
-        allow update: if isAdmin() || (
-          canEdit() &&
-          resource.data.status == 'signed' &&
+        allow update: if isAdmin() || (canEdit() && resource.data.status == 'signed' &&
           request.resource.data.status == 'revoked' &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'revokedAt', 'revokedBy', 'revocationReason'
-          ])
-        );
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt', 'revokedBy', 'revocationReason']));
         allow delete: if isAdmin();
       }
       match /woundCarePhotos/{photoId} {
