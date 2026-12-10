@@ -75,9 +75,9 @@
       "maxBytes": 520000
     },
     {
-      "pattern": "^pdf\\.worker-.*\\.mjs$",
-      "_comment": "PDF.js worker is a large async runtime asset excluded from install-time precache. Keep it governed separately so worker drift is visible without misclassifying it under the generic JS chunk ceiling.",
-      "maxBytes": 2500000
+      "pattern": "^pdf\\.worker.*\\.mjs$",
+      "_comment": "PDF.js minified worker is a large async runtime asset excluded from install-time precache. Lowered from 2500000 to 1500000 after switching to pdf.worker.min.mjs (~1.26 MB).",
+      "maxBytes": 1500000
     },
     {
       "pattern": "^vendor-pdf-.*\\.js$",

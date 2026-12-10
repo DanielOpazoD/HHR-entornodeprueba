@@ -4,7 +4,6 @@ import {
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
-import PizZip from 'pizzip';
 import {
   normalizeClinicalDocumentAiImportText,
   validateClinicalDocumentAiImportFile,
@@ -60,6 +59,7 @@ const parseDocxDocumentText = (documentXml: string): string => {
 };
 
 const extractDocxText = async (buffer: ArrayBuffer): Promise<string> => {
+  const { default: PizZip } = await import('pizzip');
   const zip = new PizZip(buffer);
   const documentFile = zip.file('word/document.xml');
   if (!documentFile) {

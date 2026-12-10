@@ -234,7 +234,7 @@ describe('clinicalExplorerDownloadBundle', () => {
         unit: 'μmol/L',
         refValue: '1 - 2',
       }));
-      const lab = renderLabResultsPdf({
+      const lab = await renderLabResultsPdf({
         ...heading,
         range: { from: '2026-11-01', to: '2026-11-06' },
         groups: [{ columnKey: '02/11/2026 08:30', dayIso: '2026-11-02', time: '08:30', rows }],
@@ -242,7 +242,7 @@ describe('clinicalExplorerDownloadBundle', () => {
       // 120 results do not fit on one A4 page: the table continues instead of being cut.
       expect((await PDFDocument.load(lab)).getPageCount()).toBeGreaterThan(1);
 
-      const ct = renderCtReportTextPdf({
+      const ct = await renderCtReportTextPdf({
         ...heading,
         exam: {
           nombre_examen: 'TC tórax',
