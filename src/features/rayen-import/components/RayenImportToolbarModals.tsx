@@ -3,7 +3,6 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 import type { NursingStaffingProposal } from '../contracts/nursingShiftInference';
 import type { RayenImportPreviewModalProps } from './RayenImportPreviewModal';
-import type { RayenSyncRecoveryPresentation } from './rayenSyncRecoveryPresentation';
 
 const LazyRayenSyncHistoryModal = lazyWithRetry(() =>
   import('./RayenSyncHistoryModal').then(module => ({ default: module.RayenSyncHistoryModal }))
@@ -33,9 +32,6 @@ export interface RayenImportToolbarModalsProps {
   historyOpen: boolean;
   onCloseHistory: () => void;
   history: RayenSyncEvent[];
-  recovery: RayenSyncRecoveryPresentation | null;
-  recoveryBusy: boolean;
-  onRecoveryAction: () => void;
   historyTargetDate: string | null;
   staffingReviewOpen: boolean;
   staffingProposal: NursingStaffingProposal | null;
@@ -57,9 +53,6 @@ export const RayenImportToolbarModals: React.FC<RayenImportToolbarModalsProps> =
   historyOpen,
   onCloseHistory,
   history,
-  recovery,
-  recoveryBusy,
-  onRecoveryAction,
   historyTargetDate,
   staffingReviewOpen,
   staffingProposal,
@@ -89,9 +82,6 @@ export const RayenImportToolbarModals: React.FC<RayenImportToolbarModalsProps> =
           isOpen={historyOpen}
           onClose={onCloseHistory}
           history={history}
-          recovery={recovery}
-          recoveryBusy={recoveryBusy}
-          onRecoveryAction={onRecoveryAction}
           targetDate={historyTargetDate}
         />
       ) : null}

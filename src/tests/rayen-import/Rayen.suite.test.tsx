@@ -527,15 +527,7 @@ describe('rayenSyncExecutionPresentation', () => {
 
     it('labels history with the selected census date instead of today', () => {
       render(
-        <RayenSyncHistoryModal
-          isOpen
-          onClose={vi.fn()}
-          history={[]}
-          recovery={null}
-          recoveryBusy={false}
-          onRecoveryAction={vi.fn()}
-          targetDate="2026-08-01"
-        />
+        <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[]} targetDate="2026-08-01" />
       );
 
       expect(screen.getByRole('dialog')).toHaveAccessibleName(

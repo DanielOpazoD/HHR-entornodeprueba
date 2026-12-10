@@ -1,6 +1,5 @@
 import '~/eloisa-extension/sync-bundle-cancellation-runtime.js';
 import { rayenFailureReasonLabel } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { presentRayenSyncRecovery } from '@/features/rayen-import/components/rayenSyncRecoveryPresentation';
 import {
   POLICY_SESSION_EXPIRED_MESSAGE,
   resolveRayenPolicyBlockMessage,
@@ -14,7 +13,6 @@ import {
   classifyRayenApplyFailureReason,
   classifyRayenSyncError,
 } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
-import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('statisticalDischargeEvidenceParser', () => {
@@ -396,39 +394,6 @@ describe('syncPolicyHonesty', () => {
         expect(rayenFailureReasonLabel('apply_failed')).toBe(
           'El censo de Eloísa todavía no se aplicó'
         );
-      });
-    });
-
-    describe('banner de recuperación', () => {
-      const failedRun = (failureReason: RayenSyncEvent['failureReason']): RayenSyncEvent =>
-        ({
-          id: 'run-1',
-          startedAt: '2026-09-01T13:53:08.549Z',
-          completedAt: '2026-09-01T13:53:22.150Z',
-          by: 'Degaro Opisu Doliceg',
-          status: 'failed',
-          failureReason,
-        }) as RayenSyncEvent;
-
-      it('no ofrece un reintento condenado cuando el fallo fue de permisos', () => {
-        const recovery = presentRayenSyncRecovery(failedRun('apply_unauthorized'), 'ready', false);
-
-        expect(recovery).toMatchObject({
-          title: 'Vuelve a iniciar sesión',
-          action: null,
-          actionLabel: null,
-          level: 'review',
-        });
-        expect(recovery?.detail).toMatch(/inicia sesión de nuevo/i);
-        // Con Eloísa sana el banner decía «Eloísa está operativa» y ofrecía
-        // «Revisar censo»: cierto pero irrelevante, y el reintento volvía a fallar.
-        expect(recovery?.detail).not.toMatch(/Eloísa está operativa/i);
-      });
-
-      it('mantiene el reintento para los fallos que sí pueden resolverse reintentando', () => {
-        const recovery = presentRayenSyncRecovery(failedRun('apply_failed'), 'ready', false);
-        expect(recovery?.action).toBe('retry_full');
-        expect(recovery?.actionLabel).toBe('Revisar censo');
       });
     });
   });

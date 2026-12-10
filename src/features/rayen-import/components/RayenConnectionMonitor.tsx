@@ -72,20 +72,23 @@ export const rayenSourceStateLabel = (
   working: boolean,
   blockedBy?: RayenExtensionHealthState['blockedBy']
 ): string =>
-  working || connection === 'checking'
-    ? 'Comprobando'
-    : connection === 'ready'
-      ? 'Conectada'
-      : connection === 'degraded'
-        ? 'Conexión parcial'
-        : connection === 'incompatible'
-          ? 'Actualizar extensión'
-          : connection === 'blocked'
-            ? // Quién bloquea manda (una Ficha Médico «lista» pero por vencer no es GC).
-              (blockedBy ?? (fichaMedicoReady ? 'gestionCamas' : 'fichaMedico')) === 'gestionCamas'
-              ? 'Conectar Gestión de Camas'
-              : 'Revisar Ficha Médico'
-            : 'Revisar la extensión';
+  working
+    ? 'Sincronizando'
+    : connection === 'checking'
+      ? 'Comprobando'
+      : connection === 'ready'
+        ? 'Conectada'
+        : connection === 'degraded'
+          ? 'Conexión parcial'
+          : connection === 'incompatible'
+            ? 'Actualizar extensión'
+            : connection === 'blocked'
+              ? // Quién bloquea manda (una Ficha Médico «lista» pero por vencer no es GC).
+                (blockedBy ?? (fichaMedicoReady ? 'gestionCamas' : 'fichaMedico')) ===
+                'gestionCamas'
+                ? 'Conectar Gestión de Camas'
+                : 'Revisar Ficha Médico'
+              : 'Revisar la extensión';
 
 interface SourceRowProps {
   label: string;

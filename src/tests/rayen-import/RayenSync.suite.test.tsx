@@ -35,15 +35,7 @@ describe('RayenSyncHistoryModal.cudyrRecovery', () => {
 
   const showEvent = (event: ReturnType<typeof eventWith>) => {
     render(
-      <RayenSyncHistoryModal
-        isOpen
-        onClose={vi.fn()}
-        history={[event]}
-        targetDate="2026-10-27"
-        recovery={null}
-        recoveryBusy={false}
-        onRecoveryAction={vi.fn()}
-      />
+      <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[event]} targetDate="2026-10-27" />
     );
     fireEvent.click(screen.getByText('Qué quedó pendiente en la información clínica'));
   };
@@ -131,9 +123,6 @@ describe('RayenSyncHistoryModal.recovery', () => {
       <RayenSyncHistoryModal
         isOpen
         onClose={vi.fn()}
-        recovery={null}
-        recoveryBusy={false}
-        onRecoveryAction={vi.fn()}
         history={[
           {
             id: 'synthetic-partial',
@@ -189,9 +178,6 @@ describe('RayenSyncHistoryModal.staffing', () => {
         <RayenSyncHistoryModal
           isOpen
           onClose={vi.fn()}
-          recovery={null}
-          recoveryBusy={false}
-          onRecoveryAction={vi.fn()}
           history={[
             {
               id: 'run-1',
@@ -253,9 +239,6 @@ describe('RayenSyncHistoryModal.staffing', () => {
         <RayenSyncHistoryModal
           isOpen
           onClose={vi.fn()}
-          recovery={null}
-          recoveryBusy={false}
-          onRecoveryAction={vi.fn()}
           history={[
             {
               id: 'run-repeated-evidence',

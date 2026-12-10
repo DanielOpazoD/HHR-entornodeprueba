@@ -23,7 +23,6 @@ import { savedStaffRows } from '@/services/staff/eloisaStaffIdentity';
 import { invalidateRayenFillAttempt, reportRayenStaffingOutcome } from './useRayenFillStatus';
 import { useRayenStaffingProposalActions } from './useRayenStaffingProposalActions';
 import { hasPendingStaffingDecision } from '../domain/applyNursingShiftProposal';
-import { useRayenClinicalFillRetry } from './useRayenClinicalFillRetry';
 import { useRayenSyncRecordAccess } from './useRayenSyncRecordAccess';
 import { useRayenCensusDiffApplication } from './useRayenCensusDiffApplication';
 import { shouldPreservePostImportFlow } from '../domain/rayenPreviewClosePolicy';
@@ -41,7 +40,6 @@ import { useRayenStaffingProposalReview } from './useRayenStaffingProposalReview
 import {
   isClinicalRetryToken,
   type ClinicalFillRequest,
-  type ClinicalRetryToken,
   type ClinicalStageResult,
 } from '../contracts/clinicalStageResult';
 import { isConfirmedRayenCensusHandoff } from './rayenCensusPersistenceGuard';
@@ -98,7 +96,6 @@ export const useRayenImportEngine = ({
     dispatchExecution,
     setImportStateCurrent: setState,
     finishClinicalSync,
-    startClinicalRetry,
   } = useRayenSyncExecutionController({
     importState: state,
     setImportState: setStateFromReact,
@@ -108,7 +105,6 @@ export const useRayenImportEngine = ({
   const preparedSyncContextRef = useRef<PreparedRayenSyncContext | null>(null);
   const structuralReplanRef = useRef<RayenStructuralReplan | null>(null);
   const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
-  const clinicalRetryTokenRef = useRef<ClinicalRetryToken | null>(null);
   const persistenceQueueRef = useRef(createRayenSyncPersistenceQueue());
   const currentRecordRef = useRef(currentRecord);
   useEffect(() => {
@@ -243,7 +239,6 @@ export const useRayenImportEngine = ({
         executionRef.current.stage?.type === 'syncing_clinical' &&
         (executionRef.current.context?.runId ?? executionRef.current.pending?.runId) === runId;
       if (!isCurrentRun) return result;
-      clinicalRetryTokenRef.current = result.status === 'complete' ? null : (result.retry ?? null);
       finishClinicalSync(result, runId);
       return result;
     },
@@ -289,19 +284,6 @@ export const useRayenImportEngine = ({
     cancelRun,
     recordRunPerformance,
     previewSnapshot,
-  });
-  const retryClinicalFill = useRayenClinicalFillRetry({
-    currentRecord,
-    currentRecordRef,
-    runClinicalStage,
-    retryTokenRef: clinicalRetryTokenRef,
-    setState,
-    onStart: record => {
-      const runId = record.rayenSync?.runId;
-      if (!runId || !startClinicalRetry(runId, record.date)) return false;
-      recordRunPerformance({ coordination: { clinicalRetries: 1 } }, runId);
-      return true;
-    },
   });
   const { confirm: confirmStaffingProposal, dismiss: dismissStaffingProposal } =
     useRayenStaffingProposalActions({
@@ -403,7 +385,6 @@ export const useRayenImportEngine = ({
       staffingProposalError,
       refreshStaffingProposal,
       triggerImport,
-      retryClinicalFill,
       previewSnapshot,
       confirm,
       cancel,
@@ -422,7 +403,6 @@ export const useRayenImportEngine = ({
       staffingProposalError,
       refreshStaffingProposal,
       triggerImport,
-      retryClinicalFill,
       previewSnapshot,
       confirm,
       cancel,

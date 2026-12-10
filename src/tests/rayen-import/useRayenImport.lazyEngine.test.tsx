@@ -73,7 +73,6 @@ vi.mock('@/features/rayen-import/hooks/RayenImportEngineHost', () => ({
         staffingProposalError: null,
         refreshStaffingProposal: vi.fn(async () => null),
         triggerImport: mocks.engineTriggerImport,
-        retryClinicalFill: vi.fn(async () => undefined),
         previewSnapshot: vi.fn(async () => undefined),
         confirm: vi.fn(async () => undefined),
         cancel: vi.fn(),

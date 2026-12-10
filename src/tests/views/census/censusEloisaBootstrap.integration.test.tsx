@@ -175,7 +175,6 @@ const importState = (overrides: Record<string, unknown> = {}) => ({
   isStaffingProposalBusy: false,
   staffingProposalError: null,
   triggerImport: mocks.triggerImport,
-  retryClinicalFill: vi.fn(),
   confirm: vi.fn(),
   cancel: vi.fn(),
   confirmStaffingProposal: vi.fn(),

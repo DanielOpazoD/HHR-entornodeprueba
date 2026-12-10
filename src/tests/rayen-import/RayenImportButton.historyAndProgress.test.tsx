@@ -10,7 +10,6 @@ import {
 
 const mocks = vi.hoisted(() => ({
   triggerImport: vi.fn(),
-  retryClinicalFill: vi.fn(),
   useDailyRecordData: vi.fn(),
   useRayenImport: vi.fn(),
   useRayenFillProgress: vi.fn(),
@@ -40,7 +39,6 @@ describe('RayenImportButton history and progress', () => {
     mocks.useRayenImport.mockReturnValue(
       createRayenImportState({
         triggerImport: mocks.triggerImport,
-        retryClinicalFill: mocks.retryClinicalFill,
       })
     );
     mocks.useRayenFillProgress.mockReturnValue(createIdleRayenFillProgress());
@@ -214,53 +212,6 @@ describe('RayenImportButton history and progress', () => {
     );
     expect(screen.queryByTestId('rayen-structural-review-detail')).not.toBeInTheDocument();
   });
-
-  it.each([true, false])(
-    'only resumes an applied clinical fill after both sources pass preflight: %s',
-    async canSync => {
-      mocks.useDailyRecordData.mockReturnValue({
-        record: {
-          rayenSync: {
-            at: '2026-07-14T10:00:00.000Z',
-            by: 'Daniel Opazo',
-            runId: 'run-applied',
-            status: 'applied',
-          },
-          rayenSyncHistory: [
-            {
-              id: 'run-applied',
-              startedAt: '2026-07-14T10:00:00.000Z',
-              by: 'Daniel Opazo',
-              status: 'applied',
-              changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
-            },
-          ],
-        },
-      });
-      mocks.useRayenImport.mockReturnValue({
-        ...mocks.useRayenImport(),
-        execution: {
-          stage: { type: 'partial', retry: 'clinical_only' },
-          context: { runId: 'run-applied' },
-        },
-      });
-      mocks.retryClinicalFill.mockResolvedValue(undefined);
-      mocks.refreshHealth.mockResolvedValue({ ...mocks.useRayenExtensionHealth(), canSync });
-      render(<RayenImportButton />);
-      fireEvent.click(screen.getByTestId('rayen-sync-history-button'));
-      await screen.findByTestId('rayen-sync-history-modal');
-      fireEvent.click(screen.getByRole('button', { name: 'Reintentar información clínica' }));
-      await waitFor(() =>
-        expect(mocks.refreshHealth).toHaveBeenCalledWith({
-          timeoutMs: 25_000,
-          showChecking: true,
-        })
-      );
-      if (canSync) await waitFor(() => expect(mocks.retryClinicalFill).toHaveBeenCalledOnce());
-      else expect(mocks.retryClinicalFill).not.toHaveBeenCalled();
-      expect(mocks.triggerImport).not.toHaveBeenCalled();
-    }
-  );
 
   it('shows the empty history state, closes with Escape and restores focus', async () => {
     mocks.useDailyRecordData.mockReturnValue({ record: {} });

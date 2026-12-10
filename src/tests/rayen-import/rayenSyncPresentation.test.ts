@@ -12,7 +12,6 @@ import {
   rayenPrimaryActionLabel,
   rayenSyncStatusLabel,
 } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { presentRayenSyncRecovery } from '@/features/rayen-import/components/rayenSyncRecoveryPresentation';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 
 describe('rayen sync presentation', () => {
@@ -195,11 +194,6 @@ describe('rayen sync presentation', () => {
       detail: '1 cambio del censo no se aplicó',
       unresolved: true,
     });
-    expect(presentRayenSyncRecovery(event, 'ready')).toMatchObject({
-      title: 'Censo pendiente de revisión',
-      detail: '1 cambio del censo no se aplicó. Eloísa está operativa.',
-      action: 'retry_full',
-    });
     expect(presentRayenStructuralIssue(event.structuralReview!.issues![0])).toBe(
       'Cama H5C2: la cama está ocupada por otro paciente en HHR.'
     );
@@ -287,7 +281,6 @@ describe('rayen sync presentation', () => {
       label: 'Completa',
       unresolved: false,
     });
-    expect(presentRayenSyncRecovery(event, 'ready')).toBeNull();
     expect(presentRayenDeferredHistoricalAdmissionNote(event.structuralReview)).toContain(
       'El ingreso del día actual quedó sincronizado'
     );
@@ -296,93 +289,9 @@ describe('rayen sync presentation', () => {
     );
   });
 
-  it('requires a new sync for an interrupted applied run instead of offering to resume it', () => {
-    const event: RayenSyncEvent = {
-      id: 'interrupted-a',
-      startedAt: '2026-11-01T10:00:00Z',
-      by: 'SYNTHETIC A',
-      status: 'applied',
-    };
-    expect(presentRayenSyncRecovery(event, 'ready')).toMatchObject({ action: 'retry_full' });
-    expect(presentRayenSyncRecovery(event, 'ready', false, true)).toMatchObject({
-      action: 'retry_clinical',
-    });
-  });
-
-  it('offers reviewed recovery only after the connection is ready again', () => {
-    const event: RayenSyncEvent = {
-      id: 'run-failed',
-      startedAt: '2026-07-14T10:00:00.000Z',
-      by: 'Operador',
-      status: 'failed',
-      failureReason: 'snapshot_timeout',
-    };
-
-    expect(rayenFailureReasonLabel(event.failureReason)).toBe('Eloísa tardó en responder');
-
-    expect(presentRayenSyncRecovery(event, 'offline')).toMatchObject({
-      action: 'refresh',
-      actionLabel: 'Comprobar nuevamente',
-    });
-    expect(presentRayenSyncRecovery(event, 'ready')).toMatchObject({
-      action: 'retry_full',
-      actionLabel: 'Revisar censo',
-    });
-    expect(presentRayenSyncRecovery(event, 'ready', true)).toMatchObject({
-      title: 'Sincronización en curso',
-      action: null,
-    });
-    expect(presentRayenSyncRecovery({ ...event, status: 'complete' }, 'ready')).toBeNull();
-  });
-
-  it('starts a fresh authorized run after terminal partial coverage', () => {
-    const event: RayenSyncEvent = {
-      id: 'run-clinical-partial',
-      startedAt: '2026-07-14T10:00:00.000Z',
-      by: 'Operador',
-      status: 'partial',
-      structuralReview: {
-        structureConfirmed: true,
-        historicalCorrectionsPending: false,
-        historicalCorrectionsRequireFreshCapture: false,
-        isolatedConflicts: 0,
-      },
-      coverage: {
-        total: 10,
-        completed: 9,
-        errors: 1,
-        sourceErrors: 0,
-        completedAt: '2026-07-14T10:03:00.000Z',
-      },
-    };
-
-    expect(presentRayenSyncRecovery(event, 'ready')).toMatchObject({
-      title: 'Información clínica pendiente',
-      action: 'retry_full',
-      actionLabel: 'Reintentar sincronización',
-    });
-  });
-
-  it('does not infer a clinical-only retry from legacy coverage without structural proof', () => {
-    const event: RayenSyncEvent = {
-      id: 'legacy-partial',
-      startedAt: '2026-07-14T10:00:00.000Z',
-      by: 'Operador',
-      status: 'partial',
-      coverage: {
-        total: 10,
-        completed: 9,
-        errors: 1,
-        sourceErrors: 0,
-        completedAt: '2026-07-14T10:03:00.000Z',
-      },
-    };
-
-    expect(presentRayenSyncRecovery(event, 'ready')).toMatchObject({
-      title: 'Censo pendiente de revisión',
-      action: 'retry_full',
-      actionLabel: 'Revisar censo',
-    });
+  it('keeps failure reason labels concise and clear', () => {
+    expect(rayenFailureReasonLabel('snapshot_timeout')).toBe('Eloísa tardó en responder');
+    expect(rayenFailureReasonLabel('ficha_medico_stale')).toBe('Ficha Médico necesita recargarse');
   });
 
   it('keeps the persisted last-sync status concise and backward compatible', () => {
@@ -405,53 +314,5 @@ describe('rayen sync presentation', () => {
       'Cama H3C1: el guardado de los cambios del censo quedó sin confirmar.'
     );
     expect(unconfirmedSave).not.toMatch(/no se guard/i);
-  });
-
-  it('una pestaña de Ficha Médico inactiva pide recargarla antes de ofrecer «Revisar censo», aunque Eloísa esté sana', () => {
-    expect(rayenFailureReasonLabel('ficha_medico_stale')).toBe('Ficha Médico necesita recargarse');
-
-    const event: RayenSyncEvent = {
-      id: 'stale-tab',
-      startedAt: '2026-09-02T13:37:55.000Z',
-      completedAt: '2026-09-02T13:37:56.000Z',
-      by: 'Operador',
-      status: 'failed',
-      failureReason: 'ficha_medico_stale',
-    };
-    const recovery = presentRayenSyncRecovery(event, 'ready', false);
-
-    expect(recovery).toMatchObject({
-      title: 'Recarga Ficha Médico',
-      action: 'retry_full',
-      actionLabel: 'Revisar censo',
-      level: 'review',
-    });
-    expect(recovery?.detail).toContain('Recarga la pestaña de Ficha Médico (Cmd+R)');
-    expect(recovery?.detail).not.toContain('Eloísa está operativa');
-  });
-
-  it('un conflicto de escritura explica que otra pestaña se adelantó y sugiere cerrarla si se repite', () => {
-    const event: RayenSyncEvent = {
-      id: 'overtaken',
-      startedAt: '2026-09-02T15:34:30.000Z',
-      completedAt: '2026-09-02T15:34:46.000Z',
-      by: 'Operador',
-      status: 'failed',
-      failureReason: 'apply_conflict',
-    };
-    const recovery = presentRayenSyncRecovery(event, 'ready', false);
-
-    expect(recovery).toMatchObject({
-      title: 'Otra pestaña guardó primero',
-      action: 'retry_full',
-      level: 'review',
-    });
-    expect(recovery?.detail).toContain('otras pestañas de HHR');
-    expect(recovery?.detail).not.toContain('Eloísa está operativa');
-
-    // Sin extensión operativa, «Revisar censo» rebotaría y pisaría el evento:
-    // manda la condición de conexión (comprobar de nuevo).
-    expect(presentRayenSyncRecovery(event, 'offline', false)).toMatchObject({ action: 'refresh' });
-    expect(presentRayenSyncRecovery(event, 'blocked', false)).toMatchObject({ action: 'refresh' });
   });
 });

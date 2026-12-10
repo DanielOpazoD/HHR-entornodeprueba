@@ -463,7 +463,6 @@ describe('deterministicCudyrReplay', () => {
         now
       );
       expect(recovered.terminalEvent.status).toBe('complete');
-      expect(recovered.recovery).toBeNull();
       expect(recovered.record.beds.H1C1.evaluationScores?.cudyr).toMatchObject({
         category: 'C2',
         recordedDate: day,
@@ -499,7 +498,6 @@ describe('deterministicCudyrReplay', () => {
           now
         );
         expect(failed.terminalEvent.status).toBe('partial');
-        expect(failed.recovery).not.toBeNull();
         expect(failed.record.beds.H1C1.evaluationScores?.cudyr).toEqual(
           first.record.beds.H1C1.evaluationScores?.cudyr
         );
@@ -541,7 +539,6 @@ describe('deterministicCudyrReplay', () => {
           now
         );
         expect(recovered.terminalEvent.status).toBe('complete');
-        expect(recovered.recovery).toBeNull();
         expect(recovered.record.beds.H1C1.evaluationScores?.cudyr).toBeUndefined();
         expect(recovered.record.beds.H1C1.vitalSignsHistory).toHaveLength(1);
       }

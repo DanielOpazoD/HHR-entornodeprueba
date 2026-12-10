@@ -17,9 +17,6 @@ it('loads metrics on expansion and offers explicit recovery while preserving the
     <RayenSyncHistoryModal
       isOpen
       onClose={vi.fn()}
-      recovery={null}
-      recoveryBusy={false}
-      onRecoveryAction={vi.fn()}
       history={[
         {
           id: 'synthetic',

@@ -8,7 +8,6 @@ import type { RayenHistoryScaleEvent } from '@/features/rayen-import/bridge/raye
 import type { RayenInvasiveDeviceEntry } from '@/features/rayen-import/mapping/mapDeviceToInstance';
 import { buildStructuralReviewEvidence } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { presentRayenSyncOutcome } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { presentRayenSyncRecovery } from '@/features/rayen-import/components/rayenSyncRecoveryPresentation';
 import { prepareRayenSyncTemporalContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
 import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
@@ -40,7 +39,6 @@ interface ReplayResult {
   clinicalWrites: number;
   terminalEvent: NonNullable<DailyRecord['rayenSyncHistory']>[number];
   presentation: ReturnType<typeof presentRayenSyncOutcome>;
-  recovery: ReturnType<typeof presentRayenSyncRecovery>;
 }
 
 let runSequence = 0;
@@ -167,6 +165,5 @@ export const replay = async (
     clinicalWrites: applyPatch.mock.calls.length,
     terminalEvent: persistedTerminalEvent,
     presentation: presentRayenSyncOutcome(persistedTerminalEvent),
-    recovery: presentRayenSyncRecovery(persistedTerminalEvent, 'ready'),
   };
 };
