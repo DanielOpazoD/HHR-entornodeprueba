@@ -59,7 +59,9 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showLightbox, setShowLightbox] = useState(false);
   const [editingType, setEditingType] = useState(false);
-  const [pendingType, setPendingType] = useState<PrescriptionType>(record.prescriptionType);
+  const [pendingType, setPendingType] = useState<PrescriptionType>(
+    record.prescriptionType ?? 'comun'
+  );
   const [savingType, setSavingType] = useState(false);
   const [typeError, setTypeError] = useState<string | null>(null);
   const { confirm } = useConfirmDialog();
@@ -70,7 +72,9 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
     readonlyFullUrl ?? (resolvedFullImage?.path === fullImagePath ? resolvedFullImage.url : null);
   const imageError = !readonlyFullUrl && Boolean(fullImagePath) && imageErrorPath === fullImagePath;
 
-  if (useChangedOnRender([record.prescriptionType])) setPendingType(record.prescriptionType);
+  if (useChangedOnRender([record.prescriptionType])) {
+    setPendingType(record.prescriptionType ?? 'comun');
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +118,7 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
   };
 
   const handleCancelEditType = () => {
-    setPendingType(record.prescriptionType);
+    setPendingType(record.prescriptionType ?? 'comun');
     setEditingType(false);
     setTypeError(null);
   };
@@ -250,7 +254,9 @@ export const PrescriptionDetailModal: React.FC<PrescriptionDetailModalProps> = (
                   </div>
                 ) : (
                   <span className="inline-flex items-center gap-2">
-                    {PRESCRIPTION_TYPE_LABELS[record.prescriptionType] || record.prescriptionType}
+                    {record.prescriptionType
+                      ? PRESCRIPTION_TYPE_LABELS[record.prescriptionType] || record.prescriptionType
+                      : 'Protegido (inicia sesión clínica)'}
                     {canEdit && onUpdateType && (
                       <button
                         type="button"

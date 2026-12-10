@@ -1,3 +1,5 @@
+const { isCalendarDay } = require('../hospitalCalendarDay');
+
 const CLINICAL_DOCUMENT_MIN_TEXT_LENGTH = 80;
 const CLINICAL_DOCUMENT_IMPORT_FIELDS = [
   'antecedentes',
@@ -151,21 +153,66 @@ const buildCodeSearchPrompt = (catalog, query) => {
   };
 };
 
-const sanitizeAttachmentFilenameForPrompt = rawName => {
-  const trimmed = String(rawName || '').trim();
-  if (!trimmed) return 'adjunto';
-  const extMatch = trimmed.match(/\.([A-Za-z0-9]{1,8})$/);
-  const extension = extMatch?.[1] ? `.${extMatch[1].toLowerCase()}` : '';
-  const stem = extension ? trimmed.slice(0, -extension.length) : trimmed;
-  const normalizedStem = stem
-    .replace(/[_]+/g, ' ')
-    .replace(/\b\d{1,2}(?:[.\s]\d{3}){2}[-\s]?[\dkK]\b/g, '')
-    .replace(/\b\d{7,8}[-\s]?[\dkK]\b/g, '');
-  const sanitizedStem = sanitizeClinicalImportText(normalizedStem)
-    .replace(/\s+/g, ' ')
+const DOCUMENT_TYPE_ATTACHMENT_LABELS = {
+  epicrisis: 'Epicrisis',
+  epicrisis_traslado: 'Epicrisis traslado',
+  evolucion: 'Evolucion',
+  interconsulta: 'Interconsulta',
+  informe: 'Informe clinico',
+  receta: 'Receta',
+  examen: 'Examen',
+  consentimiento: 'Consentimiento',
+};
+
+const FILE_KIND_ATTACHMENT_LABELS = {
+  pdf: 'Documento PDF',
+  image: 'Imagen clinica',
+  doc: 'Documento clinico',
+  docx: 'Documento clinico',
+};
+
+const extractIsoDateToken = value => {
+  const candidate = String(value || '')
     .trim()
-    .slice(0, 80);
-  return `${sanitizedStem || 'adjunto'}${extension}`;
+    .slice(0, 10);
+  return isCalendarDay(candidate) ? candidate : '';
+};
+
+const resolveDeterministicTypeLabel = request => {
+  const rawDocType = String(
+    request?.document?.documentType || request?.attachment?.documentType || ''
+  )
+    .trim()
+    .toLowerCase();
+  if (rawDocType) {
+    if (DOCUMENT_TYPE_ATTACHMENT_LABELS[rawDocType]) {
+      return DOCUMENT_TYPE_ATTACHMENT_LABELS[rawDocType];
+    }
+    const cleanedDocType = rawDocType
+      .replace(/[_-]+/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleanedDocType) {
+      return cleanedDocType.charAt(0).toUpperCase() + cleanedDocType.slice(1);
+    }
+  }
+  const fileKind = String(request?.attachment?.fileKind || '')
+    .trim()
+    .toLowerCase();
+  return FILE_KIND_ATTACHMENT_LABELS[fileKind] || 'Adjunto clinico';
+};
+
+const buildDeterministicAttachmentName = request => {
+  const typeLabel = resolveDeterministicTypeLabel(request);
+  const dateToken = extractIsoDateToken(
+    request?.document?.admissionDate ||
+      request?.attachment?.admissionDate ||
+      request?.document?.sourceDailyRecordDate ||
+      request?.attachment?.sourceDailyRecordDate
+  );
+  const rawBase = dateToken ? `${typeLabel} ${dateToken}` : typeLabel;
+  return sanitizeSuggestedAttachmentName(rawBase, request?.attachment?.originalFileName);
 };
 
 const buildClinicalDocumentImportPrompt = sourceText => ({
@@ -181,7 +228,7 @@ const buildClinicalDocumentImportPrompt = sourceText => ({
     '',
     'Reglas:',
     '- Usa solo informacion explicita del texto fuente.',
-    '- Conserva negaciones, fechas, dosis, farmacos, procedimientos y nombres propios cuando aparezcan.',
+    '- Conserva negaciones, fechas, dosis, farmacos, procedimientos y nombres de examenes o centros asistenciales cuando aparezcan, sin incluir nombres de pacientes.',
     '- No copies identificadores administrativos del paciente dentro de las secciones: omite nombre, nombre completo, paciente, RUT, RUN, ficha o identificacion. Esos datos ya existen en el encabezado de la epicrisis.',
     '- Si una seccion no tiene informacion explicita, deja el string vacio.',
     '- planEgreso debe contener indicaciones y continuidad de manejo en el centro receptor cuando el informe de traslado lo indique.',
@@ -192,51 +239,15 @@ const buildClinicalDocumentImportPrompt = sourceText => ({
   ].join('\n'),
 });
 
-const buildAttachmentNamePrompt = request => {
-  const safeOriginalFileName = sanitizeAttachmentFilenameForPrompt(
-    request.attachment.originalFileName
-  );
-  const safeDisplayName = sanitizeAttachmentFilenameForPrompt(request.attachment.displayName);
-  return {
-    systemPrompt: [
-      'Eres un asistente clinico que propone nombres cortos y seguros para archivos adjuntos.',
-      'No incluyas nombres de pacientes, RUT, ficha, telefonos ni otros identificadores personales.',
-      'Devuelve solo un nombre de archivo, sin Markdown, sin comillas y sin explicaciones.',
-    ].join('\n'),
-    userPrompt: [
-      'Sugiere un nombre visible para este adjunto clinico.',
-      'Debe ser especifico, breve, en espanol clinico, y conservar la extension original si existe.',
-      '',
-      `Nombre original: ${safeOriginalFileName}`,
-      `Nombre visible actual: ${safeDisplayName}`,
-      `Tipo de archivo: ${request.attachment.fileKind}`,
-      `MIME: ${request.attachment.contentType || 'desconocido'}`,
-      `Tipo de documento clinico: ${
-        request.document?.documentType || request.attachment.documentType || 'no especificado'
-      }`,
-      `Fecha de hospitalizacion/documento: ${
-        request.document?.admissionDate ||
-        request.attachment.admissionDate ||
-        request.document?.sourceDailyRecordDate ||
-        request.attachment.sourceDailyRecordDate ||
-        'no especificada'
-      }`,
-      '',
-      'Ejemplos de estilo: Eco abdomen ingreso.pdf, Foto herida evolucion.jpg, Informe cardiologia.pdf.',
-    ].join('\n'),
-  };
-};
-
 module.exports = {
   CLINICAL_DOCUMENT_MIN_TEXT_LENGTH,
   SUPPORTED_CODE_SEARCH_CATALOGS,
-  buildAttachmentNamePrompt,
   buildCie10Prompt,
   buildClinicalDocumentImportPrompt,
   buildCodeSearchPrompt,
+  buildDeterministicAttachmentName,
   buildFonasaPrompt,
   parseClinicalImportJson,
-  sanitizeAttachmentFilenameForPrompt,
   sanitizeClinicalImportText,
   sanitizeSuggestedAttachmentName,
   stripCodeFence,

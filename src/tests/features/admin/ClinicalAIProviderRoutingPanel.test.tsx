@@ -50,14 +50,14 @@ describe('ClinicalAIProviderRoutingPanel', () => {
     routingMock = createDefaultClinicalAIProviderRoutingDocument();
     getStatusesMock.mockResolvedValue([
       { provider: 'gemini', configured: true, model: 'gemini-3-flash-preview' },
-      { provider: 'deepseek', configured: true, model: 'deepseek-chat' },
+      { provider: 'anthropic', configured: true, model: 'claude-sonnet-4-6' },
       { provider: 'openai', configured: false, model: 'gpt-4o-mini' },
     ]);
     saveMock.mockResolvedValue(undefined);
     testProviderMock.mockResolvedValue({
       ok: true,
-      provider: 'deepseek',
-      model: 'deepseek-chat',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-6',
       message: 'Provider test succeeded',
     });
   });
@@ -66,10 +66,10 @@ describe('ClinicalAIProviderRoutingPanel', () => {
     render(<ClinicalAIProviderRoutingPanel />);
 
     await waitFor(() => {
-      expect(screen.getAllByRole('option', { name: 'DeepSeek' })).toHaveLength(3);
+      expect(screen.getAllByRole('option', { name: 'Anthropic' })).toHaveLength(2);
     });
 
-    expect(screen.getAllByRole('option', { name: 'Gemini' })).toHaveLength(3);
+    expect(screen.getAllByRole('option', { name: 'Gemini' })).toHaveLength(2);
     expect(screen.queryByRole('option', { name: 'OpenAI' })).not.toBeInTheDocument();
   });
 
@@ -78,13 +78,13 @@ describe('ClinicalAIProviderRoutingPanel', () => {
     render(<ClinicalAIProviderRoutingPanel />);
 
     const [firstProviderSelect] = await screen.findAllByRole('combobox');
-    await user.selectOptions(firstProviderSelect, 'deepseek');
+    await user.selectOptions(firstProviderSelect, 'anthropic');
 
     expect(setRoutingMock).toHaveBeenCalledWith(
       expect.objectContaining({
         actions: expect.objectContaining({
           clinical_document_import: expect.objectContaining({
-            provider: 'deepseek',
+            provider: 'anthropic',
           }),
         }),
       })
@@ -105,7 +105,7 @@ describe('ClinicalAIProviderRoutingPanel', () => {
         ...createDefaultClinicalAIProviderRoutingDocument().actions,
         clinical_document_import: {
           enabled: true,
-          provider: 'deepseek',
+          provider: 'anthropic',
           model: null,
         },
       },
@@ -119,7 +119,7 @@ describe('ClinicalAIProviderRoutingPanel', () => {
 
     expect(testProviderMock).toHaveBeenCalledWith({
       action: 'clinical_document_import',
-      provider: 'deepseek',
+      provider: 'anthropic',
       model: null,
     });
     expect(notifyMock).toHaveBeenCalledWith(

@@ -1,11 +1,21 @@
 const EMAIL_REGEX = /([A-Z0-9._%+-]+)@([A-Z0-9.-]+\.[A-Z]{2,})/gi;
-const SENSITIVE_KEYS = new Set([
+const RUT_FORMATTED_REGEX = /\b\d{1,2}(?:\.\d{3}){2}-[\dkK]\b/g;
+const RUT_COMPACT_REGEX = /\b\d{7,8}-[\dkK]\b/g;
+const SENSITIVE_KEYS_LOWER = new Set([
   'authorization',
   'client_email',
-  'docId',
+  'docid',
   'email',
+  'fullname',
+  'full_name',
   'path',
+  'patientname',
+  'patient_name',
+  'patientrut',
+  'patient_rut',
   'private_key',
+  'run',
+  'rut',
   'token',
 ]);
 
@@ -24,7 +34,12 @@ const SENSITIVE_KEYS = new Set([
  * @returns {unknown}
  */
 const redactText = value =>
-  typeof value === 'string' ? value.replace(EMAIL_REGEX, '[redacted-email]') : value;
+  typeof value === 'string'
+    ? value
+        .replace(EMAIL_REGEX, '[redacted-email]')
+        .replace(RUT_FORMATTED_REGEX, '[redacted-rut]')
+        .replace(RUT_COMPACT_REGEX, '[redacted-rut]')
+    : value;
 
 /**
  * @param {unknown} error
@@ -61,7 +76,7 @@ const sanitizeLogValue = value => {
     return Object.fromEntries(
       Object.entries(value).map(([key, nestedValue]) => [
         key,
-        SENSITIVE_KEYS.has(key) ? '[redacted]' : sanitizeLogValue(nestedValue),
+        SENSITIVE_KEYS_LOWER.has(key.toLowerCase()) ? '[redacted]' : sanitizeLogValue(nestedValue),
       ])
     );
   }

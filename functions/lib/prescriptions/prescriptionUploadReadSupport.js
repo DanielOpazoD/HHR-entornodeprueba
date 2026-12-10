@@ -507,7 +507,14 @@ const attachReadonlyImageUrls = async (storage, record) => {
   });
 };
 
-/** Minimized readonly projection for QR + PIN callers (no RUT, email/uid, notes, paths or image URLs). @param {JsonRecord | null | undefined} record @returns {JsonRecord} */
+/** @param {unknown} value @returns {string | undefined} */
+const toPatientInitials = value => {
+  const tokens = typeof value === 'string' ? value.trim().split(/\s+/) : [];
+  const letters = tokens.map(t => t.match(/\p{L}/u)?.[0]?.toUpperCase()).filter(Boolean);
+  return letters.length > 0 ? letters.map(l => `${l}.`).join(' ') : undefined;
+};
+
+/** Minimized readonly projection for QR + PIN callers (initials + bed only; no full name, prescription type, RUT, email/uid, notes, paths or image URLs). @param {JsonRecord | null | undefined} record @returns {JsonRecord} */
 const sanitizeReadonlyRecordForPin = record => {
   const image =
     record?.image && typeof record.image === 'object'
@@ -520,10 +527,9 @@ const sanitizeReadonlyRecordForPin = record => {
   return omitUndefined({
     id: record?.id,
     hospitalId: record?.hospitalId,
-    prescriptionType: record?.prescriptionType,
     assignmentScope: record?.assignmentScope,
     bedId: record?.bedId,
-    patientName: record?.patientName,
+    patientName: toPatientInitials(record?.patientName),
     image: omitUndefined({
       byteSize: image.byteSize,
       width: image.width,

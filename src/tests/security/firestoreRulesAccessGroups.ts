@@ -929,7 +929,7 @@ export function registerFirestoreRulesAccessGroups({
             actions: {
               clinical_document_import: {
                 enabled: true,
-                provider: 'deepseek',
+                provider: 'anthropic',
               },
             },
           })

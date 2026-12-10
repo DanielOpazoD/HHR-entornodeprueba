@@ -18,9 +18,9 @@ const {
 const {
   CLINICAL_DOCUMENT_MIN_TEXT_LENGTH,
   SUPPORTED_CODE_SEARCH_CATALOGS,
-  buildAttachmentNamePrompt,
   buildClinicalDocumentImportPrompt,
   buildCodeSearchPrompt,
+  buildDeterministicAttachmentName,
   parseClinicalImportJson,
   sanitizeClinicalImportText,
   sanitizeSuggestedAttachmentName,
@@ -275,10 +275,6 @@ const createClinicalAiSantiagoHandler = ({
         .set({ 'Retry-After': '60' })
         .json({ error: 'Demasiadas solicitudes. Reintenta en un minuto.' });
     }
-    const providerConfig = await resolveProvider('clinical_attachment_name_suggestion');
-    if (!providerConfig) {
-      return res.status(200).json({ available: false, message: 'AI not configured' });
-    }
     const body = parseSantiagoJsonBody(req, 32_000);
     if (!body.ok) return res.status(body.status).json({ error: body.error });
     const attachment = body.value.attachment;
@@ -292,32 +288,16 @@ const createClinicalAiSantiagoHandler = ({
     ) {
       return res.status(400).json({ error: 'Invalid attachment name request' });
     }
-    try {
-      const prompt = buildAttachmentNamePrompt(body.value);
-      const aiText = await runWithSingleRetry(() =>
-        generateTextImpl({
-          config: providerConfig,
-          systemPrompt: prompt.systemPrompt,
-          userPrompt: prompt.userPrompt,
-          temperature: 0.1,
-          maxTokens: 80,
-          timeoutMs: 20_000,
-          fetchImpl,
-        })
-      );
-      const suggestedName = sanitizeSuggestedAttachmentName(aiText, attachment.originalFileName);
-      if (!suggestedName) {
-        return res.status(502).json({ error: 'AI did not return a valid file name' });
-      }
-      return res.status(200).json({
-        available: true,
-        provider: providerConfig.provider,
-        model: providerConfig.model,
-        suggestedName,
-      });
-    } catch {
-      return res.status(500).json({ error: 'Clinical attachment name suggestion failed' });
+    const suggestedName = buildDeterministicAttachmentName(body.value);
+    if (!suggestedName) {
+      return res.status(400).json({ error: 'Could not derive a valid file name' });
     }
+    return res.status(200).json({
+      available: true,
+      provider: 'deterministic',
+      model: 'type-date-v1',
+      suggestedName,
+    });
   };
 
   return async (req, res) => {
