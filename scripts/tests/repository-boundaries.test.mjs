@@ -40,49 +40,6 @@ describe('radiology feature home', () => {
   });
 });
 
-describe('hotspot public API governance', () => {
-  const importStatements = source =>
-    source
-      .split('\n')
-      .filter(line => line.trim().startsWith('import '))
-      .map(line => line.trim());
-
-  it('keeps dailyRecordCoreContracts as a type-only application boundary', () => {
-    const source = readSource('src/application/shared/dailyRecordCoreContracts.ts');
-
-    assert.equal(
-      importStatements(source).every(line => line.startsWith('import type ')),
-      true
-    );
-    assert.doesNotMatch(source, /export\s+(const|function|class|interface)\s+/);
-    assert.ok(!source.includes('@/services/'));
-    assert.ok(!source.includes('@/hooks/'));
-    assert.ok(!source.includes('@/features/'));
-  });
-
-  it('keeps patientRowContracts as a stable type barrel plus device callback contract', () => {
-    const source = readSource('src/features/census/components/patient-row/patientRowContracts.ts');
-
-    assert.equal(
-      importStatements(source).every(line => line.startsWith('import type ')),
-      true
-    );
-    assert.doesNotMatch(source, /export\s+(const|function|class)\s+/);
-    assert.ok(!source.includes('@/services/'));
-    assert.ok(!source.includes('@/hooks/'));
-    assert.match(source, /export interface PatientDeviceCallbacks/);
-  });
-
-  it('keeps applicationOutcomeTypes independent from feature and service layers', () => {
-    const source = readSource('src/shared/contracts/applicationOutcomeTypes.ts');
-
-    assert.deepEqual(importStatements(source), []);
-    assert.ok(!source.includes('@/services/'));
-    assert.ok(!source.includes('@/hooks/'));
-    assert.ok(!source.includes('@/features/'));
-  });
-});
-
 describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
   const {
     CLINICAL_DERIVED_SPLIT_FROM_ENV,

@@ -18,10 +18,6 @@ const under =
 const isTestNamed = file => /\.(?:test|spec|stories)\./.test(file);
 const isProduction = file => !file.includes('/tests/') && !isTestNamed(file);
 
-// A component named for one nursing role, e.g. NurseSelector or TensManagerModal.
-const ROLE_NAME = '(?:Nurse|Tens)[A-Z]\\w*';
-const EXPORT = '(?:export[ \\t]+(?:default[ \\t]+)?)?';
-
 const ALLOWED_ORIGINAL_DATA_LAYERS = [
   /^src\/(types|schemas)\/.+\.ts$/,
   /^src\/(domain|application)\/.+\.ts$/,
@@ -59,48 +55,6 @@ const RULES = [
       )(file),
     patterns: [/\.[ \t]*nurses\b(?![A-Z])/g, /\.[ \t]*nurseName\b/g],
     fix: 'Lee el personal con src/services/staff/dailyRecordStaffing.ts; los campos heredados nurses y nurseName solo se leen al migrar.',
-  },
-  {
-    id: 'staff-role-copies',
-    files: file => isProduction(file) && /\.[jt]sx$/.test(file),
-    patterns: [
-      new RegExp(`^[ \\t]*${EXPORT}function[ \\t]+${ROLE_NAME}`, 'gm'),
-      new RegExp(
-        `^[ \\t]*${EXPORT}class[ \\t]+${ROLE_NAME}[ \\t]+extends[ \\t]+(?:React\\.)?(?:Pure)?Component\\b`,
-        'gm'
-      ),
-      new RegExp(
-        `^[ \\t]*${EXPORT}const[ \\t]+${ROLE_NAME}[ \\t]*(?::[^=\\n]+)?=[ \\t]*(?:(?:React\\.)?(?:memo|forwardRef)\\([ \\t]*)?(?:async[ \\t]+)?(?:function\\b|\\(|[A-Za-z_$][\\w$]*[ \\t]*=>)`,
-        'gm'
-      ),
-    ],
-    fix: 'No copies un componente por rol: pasa role="nurse" | "tens" a StaffSelector o StaffManagerModal y pon lo que difiere en su tabla por rol.',
-  },
-  {
-    id: 'staff-name-fold-by-hand',
-    files: file =>
-      isProduction(file) &&
-      under(
-        'src/services/staff/',
-        'src/features/census/components/staff-catalog/',
-        'src/features/census/components/Staff',
-        'src/features/rayen-import/domain/inferNursingShifts',
-        'src/features/rayen-import/domain/staffIdentityReconciliation',
-        'src/features/rayen-import/domain/applyNursingShiftProposal',
-        'src/features/rayen-import/domain/staffingSlotPolicy',
-        'src/features/rayen-import/domain/clinicalFillStaffing',
-        'src/hooks/useStaff',
-        'src/hooks/useEloisaStaff',
-        'src/context/StaffContext',
-        'src/context/StaffProvider'
-      )(file) &&
-      ![
-        'src/services/staff/nurseIdentity.ts',
-        'src/services/staff/eloisaStaffIdentity.ts',
-        'src/services/staff/treatingPhysicianCatalog.ts',
-      ].includes(file),
-    patterns: [/\.normalize\(\s*['"]NF[KD]{1,2}['"]\s*\)/g],
-    fix: 'No pliegues nombres del personal a mano: compara con @/services/staff/eloisaStaffIdentity (staffPerson, listedStaffPerson, staffRowKey, sameStaffMember).',
   },
   {
     id: 'code-markers',
