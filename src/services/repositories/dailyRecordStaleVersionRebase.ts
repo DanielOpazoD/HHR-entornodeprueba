@@ -18,6 +18,7 @@ import { composeNameParts, normalizeComparableName } from '@/schemas/zod/helpers
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { hasSameBedOccupant } from '@/services/storage/sync/bedOccupantIdentity';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
 const DEMOGRAPHIC_NAME_PART_FIELDS = ['firstName', 'lastName', 'secondLastName'] as const;
 
@@ -105,7 +106,10 @@ const hasSameOccupantsAtPaths = (
     const base = baseRecord.beds?.[bedId];
     const fresh = freshRemoteRecord.beds?.[bedId];
     return field === 'clinicalCrib'
-      ? hasSameBedOccupant(base?.clinicalCrib, fresh?.clinicalCrib)
+      ? hasSameBedOccupant(base, fresh) &&
+          hasSameBedOccupant(base?.clinicalCrib, fresh?.clinicalCrib) &&
+          Boolean(resolveAccreditedClinicalEpisodeId(base?.clinicalCrib)) &&
+          Boolean(resolveAccreditedClinicalEpisodeId(fresh?.clinicalCrib))
       : hasSameBedOccupant(base, fresh);
   });
 

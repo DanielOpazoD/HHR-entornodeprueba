@@ -165,7 +165,9 @@ export const stripStaleOccupantPaths = (
   const stale = [...groups.values()].filter(
     group =>
       !group.changesOccupant &&
-      !hasSameBedOccupant(slotOccupant(record, group), slotOccupant(remote, group))
+      (!hasSameBedOccupant(slotOccupant(record, group), slotOccupant(remote, group)) ||
+        (group.target === 'clinicalCrib' &&
+          !hasSameBedOccupant(record.beds?.[group.bedId], remote.beds?.[group.bedId])))
   );
   if (!stale.length) return null;
   const stripped = stale.flatMap(group => group.paths);

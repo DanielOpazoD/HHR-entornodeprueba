@@ -32,7 +32,8 @@ export const resolvePathValueWithMatrix = (
 ): unknown => {
   const parts = path.split('.');
   const bedId = parts[1];
-  const patientField = parts[2];
+  const isCribPath = parts[2] === 'clinicalCrib' && Boolean(parts[3]);
+  const patientField = isCribPath ? parts[3] : parts[2];
 
   if (!bedId || !patientField) {
     const decision = decideScalarByPolicy(
@@ -45,8 +46,15 @@ export const resolvePathValueWithMatrix = (
     return decision.value;
   }
 
+  const remoteBed = remote.beds[bedId];
+  const localBed = local.beds[bedId];
+  const remotePatient = isCribPath ? remoteBed?.clinicalCrib : remoteBed;
+  const localPatient = isCribPath ? localBed?.clinicalCrib : localBed;
+  const isSameParentBed = !isCribPath || isSameEpisodeForExplicitCensusPatch(remoteBed, localBed);
+  const slotPrefix = isCribPath ? `beds.${bedId}.clinicalCrib` : `beds.${bedId}`;
+
   if (EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS.has(patientField)) {
-    if (isSameEpisodeForExplicitCensusPatch(remote.beds[bedId], local.beds[bedId])) {
+    if (isSameParentBed && isSameEpisodeForExplicitCensusPatch(remotePatient, localPatient)) {
       traceContext.add({
         path,
         strategy: 'copy_local_value',
@@ -77,7 +85,7 @@ export const resolvePathValueWithMatrix = (
 
   if (
     isLocalNarrativePatientField(patientField) &&
-    !shouldPreserveLocalPatientNarrative(remote.beds[bedId], local.beds[bedId])
+    (!isSameParentBed || !shouldPreserveLocalPatientNarrative(remotePatient, localPatient))
   ) {
     traceContext.add({
       path,
@@ -88,7 +96,10 @@ export const resolvePathValueWithMatrix = (
     return getValueAtPath(remote, path);
   }
 
-  if (shouldUseRemoteEpisodeScopedValue(patientField, remote.beds[bedId], local.beds[bedId])) {
+  if (
+    !isSameParentBed ||
+    shouldUseRemoteEpisodeScopedValue(patientField, remotePatient, localPatient)
+  ) {
     traceContext.add({
       path,
       strategy: 'copy_remote_value',
@@ -111,12 +122,10 @@ export const resolvePathValueWithMatrix = (
     return mergePatientDevices(
       (getValueAtPath(remote, path) as string[]) || [],
       (getValueAtPath(local, path) as string[]) || [],
-      getValueAtPath(local, `beds.${bedId}.deviceDetails`) as
-        | Record<string, { removalDate?: unknown }>
-        | undefined,
-      getValueAtPath(local, `beds.${bedId}.deviceInstanceHistory`) as
-        | Array<{ type?: unknown; status?: unknown; removalDate?: unknown }>
-        | undefined,
+      getValueAtPath(local, `${slotPrefix}.deviceDetails`) as
+        Record<string, { removalDate?: unknown }> | undefined,
+      getValueAtPath(local, `${slotPrefix}.deviceInstanceHistory`) as
+        Array<{ type?: unknown; status?: unknown; removalDate?: unknown }> | undefined,
       true,
       traceContext,
       path,

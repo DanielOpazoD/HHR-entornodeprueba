@@ -435,13 +435,8 @@ it('does not put a name already sent for an accredited newborn on the newborn of
   await sentBeforeBedChanges({ first: 'ep_rn_a', second: 'ep_rn_b' });
 }, 30000);
 
-// ID-05 known limit, as in main: once the name has left the cell, a write retried on the new
-// version reaches the next legacy newborn with the same derived id. Production cribs carry
-// accredited episodes (Oct–Nov 2026: 26 of 26); with them the case above refuses it.
-it.fails(
-  'does not put a name already sent for a legacy newborn on the newborn of another mother',
-  async () => {
-    await sentBeforeBedChanges();
-  },
-  30000
-);
+// ID-05: a crib without an accredited episode (or whose mother changed) fails closed on
+// stale-version retry so a name already sent never lands on another mother's newborn.
+it('does not put a name already sent for a legacy newborn on the newborn of another mother', async () => {
+  await sentBeforeBedChanges();
+}, 30000);
