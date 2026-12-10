@@ -19,7 +19,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOrigi
 
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getAvailableDates } from '@/services/repositories/dailyRecordRepositoryReadService';
-import { auditAdmissionDateBackfill } from '@/features/admin/services/admissionDateBackfillService';
 import { executeAnalyzePatients } from '@/features/admin/patient-flow/patientAnalysisUseCase';
 import { defaultDailyRecordAnalysisPort } from '@/application/ports/dailyRecordPort';
 
@@ -41,15 +40,14 @@ afterEach(async () => {
 });
 
 describe('census date index that could not be read', () => {
-  it('blocks the admission-date audit instead of reporting zero days as clean', async () => {
+  it('rejects getAvailableDates when the local index cannot be read instead of returning empty', async () => {
     await hospitalDB.dailyRecords.put(DataFactory.createMockDailyRecord('2026-10-01'));
     failLocalIndex();
 
-    const result = await auditAdmissionDateBackfill();
-
-    expect(result.outcome).toBe('blocked');
-    expect(result.scannedDays).toBe(0);
-    expect(result.userSafeMessage).toMatch(/lista de días/);
+    await expect(getAvailableDates()).rejects.toMatchObject({
+      status: 'unavailable',
+      failed: 'local',
+    });
   });
 
   it('fails the patient analysis instead of reporting a history without records', async () => {
@@ -99,11 +97,8 @@ describe('census date index that could not be read', () => {
 });
 
 describe('census date index that was read', () => {
-  it('still audits a genuinely empty history as clean', async () => {
-    const result = await auditAdmissionDateBackfill();
-
-    expect(result.outcome).toBe('clean');
-    expect(result.scannedDays).toBe(0);
+  it('returns an empty list for a genuinely empty history', async () => {
+    await expect(getAvailableDates()).resolves.toEqual([]);
   });
 
   it('lists the local days without a server', async () => {
@@ -113,8 +108,6 @@ describe('census date index that was read', () => {
     ]);
 
     await expect(getAvailableDates()).resolves.toEqual(['2026-10-03', '2026-10-01']);
-    const result = await auditAdmissionDateBackfill();
-    expect(result.scannedDays).toBe(2);
   });
 
   it('merges local and server days when both lists are read', async () => {

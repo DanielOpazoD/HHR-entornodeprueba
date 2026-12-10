@@ -10,10 +10,6 @@ vi.mock('@/features/admin/services/dataMaintenanceService', () => ({
   exportMonthRecordsWithOutcome,
   exportYearToDateRecordsWithOutcome,
 }));
-vi.mock('@/features/admin/services/admissionDateBackfillService', () => ({
-  auditAdmissionDateBackfill: vi.fn(),
-  applyAdmissionDateBackfill: vi.fn(),
-}));
 vi.mock('@/features/admin/components/internal/DataImportModal', () => ({
   DataImportModal: () => null,
 }));
