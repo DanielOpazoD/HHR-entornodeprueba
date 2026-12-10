@@ -17,6 +17,8 @@ export interface ResolveCensusOperationalStateInput {
   syncStatus: SyncStatus;
   hasRecord: boolean;
   isAuthenticated: boolean;
+  queuedFailedCount?: number;
+  queuedConflictCount?: number;
 }
 
 export interface CensusOperationalState {
@@ -34,6 +36,8 @@ export const resolveCensusOperationalState = ({
   syncStatus,
   hasRecord,
   isAuthenticated,
+  queuedFailedCount = 0,
+  queuedConflictCount = 0,
 }: ResolveCensusOperationalStateInput): CensusOperationalState => {
   if (syncStatus === 'error') {
     return {
@@ -44,6 +48,26 @@ export const resolveCensusOperationalState = ({
       message:
         'El censo local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de tomar el estado como definitivo.',
       severity: 'error',
+    };
+  }
+
+  const totalQuarantined = queuedFailedCount + queuedConflictCount;
+  if (totalQuarantined > 0) {
+    const parts = [
+      queuedFailedCount > 0
+        ? `${queuedFailedCount} ${queuedFailedCount === 1 ? 'cambio fallido' : 'cambios fallidos'}`
+        : '',
+      queuedConflictCount > 0
+        ? `${queuedConflictCount} ${queuedConflictCount === 1 ? 'conflicto' : 'conflictos'}`
+        : '',
+    ].filter(Boolean);
+    return {
+      phase: 'error',
+      isSettled: false,
+      shouldShowBanner: true,
+      label: 'Cambios pendientes sin sincronizar',
+      message: `Hay ${parts.join(' y ')} en este equipo. Revisa la cola local o recarga antes de dar el turno por cerrado.`,
+      severity: queuedFailedCount > 0 ? 'error' : 'warning',
     };
   }
 

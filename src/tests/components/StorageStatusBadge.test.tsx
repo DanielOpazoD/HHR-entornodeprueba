@@ -27,10 +27,6 @@ vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
 
 import { resetLocalDatabase } from '@/services/storage/indexeddb/indexedDbMaintenanceService';
 import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
-import {
-  getStorageAutoRecoveryKey,
-  getStoragePersistentFallbackCountKey,
-} from '@/services/storage/storageFallbackUiPolicy';
 
 describe('StorageStatusBadge', () => {
   beforeEach(() => {
@@ -49,63 +45,30 @@ describe('StorageStatusBadge', () => {
     expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
   });
 
-  it('uses runtime reload on retry and reset on hard cleanup', () => {
-    window.sessionStorage.setItem(getStorageAutoRecoveryKey(), 'true');
-    window.sessionStorage.setItem(getStoragePersistentFallbackCountKey(), '1');
+  it('never auto-reloads on fallback so unsent in-memory edits are preserved, and offers manual reload/reset', () => {
     mockUseDatabaseFallbackStatus.mockReturnValue(true);
     render(<StorageStatusBadge />);
-    act(() => {
-      vi.advanceTimersByTime(12_000);
-    });
 
-    fireEvent.click(screen.getByRole('button', { name: /Recargar/i }));
-    expect(mockReload).toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: /Más información/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Reiniciar guardado local/i }));
-    expect(resetLocalDatabase).toHaveBeenCalled();
-    expect(
-      screen.getByText(/si acabas de borrar datos del sitio, recargar una vez suele resolverlo/i)
-    ).toBeInTheDocument();
-  });
-
-  it('auto-recovers once before showing the banner', () => {
-    mockUseDatabaseFallbackStatus.mockReturnValue(true);
-
-    render(<StorageStatusBadge />);
-
-    expect(mockReload).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
-    expect(window.sessionStorage.getItem(getStorageAutoRecoveryKey())).toBe('true');
-  });
-
-  it('keeps the first persistent fallback silent after the automatic recovery', () => {
-    window.sessionStorage.setItem(getStorageAutoRecoveryKey(), 'true');
-    mockUseDatabaseFallbackStatus.mockReturnValue(true);
-
-    render(<StorageStatusBadge />);
-
-    expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
-    expect(window.sessionStorage.getItem(getStoragePersistentFallbackCountKey())).toBe('1');
-  });
-
-  it('shows the banner only after the persistent fallback survives the grace delay', () => {
-    window.sessionStorage.setItem(getStorageAutoRecoveryKey(), 'true');
-    window.sessionStorage.setItem(getStoragePersistentFallbackCountKey(), '1');
-    mockUseDatabaseFallbackStatus.mockReturnValue(true);
-
-    render(<StorageStatusBadge />);
-
+    expect(mockReload).not.toHaveBeenCalled();
     expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(11_999);
     });
     expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
+    expect(mockReload).not.toHaveBeenCalled();
 
     act(() => {
       vi.advanceTimersByTime(1);
     });
     expect(screen.getByText('Guardado local limitado')).toBeInTheDocument();
+    expect(mockReload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Recargar/i }));
+    expect(mockReload).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Más información/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Reiniciar guardado local/i }));
+    expect(resetLocalDatabase).toHaveBeenCalled();
   });
 });

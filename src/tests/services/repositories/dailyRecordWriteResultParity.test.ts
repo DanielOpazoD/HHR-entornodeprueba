@@ -271,7 +271,7 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       vista: 'conserva la edición',
       cuadro: 'local',
       aviso:
-        'Cambio pendiente de revisión: El campo cambió en otro equipo. La edición pendiente se conserva para revisión.',
+        'Cambio pendiente de revisión: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
       flujo: 'sigue',
       repositorio: 'sigue',
       ingreso: 'sigue',
@@ -281,7 +281,7 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       },
       historico: 'confirmed',
       rayen:
-        'lanza ConcurrencyError: El campo cambió en otro equipo. La edición pendiente se conserva para revisión.',
+        'lanza ConcurrencyError: El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
       cola: {
         'CONFLICT de quien editó daily_record_field_changed_elsewhere': 1,
       },

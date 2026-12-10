@@ -92,7 +92,8 @@ describe('dailyRecordSyncNotificationController', () => {
       channel: 'warning',
       title: 'Cambio pendiente de revisión',
       kind: 'pending_review',
-      message: 'El campo cambió en otro equipo. La edición pendiente se conserva para revisión.',
+      message:
+        'El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.',
       state: 'degraded',
       actionRequired: false,
     });

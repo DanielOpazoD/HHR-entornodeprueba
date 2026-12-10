@@ -7,7 +7,9 @@ import { HandoffCudyrPrint } from './HandoffCudyrPrint';
 import { HandoffPrintHeader } from './HandoffPrintHeader';
 import { HandoffNursingContent } from './HandoffNursingContent';
 import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
-import { useDailyRecordBootstrapPhase } from '@/context/DailyRecordContext';
+import { OperationalSyncBanner } from '@/components/ui/OperationalSyncBanner';
+import { useDailyRecordBootstrapPhase, useDailyRecordStatus } from '@/context/DailyRecordContext';
+import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
 import { useUIState, UseUIStateReturn } from '@/hooks/useAppState';
 import { shouldShowNightCudyrActions } from '@/features/handoff/controllers/handoffViewController';
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
@@ -94,6 +96,43 @@ const NightCudyrPrintGate: React.FC = () => {
   );
 };
 
+const HandoffSyncBannerSlot: React.FC = () => {
+  const { syncStatus } = useDailyRecordStatus();
+  const { failed, conflict } = useSyncQueueAlertCounts();
+
+  if (syncStatus === 'error') {
+    return (
+      <OperationalSyncBanner
+        visible
+        label="Error de sincronización"
+        message="La entrega local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de cerrar el turno."
+        severity="error"
+        phase="error"
+        testId="handoff-operational-state-banner"
+      />
+    );
+  }
+
+  const totalQuarantined = failed + conflict;
+  if (totalQuarantined === 0) return null;
+
+  const parts = [
+    failed > 0 ? `${failed} ${failed === 1 ? 'cambio fallido' : 'cambios fallidos'}` : '',
+    conflict > 0 ? `${conflict} ${conflict === 1 ? 'conflicto' : 'conflictos'}` : '',
+  ].filter(Boolean);
+
+  return (
+    <OperationalSyncBanner
+      visible
+      label="Cambios pendientes sin sincronizar"
+      message={`Hay ${parts.join(' y ')} en este equipo. Revisa la cola local o recarga antes de dar el turno por cerrado.`}
+      severity={failed > 0 ? 'error' : 'warning'}
+      phase="error"
+      testId="handoff-operational-state-banner"
+    />
+  );
+};
+
 interface HandoffViewProps {
   readOnly?: boolean;
   ui?: UseUIStateReturn;
@@ -146,6 +185,7 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
         receivesList={receivesList}
         tensList={tensList}
       />
+      <HandoffSyncBannerSlot />
       {/* No on-screen header: the title is already in the navbar tab, and the shift switcher
           lives in the checklist section. */}
       <HandoffChecklistSection

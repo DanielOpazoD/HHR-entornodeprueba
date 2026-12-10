@@ -14,7 +14,7 @@ export class ConcurrencyError extends Error {
 
 /** What the person whose edit lost to another device's value of the same field reads (SAVE-02). */
 export const FIELD_CHANGED_ELSEWHERE_MESSAGE =
-  'El campo cambió en otro equipo. La edición pendiente se conserva para revisión.';
+  'El campo cambió en otro equipo. Recarga el valor actual y vuelve a editar si corresponde.';
 const FIELD_CHANGED_ELSEWHERE_CODE = 'daily_record_field_changed_elsewhere';
 
 export const createFieldChangedElsewhereError = () =>
