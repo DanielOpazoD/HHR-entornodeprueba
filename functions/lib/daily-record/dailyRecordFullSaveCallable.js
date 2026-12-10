@@ -38,6 +38,7 @@ const {
   specialtyEpisodeEnabled,
 } = require('./dailyRecordWritePolicy');
 const {
+  buildAuthorityRecordCompactState,
   buildAuthorityRecordState,
   buildNextMeta,
   buildSlimHistorySnapshot,
@@ -95,7 +96,7 @@ const createFullSaveHandler =
         ? /** @type {JsonRecord} */ (data)
         : undefined;
     const parsed = parsePayload(data);
-    const { date, expectedLastUpdated, mode, origin, dryRun } = parsed;
+    const { date, expectedLastUpdated, mode, origin, dryRun, responseMode } = parsed;
     const record = /** @type {DailyRecordDoc} */ (parsed.record);
     const syncContract = /** @type {SyncContractInput | undefined} */ (parsed.syncContract);
     const authority = assertClinicalAuthority(record);
@@ -206,10 +207,12 @@ const createFullSaveHandler =
         assertNoPatientErasures({ snapshot, record });
         assertNoPersistedEpisodeDowngrades({ snapshot, record });
 
-        const policySnapshot = await transaction.get(policyRef);
-        const specialtyPolicySnapshot = specialtyEpisodeEnabled()
-          ? await transaction.get(specialtyPolicyRef)
-          : null;
+        const [policySnapshot, specialtyPolicySnapshot] = await Promise.all([
+          transaction.get(policyRef),
+          specialtyEpisodeEnabled() ? transaction.get(specialtyPolicyRef) : Promise.resolve(null),
+        ]);
+        const incomingSerialized =
+          responseMode === 'compact' && !dryRun ? JSON.stringify(record) : null;
         const remoteData = /** @type {DailyRecordDoc} */ (
           snapshot.exists ? snapshot.data() || {} : {}
         );
@@ -342,11 +345,23 @@ const createFullSaveHandler =
           writerUid: context.auth?.uid,
         });
         revision = nextMeta.revision;
-        recordState = buildAuthorityRecordState({
-          record: recordForPersistence,
-          lastUpdated: now,
-          meta: nextMeta,
-        });
+        const canReturnCompactState =
+          Boolean(incomingSerialized) &&
+          !clinicalDerivedTelemetry &&
+          automaticSpecialtyDecisions.length === 0 &&
+          JSON.stringify(recordForPersistence) === incomingSerialized;
+        recordState =
+          (canReturnCompactState
+            ? buildAuthorityRecordCompactState({
+                lastUpdated: now,
+                meta: nextMeta,
+              })
+            : undefined) ??
+          buildAuthorityRecordState({
+            record: recordForPersistence,
+            lastUpdated: now,
+            meta: nextMeta,
+          });
         transaction.set(docRef, {
           ...recordForPersistence,
           meta: nextMeta,
@@ -361,22 +376,24 @@ const createFullSaveHandler =
       });
       txnMs = Date.now() - txnStartedAt;
 
-      historyMs = await writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData });
-
-      await recordAuthorityTelemetry({
-        firestore,
-        date,
-        mode,
-        origin,
-        dryRun,
-        authority: responseAuthority,
-        coverage: responseCoverage,
-        syncContract,
-        status: 'success',
-        startedAt,
-        timings: buildTimings(),
-        clinicalDerived: clinicalDerivedTelemetry,
-      });
+      const [resolvedHistoryMs] = await Promise.all([
+        writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData }),
+        recordAuthorityTelemetry({
+          firestore,
+          date,
+          mode,
+          origin,
+          dryRun,
+          authority: responseAuthority,
+          coverage: responseCoverage,
+          syncContract,
+          status: 'success',
+          startedAt,
+          timings: buildTimings(),
+          clinicalDerived: clinicalDerivedTelemetry,
+        }),
+      ]);
+      historyMs = resolvedHistoryMs;
 
       return buildAuthorityResponse({
         date,

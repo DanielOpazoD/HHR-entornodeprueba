@@ -166,6 +166,7 @@ const parseIntentionalBedClear = value => {
  *   mode: 'enforced',
  *   origin: string,
  *   dryRun: boolean,
+ *   responseMode: 'full' | 'compact',
  *   syncContract: SyncContractInput | undefined,
  *   expectedLastUpdated: string | undefined,
  * }}
@@ -191,6 +192,7 @@ const parsePayload = data => {
     mode: 'enforced',
     origin: normalizeOrigin(input.origin),
     dryRun: input.dryRun === true,
+    responseMode: input.responseMode === 'compact' ? 'compact' : 'full',
     syncContract: isPlainObject(input.syncContract)
       ? /** @type {SyncContractInput} */ (input.syncContract)
       : undefined,

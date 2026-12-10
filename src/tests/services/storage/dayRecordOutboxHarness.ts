@@ -76,7 +76,13 @@ vi.mock(
             >();
           throw normalizeDailyRecordAuthorityError(error);
         });
-      h.remote = clone(response.recordState.record);
+      const { reconstructAuthorityFullSaveResponse } =
+        await import('@/services/storage/firestore/dailyRecordAuthorityDeltaReconstructor');
+      const hydrated = reconstructAuthorityFullSaveResponse(
+        response,
+        (payload as { record?: DailyRecord }).record
+      );
+      h.remote = clone(hydrated.recordState?.record as DailyRecord);
       return response;
     },
   })

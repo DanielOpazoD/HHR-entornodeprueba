@@ -143,3 +143,46 @@ export const reconstructAuthorityPatchResponse = (
     },
   };
 };
+
+/**
+ * Reconstructs `recordState.record` from a compact fullSave response (`acceptedAsSent: true`)
+ * using the exact record sent by the client plus server-authoritative `lastUpdated` and `meta`.
+ * Fails closed (strips `recordState`) if required metadata is absent or invalid.
+ */
+export const reconstructAuthorityFullSaveResponse = (
+  response: DailyRecordAuthorityCallableResponse,
+  sentRecord: DailyRecord | undefined
+): DailyRecordAuthorityCallableResponse => {
+  const recordState = response?.recordState;
+  if (!recordState || recordState.record) {
+    return response;
+  }
+
+  if (
+    recordState.acceptedAsSent !== true ||
+    !sentRecord ||
+    typeof recordState.lastUpdated !== 'string' ||
+    !recordState.lastUpdated ||
+    !isPlainObject(recordState.meta)
+  ) {
+    return {
+      ...response,
+      recordState: undefined,
+    };
+  }
+
+  const reconstructed: DailyRecord = structuredClone(sentRecord);
+  Object.assign(reconstructed, {
+    lastUpdated: recordState.lastUpdated,
+    meta: structuredClone(recordState.meta),
+  });
+
+  return {
+    ...response,
+    recordState: {
+      lastUpdated: recordState.lastUpdated,
+      meta: recordState.meta,
+      record: reconstructed,
+    },
+  };
+};
