@@ -176,11 +176,3 @@ export const getInitialTableConfig = (): TableConfig => {
   const cachedConfig = readTableConfigLocalCache();
   return cachedConfig ? migrateTableConfig(cachedConfig) : getDefaultConfig();
 };
-
-export const isE2ETableConfigRemoteDisabled = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  return Boolean(
-    (window as Window & { __HHR_E2E_OVERRIDE__?: unknown }).__HHR_E2E_OVERRIDE__ ||
-    window.localStorage?.getItem('hhr_e2e_bootstrap_user')
-  );
-};

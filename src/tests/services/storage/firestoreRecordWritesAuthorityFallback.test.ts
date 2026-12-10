@@ -68,7 +68,6 @@ vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
   createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-  saveHistorySnapshot: vi.fn(),
   updateRecordPartiallyAtomically: mockUpdateRecordPartiallyAtomically,
 }));
 
@@ -103,7 +102,6 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 
 import { updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { saveHistorySnapshot } from '@/services/storage/firestore/firestoreWriteSupport';
 
 describe('firestoreRecordWrites authority fallback routing', () => {
   beforeEach(() => {
@@ -180,8 +178,6 @@ describe('firestoreRecordWrites authority fallback routing', () => {
       'patchDailyRecordWithClinicalAuthority'
     );
     expect(mockAuthorityCallable).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).toHaveBeenCalledWith('2026-03-14', { force: false });
-    // The copy stays outside: roles that cannot write history must still save the day.
     expect(mockUpdateRecordPartiallyAtomically).toHaveBeenCalledExactlyOnceWith(
       { date: '2026-03-14' },
       expect.objectContaining({ handoffNovedadesDayShift: 'Novedad administrativa' }),
@@ -190,29 +186,5 @@ describe('firestoreRecordWrites authority fallback routing', () => {
       'partial update',
       expect.objectContaining({ historyPolicy: 'skip' })
     );
-  });
-
-  it('forces the copy an automated run explicitly asks for before its first write', async () => {
-    await updateRecordPartial(
-      '2026-03-14',
-      { handoffNovedadesDayShift: 'Novedad automatizada' } as never,
-      '2026-03-14T10:00:00.000Z',
-      { historyPolicy: 'snapshot' }
-    );
-
-    expect(saveHistorySnapshot).toHaveBeenCalledExactlyOnceWith('2026-03-14', { force: true });
-    expect(mockUpdateRecordPartiallyAtomically).toHaveBeenCalledTimes(1);
-  });
-
-  it('can skip a repeated history snapshot for a serialized automated patch', async () => {
-    await updateRecordPartial(
-      '2026-03-14',
-      { handoffNovedadesDayShift: 'Novedad automatizada' } as never,
-      '2026-03-14T10:00:00.000Z',
-      { historyPolicy: 'skip' }
-    );
-
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
-    expect(mockUpdateRecordPartiallyAtomically).toHaveBeenCalledTimes(1);
   });
 });

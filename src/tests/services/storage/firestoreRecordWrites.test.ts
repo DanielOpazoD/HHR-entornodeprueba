@@ -21,7 +21,6 @@ import {
 } from '@/services/storage/firestore/firestoreRecordWrites';
 import {
   createDeletedRecordRef,
-  saveHistorySnapshot,
   updateRecordPartiallyAtomically,
 } from '@/services/storage/firestore/firestoreWriteSupport';
 import { withRetry } from '@/services/utils/networkUtils';
@@ -66,7 +65,6 @@ describe('firestoreRecordWrites', () => {
       )
     ).rejects.toThrow('clinical authority');
 
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
     expect(setDoc).not.toHaveBeenCalled();
   });
 
@@ -107,7 +105,6 @@ describe('firestoreRecordWrites', () => {
         }),
       })
     );
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
     expect(setDoc).not.toHaveBeenCalled();
   });
 
@@ -155,7 +152,6 @@ describe('firestoreRecordWrites', () => {
       { historyPolicy: undefined }
     );
     expect(updateDoc).not.toHaveBeenCalled();
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
   });
 
   it('lets atomic partial updates perform the only authoritative concurrency check', async () => {
@@ -183,7 +179,6 @@ describe('firestoreRecordWrites', () => {
       'movement reclassification',
       { historyPolicy: 'skip' }
     );
-    expect(saveHistorySnapshot).not.toHaveBeenCalled();
     expect(updateDoc).not.toHaveBeenCalled();
   });
 

@@ -45,6 +45,7 @@ import {
 } from './plainDayFieldReplay';
 import { resolveRecordBaseRevision } from './syncTaskContractPolicy';
 import { applyPatches } from '@/utils/patchUtils';
+import { runSyncTaskOverride } from '@/shared/runtime/localRuntimeOverrides';
 import {
   assertKnownWholeRecordBase,
   assertNursingHandoffRecoveryBase,
@@ -54,7 +55,6 @@ import {
   isWholeRecordTask,
   validateMergedRecord,
   prepareNursingHandoffRecoveryTask,
-  runE2ESyncTransport,
   shouldRevalidateAgainstRemote,
 } from './firestoreSyncTransportGuards';
 
@@ -286,7 +286,7 @@ const syncDailyRecord = async (
   runtime: FirestoreServiceRuntimePort,
   assertCanPublish?: () => void
 ): Promise<SyncTransportResult | void> => {
-  if (await runE2ESyncTransport(queuedTask)) return;
+  if (await runSyncTaskOverride(queuedTask)) return;
   const task = prepareNursingHandoffRecoveryTask(queuedTask);
   const occupants: ReplayChecks = await import('./dexieDailyRecordOutbox');
   return measureRepositoryOperation(

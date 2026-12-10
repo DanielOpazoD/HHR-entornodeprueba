@@ -68,7 +68,6 @@ vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   ConcurrencyError: class ConcurrencyError extends Error {},
   asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: vi.fn(),
-  saveHistorySnapshot: vi.fn(),
   updateRecordPartiallyAtomically: vi.fn(),
 }));
 vi.mock('@/services/storage/storageLoggers', () => ({

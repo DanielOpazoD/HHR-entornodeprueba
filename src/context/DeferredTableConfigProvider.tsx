@@ -10,9 +10,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNod
 import {
   getDefaultConfig,
   getInitialTableConfig,
-  isE2ETableConfigRemoteDisabled,
   type TableConfig,
 } from '@/services/storage/tableConfigDefaults';
+import { isRemoteTableConfigDisabled } from '@/shared/runtime/localRuntimeOverrides';
 import { useAuth } from './AuthContext';
 import {
   TableConfigContext,
@@ -58,7 +58,7 @@ export const DeferredTableConfigProvider: React.FC<DeferredTableConfigProviderPr
   const [initialConfig] = useState<TableConfig>(getInitialTableConfig);
   const [pendingEditMode, setPendingEditMode] = useState(false);
   const pendingEditModeRef = useRef<boolean | null>(null);
-  const remoteTableConfigDisabled = isE2ETableConfigRemoteDisabled();
+  const remoteTableConfigDisabled = isRemoteTableConfigDisabled();
 
   useEffect(() => {
     if (!loadedValue) return;

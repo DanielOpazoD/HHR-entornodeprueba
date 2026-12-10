@@ -2,13 +2,14 @@ import { DailyRecord } from '@/types/domain/dailyRecord';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { buildMonthRecordPrefix } from '@/utils/dateCoreUtils';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
 import {
   admitsPointRead,
   inspectIndexedDbAdmission,
-  syncE2ERuntimeRecordMirror,
+  syncLocalRecordOverrideMirror,
   type LocalRecordBase,
 } from './indexedDbRecordAdmission';
 
@@ -50,7 +51,7 @@ const resolveActiveWriteStore = (): Exclude<LocalRecordWriteStore, 'none'> => {
     return 'indexeddb';
   }
 
-  return typeof window !== 'undefined' && window.__HHR_E2E_OVERRIDE__ ? 'e2e' : 'fallback';
+  return hasLocalRecordOverride() ? 'e2e' : 'fallback';
 };
 
 const buildLocalWriteFailure = (
@@ -199,7 +200,7 @@ export const saveRecordStrict = async (
         } else {
           await db.dailyRecords.put(record);
         }
-        syncE2ERuntimeRecordMirror(record);
+        syncLocalRecordOverrideMirror(record);
         dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
         return result;
       },

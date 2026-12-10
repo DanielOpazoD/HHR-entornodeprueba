@@ -64,7 +64,6 @@ vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
   createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-  saveHistorySnapshot: vi.fn(),
 }));
 
 vi.mock('@/services/storage/storageLoggers', () => ({
@@ -98,7 +97,6 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 
 import { setDoc, updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
-import { saveHistorySnapshot } from '@/services/storage/firestore/firestoreWriteSupport';
 
 describe('protected specialty rejection routing', () => {
   beforeEach(() => {
@@ -144,7 +142,6 @@ describe('protected specialty rejection routing', () => {
       expect(mockEnsureUserRoleClaim).not.toHaveBeenCalled();
       expect(updateDoc).not.toHaveBeenCalled();
       expect(setDoc).not.toHaveBeenCalled();
-      expect(saveHistorySnapshot).not.toHaveBeenCalled();
     }
   );
 });

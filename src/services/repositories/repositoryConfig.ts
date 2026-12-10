@@ -4,7 +4,7 @@
  * Extracted to avoid circular dependencies between repository modules.
  */
 
-import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
+import { isLocalOnlySyncForced } from '@/shared/runtime/localRuntimeOverrides';
 
 export type FirestoreSyncMode = 'enabled' | 'bootstrapping' | 'local_only';
 
@@ -88,7 +88,7 @@ export const resolveInitialRepositorySyncRuntimeSnapshot = ({
 
 const repositorySyncRuntimeStore = createRepositorySyncRuntimeStore(
   resolveInitialRepositorySyncRuntimeSnapshot({
-    localOnlyForced: isE2ELocalOnlySyncForced(),
+    localOnlyForced: isLocalOnlySyncForced(),
   })
 );
 

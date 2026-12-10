@@ -1,6 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalDerivedEpisodeDoc } from '@/types/domain/clinicalDerived';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import {
   findStaleClinicalDerivedEpisodeIds,
@@ -96,9 +97,6 @@ export interface ClinicalDerivedReadResult {
   /** Best-effort only: why some or all episodes may show their embedded copies. */
   fallbackReason?: ClinicalDerivedFallbackReason;
 }
-
-const isE2EOverrideActive = (): boolean =>
-  typeof window !== 'undefined' && Boolean(window.__HHR_E2E_OVERRIDE__);
 
 const failureReason = (failure: ClinicalDerivedReadFailure): ClinicalDerivedFallbackReason =>
   failure.status === 'permission_denied' ? 'permission_denied' : 'read_failed';
@@ -206,7 +204,7 @@ export const readDailyRecordWithClinicalDerived = async (
   };
 
   const overlayDay = async (day: DailyRecord): Promise<ClinicalDerivedReadResult | 'stale'> => {
-    if (!isFirestoreEnabled() || isE2EOverrideActive())
+    if (!isFirestoreEnabled() || hasLocalRecordOverride())
       return { record: day, day, overlaid: false };
     const layout = readClinicalDerivedLayout(day);
     if (layout.status === 'unmarked') return { record: day, day, overlaid: false };
@@ -257,7 +255,7 @@ export const readClinicalDerivedDayDocs = async (
   if (layout.status === 'unsupported') {
     return { status: 'unavailable', reason: 'unsupported_layout' };
   }
-  if (!isFirestoreEnabled() || isE2EOverrideActive()) {
+  if (!isFirestoreEnabled() || hasLocalRecordOverride()) {
     return { status: 'unavailable', reason: 'read_failed', code: FIRESTORE_DISABLED_CODE };
   }
   const generation = layout.layout.generation;
@@ -281,7 +279,7 @@ export type ClinicalDerivedDaySnapshotResult =
 export const readClinicalDerivedDaySnapshot = async (
   date: string
 ): Promise<ClinicalDerivedDaySnapshotResult> => {
-  if (!isFirestoreEnabled() || isE2EOverrideActive()) {
+  if (!isFirestoreEnabled() || hasLocalRecordOverride()) {
     return { status: 'unavailable', reason: 'read_failed', code: FIRESTORE_DISABLED_CODE };
   }
   const loaded = await loadReaderOrReport(date, 'day');
@@ -308,7 +306,7 @@ export const readClinicalDerivedBackupDay = async (
 ): Promise<ClinicalDerivedBackupReadResult> => {
   const layout = readClinicalDerivedLayout(record);
   if (layout.status !== 'marked') return { status: 'unavailable', reason: 'unsupported_layout' };
-  if (!isFirestoreEnabled() || isE2EOverrideActive()) {
+  if (!isFirestoreEnabled() || hasLocalRecordOverride()) {
     return { status: 'unavailable', reason: 'read_failed', code: FIRESTORE_DISABLED_CODE };
   }
   const loaded = await loadReaderOrReport(record.date, 'day');
@@ -353,7 +351,11 @@ export const readClinicalDerivedEpisodeForDisplay = async (
   if (!isClinicalDerivedDocId(episodeId)) {
     return { status: 'resolved', doc: null, fromCache: false };
   }
-  if (!isClinicalDerivedDocId(layoutGeneration) || !isFirestoreEnabled() || isE2EOverrideActive()) {
+  if (
+    !isClinicalDerivedDocId(layoutGeneration) ||
+    !isFirestoreEnabled() ||
+    hasLocalRecordOverride()
+  ) {
     return { status: 'skipped' };
   }
   const read = await readDocs(date, layoutGeneration, episodeId, 'default');

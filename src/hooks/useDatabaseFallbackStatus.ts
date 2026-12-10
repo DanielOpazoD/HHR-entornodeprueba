@@ -3,10 +3,8 @@ import {
   isDatabaseInFallbackMode,
   subscribeDatabaseFallbackMode,
 } from '@/services/storage/indexeddb/indexedDbCore';
-import {
-  hasE2ERuntimeOverride,
-  shouldExposeDatabaseFallbackToUi,
-} from '@/services/storage/indexeddb/indexedDbCoreSupport';
+import { shouldExposeDatabaseFallbackToUi } from '@/services/storage/indexeddb/indexedDbCoreSupport';
+import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 
 interface UseDatabaseFallbackStatusOptions {
   enabled?: boolean;
@@ -15,7 +13,7 @@ interface UseDatabaseFallbackStatusOptions {
 const readDatabaseFallbackUiStatus = (): boolean =>
   shouldExposeDatabaseFallbackToUi({
     fallbackMode: isDatabaseInFallbackMode(),
-    e2eOverrideActive: hasE2ERuntimeOverride(),
+    localOverrideActive: hasLocalRecordOverride(),
   });
 
 /**

@@ -2,7 +2,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
+import { mirrorLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import { listDailyRecordProjectionHolders } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import {
@@ -81,13 +81,8 @@ export type LocalRecordAdmissionResult = {
   | { status: 'superseded'; record: DailyRecord | null }
 );
 
-export const syncE2ERuntimeRecordMirror = (record: DailyRecord): void => {
-  if (!isE2ERuntimeEnabled() || typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
-    return;
-  }
-
-  localPersistence.records.save(record);
-  window.__HHR_E2E_OVERRIDE__[record.date] = record;
+export const syncLocalRecordOverrideMirror = (record: DailyRecord): void => {
+  mirrorLocalRecordOverride(record, value => localPersistence.records.save(value));
 };
 
 export const admitsPointRead = (
@@ -259,7 +254,7 @@ export const admitLocalRecords = async (
       canRetry: isBatchCurrent,
     });
     for (const result of results) {
-      if (result.record) syncE2ERuntimeRecordMirror(result.record);
+      if (result.record) syncLocalRecordOverrideMirror(result.record);
     }
     if (changed.length) dispatchDailyRecordStoreChanged({ operation: 'save', dates: changed });
     publishAdmissionEffects(occurrences);

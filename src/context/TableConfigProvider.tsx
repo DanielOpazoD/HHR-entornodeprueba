@@ -9,10 +9,10 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   getDefaultConfig,
   getInitialTableConfig,
-  isE2ETableConfigRemoteDisabled,
   type TableColumnConfig,
   type TableConfig,
 } from '@/services/storage/tableConfigDefaults';
+import { isRemoteTableConfigDisabled } from '@/shared/runtime/localRuntimeOverrides';
 import {
   loadTableConfig,
   saveTableConfig,
@@ -28,7 +28,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [config, setConfig] = useState<TableConfig>(getInitialTableConfig);
   const [isEditMode, setIsEditMode] = useState(false);
   const [hasRemoteConfigSnapshot, setHasRemoteConfigSnapshot] = useState(false);
-  const remoteTableConfigDisabled = isE2ETableConfigRemoteDisabled();
+  const remoteTableConfigDisabled = isRemoteTableConfigDisabled();
 
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localUpdateRef = useRef(false);

@@ -7,6 +7,10 @@ import {
   getAllDates as getAllDatesFromIndexedDB,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import {
+  readLocalRecordOverride,
+  readLocalStorageFallbackRecord,
+} from '@/shared/runtime/localRuntimeOverrides';
 import type {
   DailyRecordReadResult,
   LocalDailyRecordReadResult,
@@ -47,29 +51,6 @@ const loadDailyRecordRemoteLoader = createCachedRuntimeLoader(
 export const preloadDailyRecordRemoteReadPath = (): Promise<unknown> =>
   Promise.all([loadDailyRecordRemoteLoader(), loadFirestoreRecordQueries()]);
 
-const getE2EOverrideRecord = (date: string): DailyRecord | null => {
-  if (typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
-    return null;
-  }
-
-  return window.__HHR_E2E_OVERRIDE__[date] || null;
-};
-
-const getE2ELocalStorageRecord = (date: string): DailyRecord | null => {
-  if (typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
-    return null;
-  }
-
-  try {
-    const records = JSON.parse(
-      window.localStorage.getItem('hanga_roa_hospital_data') ?? '{}'
-    ) as Record<string, DailyRecord> | null;
-    return records?.[date] || null;
-  } catch {
-    throw new Error('No se pudo leer el dato e2e de hanga_roa_hospital_data');
-  }
-};
-
 // Dev-only: the first time a remote read fails on localhost (usually an incomplete
 // localhost sign-in), emit one actionable hint. Never fires in test or production.
 const emitLocalSyncHintOnce = createLocalSyncHint({
@@ -95,8 +76,8 @@ export const getForDate = async (
  * concurrent local edits and can therefore show one episode in both its old and new bed.
  */
 export const getAuthoritativeForDate = async (date: string): Promise<DailyRecord | null> => {
-  const e2eOverride = getE2EOverrideRecord(date);
-  if (e2eOverride) return e2eOverride;
+  const localOverride = readLocalRecordOverride(date);
+  if (localOverride) return localOverride;
 
   if (!isFirestoreEnabled()) {
     throw new Error(
@@ -120,7 +101,7 @@ export const getAuthoritativeForDate = async (date: string): Promise<DailyRecord
  * remains authoritative for the episode-to-bed placement and CAS revision.
  */
 export const getLocalForDate = async (date: string): Promise<DailyRecord | null> => {
-  return getE2ELocalStorageRecord(date) || getRecordForDateStrict(date);
+  return readLocalStorageFallbackRecord(date) || getRecordForDateStrict(date);
 };
 
 export const getLocalForDateWithMeta = async (
@@ -149,8 +130,8 @@ export const getForDateWithMeta = async (
     'dailyRecord.getForDate',
     async () => {
       const query = createGetDailyRecordQuery(date, syncFromRemote);
-      const e2eOverride = getE2EOverrideRecord(query.date);
-      const shouldLoadRemote = !e2eOverride && query.syncFromRemote && isFirestoreEnabled();
+      const localOverride = readLocalRecordOverride(query.date);
+      const shouldLoadRemote = !localOverride && query.syncFromRemote && isFirestoreEnabled();
       // Overlap dynamic remote-loader import with IndexedDB local base capture so
       // remote hydration does not wait serially for both before issuing the read.
       const [base, remoteLoader] = await Promise.all([
@@ -158,18 +139,18 @@ export const getForDateWithMeta = async (
         shouldLoadRemote ? loadDailyRecordRemoteLoader() : Promise.resolve(null),
       ]);
       const indexedDbLocalRecord = base.kind === 'stored' ? base.record : null;
-      const localRecord = e2eOverride
-        ? getE2ELocalStorageRecord(query.date) || indexedDbLocalRecord
+      const localRecord = localOverride
+        ? readLocalStorageFallbackRecord(query.date) || indexedDbLocalRecord
         : indexedDbLocalRecord;
       const localCandidate = localRecord
         ? { ...createLocalRuntimeReadCandidate(query.date, localRecord), record: localRecord }
         : null;
-      if (e2eOverride) {
-        dailyRecordReadLogger.warn(`Using E2E override record for ${query.date}`);
+      if (localOverride) {
+        dailyRecordReadLogger.warn(`Using local override record for ${query.date}`);
         return resolveRemoteGoldenPathReadResult({
           date: query.date,
           remoteReadResult: {
-            record: e2eOverride,
+            record: localOverride,
             serverConfirmed: true,
             source: 'firestore',
             compatibilityTier: 'current_firestore',

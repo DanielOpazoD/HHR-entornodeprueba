@@ -26,7 +26,6 @@ import {
   asFirestoreUpdatePayload,
   ConcurrencyError,
   createDeletedRecordRef,
-  saveHistorySnapshot,
   updateRecordPartiallyAtomically,
 } from '@/services/storage/firestore/firestoreWriteSupport';
 import {
@@ -66,7 +65,10 @@ import {
   type DailyRecordSaveWriteOptions,
 } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { stripInheritedAuthorityRepair } from '@/services/storage/firestore/firestoreInheritedRepairSeparation';
-import { isE2EDailyRecordAuthorityCallableForced } from '@/shared/runtime/e2eRuntime';
+import {
+  extractForcedMovementAuthorityPatch,
+  isForcedMovementAuthorityPatch,
+} from '@/shared/runtime/localRuntimeOverrides';
 import {
   buildAuthorityPatchSyncContract,
   prepareFirestorePartialData,
@@ -78,21 +80,7 @@ export {
   type DirectFirestoreWriteReceipt,
 } from '@/services/storage/firestore/firestoreAtomicCommitReceipt';
 
-const E2E_FORCED_MOVEMENT_PATHS = new Set(['discharges', 'transfers', 'cma']);
-
-export const isE2EForcedMovementAuthorityPatch = (patch: Record<string, unknown>): boolean => {
-  const paths = Object.keys(patch).filter(path => path !== 'dateTimestamp');
-  return (
-    isE2EDailyRecordAuthorityCallableForced() &&
-    paths.length > 0 &&
-    paths.every(path => E2E_FORCED_MOVEMENT_PATHS.has(path))
-  );
-};
-
-export const extractE2EForcedMovementAuthorityPatch = (
-  patch: Record<string, unknown>
-): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(patch).filter(([path]) => path !== 'dateTimestamp'));
+const MOVEMENT_LIST_PATHS = new Set(['discharges', 'transfers', 'cma']);
 
 export const deleteRecordFromFirestore = async (date: string): Promise<void> => {
   try {
@@ -206,9 +194,9 @@ export const updateRecordPartial = async (
         )
       );
       const hasStructuralBedPatch = Object.keys(structuralBedPatch).length > 0;
-      const isE2EForcedMovementPatch = isE2EForcedMovementAuthorityPatch(sanitizedPatch);
+      const isForcedMovementPatch = isForcedMovementAuthorityPatch(sanitizedPatch);
       const shouldUseAuthorityCallable =
-        hasClinicalAuthorityPatch || hasStructuralBedPatch || isE2EForcedMovementPatch;
+        hasClinicalAuthorityPatch || hasStructuralBedPatch || isForcedMovementPatch;
       const structuralCompanionPaths = Object.keys(sanitizedPatch).filter(
         path => !isDailyRecordBedTreePath(path) && path !== 'dateTimestamp'
       );
@@ -229,8 +217,8 @@ export const updateRecordPartial = async (
             'La edición mezcla cambios de cama con otros campos y debe guardarse por separado.'
           );
         }
-        const callablePatch = isE2EForcedMovementPatch
-          ? extractE2EForcedMovementAuthorityPatch(sanitizedPatch)
+        const callablePatch = isForcedMovementPatch
+          ? extractForcedMovementAuthorityPatch(sanitizedPatch)
           : isClinicalPatchForAuthority
             ? authorityPatch
             : structuralBedPatch;
@@ -307,12 +295,6 @@ export const updateRecordPartial = async (
       await getDoc(docRef);
 
       options.assertCanPublish?.();
-      // Outside the transaction: roles the rules do not let write history still save the day.
-      if (options.historyPolicy !== 'skip')
-        await saveHistorySnapshot(date, {
-          force: options.historyPolicy === 'snapshot',
-          assertCanCommit: options.assertCanPublish,
-        });
 
       // Checked inside the transaction, so two writers can no longer both pass a read and then
       // overwrite each other. A version newer than this writer's base refuses the write when it
@@ -347,7 +329,7 @@ export const updateRecordPartial = async (
           ) {
             continue;
           }
-          if (E2E_FORCED_MOVEMENT_PATHS.has(path)) {
+          if (MOVEMENT_LIST_PATHS.has(path)) {
             const mergedList = reconcileMovementListThreeWay(baseValue, storedValue, incomingValue);
             if (!mergedList) return false;
             mergedPayload ??= { ...sanitizedData };

@@ -35,7 +35,6 @@ vi.mock('@/services/repositories/ports/repositoryAuditPort', async () => ({
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
 import { restoreDailyRecordVersion } from '@/features/clinical-conflicts/services/dailyRecordVersionRestoreController';
-import { markHistorySnapshotTaken } from '@/services/storage/firestore/historySnapshotCadence';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
@@ -208,8 +207,6 @@ describe('Firestore emulator conflict version recovery', () => {
 
     // Restore is restricted to clinical conflict managers.
     activeDb = adminDb;
-    // A copy from earlier this hour on this device does not matter: the authority copies the live day.
-    markHistorySnapshotTaken(`hospitals/hanga_roa/dailyRecords/${date}`);
     const result = await restoreDailyRecordVersion(date, snapshotId);
     expect(result.status).toBe('restored');
 
