@@ -1,6 +1,12 @@
-# Runbook: Laboratorio / Syslab Issues
+# Runbook: Integraciones Clínicas (Syslab, Rayen, Recetas e IA)
 
-## Modos de transporte (`VITE_SYSLAB_TRANSPORT`)
+Referencia operativa unificada para los cuatro subsistemas clínicos con transporte o servicios externos.
+
+---
+
+## 1. Laboratorio / Syslab (`VITE_SYSLAB_TRANSPORT`)
+
+### Modos de transporte
 
 | Modo        | Ruta                                                                                                                  | Uso                                                                                                                                   |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,7 +17,7 @@
 - **Límite de confianza:** producción solo acepta `https://testinghhr.netlify.app`; desarrollo local solo `http://localhost:3000`.
 - **Fallback Express heredado:** solo activo si se define explícitamente `VITE_SYSLAB_API_URL` o `SYSLAB_PROXY_URL` (HHR nunca asume `localhost:3000` como proxy).
 
-## Síntomas y acciones rápidas
+### Síntomas y acciones rápidas
 
 | Síntoma                                   | Causa probable                                           | Acción                                                                                                                                                                                                                                                                                |
 | ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,11 +30,41 @@
 | Parser no reconoce variable               | Diferencia de formato en tabla/unidad                    | Reproducir con fixture sintético y correr `npx vitest run src/tests/features/laboratory/labParserParity.test.ts src/tests/features/laboratory/labClinicalParsingRegression.test.ts`. No convertir comparadores (`<`, `>`) en números exactos ni mezclar unidades (`mg/L` vs `mg/dL`). |
 
 - **Límites de selección:** análisis en lotes secuenciales de hasta `3` informes (`24` máximo por solicitud/descarga PDF combinada). Cambiar de paciente o cerrar el panel detiene los lotes restantes.
-- **Polling de login:** consulta cada 2 s solo con la pestaña visible; se pausa en segundo plano y se limpia al cerrar.
+- **Puente remoto (Mac mini):** configurar `SYSLAB_PROXY_URL` y `SYSLAB_API_TOKEN` en GCP Secret Manager (`hhr-pruebas`) y desplegar `syslabProxySantiago` y `exalabProxySantiago` (`southamerica-west1`). **Rollback a solo extensión:** fijar `VITE_SYSLAB_TRANSPORT=extension` y redesplegar.
 
-## Configuración y rollback del puente remoto (Mac mini)
+---
 
-1. Configurar `SYSLAB_PROXY_URL` y `SYSLAB_API_TOKEN` en GCP Secret Manager (`hhr-pruebas`) y desplegar `syslabProxySantiago` y `exalabProxySantiago` (`southamerica-west1`). La cuenta de CI solo requiere `roles/secretmanager.viewer`.
-2. Verificar `OPTIONS` desde origen HHR y rechazo sin sesión Firebase.
-3. Instalación/arranque del Mac mini: [API-laboratorioHHR](https://github.com/DanielOpazoD/API-laboratorioHHR#instalación-mañana-en-el-mac-mini). Un proceso vivo sin sesión Syslab activa falla el health check (presupuesto 50 s).
-4. **Rollback a solo extensión:** fijar `VITE_SYSLAB_TRANSPORT=extension` y redesplegar.
+## 2. Enriquecimiento Clínico Transaccional Rayen
+
+Operación y diagnóstico de `applyRayenClinicalEnrichmentBatchSantiago` (`southamerica-west1`) y días divididos (`clinicalDerived`, fase 1a).
+
+- **Contrato operativo:** solo modo `enforced` (`settings/rayenImportPolicy` v2 confirmada por servidor; nunca fallback al escritor individual). Campos exclusivos del lote: dispositivos, escalas, signos vitales + historiales, `clinicalAlerts`, `clinicalSyncCheckpoint` y `clinicalCarryover`.
+- **Límites duros por lote:** máximo `32` pacientes/cunas, `500 KB` por payload y `900 KB` por documento Firestore (`dailyRecord`, snapshot o `clinicalDerived`). Lotes históricos (`D-1` u otro destino) exigen rol `admin`.
+- **Secuencia de despliegue segura:** desplegar **primero** Firebase Functions (`Deploy Firebase Functions`, secreto `FIREBASE_SERVICE_ACCOUNT_HHR`, Node 22) y **después** la web; nunca al revés.
+- **Días divididos (`HHR_CLINICAL_DERIVED_SPLIT_FROM`):** no modificar sin aprobación explícita del responsable. Desde esa fecha, el servidor guarda `clinicalSyncCheckpoint` y `vitalSignsHistory` en `dailyRecords/{fecha}/clinicalDerived/{clinicalEpisodeId}`. Rechazos bloqueantes (`failed-precondition`): `clinical_derived_layout_unsupported`, `clinical_derived_client_outdated` (`clientRuntimeContractVersion < 3`), `clinical_derived_field_contract_unsupported`.
+- **Recuperación ante fallo:**
+  - Fallo solo en información clínica: usar **Reintentar información clínica** desde la barra o historial (reutiliza pendientes sin recapturar Ficha Médico/Gestión de Camas).
+  - Revisión estructural pendiente: resolver primero el censo; los episodios confirmados se conservan.
+  - Conflicto CAS: no reintentar ciegamente; replantear contra la revisión confirmada de Firestore.
+
+---
+
+## 3. Recetas: Respaldo Mensual y Acceso QR + PIN
+
+- **Retención:** las recetas no se eliminan automáticamente por edad (`expiresAt` es solo sugerencia de revisión mensual; confirmar tras deploy que no exista `cleanExpiredPrescriptions`).
+- **Cierre mensual:** exportar respaldo PDF desde una cuenta autorizada, guardarlo en el repositorio hospitalario, validar contenido y solo después eliminar manualmente las recetas decididas (`PRESCRIPTION_MANUAL_DELETED`).
+- **Seguridad QR + PIN (`pinPolicyVersion = 2`):**
+  - PIN de 6 a 12 dígitos con `scrypt`; un PIN legado exige rotación administrativa (`setPrescriptionAccessPinSantiago`).
+  - Bloqueo por origen (`prescriptionPinLockouts/{sha256}`): 5 fallos → 15 min. Cortacircuito global (`config/prescriptionsAccess`): 25 fallos en 15 min → pausa QR 15 min + alerta `PRESCRIPTION_PIN_GLOBAL_CIRCUIT_BREAKER_TRIPPED` (personal autenticado no se ve afectado).
+  - TTL de lockouts (24 h): `node scripts/apply-firestore-storage-policy.mjs --project=<hhr-pruebas|hhr-serviciohospitalizados> --apply`.
+  - Minimización en modo PIN: selector y visor de solo lectura omiten `patientRut`, correo/UID del cargador, notas y URLs de imágenes.
+
+---
+
+## 4. Proveedores de IA (`clinicalAiSantiago`)
+
+- **Endpoints:** `functions/lib/ai/clinicalAiSantiagoFunction.js` (`southamerica-west1`: `/cie10-search`, `/clinical-document-import`, `/clinical-attachment-name` [determinista sin egreso externo], `/admin-status`, `/admin-test`) y `netlify/functions/eloisa-drift-alert.ts` (0-PHI).
+- **Lista blanca:** solo `gemini`, `openai`, `anthropic` (**DeepSeek retirado y bloqueado en código**). En producción exigir API comercial con cláusula de no entrenamiento, DPA vigente y `sanitizeClinicalImportText` activo (nunca enviar nombre, RUT ni ficha).
+- **Resolución:** routing en `hospitals/{hospitalId}/settings/aiProviderRouting` → `AI_PROVIDER` → primer proveedor configurado de la lista blanca. Si el elegido carece de llave, responde `AI not configured` sin fallback silencioso.
+- **Variables:** `AI_PROVIDER`, `GEMINI_API_KEY` (vinculada por defecto vía Secret Manager), `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` (si se activan, declararlas en `secrets`), `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL`.
+- **Diagnóstico:** probar desde ADMIN (`Probar`) y verificar `401` (falta Bearer), `403` (rol), `404` (contexto), `502` (provider externo), `500` (configuración). Comandos: `npm run test:risk:platform && npm run check:netlify-functions-bundle`.

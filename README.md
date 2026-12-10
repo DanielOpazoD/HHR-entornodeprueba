@@ -5,10 +5,20 @@ Aplicación web clínica del Hospital Hanga Roa (Rapa Nui) para censo diario, en
 ## Entradas canónicas
 
 - Reglas irreducibles para agentes: [AGENTS.md](AGENTS.md) (incluido por [CLAUDE.md](CLAUDE.md))
-- Runbooks operativos e índice: [docs/DOCUMENTATION_MAP.md](docs/DOCUMENTATION_MAP.md)
-- Gates de CI y cierre: [docs/CI_GATES_AND_FAILURE_RUNBOOKS.md](docs/CI_GATES_AND_FAILURE_RUNBOOKS.md)
 - Contratos serverless: `src/shared/contracts/serverless.ts`
 - Contratos de arquitectura, capas y dominio: código tipado, pruebas y gates en `package.json` (`npm run check:quality`, `npm run typecheck`, `npm run test:ci:unit`).
+
+## Runbooks operativos (`docs/`)
+
+| Documento                                                                      | Cuándo abrirlo                                                                        |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [docs/GUIA_TURNO_ENFERMERIA.md](docs/GUIA_TURNO_ENFERMERIA.md)                 | Guía de 1 página para enfermería en computador compartido.                            |
+| [docs/RUNBOOK_SYNC_RESILIENCE.md](docs/RUNBOOK_SYNC_RESILIENCE.md)             | IndexedDB degradado, cola atascada, `ConcurrencyError`, conflictos y censo diario.    |
+| [docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md](docs/RUNBOOK_AUTH_ACCESS_INCIDENTS.md) | Incidentes de login, roles, acceso por RUT (`signInWithRutSantiago`), CSP y sesiones. |
+| [docs/RUNBOOK_DAILY_RECORD_RESTORE.md](docs/RUNBOOK_DAILY_RECORD_RESTORE.md)   | Restauración de emergencia PITR / `gcloud firestore databases restore`.               |
+| [docs/RUNBOOK_SECRET_ROTATION.md](docs/RUNBOOK_SECRET_ROTATION.md)             | Inventario vivo de credenciales, rotación por proveedor y respuesta ante compromiso.  |
+| [docs/RUNBOOK_CLINICAL_INTEGRATIONS.md](docs/RUNBOOK_CLINICAL_INTEGRATIONS.md) | Syslab, enriquecimiento transaccional Rayen, recetas QR+PIN y proveedores IA.         |
+| [docs/CI_GATES_AND_FAILURE_RUNBOOKS.md](docs/CI_GATES_AND_FAILURE_RUNBOOKS.md) | Gates de CI (`ci-summary`), emuladores locales, empaquetado Netlify y release check.  |
 
 ## Stack y aliases
 
