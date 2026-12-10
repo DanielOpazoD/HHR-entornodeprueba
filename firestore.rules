@@ -677,7 +677,7 @@ service cloud.firestore {
           ? canCreateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(1, hospitalId)
-          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'tableConfig', 'clinicalDocumentIndications']
+          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
           ? canEdit()
           : isAdmin();
         allow update: if settingId == 'specialtyAssignment' ? false
@@ -685,7 +685,7 @@ service cloud.firestore {
           ? canUpdateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1, hospitalId)
-          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'tableConfig', 'clinicalDocumentIndications']
+          : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
           ? canEdit()
           : isAdmin();
         allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy']
