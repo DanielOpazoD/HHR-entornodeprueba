@@ -302,7 +302,7 @@ describe('daily record remote freshness gate', () => {
     ).rejects.toMatchObject({
       name: 'DailyRecordFreshnessGateError',
       message: 'El censo se actualizó hace un momento. Intente nuevamente para continuar.',
-      presentation: 'silent',
+      presentation: 'warning',
     });
     expect(dailyRecord.updatePartial).not.toHaveBeenCalled();
 

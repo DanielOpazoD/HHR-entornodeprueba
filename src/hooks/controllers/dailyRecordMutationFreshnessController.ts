@@ -122,8 +122,7 @@ export const assertHydratedRemotePatchCanProceed = ({
     }
 
     throw new DailyRecordFreshnessGateError(
-      'El censo se actualizó hace un momento. Intente nuevamente para continuar.',
-      { presentation: 'silent' }
+      'El censo se actualizó hace un momento. Intente nuevamente para continuar.'
     );
   }
 

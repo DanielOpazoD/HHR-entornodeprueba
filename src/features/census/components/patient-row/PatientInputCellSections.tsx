@@ -45,6 +45,15 @@ export const PatientInputIdentitySection: React.FC<
  * cama" (justo tras la cama). Es un círculo de color (verde/amarillo/rojo) con selector propio,
  * desacoplado del editor de Diagnóstico/Especialidad. Oculto para el perfil especialista.
  */
+const FRESHNESS_READ_ONLY_REASON =
+  'Estamos sincronizando los últimos datos. La edición clínica se habilitará automáticamente.';
+
+const resolveClinicalReadOnlyReason = (
+  isLocked: boolean,
+  clinicalEditingDisabled?: boolean
+): string | undefined =>
+  !isLocked && clinicalEditingDisabled ? FRESHNESS_READ_ONLY_REASON : undefined;
+
 export const PatientInputStatusSection: React.FC<
   PatientInputClinicalSectionBindings & { accessProfile?: CensusAccessProfile }
 > = ({ shared, onChange, accessProfile = 'default' }) => {
@@ -56,6 +65,10 @@ export const PatientInputStatusSection: React.FC<
       isSubRow={shared.isSubRow}
       isEmpty={shared.isEmpty}
       readOnly={baseClinicalReadOnly}
+      readOnlyReason={resolveClinicalReadOnlyReason(
+        shared.isLocked,
+        shared.clinicalEditingDisabled
+      )}
       onChange={onChange.text}
     />
   );
@@ -87,6 +100,10 @@ export const PatientInputClinicalSection: React.FC<
         isSubRow={shared.isSubRow}
         isEmpty={shared.isEmpty}
         readOnly={baseClinicalReadOnly}
+        readOnlyReason={resolveClinicalReadOnlyReason(
+          shared.isLocked,
+          shared.clinicalEditingDisabled
+        )}
         onChange={handleDebouncedText}
         onMultipleUpdate={onChange.multiple}
         onDeliveryRouteChange={onChange.deliveryRoute}
@@ -168,6 +185,10 @@ export const PatientInputFlagsSection: React.FC<PatientInputFlagsSectionBindings
         isSubRow={shared.isSubRow}
         isEmpty={shared.isEmpty}
         readOnly={baseClinicalReadOnly}
+        readOnlyReason={resolveClinicalReadOnlyReason(
+          shared.isLocked,
+          shared.clinicalEditingDisabled
+        )}
         checklist={shared.data.upcChecklist}
       />
     </>

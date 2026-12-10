@@ -4,9 +4,6 @@ import {
   getStorageFallbackNotice,
   getStorageFallbackUiDelayMs,
   getStorageFallbackUiCopy,
-  markStorageAutoRecoveryAttempted,
-  markStoragePersistentFallbackObserved,
-  shouldAttemptStorageAutoRecovery,
   shouldShowStorageFallbackUi,
 } from '@/services/storage/storageFallbackUiPolicy';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
@@ -17,7 +14,8 @@ import { useLocalDatabaseReset } from '@/hooks/useLocalDatabaseReset';
  * StorageStatusBadge
  *
  * Persistent warning shown only when IndexedDB fails and the system
- * is operating in degraded fallback mode.
+ * is operating in degraded fallback mode. Never auto-reloads the page
+ * so unsent in-memory edits are not discarded without clinician consent.
  */
 const StorageStatusBadge: React.FC = () => {
   const isFallback = useDatabaseFallbackStatus();
@@ -27,24 +25,6 @@ const StorageStatusBadge: React.FC = () => {
   const shouldShowBanner = shouldShowStorageFallbackUi(isFallback);
   const copy = getStorageFallbackUiCopy();
   const notice = getStorageFallbackNotice();
-
-  useEffect(() => {
-    if (!isFallback) return;
-
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    if (shouldAttemptStorageAutoRecovery(isFallback)) {
-      markStorageAutoRecoveryAttempted();
-      defaultBrowserWindowRuntime.reload();
-      return;
-    }
-
-    if (!shouldShowBanner) {
-      markStoragePersistentFallbackObserved();
-    }
-  }, [isFallback, shouldShowBanner]);
 
   if (!isFallback || !isVisible || !shouldShowBanner) return null;
 

@@ -56,11 +56,13 @@ export const markStoragePersistentFallbackObserved = (): void => {
   window.sessionStorage.setItem(STORAGE_PERSISTENT_FALLBACK_COUNT_KEY, String(nextCount));
 };
 
-export const shouldAttemptStorageAutoRecovery = (isFallback: boolean): boolean =>
-  isFallback && !hasAttemptedStorageAutoRecovery();
+/**
+ * Never auto-reload on fallback: in fallback mode unsent edits can live only in memory,
+ * so an unannounced reload could silently discard work in progress.
+ */
+export const shouldAttemptStorageAutoRecovery = (_isFallback: boolean): boolean => false;
 
-export const shouldShowStorageFallbackUi = (isFallback: boolean): boolean =>
-  isFallback && hasAttemptedStorageAutoRecovery() && getStoragePersistentFallbackCount() >= 1;
+export const shouldShowStorageFallbackUi = (isFallback: boolean): boolean => isFallback;
 
 export const getStorageFallbackUiCopy = (): StorageFallbackUiCopy => ({
   title: 'Guardado local limitado',

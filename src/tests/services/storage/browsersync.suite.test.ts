@@ -221,22 +221,14 @@ describe('storageFallbackUiPolicy', () => {
       window.sessionStorage.clear();
     });
 
-    it('attempts auto-recovery once when fallback starts', () => {
-      expect(shouldAttemptStorageAutoRecovery(true)).toBe(true);
-
-      markStorageAutoRecoveryAttempted();
-
-      expect(hasAttemptedStorageAutoRecovery()).toBe(true);
+    it('never auto-reloads on fallback and shows fallback UI directly', () => {
       expect(shouldAttemptStorageAutoRecovery(true)).toBe(false);
-    });
-
-    it('shows fallback ui only after auto-recovery has already been attempted', () => {
-      expect(shouldShowStorageFallbackUi(true)).toBe(false);
-
-      window.sessionStorage.setItem(getStorageAutoRecoveryKey(), 'true');
-      markStoragePersistentFallbackObserved();
-
       expect(shouldShowStorageFallbackUi(true)).toBe(true);
+      expect(shouldShowStorageFallbackUi(false)).toBe(false);
+      markStorageAutoRecoveryAttempted();
+      markStoragePersistentFallbackObserved();
+      expect(hasAttemptedStorageAutoRecovery()).toBe(true);
+      expect(getStorageAutoRecoveryKey()).toBe('hhr_storage_auto_recovery_attempted_v1');
     });
 
     it('exposes a degraded operational notice for fallback mode', () => {

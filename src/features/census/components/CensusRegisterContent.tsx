@@ -23,6 +23,7 @@ import {
   useCensusClinicalDerivedDay,
 } from './patient-row/clinicalDerivedDayContext';
 import { useIsDailyRecordSyncCommit } from '@/features/census/hooks/useDailyRecordWriteStatus';
+import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
 import { resolveCensusOperationalState } from '@/features/census/controllers/censusOperationalStateController';
 import type { CensusAttentionFilter } from '@/features/census/controllers/rowAcuityController';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -81,12 +82,15 @@ const LazyCensusRegisterSections = lazyWithRetry(() =>
 /** Isolates syncStatus/lastSyncTime ticks so they never re-render the full census register. */
 const CensusOperationalStateBannerSlot: React.FC<{ hasRecord: boolean }> = ({ hasRecord }) => {
   const dailyRecordStatus = useDailyRecordStatus();
+  const queueAlerts = useSyncQueueAlertCounts();
   const operationalState = resolveCensusOperationalState({
     branch: 'register',
     bootstrapPhase: dailyRecordStatus.bootstrapPhase,
     syncStatus: dailyRecordStatus.syncStatus,
     hasRecord,
     isAuthenticated: true,
+    queuedFailedCount: queueAlerts.failed,
+    queuedConflictCount: queueAlerts.conflict,
   });
   return <CensusOperationalStateBanner state={operationalState} />;
 };
