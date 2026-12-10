@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('firebase/firestore', async original => ({
   ...(await original<typeof import('firebase/firestore')>()),
   getDoc: mocks.read,
+  getDocFromServer: mocks.read,
   runTransaction: mocks.transaction,
 }));
 

@@ -125,7 +125,7 @@ export const resolveBlockingFieldShrinkages = async (
     return [];
   }
 
-  const remoteRecord = await getRecordFromFirestore(date);
+  const remoteRecord = await getRecordFromFirestore(date, { source: 'server' });
   if (!remoteRecord || !hasRemoteVersionAdvanced(remoteRecord, current)) {
     return [];
   }

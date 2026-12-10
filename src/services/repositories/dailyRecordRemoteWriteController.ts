@@ -65,7 +65,7 @@ export const assertRemoteSaveCompatibility = async (
   date: string,
   record: DailyRecord
 ): Promise<void> => {
-  const remoteRecord = await getRecordFromFirestore(date);
+  const remoteRecord = await getRecordFromFirestore(date, { source: 'server' });
   if (!remoteRecord) return;
 
   const remoteVersion = remoteRecord.schemaVersion || 0;

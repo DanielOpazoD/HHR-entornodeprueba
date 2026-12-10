@@ -1,4 +1,4 @@
-import { getDoc } from 'firebase/firestore';
+import { getDocFromServer } from 'firebase/firestore';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type {
   SyncTransportPort,
@@ -100,7 +100,7 @@ const resolveRecordForSyncTask = async (
   let task = queuedTask;
   let record = queuedRecord;
   const docRef = getRecordDocRef(record.date, runtime);
-  const remoteSnap = await getDoc(docRef);
+  const remoteSnap = await getDocFromServer(docRef);
   if (!remoteSnap.exists()) {
     if (task.nursingHandoffRecovery)
       throw new ConcurrencyError('La entrega retenida requiere revisar el censo que falta.');

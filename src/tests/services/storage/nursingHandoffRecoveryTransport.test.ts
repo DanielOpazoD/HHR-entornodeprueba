@@ -12,6 +12,7 @@ const { callable, remoteRead } = vi.hoisted(() => ({ callable: vi.fn(), remoteRe
 vi.mock('firebase/firestore', async original => ({
   ...(await original<typeof import('firebase/firestore')>()),
   getDoc: remoteRead,
+  getDocFromServer: remoteRead,
 }));
 vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
   ...(await original<typeof import('@/services/storage/firestore/firestoreShared')>()),

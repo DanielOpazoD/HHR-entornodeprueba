@@ -14,16 +14,18 @@ vi.mock('firebase/firestore', async original => {
       .map(part => (typeof part === 'string' ? part : (part as { path?: string })?.path))
       .filter(Boolean)
       .join('/');
+  const readDoc = async (ref: { path: string }) => {
+    mocks.reads.push(ref.path);
+    return ref.path.endsWith('rayenImportPolicy')
+      ? { exists: () => true, data: () => ({ schemaVersion: 2 }) }
+      : { exists: () => false, data: () => undefined };
+  };
   return {
     ...actual,
     doc: (...parts: unknown[]) => ({ path: join(...parts) }),
     collection: (...parts: unknown[]) => ({ path: join(...parts) }),
-    getDoc: async (ref: { path: string }) => {
-      mocks.reads.push(ref.path);
-      return ref.path.endsWith('rayenImportPolicy')
-        ? { exists: () => true, data: () => ({ schemaVersion: 2 }) }
-        : { exists: () => false, data: () => undefined };
-    },
+    getDoc: readDoc,
+    getDocFromServer: readDoc,
   };
 });
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
