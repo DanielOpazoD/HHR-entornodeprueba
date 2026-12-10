@@ -1,4 +1,4 @@
-import rongorongoIcon from '../../../../../Rongorongo.png';
+import rongorongoIcon from '@/assets/Rongorongo.png';
 
 /**
  * The «Accesos» column's only Rapa Nui figure: a rongorongo tablet is the row's button and the
