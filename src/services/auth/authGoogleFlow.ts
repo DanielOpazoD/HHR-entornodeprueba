@@ -47,14 +47,6 @@ interface AuthRuntimeOptions extends BaseAuthRuntimeOptions {
   googleCredential?: { idToken: string; isCurrent: () => boolean };
 }
 
-/**
- * Warm only auth. Speculatively fetching the network-only Functions chunk can
- * leave its module URL permanently failed after an offline PWA launch.
- */
-export const warmGoogleSignInRuntime = (options?: AuthRuntimeOptions): void => {
-  void (options?.authRuntime ?? defaultAuthRuntime).ready.catch(() => {});
-};
-
 const shouldCheckE2EPopupRuntime = (): boolean =>
   import.meta.env.VITE_E2E_MODE === 'true' ||
   import.meta.env.MODE === 'test' ||

@@ -1,5 +1,6 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
+import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import {
   applyDailyRecordClinicalConsistencyCheck,
   type DailyRecordClinicalConsistencyContext,
@@ -47,9 +48,6 @@ const normalizeIdentity = (value: unknown): string => normalizeText(value).toLow
 const hasText = (value: unknown): boolean => normalizeText(value).length > 0;
 
 const normalizeId = (value: unknown): string => normalizeText(value);
-
-const isDeletedMovement = (movement: MovementLike | undefined): boolean =>
-  hasText(movement?.deletedAt);
 
 const getMovementItems = (
   record: DailyRecord | null | undefined,
@@ -110,8 +108,8 @@ const collectMovementImpacts = ({
       const bedId = normalizeText(currentMovement.bedId || currentMovement.bedName);
       const path = `${field}.${normalizeId(currentMovement.id) || key}`;
 
-      if (!isDeletedMovement(currentMovement)) {
-        if (!selectedMovement || isDeletedMovement(selectedMovement)) {
+      if (!isMovementDeleted(currentMovement)) {
+        if (!selectedMovement || isMovementDeleted(selectedMovement)) {
           impacts.push(
             createImpact({
               kind: 'movement_loss',
@@ -128,7 +126,7 @@ const collectMovementImpacts = ({
         return;
       }
 
-      if (selectedMovement && !isDeletedMovement(selectedMovement)) {
+      if (selectedMovement && !isMovementDeleted(selectedMovement)) {
         impacts.push(
           createImpact({
             kind: 'movement_tombstone_revived',

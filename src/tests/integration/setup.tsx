@@ -177,18 +177,6 @@ export const createMockDailyRecordContext = (
     lockReason: undefined,
   },
 
-  // Inventory - Required for data context
-  inventory: {
-    occupiedBeds: [],
-    freeBeds: [],
-    blockedBeds: [],
-    occupiedCount: 0,
-    blockedCount: 0,
-    availableCount: 0,
-    occupancyRate: 0,
-    isFull: false,
-  },
-
   // Day Management
   createDay: vi.fn(),
   resetDay: vi.fn().mockResolvedValue(undefined),

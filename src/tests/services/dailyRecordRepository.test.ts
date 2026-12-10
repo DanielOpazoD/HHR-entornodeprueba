@@ -103,7 +103,6 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   subscribeToRecord: firestoreMock.subscribeToRecord,
   getMonthRecordsFromFirestore: vi.fn().mockResolvedValue([]),
   getRecordsRangeFromFirestore: vi.fn().mockResolvedValue([]),
-  isFirestoreAvailable: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({

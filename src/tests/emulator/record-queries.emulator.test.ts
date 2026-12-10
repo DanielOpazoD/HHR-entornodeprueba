@@ -19,7 +19,6 @@ import {
   getRecordFromFirestoreDetailed,
   getRecordsRangeFromFirestore,
   getMonthRecordsFromFirestore,
-  isFirestoreAvailable,
   subscribeToRecord,
 } from '@/services/storage/firestore/firestoreRecordQueries';
 
@@ -106,7 +105,6 @@ describe('record queries against the real server', () => {
       record: null,
     });
     expect(await getRecordFromFirestore('2026-03-15')).toBeNull();
-    expect(await isFirestoreAvailable()).toBe(true);
   });
 
   it('opens a day whose staff lists keep an empty first slot or carry an item that is not text', async () => {

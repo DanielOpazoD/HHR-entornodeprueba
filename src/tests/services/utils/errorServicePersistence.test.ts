@@ -32,7 +32,7 @@ const rejectAndReopen = async (reason: unknown) => {
 describe('local rejection history across a database reopen', () => {
   beforeEach(async () => {
     external.mockClear();
-    errorService.clearErrors();
+    expect(errorService).toBeDefined();
     await hospitalDB.open();
     await hospitalDB.errorLogs.clear();
   });

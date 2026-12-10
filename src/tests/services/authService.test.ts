@@ -4,8 +4,7 @@ import { signInWithGoogleRedirect, handleSignInRedirectResult } from '@/services
 import { signOut } from '@/services/auth/authSession';
 import * as authRedirectRuntime from '@/services/auth/authRedirectSupportController';
 import * as firebaseAuth from 'firebase/auth';
-import { signInWithGoogle, warmGoogleSignInRuntime } from '@/services/auth/authGoogleFlow';
-import { defaultFunctionsRuntime } from '@/services/firebase-runtime/functionsRuntime';
+import { signInWithGoogle } from '@/services/auth/authGoogleFlow';
 vi.unmock('../../services/auth/authFallback');
 vi.unmock('../../services/auth/authSession');
 vi.unmock('@/services/auth/authSession');
@@ -87,17 +86,6 @@ describe('auth public entrypoints', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  it('does not fetch network-only Functions when the login warms auth', async () => {
-    const getFunctions = vi.spyOn(defaultFunctionsRuntime, 'getFunctions');
-    try {
-      warmGoogleSignInRuntime();
-      await Promise.resolve();
-      expect(getFunctions).not.toHaveBeenCalled();
-    } finally {
-      getFunctions.mockRestore();
-    }
   });
 
   describe('signInWithGoogle', () => {

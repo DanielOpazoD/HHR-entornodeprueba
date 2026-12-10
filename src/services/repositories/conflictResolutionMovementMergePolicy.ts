@@ -1,3 +1,4 @@
+import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import type { ConflictResolutionTraceContext } from '@/services/repositories/conflictResolutionTrace';
 import { hasSameComparableValue } from '@/services/repositories/conflictResolutionUtils';
 
@@ -81,16 +82,9 @@ export const reconcileMovementListThreeWay = <T = Record<string, unknown>>(
   return merged;
 };
 
-const isDeletedMovement = (item: unknown): boolean =>
-  Boolean(
-    item &&
-    typeof item === 'object' &&
-    String((item as { deletedAt?: unknown }).deletedAt || '').trim()
-  );
-
 const chooseMovementByPolicy = <T>(remote: T, local: T, preferLocal: boolean): T => {
-  const remoteDeleted = isDeletedMovement(remote);
-  const localDeleted = isDeletedMovement(local);
+  const remoteDeleted = isMovementDeleted(remote);
+  const localDeleted = isMovementDeleted(local);
 
   if (remoteDeleted && !localDeleted) return remote;
   if (localDeleted && !remoteDeleted) return local;

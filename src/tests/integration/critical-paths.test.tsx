@@ -103,7 +103,6 @@ vi.mock('firebase/firestore', async importOriginal => {
 });
 
 vi.mock('@/services/utils/errorService', () => ({
-  logFirebaseError: vi.fn(),
   // Mock getUserFriendlyErrorMessage to return a simple string
   getUserFriendlyErrorMessage: (_err: unknown) => 'Error simulado',
 }));

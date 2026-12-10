@@ -22,7 +22,6 @@ export type ClinicalDocumentPort = Pick<
   typeof ClinicalDocumentRepository,
   | 'get'
   | 'listByEpisode'
-  | 'listByEpisodeKeys'
   | 'countByEpisodeKeys'
   | 'saveDraft'
   | 'createDraft'
@@ -158,29 +157,6 @@ export const executeCountClinicalDocumentsByEpisodeKeys = async (
             : 'No se pudo consultar el conteo de documentos clínicos.',
       },
     ]);
-  }
-};
-
-export const executeListClinicalDocumentsByEpisodeKeys = async (
-  episodeKeys: string[],
-  hospitalId?: string,
-  dependencies: ClinicalDocumentUseCaseDependencies = {}
-): Promise<ApplicationOutcome<ClinicalDocumentRecord[]>> => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
-  try {
-    const documents = await clinicalDocumentPort.listByEpisodeKeys(episodeKeys, hospitalId);
-    return createApplicationSuccess(documents);
-  } catch (error) {
-    return createApplicationFailed(
-      [],
-      [
-        {
-          kind: 'unknown',
-          message:
-            error instanceof Error ? error.message : 'No se pudieron cargar documentos clínicos.',
-        },
-      ]
-    );
   }
 };
 

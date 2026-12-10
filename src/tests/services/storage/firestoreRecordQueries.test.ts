@@ -64,7 +64,6 @@ import {
   getRecordsRangeFromFirestore,
   getAvailableDatesFromFirestore,
   getMonthRecordsFromFirestore,
-  isFirestoreAvailable,
   subscribeToRecord,
 } from '@/services/storage/firestore/firestoreRecordQueries';
 
@@ -256,11 +255,6 @@ describe('record query deterministic transport faults', () => {
     expect(state.logger).toHaveBeenCalledWith('Firestore query failed: getPreviousRecordDate', {
       error: expect.any(Error),
     });
-  });
-
-  it('reports availability failure for the hospital path', async () => {
-    state.replies.set('hospitals/hanga_roa', new Error('synthetic offline'));
-    expect(await isFirestoreAvailable()).toBe(false);
   });
 
   describe('initial server listener coalescing', () => {

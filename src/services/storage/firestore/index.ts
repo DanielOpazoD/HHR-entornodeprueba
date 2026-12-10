@@ -33,7 +33,6 @@ export {
   getRecordFromFirestore,
   getRecordFromFirestoreDetailed,
   getRecordsRangeFromFirestore,
-  isFirestoreAvailable,
   subscribeToRecord,
 } from '@/services/storage/firestore/firestoreRecordQueries';
 
