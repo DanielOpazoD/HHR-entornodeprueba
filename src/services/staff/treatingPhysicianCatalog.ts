@@ -76,20 +76,51 @@ export const mergeDiscoveredTreatingPhysicians = (
   return { catalog: changed ? next.toSorted(byDisplayName) : current, changed };
 };
 
+interface CatalogLookupIndex {
+  length: number;
+  byId: ReadonlyMap<string, ProfessionalCatalogItem>;
+  byUniqueName?: ReadonlyMap<string, ProfessionalCatalogItem>;
+}
+
+const catalogIndexCache = new WeakMap<readonly ProfessionalCatalogItem[], CatalogLookupIndex>();
+
 const uniqueCatalogByName = (
-  catalog: ProfessionalCatalogItem[]
+  catalog: readonly ProfessionalCatalogItem[]
 ): ReadonlyMap<string, ProfessionalCatalogItem> => {
   const grouped = new Map<string, ProfessionalCatalogItem[]>();
   for (const item of catalog) {
     const key = normalizedName(item.name);
     if (!key) continue;
-    grouped.set(key, [...(grouped.get(key) ?? []), item]);
+    const bucket = grouped.get(key);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      grouped.set(key, [item]);
+    }
   }
-  return new Map(
-    [...grouped.entries()].flatMap(([key, items]): Array<[string, ProfessionalCatalogItem]> =>
-      items.length === 1 && items[0] ? [[key, items[0]]] : []
-    )
-  );
+  const unique = new Map<string, ProfessionalCatalogItem>();
+  for (const [key, items] of grouped) {
+    if (items.length === 1 && items[0]) {
+      unique.set(key, items[0]);
+    }
+  }
+  return unique;
+};
+
+const getCatalogLookupIndex = (catalog: readonly ProfessionalCatalogItem[]): CatalogLookupIndex => {
+  const cached = catalogIndexCache.get(catalog);
+  if (cached && cached.length === catalog.length) {
+    return cached;
+  }
+  const byId = new Map<string, ProfessionalCatalogItem>();
+  for (const item of catalog) {
+    if (item.rayenPractitionerId) {
+      byId.set(item.rayenPractitionerId, item);
+    }
+  }
+  const entry: CatalogLookupIndex = { length: catalog.length, byId };
+  catalogIndexCache.set(catalog, entry);
+  return entry;
 };
 
 export const findProfessionalByRayenIdentity = (
@@ -97,16 +128,15 @@ export const findProfessionalByRayenIdentity = (
   practitionerId?: string,
   displayName?: string
 ): ProfessionalCatalogItem | undefined => {
-  const byId = new Map(
-    catalog
-      .filter(item => item.rayenPractitionerId)
-      .map(item => [item.rayenPractitionerId as string, item])
-  );
+  const index = getCatalogLookupIndex(catalog);
   const id = practitionerId?.trim();
   // A stable Rayen id is authoritative. Falling back by name when that id is unknown could attach
   // a different homonymous physician (and their specialty) to the patient.
-  if (id) return byId.get(id);
-  return uniqueCatalogByName(catalog).get(normalizedName(displayName));
+  if (id) return index.byId.get(id);
+  const nameKey = normalizedName(displayName);
+  if (!nameKey) return undefined;
+  index.byUniqueName ??= uniqueCatalogByName(catalog);
+  return index.byUniqueName.get(nameKey);
 };
 
 /**

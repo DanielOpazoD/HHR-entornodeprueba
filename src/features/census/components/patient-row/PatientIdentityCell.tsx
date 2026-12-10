@@ -23,10 +23,7 @@ import { formatAge } from '@/utils/ageDisplayUtils';
 import { parseTimeMinutes } from '@/utils/clinicalDayUtils';
 import { writeClipboardText } from '@/shared/runtime/browserClipboardRuntime';
 import { useStaffContext } from '@/context/StaffContext';
-import {
-  findProfessionalByRayenIdentity,
-  resolveVisibleTreatingPhysicianName,
-} from '@/services/staff/treatingPhysicianCatalog';
+import { findProfessionalByRayenIdentity } from '@/services/staff/treatingPhysicianCatalog';
 import {
   dismissTreatingPhysician,
   isDismissedTreatingPhysician,
@@ -137,13 +134,10 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
     data.treatingPhysicianId,
     data.treatingPhysicianName
   );
-  const visibleTreatingPhysicianName = isDismissedTreatingPhysician(data, data)
-    ? ''
-    : resolveVisibleTreatingPhysicianName(
-        professionalsCatalog,
-        data.treatingPhysicianId,
-        data.treatingPhysicianName
-      );
+  const visibleTreatingPhysicianName =
+    isDismissedTreatingPhysician(data, data) || !matchedPhysician?.specialty?.trim()
+      ? ''
+      : matchedPhysician.name.trim();
   const handleSpecialtyAssign = (value: string) =>
     onMultipleUpdate?.({ specialty: value as PatientRowPatientPatch['specialty'] });
 

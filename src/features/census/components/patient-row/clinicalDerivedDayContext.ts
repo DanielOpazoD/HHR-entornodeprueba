@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 import { CLINICAL_DERIVED_LAYOUT_VERSION } from '@/constants/clinicalDerived';
 
 /**
@@ -14,9 +14,41 @@ export interface ClinicalDerivedDayLayout {
   duplicateEpisodeIds: ReadonlySet<string>;
 }
 
-const ClinicalDerivedDayContext = createContext<ClinicalDerivedDayLayout | undefined>(undefined);
+type ClinicalDerivedDayStructure = Pick<
+  ClinicalDerivedDayLayout,
+  'generation' | 'duplicateEpisodeIds'
+>;
 
-export const ClinicalDerivedDayProvider = ClinicalDerivedDayContext.Provider;
+const ClinicalDerivedDayContext = createContext<ClinicalDerivedDayStructure | undefined>(undefined);
+const ClinicalDerivedDayRevisionContext = createContext<number | undefined>(undefined);
+
+/**
+ * Provides generation/duplicate layout and `dayRevision` in separate contexts so incrementing
+ * `dayRevision` on every server save does not re-render every census row subscribed only to layout.
+ */
+export const ClinicalDerivedDayProvider = ({
+  value,
+  children,
+}: {
+  value: ClinicalDerivedDayLayout | undefined;
+  children?: ReactNode;
+}) => {
+  const generation = value?.generation;
+  const duplicateEpisodeIds = value?.duplicateEpisodeIds;
+  const structure = useMemo<ClinicalDerivedDayStructure | undefined>(
+    () => (generation && duplicateEpisodeIds ? { generation, duplicateEpisodeIds } : undefined),
+    [generation, duplicateEpisodeIds]
+  );
+  return createElement(
+    ClinicalDerivedDayContext.Provider,
+    { value: structure },
+    createElement(
+      ClinicalDerivedDayRevisionContext.Provider,
+      { value: value?.dayRevision },
+      children
+    )
+  );
+};
 
 /** The generation one row's episode reads its document with, or undefined to keep the day's copy. */
 export const useClinicalDerivedEpisodeGeneration = (
@@ -29,7 +61,7 @@ export const useClinicalDerivedEpisodeGeneration = (
 
 /** Server episode writes advance the day revision in the same transaction. */
 export const useClinicalDerivedDayRevision = (): number | undefined =>
-  useContext(ClinicalDerivedDayContext)?.dayRevision;
+  useContext(ClinicalDerivedDayRevisionContext);
 
 /** Readers validate the generation again before any read. */
 export const resolveClinicalDerivedDayGeneration = (marker: unknown): string | undefined => {
@@ -70,8 +102,9 @@ export const collectDuplicateActiveEpisodeIds = (beds: unknown): string[] => {
 };
 
 /**
- * The census table's provider value: only for the record of the date it shows, and stable while
- * the generation, revision and repeated ids stay the same.
+ * The census table's provider value: only for the record of the date it shows, keeping
+ * `duplicateEpisodeIds` referentially stable across `dayRevision` bumps so row cells do not
+ * re-render on unrelated server saves.
  */
 export const useCensusClinicalDerivedDay = (
   record: { date?: string; beds?: unknown; clinicalDerivedLayout?: unknown } | null | undefined,
@@ -84,6 +117,10 @@ export const useCensusClinicalDerivedDay = (
   const duplicatesKey = generation
     ? JSON.stringify(collectDuplicateActiveEpisodeIds(record?.beds))
     : '[]';
+  const duplicateEpisodeIds = useMemo<ReadonlySet<string>>(
+    () => new Set(JSON.parse(duplicatesKey) as string[]),
+    [duplicatesKey]
+  );
   const meta = record && 'meta' in record ? record.meta : undefined;
   const dayRevision =
     meta && typeof meta === 'object' && 'revision' in meta && typeof meta.revision === 'number'
@@ -95,9 +132,9 @@ export const useCensusClinicalDerivedDay = (
         ? {
             generation,
             dayRevision,
-            duplicateEpisodeIds: new Set(JSON.parse(duplicatesKey) as string[]),
+            duplicateEpisodeIds,
           }
         : undefined,
-    [generation, dayRevision, duplicatesKey]
+    [generation, dayRevision, duplicateEpisodeIds]
   );
 };
