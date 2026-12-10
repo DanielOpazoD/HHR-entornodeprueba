@@ -11,10 +11,24 @@ import {
   recordClinicalInputsBlockStarted,
 } from '@/hooks/controllers/dailyRecordFreshnessGateTelemetryController';
 import { applyDailyRecordRemoteConfirmation } from '@/hooks/controllers/dailyRecordRemoteConfirmationController';
-import { didDailyRecordFreshnessHydrateNewerRemote } from '@/hooks/controllers/dailyRecordFreshnessHydrationController';
+import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
 import { retainedPointReadPublication } from '@/hooks/controllers/dailyRecordPointReadPublication';
 import { isServerConfirmedRead } from '@/hooks/controllers/dailyRecordQueryResultPrecedence';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
+
+export const didDailyRecordFreshnessHydrateNewerRemote = (
+  result: DailyRecordQueryResult
+): boolean => {
+  const conflictSummary = result.runtime.conflictSummary;
+  if (conflictSummary?.kind !== 'hydrated_from_remote') {
+    return false;
+  }
+
+  return (
+    toRecordTimestamp(conflictSummary.remoteTimestamp) >
+    toRecordTimestamp(conflictSummary.localTimestamp)
+  );
+};
 
 export class DailyRecordFreshnessGateError extends Error {
   readonly presentation: 'warning' | 'silent';

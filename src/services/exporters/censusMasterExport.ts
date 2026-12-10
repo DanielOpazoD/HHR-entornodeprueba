@@ -14,7 +14,9 @@ import { getMonthRecordsFromFirestore } from '../storage/firestore';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { buildCensusMasterBinary, getCensusMasterFilename } from './censusMasterWorkbook';
 import { validateExcelExport, XLSX_MIME_TYPE } from '../../utils/excelValidation';
-import { censusMasterExportLogger } from '@/services/exporters/exporterLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+
+const censusMasterExportLogger = createScopedLogger('CensusMasterExport');
 import { isE2ERuntimeEnabled, recordE2EDownloadArtifact } from '@/shared/runtime/e2eRuntime';
 import { downloadBlob } from '@/utils/downloadBlob';
 

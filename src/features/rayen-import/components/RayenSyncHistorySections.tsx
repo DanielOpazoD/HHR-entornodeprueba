@@ -1,4 +1,4 @@
-import { rayenSyncCoverageIssueKey } from '../domain/rayenSyncCoverageIssueKey';
+import { rayenSyncCoverageIssueKey } from '../domain/rayenSyncHistory';
 import { RayenSyncCaseDetail } from './RayenSyncCaseDetail';
 import React from 'react';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';

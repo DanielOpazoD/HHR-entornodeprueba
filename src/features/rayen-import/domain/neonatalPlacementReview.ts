@@ -2,9 +2,12 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { isMaternalCandidatePatient } from './clinicalCribMaternalAssociation';
-import { occupied, plannedCribOccupied } from './neonatalPlacementAvailability';
 import { neonatalSourcePlacementKey } from './reviewedNeonatalSourcePlacement';
-import { includeAutomaticMaternalChoices } from './neonatalPlacementReviewPlan';
+import {
+  includeAutomaticMaternalChoices,
+  occupied,
+  plannedCribOccupied,
+} from './neonatalPlacementReviewPlan';
 import { isValidRut, isSameRut } from '@/utils/rutUtils';
 import type { NeonatalPlacementDecision } from '@/types/domain/neonatalPlacementDecision';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

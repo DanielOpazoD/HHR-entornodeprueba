@@ -1,8 +1,5 @@
 import React from 'react';
-import type {
-  RayenImportCaptureOptions,
-  RayenImportTriggerOutcome,
-} from './rayenImportCaptureContracts';
+import type { RayenImportCaptureOptions, RayenImportTriggerOutcome } from './useRayenImportCapture';
 import type { RayenFillProgress } from './useRayenFillStatus';
 
 interface UseRayenAutoStartSyncParams {

@@ -7,7 +7,13 @@ import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
 
 import type { CellHookData, AutoTableFunction, JsPDFWithAutoTable } from './handoffPdfTypes';
-import type { HandoffPdfTableRow } from './handoffPdfSectionTypes';
+
+type HandoffPdfCell =
+  | string
+  | { content: string; colSpan?: number; styles?: Record<string, unknown> }
+  | { content: string; styles: Record<string, unknown> };
+
+type HandoffPdfTableRow = HandoffPdfCell[] & { _daysStr?: string };
 import {
   HANDOFF_PDF_PAGE_LAYOUT,
   getHandoffPdfTableMargin,

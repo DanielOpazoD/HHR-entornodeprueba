@@ -8,7 +8,14 @@ import {
 } from '@/domain/movements/movementTombstonePolicy';
 
 import type { AutoTableFunction, JsPDFWithAutoTable } from './handoffPdfTypes';
-import type { HandoffPdfMovementSummaryTable } from './handoffPdfSectionTypes';
+
+export interface HandoffPdfMovementSummaryTable {
+  title: string;
+  emptyLabel: string;
+  emptyOffsetX: number;
+  headers: string[][];
+  rows: string[][];
+}
 import {
   HANDOFF_PDF_PAGE_LAYOUT,
   getHandoffPdfContentBottomY,

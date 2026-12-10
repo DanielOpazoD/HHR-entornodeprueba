@@ -36,7 +36,7 @@ import { openPdfPrintDialog } from '@/services/pdf/pdfBase';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { FIELD_COORDS, mapInsurance, mapSex, mapProcedencia } from './ieehPdfCoordinates';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
-import type { DischargeFormData } from './ieehPdfContracts';
+import type { DischargeFormData } from './ieehPdfSupport';
 import {
   buildIEEHFileName,
   calculateAge,
@@ -49,7 +49,7 @@ import {
   wrapTextByWidth,
 } from './ieehPdfSupport';
 
-export type { DischargeFormData } from './ieehPdfContracts';
+export type { DischargeFormData } from './ieehPdfSupport';
 
 // ── Template PDF path (loaded as asset via fetch) ──
 const TEMPLATE_PATH = '/docs/estadistico-egreso.pdf';

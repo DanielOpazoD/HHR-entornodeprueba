@@ -8,12 +8,26 @@
  * Extracted from patientAnalysisSupport.ts for readability and testability.
  */
 
-import type {
-  PatientAnalysisPatientContract,
-  PatientAnalysisRecordContract,
-} from '@/features/admin/patient-flow/patientAnalysisContracts';
+import type { DischargeData, TransferData } from '@/types/domain/movements';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import { formatRut, isValidRut } from '@/utils/rutUtils';
+
+export interface PatientAnalysisPatientContract {
+  rut?: string;
+  patientName?: string;
+  admissionDate?: string;
+  birthDate?: string;
+  insurance?: string;
+  biologicalSex?: string;
+  pathology?: string;
+}
+
+export interface PatientAnalysisRecordContract {
+  date: string;
+  beds?: Record<string, PatientAnalysisPatientContract | undefined> | null;
+  discharges?: DischargeData[] | null;
+  transfers?: TransferData[] | null;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Internal types                                                     */

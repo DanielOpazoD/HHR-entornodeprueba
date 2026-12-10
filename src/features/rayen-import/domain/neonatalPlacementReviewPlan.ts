@@ -1,6 +1,7 @@
 import { isDischargedEncounter } from './censusReconciliationPredicates';
 import { BEDS } from '@/constants/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { PatientData } from '@/types/domain/patient';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import {
   withClinicalCribDefaults,
@@ -12,7 +13,20 @@ import type {
   NeonatalPlacementResolution,
 } from '../contracts/neonatalPlacementReview';
 import { isMaternalCandidatePatient } from './clinicalCribMaternalAssociation';
-import { occupied } from './neonatalPlacementAvailability';
+
+export const occupied = (patient: PatientData | undefined) =>
+  Boolean(patient?.patientName?.trim() || patient?.clinicalEpisodeId || patient?.isBlocked);
+
+export const plannedCribOccupied = (diff: CensusImportDiff, bedId: string): boolean =>
+  Boolean(
+    diff.admissions.some(a => a.bedId === bedId && occupied(a.patient.clinicalCrib)) ||
+    diff.activeClinicalCribs?.some(c => c.parentBedId === bedId && occupied(c.patient)) ||
+    diff.updates.some(
+      u =>
+        u.bedId === bedId &&
+        u.changes.some(c => c.field === 'clinicalCrib' && occupied(c.to as PatientData | undefined))
+    )
+  );
 export const prepareNeonatalPlacementReviews = (
   current: DailyRecord,
   diff: CensusImportDiff,

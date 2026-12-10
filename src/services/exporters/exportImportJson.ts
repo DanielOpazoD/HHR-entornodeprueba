@@ -3,7 +3,9 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRecordForDateStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { hasStructuralRepairs, parseDailyRecordWithDefaultsReport } from '@/schemas/zodSchemas';
 import { CLINICAL_DERIVED_BACKUP_SECTION } from '@/constants/clinicalDerived';
-import { jsonImportLogger } from '@/services/exporters/exporterLoggers';
+import { createScopedLogger } from '@/services/utils/loggerScope';
+
+const jsonImportLogger = createScopedLogger('JsonImport');
 import { isClinicalDerivedLayoutRegression } from '@/services/storage/clinicalDerivedImportGuard';
 import { loadClinicalDerivedDayRestore } from '@/services/exporters/clinicalDerivedBackupSection';
 

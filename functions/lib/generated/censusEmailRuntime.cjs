@@ -165,21 +165,6 @@ var formatDateDDMMYYYY = (isoDate) => {
   return `${parts[2]}-${parts[1]}-${parts[0]}`;
 };
 
-// src/utils/ageDisplayUtils.ts
-function formatAge(age) {
-  if (!age) return "";
-  const trimmed = age.trim();
-  if (/^\d+$/.test(trimmed)) return `${trimmed}a`;
-  if (/^\d+\s*a$/i.test(trimmed)) return trimmed.replace(/\s+/g, "");
-  return trimmed;
-}
-
-// src/services/exporters/excel/formatters.ts
-function mapBedType(type) {
-  if (type.toLowerCase() === "cuna") return "MEDIA";
-  return type.toUpperCase();
-}
-
 // src/services/exporters/excel/censusWorkbookSheetDescriptorController.ts
 var buildCensusWorkbookSheetDescriptors = (sourceRecords, sortedRecords, options) => {
   const providedDescriptors = options?.sheetDescriptors || [];
@@ -836,6 +821,15 @@ var getBedTypeForRecord = (bed, record2) => {
   return bed.type;
 };
 
+// src/utils/ageDisplayUtils.ts
+function formatAge(age) {
+  if (!age) return "";
+  const trimmed = age.trim();
+  if (/^\d+$/.test(trimmed)) return `${trimmed}a`;
+  if (/^\d+\s*a$/i.test(trimmed)) return trimmed.replace(/\s+/g, "");
+  return trimmed;
+}
+
 // src/domain/upc/upcClassification.ts
 var hasAny = (criteria) => "size" in criteria ? criteria.size > 0 : criteria.length > 0;
 var resolveUpcClassification = (checklist) => {
@@ -897,6 +891,7 @@ var resolveUpcExportLabel = ({
 };
 
 // src/services/exporters/excel/sections/censusTable.ts
+var mapBedType = (type) => type.toLowerCase() === "cuna" ? "MEDIA" : type.toUpperCase();
 function addCensusTable(sheet, record2, startRow) {
   const titleRow = sheet.getRow(startRow);
   titleRow.getCell(1).value = "TABLA DE PACIENTES HOSPITALIZADOS";
@@ -1398,7 +1393,7 @@ var applyHiddenSheetProtection = async (sheet) => {
   sheet.state = "hidden";
 };
 
-// src/services/exporters/excel/censusHiddenSheetsStyles.ts
+// src/services/exporters/excel/censusHiddenSheetsExcelHelpers.ts
 var THIN_BORDER = {
   top: { style: "thin", color: { argb: "FFB4C6E7" } },
   left: { style: "thin", color: { argb: "FFB4C6E7" } },
@@ -1411,8 +1406,6 @@ var solidFill = (hex) => ({
   pattern: "solid",
   fgColor: { argb: toArgb(hex) }
 });
-
-// src/services/exporters/excel/censusHiddenSheetsExcelHelpers.ts
 var getExcelColumnName = (columnIndex) => {
   let dividend = columnIndex;
   let columnName = "";

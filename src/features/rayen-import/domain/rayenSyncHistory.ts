@@ -1,4 +1,3 @@
-import { rayenSyncCoverageIssueKey } from './rayenSyncCoverageIssueKey';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type {
@@ -17,6 +16,19 @@ import type {
   RayenSyncReviewRequirement,
   RayenSyncStructuralReviewEvidence,
 } from '@/types/domain/rayenSync';
+
+export const rayenSyncCoverageIssueKey = (
+  { bedId, source, reason, cudyrRecovery }: RayenSyncCoverageIssue,
+  episodeId?: string
+): string =>
+  JSON.stringify([
+    bedId,
+    episodeId ?? '',
+    source,
+    reason,
+    cudyrRecovery?.targetDate,
+    cudyrRecovery?.kind,
+  ]);
 import type { ClinicalFillError } from '../contracts/clinicalFillContracts';
 import { classifyClinicalReadCause } from '../contracts/clinicalReadError';
 import {

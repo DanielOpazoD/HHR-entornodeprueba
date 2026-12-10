@@ -17,7 +17,7 @@ import {
   getAuditLogsForDate,
   getAuditLogsInRange,
 } from '@/services/storage/indexeddb/indexedDbAuditLogService';
-import { createAuditCoreService } from '@/services/admin/auditCore';
+import { createAuditCoreService } from '@/services/admin/auditService';
 import { defaultAuditPort } from '@/application/ports/auditPort';
 import { saveAuditLog } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase';

@@ -1,6 +1,6 @@
 import type { Worksheet } from 'exceljs';
 
-import { formatDateDDMMYYYY } from '@/services/exporters/excel/formatters';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
 import type { UpcPatientPresentation } from './censusHiddenSheetsContracts';
 import {
@@ -9,7 +9,7 @@ import {
   setMergedTitle,
   setRowFill,
 } from './censusHiddenSheetsExcelHelpers';
-import { solidFill, THIN_BORDER, toArgb } from './censusHiddenSheetsStyles';
+import { solidFill, THIN_BORDER, toArgb } from './censusHiddenSheetsExcelHelpers';
 
 export interface RenderUpcSheetInput {
   sheet: Worksheet;
