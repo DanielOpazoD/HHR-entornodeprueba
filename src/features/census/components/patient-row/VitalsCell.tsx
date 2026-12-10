@@ -47,6 +47,53 @@ interface VitalsCellProps extends BaseCellProps {
   layoutGeneration?: string;
 }
 
+interface VitalsCellDetailModalProps {
+  data: VitalsCellProps['data'];
+  vitals: ReturnType<typeof buildVitalSignsView>;
+  vitalProfile: ReturnType<typeof resolveVitalSignsProfile>;
+  date?: string;
+  clinicalEpisodeId?: string;
+  layoutGeneration?: string;
+  onClose: () => void;
+}
+
+const VitalsCellDetailModal: React.FC<VitalsCellDetailModalProps> = ({
+  data,
+  vitals,
+  vitalProfile,
+  date,
+  clinicalEpisodeId,
+  layoutGeneration,
+  onClose,
+}) => {
+  const dayRevision = useClinicalDerivedDayRevision();
+  return (
+    <ClinicalDetailLoadBoundary
+      title={`Signos vitales — ${data.patientName}`}
+      onClose={onClose}
+      size="lg"
+    >
+      <VitalsDetailModal
+        patientName={data.patientName}
+        vitals={vitals ?? undefined}
+        fluidBalance={data.fluidBalance}
+        censusDate={date}
+        vitalSignsHistory={data.vitalSignsHistory}
+        latestReading={data.vitalSigns}
+        episodeDocument={
+          date && clinicalEpisodeId && layoutGeneration
+            ? { date, clinicalEpisodeId, layoutGeneration, dayRevision }
+            : undefined
+        }
+        age={data.age}
+        birthDate={data.birthDate}
+        profile={vitalProfile}
+        onClose={onClose}
+      />
+    </ClinicalDetailLoadBoundary>
+  );
+};
+
 export const VitalsCell: React.FC<VitalsCellProps> = ({
   data,
   isSubRow = false,
@@ -56,7 +103,6 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
   layoutGeneration,
 }) => {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const dayRevision = useClinicalDerivedDayRevision();
 
   if (isEmpty && !isSubRow) {
     return <PatientEmptyCell tdClassName="py-0.5 px-1 border-r border-slate-200 relative" />;
@@ -117,29 +163,15 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
       )}
 
       {isDetailOpen && (vitals || data.fluidBalance) && (
-        <ClinicalDetailLoadBoundary
-          title={`Signos vitales — ${data.patientName}`}
+        <VitalsCellDetailModal
+          data={data}
+          vitals={vitals}
+          vitalProfile={vitalProfile}
+          date={date}
+          clinicalEpisodeId={clinicalEpisodeId}
+          layoutGeneration={layoutGeneration}
           onClose={() => setIsDetailOpen(false)}
-          size="lg"
-        >
-          <VitalsDetailModal
-            patientName={data.patientName}
-            vitals={vitals ?? undefined}
-            fluidBalance={data.fluidBalance}
-            censusDate={date}
-            vitalSignsHistory={data.vitalSignsHistory}
-            latestReading={data.vitalSigns}
-            episodeDocument={
-              date && clinicalEpisodeId && layoutGeneration
-                ? { date, clinicalEpisodeId, layoutGeneration, dayRevision }
-                : undefined
-            }
-            age={data.age}
-            birthDate={data.birthDate}
-            profile={vitalProfile}
-            onClose={() => setIsDetailOpen(false)}
-          />
-        </ClinicalDetailLoadBoundary>
+        />
       )}
     </td>
   );

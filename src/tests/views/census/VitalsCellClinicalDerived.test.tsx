@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { memo } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ClinicalDerivedEpisodeDoc } from '@/types/domain/clinicalDerived';
@@ -25,6 +26,8 @@ import { PatientInputFlowSection } from '@/features/census/components/patient-ro
 import {
   ClinicalDerivedDayProvider,
   resolveClinicalDerivedDayGeneration,
+  useClinicalDerivedDayRevision,
+  useClinicalDerivedEpisodeGeneration,
 } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
 import type { PatientInputFlowSectionBindings } from '@/features/census/components/patient-row/patientInputSectionContracts';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -228,5 +231,48 @@ describe('vitals window on a split day (D10)', () => {
     );
     expect(resolveClinicalDerivedDayGeneration(undefined)).toBe(undefined);
     expect(resolveClinicalDerivedDayGeneration({ version: 1 })).toBe(undefined);
+  });
+
+  it('does not re-render layout consumers when only dayRevision increments', () => {
+    const duplicateEpisodeIds = new Set<string>();
+    const layoutRenders = vi.fn();
+    const revisionRenders = vi.fn();
+
+    const LayoutConsumer = memo(function LayoutConsumer() {
+      const generation = useClinicalDerivedEpisodeGeneration('ep_synthetic');
+      layoutRenders(generation);
+      return <span data-testid="layout-gen">{generation}</span>;
+    });
+    const RevisionConsumer = memo(function RevisionConsumer() {
+      const revision = useClinicalDerivedDayRevision();
+      revisionRenders(revision);
+      return <span data-testid="day-rev">{revision}</span>;
+    });
+
+    const { rerender } = render(
+      <ClinicalDerivedDayProvider
+        value={{ generation: GENERATION, dayRevision: 1, duplicateEpisodeIds }}
+      >
+        <LayoutConsumer />
+        <RevisionConsumer />
+      </ClinicalDerivedDayProvider>
+    );
+
+    expect(layoutRenders).toHaveBeenCalledTimes(1);
+    expect(revisionRenders).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('day-rev').textContent).toBe('1');
+
+    rerender(
+      <ClinicalDerivedDayProvider
+        value={{ generation: GENERATION, dayRevision: 2, duplicateEpisodeIds }}
+      >
+        <LayoutConsumer />
+        <RevisionConsumer />
+      </ClinicalDerivedDayProvider>
+    );
+
+    expect(layoutRenders).toHaveBeenCalledTimes(1);
+    expect(revisionRenders).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('day-rev').textContent).toBe('2');
   });
 });
