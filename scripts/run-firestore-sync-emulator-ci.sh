@@ -7,7 +7,6 @@ if [[ "${1:-}" == "--files" ]]; then
   shift
   command="$(node scripts/lib/emulatorTestFiles.mjs --command "$@")"
   ensure_java_available
-  npm run build:rules-assets
   run_firestore_emulator_exec "node scripts/lib/emulatorTestFiles.mjs --prepare && $command" isolated
 elif [[ "${1:-}" == "--suite" ]]; then
   # CI runs each suite in its own job, each with its own emulator.

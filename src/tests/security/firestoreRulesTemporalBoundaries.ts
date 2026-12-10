@@ -23,10 +23,7 @@ export const registerFirestoreRulesTemporalBoundaries = (): void => {
   describe('Temporal helpers exact boundaries', () => {
     it('keeps the nurse open -24/+48h edges', async () => {
       const emulator = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);
-      const nurse = frozenHelper(
-        'rules/firestore/30-daily-record-write-helpers.rules',
-        'isWithinEditingWindow'
-      );
+      const nurse = frozenHelper('firestore.rules', 'isWithinEditingWindow');
       const cases = [
         [DAY + 1, false],
         [DAY, false],

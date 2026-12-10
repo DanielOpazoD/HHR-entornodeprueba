@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
-import { compareRulesTarget, firstDifferentLine, rulesTargets } from '../check-deployed-rules.mjs';
 import { findHorasExtrasIsolationViolations } from '../check-repo-hygiene.mjs';
 import { findOwnerProtectedFileChanges } from '../lib/ownerProtectedFiles.mjs';
 
@@ -112,48 +111,6 @@ describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
 
     process.env[CLINICAL_DERIVED_SPLIT_FROM_ENV] = values[0];
     assert.equal(readClinicalDerivedSplitFrom(), values[0]);
-  });
-});
-
-describe('published rules compared with main', () => {
-  const firestore = rulesTargets('hhr-pruebas')[0];
-  const ruleset = content => ({
-    createTime: '2026-11-01T07:18:41Z',
-    source: { files: [{ name: 'firestore.rules', content }] },
-  });
-
-  it('checks both rule files that main generates', () => {
-    assert.deepEqual(rulesTargets('hhr-pruebas'), [
-      { label: 'Firestore', release: 'cloud.firestore', file: 'firestore.rules' },
-      {
-        label: 'Storage',
-        release: 'firebase.storage/hhr-pruebas.firebasestorage.app',
-        file: 'storage.rules',
-      },
-    ]);
-    for (const target of rulesTargets('hhr-pruebas')) {
-      assert.equal(fs.existsSync(target.file), true);
-    }
-  });
-
-  it('passes when the published ruleset is the generated file', () => {
-    const local = readSource('firestore.rules');
-    assert.deepEqual(compareRulesTarget(firestore, ruleset(local), local), {
-      ok: true,
-      message: 'Firestore: lo publicado el 2026-11-01T07:18:41Z coincide con firestore.rules.',
-    });
-  });
-
-  it('fails and names the first different line when main moved ahead', () => {
-    const result = compareRulesTarget(firestore, ruleset('a\nb\nc\n'), 'a\nb\nchanged\n');
-    assert.equal(result.ok, false);
-    assert.ok(result.message.includes('difiere de firestore.rules desde la línea 3'));
-  });
-
-  it('fails on a missing trailing line or an unexpected published shape', () => {
-    assert.equal(firstDifferentLine('a\nb', 'a\nb\n'), 3);
-    assert.equal(compareRulesTarget(firestore, { source: { files: [] } }, 'a').ok, false);
-    assert.equal(compareRulesTarget(firestore, undefined, 'a').ok, false);
   });
 });
 

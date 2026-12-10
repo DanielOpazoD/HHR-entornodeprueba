@@ -217,7 +217,8 @@ const runRepoHygieneCli = () => {
     (file.startsWith('src/') ||
       file.startsWith('functions/lib/') ||
       file.startsWith('scripts/') ||
-      file.startsWith('rules/firestore/') ||
+      file === 'firestore.rules' ||
+      file === 'storage.rules' ||
       file.startsWith('.github/workflows/') ||
       file === '.env.example');
   for (const file of trackedFiles) {

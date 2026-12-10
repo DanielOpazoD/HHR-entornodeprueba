@@ -23,7 +23,7 @@ Resolver rápido incidentes donde un usuario:
 
 Antes de depurar, tomar como fuente de verdad:
 
-- Modelo de roles y acceso: `src/shared/access/roleAccessMatrix.ts`, `src/shared/access/operationalAccessPolicy.ts` y `rules/firestore/`
+- Modelo de roles y acceso: `src/shared/access/roleAccessMatrix.ts`, `src/shared/access/operationalAccessPolicy.ts` y `firestore.rules`
 
 No usar como referencia primaria:
 
