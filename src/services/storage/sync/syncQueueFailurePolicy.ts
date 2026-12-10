@@ -187,7 +187,7 @@ export const resolveSyncQueueFailureDecision = ({
 const nonEmptyFailureText = (value: unknown): string =>
   typeof value === 'string' && value.trim() ? value.trim() : 'desconocido';
 
-/** Local diagnosis only. Never look up a bed: it may now belong to another episode. */
+/** Local diagnosis only (no patient names). Never look up a bed: it may now belong to another episode. */
 export const buildSyncQueueFailureContext = (task: SyncTask) => {
   const common = {
     clinicalDate: task.key || 'desconocido',
@@ -197,7 +197,6 @@ export const buildSyncQueueFailureContext = (task: SyncTask) => {
   const context = (slot: string, source: unknown) => ({
     ...common,
     bedLabel: slot,
-    patientName: nonEmptyFailureText(getValueAtPath(source, 'patientName')),
     clinicalEpisodeId: nonEmptyFailureText(getValueAtPath(source, 'clinicalEpisodeId')),
   });
   if (task.type === 'UPDATE_PATIENT') {
@@ -217,12 +216,7 @@ export const buildSyncQueueFailureContext = (task: SyncTask) => {
         localSyncFailure: slots.map(slot => {
           // Presence of original context forbids borrowing identity from a newer projection.
           const source = task.patchBaseContext
-            ? Object.fromEntries(
-                ['patientName', 'clinicalEpisodeId'].map(field => [
-                  field,
-                  task.patchBaseContext?.[`${slot}.${field}`],
-                ])
-              )
+            ? { clinicalEpisodeId: task.patchBaseContext[`${slot}.clinicalEpisodeId`] }
             : getValueAtPath(task.payload, slot);
           return context(slot, source);
         }),

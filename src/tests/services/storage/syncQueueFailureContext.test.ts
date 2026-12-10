@@ -64,10 +64,13 @@ afterEach(() => {
   errorService.clearErrors();
   vi.unstubAllGlobals();
 });
-it('names captured episode A despite current bed occupant B', async () => {
+it('records captured episode A and bed without patientName despite current bed occupant B', async () => {
   const log = await fail(task());
-  expect(log.context).toMatchObject({ localSyncFailure: [{ clinicalEpisodeId: 'synthetic-A' }] });
-  expect(JSON.stringify(log.context)).toContain('Paciente synthetic-A');
+  expect(log.context).toMatchObject({
+    localSyncFailure: [{ bedLabel: 'beds.R1', clinicalEpisodeId: 'synthetic-A' }],
+  });
+  expect(JSON.stringify(log.context)).not.toContain('Paciente synthetic-A');
+  expect(JSON.stringify(log.context)).not.toContain('patientName');
   expect(JSON.stringify(log.context)).not.toContain('synthetic-B');
   expect(JSON.stringify(log.context)).not.toContain('synthetic-C');
 });

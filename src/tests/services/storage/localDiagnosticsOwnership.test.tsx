@@ -58,15 +58,18 @@ afterEach(async () => {
   clearOperationalTelemetryEvents();
 });
 it.each(['admin', 'viewer', 'editor', 'nurse_hospital', 'doctor_urgency', 'doctor_specialist'])(
-  'support screen for %s',
+  'support screen for %s shows empty state after logout wipes local error logs',
   async role => {
     auth.role = role;
     await saveErrorLog(log);
     await clearSessionScopedClientState('manual');
     await reconcileAuthorizedSessionOwner('user:synthetic-admin');
     render(<LocalErrorLogsView />);
-    if (role === 'admin') await screen.findByText(log.message);
-    else await screen.findByText('No hay errores locales registrados para tu usuario.');
+    if (role === 'admin') {
+      await screen.findByText('No hay errores locales registrados en este navegador.');
+    } else {
+      await screen.findByText('No hay errores locales registrados para tu usuario.');
+    }
   }
 );
 it('old tab retains its admitted owner when B replaces shared storage', async () => {
@@ -114,7 +117,7 @@ it('owner storage read failure must not suppress external dispatch', () => {
     vi.mocked(localStorage.getItem).mockImplementation(original);
   }
 });
-it('A outbound payload remains identical during B and return A', async () => {
+it('A outbound payload strips localOwnerKey and logout clears local telemetry storage', async () => {
   recordOperationalTelemetry(event);
   const sent = structuredClone(vi.mocked(dispatchOperationalTelemetryExternally).mock.calls[0][0]);
   expect(sent).not.toHaveProperty('localOwnerKey');
@@ -125,10 +128,10 @@ it('A outbound payload remains identical during B and return A', async () => {
   await reconcileAuthorizedSessionOwner('user:synthetic-a');
   expect(
     getOperationalTelemetryEvents().some(e => e.context?.patientName === 'SYNTHETIC PATIENT A')
-  ).toBe(true);
+  ).toBe(false);
 });
 
-it('event during logout retains A and event after logout remains unowned', async () => {
+it('clears local error logs on logout without leaking across sessions', async () => {
   await clearSessionScopedClientState('manual', async () => {
     await saveErrorLog({ ...log, id: 'during-logout' });
   });
@@ -137,7 +140,7 @@ it('event during logout retains A and event after logout remains unowned', async
   expect((await getErrorLogs()).map(e => e.id)).toEqual([]);
   await clearSessionScopedClientState('manual');
   await reconcileAuthorizedSessionOwner('user:synthetic-a');
-  expect((await getErrorLogs()).map(e => e.id)).toEqual(['during-logout']);
+  expect((await getErrorLogs()).map(e => e.id)).toEqual([]);
 });
 it('session-change listener records admitted B owner', async () => {
   await clearSessionScopedClientState('manual');
@@ -165,5 +168,5 @@ it('restricted storage without admission retains unowned errors and still dispat
   await reconcileAuthorizedSessionOwner('user:synthetic-b');
   expect(getOperationalTelemetryEvents().filter(e => e.operation === event.operation)).toEqual([]);
   expect(await getErrorLogs()).toEqual([]);
-  expect((await getErrorLogs(50, 'admin')).map(e => e.id)).toContain(log.id);
+  expect(await getErrorLogs(50, 'admin')).toEqual([]);
 });

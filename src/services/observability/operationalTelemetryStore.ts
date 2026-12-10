@@ -88,6 +88,18 @@ export const appendOperationalTelemetryEvent = (
   );
 };
 
+export const clearOperationalTelemetryStore = (): void => {
+  memoryEvents = [];
+  if (!canUseOperationalTelemetryLocalStorage()) {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(OPERATIONAL_TELEMETRY_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors on logout cleanup.
+  }
+};
+
 export const readOperationalTelemetryEvents = (
   options: { onReadError?: (error: unknown) => void } = {}
 ): OperationalTelemetryEvent[] => {
