@@ -11,6 +11,31 @@ import { markRecentAuthenticatedSessionHint } from '@/services/auth/authStorageH
  */
 const startup = vi.hoisted(() => ({ gate: Promise.withResolvers<{ status: string }>() }));
 const reads = vi.hoisted(() => [] as string[]);
+const mountedRoots = vi.hoisted(() => [] as Array<{ unmount: () => void }>);
+
+vi.mock('react-dom/client', async importOriginal => {
+  const actual = await importOriginal<typeof import('react-dom/client')>();
+  const trackCreateRoot: typeof actual.createRoot = (container, options) => {
+    const root = actual.createRoot(container, options);
+    mountedRoots.push(root);
+    return root;
+  };
+  return {
+    ...actual,
+    default: {
+      ...actual,
+      createRoot: trackCreateRoot,
+    },
+    createRoot: trackCreateRoot,
+  };
+});
+
+vi.mock('@/app-shell/bootstrap/authenticatedRoutePreloadController', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/app-shell/bootstrap/authenticatedRoutePreloadController')
+  >()),
+  preloadPostLoginRoute: () => undefined,
+}));
 
 vi.mock('@/app-shell/bootstrap/bootstrapAppRuntime', () => ({
   reconcileBootstrapRuntime: () => startup.gate.promise,
@@ -66,8 +91,19 @@ vi.mock('@/hooks/useDailyRecord', () => ({
   },
 }));
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  const roots = mountedRoots.splice(0);
+  for (const root of roots) {
+    await act(async () => {
+      root.unmount();
+    });
+  }
+  // Flush any React Scheduler immediate/macrotask callbacks before Vitest tears down jsdom.
+  await new Promise<void>(resolve => {
+    setTimeout(resolve, 0);
+  });
+  document.body.innerHTML = '';
   reads.length = 0;
   vi.resetModules();
 });
