@@ -266,7 +266,10 @@ export const ClinicalDocumentRepository = {
     const entries = await Promise.all(
       sanitizedEpisodeKeys.map(async episodeKey => {
         const count = await countDocs(collectionPath, {
-          where: [{ field: 'episodeKey', operator: '==', value: episodeKey }],
+          where: [
+            { field: 'episodeKey', operator: '==', value: episodeKey },
+            { field: 'status', operator: '!=', value: 'archived' },
+          ],
         });
         return [episodeKey, count] as const;
       })

@@ -33,6 +33,14 @@
         { "fieldPath": "recordDate", "order": "ASCENDING" },
         { "fieldPath": "timestamp", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "clinicalDocuments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "episodeKey", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [
