@@ -72,7 +72,7 @@ export const createPatientMasterRepository = (
         return snap.data() as MasterPatient;
       }
     } catch (err) {
-      patientMasterRepositoryLogger.error(`Error fetching patient ${normalizedRut}`, err);
+      patientMasterRepositoryLogger.error('Error fetching patient master record', err);
       throw err;
     }
     return null;
@@ -83,7 +83,7 @@ export const createPatientMasterRepository = (
   ): Promise<void> => {
     const command = createUpsertPatientCommand(patient);
     if (!command) {
-      patientMasterRepositoryLogger.warn(`Invalid RUT for upsert: ${patient.rut}`);
+      patientMasterRepositoryLogger.warn('Invalid RUT for patient master upsert');
       return;
     }
 
@@ -99,7 +99,7 @@ export const createPatientMasterRepository = (
     try {
       await setDoc(docRef, dataToSave, { merge: true });
     } catch (err) {
-      patientMasterRepositoryLogger.error(`Error upserting patient ${command.rut}`, err);
+      patientMasterRepositoryLogger.error('Error upserting patient master record', err);
     }
   };
 
@@ -295,7 +295,7 @@ export const createPatientMasterRepository = (
       });
     } catch (err) {
       patientMasterRepositoryLogger.error(
-        `Error appending hospitalization event for ${command.rut}`,
+        'Error appending hospitalization event to patient master record',
         err
       );
     }

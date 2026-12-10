@@ -98,14 +98,13 @@ export const saveLabResults = async (
       { merge: true }
     );
 
-    logger.info(`Saved ${Object.keys(exams).length} lab exams for ${docId}`);
+    logger.info(`Saved ${Object.keys(exams).length} lab exams`);
   } catch (error) {
     if (isPermissionDeniedError(error)) {
       logger.warn(
         'Lab results persisted only in memory because Firestore rejected the cache write',
         {
           code: (error as { code?: string }).code || 'permission-denied',
-          rut: normalizeRutForDocId(rut),
         }
       );
       return;

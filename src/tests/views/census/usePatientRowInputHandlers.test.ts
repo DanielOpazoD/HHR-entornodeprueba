@@ -16,6 +16,7 @@ vi.mock('@/features/census/controllers/patientDemographicsEpisodeSyncController'
 describe('usePatientRowInputHandlers', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.mocked(harmonizeEpisodeDemographicsHistorySafely).mockClear();
   });
 
   it('maps main row handlers to daily record actions', async () => {
@@ -327,7 +328,9 @@ describe('usePatientRowInputHandlers', () => {
       specialty: 'Pediatría' as const,
     };
     expect(await result.current.handleDemographicsSave(patch)).toBe(false);
+    await Promise.resolve();
     expect(updatePatientMultiple).toHaveBeenCalledExactlyOnceWith('R1', patch);
+    expect(harmonizeEpisodeDemographicsHistorySafely).not.toHaveBeenCalled();
   });
 
   it('does not flush an older inline diagnosis after an explicit clinical submission', async () => {
@@ -426,9 +429,11 @@ describe('usePatientRowInputHandlers', () => {
       })
     );
     expect(await result.current.handleCribDemographicsSave({ specialty: 'Pediatría' })).toBe(false);
+    await Promise.resolve();
     expect(updateClinicalCribMultiple).toHaveBeenCalledExactlyOnceWith('R1', {
       specialty: 'Pediatría',
     });
+    expect(harmonizeEpisodeDemographicsHistorySafely).not.toHaveBeenCalled();
   });
   it('accepts the first edit after StrictMode replays effect setup and cleanup', async () => {
     const updatePatientMultiple = vi.fn().mockResolvedValue(true);

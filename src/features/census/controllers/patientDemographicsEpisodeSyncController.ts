@@ -293,8 +293,6 @@ export const harmonizeEpisodeDemographicsHistorySafely = (
   void harmonizeEpisodeDemographicsHistory(input).catch(error => {
     logger.warn('Failed to harmonize demographics across episode history', {
       currentDate: input.currentDate,
-      patientName: input.sourcePatient.patientName,
-      rut: input.sourcePatient.rut,
       isClinicalCribPatient: input.isClinicalCribPatient ?? false,
       error,
     });

@@ -2,6 +2,7 @@ import { getTabOwnerKey } from '@/services/session/authoringSession';
 import type { UserRole } from '@/types/authRoleTypes';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { clearOperationalTelemetryStore } from '@/services/observability/operationalTelemetryStore';
+import { logger } from '@/services/utils/loggerService';
 import { extractOperationalErrorName } from '@/services/observability/operationalError';
 import {
   getLogoutGeneration,
@@ -131,6 +132,7 @@ const clearSensitiveSessionState = async (ownerKey: string | null): Promise<void
     }),
     Promise.resolve().then(clearUserScopedLocalStorage),
     Promise.resolve().then(clearUserScopedSessionStorage),
+    Promise.resolve().then(() => logger.clearEntries()),
     Promise.resolve().then(async () => {
       if (typeof caches !== 'undefined') {
         await purgePrivateStorageObjectsFromCaches(caches);
