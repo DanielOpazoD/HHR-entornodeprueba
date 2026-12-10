@@ -61,11 +61,21 @@ export const createSyncQueueEngine = ({
   maxRetryDelayMs,
 }: CreateSyncQueueEngineOptions) => {
   let isProcessing = false;
+  let pendingWakeup = false;
   const workerId = createSyncQueueWorkerId();
 
   const triggerProcessing = (): void => {
     if (!runtime.isOnline()) return;
-    void processQueue();
+    if (isProcessing) {
+      pendingWakeup = true;
+      return;
+    }
+    void processQueue().catch(error => {
+      logError(
+        'Background sync queue processing failed',
+        error instanceof Error ? error : undefined
+      );
+    });
   };
 
   const updateClaimedTaskState = async (
@@ -310,6 +320,7 @@ export const createSyncQueueEngine = ({
         async () => {
           while (true) {
             if (stopped()) return;
+            pendingWakeup = false;
             const now = Date.now();
             const readyTasks = await store.claimReadyPending(
               now,
@@ -403,7 +414,7 @@ export const createSyncQueueEngine = ({
               }
             }
 
-            if (readyTasks.length < batchSize) {
+            if (readyTasks.length < batchSize && !pendingWakeup) {
               return;
             }
           }
@@ -414,6 +425,12 @@ export const createSyncQueueEngine = ({
       await releaseClosedWindowRefusals(owner, stopped);
     } finally {
       isProcessing = false;
+      if (pendingWakeup) {
+        pendingWakeup = false;
+        if (!stopped() && runtime.isOnline()) {
+          triggerProcessing();
+        }
+      }
     }
   };
   const ensureOnlineListener = (): void => {

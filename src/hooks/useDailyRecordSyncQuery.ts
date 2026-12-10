@@ -108,6 +108,7 @@ export const useDailyRecordSyncQuery = (
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       clearPendingRefetchTimeout();

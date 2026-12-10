@@ -62,11 +62,18 @@ const getChannel = (): BroadcastChannel | null => {
 export const broadcastDailyRecordStoreChanged = (
   detail: SyncDailyRecordStoreChangedDetail
 ): void => {
-  getChannel()?.postMessage({
-    type: 'DAILY_RECORD_STORE_CHANGED',
-    detail,
-    tabId: TAB_ID,
-  } satisfies SyncBroadcastMessage);
+  const activeChannel = getChannel();
+  if (!activeChannel) return;
+  try {
+    activeChannel.postMessage({
+      type: 'DAILY_RECORD_STORE_CHANGED',
+      detail,
+      tabId: TAB_ID,
+    } satisfies SyncBroadcastMessage);
+  } catch {
+    // Channel may have been closed (e.g., bfcache/tab lifecycle); drop handle so next broadcast reopens it.
+    channel = null;
+  }
 };
 
 export const onSyncBroadcastMessage = (

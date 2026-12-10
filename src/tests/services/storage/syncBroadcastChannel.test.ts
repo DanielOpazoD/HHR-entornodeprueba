@@ -140,4 +140,30 @@ describe('syncBroadcastChannel', () => {
       })
     );
   });
+
+  it('recovers cleanly when postMessage throws on a closed channel and reopens on next broadcast', () => {
+    const firstPostMessage = vi.fn(() => {
+      throw new DOMException('Channel is closed', 'InvalidStateError');
+    });
+    const secondPostMessage = vi.fn();
+    let created = 0;
+    globalThis.BroadcastChannel = vi.fn(function () {
+      created += 1;
+      return {
+        postMessage: created === 1 ? firstPostMessage : secondPostMessage,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        close: vi.fn(),
+      };
+    }) as unknown as typeof BroadcastChannel;
+
+    expect(() =>
+      broadcastDailyRecordStoreChanged({ operation: 'save', dates: ['2026-05-24'] })
+    ).not.toThrow();
+    expect(firstPostMessage).toHaveBeenCalledTimes(1);
+
+    broadcastDailyRecordStoreChanged({ operation: 'save', dates: ['2026-05-25'] });
+    expect(created).toBe(2);
+    expect(secondPostMessage).toHaveBeenCalledTimes(1);
+  });
 });

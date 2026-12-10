@@ -102,4 +102,38 @@ describe('sync queue dispatch ownership', () => {
       process.off('unhandledRejection', onUnhandled);
     }
   });
+
+  it('runs a follow-up pass when triggerProcessing is called while a pass is already in flight', async () => {
+    await hospitalDB.syncQueue.add({
+      type: 'UPDATE_DAILY_RECORD',
+      payload: { date: '2026-09-01' },
+      timestamp: 1,
+      retryCount: 0,
+      status: 'PENDING',
+      opId: 'first-task',
+      key: 'daily:2026-09-01',
+    });
+
+    const transported: string[] = [];
+    const engine = createEngine(async task => {
+      transported.push(task.opId!);
+      if (task.opId === 'first-task') {
+        await hospitalDB.syncQueue.add({
+          type: 'UPDATE_DAILY_RECORD',
+          payload: { date: '2026-09-02' },
+          timestamp: 2,
+          retryCount: 0,
+          status: 'PENDING',
+          opId: 'late-task',
+          key: 'daily:2026-09-02',
+        });
+        // Trigger arrives mid-flight while isProcessing is true; must schedule follow-up pass.
+        engine.triggerProcessing();
+      }
+    });
+
+    await engine.processQueue();
+    expect(transported).toEqual(['first-task', 'late-task']);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
 });

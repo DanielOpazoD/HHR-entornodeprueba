@@ -441,7 +441,7 @@ describe('sync queue transactional outbox and leases', () => {
           contexts: ['clinical'],
           origin: 'partial_update_retry',
         },
-        { authoringSession: captureAuthoringSession() }
+        { authoringSession: captureAuthoringSession(), deferProcessing: true }
       );
     });
 
