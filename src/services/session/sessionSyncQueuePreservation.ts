@@ -48,14 +48,14 @@ const preserveSessionSyncQueue = async (
     const owned = !task.ownerKey || task.ownerKey === ownerKey;
     const releases = holdsClearedDay(task);
     if (!owned && !releases) continue;
+    const transitionsToClosed = task.status === 'PENDING' || task.status === 'PROCESSING';
     await hospitalDB.syncQueue.update(task.id, {
-      retainedAt: task.retainedAt ?? now,
       ...(releases ? { projectionReleased: true as const } : {}),
       // Unattributed legacy work is not silently adopted by the person signing in next.
       ...(owned ? { ownerKey: task.ownerKey || `unattributed:${task.opId}` } : {}),
       // Already blocked sends and retired backups keep their original status and diagnosis.
-      ...(task.status === 'PENDING' || task.status === 'PROCESSING'
-        ? sessionClosedTaskState()
+      ...(transitionsToClosed
+        ? { ...sessionClosedTaskState(), retainedAt: task.retainedAt ?? now }
         : {}),
     });
   }
