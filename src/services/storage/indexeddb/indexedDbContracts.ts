@@ -31,6 +31,10 @@ export interface IndexedDbReverseCollectionLike<TItem> {
 export interface IndexedDbOrderedCollectionLike<TItem> {
   toArray(): Promise<TItem[]>;
   count(): Promise<number>;
+  limit(n: number): {
+    toArray(): Promise<TItem[]>;
+    primaryKeys(): Promise<IndexableTypeArray>;
+  };
   reverse(): IndexedDbReverseCollectionLike<TItem>;
 }
 
@@ -73,6 +77,7 @@ export interface IndexedDbTableLike<TItem, TKey = string> {
   get(key: TKey): Promise<TItem | undefined>;
   put(item: TItem): Promise<TKey>;
   delete(key: TKey): Promise<void>;
+  bulkDelete(keys: readonly TKey[]): Promise<void>;
   clear(): Promise<void>;
   count(): Promise<number>;
   bulkAdd<B extends boolean>(

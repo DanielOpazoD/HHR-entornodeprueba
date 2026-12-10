@@ -14,8 +14,17 @@ export const pruneExcessErrorLogs = async (
   if (typeof db.errorLogs.count !== 'function') return 0;
   const total = await db.errorLogs.count();
   if (total <= maxEntries) return 0;
-  const oldest = await db.errorLogs.orderBy('timestamp').toArray();
-  const toDelete = oldest.slice(0, total - maxEntries);
+  const excess = total - maxEntries;
+  const ordered = db.errorLogs.orderBy('timestamp');
+  if (typeof ordered.limit === 'function' && typeof db.errorLogs.bulkDelete === 'function') {
+    const oldestKeys = (await ordered.limit(excess).primaryKeys()) as string[];
+    if (oldestKeys.length > 0) {
+      await db.errorLogs.bulkDelete(oldestKeys);
+    }
+    return oldestKeys.length;
+  }
+  const oldest = await ordered.toArray();
+  const toDelete = oldest.slice(0, excess);
   await Promise.all(toDelete.map(entry => db.errorLogs.delete(entry.id)));
   return toDelete.length;
 };
