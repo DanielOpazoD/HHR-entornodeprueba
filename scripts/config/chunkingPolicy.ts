@@ -161,11 +161,7 @@ const OFFLINE_SHARED_LAYER0_PREFIXES = [
   '/src/types/',
 ] as const;
 
-const OFFLINE_SHARED_UI_PREFIXES = [
-  '/src/components/ui/',
-  '/src/components/shared/',
-  '/src/components/modals/',
-] as const;
+const OFFLINE_SHARED_UI_PREFIXES = ['/src/components/ui/', '/src/components/shared/'] as const;
 
 const ONLINE_ONLY_SHARED_MODULE_FRAGMENTS = [
   '/clinicalDerived',
@@ -175,7 +171,6 @@ const ONLINE_ONLY_SHARED_MODULE_FRAGMENTS = [
   '/invalidEpisodePreviousDayCleanup',
   '/cudyrReport',
   '/cudyrRecovery',
-  '/cudyrWorkbookSummary',
   '/cudyrEssentialWorkbook',
   '/cudyrSourceWorkbook',
   '/cudyrArchiveQueue',
@@ -299,10 +294,7 @@ export const chunkForModule = (
 
   if (startup?.login.has(moduleId)) return 'App';
 
-  if (
-    has('/src/components/layout/app-content/AppContentOverlays.tsx') ||
-    has('/src/components/layout/app-content/appContentOverlaysController.ts')
-  ) {
+  if (has('/src/components/layout/app-content/AppContentOverlays.tsx')) {
     return undefined;
   }
 

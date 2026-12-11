@@ -102,7 +102,6 @@ Con `settings/rayenImportPolicy` (`schemaVersion: 2`) activo en producción, las
 ## Flags de diagnóstico puntual (no dejar activas en operación)
 
 - Consola runtime: `?logLevel=debug` (o `localStorage.setItem('hhr_log_level', 'debug')`; limpiar al terminar con `localStorage.removeItem('hhr_log_level')`). Niveles: `debug`, `info`, `warn`, `error`, `none`.
-- Trazas repositorio local: `VITE_DEBUG_REPOSITORY=true`.
 - Taxonomía operativa canónica (`src/shared/observability/operationalRuntimeState.ts`): `retryable`, `recoverable`, `degraded`, `blocked`, `unauthorized`.
 
 ## Verificación local y escalamiento

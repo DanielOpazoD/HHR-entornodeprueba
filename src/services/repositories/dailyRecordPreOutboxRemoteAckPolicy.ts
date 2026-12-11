@@ -20,10 +20,6 @@ export const buildPreOutboxRemoteAckOptions = (syncContract: {
   preOutboxHoldReason: 'awaiting_remote_ack',
 });
 
-export const getPreOutboxRemoteAckLeaseMs = (): number => PRE_OUTBOX_DIRECT_WRITE_HOLD_MS;
-
-export const getPreOutboxRemoteAckHeartbeatMs = (): number => PRE_OUTBOX_DIRECT_WRITE_HEARTBEAT_MS;
-
 export const buildPreOutboxRemoteAckCallbacks = (
   record: DailyRecord,
   syncContract: SyncTaskContract

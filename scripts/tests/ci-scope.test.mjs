@@ -171,6 +171,21 @@ test('enables census startup performance gate when census, shell, storage, or bu
   }
 });
 
+test('skips census startup performance gate for changes isolated to lazy census modals', () => {
+  for (const file of [
+    'src/features/census/components/exam-request/ExamRequestForm.tsx',
+    'src/features/census/components/imaging-request/ImagingRequestDialog.tsx',
+    'src/features/census/components/global-search/GlobalPatientSearchModal.tsx',
+    'src/features/census/components/demographics/DemographicsModal.tsx',
+    'src/features/census/components/bed-manager/BedManagerModal.tsx',
+  ]) {
+    const prScope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });
+    assert.equal(prScope.runPerf, false, `expected PR runPerf=false for ${file}`);
+    const pushScope = classifyCiScope({ eventName: 'push', changedFiles: [file] });
+    assert.equal(pushScope.runPerf, false, `expected push runPerf=false for ${file}`);
+  }
+});
+
 test('enables both DICOM and perf gates when ci-cd workflow or lockfile changes', () => {
   for (const file of ['.github/workflows/ci-cd.yml', 'package.json', 'package-lock.json']) {
     const scope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });

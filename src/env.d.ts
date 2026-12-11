@@ -28,8 +28,6 @@ interface ImportMetaEnv {
   readonly VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL?: string;
   readonly VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD?: string;
   readonly VITE_AUTH_PREFER_REDIRECT_ON_LOCALHOST?: string;
-  readonly VITE_AUTH_AUTO_REDIRECT_FALLBACK?: string;
-  readonly VITE_DEBUG_REPOSITORY?: string;
   readonly VITE_OPERATIONAL_TELEMETRY_ENDPOINT?: string;
   readonly VITE_OPERATIONAL_TELEMETRY_SAMPLE_RATE?: string;
 }
