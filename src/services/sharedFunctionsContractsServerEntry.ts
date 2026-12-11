@@ -58,3 +58,9 @@ export {
   sanitizeGmailHeaderValue,
   sendGmailRestMessage,
 } from '../shared/mail/gmailRestTransport';
+
+export {
+  PRESCRIPTION_ASSIGNMENT_SCOPES,
+  PRESCRIPTION_RETENTION_DAYS,
+  PRESCRIPTION_TYPES,
+} from '../domain/prescriptions/prescriptionConstants';

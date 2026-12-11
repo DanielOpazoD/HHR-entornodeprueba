@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { syncFunctionBundleInputsManifest } from './lib/functionBundleMetafile.mjs';
 
 const output = 'functions/lib/generated/cudyrSourceParser.cjs';
 const check = process.argv.includes('--check');
@@ -39,6 +40,7 @@ const result = await build({
   outfile: output,
   write: !check,
   bundle: true,
+  metafile: true,
   platform: 'node',
   format: 'cjs',
   target: 'node22',
@@ -50,3 +52,10 @@ const result = await build({
 if (check && (await readFile(output, 'utf8')) !== result.outputFiles[0].text) {
   throw new Error('CUDYR source parser is stale. Run node scripts/build-cudyr-source-parser.mjs.');
 }
+
+await syncFunctionBundleInputsManifest({
+  bundleKey: 'cudyrSourceParser',
+  metafile: result.metafile,
+  check,
+  rebuild: 'node scripts/build-cudyr-source-parser.mjs',
+});

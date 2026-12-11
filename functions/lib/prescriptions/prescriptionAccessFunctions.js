@@ -45,9 +45,15 @@ const {
   validatePinAgainstConfig,
 } = require('./prescriptionPinAuth');
 
-const PRESCRIPTION_TYPES = new Set(['comun', 'psicotropicos', 'benzodiazepinas']);
-const PRESCRIPTION_ASSIGNMENT_SCOPES = new Set(['patient', 'unassigned', 'hospitalized_stock']);
-const MONTHLY_BACKUP_REVIEW_DAYS = 30;
+const {
+  PRESCRIPTION_ASSIGNMENT_SCOPES: PRESCRIPTION_ASSIGNMENT_SCOPE_LIST,
+  PRESCRIPTION_RETENTION_DAYS,
+  PRESCRIPTION_TYPES: PRESCRIPTION_TYPE_LIST,
+} = require('../generated/sharedDailyRecordContracts.cjs');
+
+const PRESCRIPTION_TYPES = new Set(PRESCRIPTION_TYPE_LIST);
+const PRESCRIPTION_ASSIGNMENT_SCOPES = new Set(PRESCRIPTION_ASSIGNMENT_SCOPE_LIST);
+const MONTHLY_BACKUP_REVIEW_DAYS = PRESCRIPTION_RETENTION_DAYS;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UPLOAD_QUOTA_WINDOW_MS = 60 * 60 * 1000;
 const MAX_PRESCRIPTION_UPLOADS_PER_HOUR = 120;

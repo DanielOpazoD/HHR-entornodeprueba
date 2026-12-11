@@ -55,6 +55,17 @@ jobs:
         env:
           CI: true
 
+      - name: Measure census startup under Rapa Nui latency profile (150 ms RTT)
+        run: npm run test:e2e:census-performance
+        env:
+          CI: true
+          CENSUS_PERF_ENV: production
+          CENSUS_PERF_SAMPLES: '5'
+          CENSUS_PERF_SMOKE: '1'
+          CENSUS_PERF_NETWORK_PROFILE: rapa-nui
+          CENSUS_PERF_RUNNER: github-ubuntu-rapa-nui-150ms
+          CENSUS_PERF_OUTPUT: reports/e2e/census-performance-rapa-nui.raw.json
+
       - name: Upload nightly stability artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

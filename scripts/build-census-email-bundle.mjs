@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { syncFunctionBundleInputsManifest } from './lib/functionBundleMetafile.mjs';
 
 const output = 'functions/lib/generated/censusEmailRuntime.cjs';
 const check = process.argv.includes('--check');
@@ -9,6 +10,7 @@ const result = await build({
   outfile: output,
   write: !check,
   bundle: true,
+  metafile: true,
   platform: 'node',
   format: 'cjs',
   target: 'node22',
@@ -23,3 +25,10 @@ if (check && (await readFile(output, 'utf8')) !== result.outputFiles[0].text) {
     'Census email runtime bundle is stale. Run node scripts/build-census-email-bundle.mjs.'
   );
 }
+
+await syncFunctionBundleInputsManifest({
+  bundleKey: 'censusEmailRuntime',
+  metafile: result.metafile,
+  check,
+  rebuild: 'node scripts/build-census-email-bundle.mjs',
+});

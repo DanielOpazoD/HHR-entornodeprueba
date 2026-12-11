@@ -7,10 +7,9 @@ pinTestTimeZone();
 
 process.env.E2E_FIXED_DATE ||= '2026-02-20';
 
-// Default: vite dev. For release-accurate measurements (flow-performance
-// spec), set PLAYWRIGHT_USE_PREVIEW=1 to use the production build served
-// by vite preview. PLAYWRIGHT_SKIP_PREVIEW_BUILD=1 reuses an existing
-// dist/ directory — cuts ~45 s off re-runs.
+// Default: vite dev. Set PLAYWRIGHT_USE_PREVIEW=1 to test against the built
+// production bundle served by vite preview (PLAYWRIGHT_SKIP_PREVIEW_BUILD=1
+// reuses an existing dist/ directory).
 const usePreviewMode = process.env.PLAYWRIGHT_USE_PREVIEW === '1';
 const skipPreviewBuild = process.env.PLAYWRIGHT_SKIP_PREVIEW_BUILD === '1';
 const webServerHost = '127.0.0.1';

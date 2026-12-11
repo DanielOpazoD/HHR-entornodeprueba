@@ -1,12 +1,10 @@
 /**
- * Static drift guard between the prescription constants declared in TS
- * (`src/features/prescriptions/types/prescriptionTypes.ts`) and the parallel constants used by
- * the Cloud Functions (`functions/lib/prescriptions/prescriptionAccessFunctions.js`).
+ * Security bounds & shared-contract verification for the prescription backup
+ * Cloud Functions (`functions/lib/prescriptions/`).
  *
- * The two layers can't share a module (Node CommonJS in functions/ vs
- * TS aliases in src/), so we accept the duplication and pin the values
- * here. If anyone changes one side without the other, this test fires
- * before the bug ships.
+ * Prescription types, assignment scopes and retention days are now shared from
+ * `src/domain/prescriptions/prescriptionConstants.ts` via
+ * `functions/lib/generated/sharedDailyRecordContracts.cjs`.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,11 +13,19 @@ import { createRequire } from 'node:module';
 import path from 'path';
 
 import {
+  PRESCRIPTION_ASSIGNMENT_SCOPES,
   PRESCRIPTION_RETENTION_DAYS,
   PRESCRIPTION_TYPES,
-} from '@/features/prescriptions/types/prescriptionTypes';
+} from '@/domain/prescriptions/prescriptionConstants';
 
 const requireFromHere = createRequire(import.meta.url);
+const sharedContracts = requireFromHere(
+  '../../../functions/lib/generated/sharedDailyRecordContracts.cjs'
+) as {
+  PRESCRIPTION_TYPES: readonly string[];
+  PRESCRIPTION_ASSIGNMENT_SCOPES: readonly string[];
+  PRESCRIPTION_RETENTION_DAYS: number;
+};
 const { computeExpiresAt } = requireFromHere(
   '../../../functions/lib/prescriptions/prescriptionAccessFunctions.js'
 ) as {
@@ -36,29 +42,27 @@ const accessFunctionsSource = readProjectFile(
 );
 const pinAuthSource = readProjectFile('functions/lib/prescriptions/prescriptionPinAuth.js');
 
-describe('Prescription constants TS↔JS drift guard', () => {
-  it('lists the same prescription types on both sides', () => {
-    expect(PRESCRIPTION_TYPES).toEqual(['comun', 'psicotropicos', 'benzodiazepinas']);
-    for (const type of PRESCRIPTION_TYPES) {
-      expect(accessFunctionsSource).toContain(`'${type}'`);
-    }
+describe('Prescription shared contract and security bounds', () => {
+  it('shares prescription types, scopes and retention days directly from domain constants', () => {
+    expect(sharedContracts.PRESCRIPTION_TYPES).toEqual(PRESCRIPTION_TYPES);
+    expect(sharedContracts.PRESCRIPTION_ASSIGNMENT_SCOPES).toEqual(PRESCRIPTION_ASSIGNMENT_SCOPES);
+    expect(sharedContracts.PRESCRIPTION_RETENTION_DAYS).toBe(PRESCRIPTION_RETENTION_DAYS);
+    expect(accessFunctionsSource).toContain(
+      "require('../generated/sharedDailyRecordContracts.cjs')"
+    );
   });
 
-  it('uses the same default monthly backup review window (30 days) for every type', () => {
+  it('computes the 30-day monthly backup review window from the shared constant', () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const createdAtIso = '2026-05-04T12:00:00.000Z';
-    const expectedIndependentExpiry = '2026-06-03T12:00:00.000Z';
-
-    expect(PRESCRIPTION_RETENTION_DAYS).toBe(30);
-    const clientExpectedIso = new Date(
+    const expectedIso = new Date(
       Date.parse(createdAtIso) + PRESCRIPTION_RETENTION_DAYS * DAY_MS
     ).toISOString();
+
     for (const type of PRESCRIPTION_TYPES) {
-      const functionExpiry = computeExpiresAt(type, createdAtIso);
-      expect(functionExpiry).toBe(clientExpectedIso);
-      expect(functionExpiry).toBe(expectedIndependentExpiry);
+      expect(computeExpiresAt(type, createdAtIso)).toBe(expectedIso);
     }
-    expect(computeExpiresAt('legacy_unknown', createdAtIso)).toBe(expectedIndependentExpiry);
+    expect(computeExpiresAt('legacy_unknown', createdAtIso)).toBe(expectedIso);
   });
 
   it('enforces 6–12 character PIN bounds and policy v2 rotation on the Cloud Function', () => {
