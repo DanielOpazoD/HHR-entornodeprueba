@@ -200,7 +200,8 @@ const resolveRecordForSyncTask = async (
       storedData: remoteData,
       publishTask: remainingPlainTask,
     };
-  const rebasedPart = withoutUnchangedPlainDayFields(ownTask, remoteRecord, queuedRecord);
+  const remainingOwnTask = applied.length ? withoutAppliedPaths(ownTask, applied) : ownTask;
+  const rebasedPart = withoutUnchangedPlainDayFields(remainingOwnTask, remoteRecord, queuedRecord);
   const canRebasePatch =
     !stripped &&
     Boolean(rebasedPart && checks?.hasUnchangedPatchBase(rebasedPart, remoteRecord, queuedRecord));
@@ -334,6 +335,17 @@ const syncDailyRecord = async (
         resolved.canRebasePatch,
         recordToWrite.date
       );
+      // When a compacted task's newest mutationId already landed via a direct write while an
+      // earlier compacted edit remains unapplied, give the remainder its own deterministic
+      // mutationId so server-side idempotency never short-circuits the unapplied work.
+      const replayMutationId =
+        resolved.storedData &&
+        hasRemoteAppliedMutation(
+          publishTask,
+          resolved.storedData.meta as Record<string, unknown> | undefined
+        )
+          ? `${publishTask.syncContract?.mutationId ?? task.opId}:compacted-remainder`
+          : publishTask.syncContract?.mutationId;
       assertCanPublish?.();
       const response = await saveDailyRecordWithClinicalAuthorityCallable(
         {
@@ -342,7 +354,11 @@ const syncDailyRecord = async (
           expectedLastUpdated: freshBase?.expectedVersion ?? task.syncContract?.expectedVersion,
           mode: 'enforced',
           origin: task.origin,
-          syncContract: { ...publishTask.syncContract, ...freshBase },
+          syncContract: {
+            ...publishTask.syncContract,
+            ...freshBase,
+            ...(replayMutationId ? { mutationId: replayMutationId } : {}),
+          },
         },
         assertCanPublish
       ).catch(error => {

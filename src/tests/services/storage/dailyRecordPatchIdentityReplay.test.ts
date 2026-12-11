@@ -11,6 +11,9 @@ import {
   writeDay,
 } from './dayRecordDaySupport';
 import { getValueAtPath } from '@/services/repositories/conflictResolutionUtils';
+import { hasUnchangedPatchBase } from '@/services/storage/sync/dailyRecordPatchBase';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 beforeEach(() => resetDay('user:synthetic-patch-identity'));
 afterEach(() => {
@@ -80,5 +83,93 @@ describe('ordinary clinical patch identity', () => {
     expect(remote().beds.R4.pathology).toBe('OTRA EDICION COMPATIBLE');
     expect((await local()).beds.R6.pathology).toBe('EDICION COMPATIBLE');
     expect(await queue()).toEqual([]);
+  });
+});
+
+describe('staffing patch rebase base checks (W22-SAVE-B)', () => {
+  const buildStaffingTask = (
+    overrides: Partial<SyncTask> = {},
+    localOverrides: Partial<ReturnType<typeof DataFactory.createMockDailyRecord>> = {}
+  ) => {
+    const base = DataFactory.createMockDailyRecord('2026-10-24', {
+      lastUpdated: '2026-10-24T10:00:00.000Z',
+      nurses: [],
+      nursesDayShift: ['SINTETICA BASE'],
+      tensDayShift: ['SINTETICO BASE'],
+    });
+    const localRecord = {
+      ...base,
+      nursesDayShift: ['SINTETICA A'],
+      ...localOverrides,
+    };
+    const task: SyncTask = {
+      opId: 'op-staffing-1',
+      type: 'UPDATE_DAILY_RECORD',
+      key: 'daily:2026-10-24',
+      payload: localRecord,
+      timestamp: Date.now(),
+      retryCount: 0,
+      status: 'PENDING',
+      patchBaseValues: { nursesDayShift: ['SINTETICA BASE'] },
+      syncContract: {
+        mutationId: 'mut-staffing-1',
+        expectedVersion: '2026-10-24T10:00:00.000Z',
+        changedPaths: ['nursesDayShift'],
+      },
+      ...overrides,
+    };
+    return { base, localRecord, task };
+  };
+
+  it('allows rebasing a staffing shift edit when remote changed only an independent shift or handoff field (including trailing empty slot padding)', () => {
+    const { base, localRecord, task } = buildStaffingTask();
+    const remoteRecord = {
+      ...base,
+      lastUpdated: '2026-10-24T10:05:00.000Z',
+      nursesDayShift: ['SINTETICA BASE', ''],
+      tensDayShift: ['SINTETICO DIRECTO'],
+      handoffNovedadesDayShift: 'NOVEDAD REMOTA',
+    };
+
+    expect(hasUnchangedPatchBase(task, remoteRecord, localRecord)).toBe(true);
+  });
+
+  it('blocks rebasing when another writer modified the same staffing shift remotely', () => {
+    const { base, localRecord, task } = buildStaffingTask();
+    const remoteRecord = {
+      ...base,
+      lastUpdated: '2026-10-24T10:05:00.000Z',
+      nursesDayShift: ['SINTETICA REMOTA'],
+    };
+
+    expect(hasUnchangedPatchBase(task, remoteRecord, localRecord)).toBe(false);
+  });
+
+  it('blocks rebasing a shift summary edit when remote independently modified coupled staffingDetailsV1', () => {
+    const { base, localRecord, task } = buildStaffingTask();
+    const remoteRecord = {
+      ...base,
+      lastUpdated: '2026-10-24T10:05:00.000Z',
+      nursesDayShift: ['SINTETICA BASE'],
+      staffingDetailsV1: {
+        day: {
+          nurses: [
+            {
+              id: 'n-1',
+              name: 'SINTETICA BASE',
+              role: 'nurse' as const,
+              slotType: 'standard' as const,
+              standardSlotIndex: 0,
+              startTime: '08:00',
+              endTime: '20:00',
+            },
+          ],
+          tens: [],
+        },
+        night: { nurses: [], tens: [] },
+      },
+    };
+
+    expect(hasUnchangedPatchBase(task, remoteRecord, localRecord)).toBe(false);
   });
 });
