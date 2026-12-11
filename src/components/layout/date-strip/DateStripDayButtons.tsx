@@ -127,18 +127,18 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
           aria-label={isClinicalToday ? `${fullDate} (hoy)` : fullDate}
           title={fullDate}
           className={clsx(
-            'hhr-toolbar-day flex items-center justify-center w-10 h-[30px] rounded-lg text-[10px] font-semibold transition-all shrink-0 relative border',
+            'hhr-toolbar-day flex items-center justify-center w-10 h-[30px] rounded-lg text-[10px] font-semibold transition-colors shrink-0 relative border',
             isFutureBlocked
               ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed'
               : isSelected
                 ? isClinicalToday
-                  ? 'bg-blue-50 text-blue-600 font-bold border-blue-500 ring-1 ring-blue-300/40'
+                  ? 'bg-teal-50 text-teal-800 font-semibold border-teal-500'
                   : isSelectedPast
-                    ? 'bg-amber-100 text-amber-800 font-bold border-amber-400 shadow-sm ring-2 ring-amber-300/60 scale-[1.03]'
-                    : 'bg-slate-500 text-white font-bold border-slate-500 shadow-sm scale-[1.03]'
+                    ? 'bg-amber-50 text-amber-900 font-semibold border-amber-400'
+                    : 'bg-slate-800 text-white font-semibold border-slate-800'
                 : [
                     isClinicalToday
-                      ? 'bg-blue-50 border-blue-400 text-blue-600 font-bold ring-1 ring-blue-300/50 hover:bg-blue-100'
+                      ? 'bg-teal-50/70 border-teal-300 text-teal-800 font-semibold hover:bg-teal-50'
                       : 'bg-white border-slate-200/80 text-slate-500 hover:bg-slate-50 hover:text-slate-700',
                   ]
           )}

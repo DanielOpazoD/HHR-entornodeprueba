@@ -84,9 +84,7 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
           )}
         >
           <span>{sections.display.bedName}</span>
-          {sections.display.showCunaIcon && (
-            <Baby size={14} className="shrink-0 text-pink-500 drop-shadow-sm" />
-          )}
+          {sections.display.showCunaIcon && <Baby size={14} className="shrink-0 text-pink-500" />}
         </div>
 
         {/* Days Hospitalized Counter */}
@@ -136,7 +134,7 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
             type="button"
             onClick={toggleMenu}
             className={clsx(
-              'min-h-6 min-w-6 flex items-center justify-center rounded-md shadow-sm border transition-all duration-200',
+              'min-h-6 min-w-6 flex items-center justify-center rounded-md border transition-colors duration-150',
               isMenuOpen
                 ? 'bg-slate-800 border-slate-900 text-white'
                 : 'opacity-60 sm:opacity-40 group-hover/row:opacity-100 focus-visible:opacity-100 bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700 hover:bg-slate-100'
