@@ -198,4 +198,48 @@ describe('CensusMovementActionsCell', () => {
     expect(selected).toHaveBeenCalledOnce();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
+
+  it('folds secondary conversion and invalid actions under Más opciones when 2 or more exist', () => {
+    const onConvert = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <CensusMovementActionsCell
+              context={context}
+              actions={[
+                { kind: 'undo', title: 'Deshacer (Restaurar a Cama)', onClick: vi.fn() },
+                { kind: 'viewDocuments', title: 'Documentos clínicos', onClick: vi.fn() },
+                { kind: 'edit', title: 'Editar', onClick: vi.fn() },
+                { kind: 'convert', title: 'Convertir a traslado', onClick: onConvert },
+                { kind: 'convert', title: 'Convertir a CMA', onClick: vi.fn() },
+                { kind: 'invalid', title: 'Paciente no válido', onClick: vi.fn() },
+                { kind: 'delete', title: 'Eliminar Registro', onClick: vi.fn() },
+              ]}
+            />
+          </tr>
+        </tbody>
+      </table>
+    );
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    const menu = screen.getByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'Documentos clínicos',
+      'Editar',
+      'Deshacer (Restaurar a Cama)',
+      'Eliminar Registro',
+    ]);
+
+    const toggle = within(menu).getByRole('button', { name: 'Más opciones' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Convertir a traslado' }));
+    expect(onConvert).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
 });

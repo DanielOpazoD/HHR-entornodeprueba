@@ -179,7 +179,6 @@ const dischargeOffersInvalid = (clinicalEpisodeId: string): boolean =>
     {
       undoDischarge: vi.fn(),
       viewClinicalDocuments: vi.fn(),
-      openHospitalizationReports: vi.fn(),
       editDischarge: vi.fn(),
       deleteDischarge: vi.fn(),
       convertDischargeToCma: vi.fn(),

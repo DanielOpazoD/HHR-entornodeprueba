@@ -135,14 +135,14 @@ describe('DischargeRow', () => {
     );
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /visualizar documentos clínicos/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /documentos clínicos/i }));
 
     expect(await screen.findByTestId('clinical-documents-modal')).toHaveTextContent(
       'Docs Paciente Alta Snapshot 22.222.222-2 ep_discharge_case 2026-02-14 R2'
     );
   });
 
-  it('opens episode-aware hospitalization reports from the three-dot menu', async () => {
+  it('offers epicrisis directly in the discharge row without duplicating it in the actions menu', async () => {
     const item = DataFactory.createMockDischarge({
       id: 'd-epicrisis',
       patientName: 'Paciente Alta',
@@ -150,7 +150,6 @@ describe('DischargeRow', () => {
       clinicalEpisodeId: '141336',
       movementDate: '2026-07-19',
     });
-
     render(
       <table>
         <tbody>
@@ -165,37 +164,14 @@ describe('DischargeRow', () => {
         </tbody>
       </table>
     );
-
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /informes de hospitalización/i }));
-
+    expect(
+      screen.queryByRole('menuitem', { name: /informes de hospitalización/i })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver epicrisis de Paciente Alta' }));
     expect(await screen.findByTestId('hospitalization-reports-dialog')).toHaveTextContent(
       'Paciente Alta 17.752.753-1 141336 2026-07-19'
     );
-  });
-
-  it('offers epicrisis directly in the discharge row without opening the actions menu', async () => {
-    const item = DataFactory.createMockDischarge({
-      patientName: 'Paciente Alta',
-      rut: '17.752.753-1',
-      clinicalEpisodeId: '141336',
-    });
-    render(
-      <table>
-        <tbody>
-          <DischargeRow
-            item={item}
-            recordDate="2026-07-19"
-            onUndo={vi.fn().mockResolvedValue(undefined)}
-            onEdit={vi.fn()}
-            onDelete={vi.fn().mockResolvedValue(undefined)}
-            onConvertToCma={vi.fn().mockResolvedValue(undefined)}
-          />
-        </tbody>
-      </table>
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Ver epicrisis de Paciente Alta' }));
-    expect(await screen.findByTestId('hospitalization-reports-dialog')).toHaveTextContent('141336');
   });
 
   it('lazy-loads the fuga modal and keeps IEEH unavailable', async () => {

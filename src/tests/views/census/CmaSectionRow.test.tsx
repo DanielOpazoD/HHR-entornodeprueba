@@ -233,7 +233,7 @@ describe('CmaSectionRow', () => {
     );
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /visualizar documentos clínicos/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /documentos clínicos/i }));
 
     expect(await screen.findByTestId('clinical-documents-modal')).toHaveTextContent(
       'Docs Paciente CMA Snapshot 33.333.333-3 ep_cma_case 2026-04-30 R3'

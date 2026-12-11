@@ -14,11 +14,11 @@ export const CensusMovementPatientIdentity: React.FC<CensusMovementPatientIdenti
   identifier,
   admissionDate,
 }) => (
-  <td className="min-w-52 p-2 align-middle">
-    <div className="break-words text-[13px] font-semibold leading-4 text-slate-700">
+  <td className="min-w-48 py-1.5 px-2.5 align-middle">
+    <div className="break-words text-[12.5px] font-semibold leading-4 text-slate-800">
       {formatCensusPatientName(name) || '—'}
     </div>
-    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-tight text-slate-500">
+    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-tight text-slate-400">
       <span className="whitespace-nowrap tabular-nums">{identifier || '—'}</span>
       {admissionDate ? (
         <span className="whitespace-nowrap">FI: {formatDateDDMMYYYY(admissionDate)}</span>

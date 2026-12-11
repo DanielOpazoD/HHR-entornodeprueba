@@ -11,9 +11,9 @@ export const CensusMovementEpicrisisButton: React.FC<{
     onClick={onClick}
     aria-label={`Ver epicrisis de ${patientName}`}
     title="Consultar epicrisis en Eloísa"
-    className={`${MOVEMENT_ACTION_BUTTON_CLASS} gap-1.5 px-2.5 text-xs font-semibold`}
+    className={`${MOVEMENT_ACTION_BUTTON_CLASS} gap-1 px-2 text-[11px] font-medium`}
   >
-    <FileText size={14} aria-hidden="true" />
+    <FileText size={12} aria-hidden="true" />
     Epicrisis
   </button>
 );

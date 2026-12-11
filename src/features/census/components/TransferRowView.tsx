@@ -29,7 +29,7 @@ export const TransferRowView: React.FC<TransferRowViewProps> = ({
 }) => (
   <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50 print:border-slate-300">
     <CensusMovementPrimaryCells viewModel={viewModel} showBedType={false} />
-    <td className="p-2 text-slate-600">
+    <td className="py-1.5 px-2.5 text-xs text-slate-600">
       {onSaveField ? (
         <TransferInlineField
           label="Medio de traslado"
@@ -41,7 +41,7 @@ export const TransferRowView: React.FC<TransferRowViewProps> = ({
         viewModel.evacuationMethodLabel.trim() || UNREPORTED_MOVEMENT_VALUE
       )}
     </td>
-    <td className="p-2 text-slate-600">
+    <td className="py-1.5 px-2.5 text-xs text-slate-600">
       <div>
         {onSaveField ? (
           <TransferInlineField
@@ -81,9 +81,9 @@ export const TransferRowView: React.FC<TransferRowViewProps> = ({
           type="button"
           onClick={onOpenPaperwork}
           aria-label={`Formularios de traslado de ${viewModel.patientName}`}
-          className={`${MOVEMENT_ACTION_BUTTON_CLASS} gap-1.5 px-2.5 text-xs font-semibold`}
+          className={`${MOVEMENT_ACTION_BUTTON_CLASS} gap-1 px-2 text-[11px] font-medium`}
         >
-          <ClipboardList size={14} aria-hidden="true" />
+          <ClipboardList size={12} aria-hidden="true" />
           Formularios
         </button>
       )}

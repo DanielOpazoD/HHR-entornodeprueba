@@ -1,7 +1,6 @@
 export type CensusMovementActionKind =
   | 'undo'
   | 'viewDocuments'
-  | 'hospitalizationReports'
   | 'edit'
   | 'delete'
   | 'convert'

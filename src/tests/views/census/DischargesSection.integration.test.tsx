@@ -144,6 +144,10 @@ describe('DischargesSection integration', () => {
         </UIProvider>
       );
       fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+      const moreButton = screen.queryByRole('button', { name: 'Más opciones' });
+      if (moreButton) {
+        fireEvent.click(moreButton);
+      }
       fireEvent.click(await screen.findByRole('menuitem', { name: 'Paciente no válido' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Sí, eliminar' }));
     };
