@@ -9,6 +9,7 @@ import { parseHistoryScales } from './mapping/parseHistoryScales';
 import { parseEvaluationScales } from './mapping/parseEvaluationScales';
 import { mergeScaleSources } from './mapping/mergeScaleSources';
 import { parseVitalSigns } from './mapping/parseVitalSigns';
+import { mergeVitalSources, parseHistoryVitalSigns } from './mapping/parseHistoryVitalSigns';
 import { parseClinicalAlerts } from './mapping/parseClinicalAlerts';
 import { mergeReportVitals } from './domain/mergeReportVitals';
 import { inferNursingShifts, type NursingActivityObservation } from './domain/inferNursingShifts';
@@ -329,18 +330,25 @@ export const runClinicalFill = async (
     }
 
     try {
-      if (formsResult.status === 'fulfilled' && !formsReadError) {
-        const vitals = parseVitalSigns(forms);
+      const historyVitals =
+        historyResult.status === 'fulfilled' && !historyReadError
+          ? parseHistoryVitalSigns(historyResult.value.vitalEvents)
+          : [];
+      const formVitals = formsAuthoritative ? parseVitalSigns(forms) : [];
+      const vitals = mergeVitalSources(formVitals, historyVitals);
+      if (formsAuthoritative || (historyAuthoritative && historyVitals.length > 0)) {
         merged = carryover?.verifyCarriedVitals(merged, vitals) ?? merged;
         merged = mergeReportVitals(merged, vitals, fecha);
-        recordIncrementalFacts(
-          'vitals',
-          vitals.map(vital => ({
-            sourceId: vital.sourceEventId,
-            watermark: vital.sourceEventId ?? `${vital.recordedDate}|${vital.recordedAt}`,
-            value: vital,
-          }))
-        );
+        if (formsAuthoritative) {
+          recordIncrementalFacts(
+            'vitals',
+            vitals.map(vital => ({
+              sourceId: vital.sourceEventId,
+              watermark: vital.sourceEventId ?? `${vital.recordedDate}|${vital.recordedAt}`,
+              value: vital,
+            }))
+          );
+        }
       }
     } catch (error) {
       reportPatientError('vitals', message(error));

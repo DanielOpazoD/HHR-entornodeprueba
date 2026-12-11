@@ -12,6 +12,18 @@ export interface RayenHistoryScaleEvent {
   evaluationInstrumentsResume: unknown[];
 }
 
+/**
+ * Un evento del historial clínico con signos vitales (`vitalSignObsResume` o
+ * filas de signos vitales en `evaluationInstrumentsResume`). Rescata los
+ * controles cuando Eloísa deja vacío `encounterFormEntry` (`VITAL_SIGNS`).
+ */
+export interface RayenHistoryVitalEvent {
+  encounterEventId?: string | number;
+  publishDatetime: string;
+  vitalSignObsResume?: unknown[];
+  evaluationInstrumentsResume?: unknown[];
+}
+
 /** Resultado de la lectura de dispositivos de un paciente (idéntico al canal individual). */
 export interface RayenDeviceReportResult extends ClinicalReadFailure {
   entries?: RayenInvasiveDeviceEntry[];
@@ -19,10 +31,12 @@ export interface RayenDeviceReportResult extends ClinicalReadFailure {
   source?: 'json' | 'pdf';
 }
 
-/** Resultado del historial de escalas de un paciente (idéntico al canal individual). */
+/** Resultado del historial de escalas y signos vitales de un paciente (idéntico al canal individual). */
 export interface RayenHistoryScalesResult extends ClinicalReadFailure {
   events: RayenHistoryScaleEvent[];
   nursingActivity: RayenNursingActivity[];
+  /** Ausente en extensiones anteriores a 0.48.455: mantiene compatibilidad con `forms`. */
+  vitalEvents?: RayenHistoryVitalEvent[];
   effectiveLookbackDays?: number;
   coverageWindowStartIsoDay?: string;
   coverageWindowEndIsoDay?: string;

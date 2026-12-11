@@ -7,6 +7,7 @@ import type { ClinicalIncrementalMetrics } from '../domain/clinicalIncrementalSy
 import type { DeviceTextItem } from '../mapping/parseInvasiveDevices';
 import type { RayenInvasiveDeviceEntry } from '../mapping/mapDeviceToInstance';
 import type { RayenHistoryScaleEvent } from '../bridge/rayenImportBridge';
+import type { RayenHistoryVitalEvent } from './patientClinicalBundle';
 import type { RayenCudyrCategoriesResponse } from './rayenCudyr';
 import type { NursingStaffingProposal, RayenNursingActivity } from './nursingShiftInference';
 import type {
@@ -62,6 +63,7 @@ export interface ClinicalFillDeps {
   ) => Promise<{
     events: RayenHistoryScaleEvent[];
     nursingActivity?: RayenNursingActivity[];
+    vitalEvents?: RayenHistoryVitalEvent[];
     effectiveLookbackDays?: number;
     coverageWindowStartIsoDay?: string;
     coverageWindowEndIsoDay?: string;
