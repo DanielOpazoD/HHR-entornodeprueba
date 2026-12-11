@@ -1,40 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const setDoc = vi.fn();
-const getDoc = vi.fn();
-const loggerMocks = vi.hoisted(() => ({
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  debug: vi.fn(),
-}));
-
-vi.mock('firebase/firestore', () => ({
-  doc: vi.fn((_db, path: string, id: string) => `${path}/${id}`),
-  setDoc: (...args: unknown[]) => setDoc(...args),
-  getDoc: (...args: unknown[]) => getDoc(...args),
-}));
-
-vi.mock('@/constants/firestorePaths', () => ({
-  getLabResultsPath: () => 'hospitals/test/labResults',
-}));
-
-vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
-  defaultFirestoreServiceRuntime: {
-    getDb: () => ({ id: 'db' }),
-    ready: Promise.resolve(),
-  },
-}));
-
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock(loggerMocks);
-});
-
+import { beforeEach, describe, expect, it } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { getLabResults, saveLabResults } from '@/features/laboratory/services/labFirestoreService';
 import type { SyslabExamDetail, SyslabExamItem } from '@/types/domain/labExamTypes';
 
-describe('labFirestoreService', () => {
+describe('labFirestoreService (session-scoped memory cache)', () => {
   const exams: SyslabExamItem[] = [
     {
       id: '43091921',
@@ -45,9 +14,18 @@ describe('labFirestoreService', () => {
       origin: 'HOSPITALIZADO',
       exams: ['QUIMICA/ORINA'],
     },
+    {
+      id: '43091922',
+      link: 'http://10.4.69.90/syslab/detalleexamenes.php?id=43091922',
+      date: '20/04/2026',
+      time: '08:15:00',
+      patientName: 'RAUL ARAKI',
+      origin: 'HOSPITALIZADO',
+      exams: ['HEMOGRAMA'],
+    },
   ];
 
-  const details: SyslabExamDetail[] = [
+  const firstDetail: SyslabExamDetail[] = [
     {
       url: exams[0].link!,
       findings: [
@@ -62,39 +40,47 @@ describe('labFirestoreService', () => {
     },
   ];
 
+  const secondDetail: SyslabExamDetail[] = [
+    {
+      url: exams[1].link!,
+      findings: [
+        {
+          section: 'HEMOGRAMA',
+          analysis: 'Hemoglobina',
+          result: '13.4',
+          unit: 'g/dL',
+          refValue: '12-16',
+        },
+      ],
+    },
+  ];
+
   beforeEach(() => {
-    vi.clearAllMocks();
-    setDoc.mockResolvedValue(undefined);
+    setSessionGeneration('session-lab-reset');
+    setSessionGeneration('session-lab-a');
   });
 
-  it('rejects a failed read instead of reporting a missing document', async () => {
-    const error = new Error('cache unavailable');
-    getDoc.mockRejectedValueOnce(error);
-    await expect(getLabResults('11.111.111-1')).rejects.toBe(error);
-  });
-
-  it('returns null only for a successfully read missing document', async () => {
-    getDoc.mockResolvedValueOnce({ exists: () => false });
+  it('returns null when no lab results have been cached for the patient in this session', async () => {
     await expect(getLabResults('11.111.111-1')).resolves.toBeNull();
   });
 
-  it('rejects an invalid document instead of reporting no exams', async () => {
-    getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({}) });
-    await expect(getLabResults('11.111.111-1')).rejects.toThrow('Invalid lab results document');
+  it('caches and merges parsed exams by normalized RUT within the active session', async () => {
+    await saveLabResults('1.000.116-1', 'Raul Araki', firstDetail, exams);
+    await saveLabResults('1000116-1', 'Raul Araki', secondDetail, exams);
+
+    const cached = await getLabResults('1.000.116-1');
+    expect(cached).toMatchObject({
+      rut: '1000116-1',
+      patientName: 'Raul Araki',
+    });
+    expect(Object.keys(cached?.exams ?? {}).sort()).toEqual(['43091921', '43091922']);
   });
 
-  it('downgrades permission-denied cache writes to a warning without logging patient RUT', async () => {
-    setDoc.mockRejectedValue({ code: 'permission-denied' });
+  it('clears cached patient lab results synchronously when the session changes', async () => {
+    await saveLabResults('1.000.116-1', 'Raul Araki', firstDetail, exams);
+    expect(await getLabResults('1.000.116-1')).not.toBeNull();
 
-    await saveLabResults('1.000.116-1', 'Raul Araki', details, exams);
-
-    expect(loggerMocks.warn).toHaveBeenCalledWith(
-      'Lab results persisted only in memory because Firestore rejected the cache write',
-      { code: 'permission-denied' }
-    );
-    expect(loggerMocks.error).not.toHaveBeenCalledWith(
-      'Failed to save lab results to Firestore',
-      expect.anything()
-    );
+    setSessionGeneration('session-lab-b');
+    expect(await getLabResults('1.000.116-1')).toBeNull();
   });
 });

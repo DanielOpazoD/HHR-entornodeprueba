@@ -93,78 +93,77 @@ describe('dailyRecordBackgroundMasterSyncController', () => {
       setSessionGeneration(null);
     });
 
-    it('syncs bed patients, discharges, transfers, and admission backfill in the background', async () => {
-      const upsertSpy = vi
-        .spyOn(PatientMasterRepository, 'upsertPatient')
-        .mockResolvedValue(undefined);
-      const appendSpy = vi
-        .spyOn(PatientMasterRepository, 'appendHospitalizationEvent')
+    it('syncs bed patients, discharges, transfers, and admission backfill in one deduplicated batch', async () => {
+      const batchSpy = vi
+        .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
         .mockResolvedValue(undefined);
 
       const record = createRecord();
 
       syncPatientsToMasterInBackground(record);
-
-      expect(upsertSpy).not.toHaveBeenCalled();
-      expect(appendSpy).not.toHaveBeenCalled();
+      expect(batchSpy).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(1000);
 
-      expect(upsertSpy).toHaveBeenCalledTimes(1);
-      expect(upsertSpy).toHaveBeenCalledWith({
-        rut: '1-9',
-        fullName: 'Paciente en cama',
-        birthDate: '1980-01-01',
-        forecast: 'Fonasa',
-        gender: 'Femenino',
-      });
-
-      expect(appendSpy).toHaveBeenCalledTimes(5);
-      expect(appendSpy).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({ rut: '1-9', fullName: 'Paciente en cama' }),
-        expect.objectContaining({ type: 'Ingreso', date: '2026-04-10', bedName: 'R1' }),
-        { lastAdmission: '2026-04-10' }
-      );
-      expect(appendSpy).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({ rut: '2-7', fullName: 'Paciente alta' }),
-        expect.objectContaining({ type: 'Egreso', date: '2026-04-14', bedName: 'R2' }),
-        { lastDischarge: '2026-04-14', vitalStatus: 'Fallecido' }
-      );
-      expect(appendSpy).toHaveBeenNthCalledWith(
-        3,
-        expect.objectContaining({ rut: '2-7', fullName: 'Paciente alta' }),
-        expect.objectContaining({ type: 'Ingreso', date: '2026-04-09', bedName: 'R2' }),
-        { lastAdmission: '2026-04-09' }
-      );
-      expect(appendSpy).toHaveBeenNthCalledWith(
-        4,
-        expect.objectContaining({ rut: '3-5', fullName: 'Paciente traslado' }),
+      expect(batchSpy).toHaveBeenCalledTimes(1);
+      expect(batchSpy).toHaveBeenCalledWith([
         expect.objectContaining({
-          type: 'Traslado',
-          date: '2026-04-14',
-          bedName: 'R3',
-          receivingCenter: 'Hospital Base',
+          rut: '1-9',
+          fullName: 'Paciente en cama',
+          birthDate: '1980-01-01',
+          forecast: 'Fonasa',
+          gender: 'Femenino',
+          lastAdmission: '2026-04-10',
+          events: [expect.objectContaining({ type: 'Ingreso', date: '2026-04-10', bedName: 'R1' })],
         }),
-        undefined
-      );
-      expect(appendSpy).toHaveBeenNthCalledWith(
-        5,
-        expect.objectContaining({ rut: '3-5', fullName: 'Paciente traslado' }),
-        expect.objectContaining({ type: 'Ingreso', date: '2026-04-08', bedName: 'R3' }),
-        { lastAdmission: '2026-04-08' }
-      );
+        expect.objectContaining({
+          rut: '2-7',
+          fullName: 'Paciente alta',
+          lastDischarge: '2026-04-14',
+          lastAdmission: '2026-04-09',
+          vitalStatus: 'Fallecido',
+          events: [
+            expect.objectContaining({ type: 'Egreso', date: '2026-04-14', bedName: 'R2' }),
+            expect.objectContaining({ type: 'Ingreso', date: '2026-04-09', bedName: 'R2' }),
+          ],
+        }),
+        expect.objectContaining({
+          rut: '3-5',
+          fullName: 'Paciente traslado',
+          lastAdmission: '2026-04-08',
+          events: [
+            expect.objectContaining({
+              type: 'Traslado',
+              date: '2026-04-14',
+              bedName: 'R3',
+              receivingCenter: 'Hospital Base',
+            }),
+            expect.objectContaining({ type: 'Ingreso', date: '2026-04-08', bedName: 'R3' }),
+          ],
+        }),
+      ]);
+
+      // Second identical save in the same session skips all redundant writes.
+      syncPatientsToMasterInBackground(record);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(batchSpy).toHaveBeenCalledTimes(1);
+
+      // Updating 1 bed syncs only that changed patient.
+      const updatedRecord = createRecord();
+      updatedRecord.beds.R1.clinicalEpisodeId = '141180';
+      syncPatientsToMasterInBackground(updatedRecord);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(batchSpy).toHaveBeenCalledTimes(2);
+      expect(batchSpy).toHaveBeenLastCalledWith([
+        expect.objectContaining({ rut: '1-9', lastClinicalEpisodeId: '141180' }),
+      ]);
     });
 
     it.each(['owner', 'epoch', 'logout-login'])(
       'stops before the timer after %s changes',
       async change => {
-        const upsert = vi
-          .spyOn(PatientMasterRepository, 'upsertPatient')
-          .mockResolvedValue(undefined);
-        const append = vi
-          .spyOn(PatientMasterRepository, 'appendHospitalizationEvent')
+        const batchSpy = vi
+          .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
           .mockResolvedValue(undefined);
         syncPatientsToMasterInBackground(createRecord());
         if (change === 'owner') localStorage.setItem(SESSION_OWNER_KEY, 'user:synthetic-B');
@@ -174,52 +173,41 @@ describe('dailyRecordBackgroundMasterSyncController', () => {
           setSessionGeneration('synthetic-A');
         }
         await vi.advanceTimersByTimeAsync(1000);
-        expect(upsert).not.toHaveBeenCalled();
-        expect(append).not.toHaveBeenCalled();
+        expect(batchSpy).not.toHaveBeenCalled();
       }
     );
 
-    it('keeps an upsert already sent and prevents later admissions and movements', async () => {
+    it('clears cached session fingerprints on session change and does not cache failed or superseded batches', async () => {
       let finish!: () => void;
-      const upsert = vi.spyOn(PatientMasterRepository, 'upsertPatient').mockImplementation(
-        () =>
-          new Promise<void>(resolve => {
-            finish = resolve;
-          })
-      );
-      const append = vi
-        .spyOn(PatientMasterRepository, 'appendHospitalizationEvent')
+      const batchSpy = vi
+        .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>(resolve => {
+              finish = resolve;
+            })
+        )
         .mockResolvedValue(undefined);
+
       syncPatientsToMasterInBackground(createRecord());
       await vi.advanceTimersByTimeAsync(1000);
-      expect(upsert).toHaveBeenCalledTimes(1);
+      expect(batchSpy).toHaveBeenCalledTimes(1);
+
       setSessionGeneration('synthetic-B');
       finish();
       await vi.advanceTimersByTimeAsync(0);
-      expect(append).not.toHaveBeenCalled();
+
+      // New session must sync freshly without reusing previous session fingerprints.
+      syncPatientsToMasterInBackground(createRecord());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(batchSpy).toHaveBeenCalledTimes(2);
     });
 
-    it.each([1, 2, 3, 4])(
-      'stops every later append when session changes during append %s',
-      async count => {
-        const upsert = vi
-          .spyOn(PatientMasterRepository, 'upsertPatient')
-          .mockResolvedValue(undefined);
-        const append = vi
-          .spyOn(PatientMasterRepository, 'appendHospitalizationEvent')
-          .mockImplementation(async () => {
-            if (append.mock.calls.length === count) setSessionGeneration('synthetic-B');
-          });
-        syncPatientsToMasterInBackground(createRecord());
-        await vi.advanceTimersByTimeAsync(1000);
-        expect(upsert).toHaveBeenCalledTimes(1);
-        expect(append).toHaveBeenCalledTimes(count);
-      }
-    );
-
-    it('swallows non-critical background sync failures', async () => {
-      vi.spyOn(PatientMasterRepository, 'upsertPatient').mockRejectedValue(new Error('boom'));
-      const appendSpy = vi.spyOn(PatientMasterRepository, 'appendHospitalizationEvent');
+    it('swallows non-critical background sync failures and allows retry on next save', async () => {
+      const batchSpy = vi
+        .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValueOnce(undefined);
 
       const record: DailyRecord = {
         date: '2026-04-14',
@@ -256,8 +244,12 @@ describe('dailyRecordBackgroundMasterSyncController', () => {
 
       expect(() => syncPatientsToMasterInBackground(record)).not.toThrow();
       await vi.advanceTimersByTimeAsync(1000);
+      expect(batchSpy).toHaveBeenCalledTimes(1);
 
-      expect(appendSpy).not.toHaveBeenCalled();
+      // Failed batch did not poison the session fingerprint cache.
+      syncPatientsToMasterInBackground(record);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(batchSpy).toHaveBeenCalledTimes(2);
     });
   });
 });

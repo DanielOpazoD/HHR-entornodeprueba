@@ -1,4 +1,5 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
@@ -13,12 +14,6 @@ import {
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
-
-type MasterSyncDailyRecordPatient = ReturnType<
-  typeof collectDailyRecordPatientsForMasterSync
->[number];
-type DailyRecordDischarge = NonNullable<DailyRecord['discharges']>[number];
-type DailyRecordTransfer = NonNullable<DailyRecord['transfers']>[number];
 
 type HospitalizationAppendPayload = {
   patient: {
@@ -41,113 +36,123 @@ type HospitalizationSyncPlan = {
   admissionBackfillPayload?: HospitalizationAppendPayload | null;
 };
 
-const appendHospitalizationPayload = async (
-  payload: HospitalizationAppendPayload,
-  isCurrentSession: () => boolean
-) => {
-  if (!isCurrentSession()) return;
-  await PatientMasterRepository.appendHospitalizationEvent(
-    payload.patient,
-    payload.event,
-    payload.extra
-  );
+export interface ConsolidatedMasterSyncEntry {
+  rut: string;
+  fullName: string;
+  birthDate?: string;
+  forecast?: string;
+  gender?: string;
+  lastClinicalEpisodeId?: string;
+  lastAdmission?: string;
+  lastDischarge?: string;
+  vitalStatus?: 'Vivo' | 'Fallecido';
+  events: HospitalizationEvent[];
+}
+
+// Session-scoped fingerprints of already-synced patient payloads so repeated saves of the same
+// census skip redundant writes. Cleared synchronously whenever the session changes.
+const syncedMasterEntryFingerprints = new Map<string, string>();
+onSessionChange(() => {
+  syncedMasterEntryFingerprints.clear();
+});
+
+const mergePayloadIntoEntry = (
+  entriesByRut: Map<string, ConsolidatedMasterSyncEntry>,
+  payload: HospitalizationAppendPayload
+): void => {
+  const rut = payload.patient.rut;
+  if (!rut) return;
+  const current = entriesByRut.get(rut) ?? {
+    rut,
+    fullName: payload.patient.fullName,
+    events: [],
+  };
+  current.fullName = payload.patient.fullName || current.fullName;
+  if (payload.patient.birthDate) current.birthDate = payload.patient.birthDate;
+  if (payload.patient.forecast) current.forecast = payload.patient.forecast;
+  if (payload.patient.gender) current.gender = payload.patient.gender;
+  if (payload.extra?.lastAdmission) current.lastAdmission = payload.extra.lastAdmission;
+  if (payload.extra?.lastDischarge) current.lastDischarge = payload.extra.lastDischarge;
+  if (payload.extra?.vitalStatus) current.vitalStatus = payload.extra.vitalStatus;
+  current.events.push(payload.event);
+  entriesByRut.set(rut, current);
 };
 
-const appendHospitalizationSyncPlan = async (
-  syncPlan: HospitalizationSyncPlan | null,
-  isCurrentSession: () => boolean
-) => {
-  if (!syncPlan) {
-    return;
-  }
-
-  await appendHospitalizationPayload(syncPlan.appendPayload, isCurrentSession);
-
+const mergeSyncPlanIntoEntries = (
+  entriesByRut: Map<string, ConsolidatedMasterSyncEntry>,
+  syncPlan: HospitalizationSyncPlan | null
+): void => {
+  if (!syncPlan) return;
+  mergePayloadIntoEntry(entriesByRut, syncPlan.appendPayload);
   if (syncPlan.admissionBackfillPayload) {
-    await appendHospitalizationPayload(syncPlan.admissionBackfillPayload, isCurrentSession);
+    mergePayloadIntoEntry(entriesByRut, syncPlan.admissionBackfillPayload);
   }
 };
 
-const syncHospitalizationPlansToMaster = async <T>(
-  items: T[],
-  buildSyncPlan: (item: T) => HospitalizationSyncPlan | null,
-  isCurrentSession: () => boolean
-) => {
-  for (const item of items) {
-    if (!isCurrentSession()) return;
-    await appendHospitalizationSyncPlan(buildSyncPlan(item), isCurrentSession);
+const buildConsolidatedMasterSyncEntries = (record: DailyRecord): ConsolidatedMasterSyncEntry[] => {
+  const entriesByRut = new Map<string, ConsolidatedMasterSyncEntry>();
+  const patientsToSync = collectDailyRecordPatientsForMasterSync(record);
+  const bedPatientRuts = new Set(patientsToSync.map(p => p.rut));
+
+  for (const patient of patientsToSync) {
+    const seed = buildPatientMasterSeed({
+      rut: patient.rut!,
+      fullName: patient.patientName!,
+      birthDate: patient.birthDate,
+      forecast: patient.insurance,
+      gender: patient.biologicalSex,
+      // Capture the Rayen encId from the active census on every save, so a late-arriving id
+      // (synced after admission) is still recorded before the patient is discharged.
+      clinicalEpisodeId: patient.clinicalEpisodeId,
+    });
+    const current = entriesByRut.get(seed.rut) ?? {
+      rut: seed.rut,
+      fullName: seed.fullName,
+      events: [],
+    };
+    current.fullName = seed.fullName || current.fullName;
+    if (seed.birthDate) current.birthDate = seed.birthDate;
+    if (seed.forecast) current.forecast = seed.forecast;
+    if (seed.gender) current.gender = seed.gender;
+    if (seed.lastClinicalEpisodeId) current.lastClinicalEpisodeId = seed.lastClinicalEpisodeId;
+    entriesByRut.set(seed.rut, current);
+
+    mergeSyncPlanIntoEntries(entriesByRut, buildAdmissionHospitalizationSyncPlan(patient));
   }
-};
 
-const syncBedPatientsToMaster = async (
-  patientsToSync: MasterSyncDailyRecordPatient[],
-  isCurrentSession: () => boolean
-) => {
-  await Promise.all(
-    patientsToSync.map(patient => {
-      if (!isCurrentSession()) return;
-      return PatientMasterRepository.upsertPatient(
-        buildPatientMasterSeed({
-          rut: patient.rut!,
-          fullName: patient.patientName!,
-          birthDate: patient.birthDate,
-          forecast: patient.insurance,
-          gender: patient.biologicalSex,
-          // Capture the Rayen encId from the active census on every save, so a late-arriving id
-          // (synced after admission) is still recorded before the patient is discharged.
-          clinicalEpisodeId: patient.clinicalEpisodeId,
-        })
-      );
-    })
-  );
-
-  await syncHospitalizationPlansToMaster(
-    patientsToSync,
-    patient => buildAdmissionHospitalizationSyncPlan(patient),
-    isCurrentSession
-  );
-};
-
-const syncDischargesToMaster = async (
-  record: DailyRecord,
-  existingBedPatientRuts: Set<string>,
-  discharges: DailyRecordDischarge[],
-  isCurrentSession: () => boolean
-) => {
-  await syncHospitalizationPlansToMaster(
-    discharges,
-    discharge =>
+  for (const discharge of getActiveDischarges(record.discharges)) {
+    mergeSyncPlanIntoEntries(
+      entriesByRut,
       buildDischargeHospitalizationSyncPlan({
-        existingBedPatientRuts,
+        existingBedPatientRuts: bedPatientRuts,
         recordDate: record.date,
         discharge,
-      }),
-    isCurrentSession
-  );
-};
+      })
+    );
+  }
 
-const syncTransfersToMaster = async (
-  record: DailyRecord,
-  existingBedPatientRuts: Set<string>,
-  transfers: DailyRecordTransfer[],
-  isCurrentSession: () => boolean
-) => {
-  await syncHospitalizationPlansToMaster(
-    transfers,
-    transfer =>
+  for (const transfer of getActiveTransfers(record.transfers)) {
+    mergeSyncPlanIntoEntries(
+      entriesByRut,
       buildTransferHospitalizationSyncPlan({
-        existingBedPatientRuts,
+        existingBedPatientRuts: bedPatientRuts,
         recordDate: record.date,
         transfer,
-      }),
-    isCurrentSession
-  );
+      })
+    );
+  }
+
+  return Array.from(entriesByRut.values());
 };
+
+const computeEntryFingerprint = (entry: ConsolidatedMasterSyncEntry): string =>
+  JSON.stringify(entry);
 
 /**
  * Real-time sync of patient master index when a daily record is saved.
  *
- * Runs in the background (non-blocking, fire-and-forget) and syncs:
+ * Runs in the background (non-blocking, fire-and-forget) in a single deduplicated Firestore
+ * writeBatch per save (instead of serial per-patient writes) and syncs:
  *  1. Demographics for patients currently in beds
  *  2. Ingreso events for patients in beds
  *  3. Egreso events from discharges
@@ -158,21 +163,31 @@ export const syncPatientsToMasterInBackground = (record: DailyRecord): void => {
 
   setTimeout(async () => {
     try {
-      const patientsToSync = collectDailyRecordPatientsForMasterSync(record);
-      const bedPatientRuts = new Set(patientsToSync.map(p => p.rut));
-      await syncBedPatientsToMaster(patientsToSync, isCurrentSession);
-      await syncDischargesToMaster(
-        record,
-        bedPatientRuts,
-        getActiveDischarges(record.discharges),
-        isCurrentSession
-      );
-      await syncTransfersToMaster(
-        record,
-        bedPatientRuts,
-        getActiveTransfers(record.transfers),
-        isCurrentSession
-      );
+      if (!isCurrentSession()) return;
+      const entries = buildConsolidatedMasterSyncEntries(record);
+      const changedEntries: Array<{ entry: ConsolidatedMasterSyncEntry; fingerprint: string }> = [];
+
+      for (const entry of entries) {
+        const fingerprint = computeEntryFingerprint(entry);
+        if (syncedMasterEntryFingerprints.get(entry.rut) !== fingerprint) {
+          changedEntries.push({ entry, fingerprint });
+        }
+      }
+
+      if (
+        changedEntries.length === 0 ||
+        !isCurrentSession() ||
+        typeof PatientMasterRepository.batchSyncMasterEntries !== 'function'
+      ) {
+        return;
+      }
+
+      await PatientMasterRepository.batchSyncMasterEntries(changedEntries.map(item => item.entry));
+
+      if (!isCurrentSession()) return;
+      for (const { entry, fingerprint } of changedEntries) {
+        syncedMasterEntryFingerprints.set(entry.rut, fingerprint);
+      }
     } catch {
       // intentionally ignored (non-critical background sync)
     }
