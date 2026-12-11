@@ -38,7 +38,11 @@ describe('chunkingPolicy', () => {
         '/repo/node_modules/react/index.js',
       ],
       '/repo/src/shared/runtime/perfAudit.ts': [],
-      '/repo/src/App.tsx': ['/repo/src/config/queryClient.ts'],
+      '/repo/src/App.tsx': [
+        '/repo/src/config/queryClient.ts',
+        '/repo/src/services/runtime/createCachedRuntimeLoader.ts',
+        '/repo/src/services/firebase-runtime/santiagoCallableRouter.ts',
+      ],
       '/repo/src/config/queryClient.ts': [],
       '/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx': [
         '/repo/src/shared/runtime/perfAudit.ts',
@@ -55,6 +59,13 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/src/index.tsx', graph)).toBeUndefined();
     expect(chunkForModule('/repo/src/shared/runtime/perfAudit.ts', graph)).toBe('app-bootstrap');
     expect(chunkForModule('/repo/src/config/queryClient.ts', graph)).toBe('App');
+    // The callable router imports functionsRuntime from App. Splitting it off creates a cycle.
+    expect(
+      chunkForModule('/repo/src/services/firebase-runtime/santiagoCallableRouter.ts', graph)
+    ).toBe('App');
+    expect(chunkForModule('/repo/src/services/runtime/createCachedRuntimeLoader.ts', graph)).toBe(
+      'App'
+    );
     expect(chunkForModule('/repo/node_modules/react/index.js', graph)).toBe('vendor-react');
     expect(chunkForModule('/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx', graph)).toBe(
       'app-authenticated-shell'
@@ -99,7 +110,6 @@ describe('chunkingPolicy', () => {
       'vendor-firebase-app-check'
     );
     for (const shared of [
-      'src/services/runtime/createCachedRuntimeLoader.ts',
       'src/services/pdf/pdfJsTextRuntime.ts',
       'src/services/pdf/pdfTextExtractionRuntime.ts',
       'src/services/transport/extensionRequestChannel.ts',

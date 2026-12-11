@@ -153,8 +153,6 @@ const resolveOfflineSharedChunk = (
 };
 
 const SHARED_RUNTIME_LOADERS = [
-  '/src/services/runtime/createCachedRuntimeLoader.ts',
-  '/src/services/firebase-runtime/santiagoCallableRouter.ts',
   '/src/services/pdf/pdfJsTextRuntime.ts',
   '/src/services/pdf/pdfTextExtractionRuntime.ts',
   '/src/services/transport/extensionRequestChannel.ts',
