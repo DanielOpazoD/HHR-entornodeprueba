@@ -19,7 +19,7 @@ export const CensusMovementPrimaryCells: React.FC<CensusMovementPrimaryCellsProp
   showBedType = true,
 }) => (
   <>
-    <td className="p-2 font-medium text-slate-700">
+    <td className="py-1.5 px-2.5 text-xs font-medium text-slate-700 whitespace-nowrap">
       {viewModel.bedName}
       {showBedType ? (
         <span className="text-[10px] text-slate-400"> ({viewModel.bedType})</span>
@@ -30,7 +30,7 @@ export const CensusMovementPrimaryCells: React.FC<CensusMovementPrimaryCellsProp
       identifier={viewModel.rut}
       admissionDate={viewModel.admissionDate}
     />
-    <td className="p-2 text-slate-600">
+    <td className="py-1.5 px-2.5 text-xs text-slate-600">
       {viewModel.diagnosis.trim() ? viewModel.diagnosis : UNREPORTED_MOVEMENT_VALUE}
     </td>
   </>

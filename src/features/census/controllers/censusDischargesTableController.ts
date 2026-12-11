@@ -1,4 +1,3 @@
-import { hasNonRutLetter, normalizeRut } from '@/utils/rutUtils';
 import type { DischargeData } from '@/types/domain/movements';
 import { buildCensusMovementTableHeaders } from './censusMovementTableHeaders';
 import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
@@ -13,13 +12,12 @@ import {
 export const DISCHARGES_TABLE_HEADERS = buildCensusMovementTableHeaders(['Tipo Alta', 'Estado']);
 
 export const getDischargeStatusBadgeClassName = (status: DischargeData['status']): string => {
-  return status === 'Fallecido' ? 'bg-black text-white' : 'bg-green-100 text-green-700';
+  return status === 'Fallecido' ? 'bg-slate-900 text-white' : 'bg-emerald-50 text-emerald-700';
 };
 
 interface DischargeRowActionHandlers {
   undoDischarge: (id: string) => void;
   viewClinicalDocuments: (discharge: DischargeData) => void;
-  openHospitalizationReports: (discharge: DischargeData) => void;
   editDischarge: (discharge: DischargeData) => void;
   deleteDischarge: (id: string) => void;
   convertDischargeToCma: (id: string) => void;
@@ -36,26 +34,15 @@ export const buildDischargeRowActions = (
     onEdit: handlers.editDischarge,
     onDelete: handlers.deleteDischarge,
   });
-  const actions = [
+  const actions: CensusMovementActionDescriptor[] = [
     undoAction,
     {
-      kind: 'viewDocuments' as const,
-      title: 'Visualizar documentos clínicos',
+      kind: 'viewDocuments',
+      title: 'Documentos clínicos',
       onClick: () => handlers.viewClinicalDocuments(discharge),
     },
+    editAction,
   ];
-
-  if (
-    !hasNonRutLetter(discharge.rut || '') &&
-    /^[0-9]{6,8}[0-9K]$/.test(normalizeRut(discharge.rut))
-  ) {
-    actions.push({
-      kind: 'hospitalizationReports' as const,
-      title: 'Informes de hospitalización',
-      onClick: () => handlers.openHospitalizationReports(discharge),
-    });
-  }
-  actions.push(editAction);
 
   if (canReclassifyHomeDischarge(discharge)) {
     if (handlers.convertDischargeToTransfer) {

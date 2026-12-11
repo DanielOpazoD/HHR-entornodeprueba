@@ -70,7 +70,7 @@ export const CensusMovementSectionLayout: React.FC<CensusMovementSectionLayoutPr
         >
           <table
             className={clsx(
-              'w-full text-left text-xs [&_td]:px-3 [&_td]:align-middle [&_td]:break-words',
+              'w-full text-left text-xs [&_td]:px-2.5 [&_td]:align-middle [&_td]:break-words',
               tableClassName
             )}
           >
@@ -80,7 +80,7 @@ export const CensusMovementSectionLayout: React.FC<CensusMovementSectionLayoutPr
                   <th
                     key={header.label}
                     scope="col"
-                    className={clsx('px-3 py-1.5', header.className)}
+                    className={clsx('px-2.5 py-1.5', header.className)}
                   >
                     {header.label}
                   </th>

@@ -1,5 +1,4 @@
 import React from 'react';
-import { Clock3 } from 'lucide-react';
 import { resolveMovementDateTimeDisplayValue } from '@/features/census/controllers/censusMovementDatePresentationController';
 import { useCensusMovementActionsCellModel } from '@/features/census/hooks/useCensusMovementActionsCellModel';
 import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
@@ -25,14 +24,9 @@ export const CensusMovementDateTimeCell: React.FC<CensusMovementDateTimeCellProp
   const displayValue = resolveMovementDateTimeDisplayValue(recordDate, movementDate, movementTime);
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="min-w-20 px-1 py-0.5 tabular-nums">
-        <div className="flex items-center justify-center gap-1 text-[12px] font-semibold text-slate-700 leading-tight">
-          <span>{displayValue.timeLabel}</span>
-          <Clock3 size={11} className="text-slate-500" />
-        </div>
-        <div className="text-[10px] text-slate-500 leading-tight">({displayValue.dateLabel})</div>
-      </div>
+    <div className="inline-flex items-baseline justify-center gap-1 whitespace-nowrap tabular-nums leading-tight">
+      <span className="text-[11px] font-semibold text-slate-700">{displayValue.timeLabel}</span>
+      <span className="text-[10px] text-slate-400">{displayValue.dateLabel}</span>
     </div>
   );
 };
@@ -51,8 +45,8 @@ export const CensusMovementActionsCell: React.FC<CensusMovementActionsCellProps>
   const actionViewModels = useCensusMovementActionsCellModel(actions);
 
   return (
-    <td className="p-2 print:hidden align-middle">
-      <div className="flex flex-wrap items-center justify-end gap-2 h-full">
+    <td className="py-1.5 px-2.5 print:hidden align-middle">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 h-full">
         <CensusMovementActionsMenu actions={actionViewModels} context={context} />
         {children}
       </div>
@@ -87,21 +81,23 @@ export const CensusMovementDateActionsCells: React.FC<CensusMovementDateActionsC
   children,
 }) => (
   <>
-    <td className="p-2 text-center align-middle">
-      <CensusMovementDateTimeCell
-        recordDate={recordDate}
-        movementDate={movementDate}
-        movementTime={movementTime}
-      />
-      {movementProvenance && statisticalDischargeReport ? (
-        <StatisticalDischargeProvenanceBadge
-          provenance={movementProvenance}
-          clinicalEpisodeId={statisticalDischargeReport.clinicalEpisodeId}
-          patientName={statisticalDischargeReport.patientName}
+    <td className="py-1.5 px-2.5 text-center align-middle">
+      <div className="flex flex-col items-center gap-0.5">
+        <CensusMovementDateTimeCell
+          recordDate={recordDate}
+          movementDate={movementDate}
+          movementTime={movementTime}
         />
-      ) : (
-        <MovementProvenanceBadge provenance={movementProvenance} />
-      )}
+        {movementProvenance && statisticalDischargeReport ? (
+          <StatisticalDischargeProvenanceBadge
+            provenance={movementProvenance}
+            clinicalEpisodeId={statisticalDischargeReport.clinicalEpisodeId}
+            patientName={statisticalDischargeReport.patientName}
+          />
+        ) : (
+          <MovementProvenanceBadge provenance={movementProvenance} />
+        )}
+      </div>
     </td>
     <CensusMovementActionsCell actions={actions} context={context}>
       {children}

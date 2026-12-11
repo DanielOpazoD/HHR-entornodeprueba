@@ -55,7 +55,7 @@ describe('TransferRow', () => {
       );
       const button = screen.queryByRole('button', { name: /Descargar PDF del egreso/ });
       if (clinicalEpisodeId === '900001') {
-        expect(button).toHaveClass('bg-white');
+        expect(button).toBeInTheDocument();
         fireEvent.click(button!);
         expect(downloadReport).toHaveBeenCalledWith('900001');
       } else {

@@ -42,15 +42,15 @@ export const DischargeRowView: React.FC<DischargeRowViewProps> = ({
         )}
       >
         <CensusMovementPrimaryCells viewModel={viewModel} showBedType={false} />
-        <td className="p-2 text-xs text-slate-500">
+        <td className="py-1.5 px-2.5 text-xs text-slate-500">
           {viewModel.dischargeTypeLabel.trim()
             ? viewModel.dischargeTypeLabel
             : UNREPORTED_MOVEMENT_VALUE}
         </td>
-        <td className="p-2">
+        <td className="py-1.5 px-2.5">
           <span
             className={clsx(
-              'rounded-full px-2 py-1 text-[11px] font-bold print:border print:border-slate-400',
+              'inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none print:border print:border-slate-400',
               viewModel.statusBadgeClassName
             )}
           >

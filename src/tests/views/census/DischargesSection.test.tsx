@@ -95,7 +95,7 @@ describe('DischargesSection', () => {
 
     expect(screen.getByText('John Doe')).toBeInTheDocument();
     expect(screen.getByText('R1')).toBeInTheDocument();
-    expect(screen.getByText('(11-12-2024)')).toBeInTheDocument();
+    expect(screen.getByText('11-12-2024')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /deshacer/i }));
@@ -122,6 +122,7 @@ describe('DischargesSection', () => {
     render(<DischargesSection />);
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /convertir a cma/i }));
 
     await waitFor(() => {
@@ -141,6 +142,7 @@ describe('DischargesSection', () => {
 
     render(<DischargesSection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /convertir a traslado/i }));
 
     await waitFor(() => {

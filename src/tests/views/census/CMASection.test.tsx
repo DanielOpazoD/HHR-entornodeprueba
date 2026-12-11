@@ -229,6 +229,7 @@ describe('CMASection', () => {
 
     render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /convertir a alta domicilio/i }));
 
     await waitFor(() => {
@@ -262,6 +263,7 @@ describe('CMASection', () => {
 
     render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /convertir a traslado/i }));
 
     await waitFor(() => expect(convertCmaToTransfer).toHaveBeenCalledWith('cma-1'));

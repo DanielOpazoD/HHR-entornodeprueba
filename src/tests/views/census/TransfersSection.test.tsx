@@ -58,6 +58,12 @@ describe('TransfersSection', () => {
 
   const clickTransferAction = (name: RegExp | string) => {
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    const direct = screen.queryByRole('menuitem', { name });
+    if (direct) {
+      fireEvent.click(direct);
+      return;
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name }));
   };
 
@@ -109,7 +115,7 @@ describe('TransfersSection', () => {
     expect(screen.getByText('Jane Smith')).toBeInTheDocument();
     expect(screen.getByText('R2')).toBeInTheDocument();
     expect(screen.getByText(content => content.includes('Nurse X'))).toBeInTheDocument();
-    expect(screen.getByText('(11-12-2024)')).toBeInTheDocument();
+    expect(screen.getByText('11-12-2024')).toBeInTheDocument();
 
     clickTransferAction(/deshacer/i);
     await waitFor(() => {
@@ -194,7 +200,7 @@ describe('TransfersSection', () => {
     });
 
     render(<TransfersSection />);
-    expect(screen.getByText('(12-12-2024)')).toBeInTheDocument();
+    expect(screen.getByText('12-12-2024')).toBeInTheDocument();
   });
 
   it('does not execute undo/delete when confirmation is rejected', async () => {

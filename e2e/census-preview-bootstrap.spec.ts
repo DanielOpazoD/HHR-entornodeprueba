@@ -682,8 +682,8 @@ test('keeps movement context and explicit missing values visible in its action m
   );
   const trigger = section.getByTitle('Abrir menú de acciones');
   const epicrisis = section.getByRole('button', { name: /epicrisis/i });
-  expect((await trigger.boundingBox())?.height).toBe(32);
-  expect((await epicrisis.boundingBox())?.height).toBe(32);
+  expect((await trigger.boundingBox())?.height).toBe(28);
+  expect((await epicrisis.boundingBox())?.height).toBe(28);
   await trigger.click();
   const menu = page.getByRole('menu');
   await expect(menu.getByText('R6', { exact: true })).toBeVisible();

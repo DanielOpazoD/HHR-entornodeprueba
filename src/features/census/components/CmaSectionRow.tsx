@@ -63,7 +63,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       },
       {
         kind: 'viewDocuments',
-        title: 'Visualizar documentos clínicos',
+        title: 'Documentos clínicos',
         onClick: () => setShowClinicalDocuments(true),
       },
       {
@@ -104,12 +104,12 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
     return (
       <>
         <tr className="hover:bg-slate-50 group border-b border-slate-100 last:border-0">
-          <td className="p-2">
+          <td className="py-1.5 px-2.5">
             <span className="text-xs font-medium text-slate-700">{item.bedName || '-'}</span>
           </td>
-          <td className="p-2">
+          <td className="py-1.5 px-2.5">
             <select
-              className="w-full p-1 border border-slate-200 hover:border-slate-300 rounded focus:border-orange-400 focus:ring-1 focus:ring-orange-400 text-xs text-slate-600 bg-white transition-colors"
+              className="w-full p-1 border border-slate-200 hover:border-slate-300 rounded focus:border-teal-500 focus:ring-1 focus:ring-teal-500 text-xs text-slate-600 bg-white transition-colors"
               value={item.interventionType || 'Cirugía Mayor Ambulatoria'}
               onChange={event =>
                 onUpdate(item.id, {
@@ -129,27 +129,27 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
             identifier={item.rut}
             admissionDate={resolveCmaHistoricalAdmissionDate(item)}
           />
-          <td className="p-2">
-            <span className="text-[12px] text-slate-600">
+          <td className="py-1.5 px-2.5">
+            <span className="text-xs text-slate-600">
               {item.diagnosis.trim() ? item.diagnosis : UNREPORTED_MOVEMENT_VALUE}
             </span>
           </td>
-          <td className="p-2 text-center">
-            <div className="flex flex-col items-center">
-              <span className="mb-1 whitespace-nowrap text-[11px] tabular-nums text-slate-500">
+          <td className="py-1.5 px-2.5 text-center">
+            <div className="flex flex-col items-center gap-0.5">
+              <span className="whitespace-nowrap text-[10px] tabular-nums text-slate-400">
                 {formatDateDDMMYYYY(recordDate)}
               </span>
               <Time24Input
                 aria-label="Hora de egreso CMA"
-                className="w-20 rounded border border-green-200 bg-green-50 px-2 py-1 text-center text-xs font-medium tabular-nums text-slate-600"
+                className="w-20 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-center text-xs font-medium tabular-nums text-slate-700"
                 value={item.dischargeTime || ''}
                 onValueChange={dischargeTime => onUpdate(item.id, { dischargeTime })}
               />
               <MovementProvenanceBadge provenance={item.movementProvenance} />
             </div>
           </td>
-          <td className="p-2 text-right print:hidden">
-            <div className="flex items-center justify-end gap-2">
+          <td className="py-1.5 px-2.5 text-right print:hidden">
+            <div className="flex items-center justify-end gap-1.5">
               <CensusMovementActionsMenu actions={actionViewModels} context={item} />
               <CensusMovementEpicrisisButton
                 patientName={item.patientName}
