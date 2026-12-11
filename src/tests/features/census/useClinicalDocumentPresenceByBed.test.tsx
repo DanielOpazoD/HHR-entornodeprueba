@@ -230,7 +230,53 @@ describe('useClinicalDocumentPresenceByBed', () => {
     });
   });
 
-  it('refreshes the badges every 5 minutes and on tab return only after 2 minutes', async () => {
+  it('queries only the newly added episode when one bed changes while keeping other beds cached', async () => {
+    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockImplementation(async keys => ({
+      status: 'success',
+      data: Object.fromEntries(keys.map(key => [key, key.startsWith('1-9') ? 2 : 1])),
+      issues: [],
+    }));
+    const { wrapper } = createQueryClientTestWrapper();
+
+    const secondBedRow: UnifiedBedRow = {
+      kind: 'occupied',
+      id: 'row-r2',
+      bed: { id: 'R2', name: 'R2', type: BedType.MEDIA, isCuna: false },
+      data: {
+        patientName: 'Paciente Dos',
+        rut: '2-7',
+        admissionDate: '2026-03-05',
+      },
+      isSubRow: false,
+    } as UnifiedBedRow;
+
+    const { result, rerender } = renderHook(
+      ({ rows }) =>
+        useClinicalDocumentPresenceByBed({
+          unifiedRows: rows,
+          currentDateString: '2026-03-05',
+          enabled: true,
+        }),
+      { wrapper, initialProps: { rows: unifiedRows } }
+    );
+
+    await waitFor(() => expect(result.current).toEqual({ R1: 2 }));
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(1);
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith([
+      '1-9__2026-03-05',
+    ]);
+
+    rerender({ rows: [...unifiedRows, secondBedRow] });
+
+    await waitFor(() => expect(result.current).toEqual({ R1: 2, R2: 1 }));
+    // Only the new bed's episode triggers an RPC; R1 stays cached without refetching.
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith([
+      '2-7__2026-03-05',
+    ]);
+  });
+
+  it('refreshes the badges every 10 minutes and suppresses tab-return refetches while fresh', async () => {
     vi.useFakeTimers();
     // Worst case: refetch even fresh data on every tab return, so only the
     // query's own options can prevent the extra read.
@@ -256,17 +302,17 @@ describe('useClinicalDocumentPresenceByBed', () => {
       await act(async () => vi.advanceTimersByTimeAsync(0));
       expect(reads()).toBe(1);
 
-      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
       returnToTab();
       await act(async () => vi.advanceTimersByTimeAsync(0));
       expect(reads()).toBe(1);
 
-      await act(async () => vi.advanceTimersByTimeAsync(4 * 60_000 - 1));
+      await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000 - 1));
       expect(reads()).toBe(1);
       await act(async () => vi.advanceTimersByTimeAsync(1));
       expect(reads()).toBe(2);
 
-      await act(async () => vi.advanceTimersByTimeAsync(2 * 60_000 + 1));
+      await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000 + 1));
       returnToTab();
       await act(async () => vi.advanceTimersByTimeAsync(0));
       expect(reads()).toBe(3);

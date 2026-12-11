@@ -432,4 +432,60 @@ describe('ClinicalPanelAntecedents', () => {
     expect(screen.queryByText('Error del episodio anterior')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
   });
+
+  it('bounds concurrent auto-loaded antecedent detail requests to at most 3 in flight', async () => {
+    const entries = Array.from({ length: 8 }, (_, idx) => ({
+      id: String(idx + 1),
+      source: 'Primaria',
+      date: `2026090${idx + 1} 10:00`,
+      windowEnd: '20260926',
+      diagnosis: `Diagnóstico ${idx + 1}`,
+      facility: 'Hospital de prueba',
+      type: 'Consulta ambulatoria',
+    }));
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const resolvers: Array<() => void> = [];
+
+    requestClinicalAction.mockImplementation(async (_episode: string, operation: string) => {
+      if (operation === 'list') {
+        return { ok: true, entries, warnings: [] };
+      }
+      if (operation === 'detail') {
+        inFlight += 1;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        await new Promise<void>(resolve => {
+          resolvers.push(resolve);
+        });
+        inFlight -= 1;
+        return {
+          ok: true,
+          detail: {
+            reason: 'Motivo',
+            history: 'Evolución cargada',
+            professional: 'Prof',
+            attachments: [],
+          },
+        };
+      }
+      return { ok: true };
+    });
+
+    render(<ClinicalPanelAntecedents clinicalEpisodeId="99" />);
+    await waitFor(() => expect(resolvers.length).toBe(3));
+    expect(peakInFlight).toBe(3);
+
+    // Drain all 8 requests wave by wave, verifying peak never exceeds 3.
+    while (resolvers.length > 0) {
+      const next = resolvers.shift()!;
+      await act(async () => {
+        next();
+        await Promise.resolve();
+      });
+    }
+
+    await waitFor(() => expect(screen.getAllByText('Evolución cargada')).toHaveLength(8));
+    expect(peakInFlight).toBe(3);
+  });
 });

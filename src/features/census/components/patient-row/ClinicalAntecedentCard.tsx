@@ -10,6 +10,40 @@ import { ClinicalAntecedentContent } from './ClinicalAntecedentContent';
 import { ClinicalAntecedentDau } from './ClinicalAntecedentDau';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
+const MAX_CONCURRENT_AUTO_DETAIL_REQUESTS = 3;
+let activeAutoDetailRequests = 0;
+const pendingAutoDetailWaiters: Array<() => void> = [];
+
+const runWithAutoDetailLimit = async <T,>(
+  signal: AbortSignal,
+  task: () => Promise<T>
+): Promise<T | null> => {
+  if (signal.aborted) return null;
+  if (activeAutoDetailRequests >= MAX_CONCURRENT_AUTO_DETAIL_REQUESTS) {
+    const acquired = await new Promise<boolean>(resolve => {
+      const wake = () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(true);
+      };
+      const onAbort = () => {
+        const idx = pendingAutoDetailWaiters.indexOf(wake);
+        if (idx >= 0) pendingAutoDetailWaiters.splice(idx, 1);
+        resolve(false);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      pendingAutoDetailWaiters.push(wake);
+    });
+    if (!acquired || signal.aborted) return null;
+  }
+  activeAutoDetailRequests += 1;
+  try {
+    return await task();
+  } finally {
+    activeAutoDetailRequests -= 1;
+    pendingAutoDetailWaiters.shift()?.();
+  }
+};
+
 export const ClinicalAntecedentCard = ({
   entry,
   episode,
@@ -29,11 +63,16 @@ export const ClinicalAntecedentCard = ({
     const controller = new AbortController();
     const id = `${entry.source}:${entry.id}`;
     const historicalWindowEnd = autoLoadDetail ? undefined : entry.windowEnd;
-    const request = historicalWindowEnd
-      ? requestClinicalAction(episode, 'detail', id, controller.signal, historicalWindowEnd)
-      : requestClinicalAction(episode, 'detail', id, controller.signal);
+    const fetchDetail = () =>
+      historicalWindowEnd
+        ? requestClinicalAction(episode, 'detail', id, controller.signal, historicalWindowEnd)
+        : requestClinicalAction(episode, 'detail', id, controller.signal);
+    const request =
+      autoLoadDetail && detailAttempt === 0
+        ? runWithAutoDetailLimit(controller.signal, fetchDetail)
+        : fetchDetail();
     void request.then(value => {
-      if (!controller.signal.aborted) setResult(value);
+      if (value && !controller.signal.aborted) setResult(value);
     });
     return () => controller.abort();
   }, [

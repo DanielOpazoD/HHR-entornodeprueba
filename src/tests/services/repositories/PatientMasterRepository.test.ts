@@ -27,6 +27,7 @@ vi.mock('firebase/firestore', () => ({
   startAfter: vi.fn((_doc: unknown) => ({ cursor: _doc })),
   getDocs: vi.fn(),
   where: vi.fn((_field: string, _op: string, _value: unknown) => ({ __where: true })),
+  arrayUnion: vi.fn((...items: unknown[]) => ({ __arrayUnion: items })),
 }));
 
 import * as firestore from 'firebase/firestore';
@@ -68,16 +69,89 @@ describe('PatientMasterRepository transport failures', () => {
     expect(await repository.searchPatients(target.rut)).toEqual([target]);
   });
 
+  it('resolves multi-word name searches via bounded prefix query without triggering a full collection scan', async () => {
+    vi.mocked(firestore.getDocs).mockImplementation(async q => {
+      const parts = (q as unknown as { __parts: Array<{ field?: string; __limit?: number }> })
+        .__parts;
+      if (parts.some(part => part.field === 'fullName')) {
+        expect(parts.find(part => part.__limit !== undefined)?.__limit).toBe(100);
+        return { docs: [{ data: () => target }] } as never;
+      }
+      throw new Error('Should not fall back to full scan when prefix query matches');
+    });
+
+    expect(await repository.searchPatients('isut rebolesu', 20)).toEqual([target]);
+    expect(firestore.getDocs).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects an incomplete full scan instead of returning absence', async () => {
     vi.mocked(firestore.getDocs).mockImplementation(async q => {
       const parts = (q as unknown as { __parts: Array<{ cursor?: unknown; field?: string }> })
         .__parts;
+      if (parts.some(part => part.field === 'fullName')) return { docs: [] } as never;
       if (parts.some(part => part.cursor)) throw failure;
       if (parts.some(part => part.field === 'updatedAt'))
         return { docs: Array.from({ length: 250 }, () => ({ data: () => target })) } as never;
       throw new Error('Unexpected query');
     });
     await expect(repository.searchPatients('alfa beta')).rejects.toBe(failure);
+  });
+
+  it('commits consolidated patient master entries in a single writeBatch with arrayUnion', async () => {
+    const set = vi.fn();
+    const commit = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(firestore.writeBatch).mockReturnValue({ set, commit } as never);
+
+    await repository.batchSyncMasterEntries([
+      {
+        rut: target.rut,
+        fullName: target.fullName,
+        lastClinicalEpisodeId: '141180',
+        events: [
+          {
+            id: 'ing-1',
+            type: 'Ingreso',
+            date: '2026-04-10',
+            bedName: 'R1',
+            diagnosis: 'Dx',
+          },
+        ],
+      },
+      {
+        rut: target.rut,
+        fullName: target.fullName,
+        lastDischarge: '2026-04-14',
+        events: [
+          {
+            id: 'egr-1',
+            type: 'Egreso',
+            date: '2026-04-14',
+            bedName: 'R1',
+            diagnosis: 'Dx',
+          },
+        ],
+      },
+    ]);
+
+    expect(firestore.writeBatch).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledWith(
+      { __path: 'hospitals/hanga_roa/patients', __id: target.rut },
+      expect.objectContaining({
+        rut: target.rut,
+        fullName: target.fullName,
+        lastClinicalEpisodeId: '141180',
+        lastDischarge: '2026-04-14',
+        hospitalizations: {
+          __arrayUnion: [
+            expect.objectContaining({ id: 'ing-1', type: 'Ingreso' }),
+            expect.objectContaining({ id: 'egr-1', type: 'Egreso' }),
+          ],
+        },
+      }),
+      { merge: true }
+    );
+    expect(commit).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an unconfirmed cached snapshot in getPatientsPaginated instead of reporting empty', async () => {
