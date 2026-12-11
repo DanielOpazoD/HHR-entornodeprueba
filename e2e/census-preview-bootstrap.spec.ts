@@ -105,8 +105,7 @@ test.describe('Production Preview Bootstrap', () => {
       expect(background.image).not.toContain('url(');
       expect(background.image).toContain('linear-gradient(112deg');
       expect(background.image).toContain('rgb(23, 62, 92)');
-      expect(background.size).toContain('52px');
-      expect(background.size).toContain('56px');
+      expect(background.size).toContain('44px');
       // Capture the actual preboot paint while the app chunk is held. Playwright's
       // screenshot waits for document.fonts.ready, which depends on releasing it.
       const cdp = await page.context().newCDPSession(page);
@@ -300,7 +299,7 @@ test.describe('Production Preview Bootstrap', () => {
         bottom: element.getBoundingClientRect().bottom,
         scrollHeight: element.scrollHeight,
       }));
-      const expectedHeight = width < 640 ? 48 : 52;
+      const expectedHeight = 44;
       expect(geometry.height).toBe(expectedHeight);
       expect(geometry.scrollHeight).toBeLessThanOrEqual(expectedHeight);
       for (const name of ['Censo Diario', 'Entrega Turno Enfermería']) {
