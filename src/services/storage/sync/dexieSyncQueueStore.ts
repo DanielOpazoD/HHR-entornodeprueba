@@ -22,6 +22,10 @@ import {
 } from '@/services/session/authoringSession';
 import { mirrorLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import {
+  getValueAtPath,
+  hasSameComparableValue,
+} from '@/services/repositories/conflictResolutionUtils';
+import {
   discardQuarantinedTask,
   findReusableSyncTask,
   listDailyRecordProjectionHolders,
@@ -316,10 +320,52 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
         );
         const releasesHold = matchesMutation(task, mutationId);
         if (!releasesHold && !confirmed.length) return false;
-        // Confirmed, the write folded into a held conflict leaves that conflict as it was.
-        const heldAgain =
-          releasesHold && Object.keys(confirmedValues).length
-            ? task.conflictBeforeDirectWrite
+        // Confirmed or offline-failed, a write folded into a held conflict leaves that conflict
+        // held for review instead of reactivating it as PENDING (W12-CW11, W20-Q1).
+        const heldAgain = releasesHold ? task.conflictBeforeDirectWrite : undefined;
+        const currentPayload = task.payload as DailyRecord | undefined;
+        const confirmedMatchingPaths = new Set(
+          Object.entries(confirmedValues)
+            .filter(
+              ([path, value]) =>
+                currentPayload !== undefined &&
+                hasSameComparableValue(getValueAtPath(currentPayload, path), value)
+            )
+            .map(([path]) => path)
+        );
+        const existingPaths = task.syncContract?.changedPaths;
+        const prunedPaths =
+          existingPaths && confirmedMatchingPaths.size > 0
+            ? existingPaths.filter(path => !confirmedMatchingPaths.has(path))
+            : undefined;
+        const shouldPruneConfirmedPaths = Boolean(
+          prunedPaths &&
+          prunedPaths.length > 0 &&
+          prunedPaths.length < (existingPaths?.length ?? 0) &&
+          task.syncContract
+        );
+        const nextSyncContract =
+          shouldPruneConfirmedPaths && task.syncContract && prunedPaths
+            ? { ...task.syncContract, changedPaths: prunedPaths }
+            : undefined;
+        const updatedBaseEntries = Object.entries({
+          ...base,
+          ...Object.fromEntries(confirmed),
+        });
+        const nextPatchBaseValues = shouldPruneConfirmedPaths
+          ? Object.fromEntries(
+              updatedBaseEntries.filter(([path]) => !confirmedMatchingPaths.has(path))
+            )
+          : confirmed.length
+            ? Object.fromEntries(updatedBaseEntries)
+            : undefined;
+        const nextPatchBaseRevisions =
+          shouldPruneConfirmedPaths && task.patchBaseRevisions
+            ? Object.fromEntries(
+                Object.entries(task.patchBaseRevisions).filter(
+                  ([path]) => !confirmedMatchingPaths.has(path)
+                )
+              )
             : undefined;
         await hospitalDB.syncQueue.update(task.id, {
           ...(releasesHold
@@ -334,9 +380,9 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
               }
             : {}),
           ...(heldAgain ? { ...heldAgain, status: 'CONFLICT' as const } : {}),
-          ...(confirmed.length
-            ? { patchBaseValues: { ...base, ...Object.fromEntries(confirmed) } }
-            : {}),
+          ...(nextSyncContract ? { syncContract: nextSyncContract } : {}),
+          ...(nextPatchBaseValues ? { patchBaseValues: nextPatchBaseValues } : {}),
+          ...(nextPatchBaseRevisions ? { patchBaseRevisions: nextPatchBaseRevisions } : {}),
         });
         return releasesHold;
       },

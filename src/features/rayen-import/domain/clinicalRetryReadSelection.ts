@@ -8,7 +8,7 @@ const readsForIssue = (
     case 'devices':
       return ['devices'];
     case 'vitals':
-      return ['forms'];
+      return ['history', 'forms'];
     case 'scales':
       return ['history', 'forms'];
     case 'staffing':

@@ -513,6 +513,94 @@ describe('storage/sync pre-outbox guarantees', () => {
       window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, onStoreChange);
     }
   });
+
+  it('restores held CONFLICT on offline hold release (W20-Q1) and prunes confirmed paths on ack', async () => {
+    const store = createDexieSyncQueueStore();
+    const payload = makeRecord('2025-01-22', '2025-01-22T10:00:00.000Z');
+    payload.handoffNovedadesDayShift = 'CONFLICTING DAY';
+    payload.handoffNovedadesNightShift = 'NEW NIGHT';
+
+    const id = await hospitalDB.syncQueue.add({
+      opId: 'op-conflict-hold-offline',
+      ownerKey: 'synthetic-owner',
+      type: 'UPDATE_DAILY_RECORD',
+      key: 'daily:2025-01-22',
+      payload,
+      timestamp: 1,
+      retryCount: 0,
+      status: 'PENDING',
+      preOutboxHoldState: 'AWAITING_REMOTE_ACK',
+      preOutboxHoldOwner: 'tab-1',
+      preOutboxHoldUntil: 60_000,
+      conflictBeforeDirectWrite: {
+        error: 'El campo cambió en otro equipo.',
+        lastErrorCode: 'field_changed_elsewhere',
+        lastErrorCategory: 'conflict',
+        lastErrorSeverity: 'high',
+        lastErrorAction: 'review_conflict',
+        lastErrorAt: 100,
+      },
+      patchBaseValues: {
+        handoffNovedadesDayShift: 'BASE DAY',
+        handoffNovedadesNightShift: 'BASE NIGHT',
+      },
+      syncContract: {
+        mutationId: 'mut-night',
+        mutationIds: ['mut-day', 'mut-night'],
+        changedPaths: ['handoffNovedadesDayShift', 'handoffNovedadesNightShift'],
+      },
+    });
+
+    // Offline failure (confirmedValues = {}) must restore CONFLICT instead of leaving PENDING
+    await expect(
+      store.releasePreOutboxHoldByKey(
+        'UPDATE_DAILY_RECORD',
+        'daily:2025-01-22',
+        'synthetic-owner',
+        'mut-night',
+        {}
+      )
+    ).resolves.toBe(true);
+    const afterOffline = await hospitalDB.syncQueue.get(id);
+    expect(afterOffline).toMatchObject({
+      status: 'CONFLICT',
+      lastErrorCode: 'field_changed_elsewhere',
+    });
+    expect(afterOffline?.conflictBeforeDirectWrite).toBeUndefined();
+
+    // Put back under hold and simulate server confirmation of handoffNovedadesNightShift:
+    // confirmed path must be pruned from changedPaths and patchBaseValues while CONFLICT returns.
+    await hospitalDB.syncQueue.update(id, {
+      status: 'PENDING',
+      preOutboxHoldState: 'AWAITING_REMOTE_ACK',
+      conflictBeforeDirectWrite: {
+        error: 'El campo cambió en otro equipo.',
+        lastErrorCode: 'field_changed_elsewhere',
+        lastErrorCategory: 'conflict',
+        lastErrorSeverity: 'high',
+        lastErrorAction: 'review_conflict',
+        lastErrorAt: 100,
+      },
+    });
+    await expect(
+      store.releasePreOutboxHoldByKey(
+        'UPDATE_DAILY_RECORD',
+        'daily:2025-01-22',
+        'synthetic-owner',
+        'mut-night',
+        { handoffNovedadesNightShift: 'NEW NIGHT' }
+      )
+    ).resolves.toBe(true);
+    const afterAck = await hospitalDB.syncQueue.get(id);
+    expect(afterAck).toMatchObject({
+      status: 'CONFLICT',
+      lastErrorCode: 'field_changed_elsewhere',
+      patchBaseValues: { handoffNovedadesDayShift: 'BASE DAY' },
+      syncContract: expect.objectContaining({
+        changedPaths: ['handoffNovedadesDayShift'],
+      }),
+    });
+  });
 });
 
 // Legacy setDoc fixture, independent of release build configuration.

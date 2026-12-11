@@ -269,12 +269,16 @@ export const persistLocalAndAttemptRemoteSync = async ({
     try {
       remoteResult = await runWithOptionalPreOutboxRenewal(remoteWrite, preOutboxHoldRenewal);
     } catch (writeError) {
-      const rebased = await attemptStaleVersionRebaseRetry<RemoteAuthorityWriteResult>({
-        writeError,
-        date: record.date,
-        hooks: { retryRemoteWriteOnStaleVersion, canRebaseStaleVersionConflict },
-        readRemoteConfirmedRecord,
-      });
+      const rebased = await runWithOptionalPreOutboxRenewal(
+        () =>
+          attemptStaleVersionRebaseRetry<RemoteAuthorityWriteResult>({
+            writeError,
+            date: record.date,
+            hooks: { retryRemoteWriteOnStaleVersion, canRebaseStaleVersionConflict },
+            readRemoteConfirmedRecord,
+          }),
+        preOutboxHoldRenewal
+      );
       if (!('result' in rebased)) throw writeError;
       remoteResult = rebased.result;
     }

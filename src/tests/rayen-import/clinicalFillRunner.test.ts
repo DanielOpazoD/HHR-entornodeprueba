@@ -352,12 +352,13 @@ describe('runClinicalFill', () => {
     expect(summary.errors).toEqual([
       patientError('scales', 'Historial clínico no disponible'),
       patientError('staffing', 'Historial clínico no disponible'),
+      patientError('vitals', 'Historial clínico no disponible'),
     ]);
     expect(summary.staffingProposal).toMatchObject({
       day: { names: [] },
       night: { names: [] },
     });
-    expectCheckpointOnlyPatch(deps.applyPatch, 'H1C2');
+    expect(deps.applyPatch).not.toHaveBeenCalled();
   });
 
   it('reports a fulfilled forms error and does not treat its scales or vitals as successful', async () => {

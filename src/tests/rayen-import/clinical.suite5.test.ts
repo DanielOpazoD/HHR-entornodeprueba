@@ -199,10 +199,9 @@ describe('clinicalFillRunnerNoop', () => {
 
       await runClinicalFill(rec, '2026-07-10', deps);
 
-      const patch = (deps.applyPatch as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      const stored = patch['beds.H1C2.clinicalSyncCheckpoint'];
-      expect(stored.sources.scales.lastFullValidationAt).toBe('2026-07-08T08:00:00.000Z');
-      expect(stored.sources.staffing.lastFullValidationAt).toBe('2026-07-08T08:00:00.000Z');
+      // When history fails and forms/CUDYR are empty, neither scales, staffing nor vitals advance
+      // their checkpoints, so no full-validation patch is emitted.
+      expect(deps.applyPatch).not.toHaveBeenCalled();
     });
 
     it('does not certify a full validation when an older extension omits the effective window', async () => {

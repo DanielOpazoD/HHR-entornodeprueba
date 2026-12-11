@@ -192,6 +192,7 @@ export const OPERATIONAL_TELEMETRY_OPERATIONS = [
   'resolve_firebase_user_role',
   'resolve_general_login_access',
   'restore_daily_record_version_save',
+  'retained_sync_queue_ttl_purge',
   'run_monthly_backfill',
   'rut_sign_in_region_fallback',
   'safe_parse_daily_record',

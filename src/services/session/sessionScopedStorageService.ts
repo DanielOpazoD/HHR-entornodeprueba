@@ -238,9 +238,32 @@ export const reconcileAuthorizedSessionOwner = (
     setSessionCleanupFailed(false);
     try {
       const { purgeExpiredRetainedSyncQueueTasks } = await import('./sessionSyncQueuePreservation');
-      await purgeExpiredRetainedSyncQueueTasks();
-    } catch {
-      // Best-effort TTL hygiene on session admission; never blocks sign-in.
+      const purgedCount = await purgeExpiredRetainedSyncQueueTasks();
+      if (purgedCount > 0) {
+        recordOperationalTelemetry({
+          category: 'sync',
+          operation: 'retained_sync_queue_ttl_purge',
+          status: 'degraded',
+          runtimeState: 'recoverable',
+          issues: [
+            `Se purgaron ${purgedCount} tarea(s) retenida(s) de sesiones cerradas tras superar 72 h.`,
+          ],
+          context: { purgedCount },
+        });
+      }
+    } catch (error) {
+      // Best-effort TTL hygiene on session admission; never blocks sign-in, but stays observable.
+      recordOperationalTelemetry({
+        category: 'sync',
+        operation: 'retained_sync_queue_ttl_purge',
+        status: 'degraded',
+        runtimeState: 'recoverable',
+        issues: [
+          error instanceof Error
+            ? `No se pudo depurar la cola retenida de sesiones cerradas: ${error.message}`
+            : 'No se pudo depurar la cola retenida de sesiones cerradas.',
+        ],
+      });
     }
     if (!previousOwnerKey || previousOwnerKey === ownerKey) return;
     recordSyncQueueOwnershipTelemetry('session_owner_changed', {

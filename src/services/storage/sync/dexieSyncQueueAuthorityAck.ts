@@ -230,9 +230,17 @@ export const adoptAuthoritativeDailyRecordInOutbox: NonNullable<
         await hospitalDB.syncQueue.delete(pendingTask.id);
         return { status: 'adopted' as const, record: replacement.record };
       }
+      const restoredConflict = pendingTask.conflictBeforeDirectWrite;
       await hospitalDB.syncQueue.put({
         ...pendingTask,
         ...replacement.task,
+        ...(restoredConflict
+          ? {
+              ...restoredConflict,
+              status: 'CONFLICT' as const,
+              conflictBeforeDirectWrite: undefined,
+            }
+          : {}),
         id: pendingTask.id,
       });
       return { status: 'replaced' as const, record: replacement.record };

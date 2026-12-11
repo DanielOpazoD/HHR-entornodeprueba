@@ -256,6 +256,7 @@ export const runClinicalFill = async (
     if (historyReadError) {
       reportPatientError('scales', historyReadError);
       reportPatientError('staffing', historyReadError);
+      reportPatientError('vitals', historyReadError);
     }
     const historyAuthoritative = historyResult.status === 'fulfilled' && !historyReadError;
     const formsAuthoritative = formsResult.status === 'fulfilled' && !formsReadError;
@@ -339,7 +340,7 @@ export const runClinicalFill = async (
       if (formsAuthoritative || (historyAuthoritative && historyVitals.length > 0)) {
         merged = carryover?.verifyCarriedVitals(merged, vitals) ?? merged;
         merged = mergeReportVitals(merged, vitals, fecha);
-        if (formsAuthoritative) {
+        if (formsAuthoritative && historyAuthoritative) {
           recordIncrementalFacts(
             'vitals',
             vitals.map(vital => ({

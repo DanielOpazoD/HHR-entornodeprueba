@@ -237,6 +237,62 @@ describe('storage/sync cuarentena y recuperación', () => {
       expect.objectContaining({ type: 'UPDATE_DAILY_RECORD', retryCount: 0 })
     );
   });
+
+  it('adoptAuthoritativeDailyRecord preserva cuarentena CONFLICT cuando una escritura directa en otra cama termina antes de ackLocalAfterRemote', async () => {
+    const date = '2025-02-08';
+    const local = makeRecord(date, '2025-02-08T10:00:00.000Z');
+    await hospitalDB.dailyRecords.put(local);
+    const taskId = await hospitalDB.syncQueue.add({
+      opId: 'op-direct-write-over-conflict',
+      type: 'UPDATE_DAILY_RECORD',
+      key: `daily:${date}`,
+      payload: local,
+      timestamp: Date.now(),
+      retryCount: 0,
+      status: 'PENDING',
+      preOutboxHoldState: 'AWAITING_REMOTE_ACK',
+      conflictBeforeDirectWrite: {
+        error: 'Conflicto en otra cama',
+        lastErrorCode: 'field_changed_elsewhere',
+        lastErrorCategory: 'conflict',
+        lastErrorSeverity: 'high',
+        lastErrorAction: 'review_conflict',
+        lastErrorAt: 1234,
+      },
+      syncContract: {
+        changedPaths: ['beds.R2.pathology', 'beds.R1.pathology'],
+        mutationId: 'mut-r1',
+      },
+    });
+
+    const confirmed = makeRecord(date, '2025-02-08T10:05:00.000Z');
+    const { createDexieSyncQueueStore } =
+      await import('@/services/storage/sync/dexieSyncQueueStore');
+    const outcome = await createDexieSyncQueueStore().adoptAuthoritativeDailyRecord?.(
+      confirmed,
+      null,
+      (_local, task) => ({
+        record: confirmed,
+        task: {
+          ...task,
+          payload: confirmed,
+          status: 'PENDING',
+          preOutboxHoldState: undefined,
+          conflictBeforeDirectWrite: undefined,
+          syncContract: { changedPaths: ['beds.R2.pathology'] },
+        },
+      })
+    );
+
+    expect(outcome).toMatchObject({ status: 'replaced' });
+    const savedTask = await hospitalDB.syncQueue.get(taskId);
+    expect(savedTask).toMatchObject({
+      status: 'CONFLICT',
+      lastErrorCode: 'field_changed_elsewhere',
+      conflictBeforeDirectWrite: undefined,
+      syncContract: { changedPaths: ['beds.R2.pathology'] },
+    });
+  });
 });
 
 // These fixtures mock Firestore setDoc, not the callable transport.
