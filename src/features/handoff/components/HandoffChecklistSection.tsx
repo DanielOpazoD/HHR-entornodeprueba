@@ -48,16 +48,16 @@ export const HandoffShiftSwitcher: React.FC<HandoffShiftSwitcherProps> = ({
   selectedShift,
   setSelectedShift,
 }) => (
-  <div className="handoff-shifts inline-flex min-w-0 shrink-0 bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/70">
+  <div className="handoff-shifts inline-flex min-w-0 shrink-0 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
     <button
       type="button"
       onClick={() => setSelectedShift('day')}
       data-testid="handoff-shift-day-button"
       className={clsx(
-        'flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
+        'flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1',
         selectedShift === 'day'
-          ? 'bg-white text-teal-700 shadow-sm ring-1 ring-black/[0.04]'
-          : 'text-slate-500 hover:text-slate-700'
+          ? 'bg-white text-teal-700 border border-slate-200/80'
+          : 'text-slate-500 hover:text-slate-700 border border-transparent'
       )}
       aria-pressed={selectedShift === 'day'}
     >
@@ -69,10 +69,10 @@ export const HandoffShiftSwitcher: React.FC<HandoffShiftSwitcherProps> = ({
       onClick={() => setSelectedShift('night')}
       data-testid="handoff-shift-night-button"
       className={clsx(
-        'flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
+        'flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1',
         selectedShift === 'night'
-          ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-black/[0.04]'
-          : 'text-slate-500 hover:text-slate-700'
+          ? 'bg-white text-slate-800 border border-slate-200/80'
+          : 'text-slate-500 hover:text-slate-700 border border-transparent'
       )}
       aria-pressed={selectedShift === 'night'}
     >
@@ -162,7 +162,7 @@ export const HandoffChecklistDay: React.FC<HandoffChecklistDayProps> = ({
   <div className="handoff-checklist">
     <div className="flex items-center gap-1 text-slate-400 shrink-0 print:w-auto print:text-sky-700">
       <ClipboardCheck size={13} className="print:w-3 print:h-3" aria-hidden="true" />
-      <span className="text-[10px] font-semibold uppercase tracking-wide print:font-bold print:tracking-normal print:text-black print:text-[9px]">
+      <span className="text-[11px] font-medium print:font-bold print:tracking-normal print:text-black print:text-[9px]">
         Checklist
       </span>
     </div>
@@ -212,7 +212,7 @@ export const HandoffChecklistNight: React.FC<HandoffChecklistNightProps> = ({
   <div className="handoff-checklist">
     <div className="flex items-center gap-1 text-slate-400 shrink-0 print:w-auto print:text-slate-700">
       <ClipboardList size={13} className="print:w-3 print:h-3" aria-hidden="true" />
-      <span className="text-[10px] font-semibold uppercase tracking-wide print:font-bold print:tracking-normal print:text-black print:text-[9px]">
+      <span className="text-[11px] font-medium print:font-bold print:tracking-normal print:text-black print:text-[9px]">
         Checklist
       </span>
     </div>
@@ -277,7 +277,7 @@ export const HandoffChecklistNight: React.FC<HandoffChecklistNightProps> = ({
           disabled={readOnly}
         />
         <label className="inline-flex min-w-0 items-center gap-1.5 print:gap-0.5">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide print:tracking-normal print:text-[7px] print:text-black">
+          <span className="text-[11px] font-medium text-slate-500 print:tracking-normal print:text-[7px] print:text-black">
             Próx:
           </span>
           <input
@@ -370,7 +370,7 @@ export const HandoffChecklistSection: React.FC<HandoffChecklistSectionProps> = R
     const isDayChecklist = activeChecklistShift === 'day';
 
     return (
-      <div className="handoff-header min-w-0 bg-white rounded-xl border border-slate-200/80 px-3 py-2 print:hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className="handoff-header min-w-0 bg-white rounded-lg border border-slate-200 px-3 py-2 print:hidden">
         {/* Band 1: Shift switcher + staff on one compact row on desktop */}
         <div className="handoff-top-bar flex min-w-0 flex-col gap-2 pb-2 border-b border-slate-100 lg:flex-row lg:items-center lg:gap-3">
           {showShiftSwitcher && setSelectedShift && (

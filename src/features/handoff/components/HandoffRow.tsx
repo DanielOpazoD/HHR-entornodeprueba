@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Clock } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
 import type { ClinicalEvent, PatientData } from '@/types/domain/patient';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
@@ -24,7 +24,7 @@ export const HandoffBedCell: React.FC<HandoffBedCellProps> = ({
   daysHospitalized,
 }) => (
   <td className="p-2 border-r border-slate-200/60 text-center w-20 align-middle print:w-auto print:text-[10px] print:p-1">
-    <div className="font-bold text-slate-700 text-base print:text-[10px] flex flex-col items-center">
+    <div className="font-semibold text-slate-700 text-sm print:text-[10px] flex flex-col items-center">
       <span>{!isSubRow && bedName}</span>
       {!isSubRow && daysHospitalized !== null && (
         <span className="hidden print:inline font-normal text-[9px] text-slate-500 leading-none mt-0.5">
@@ -34,11 +34,10 @@ export const HandoffBedCell: React.FC<HandoffBedCellProps> = ({
     </div>
     {!isSubRow && daysHospitalized !== null && (
       <div
-        className="flex flex-col items-center justify-center mt-1 text-slate-500 print:hidden"
+        className="mt-0.5 text-[10px] font-medium tabular-nums text-slate-400 print:hidden"
         title="Días Hospitalizado"
       >
-        <Clock size={12} className="print:hidden" />
-        <span className="text-[10px] font-bold">{daysHospitalized}d</span>
+        {daysHospitalized}d
       </div>
     )}
   </td>
