@@ -1,9 +1,10 @@
-import { getDoc } from 'firebase/firestore';
+import { getDocFromServer } from 'firebase/firestore';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { SyncTransportResult } from '@/services/storage/sync/syncQueuePorts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { docToRecord, getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 import { isPlainDayFieldPath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
@@ -176,10 +177,18 @@ export const replayPlainDayFields = async (
       assertCanPublish,
     }
   );
-  // Without a projectable receipt, the stored day after the commit is the committed record.
+  // Without a projectable receipt, confirm the committed day directly from Firestore server
+  // (never from local cache or an empty fallback object).
+  if (receipt?.recordState?.record) {
+    return { authoritativeRecord: receipt.recordState.record };
+  }
+  const serverSnap = await getDocFromServer(getRecordDocRef(record.date, runtime));
+  if (!serverSnap.exists() || serverSnap.metadata?.fromCache) {
+    throw new ConcurrencyError(
+      `No se pudo verificar en el servidor el registro confirmado para ${record.date}.`
+    );
+  }
   return {
-    authoritativeRecord:
-      receipt?.recordState?.record ??
-      docToRecord((await getDoc(getRecordDocRef(record.date, runtime))).data() ?? {}, record.date),
+    authoritativeRecord: docToRecord(serverSnap.data(), record.date),
   };
 };

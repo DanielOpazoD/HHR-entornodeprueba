@@ -220,7 +220,12 @@ const resolveRecordForSyncTask = async (
       contract.baseRevision === resolveRecordBaseRevision(remoteRecord)) &&
     !checks?.hasOtherOccupantInUntouchedBed(task, record, remoteRecord)
   ) {
-    assertSyncQueueConcurrency(record, remoteLastUpdated);
+    // When expectedVersion already matched remoteLastUpdated (and revision matched above) on a
+    // granular patch task, server state has not advanced; keep the conservative wall-clock drift
+    // guard only for opaque whole-record overwrites or legacy tasks lacking expectedVersion.
+    if (isWholeRecordTask(task) || !task.syncContract?.expectedVersion) {
+      assertSyncQueueConcurrency(record, remoteLastUpdated);
+    }
     return {
       record,
       resolution: 'accepted',

@@ -113,8 +113,10 @@ describe('parseHistoryVitalSigns', () => {
       author: 'Enf. Demo',
       authorRole: 'Enfermera(o)',
     });
-    // Dos horas distintas dentro del mismo evento no comparten sourceEventId para no pisarse.
-    expect(vitals[0]?.sourceEventId).toBeUndefined();
+    // Dos horas distintas dentro del mismo evento reciben ids deterministas distintos para no
+    // pisarse entre sí y reemplazar limpiamente ante actualizaciones posteriores.
+    expect(vitals[0]?.sourceEventId).toBe('8812@09-12-2026 11:30');
+    expect(vitals[1]?.sourceEventId).toBe('8812@09-12-2026 10:00');
 
     expect(vitals[1]).toMatchObject({
       recordedDate: '2026-12-09',

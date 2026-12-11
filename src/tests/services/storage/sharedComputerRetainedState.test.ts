@@ -176,4 +176,35 @@ describe('shared Chrome profile: zero residual PHI after logout and 72h queue TT
       'SYNTHETIC PATIENT A'
     );
   });
+
+  it('never purges active-session CONFLICT/FAILED tasks > 72h whose projection is not released', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = new Date('2026-11-01T12:00:00.000Z').getTime();
+    vi.setSystemTime(t0);
+
+    await hospitalDB.syncQueue.add({
+      opId: 'synthetic-active-conflict',
+      ownerKey: ownerA,
+      type: 'UPDATE_DAILY_RECORD',
+      key: `daily:${day.date}`,
+      payload: day,
+      timestamp: t0,
+      retryCount: 1,
+      status: 'CONFLICT',
+      lastErrorCode: 'field_changed_elsewhere',
+      lastErrorAt: t0,
+      syncContract: { changedPaths: ['beds.R1.pathology'] },
+    });
+
+    // Advance 80 hours while session remains active (same owner, never logged out)
+    vi.setSystemTime(t0 + RETAINED_SYNC_QUEUE_TTL_MS + 8 * 60 * 60 * 1000);
+    await reconcileAuthorizedSessionOwner(ownerA);
+
+    const remaining = await hospitalDB.syncQueue.toArray();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]).toMatchObject({
+      opId: 'synthetic-active-conflict',
+      status: 'CONFLICT',
+    });
+  });
 });

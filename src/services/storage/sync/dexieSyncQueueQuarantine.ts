@@ -211,16 +211,9 @@ const isRetainedClosedSessionTask = (task: SyncTask): boolean =>
   typeof task.retainedAt === 'number';
 
 const resolveRetainedSince = (task: SyncTask): number | null => {
+  if (!isRetainedClosedSessionTask(task)) return null;
   if (typeof task.retainedAt === 'number') return task.retainedAt;
-  if (isRetainedClosedSessionTask(task) && typeof task.lastErrorAt === 'number') {
-    return task.lastErrorAt;
-  }
-  if (
-    (task.status === 'FAILED' || task.status === 'CONFLICT') &&
-    typeof task.lastErrorAt === 'number'
-  ) {
-    return task.lastErrorAt;
-  }
+  if (typeof task.lastErrorAt === 'number') return task.lastErrorAt;
   return null;
 };
 

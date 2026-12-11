@@ -451,13 +451,16 @@ export const parseHistoryVitalSigns = (rawEvents: unknown): PatientVitalSigns[] 
   const records: Array<{ sortKey: string; record: PatientVitalSigns }> = [];
   for (const bucket of buckets.values()) {
     const singleEventId = bucket.eventIds.size === 1 ? [...bucket.eventIds][0] : undefined;
-    const uniqueSourceEventId =
-      singleEventId && (eventBucketKeys.get(singleEventId)?.size ?? 0) === 1
+    const stableSourceEventId = singleEventId
+      ? (eventBucketKeys.get(singleEventId)?.size ?? 0) === 1
         ? singleEventId
+        : `${singleEventId}@${bucket.recordedAt}`
+      : bucket.eventIds.size > 1
+        ? `history:${bucket.recordedDate}|${bucket.recordedAt}`
         : undefined;
 
     const record: PatientVitalSigns = {
-      ...(uniqueSourceEventId ? { sourceEventId: uniqueSourceEventId } : {}),
+      ...(stableSourceEventId ? { sourceEventId: stableSourceEventId } : {}),
       recordedDate: bucket.recordedDate,
       recordedAt: bucket.recordedAt,
       meanArterialPressure:

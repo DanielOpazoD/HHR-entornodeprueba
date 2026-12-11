@@ -512,7 +512,7 @@ describe('clinicalSourceRetry', () => {
 
     it.each<{ source: ClinicalFillError['source']; expected: ClinicalReadSource[] }>([
       { source: 'devices', expected: ['devices'] },
-      { source: 'vitals', expected: ['forms'] },
+      { source: 'vitals', expected: ['history', 'forms'] },
       { source: 'scales', expected: ['history', 'forms'] },
       { source: 'staffing', expected: ['history'] },
     ])('retries only the readers required by $source', async ({ source, expected }) => {
@@ -539,8 +539,10 @@ describe('clinicalSourceRetry', () => {
       const readers = deps();
       await runClinicalFill(rec, rec.date, { ...readers, pendingReads: token.pendingReads });
       expect(readers.fetchScalesForms).toHaveBeenCalledWith('episode-1');
+      expect(readers.fetchHistoryScales).toHaveBeenCalledWith('episode-1', rec.date, {
+        lookbackDays: 14,
+      });
       expect(readers.fetchCudyrCategories).toHaveBeenCalledTimes(1);
-      expect(readers.fetchHistoryScales).not.toHaveBeenCalled();
       expect(readers.fetchDeviceReport).not.toHaveBeenCalled();
     });
 

@@ -1301,8 +1301,8 @@ describe('the save queue against its reference model', () => {
       statusAfterEdit = tasks[0].status;
       expect(['PENDING', 'CONFLICT']).toContain(statusAfterEdit);
     });
-    // W20-Q1: compaction currently reactivates the day edit when the night edit is queued.
-    it.fails('keeps the conflicting edit held for review', () => {
+    // W20-Q1: compaction preserves the held day conflict even when an offline night edit fails.
+    it('keeps the conflicting edit held for review', () => {
       expect(statusAfterEdit).toBe('CONFLICT');
     });
   });

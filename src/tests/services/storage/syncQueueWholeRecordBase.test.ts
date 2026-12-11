@@ -291,4 +291,22 @@ describe('opaque full-save base', () => {
     await expect(run(input)).resolves.toMatchObject({ authoritativeRecord: expected });
     expect(mocks.callable.mock.calls[0][0].record).toMatchObject(expected);
   });
+
+  it('allows a granular patch task when client clock lags remote but expectedVersion and baseRevision match', async () => {
+    remote(stored());
+    const fiveMinutesEarlier = new Date(Date.parse(baseTime) - 5 * 60 * 1000).toISOString();
+    const input = task({
+      changedPaths: ['tensDayShift'],
+      expectedVersion: baseTime,
+      baseRevision: 7,
+    });
+    input.payload = record(fiveMinutesEarlier);
+
+    await expect(run(input)).resolves.toMatchObject({
+      authoritativeRecord: {
+        tensDayShift: ['SINTETICO B', '', ''],
+      },
+    });
+    expect(mocks.callable).toHaveBeenCalledTimes(1);
+  });
 });
