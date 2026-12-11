@@ -45,6 +45,8 @@ import {
 } from './plainDayFieldReplay';
 import { resolveRecordBaseRevision } from './syncTaskContractPolicy';
 import { applyPatches } from '@/utils/patchUtils';
+import { applyDailyRecordStaffingCompatibility } from '@/domain/staff/dailyRecordStaffingCompatibility';
+import { STAFFING_PATH } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { runSyncTaskOverride } from '@/shared/runtime/localRuntimeOverrides';
 import {
   assertKnownWholeRecordBase,
@@ -239,13 +241,18 @@ const resolveRecordForSyncTask = async (
   const changed = normalizeChangedPaths(task.syncContract?.changedPaths);
   // The captured bases prove these edits are independent. Apply the named values to the
   // stored day so a remote-priority merge cannot acknowledge an age it left unchanged.
-  const merged = canRebasePatch
+  const rebasedRecord = canRebasePatch
     ? applyPatches(
         remoteRecord,
         Object.fromEntries(
           changed.map(path => [path, getValueAtPath(record, path)])
         ) as DailyRecordPatch
       )
+    : undefined;
+  const merged = rebasedRecord
+    ? changed.some(path => STAFFING_PATH.test(path))
+      ? applyDailyRecordStaffingCompatibility(rebasedRecord)
+      : rebasedRecord
     : resolveDailyRecordConflict(remoteRecord, record, { changedPaths: changed });
   const revalidatedRecord = validateMergedRecord(remoteRecord, record, merged);
 
@@ -334,6 +341,17 @@ const syncDailyRecord = async (
         resolved.canRebasePatch,
         recordToWrite.date
       );
+      // When a compacted task's newest mutationId already landed via a direct write while an
+      // earlier compacted edit remains unapplied, give the remainder its own deterministic
+      // mutationId so server-side idempotency never short-circuits the unapplied work.
+      const replayMutationId =
+        resolved.storedData &&
+        hasRemoteAppliedMutation(
+          publishTask,
+          resolved.storedData.meta as Record<string, unknown> | undefined
+        )
+          ? `${publishTask.syncContract?.mutationId ?? task.opId}:compacted-remainder`
+          : publishTask.syncContract?.mutationId;
       assertCanPublish?.();
       const response = await saveDailyRecordWithClinicalAuthorityCallable(
         {
@@ -342,7 +360,11 @@ const syncDailyRecord = async (
           expectedLastUpdated: freshBase?.expectedVersion ?? task.syncContract?.expectedVersion,
           mode: 'enforced',
           origin: task.origin,
-          syncContract: { ...publishTask.syncContract, ...freshBase },
+          syncContract: {
+            ...publishTask.syncContract,
+            ...freshBase,
+            ...(replayMutationId ? { mutationId: replayMutationId } : {}),
+          },
         },
         assertCanPublish
       ).catch(error => {

@@ -124,10 +124,7 @@ describe('the outbox publishes compacted offline work through Firestore', () => 
     await authority.close();
   });
 
-  // Known limit in production since 2026-11-07, measured the same on main with the schema-v2
-  // policy: the authority keeps this replay held (nothing lost) where the retired direct route
-  // published it. W22-SAVE-B.
-  it.fails('keeps a remote edit made between two offline edits of the same day', async () => {
+  it('keeps a remote edit made between two offline edits of the same day', async () => {
     setFirestoreEnabled(false);
     await updatePartialDetailed(
       DATE,
@@ -158,10 +155,7 @@ describe('the outbox publishes compacted offline work through Firestore', () => 
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
-  // Known limit in production since 2026-11-07, measured the same on main with the schema-v2
-  // policy: the authority keeps this replay held (nothing lost) where the retired direct route
-  // published it. W22-SAVE-B.
-  it.fails('publishes offline A after the direct ACK and remote mutation marker of B', async () => {
+  it('publishes offline A after the direct ACK and remote mutation marker of B', async () => {
     setFirestoreEnabled(false);
     await updatePartialDetailed(
       DATE,
@@ -182,6 +176,33 @@ describe('the outbox publishes compacted offline work through Firestore', () => 
       tensDayShift: expect.arrayContaining(['SINTETICO DIRECTO']),
     });
     expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
+  it('keeps a same-path offline staffing edit in CONFLICT when another writer changed that shift remotely', async () => {
+    setFirestoreEnabled(false);
+    await updatePartialDetailed(
+      DATE,
+      { nursesDayShift: ['SINTETICA OFFLINE'] },
+      { authoringSession: captureAuthoringSession(), baseRecord: baseRecord() }
+    );
+    await seedRemote({
+      ...baseRecord(),
+      lastUpdated: new Date(Date.now() + 1000).toISOString(),
+      nursesDayShift: ['SINTETICA REMOTA'],
+      meta: { lastChangedPaths: ['nursesDayShift'] },
+    });
+
+    setFirestoreEnabled(true);
+    await publishQueue();
+
+    expect(await readRemote()).toMatchObject({
+      nursesDayShift: expect.arrayContaining(['SINTETICA REMOTA']),
+    });
+    const [task] = await hospitalDB.syncQueue.toArray();
+    expect(task).toMatchObject({
+      status: 'CONFLICT',
+      lastErrorCategory: 'conflict',
+    });
   });
 
   it('publishes a full save when its original remote base is still current', async () => {
