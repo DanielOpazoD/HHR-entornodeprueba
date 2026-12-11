@@ -6955,13 +6955,34 @@ var reserveCensusEmailDiagnoses = (record2) => ({
 });
 
 // src/utils/passwordGenerator.ts
+var PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+var PASSWORD_GROUPS = [4, 4, 4];
+var fillRandomBytes = (length) => {
+  const bytes = new Uint8Array(length);
+  if (typeof globalThis.crypto?.getRandomValues !== "function") {
+    throw new Error("Cryptographic random generator is unavailable for census export password.");
+  }
+  globalThis.crypto.getRandomValues(bytes);
+  return bytes;
+};
 var generateCensusPassword = (censusDate) => {
   const [, month = ""] = censusDate.split("-");
   const normalizedMonth = month.padStart(2, "0").slice(0, 2);
   if (!/^\d{2}$/.test(normalizedMonth) || normalizedMonth === "00") {
-    throw new Error(`Invalid census date for monthly password generation: ${censusDate}`);
+    throw new Error(`Invalid census date for password generation: ${censusDate}`);
   }
-  return `${normalizedMonth}${normalizedMonth}`;
+  const totalChars = PASSWORD_GROUPS.reduce((sum, group) => sum + group, 0);
+  const bytes = fillRandomBytes(totalChars);
+  let cursor = 0;
+  return PASSWORD_GROUPS.map((groupSize) => {
+    let chunk = "";
+    for (let index = 0; index < groupSize; index += 1) {
+      const byte = bytes[cursor] ?? 0;
+      chunk += PASSWORD_ALPHABET[byte % PASSWORD_ALPHABET.length];
+      cursor += 1;
+    }
+    return chunk;
+  }).join("-");
 };
 
 // src/utils/excelValidation.ts

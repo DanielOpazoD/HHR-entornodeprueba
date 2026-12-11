@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  getBlob,
   getDownloadURL,
   getMetadata,
   listAll,
@@ -18,6 +19,7 @@ import type { StorageRuntime as BackupStorageRuntime } from '@/services/firebase
 vi.mock('firebase/storage', () => ({
   ref: vi.fn(),
   uploadBytes: vi.fn(),
+  getBlob: vi.fn(),
   getDownloadURL: vi.fn(),
   listAll: vi.fn(),
   deleteObject: vi.fn(),
@@ -54,6 +56,7 @@ describe('pdfStorageService file contracts', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.mocked(ref).mockImplementation((_storage, fullPath) => ({ fullPath }) as StorageReference);
+    vi.mocked(getBlob).mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }));
     vi.mocked(getDownloadURL).mockResolvedValue(downloadUrl);
     vi.mocked(getMetadata).mockImplementation(async item => ({
       ...metadata,
@@ -156,17 +159,25 @@ describe('pdfStorageService file contracts', () => {
     expect(getDownloadURL).not.toHaveBeenCalled();
 
     const [chosen] = result.files;
-    await expect(readBackupDownloadUrl(chosen.fullPath, () => true, runtime)).resolves.toBe(
-      downloadUrl
-    );
-    expect(getDownloadURL).toHaveBeenCalledExactlyOnceWith({ fullPath: chosen.fullPath });
+    const createObjectUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:https://hhr.test/backup-pdf');
+    try {
+      await expect(readBackupDownloadUrl(chosen.fullPath, () => true, runtime)).resolves.toBe(
+        'blob:https://hhr.test/backup-pdf'
+      );
+      expect(getBlob).toHaveBeenCalledExactlyOnceWith({ fullPath: chosen.fullPath });
+      expect(getDownloadURL).not.toHaveBeenCalled();
+    } finally {
+      createObjectUrlSpy.mockRestore();
+    }
   });
 
   it.each([
     ['storage/object-not-found', 'El archivo ya no está disponible'],
     ['storage/unauthorized', 'No tienes acceso al archivo'],
   ])('reports %s while resolving the chosen file', async (code, message) => {
-    vi.mocked(getDownloadURL).mockRejectedValueOnce({ code });
+    vi.mocked(getBlob).mockRejectedValueOnce({ code });
     await expect(
       readBackupDownloadUrl(storedReference('synthetic.pdf').fullPath, () => true, runtime)
     ).rejects.toThrow(message);

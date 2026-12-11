@@ -1,6 +1,5 @@
 import {
   deleteObject,
-  getDownloadURL,
   getMetadata,
   ref,
   uploadBytes,
@@ -107,8 +106,7 @@ export const createBackupArtifactStorage = <TArgs extends [date: string, ...unkn
         cacheControl: 'private, no-store',
         customMetadata,
       });
-      const downloadUrl = await getDownloadURL(storageRef);
-      return { status: 'success', data: downloadUrl };
+      return { status: 'success', data: filePath };
     } catch (error) {
       if (isBackupDateValidationError(error)) {
         return createBackupMutationResultFromError<string>(error, { invalidDate: true });

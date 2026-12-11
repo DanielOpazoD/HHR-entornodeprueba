@@ -95,13 +95,13 @@ describe('censusStorageService', () => {
     });
   });
 
-  it('uploads daily census backups with private no-store cacheControl', async () => {
+  it('uploads daily census backups with private no-store cacheControl without calling getDownloadURL', async () => {
     vi.mocked(uploadBytes).mockResolvedValueOnce({} as never);
-    vi.mocked(getDownloadURL).mockResolvedValueOnce('https://storage.test/census.xlsx');
 
-    const url = await uploadCensus(new Blob(['xlsx']), '2026-02-19');
+    const path = await uploadCensus(new Blob(['xlsx']), '2026-02-19');
 
-    expect(url).toBe('https://storage.test/census.xlsx');
+    expect(path).toBe('censo-diario/2026/02/19-02-2026 - Censo Diario.xlsx');
+    expect(getDownloadURL).not.toHaveBeenCalled();
     expect(uploadBytes).toHaveBeenCalledWith(
       expect.objectContaining({ fullPath: 'censo-diario/2026/02/19-02-2026 - Censo Diario.xlsx' }),
       expect.any(Blob),

@@ -2,33 +2,22 @@ import { describe, it, expect } from 'vitest';
 import { generateCensusPassword, getCensusPassword } from '@/utils/passwordGenerator';
 
 describe('passwordGenerator', () => {
-  it('should generate a 4-digit numeric PIN', () => {
-    const pin = generateCensusPassword('2025-01-01');
-    expect(pin).toMatch(/^\d{4}$/);
+  it('should generate a non-predictable 12-char grouped password without ambiguous characters', () => {
+    const pin = generateCensusPassword('2025-04-18');
+    expect(pin).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    expect(pin).not.toBe('0404');
   });
 
-  it('should be deterministic for the same date', () => {
-    const pin1 = generateCensusPassword('2025-01-01');
-    const pin2 = generateCensusPassword('2025-01-01');
-    expect(pin1).toBe(pin2);
+  it('should generate unique random passwords across consecutive calls for the same date', () => {
+    const generated = new Set(
+      Array.from({ length: 16 }, () => generateCensusPassword('2025-04-18'))
+    );
+    expect(generated.size).toBe(16);
   });
 
-  it('should stay the same within the same month', () => {
-    const pin1 = generateCensusPassword('2025-01-01');
-    const pin2 = generateCensusPassword('2025-01-31');
-    expect(pin1).toBe(pin2);
-  });
-
-  it('should change when the month changes', () => {
-    const pin1 = generateCensusPassword('2025-01-31');
-    const pin2 = generateCensusPassword('2025-02-01');
-    expect(pin1).not.toBe(pin2);
-  });
-
-  it('should repeat the month as the monthly PIN', () => {
-    expect(generateCensusPassword('2025-01-01')).toBe('0101');
-    expect(generateCensusPassword('2025-04-18')).toBe('0404');
-    expect(generateCensusPassword('2025-12-28')).toBe('1212');
+  it('should reject invalid census dates', () => {
+    expect(() => generateCensusPassword('invalid')).toThrow(/Invalid census date/);
+    expect(() => generateCensusPassword('2025-00-01')).toThrow(/Invalid census date/);
   });
 
   it('should have getCensusPassword as an alias', () => {

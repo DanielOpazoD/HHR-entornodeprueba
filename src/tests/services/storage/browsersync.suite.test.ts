@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
+import { getE2EBootstrapUser } from '@/hooks/useAuthStateSessionSupport';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   extractForcedMovementAuthorityPatch,
+  hasLocalRecordOverride,
   isForcedMovementAuthorityPatch,
+  isRemoteTableConfigDisabled,
+  readLocalRecordOverride,
 } from '@/shared/runtime/localRuntimeOverrides';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import {
@@ -229,5 +233,31 @@ describe('storageFallbackUiPolicy', () => {
         title: 'Guardado local limitado',
       });
     });
+  });
+});
+
+describe('E2E runtime hooks disabled on non-local hosts', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    delete window.__HHR_E2E_OVERRIDE__;
+    localStorage.removeItem('hhr_e2e_bootstrap_user');
+  });
+
+  it('ignores injected __HHR_E2E_OVERRIDE__ and bootstrap user outside E2E/localhost', () => {
+    vi.stubEnv('VITE_E2E_MODE', 'false');
+    vi.stubGlobal('location', { ...window.location, hostname: 'hhr-hospitalizados.app' });
+    window.__HHR_E2E_OVERRIDE__ = {
+      '2026-04-04': { date: '2026-04-04' } as DailyRecord,
+    };
+    localStorage.setItem(
+      'hhr_e2e_bootstrap_user',
+      JSON.stringify({ uid: 'forged', email: 'forged@example.com', role: 'admin' })
+    );
+
+    expect(getE2EBootstrapUser()).toBeNull();
+    expect(hasLocalRecordOverride()).toBe(false);
+    expect(readLocalRecordOverride('2026-04-04')).toBeNull();
+    expect(isRemoteTableConfigDisabled()).toBe(false);
   });
 });

@@ -41,25 +41,28 @@ describe('backup storage services runtime injection', () => {
     storageMocks.listAll.mockResolvedValue({ items: [] });
   });
 
-  it('uploads PDFs through the injected backup runtime', async () => {
+  it('uploads PDFs through the injected backup runtime without minting bearer download URLs', async () => {
     const service = createPdfStorageService(runtime as never);
     await expect(service.uploadPdf(new Blob(['pdf']), '2026-04-04', 'day')).resolves.toBe(
-      'https://example.com/file'
+      'entregas-enfermeria/2026/04/04-04-2026 - Turno Largo.pdf'
     );
+    expect(storageMocks.getDownloadURL).not.toHaveBeenCalled();
   });
 
-  it('uploads census files through the injected runtime', async () => {
+  it('uploads census files through the injected runtime without minting bearer download URLs', async () => {
     const service = createCensusStorageService(runtime as never);
     await expect(service.uploadCensus(new Blob(['xlsx']), '2026-04-04')).resolves.toBe(
-      'https://example.com/file'
+      'censo-diario/2026/04/04-04-2026 - Censo Diario.xlsx'
     );
+    expect(storageMocks.getDownloadURL).not.toHaveBeenCalled();
   });
 
   it('uploads CUDYR files through the injected runtime and tolerates missing legacy files', async () => {
     storageMocks.getMetadata.mockRejectedValueOnce({ code: 'storage/object-not-found' });
     const service = createCudyrStorageService(runtime as never);
     await expect(service.uploadCudyrExcel(new Blob(['xlsx']), '2026-04-04')).resolves.toBe(
-      'https://example.com/file'
+      'cudyr-backup/2026/04/04-04-2026 - CUDYR.xlsx'
     );
+    expect(storageMocks.getDownloadURL).not.toHaveBeenCalled();
   });
 });

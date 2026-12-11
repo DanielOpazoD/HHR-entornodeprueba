@@ -23,9 +23,10 @@ import { clearCachedUserAvatarProfiles } from '@/services/user-profile/userAvata
 import { flushPendingAuditEvents } from '@/services/admin/auditPendingEvents';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 
 export const getE2EBootstrapUser = (): AuthUser | null => {
-  if (typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
+  if (!isE2ERuntimeEnabled() || typeof window === 'undefined' || !window.__HHR_E2E_OVERRIDE__) {
     return null;
   }
 

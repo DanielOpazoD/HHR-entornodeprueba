@@ -574,32 +574,38 @@ describe('ClinicalAttachmentRepository', () => {
       expect(runtime.deleteObject).not.toHaveBeenCalled();
     });
 
-    it('regenerates a download URL from Storage and persists access metadata', async () => {
+    it('regenerates session-scoped blob access without minting or persisting a bearer downloadUrl', async () => {
       const db = buildDb();
       const runtime = buildRuntime();
-      const repository = createClinicalAttachmentRepository({ db, storageRuntime: runtime });
+      const createObjectUrlSpy = vi
+        .spyOn(URL, 'createObjectURL')
+        .mockReturnValueOnce('blob:https://hhr.test/att_1');
+      try {
+        const repository = createClinicalAttachmentRepository({ db, storageRuntime: runtime });
 
-      const downloadUrl = await repository.regenerateAccess({
-        attachmentId: 'att_1',
-        hospitalId: 'hhr',
-        storagePath: 'clinical-attachments/hhr/rut/episode/att_1/informe.pdf',
-        actor,
-        now: '2026-05-21T12:00:00.000Z',
-      });
+        const objectUrl = await repository.regenerateAccess({
+          attachmentId: 'att_1',
+          hospitalId: 'hhr',
+          storagePath: 'clinical-attachments/hhr/rut/episode/att_1/informe.pdf',
+          actor,
+          now: '2026-05-21T12:00:00.000Z',
+        });
 
-      expect(downloadUrl).toBe(
-        'https://storage.test/clinical-attachments/hhr/rut/episode/att_1/informe.pdf'
-      );
-      expect(runtime.getDownloadURL).toHaveBeenCalledWith({
-        path: 'clinical-attachments/hhr/rut/episode/att_1/informe.pdf',
-      });
-      expect(db.updateDoc).toHaveBeenCalledWith('hospitals/hhr/clinicalAttachments', 'att_1', {
-        downloadUrl,
-        updatedAt: '2026-05-21T12:00:00.000Z',
-        updatedBy: actor,
-      });
-      expect(runtime.uploadBytes).not.toHaveBeenCalled();
-      expect(runtime.deleteObject).not.toHaveBeenCalled();
+        expect(objectUrl).toBe('blob:https://hhr.test/att_1');
+        expect(runtime.getBlob).toHaveBeenCalledWith({
+          path: 'clinical-attachments/hhr/rut/episode/att_1/informe.pdf',
+        });
+        expect(runtime.getDownloadURL).not.toHaveBeenCalled();
+        expect(db.updateDoc).toHaveBeenCalledWith('hospitals/hhr/clinicalAttachments', 'att_1', {
+          downloadUrl: '',
+          updatedAt: '2026-05-21T12:00:00.000Z',
+          updatedBy: actor,
+        });
+        expect(runtime.uploadBytes).not.toHaveBeenCalled();
+        expect(runtime.deleteObject).not.toHaveBeenCalled();
+      } finally {
+        createObjectUrlSpy.mockRestore();
+      }
     });
   });
 });

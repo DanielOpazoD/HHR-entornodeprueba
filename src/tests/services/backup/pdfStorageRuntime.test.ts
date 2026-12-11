@@ -69,13 +69,14 @@ describe('pdfStorageService runtime resilience', () => {
     expect(result.status).toBe('permission_denied');
   });
 
-  it('uploads PDF handoff backups with private no-store cacheControl', async () => {
+  it('uploads PDF handoff backups with private no-store cacheControl without minting getDownloadURL', async () => {
     vi.mocked(uploadBytes).mockResolvedValueOnce({} as never);
-    vi.mocked(getDownloadURL).mockResolvedValueOnce('https://storage.test/handoff.pdf');
 
     const result = await uploadPdfWithResult(new Blob(['pdf']), '2026-02-19', 'day');
 
     expect(result.status).toBe('success');
+    expect(result.data).toBe('entregas-enfermeria/2026/02/19-02-2026 - Turno Largo.pdf');
+    expect(getDownloadURL).not.toHaveBeenCalled();
     expect(uploadBytes).toHaveBeenCalledWith(
       undefined,
       expect.any(Blob),

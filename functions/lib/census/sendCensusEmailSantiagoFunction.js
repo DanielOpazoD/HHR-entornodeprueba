@@ -80,9 +80,9 @@ const ensurePinInEmailBody = (emailBody, password) => {
 };
 
 const shouldIncludePinInBody = (env = process.env) =>
-  String(env?.CENSUS_EMAIL_INCLUDE_PIN ?? 'true')
+  String(env?.CENSUS_EMAIL_INCLUDE_PIN ?? 'false')
     .trim()
-    .toLowerCase() !== 'false';
+    .toLowerCase() === 'true';
 
 const createSendCensusEmailSantiagoHandler = ({
   verifyIdToken,
