@@ -1,4 +1,4 @@
-import { getDownloadURL, ref } from 'firebase/storage';
+import { getBlob, ref } from 'firebase/storage';
 import {
   defaultStorageRuntime,
   type StorageRuntime,
@@ -6,6 +6,7 @@ import {
 import { classifyStorageError } from '@/services/backup/storageErrorPolicy';
 import { withStorageDeadline } from '@/services/backup/storageLookupContracts';
 import { DEFAULT_FILES_TIMEOUT_MS } from '@/services/backup/storageListSupport';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 
 export type BackupStorageMutationStatus =
   'success' | 'permission_denied' | 'not_found' | 'invalid_date' | 'timeout' | 'unknown';
@@ -30,6 +31,25 @@ export const resolveBackupStorage = async (
   return runtime.getStorage();
 };
 
+const activeBackupObjectUrls = new Set<string>();
+let subscribedBackupObjectUrlCleanup = false;
+
+const trackBackupObjectUrl = (url: string): string => {
+  if (!subscribedBackupObjectUrlCleanup) {
+    subscribedBackupObjectUrlCleanup = true;
+    onSessionChange(() => {
+      for (const tracked of activeBackupObjectUrls) {
+        if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+          URL.revokeObjectURL(tracked);
+        }
+      }
+      activeBackupObjectUrls.clear();
+    });
+  }
+  activeBackupObjectUrls.add(url);
+  return url;
+};
+
 export const readBackupDownloadUrl = async (
   fullPath: string,
   isCurrent: () => boolean,
@@ -38,7 +58,9 @@ export const readBackupDownloadUrl = async (
   const read = async () => {
     const storage = await resolveBackupStorage(runtime);
     if (!isCurrent()) throw new Error('Consulta cancelada.');
-    return getDownloadURL(ref(storage, fullPath));
+    const blob = await getBlob(ref(storage, fullPath));
+    if (!isCurrent()) throw new Error('Consulta cancelada.');
+    return trackBackupObjectUrl(URL.createObjectURL(blob));
   };
   try {
     return await withStorageDeadline(read(), DEFAULT_FILES_TIMEOUT_MS, () => {

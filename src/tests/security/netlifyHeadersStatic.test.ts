@@ -29,7 +29,7 @@ describe('netlify security headers', () => {
     );
     const shell = extractHeaderBlock(netlifyToml, '/*');
     expect(shell).not.toContain('raw.githubusercontent.com');
-    expect(shell).toContain("connect-src 'self' https://apis.google.com");
+    expect(shell).toContain("connect-src 'self' blob: https://apis.google.com");
   });
 
   it('keeps CSP compatible with Google Auth (fonts bundled locally)', () => {
@@ -78,8 +78,8 @@ describe('netlify security headers', () => {
     expect(scannerMarkerIndex).toBeGreaterThanOrEqual(0);
     expect(workerMarkerIndex).toBeGreaterThanOrEqual(0);
     expect(catchAllMarkerIndex).toBeGreaterThanOrEqual(0);
-    expect(scannerMarkerIndex).toBeLessThan(catchAllMarkerIndex);
-    expect(workerMarkerIndex).toBeLessThan(catchAllMarkerIndex);
+    expect(scannerMarkerIndex).toBeGreaterThan(catchAllMarkerIndex);
+    expect(workerMarkerIndex).toBeGreaterThan(catchAllMarkerIndex);
     expect(netlifyToml).toContain('Permissions-Policy = "camera=(),');
     expect(scannerHeaders).toContain('Permissions-Policy = "camera=(self),');
     expect(scannerHeaders).toContain(

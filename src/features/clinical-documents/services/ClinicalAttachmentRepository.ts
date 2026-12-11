@@ -227,15 +227,17 @@ export const createClinicalAttachmentRepository = ({
     const hospitalId = input.hospitalId || getActiveHospitalId();
     const storage = await storageRuntime.getStorage();
     const storageRef = storageRuntime.ref(storage, input.storagePath);
-    const downloadUrl = await storageRuntime.getDownloadURL(storageRef);
+    const blob = await storageRuntime.getBlob(storageRef);
+    const objectUrl = URL.createObjectURL(blob);
 
+    // Clear any legacy persistent bearer downloadUrl instead of minting a new unexpiring token.
     await db.updateDoc(getClinicalAttachmentsCollectionPath(hospitalId), input.attachmentId, {
-      downloadUrl,
+      downloadUrl: '',
       updatedAt: input.now,
       updatedBy: input.actor,
     });
 
-    return downloadUrl;
+    return objectUrl;
   },
 
   async delete(input: DeleteClinicalAttachmentInput): Promise<void> {

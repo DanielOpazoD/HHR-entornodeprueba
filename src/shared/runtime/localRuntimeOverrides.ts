@@ -8,7 +8,7 @@ import {
 const MOVEMENT_LIST_PATHS = new Set(['discharges', 'transfers', 'cma']);
 
 export const hasLocalRecordOverride = (): boolean =>
-  typeof window !== 'undefined' && Boolean(window.__HHR_E2E_OVERRIDE__);
+  isE2ERuntimeEnabled() && typeof window !== 'undefined' && Boolean(window.__HHR_E2E_OVERRIDE__);
 
 export const readLocalRecordOverride = (date: string): DailyRecord | null => {
   if (!hasLocalRecordOverride()) return null;
@@ -41,7 +41,7 @@ export const mirrorLocalRecordOverride = (
 export const isLocalOnlySyncForced = (): boolean => isE2ELocalOnlySyncForced();
 
 export const isRemoteTableConfigDisabled = (): boolean => {
-  if (typeof window === 'undefined') return false;
+  if (!isE2ERuntimeEnabled() || typeof window === 'undefined') return false;
   return Boolean(
     window.__HHR_E2E_OVERRIDE__ || window.localStorage?.getItem('hhr_e2e_bootstrap_user')
   );

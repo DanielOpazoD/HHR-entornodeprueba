@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -40,6 +40,14 @@ export const BackupFilesPreview: React.FC<BackupFilesPreviewProps> = ({
     networkMode: 'always',
   });
   const url = link.data;
+  useEffect(() => {
+    if (!url || !url.startsWith('blob:')) return undefined;
+    return () => {
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [url]);
   if (!url) {
     return (
       <BaseModal isOpen onClose={onClose} title={previewFile.name}>

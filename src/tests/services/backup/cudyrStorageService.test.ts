@@ -41,14 +41,14 @@ describe('cudyrStorageService', () => {
   });
 
   describe('uploadCudyrExcel', () => {
-    it('should upload CUDYR and attempt to delete legacy files', async () => {
+    it('should upload CUDYR and attempt to delete legacy files without calling getDownloadURL', async () => {
       vi.mocked(uploadBytes).mockResolvedValue({} as Awaited<ReturnType<typeof uploadBytes>>);
-      vi.mocked(getDownloadURL).mockResolvedValue('http://download.url');
       vi.mocked(getMetadata).mockResolvedValue({} as Awaited<ReturnType<typeof getMetadata>>);
 
-      const url = await uploadCudyrExcel(mockBlob, mockDate);
+      const path = await uploadCudyrExcel(mockBlob, mockDate);
 
-      expect(url).toBe('http://download.url');
+      expect(path).toBe('cudyr-backup/2025/01/01-01-2025 - CUDYR.xlsx');
+      expect(getDownloadURL).not.toHaveBeenCalled();
       expect(uploadBytes).toHaveBeenCalledWith(
         undefined,
         mockBlob,

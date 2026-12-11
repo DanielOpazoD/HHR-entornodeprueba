@@ -280,15 +280,22 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     );
     expect(runtime.reserveCensusEmailDiagnoses).toHaveBeenCalledTimes(2);
     expect(encryptWorkbook).toHaveBeenCalledWith(expect.any(Buffer), '123456');
+    // By default (CENSUS_EMAIL_INCLUDE_PIN unset -> 'false'), the password is NEVER placed in
+    // the same email body as the encrypted PHI attachment.
     expect(sendGmail).toHaveBeenCalledWith(
       expect.objectContaining({
         recipients: ['jefe@hospitalhangaroa.cl'],
         subject: 'Censo diario 2026-05-02',
-        body: expect.stringContaining('Clave Excel: 123456'),
+        body: 'Adjunto censo.\n\nSaludos cordiales,',
         attachment: expect.objectContaining({
           filename: 'Censo diario HHR 2026-05-02.xlsx',
           contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         }),
+      })
+    );
+    expect(sendGmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.not.stringContaining('123456'),
       })
     );
 
@@ -360,7 +367,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
       createDeps({
         resolveRoleForEmail: vi.fn(async () => 'admin'),
         sendGmail: timeoutGmail,
-        env: { CENSUS_EMAIL_INCLUDE_PIN: 'false' },
+        env: { CENSUS_EMAIL_INCLUDE_PIN: 'true' },
       }),
       async endpoint => {
         expect(
@@ -375,7 +382,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         ).toBe(200);
         expect(timeoutGmail).toHaveBeenLastCalledWith(
           expect.objectContaining({
-            body: 'Adjunto censo.',
+            body: expect.stringContaining('Clave Excel: 123456'),
           })
         );
 

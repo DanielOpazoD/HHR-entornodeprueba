@@ -198,17 +198,14 @@ const releasePrescriptionUploadSlot = async (firestore, slotId) => {
 /** @param {{ storage: PrescriptionStorage; path: string; buffer: Buffer; contentType: string }} params */
 const saveImageBufferToStorage = async ({ storage, path, buffer, contentType }) => {
   const bucket = storage.bucket();
-  const token = crypto.randomUUID();
   const file = bucket.file(path);
   await file.save(buffer, {
     resumable: false,
     metadata: {
       contentType,
       cacheControl: 'private, no-store',
-      metadata: { firebaseStorageDownloadTokens: token },
     },
   });
-  return token;
 };
 
 /** @param {{ storage: PrescriptionStorage; path: string | null | undefined }} params */
