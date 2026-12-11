@@ -185,7 +185,7 @@ const IndicationLine: React.FC<{ entry: ClinicalPanelEntry; muted?: boolean }> =
 export const IndicationDayCard: React.FC<{ day: ClinicalPanelIndicationDay }> = ({ day }) => {
   const [showSuspended, setShowSuspended] = useState(false);
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-2 shadow-sm">
+    <section className="rounded-md border border-slate-200 bg-white p-2">
       <h3 className="mb-1 flex items-center justify-between border-b border-slate-100 pb-1 text-xs font-semibold text-slate-600">
         <span>{day.label}</span>
         <span className="font-medium text-slate-500">{day.active.length} activas</span>
@@ -263,7 +263,7 @@ export const CareDayCard: React.FC<{ day: ClinicalPanelCareDay }> = ({ day }) =>
   ).length;
 
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-2 shadow-sm">
+    <section className="rounded-md border border-slate-200 bg-white p-2">
       <h3 className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1 text-xs font-semibold text-slate-600">
         <span>{day.label}</span>
         <span className="font-medium text-emerald-600">

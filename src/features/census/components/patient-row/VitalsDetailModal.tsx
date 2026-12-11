@@ -117,8 +117,8 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
         />
         {vitals && (
           <section>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
-              <span className="font-semibold uppercase tracking-wide">Última toma</span>
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500">
+              <span className="font-semibold text-slate-600">Última toma</span>
               <span className="tabular-nums">{vitals.recordedAt}</span>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -127,9 +127,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
                   key={reading.key}
                   className={`flex flex-col items-center rounded-lg border px-2 py-2 text-slate-700 ${VITAL_STATUS_CARD[reading.status]}`}
                 >
-                  <span className="text-[10px] font-medium uppercase tracking-wide opacity-70">
-                    {reading.label}
-                  </span>
+                  <span className="text-[10px] font-medium text-slate-500">{reading.label}</span>
                   <span
                     className={`text-lg font-bold leading-tight tabular-nums ${VITAL_STATUS_TEXT[reading.status]}`}
                   >
@@ -175,7 +173,7 @@ export const VitalsDetailModal: React.FC<VitalsDetailModalProps> = ({
 
         {(rows.length > 1 || rows.some(row => row.cells.pam)) && (
           <section>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="mb-1.5 text-[11px] font-semibold text-slate-600">
               Historial · {rows.length} tomas
             </div>
             <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">

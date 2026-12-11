@@ -18,7 +18,7 @@ export const DiagnosisCodeBadge: React.FC<DiagnosisCodeBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex max-w-14 items-center truncate rounded border border-sky-200 bg-sky-50 px-1 py-0.5 font-mono text-[9px] font-semibold text-sky-700 ${className}`}
+      className={`inline-flex max-w-14 items-center truncate rounded border border-slate-200/80 bg-slate-50 px-1 py-0.5 font-mono text-[9px] font-medium text-slate-600 ${className}`}
       title={`CIE-10: ${tooltip}`}
       aria-label={`CIE-10 ${tooltip}`}
     >
