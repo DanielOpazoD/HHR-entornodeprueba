@@ -116,7 +116,10 @@ describe('validated Functions deployment', () => {
       'package-lock.json',
       'src/services/cudyr/cudyrCensusParser.ts',
       'src/services/storage/dailyRecordAuthorityContract.ts',
+      'src/domain/prescriptions/prescriptionConstants.ts',
+      'src/services/exporters/excel/builder.ts',
       'scripts/build-shared-functions-contracts.mjs',
+      'scripts/lib/functionBundleMetafile.mjs',
       'scripts/check-function-deployment-ci.mjs',
     ])
       expect(affectsFunctionDeployment(file), file).toBe(true);

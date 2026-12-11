@@ -109,3 +109,8 @@ export function buildRawGmailMimeMessage(...args: any[]): string;
 export function resolveGmailRestCredentials(...args: any[]): any;
 export function sanitizeGmailHeaderValue(value: string): string;
 export function sendGmailRestMessage(...args: any[]): Promise<any>;
+
+// prescriptions
+export const PRESCRIPTION_TYPES: readonly string[];
+export const PRESCRIPTION_ASSIGNMENT_SCOPES: readonly string[];
+export const PRESCRIPTION_RETENTION_DAYS: number;

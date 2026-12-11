@@ -31,7 +31,7 @@ npm run test:scripts
 
 Para cierre de release: agregar `npm run build && npm run check:bundle-budget`, `npm run check:netlify-functions-bundle`, `npm run check:dependency-vulnerabilities` y `npm run test:e2e:clinical-visual-release` (verifica Censo, Documentos Clínicos, CUDYR, entrega médica y descargas Excel sin overflow).
 
-## 3. Emuladores locales y `flow-performance`
+## 3. Emuladores locales y rendimiento de arranque
 
 - **Requisitos:** Node 22 (`.nvmrc`) y **Java 21+** (`brew install openjdk@21`; si falta en `PATH`, exportar `JAVA_HOME=/opt/homebrew/opt/openjdk@21` y `PATH="$JAVA_HOME/bin:$PATH"`).
 - **Suite puntual en emulador (puertos aislados):**
@@ -40,12 +40,11 @@ Para cierre de release: agregar `npm run build && npm run check:bundle-budget`, 
   npm run test:emulator:file -- src/tests/emulator-ui/missingRemoteDay.emulator-ui.test.ts -- --maxWorkers=2
   ```
 - **Paquete completo E2E críticos:** `bash scripts/run-e2e-critical-emulator-ci.sh`. Si `webServer` hace timeout en frío, precalentar una vez con `npm run dev -- --host 127.0.0.1 --port 3100` o revisar puertos ocupados (`lsof -i :3100` / `:4173`).
-- **Presupuesto de arranque (`flow-performance` contra `preview`, nunca `dev`):**
+- **Presupuesto de arranque del censo (único pipeline canónico contra build de producción):**
   ```bash
-  ./node_modules/.bin/firebase emulators:exec --only firestore "npm run test:e2e:flow-performance"
-  npm run check:flow-performance-budget
+  CENSUS_PERF_ENV=production CENSUS_PERF_SAMPLES=5 CENSUS_PERF_SMOKE=1 npm run test:e2e:census-performance
   ```
-  Con `dist/` ya compilado usar `test:e2e:flow-performance:built`. `enforcedMaxMs` bloquea release; `targetMs` advierte regresiones.
+  Para simular el enlace de alta latencia de Rapa Nui (`150 ms` RTT, `10 Mbps` bajada / `2 Mbps` subida), agregar `CENSUS_PERF_NETWORK_PROFILE=rapa-nui`. Los umbrales viven en `scripts/config/flow-performance-budgets.json`.
 
 ## 4. Qué hacer cuando falla un gate o deploy
 

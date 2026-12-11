@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { syncFunctionBundleInputsManifest } from './lib/functionBundleMetafile.mjs';
 
 const output = 'functions/lib/generated/sharedDailyRecordContracts.cjs';
 const check = process.argv.includes('--check');
@@ -9,6 +10,7 @@ const result = await build({
   outfile: output,
   write: !check,
   bundle: true,
+  metafile: true,
   platform: 'node',
   format: 'cjs',
   target: 'node22',
@@ -32,3 +34,10 @@ if (check) {
     );
   }
 }
+
+await syncFunctionBundleInputsManifest({
+  bundleKey: 'sharedDailyRecordContracts',
+  metafile: result.metafile,
+  check,
+  rebuild: 'node scripts/build-shared-functions-contracts.mjs',
+});

@@ -1,32 +1,21 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { readFunctionBundleInputFilesSync } from './lib/functionBundleMetafile.mjs';
 
 export const FUNCTION_DEPLOYMENT_FILES = new Set([
   'firebase.json',
   'package.json',
   'package-lock.json',
   'scripts/build-cudyr-source-parser.mjs',
-  'src/services/cudyr/cudyrSourceServerEntry.ts',
   'scripts/build-census-email-bundle.mjs',
-  'src/services/exporters/censusEmailServerEntry.ts',
-  'src/services/cudyr/cudyrSupplementBinary.ts',
-  'src/services/cudyr/cudyrSupplementParser.ts',
-  'src/services/cudyr/cudyrCensusParser.ts',
   'scripts/build-shared-functions-contracts.mjs',
-  'src/services/sharedFunctionsContractsServerEntry.ts',
-  'src/constants/clinicalDerived.ts',
-  'src/services/storage/dailyRecordAuthorityContract.ts',
-  'src/services/storage/clinicalDerivedContract.ts',
-  'src/services/repositories/dailyRecordErasureGuard.ts',
-  'src/services/repositories/clinicalCarryoverSeed.ts',
-  'src/services/repositories/clinicalCarryoverIdentity.ts',
-  'src/utils/clinicalDateUtils.ts',
-  'src/utils/deepClone.ts',
+  'scripts/lib/functionBundleMetafile.mjs',
   '.github/workflows/deploy-functions.yml',
   'scripts/list-firebase-function-targets.mjs',
   'scripts/check-function-deployment-ci.mjs',
   'scripts/functionDeploymentSupport.mjs',
   'scripts/capture-firebase-functions-list.mjs',
+  ...readFunctionBundleInputFilesSync(),
 ]);
 
 /** Name GitHub gives the reusable deploy job inside the main CI run. */

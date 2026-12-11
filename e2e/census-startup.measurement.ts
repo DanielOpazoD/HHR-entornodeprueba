@@ -19,7 +19,31 @@ const origin = 'http://127.0.0.1:4318';
 const date = '2026-02-20';
 const patient = 'SYNTHETIC CENSUS PERFORMANCE';
 const environment = process.env.CENSUS_PERF_ENV ?? 'production';
+const networkProfile = process.env.CENSUS_PERF_NETWORK_PROFILE ?? 'none';
 const smoke = process.env.CENSUS_PERF_SMOKE === '1';
+
+const NETWORK_PROFILES: Record<
+  string,
+  { latency: number; downloadThroughput: number; uploadThroughput: number }
+> = {
+  // Representative Rapa Nui link profile (150 ms RTT, 10 Mbps down / 2 Mbps up) for nightly diagnostics.
+  'rapa-nui': {
+    latency: 150,
+    downloadThroughput: Math.floor((10 * 1024 * 1024) / 8),
+    uploadThroughput: Math.floor((2 * 1024 * 1024) / 8),
+  },
+};
+
+async function applyNetworkProfile(page: Page) {
+  const profile = NETWORK_PROFILES[networkProfile];
+  if (!profile) return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    ...profile,
+  });
+}
 const count = Number(process.env.CENSUS_PERF_SAMPLES ?? 30);
 if (!Number.isInteger(count) || count < 1 || (!smoke && count < 30)) {
   throw new Error('At least 30 samples/scenario required; fewer only with CENSUS_PERF_SMOKE=1');
@@ -252,6 +276,7 @@ test(`census startup ${smoke ? '@smoke NOT_VALID_BASELINE' : '@measurement'} (${
   try {
     await isolate(warm);
     const page = await warm.newPage();
+    await applyNetworkProfile(page);
     await page.goto(`/census?date=${date}`, { waitUntil: 'domcontentloaded' });
     await collect(page, WARMUP_READINESS_MS); // excluded warmup: absorbs one-time compilation
     for (let index = 0; index < count; index++) {
@@ -272,6 +297,7 @@ test(`census startup ${smoke ? '@smoke NOT_VALID_BASELINE' : '@measurement'} (${
     try {
       await isolate(context);
       const page = await context.newPage();
+      await applyNetworkProfile(page);
       await page.goto(`/census?date=${date}`, { waitUntil: 'domcontentloaded' });
       samples.push({
         scenario: 'cold_context',
@@ -317,10 +343,12 @@ test(`census startup ${smoke ? '@smoke NOT_VALID_BASELINE' : '@measurement'} (${
     body: JSON.stringify(report),
     contentType: 'application/json',
   });
-  expect(
-    report.violations,
-    smoke
-      ? 'PR screening gate; existing absolute budgets only for production'
-      : 'Structural/baseline gate; existing absolute budgets only for production'
-  ).toEqual([]);
+  if (networkProfile === 'none') {
+    expect(
+      report.violations,
+      smoke
+        ? 'PR screening gate; existing absolute budgets only for production'
+        : 'Structural/baseline gate; existing absolute budgets only for production'
+    ).toEqual([]);
+  }
 });

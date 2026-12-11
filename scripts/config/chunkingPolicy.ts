@@ -1,58 +1,5 @@
 import type { Rollup } from 'vite';
 
-// Surviving modules of the former shared clinical-document chunk, measured from
-// Rollup's generateBundle metadata before removing the template manager. Keep this
-// boundary explicit: the feature also exports contracts used by census startup.
-const clinicalDocumentsWorkspaceModules = new Set([
-  '/src/features/clinical-documents/components/ClinicalDocumentImageEditor.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentIndicationsItems.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentIndicationsPanel.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentIndicationsPanelHeader.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentIndicationsTabSettings.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentPharmacyForms.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentPlanSection.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentRichTextEditor.tsx',
-  '/src/features/clinical-documents/components/ClinicalDocumentSectionList.tsx',
-  '/src/features/clinical-documents/components/ClinicalUpdateDateTimeHeader.tsx',
-  '/src/features/clinical-documents/components/InlineEditableTitle.tsx',
-  '/src/features/clinical-documents/components/clinicalDocumentSectionRendererRegistry.tsx',
-  '/src/features/clinical-documents/contracts/clinicalDocumentAiImportContract.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentEditorInsertionController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentEmptySectionTemplateController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentFormattingContract.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentHtmlSanitizer.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentImageEditorController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentIndentationController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentIndicationsCatalogController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentIndicationsCatalogModel.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentIndicationsController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentMandatoryListShapeController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentPasteController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentPlanSectionController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentPlanSectionDom.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentRichTextController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentRichTextKeyboardController.ts',
-  '/src/features/clinical-documents/controllers/clinicalDocumentSlashCommandController.ts',
-  '/src/features/clinical-documents/domain/branding.ts',
-  '/src/features/clinical-documents/domain/rules.ts',
-  '/src/features/clinical-documents/hooks/useClinicalDocumentEditorHistory.ts',
-  '/src/features/clinical-documents/hooks/useClinicalDocumentIndicationsCatalog.ts',
-  '/src/features/clinical-documents/hooks/useClinicalDocumentRichTextEditorController.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentIndicationsCatalogOperations.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentLoggers.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentPdfRenderService.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentPrintHtmlBuilder.ts',
-  '/src/features/clinical-documents/services/clinicalDocumentPrintSupport.ts',
-  '/src/features/clinical-documents/styles/clinicalDocumentSheet.css',
-  '/src/features/clinical-documents/styles/clinicalDocumentSheet.css?raw',
-  '/src/features/clinical-documents/services/clinicalAttachmentRuntime.ts',
-  '/src/features/clinical-documents/services/ClinicalAttachmentRepository.ts',
-  '/src/features/clinical-documents/controllers/clinicalAttachmentFilePolicy.ts',
-  '/src/features/clinical-documents/controllers/clinicalAttachmentPathController.ts',
-  '/src/features/clinical-documents/contracts/clinicalAttachmentRuntimeContracts.ts',
-]);
-
 // Reserve the two public startup graphs before Rollup can put shared dependencies in the
 // authenticated shell. The index entry itself stays in its own chunk for Vite's HTML integration.
 const startupModulesByBuild = new WeakMap<
@@ -66,9 +13,7 @@ const staticImportsOf = (
 ): Set<string> => {
   const visited = new Set(modules);
   for (const id of visited) {
-    for (const imported of importsOf(id)) {
-      visited.add(imported);
-    }
+    for (const imported of importsOf(id)) visited.add(imported);
   }
   return visited;
 };
@@ -92,8 +37,7 @@ const collectStartupModules = ({ getModuleIds, getModuleInfo }: Rollup.ManualChu
 };
 
 // Dynamic barrel entries whose chunks are online-only. Naming them via chunkFileNames keeps
-// Rollup's natural split intact (avoiding manualChunks dependency capture) while letting Workbox
-// and the bundle budget identify them unambiguously instead of generic index/public hashes.
+// Rollup's natural split intact while letting Workbox and the bundle budget identify them cleanly.
 const NAMED_ONLINE_BARREL_CHUNKS: ReadonlyArray<readonly [string, string]> = [
   ['/src/features/admin/index.ts', 'admin-views'],
   ['/src/features/analytics/public.ts', 'analytics-view'],
@@ -115,7 +59,6 @@ export const chunkFileNameForChunk = (
     const match = NAMED_ONLINE_BARREL_CHUNKS.find(([suffix]) => facadeId.endsWith(suffix));
     if (match) return `assets/${match[1]}-[hash].js`;
   }
-  // Rollup clears facadeModuleId on admin's dynamic chunk when auditWorkbook shares exports with it.
   if (
     chunkInfo.moduleIds?.some(id => id.replace(/\\/g, '/').endsWith('/src/features/admin/index.ts'))
   ) {
@@ -124,104 +67,203 @@ export const chunkFileNameForChunk = (
   return 'assets/[name]-[hash].js';
 };
 
-const ONLINE_ONLY_ICON_OWNER_FRAGMENTS = [
-  '/src/features/admin/',
-  '/src/features/analytics/',
-  '/src/features/audit-documents/',
-  '/src/features/backup/',
-  '/src/features/bookmarks/',
-  '/src/features/clinical-conflicts/',
-  '/src/features/clinical-documents/',
-  '/src/features/document-scanner/',
-  '/src/features/laboratory/',
-  '/src/features/prescriptions/',
-  '/src/features/radiology/',
-  '/src/features/rayen-import/',
-  '/src/features/reminders/',
-  '/src/features/wound-care/',
-  '/src/features/clinical-library/components/tools/MedifTool',
-  '/src/features/clinical-library/components/tools/ClinicalFormTool',
-  '/src/features/clinical-library/components/tools/pharmacy/',
-  '/src/features/census/components/movements/transfer/TransferPaperwork',
-  '/src/features/census/components/movements/transfer/TransferRowPaperworkModal',
-  '/src/features/census/components/movements/transfer/TransferModalPaperworkSession',
-  '/src/features/census/components/TransferPaperworkSettingsPanel',
-  '/src/features/census/components/clinical-explorer/',
-  '/src/features/census/components/patient-row/ClinicalPanel',
-  '/src/features/census/components/patient-row/PatientDocumentManagerDialog',
-  '/src/features/census/components/PatientHospitalizationReportsDialog',
-] as const;
+// Folder-level online-only boundaries: modules imported solely from these trees never enter
+// offline shared chunks or precache.
+const ONLINE_ONLY_IMPORTER_PATTERN =
+  /\/src\/features\/(?:admin|analytics|audit-documents|backup|bookmarks|clinical-conflicts|clinical-documents|document-scanner|laboratory|prescriptions|radiology|rayen-import|reminders|wound-care)\/|\/src\/features\/clinical-library\/components\/tools\/(?:MedifTool|ClinicalFormTool|pharmacy\/)|\/src\/features\/census\/components\/(?:movements\/transfer\/Transfer(?:Paperwork|RowPaperworkModal|ModalPaperworkSession)|TransferPaperworkSettingsPanel|clinical-explorer\/|patient-row\/(?:ClinicalPanel|PatientDocumentManagerDialog)|PatientHospitalizationReportsDialog)/;
 
-const OFFLINE_SHARED_LAYER0_PREFIXES = [
-  '/src/utils/',
-  '/src/constants/',
-  '/src/domain/',
-  '/src/schemas/',
-  '/src/shared/',
-  '/src/types/',
-] as const;
+// Clinical documents entrypoints and independently lazy services stay outside the workspace chunk.
+const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
+  /\/src\/features\/clinical-documents\/(?:index\.ts|public\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:terminologyService|fonasaService|ieehPdfService|clinicalDocumentPdfService)\.ts|services\/(?:ai|cie10))|clinicalDocumentAi/;
 
-const OFFLINE_SHARED_UI_PREFIXES = ['/src/components/ui/', '/src/components/shared/'] as const;
+// Offline clinical library calculators & shared tool frame (excludes drawer/quick-action barrels and online PDF/form tools).
+const CLINICAL_LIBRARY_OFFLINE_PATTERN =
+  /\/src\/features\/clinical-library\/components\/(?:LibraryExitConfirmation|tools\/(?:ToolFrame|ToolField|FluidBalanceDetail|TransferCoverTool|CriticalMedicationsTool|InfusionCalculatorTool|DosingCalculatorTool|ScoresTool))\.tsx$/;
 
-const ONLINE_ONLY_SHARED_MODULE_FRAGMENTS = [
-  '/clinicalDerived',
-  '/clinicalCarryoverVerification',
-  '/clinicalEnrichmentBatch',
-  '/invalidClinicalEpisodePolicy',
-  '/invalidEpisodePreviousDayCleanup',
-  '/cudyrReport',
-  '/cudyrRecovery',
-  '/cudyrEssentialWorkbook',
-  '/cudyrSourceWorkbook',
-  '/cudyrArchiveQueue',
-  '/documentaryCudyr',
-  '/parseVitalSigns',
-  '/concurrencyGate',
-  '/radiology',
-  '/mmrad',
-  '/dicom',
-  '/terminologyService',
-  '/fonasaDatabase',
-  '/healthService',
-  '/perfAuditReport',
-  '/sendCensusEmail',
-  '/auditWorkbook',
-  '/clinicalForm',
-  '/sicForm',
-  '/medif',
-  '/nursingAccount',
-  '/nursingPassword',
-  '/userSignature',
-  '/signatureImageUtils',
-  '/signaturePlacementUtils',
-  '/DraggableSignatureBox',
-  '/DraggableInlineSignatureItem',
-  '/excelValidation',
-  '/domain/clinical-documents/versionHistory',
-  '/domain/clinical-documents/runtimeContracts',
-  '/domain/clinical-documents/compatibility',
-] as const;
+// Offline-guaranteed census row/device/detail dialogs & popovers (all lazy-opened after census paint).
+const OFFLINE_CENSUS_MODALS_PATTERN =
+  /\/src\/features\/census\/components\/(?:demographics\/|device-selector\/|PatientHistoryModal\.tsx|StaffShiftDetailsModal\.tsx|CensusEmptyBedAdmissionModals\.tsx|patient-row\/(?:PatientRowModals|PatientActionMenuPanel|DeliveryRoutePopoverPanel|VitalsDetailModal|ScoresDetailModal|ClinicalAlertsModal)\.tsx)|\/src\/components\/(?:layout\/UserMenuPanel|ui\/ConfirmDialogRenderer)\.tsx|\/src\/context\/TableConfigContext\.tsx/;
 
-const isOnlineOnlyIconImporter = (importerId: string): boolean => {
-  const normalized = importerId.replace(/\\/g, '/');
-  return ONLINE_ONLY_ICON_OWNER_FRAGMENTS.some(fragment => normalized.includes(fragment));
-};
+// Offline persistence, outbox and audit runtime modules (dynamically loaded after auth, precached together).
+const OFFLINE_PERSISTENCE_RUNTIME_PATTERN =
+  /\/src\/(?:services\/repositories\/dailyRecord(?:Repository(?:Write|Read|Sync|Initialization|Adoption)Service|DeletionService|RemoteLoader)|services\/storage\/sync\/dexie(?:DailyRecordOutbox|SyncQueueAuthorityAck)|services\/storage\/indexeddb\/indexedDbErrorLogService|services\/audit\/(?:auditService|auditConnectionTracker)|application\/audit\/writeAuditEventUseCase|application\/ports\/auditPort)\.ts$/;
 
-const isSharedOfflineModule = (
+const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
+  chunk: string;
+  prefixes: readonly string[];
+}> = [
+  {
+    chunk: 'offline-shared-core',
+    prefixes: [
+      '/src/utils/',
+      '/src/constants/',
+      '/src/domain/',
+      '/src/schemas/',
+      '/src/shared/',
+      '/src/types/',
+    ],
+  },
+  {
+    chunk: 'offline-shared-services',
+    prefixes: [
+      '/src/services/repositories/',
+      '/src/services/storage/firestore/',
+      '/src/services/storage/sync/',
+      '/src/services/utils/',
+      '/src/services/calculations/',
+      '/src/services/staff/',
+      '/src/services/audit/',
+      '/src/services/observability/',
+      '/src/services/session/',
+      '/src/services/census/',
+      '/src/services/handoff/',
+      '/src/services/records/',
+      '/src/services/clinical-checklists/',
+      '/src/services/print/',
+      '/src/services/table/',
+      '/src/services/sync/',
+      '/src/application/ports/',
+    ],
+  },
+  {
+    chunk: 'offline-shared-ui',
+    prefixes: ['/src/components/ui/', '/src/components/shared/'],
+  },
+];
+
+// Modules inside shared folders that belong strictly to online-only flows or dedicated runtime boundaries.
+const ONLINE_ONLY_SHARED_MODULE_PATTERN =
+  /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrRecovery|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|terminologyService|fonasaDatabase|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/(?:backup-export|cudyr\/|handoff\/)|hooks\/use(?:CensusEmail|Signature|Backup|Laboratory|WoundCare|Prescription|ClinicalDocument|Reminder|Bookmark|Admin))/i;
+
+const isOnlineOnlyImporter = (importerId: string): boolean =>
+  ONLINE_ONLY_IMPORTER_PATTERN.test(importerId.replace(/\\/g, '/'));
+
+const resolveOfflineSharedChunk = (
   moduleId: string,
   normalizedId: string,
-  graph: Rollup.ManualChunkMeta | undefined,
-  prefixes: readonly string[]
-): boolean => {
-  if (!graph || !prefixes.some(prefix => normalizedId.includes(prefix))) return false;
-  if (ONLINE_ONLY_SHARED_MODULE_FRAGMENTS.some(fragment => normalizedId.includes(fragment))) {
-    return false;
-  }
+  graph: Rollup.ManualChunkMeta
+): string | undefined => {
+  const bucket = OFFLINE_SHARED_BUCKETS.find(({ prefixes }) =>
+    prefixes.some(prefix => normalizedId.includes(prefix))
+  );
+  if (!bucket || ONLINE_ONLY_SHARED_MODULE_PATTERN.test(normalizedId)) return undefined;
   const info = graph.getModuleInfo(moduleId);
-  if (!info || info.isEntry) return false;
-  if ((info.dynamicImporters?.length ?? 0) > 0) return false;
-  if (info.importers.length < 2) return false;
-  return info.importers.some(importer => !isOnlineOnlyIconImporter(importer));
+  if (
+    !info ||
+    info.isEntry ||
+    (info.dynamicImporters?.length ?? 0) > 0 ||
+    (info.importers?.length ?? 0) < 2
+  ) {
+    return undefined;
+  }
+  return info.importers.some(importer => !isOnlineOnlyImporter(importer))
+    ? bucket.chunk
+    : undefined;
+};
+
+const SHARED_RUNTIME_LOADERS = [
+  '/src/services/runtime/createCachedRuntimeLoader.ts',
+  '/src/services/firebase-runtime/santiagoCallableRouter.ts',
+  '/src/services/pdf/pdfJsTextRuntime.ts',
+  '/src/services/pdf/pdfTextExtractionRuntime.ts',
+  '/src/services/transport/extensionRequestChannel.ts',
+  '/src/utils/eloisaPersonName.ts',
+  '/src/utils/htmlEscape.ts',
+] as const;
+
+const VENDOR_RULES: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['vendor-charts-d3', ['/node_modules/d3-', '/node_modules/internmap/']],
+  ['vendor-dicom-core', ['/node_modules/@cornerstonejs/core/']],
+  ['vendor-dicom-tools', ['/node_modules/@cornerstonejs/tools/']],
+  ['vendor-dicom-loader', ['/node_modules/@cornerstonejs/dicom-image-loader/']],
+  [
+    'vendor-dicom-vtk',
+    [
+      '/node_modules/@kitware/',
+      '/node_modules/@cornerstonejs/',
+      '/node_modules/dicom-parser/',
+      '/node_modules/jpeg-lossless-decoder-js/',
+      '/node_modules/gl-matrix/',
+      '/node_modules/comlink/',
+    ],
+  ],
+  [
+    'vendor-react',
+    [
+      '/node_modules/react/',
+      '/node_modules/react-dom/',
+      '/node_modules/react-error-boundary/',
+      '/node_modules/lucide-react/dist/esm/createLucideIcon',
+      '/node_modules/lucide-react/dist/esm/defaultAttributes',
+      '/node_modules/lucide-react/dist/esm/shared/',
+    ],
+  ],
+  ['vendor-query', ['/node_modules/@tanstack/react-query/', '/node_modules/@tanstack/query-core/']],
+  ['vendor-localdb', ['/node_modules/dexie/']],
+  ['vendor-zod', ['/node_modules/zod/']],
+  ['vendor-heic2any', ['/node_modules/heic2any/']],
+  ['vendor-pdfjs', ['/node_modules/pdfjs-dist/']],
+  ['vendor-pdf-pako', ['/node_modules/pdf-lib/node_modules/pako/']],
+  ['vendor-pdf-lib', ['/node_modules/pdf-lib/', '/node_modules/@pdf-lib/']],
+  [
+    'vendor-excel-zip',
+    [
+      '/node_modules/jszip/',
+      '/node_modules/pako/',
+      '/node_modules/crc32-stream/',
+      '/node_modules/compress-commons/',
+    ],
+  ],
+  ['vendor-pdf-table', ['/node_modules/jspdf-autotable/']],
+  ['vendor-pdf-core', ['/node_modules/jspdf/']],
+];
+
+const resolveVendorChunk = (
+  moduleId: string,
+  normalizedId: string,
+  graph: Rollup.ManualChunkMeta | undefined
+): string | undefined => {
+  const has = (fragment: string): boolean => normalizedId.includes(fragment);
+
+  for (const [chunkName, fragments] of VENDOR_RULES) {
+    if (fragments.some(has)) return chunkName;
+  }
+
+  if (has('/node_modules/lucide-react/dist/esm/icons/') && graph) {
+    const importers = graph.getModuleInfo(moduleId)?.importers ?? [];
+    if (importers.length > 0) {
+      const startup = collectStartupModules(graph);
+      if (importers.some(imp => startup.bootstrap.has(imp) || startup.login.has(imp))) {
+        return 'vendor-react';
+      }
+      if (importers.length > 1 && importers.some(imp => !isOnlineOnlyImporter(imp))) {
+        return 'vendor-icons-workspace';
+      }
+    }
+  }
+
+  if (has('/node_modules/firebase/') || has('/node_modules/@firebase/')) {
+    if (
+      has('/node_modules/firebase/firestore') ||
+      has('/node_modules/@firebase/firestore') ||
+      has('/node_modules/@firebase/webchannel-wrapper')
+    ) {
+      return 'vendor-firebase-firestore';
+    }
+    if (has('/node_modules/firebase/functions') || has('/node_modules/@firebase/functions')) {
+      return 'vendor-firebase-functions';
+    }
+    if (has('/node_modules/firebase/storage') || has('/node_modules/@firebase/storage')) {
+      return 'vendor-firebase-aux';
+    }
+    if (has('/node_modules/firebase/app-check') || has('/node_modules/@firebase/app-check')) {
+      return 'vendor-firebase-app-check';
+    }
+    // Keep app + auth together to avoid a vendor-firebase-core <-> vendor-firebase-auth cycle.
+    return 'vendor-firebase-core';
+  }
+
+  return undefined;
 };
 
 export const chunkForModule = (
@@ -230,30 +272,35 @@ export const chunkForModule = (
 ): string | undefined => {
   const normalizedId = moduleId.replace(/\\/g, '/');
   const inNodeModules = normalizedId.includes('/node_modules/');
+  const has = (fragment: string): boolean => normalizedId.includes(fragment);
+
   const startup =
     graph && !inNodeModules && /\/src\/[^?]+\.tsx?(\?|$)/.test(normalizedId)
       ? collectStartupModules(graph)
       : undefined;
   if (startup?.bootstrap.has(moduleId)) return 'app-bootstrap';
-  // Both delayed readers also serve the authenticated census. Give their shared storage code an
-  // offline chunk of its own so a role-cache read does not have to load the application shell.
+
   if (
     normalizedId.endsWith('/src/services/storage/indexeddb/indexedDbRecordService.ts') ||
     normalizedId.endsWith('/src/services/storage/indexeddb/indexedDbSettingsService.ts')
-  )
+  ) {
     return 'local-record-store';
+  }
+
+  const normalizedWithoutQuery = normalizedId.split('?')[0];
   if (
-    clinicalDocumentsWorkspaceModules.has(normalizedId.slice(normalizedId.lastIndexOf('/src/')))
+    normalizedWithoutQuery.includes('/src/features/clinical-documents/') &&
+    !CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN.test(normalizedWithoutQuery)
   ) {
     return 'clinical-documents-workspace';
   }
-  // These dependencies belonged to precached chunks before this workspace split.
-  // Reserve their existing owners so Rollup cannot absorb them into an online-only chunk.
+
   if (
     normalizedId.endsWith('/src/domain/clinical-documents/schema.ts') ||
     normalizedId.endsWith('/src/domain/clinical-documents/definitions.ts')
-  )
+  ) {
     return 'census-view';
+  }
   if (normalizedId.endsWith('/src/components/ui/Time24Input.tsx')) return 'Time24Input';
   if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||
@@ -261,42 +308,17 @@ export const chunkForModule = (
   ) {
     return 'firestoreDatabaseProvider';
   }
-  const has = (fragment: string): boolean => normalizedId.includes(fragment);
-
-  // Small runtime loaders and the shared extension bridge channel. Left to Rollup they
-  // landed inside the online-only Rayen reconstruction chunk, so offline precached chunks
-  // depended on it. Keep them in their own tiny shared chunk.
-  if (
-    has('/src/services/runtime/createCachedRuntimeLoader.ts') ||
-    has('/src/services/firebase-runtime/santiagoCallableRouter.ts') ||
-    has('/src/services/pdf/pdfJsTextRuntime.ts') ||
-    has('/src/services/pdf/pdfTextExtractionRuntime.ts') ||
-    has('/src/services/transport/extensionRequestChannel.ts') ||
-    has('/src/utils/eloisaPersonName.ts') ||
-    has('/src/utils/htmlEscape.ts')
-  ) {
-    return 'shared-runtime-loaders';
-  }
-
-  // Historical evidence is online-only, like its structural reconstruction owner.
-  // Keep the shared resolver in that existing lazy chunk, outside offline census startup.
+  if (SHARED_RUNTIME_LOADERS.some(has)) return 'shared-runtime-loaders';
   if (
     has('/src/features/rayen-import/domain/enrichReportOnlyDischarges.ts') ||
     has('/src/features/rayen-import/domain/historicalReportEpisodeRecovery.ts') ||
-    // Both daily and monthly recovery acquire documentary evidence only while Eloisa is online.
     has('/src/services/cudyr/cudyrMonthlyReportCapture.ts')
   ) {
     return 'replanRayenStructure';
   }
-
-  // The audit download needs Eloísa and the extension online; it stays out of offline startup.
   if (has('/src/features/audit-documents/')) return 'audit-documents';
-
   if (startup?.login.has(moduleId)) return 'App';
-
-  if (has('/src/components/layout/app-content/AppContentOverlays.tsx')) {
-    return undefined;
-  }
+  if (has('/src/components/layout/app-content/AppContentOverlays.tsx')) return undefined;
 
   if (
     has('/src/app-shell/runtime/AuthenticatedAppShell.tsx') ||
@@ -309,165 +331,22 @@ export const chunkForModule = (
     return 'app-authenticated-shell';
   }
 
-  // Collapse multi-importer shared offline modules along the codebase's strict layer DAG
-  // (Layer 0 pure core + Layer 4 shared UI) so high-RTT satellite links do not install/fetch
-  // dozens of 0.1-3 KiB micro-chunks while guaranteeing zero circular chunks and zero
-  // online-only capture.
   if (!inNodeModules && graph) {
-    if (isSharedOfflineModule(moduleId, normalizedId, graph, OFFLINE_SHARED_LAYER0_PREFIXES)) {
-      return 'offline-shared-core';
+    if (CLINICAL_LIBRARY_OFFLINE_PATTERN.test(normalizedWithoutQuery)) {
+      return 'clinical-library-offline';
     }
-    if (isSharedOfflineModule(moduleId, normalizedId, graph, OFFLINE_SHARED_UI_PREFIXES)) {
-      return 'offline-shared-ui';
+    if (OFFLINE_CENSUS_MODALS_PATTERN.test(normalizedWithoutQuery)) {
+      return 'offline-census-modals';
     }
+    if (OFFLINE_PERSISTENCE_RUNTIME_PATTERN.test(normalizedWithoutQuery)) {
+      return 'offline-persistence-runtime';
+    }
+    const shared = resolveOfflineSharedChunk(moduleId, normalizedId, graph);
+    if (shared) return shared;
   }
 
-  if (
-    normalizedId.includes('vite/preload-helper') ||
-    normalizedId.includes('\u0000vite/preload-helper') ||
-    normalizedId.includes('vite/modulepreload-polyfill') ||
-    normalizedId.includes('\u0000vite/modulepreload-polyfill')
-  ) {
-    return 'vendor-preload';
-  }
+  if (has('vite/preload-helper') || has('vite/modulepreload-polyfill')) return 'vendor-preload';
+  if (has('commonjsHelpers.js') || has('commonjs-dynamic-modules')) return 'vendor-cjs-helpers';
 
-  if (
-    normalizedId.includes('commonjsHelpers.js') ||
-    normalizedId.includes('\u0000commonjsHelpers.js') ||
-    normalizedId.includes('commonjs-dynamic-modules')
-  ) {
-    return 'vendor-cjs-helpers';
-  }
-
-  if (inNodeModules) {
-    if (has('/node_modules/d3-') || has('/node_modules/internmap/')) {
-      return 'vendor-charts-d3';
-    }
-    // Imaging is explicitly opened; keep its renderer, parser and codecs out of census startup.
-    if (has('/node_modules/@cornerstonejs/core/')) return 'vendor-dicom-core';
-    if (has('/node_modules/@cornerstonejs/tools/')) return 'vendor-dicom-tools';
-    if (has('/node_modules/@kitware/')) return 'vendor-dicom-vtk';
-    if (has('/node_modules/@cornerstonejs/dicom-image-loader/')) return 'vendor-dicom-loader';
-    if (
-      has('/node_modules/@cornerstonejs/') ||
-      has('/node_modules/dicom-parser/') ||
-      has('/node_modules/jpeg-lossless-decoder-js/') ||
-      has('/node_modules/gl-matrix/') ||
-      has('/node_modules/comlink/')
-    )
-      return 'vendor-dicom-vtk';
-    // React + error-boundary context + tiny lucide-react icon factory live together in
-    // vendor-react. Individual icons (`lucide-react/dist/esm/icons/*.js`, rewritten by
-    // lucideDirectImportPlugin) are placed by importer tier:
-    // - startup/login icons stay in vendor-react (tiny ~5 KiB, zero extra startup requests)
-    // - shared offline workspace icons group into vendor-icons-workspace (prevents both
-    //   dozens of tiny 300 B files and absorption into online-only manual chunks like
-    //   clinical-documents-workspace)
-    // - single-consumer and online-only icons stay undefined so Rollup colocates them with
-    //   their consumer chunks, keeping admin/DICOM/clinical-doc icons out of precache.
-    if (
-      has('/node_modules/react/') ||
-      has('/node_modules/react-dom/') ||
-      has('/node_modules/react-error-boundary/') ||
-      has('/node_modules/lucide-react/dist/esm/createLucideIcon') ||
-      has('/node_modules/lucide-react/dist/esm/defaultAttributes') ||
-      has('/node_modules/lucide-react/dist/esm/shared/')
-    ) {
-      return 'vendor-react';
-    }
-
-    if (has('/node_modules/lucide-react/dist/esm/icons/') && graph) {
-      const importers = graph.getModuleInfo(moduleId)?.importers ?? [];
-      if (importers.length > 0) {
-        const startupModules = collectStartupModules(graph);
-        if (
-          importers.some(
-            importer => startupModules.bootstrap.has(importer) || startupModules.login.has(importer)
-          )
-        ) {
-          return 'vendor-react';
-        }
-        if (
-          importers.length > 1 &&
-          importers.some(importer => !isOnlineOnlyIconImporter(importer))
-        ) {
-          return 'vendor-icons-workspace';
-        }
-      }
-    }
-
-    if (has('/node_modules/@tanstack/react-query/') || has('/node_modules/@tanstack/query-core/')) {
-      return 'vendor-query';
-    }
-
-    if (has('/node_modules/dexie/')) {
-      return 'vendor-localdb';
-    }
-
-    if (has('/node_modules/zod/')) {
-      return 'vendor-zod';
-    }
-
-    if (has('/node_modules/firebase/') || has('/node_modules/@firebase/')) {
-      if (
-        has('/node_modules/firebase/firestore') ||
-        has('/node_modules/@firebase/firestore') ||
-        has('/node_modules/@firebase/webchannel-wrapper')
-      ) {
-        return 'vendor-firebase-firestore';
-      }
-
-      if (has('/node_modules/firebase/functions') || has('/node_modules/@firebase/functions')) {
-        return 'vendor-firebase-functions';
-      }
-
-      if (has('/node_modules/firebase/storage') || has('/node_modules/@firebase/storage')) {
-        return 'vendor-firebase-aux';
-      }
-
-      if (has('/node_modules/firebase/app-check') || has('/node_modules/@firebase/app-check')) {
-        return 'vendor-firebase-app-check';
-      }
-
-      // Keep app + auth together. Splitting them created a vendor↔vendor cycle
-      // in production (`vendor-firebase-core` <-> `vendor-firebase-auth`) that
-      // crashed Netlify before the app could paint.
-      return 'vendor-firebase-core';
-    }
-
-    if (has('/node_modules/heic2any/')) {
-      return 'vendor-heic2any';
-    }
-
-    if (has('/node_modules/pdfjs-dist/')) {
-      return 'vendor-pdfjs';
-    }
-
-    if (has('/node_modules/pdf-lib/node_modules/pako/')) {
-      return 'vendor-pdf-pako';
-    }
-
-    if (has('/node_modules/pdf-lib/') || has('/node_modules/@pdf-lib/')) {
-      return 'vendor-pdf-lib';
-    }
-
-    if (
-      has('/node_modules/jszip/') ||
-      has('/node_modules/pako/') ||
-      has('/node_modules/crc32-stream/') ||
-      has('/node_modules/compress-commons/')
-    ) {
-      return 'vendor-excel-zip';
-    }
-
-    if (has('/node_modules/jspdf-autotable/')) {
-      return 'vendor-pdf-table';
-    }
-
-    if (has('/node_modules/jspdf/')) {
-      return 'vendor-pdf-core';
-    }
-  }
-
-  return undefined;
+  return inNodeModules ? resolveVendorChunk(moduleId, normalizedId, graph) : undefined;
 };

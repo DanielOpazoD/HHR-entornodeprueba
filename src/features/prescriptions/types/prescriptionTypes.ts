@@ -7,18 +7,21 @@
  * for disputing missing/wrong dispenses, not a legal medical record.
  */
 
-/**
- * Categories of prescription tracked. Mirrors the chilean clinical
- * classification used by hospital pharmacy. The list is a constant for
- * Phase 1; future iterations may expose admin-configurable types.
- */
-export type PrescriptionType = 'comun' | 'psicotropicos' | 'benzodiazepinas';
+import {
+  PRESCRIPTION_ASSIGNMENT_SCOPES,
+  PRESCRIPTION_RETENTION_DAYS,
+  PRESCRIPTION_TYPES,
+  type PrescriptionAssignmentScope,
+  type PrescriptionType,
+} from '@/domain/prescriptions/prescriptionConstants';
 
-export const PRESCRIPTION_TYPES: readonly PrescriptionType[] = [
-  'comun',
-  'psicotropicos',
-  'benzodiazepinas',
-] as const;
+export {
+  PRESCRIPTION_ASSIGNMENT_SCOPES,
+  PRESCRIPTION_RETENTION_DAYS,
+  PRESCRIPTION_TYPES,
+  type PrescriptionAssignmentScope,
+  type PrescriptionType,
+};
 
 export const PRESCRIPTION_TYPE_LABELS: Record<PrescriptionType, string> = {
   comun: 'Receta común',
@@ -26,25 +29,11 @@ export const PRESCRIPTION_TYPE_LABELS: Record<PrescriptionType, string> = {
   benzodiazepinas: 'Receta verde de estupefacientes',
 };
 
-export type PrescriptionAssignmentScope = 'patient' | 'unassigned' | 'hospitalized_stock';
-
-export const PRESCRIPTION_ASSIGNMENT_SCOPES: readonly PrescriptionAssignmentScope[] = [
-  'patient',
-  'unassigned',
-  'hospitalized_stock',
-] as const;
-
 export const PRESCRIPTION_ASSIGNMENT_SCOPE_LABELS: Record<PrescriptionAssignmentScope, string> = {
   patient: 'Cama / paciente',
   unassigned: 'Sin paciente asignado',
   hospitalized_stock: 'Stock de Hospitalizados',
 };
-
-/**
- * Default number of days before a prescription photo should be included in
- * the admin's monthly backup/delete review. This is not an automatic TTL.
- */
-export const PRESCRIPTION_RETENTION_DAYS = 30;
 
 export interface PrescriptionUploaderRef {
   /** Firebase auth uid when the upload comes from a logged-in clinician. */

@@ -1,13 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { buildCriticalE2EEnvironment } from './config/criticalE2EEnvironment.mjs';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
 
 export const CRITICAL_LANES = ['1', '2', '3'];
 // Balanced by observed CI duration per lane, not by spec count: lane 2 carries the
-// 125 s multi-user offline spec, and lane 3 also builds the preview and runs the
-// CUDYR, extension, census-read and flow-budget steps. Move specs between lanes
-// using each lane's report; the canonical suite check below still owns membership.
+// 125 s multi-user offline spec, and lane 3 also runs the CUDYR, extension and
+// census-read checks. Move specs between lanes using each lane's report; the
+// canonical suite check below still owns membership.
 const partition = [
   [
     'auth-login-resilience.spec.ts',
@@ -60,8 +59,6 @@ const runCriticalLaneCli = () => {
     if (result.error || result.status !== 0) process.exit(result.status || 1);
   };
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('A private emulator is required');
-  // Only the auxiliary lane needs a built preview for the unchanged flow budget.
-  if (lane === '3') run('npm', ['run', 'build'], buildCriticalE2EEnvironment());
   run('npx', ['playwright', 'test', '-c', 'playwright.emulator-critical.config.ts', ...specs]);
   run('node', [
     'scripts/check-playwright-report-clean.mjs',
@@ -69,13 +66,6 @@ const runCriticalLaneCli = () => {
     '--label',
     'critical-e2e',
   ]);
-  if (lane === '3') {
-    run('npm', ['run', 'test:e2e:flow-performance:built'], {
-      ...process.env,
-      PLAYWRIGHT_JSON_OUTPUT: process.env.E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT,
-    });
-    run('npm', ['run', 'check:flow-performance-budget']);
-  }
 };
 
 if (isDirectCliEntry(import.meta.url)) {
