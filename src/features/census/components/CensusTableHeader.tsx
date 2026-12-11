@@ -91,7 +91,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
   onResizeColumn,
 }) => {
   const headerClassName =
-    'sticky top-0 z-20 bg-slate-50 py-1.5 px-1.5 border-r border-slate-200/80 text-center text-slate-500 text-[10px] leading-none uppercase tracking-[0.04em] font-semibold';
+    'sticky top-0 z-20 bg-slate-50/95 py-1.5 px-1.5 border-r border-slate-200/80 text-center text-slate-500 text-[11px] leading-none font-medium';
   const headerCells = buildCensusHeaderCellModels(undefined, accessProfile);
   const visibleWidth =
     columns.actions + headerCells.reduce((sum, cell) => sum + columns[cell.key], 0);

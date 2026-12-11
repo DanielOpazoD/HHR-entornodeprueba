@@ -168,14 +168,14 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
   return (
     <div
       ref={tableRootRef}
-      className="overflow-visible rounded-xl print:bg-white print:shadow-none"
+      className="overflow-visible rounded-lg print:bg-white print:shadow-none"
       data-testid="census-table-shell"
     >
       <CensusTableLastUpdatedSync targetRef={recordLastUpdatedRef} />
       <div className="relative overflow-visible">
         {activeAttentionLabel ? (
           <div
-            className="flex min-h-8 items-center justify-between gap-3 rounded-t-xl border-b border-slate-200 bg-slate-50/90 px-3 py-1 text-xs text-slate-700"
+            className="flex min-h-8 items-center justify-between gap-3 rounded-t-lg border-b border-slate-200 bg-slate-50/90 px-3 py-1 text-xs text-slate-700"
             data-testid="census-vigilance-mode-banner"
             role="status"
           >
