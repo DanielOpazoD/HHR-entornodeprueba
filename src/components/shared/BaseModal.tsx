@@ -36,11 +36,11 @@ const modalSectionVariantClasses: Record<
   ModalSectionVariant,
   { border: string; title: string; desc: string }
 > = {
-  default: { border: 'border-white/60', title: 'text-slate-800', desc: 'text-slate-600/80' },
-  success: { border: 'border-emerald-200', title: 'text-emerald-800', desc: 'text-emerald-600/80' },
-  warning: { border: 'border-orange-200', title: 'text-orange-800', desc: 'text-orange-600/80' },
-  info: { border: 'border-blue-200', title: 'text-blue-800', desc: 'text-blue-600/80' },
-  danger: { border: 'border-red-200', title: 'text-red-800', desc: 'text-red-600/80' },
+  default: { border: 'border-slate-200', title: 'text-slate-800', desc: 'text-slate-500' },
+  success: { border: 'border-emerald-200', title: 'text-emerald-800', desc: 'text-emerald-700/80' },
+  warning: { border: 'border-amber-200', title: 'text-amber-800', desc: 'text-amber-700/80' },
+  info: { border: 'border-teal-200', title: 'text-teal-800', desc: 'text-teal-700/80' },
+  danger: { border: 'border-red-200', title: 'text-red-800', desc: 'text-red-700/80' },
 };
 
 export interface BaseModalProps {
@@ -88,13 +88,13 @@ export const ModalSection: React.FC<ModalSectionProps> = ({
   const colors = modalSectionVariantClasses[variant];
 
   return (
-    <div className={clsx('bg-white/80 border p-4 rounded-xl shadow-sm', colors.border, className)}>
-      <h4 className={clsx('font-display font-bold flex items-center gap-2 mb-2', colors.title)}>
+    <div className={clsx('bg-slate-50/50 border p-3.5 rounded-lg', colors.border, className)}>
+      <h4 className={clsx('text-xs font-semibold flex items-center gap-2 mb-1.5', colors.title)}>
         {icon}
         {title}
       </h4>
       {description && (
-        <p className={clsx('text-xs mb-4 leading-relaxed', colors.desc)}>{description}</p>
+        <p className={clsx('text-xs mb-3 leading-relaxed', colors.desc)}>{description}</p>
       )}
       {children}
     </div>
@@ -123,7 +123,7 @@ export const resolveBaseModalContainerClassName = ({
   className?: string;
 }): string =>
   clsx(
-    'rounded-2xl shadow-2xl w-full animate-scale-in overflow-hidden',
+    'rounded-xl shadow-lg w-full animate-scale-in overflow-hidden',
     !scrollableBody && 'mx-auto my-4',
     variant === 'white' ? 'bg-white border border-slate-200' : 'glass border border-white/40',
     sizeClasses[size],
@@ -148,7 +148,7 @@ export const BaseModalBackdrop: React.FC<BaseModalBackdropProps> = ({
   <div
     data-printable-modal-root={printable ? '' : undefined}
     className={clsx(
-      'fixed inset-0 bg-slate-900/60 z-[100] backdrop-blur-sm animate-fade-in',
+      'fixed inset-0 bg-slate-900/35 z-[100] backdrop-blur-[1px] animate-fade-in',
       scrollableBody ? 'flex items-center justify-center p-4' : 'overflow-y-auto p-4',
       !printable && 'print:hidden'
     )}
@@ -259,8 +259,8 @@ export const BaseModal: React.FC<BaseModalProps> = ({
         </div>
         <div
           className={clsx(
-            scrollableBody ? 'max-h-[70vh] overflow-y-auto' : 'overflow-visible',
-            bodyClassName || 'p-6 space-y-6'
+            scrollableBody ? 'max-h-[75vh] overflow-y-auto' : 'overflow-visible',
+            bodyClassName || 'px-5 py-4 space-y-4'
           )}
         >
           {children}

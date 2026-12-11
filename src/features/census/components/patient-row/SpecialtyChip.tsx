@@ -245,7 +245,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
             role="dialog"
             aria-label="Asignar especialidad"
             tabIndex={-1}
-            className="fixed z-[110] max-h-[calc(100vh-16px)] w-72 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-left shadow-xl print:hidden"
+            className="fixed z-[110] max-h-[calc(100vh-16px)] w-72 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 text-left shadow-md print:hidden"
             style={{ ...position, display: open ? undefined : 'none' }}
             onClick={event => event.stopPropagation()}
             onMouseDown={event => event.stopPropagation()}
