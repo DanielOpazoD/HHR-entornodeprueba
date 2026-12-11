@@ -90,7 +90,7 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
         {/* Days Hospitalized Counter */}
         {sections.display.showDaysCounter && (
           <div
-            className="flex items-center gap-0.5 text-slate-500"
+            className="flex items-center gap-0.5 text-slate-600"
             title={`${sections.display.daysHospitalized} días hospitalizado`}
           >
             <Clock size={10} className="text-slate-400" />

@@ -155,7 +155,7 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
         <div className={GRID_CLASS}>
           {CELL_READINGS.map(({ key, label }) => (
             <span key={key} className={READING_CLASS}>
-              <span className="text-slate-400">{label}</span>
+              <span className="font-medium text-slate-600">{label}</span>
               <span className="text-center text-slate-300">—</span>
             </span>
           ))}

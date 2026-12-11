@@ -19,7 +19,7 @@ export const ReminderBadge: React.FC = () => {
           ? 'border-rose-300 bg-rose-500/20 text-rose-50 hover:bg-rose-500/30'
           : 'border-white/20 bg-white/10 text-white/90 hover:bg-white/20'
       )}
-      aria-label="Abrir avisos"
+      aria-label={`Abrir avisos, ${visibleCount} sin leer`}
     >
       <BellRing size={14} className={hasUrgentUnread ? 'animate-pulse' : ''} />
       <span

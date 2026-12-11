@@ -99,7 +99,7 @@ export const resolveEmailButtonUiState = ({
   return {
     label: 'Enviar censo',
     title: 'Enviar censo',
-    buttonClassName: 'btn-primary bg-teal-600 hover:bg-teal-700',
+    buttonClassName: 'btn-primary bg-teal-700 hover:bg-teal-800',
     widthClassName: 'min-w-[116px]',
   };
 };

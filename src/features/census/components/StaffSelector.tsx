@@ -80,7 +80,7 @@ const SHIFT_ROWS: Record<
     title: 'Turno largo',
     icon: Sun,
     iconClass: 'text-amber-600',
-    rowClass: 'flex items-center gap-1 mt-0.5',
+    rowClass: 'flex items-center gap-1',
   },
   night: {
     title: 'Turno noche',
@@ -116,7 +116,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
   const { staffIdentities = [], staffUsage } = staff;
   const controls = config.catalogControls(staff);
   const [showAllNames, setShowAllNames] = React.useState<Record<string, boolean>>({});
-  const selectClassName = `block py-0 pl-1.5 pr-4 border border-slate-200 text-[10px] focus:ring-1 focus:outline-none text-slate-700 h-[20px] ${config.selectWidthClass} appearance-none transition-all`;
+  const selectClassName = `block py-0 pl-1.5 pr-4 border border-slate-200 text-[10px] focus:ring-2 focus:ring-teal-700 focus:outline-none text-slate-700 h-6 ${config.selectWidthClass} appearance-none transition-all`;
   const reconciledCatalog = React.useMemo(
     () => config.reconcileCatalog(catalog),
     [config, catalog]
@@ -169,6 +169,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
       <div className={row.rowClass}>
         <span
           className="relative inline-flex w-4 shrink-0 justify-center"
+          role="img"
           title={row.title}
           aria-label={row.title}
         >
@@ -183,7 +184,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
           const hintId = `${role}-${shift}-${idx}-name`;
           const selected = resolveSelected(reconciled[shift][idx]);
           return (
-            <div key={key} className="group relative hover:z-50 focus-within:z-50">
+            <div key={key} className="group relative min-w-0 hover:z-50 focus-within:z-50">
               <select
                 id={`staff-${role}-${shift}-${idx}`}
                 name={`staff-${role}-${shift}-${idx}`}
@@ -225,22 +226,22 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
 
   return (
     <div
-      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2.5 py-1 flex flex-col justify-between gap-0.5 hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
+      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2.5 flex flex-col gap-px hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
     >
-      <div className="flex justify-between items-center pb-0.5 border-b border-slate-100">
+      <div className="flex justify-between items-center">
         <button
           type="button"
           onClick={controls.openManager}
-          className="-my-1 min-h-6 text-[11px] font-semibold text-slate-600 flex items-center gap-1 transition-colors hover:text-slate-900"
+          className="min-h-6 text-xs font-semibold text-slate-800 flex items-center gap-1 transition-colors hover:text-slate-900"
           aria-label={`Abrir catálogo de ${config.label}`}
         >
-          <Users size={11} className="text-slate-400" /> {config.label}
+          <Users size={13} className="text-teal-700" /> {config.label}
         </button>
         {controls.unavailable && (
           <button
             type="button"
             onClick={controls.retry}
-            className="text-[10px] text-slate-500"
+            className="min-h-6 text-[10px] text-slate-600"
             title="No se pudo leer la lista."
             aria-label="No se pudo leer la lista. Reintentar"
           >
@@ -250,7 +251,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
         <button
           type="button"
           onClick={onOpenDetailedStaffing}
-          className="-m-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="-mx-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           aria-label={`Abrir configuración detallada de ${config.label}`}
           title={`Abrir configuración detallada de ${config.label}`}
         >

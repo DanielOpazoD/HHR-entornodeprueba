@@ -323,13 +323,13 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
         type="button"
         className={clinicalBlockButtonClassName}
         title={triggerLabel}
-        aria-label={triggerLabel}
         onClick={event => {
           event.preventDefault();
           event.stopPropagation();
           setIsOpen(true);
         }}
       >
+        <span className="sr-only">{triggerLabel} </span>
         <span
           className={clsx(
             'break-words leading-snug line-clamp-2',

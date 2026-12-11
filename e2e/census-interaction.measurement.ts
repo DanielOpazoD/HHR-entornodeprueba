@@ -204,7 +204,7 @@ test('synthetic census interactions produce a privacy-safe timing baseline', asy
       results.diagnosisEditor.push(
         await measureOpen(
           page,
-          '[data-testid="patient-row"][data-bed-id="R1"] button[aria-label="Editar diagnóstico"]',
+          '[data-testid="patient-row"][data-bed-id="R1"] button[title="Editar diagnóstico"]',
           '[data-testid="clinical-block-editor-R1"]'
         )
       );

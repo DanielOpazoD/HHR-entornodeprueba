@@ -190,7 +190,7 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
             aria-expanded={isUtilityMenuOpen}
             aria-controls={isUtilityMenuOpen ? utilityPanelId : undefined}
             onClick={toggle}
-            aria-label="Abrir módulos utilitarios"
+            aria-label="Más módulos"
             data-testid="navbar-utility-menu-button"
             className={clsx(
               controlInteractionClass,

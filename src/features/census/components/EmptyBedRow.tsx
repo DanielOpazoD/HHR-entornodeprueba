@@ -27,7 +27,7 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
 
   return (
     <tr
-      className={`border-b border-slate-100/60 hover:bg-slate-50/50 transition-colors group h-7 ${
+      className={`border-b border-slate-100/60 hover:bg-teal-50/60 focus-within:bg-teal-50/60 transition-colors group h-7 ${
         isPendingClear ? 'bg-amber-50/60' : ''
       }`}
       aria-busy={isPendingClear}
@@ -53,7 +53,7 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
         style={{ width: columns.bed }}
         className="py-0 px-1 border-r border-slate-100 text-center"
       >
-        <span className="whitespace-nowrap text-slate-400 font-medium text-xs">{bed.name}</span>
+        <span className="whitespace-nowrap text-slate-600 font-semibold text-xs">{bed.name}</span>
       </td>
 
       <td
