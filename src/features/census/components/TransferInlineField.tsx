@@ -23,7 +23,7 @@ export const TransferInlineField: React.FC<TransferInlineFieldProps> = ({
     return (
       <button
         type="button"
-        className="text-left underline decoration-dotted underline-offset-4 hover:text-blue-700 print:no-underline"
+        className="text-left underline decoration-slate-300 decoration-dotted underline-offset-4 hover:text-teal-700 hover:decoration-teal-500 print:no-underline"
         aria-label={`Editar ${label}`}
         onClick={() => {
           setDraft(value);
@@ -73,7 +73,7 @@ export const TransferInlineField: React.FC<TransferInlineFieldProps> = ({
           <button
             type="submit"
             disabled={saving || !draft.trim()}
-            className="font-medium text-blue-700 disabled:opacity-50"
+            className="font-medium text-teal-700 hover:text-teal-800 disabled:opacity-50"
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </button>

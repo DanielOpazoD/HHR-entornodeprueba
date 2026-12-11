@@ -109,7 +109,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
           </td>
           <td className="py-1.5 px-2.5">
             <select
-              className="w-full p-1 border border-slate-200 hover:border-slate-300 rounded focus:border-teal-500 focus:ring-1 focus:ring-teal-500 text-xs text-slate-600 bg-white transition-colors"
+              className="h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
               value={item.interventionType || 'Cirugía Mayor Ambulatoria'}
               onChange={event =>
                 onUpdate(item.id, {
@@ -136,15 +136,17 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
           </td>
           <td className="py-1.5 px-2.5 text-center">
             <div className="flex flex-col items-center gap-0.5">
-              <span className="whitespace-nowrap text-[10px] tabular-nums text-slate-400">
-                {formatDateDDMMYYYY(recordDate)}
-              </span>
-              <Time24Input
-                aria-label="Hora de egreso CMA"
-                className="w-20 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-center text-xs font-medium tabular-nums text-slate-700"
-                value={item.dischargeTime || ''}
-                onValueChange={dischargeTime => onUpdate(item.id, { dischargeTime })}
-              />
+              <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <Time24Input
+                  aria-label="Hora de egreso CMA"
+                  className="h-6 w-[62px] rounded border border-slate-200 bg-slate-50 px-1.5 py-0 text-center text-[11px] font-semibold tabular-nums text-slate-700"
+                  value={item.dischargeTime || ''}
+                  onValueChange={dischargeTime => onUpdate(item.id, { dischargeTime })}
+                />
+                <span className="text-[10px] tabular-nums text-slate-400">
+                  {formatDateDDMMYYYY(recordDate)}
+                </span>
+              </div>
               <MovementProvenanceBadge provenance={item.movementProvenance} />
             </div>
           </td>
