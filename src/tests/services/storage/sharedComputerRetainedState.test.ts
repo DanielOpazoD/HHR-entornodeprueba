@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requeueQuarantinedTask } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import * as indexedDbCore from '@/services/storage/indexeddb/indexedDbCore';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import {
@@ -215,5 +216,41 @@ describe('shared Chrome profile: zero residual PHI after logout and 72h queue TT
       opId: 'synthetic-active-conflict',
       status: 'CONFLICT',
     });
+    const logout = Date.now();
+    await clearSessionScopedClientState('manual');
+    await reconcileAuthorizedSessionOwner(ownerB);
+    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
+      { status: 'CONFLICT', projectionReleased: true, retainedAt: logout },
+    ]);
+    vi.setSystemTime(logout + RETAINED_SYNC_QUEUE_TTL_MS);
+    await clearSessionScopedClientState('manual');
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
+  it('expires failed archives but gives reactivated work a fresh retention window on logout', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = Date.now();
+    vi.setSystemTime(start);
+    const archive = {
+      ownerKey: ownerA,
+      type: 'ARCHIVE_CUDYR' as const,
+      timestamp: start,
+      retryCount: 1,
+      status: 'FAILED' as const,
+      payload: { date: day.date },
+      lastErrorAt: start,
+    };
+    await hospitalDB.syncQueue.add({ ...archive, key: 'cudyr:old', opId: 'old' });
+    const id = await hospitalDB.syncQueue.add({ ...archive, key: 'cudyr:retry', opId: 'retry' });
+    await clearSessionScopedClientState('manual');
+    vi.setSystemTime(start + RETAINED_SYNC_QUEUE_TTL_MS - 1);
+    await reconcileAuthorizedSessionOwner(ownerA);
+    expect(await requeueQuarantinedTask(id, ownerA)).toBe(true);
+    expect((await hospitalDB.syncQueue.get(id))?.retainedAt).toBeUndefined();
+    vi.setSystemTime(start + RETAINED_SYNC_QUEUE_TTL_MS + 1);
+    await clearSessionScopedClientState('manual');
+    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
+      { opId: 'retry', status: 'FAILED', retainedAt: Date.now() },
+    ]);
   });
 });

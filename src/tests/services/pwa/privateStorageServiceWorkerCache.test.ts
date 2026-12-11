@@ -76,10 +76,16 @@ let cacheStorage: MemoryCacheStorage;
 let router: import('workbox-routing').Router;
 const scope = self as unknown as Record<string, unknown>;
 
-const fetchThroughWorker = async (url: string, init?: { mode?: RequestMode }) => {
+const fetchThroughWorker = async (
+  url: string,
+  init?: { mode?: RequestMode; destination?: RequestDestination }
+) => {
   const request = new Request(url);
   if (init?.mode) {
     Object.defineProperty(request, 'mode', { configurable: true, value: init.mode });
+  }
+  if (init?.destination) {
+    Object.defineProperty(request, 'destination', { configurable: true, value: init.destination });
   }
   const pending: Promise<unknown>[] = [];
   const event = { request, waitUntil: (promise: Promise<unknown>) => pending.push(promise) };
@@ -239,6 +245,8 @@ describe('service worker and owner-only Storage objects', () => {
     await fetchThroughWorker(dataUrl);
     await fetchThroughWorker(vendorUrl);
     await fetchThroughWorker(apiUrl);
+    await fetchThroughWorker(apiUrl, { destination: 'image' });
+    await fetchThroughWorker(netlifyUrl, { destination: 'font' });
     await fetchThroughWorker(apiUrl, { mode: 'navigate' });
     await fetchThroughWorker(netlifyUrl);
     await fetchThroughWorker(netlifyUrl, { mode: 'navigate' });

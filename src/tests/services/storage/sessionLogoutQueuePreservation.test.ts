@@ -122,7 +122,12 @@ it.each(['manual', 'automatic'] as const)(
         expect(saved?.attemptId).toBeUndefined();
       } else if (previous.status === 'RETIRED') expect(saved).toEqual(previous);
       // Blocked sends keep their status and diagnosis; only the cleared day stops being theirs.
-      else expect(saved).toEqual({ ...previous, projectionReleased: true });
+      else
+        expect(saved).toEqual({
+          ...previous,
+          projectionReleased: true,
+          retainedAt: expect.any(Number),
+        });
     }
     const processing = original('processing');
     expect(

@@ -174,7 +174,7 @@ describe('every queue exit acts only for the person this tab admitted', () => {
     expect(await hospitalDB.syncQueue.get(discarded)).toBeUndefined();
   });
 
-  it('retry: a logout that begins while the row is read leaves it exactly as it was', async () => {
+  it('retry: a concurrent logout blocks the retry and only starts retention', async () => {
     const id = await hospitalDB.syncQueue.add(archiveTask(A, 'FAILED'));
     const before = await hospitalDB.syncQueue.get(id);
     const read = hospitalDB.syncQueue.get.bind(hospitalDB.syncQueue);
@@ -207,7 +207,7 @@ describe('every queue exit acts only for the person this tab admitted', () => {
     }
     expect({ applied, after: await hospitalDB.syncQueue.get(id) }).toEqual({
       applied: false,
-      after: before,
+      after: { ...before, retainedAt: expect.any(Number) },
     });
   });
 
