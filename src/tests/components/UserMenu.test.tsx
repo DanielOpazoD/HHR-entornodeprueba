@@ -160,7 +160,7 @@ describe('UserMenu', () => {
     await screen.findByTestId('user-profile-menu-panel');
 
     expect(screen.getByTestId('user-profile-menu-panel')).toHaveClass('origin-top-right');
-    expect(screen.getByTestId('user-profile-menu-preview')).toHaveClass('h-16', 'w-16');
+    expect(screen.getByTestId('user-profile-menu-preview')).toHaveClass('size-11');
     expect(
       screen.getByTestId('user-profile-menu-preview').querySelector('.absolute.right-1.top-1')
     ).toBeNull();

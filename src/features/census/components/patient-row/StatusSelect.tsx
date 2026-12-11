@@ -134,7 +134,7 @@ export const StatusSelect: React.FC<StatusSelectProps> = ({
               ref={popoverRef}
               role="dialog"
               aria-label="Estado clínico"
-              className="fixed z-[110] max-h-[calc(100vh-16px)] w-32 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left shadow-lg print:hidden"
+              className="fixed z-[110] max-h-[calc(100vh-16px)] w-32 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 text-left shadow-md print:hidden"
               style={position}
             >
               <div className="px-1.5 py-1 text-[11px] font-semibold text-slate-700">
