@@ -20,6 +20,7 @@ import {
   clearSessionScopedClientState,
   reconcileAuthorizedSessionOwner,
 } from '@/services/session/sessionScopedStorageService';
+import { DEFAULT_DEBOUNCE_MS } from '@/components/ui/DebouncedInput';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 vi.unmock('@/application/ports/dailyRecordPort');
 vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
@@ -318,11 +319,11 @@ async function settle(expected: {
   return saved!;
 }
 /**
- * Holds the cell's own 350 ms debounce pause (and only it) until `release`: the maternal server
+ * Holds the cell's own debounce pause (and only it) until `release`: the maternal server
  * correction then arrives deterministically while the typed value is still in the cell, without
  * racing wall-clock runner speed.
  */
-const holdCellPause = () => {
+const holdCellPause = (expectedDelayMs: number) => {
   const realSetTimeout = globalThis.setTimeout;
   const realClearTimeout = globalThis.clearTimeout;
   const held = new Map<object, () => void>();
@@ -331,7 +332,7 @@ const holdCellPause = () => {
     delay?: number,
     ...args: unknown[]
   ) => {
-    if (delay !== 350) return realSetTimeout(callback, delay, ...args);
+    if (delay !== expectedDelayMs) return realSetTimeout(callback, delay, ...args);
     const handle = {};
     held.set(handle, callback);
     return handle;
@@ -371,7 +372,7 @@ for (const [legacy, newbornLegacy] of [
       if (!newbornLegacy && !['rut', 'patientName'].includes(maternalField)) continue;
       it(`keeps the ${field} typed for a ${newbornLegacy ? 'legacy' : 'accredited'} newborn when its ${legacy ? 'legacy' : 'accredited'} mother's ${maternalField} is corrected`, async () => {
         const c = await start(legacy, newbornLegacy);
-        const pause = holdCellPause();
+        const pause = holdCellPause(field === 'patientName' ? 350 : DEFAULT_DEBOUNCE_MS);
         try {
           const original = getName();
           if (field === 'patientName') {
@@ -386,7 +387,7 @@ for (const [legacy, newbornLegacy] of [
           }
           await push({ [maternalField]: value });
           const retained = original === getName();
-          pause.release();
+          expect(pause.release()).toBe(1);
           const saved = await settle({
             mother: { [maternalField]: value },
             newborn: { [field]: typed[field] },
@@ -435,7 +436,7 @@ it.each([true, false])(
 );
 it('keeps the newborn diagnosis being typed when only the dots of its legacy mother RUT are removed', async () => {
   const c = await start(true);
-  const pause = holdCellPause();
+  const pause = holdCellPause(DEFAULT_DEBOUNCE_MS);
   try {
     const input = within(getName().closest('tr')!).getByPlaceholderText(
       'Diagnóstico (texto libre)'
@@ -444,7 +445,7 @@ it('keeps the newborn diagnosis being typed when only the dots of its legacy mot
     fireEvent.change(input, { target: { value: typed.pathology } });
     const formatted = c.mother.rut.replaceAll('.', '');
     await push({ rut: formatted });
-    pause.release();
+    expect(pause.release()).toBe(1);
     const saved = await settle({
       mother: { rut: formatted },
       newborn: { pathology: typed.pathology },

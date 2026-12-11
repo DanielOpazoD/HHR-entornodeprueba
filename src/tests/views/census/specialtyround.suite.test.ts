@@ -40,6 +40,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { TransferPaperworkDraft } from '@/types/domain/movements';
 import type { PatientData } from '@/types/domain/patient';
+import PizZip from 'pizzip';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -568,6 +569,33 @@ describe('transferPaperworkFoffice', () => {
   const foffice = process.env.FOFFICE_BIN || 'foffice';
   const hasFoffice = spawnSync(foffice, ['--version']).status === 0;
   const patientName = 'Ángela & Prueba';
+
+  it.each(['salvador-ambulance', 'salvador-covid'])(
+    'sustituye todos los campos en el XML DOCX de %s sin fugar marcadores (siempre en CI)',
+    id => {
+      const pack = resolveTransferPaperworkPack('Hospital Salvador');
+      const document = pack?.documents.find(item => item.id === id);
+      if (!document) throw new Error(`Falta la plantilla ${id} en el catálogo.`);
+
+      const template = resolve('public/docs/transfer-paperwork', `${id}.v1.docx`);
+      const bytes = buildTransferPaperworkDocument(document, readFileSync(template), {
+        patientName,
+        rut: '99.999.999-9',
+        diagnosis: 'Diagnóstico de prueba',
+        ambulancePreparedBy: 'Enfermera de Prueba',
+        covidContact: 'Sí',
+        covidFever: 'No',
+        covidPreparedBy: 'Enfermera de Prueba',
+      });
+      const xml = new PizZip(bytes).file('word/document.xml')?.asText() ?? '';
+      expect(xml).toContain('Ángela &amp; Prueba');
+      expect(xml).toContain('Enfermera de Prueba');
+      if (id === 'salvador-ambulance') {
+        expect(xml).toContain('Diagnóstico de prueba');
+      }
+      expect(xml).not.toMatch(/\{\{[A-Za-z]+\}\}/);
+    }
+  );
 
   it.skipIf(!hasFoffice).each(['salvador-ambulance', 'salvador-covid'])(
     'conserva la paginación de %s y genera un PDF legible con F-Office',

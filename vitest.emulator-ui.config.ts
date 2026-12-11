@@ -17,6 +17,7 @@ export default defineConfig({
   test: {
     ...VITEST_SHARED_TEST_DEFAULTS,
     environment: 'jsdom',
+    maxWorkers: process.env.CI ? 2 : undefined,
     server: VITEST_ELOISA_SERVER_CONFIG,
     include: ['src/tests/emulator-ui/**/*.test.ts', 'src/tests/emulator-ui/**/*.test.tsx'],
     setupFiles: ['./src/tests/emulator-ui/setup.ts'],

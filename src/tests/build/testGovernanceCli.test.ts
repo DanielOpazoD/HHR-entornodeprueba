@@ -40,13 +40,13 @@ describe('test governance (ESLint + unit shard config)', () => {
     expect(await testModifierErrors(code)).toEqual([]);
   });
 
-  it('allows .skip only in firestore-rules.test.ts while still forbidding .only', async () => {
+  it('forbids both .skip and .only in firestore-rules.test.ts (fail-closed emulator suite)', async () => {
     expect(
       await testModifierErrors(
         "it.skip.each([1])('case', () => {});",
         'src/tests/security/firestore-rules.test.ts'
       )
-    ).toEqual([]);
+    ).toHaveLength(1);
     expect(
       await testModifierErrors(
         "it.only('case', () => {});",
