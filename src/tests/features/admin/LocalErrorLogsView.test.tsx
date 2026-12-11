@@ -116,8 +116,9 @@ describe('LocalErrorLogsView', () => {
     ]);
     render(<LocalErrorLogsView />);
     expect(await screen.findByText(/episodio: synthetic-A/)).toBeInTheDocument();
+    expect(screen.getByText(/cama: R1/)).toBeInTheDocument();
     expect(screen.getByText(/action: UPDATE_DAILY_RECORD/)).toBeInTheDocument();
-    expect(screen.getByText(/paciente: Paciente sintético A/)).toBeInTheDocument();
+    expect(screen.queryByText(/Paciente sintético A/)).not.toBeInTheDocument();
   });
 
   it('shows a clear empty state when there are no local logs', async () => {

@@ -116,7 +116,7 @@ describe('Audit Flow Integration', () => {
     expect(call.details.status).toBe('Vivo');
   });
 
-  it('should NOT log patient view for institutional shared accounts', async () => {
+  it('should log patient view for institutional shared accounts too', async () => {
     mockAuditState.email = 'hospitalizados@hospitalhangaroa.cl';
     authState.currentUser = {
       email: 'hospitalizados@hospitalhangaroa.cl',
@@ -129,7 +129,7 @@ describe('Audit Flow Integration', () => {
       '2024-12-25'
     );
 
-    expect(setDoc).not.toHaveBeenCalled();
+    expect(setDoc).toHaveBeenCalledTimes(1);
   });
 
   it('should log patient view for regular users', async () => {
