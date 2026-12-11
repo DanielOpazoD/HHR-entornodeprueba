@@ -120,13 +120,13 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
     // solo con un popover abierto): un z estático aquí tapaba los menús del
     // toolbar y de la primera fila que solapan el header (cazado por e2e).
     <div className="flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
-      <div className="flex w-full flex-col items-stretch gap-2">
+      <div className="flex w-full flex-col items-stretch gap-1.5">
         <div
-          className={`census-toolbar flex flex-wrap items-stretch justify-center gap-2 xl:flex-nowrap ${!readOnly && !readModel.specialistAccess ? 'census-toolbar-with-sync' : ''}`}
+          className={`census-toolbar flex flex-wrap items-stretch justify-center gap-1.5 xl:flex-nowrap ${!readOnly && !readModel.specialistAccess ? 'census-toolbar-with-sync' : ''}`}
           data-testid="census-staff-and-sync"
         >
           {!readModel.specialistAccess && (
-            <div className="census-toolbar-staff flex max-w-full flex-wrap items-stretch justify-center gap-2">
+            <div className="census-toolbar-staff flex max-w-full flex-wrap items-stretch justify-center gap-1.5">
               <StaffSelector
                 role="nurse"
                 dayShift={readModel.staffSelectorsState.nursesDayShift}

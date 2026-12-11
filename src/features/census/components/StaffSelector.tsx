@@ -225,16 +225,16 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
 
   return (
     <div
-      className={`census-toolbar-card rounded-xl border border-slate-200 bg-white min-h-20 px-3 py-1.5 flex flex-col justify-between gap-0.5 hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
+      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2.5 py-1 flex flex-col justify-between gap-0.5 hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
     >
       <div className="flex justify-between items-center pb-0.5 border-b border-slate-100">
         <button
           type="button"
           onClick={controls.openManager}
-          className="-my-1 min-h-7 text-[11px] font-semibold text-slate-700 uppercase tracking-wide flex items-center gap-1 transition-colors hover:text-medical-600"
+          className="-my-1 min-h-6 text-[11px] font-semibold text-slate-600 flex items-center gap-1 transition-colors hover:text-slate-900"
           aria-label={`Abrir catálogo de ${config.label}`}
         >
-          <Users size={11} /> {config.label}
+          <Users size={11} className="text-slate-400" /> {config.label}
         </button>
         {controls.unavailable && (
           <button
@@ -250,7 +250,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
         <button
           type="button"
           onClick={onOpenDetailedStaffing}
-          className="-m-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-medical-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="-m-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           aria-label={`Abrir configuración detallada de ${config.label}`}
           title={`Abrir configuración detallada de ${config.label}`}
         >

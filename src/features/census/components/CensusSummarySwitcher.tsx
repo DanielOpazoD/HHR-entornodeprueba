@@ -31,7 +31,7 @@ export const CensusSummarySwitcher = ({
           setMonthly(value => !value);
           setOpened(true);
         }}
-        className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-md text-teal-700 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 print:hidden"
+        className="absolute right-1.5 top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 print:hidden"
       >
         {monthly ? (
           <Bed size={14} aria-hidden="true" />
@@ -44,12 +44,12 @@ export const CensusSummarySwitcher = ({
       </div>
       {opened && (
         <div hidden={!monthly} className="h-full">
-          <SectionErrorBoundary sectionName="Cumplimiento CUDYR" fallbackHeight="80px">
+          <SectionErrorBoundary sectionName="Cumplimiento CUDYR" fallbackHeight="76px">
             <Suspense
               fallback={
                 <div
                   role="status"
-                  className="census-toolbar-card min-h-20 rounded-xl border bg-white p-3 text-xs text-slate-500"
+                  className="census-toolbar-card min-h-[76px] rounded-lg border bg-white p-2.5 text-xs text-slate-500"
                 >
                   Leyendo CUDYR…
                 </div>

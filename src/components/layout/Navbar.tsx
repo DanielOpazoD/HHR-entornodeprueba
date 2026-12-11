@@ -129,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
     <nav
       data-app-top-bar
       aria-label="Navegación principal HHR"
-      className="hhr-navbar text-white shadow-sm sticky top-0 z-[60] print:hidden flex items-center border-b border-white/10"
+      className="hhr-navbar text-white sticky top-0 z-[60] print:hidden flex items-center border-b border-white/10"
       style={{ transform: 'translateZ(0)' }}
     >
       <div className="hhr-navbar-inner w-full mx-auto px-3 sm:px-5 flex flex-nowrap min-w-0 gap-2 sm:gap-4 justify-between items-center">
@@ -163,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
         />
 
         {/* Status Indicators & User Menu */}
-        <div className="hhr-navbar-utilities flex shrink-0 items-center gap-2 sm:gap-4 py-2 ml-auto">
+        <div className="hhr-navbar-utilities flex shrink-0 items-center gap-2 sm:gap-3 py-1 ml-auto">
           {runtimeIndicatorSlot}
           {!hideRuntimeIndicators && (
             <ErrorBoundary

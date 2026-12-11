@@ -49,7 +49,7 @@ export const CudyrMonthlyIndicator = ({ date }: { date: string }) => {
   return (
     <section
       aria-label="Cumplimiento CUDYR mensual"
-      className="census-toolbar-card min-h-20 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 pr-10"
+      className="census-toolbar-card min-h-[76px] rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 pr-9"
     >
       {initial ? (
         <History
@@ -145,7 +145,7 @@ const History = ({ initial, months, now }: { initial: string; months: string[]; 
       {summary ? (
         <div aria-live="polite">
           <div className="flex items-baseline gap-2">
-            <strong className="text-2xl leading-7 font-semibold tabular-nums text-teal-800">
+            <strong className="text-xl leading-6 font-semibold tabular-nums text-teal-800">
               {summary.percentage === null ? '—' : `${summary.percentage}%`}
             </strong>
             <span className="text-[11px] tabular-nums text-slate-600">

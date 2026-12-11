@@ -3,7 +3,7 @@ import { History, RefreshCw, UsersRound } from 'lucide-react';
 /** Matches the synchronization card without loading its runtime or claiming connection health. */
 export const RayenOperationsLoadingCard = () => (
   <div
-    className="h-full min-h-20 w-full rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    className="h-full min-h-[76px] w-full rounded-lg border border-slate-200/90 bg-white"
     role="status"
     aria-busy="true"
     aria-label="Cargando panel de Eloísa"
@@ -33,7 +33,7 @@ export const RayenOperationsLoadingCard = () => (
           disabled
           type="button"
           aria-label="Abrir historial de sincronización del día"
-          className="relative inline-flex size-8 min-h-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500"
+          className="relative inline-flex size-7 min-h-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500"
         >
           <History size={14} aria-hidden="true" />
         </button>

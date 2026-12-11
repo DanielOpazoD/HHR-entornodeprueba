@@ -1,7 +1,7 @@
 /* Shared by the document preboot surface, bootstrap chrome and active app. */
 :root {
-  --hhr-navbar-height: 52px;
-  --hhr-date-strip-height: 56px;
+  --hhr-navbar-height: 44px;
+  --hhr-date-strip-height: 44px;
   --hhr-chrome-height: calc(var(--hhr-navbar-height) + var(--hhr-date-strip-height));
   --hhr-navbar-blue: #205777;
   --hhr-navbar-gradient: linear-gradient(112deg, #173e5c 0%, #205777 48%, #286d89 100%);
@@ -66,9 +66,9 @@
   flex: 0 1 auto;
 }
 .hhr-nav-tab {
-  min-height: 36px;
-  font-size: 13px;
-  border-radius: 8px;
+  min-height: 30px;
+  font-size: 12.5px;
+  border-radius: 7px;
 }
 .hhr-nav-tab[aria-current='page'] {
   background-color: #315f7d;
@@ -80,11 +80,11 @@
 }
 .hhr-date-strip-inner {
   min-width: 0;
-  gap: 12px;
+  gap: 10px;
 }
 .hhr-date-navigation {
   scrollbar-width: thin;
-  padding-block: 4px;
+  padding-block: 2px;
 }
 .hhr-date-navigation > div:has(> .hhr-toolbar-day) {
   overflow: visible;
@@ -92,16 +92,16 @@
 .hhr-toolbar-control,
 .hhr-toolbar-period,
 .hhr-toolbar-day {
-  height: 40px;
-  border-radius: 10px;
+  height: 32px;
+  border-radius: 8px;
   font-size: 12px;
 }
 .hhr-toolbar-control {
-  gap: 7px;
+  gap: 6px;
 }
 .hhr-toolbar-control > svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 .hhr-toolbar-control:not([data-email-status]):not([data-save-status]):not(.btn-secondary),
 .hhr-toolbar-save[data-save-status='idle'] {
@@ -109,28 +109,28 @@
 }
 .hhr-toolbar-save,
 .hhr-toolbar-options {
-  width: 44px;
+  width: 36px;
 }
 .hhr-toolbar-control[data-email-status] {
-  min-width: 146px;
+  min-width: 138px;
 }
 .hhr-toolbar-period {
   background: #fff;
-  padding-inline: 4px;
+  padding-inline: 3px;
 }
 .hhr-toolbar-period > button {
-  font-size: 13px;
+  font-size: 12px;
   color: #365d87;
 }
 .hhr-toolbar-period > button > svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 .hhr-toolbar-day {
-  width: 48px;
+  width: 42px;
 }
 .hhr-toolbar-day span {
-  font-size: 11px;
+  font-size: 10.5px;
 }
 .hhr-toolbar-day[disabled] {
   color: #b8c8d9;
@@ -162,15 +162,15 @@
   .hhr-toolbar-control,
   .hhr-toolbar-period,
   .hhr-toolbar-day {
-    height: 36px;
+    height: 30px;
     font-size: 11px;
   }
   .hhr-toolbar-save,
   .hhr-toolbar-options {
-    width: 36px;
+    width: 32px;
   }
   .hhr-toolbar-control[data-email-status] {
-    min-width: 116px;
+    min-width: 112px;
   }
   .hhr-toolbar-period {
     padding-inline: 0;
@@ -179,7 +179,7 @@
     font-size: 11px;
   }
   .hhr-toolbar-day {
-    width: 40px;
+    width: 38px;
   }
   .hhr-toolbar-control[aria-label='Ir a hoy'] > span,
   .hhr-toolbar-control[aria-label='Documentos'] > span {
@@ -188,17 +188,17 @@
 }
 @media (max-width: 639px) {
   :root {
-    --hhr-navbar-height: 48px;
+    --hhr-navbar-height: 44px;
   }
   .hhr-navbar-brand img {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
   .hhr-date-strip-inner {
     gap: 4px;
   }
   .hhr-toolbar-day {
-    width: 44px;
+    width: 42px;
   }
 }
 
