@@ -260,15 +260,18 @@ export const foldWriteIntoOutbox = ({
       }
     }
   }
-  // A direct write of fields the held conflict does not hold: once the server confirms it, the
-  // task is that conflict again, not a resend that meets the same refusal (W12-CW11).
+  // A write of fields the held conflict does not hold:
+  // - Under an active pre-outbox hold (direct write in flight), carry `conflictBeforeDirectWrite`
+  //   so releasing the hold restores `CONFLICT` (W12-CW11).
+  // - Without a pre-outbox hold (offline/local-only compaction), keep the task in `CONFLICT`
+  //   immediately instead of reactivating the held conflict as `PENDING` (W20-Q1).
   const heldPaths = existing?.syncContract?.changedPaths ?? ['*'];
-  const conflictBeforeDirectWrite =
-    task.preOutboxHoldState &&
-    existing?.status === 'CONFLICT' &&
-    !(task.syncContract?.changedPaths ?? ['*']).some(path =>
-      heldPaths.some(held => held === '*' || path === '*' || pathsOverlap(path, held))
-    )
+  const incomingPaths = task.syncContract?.changedPaths ?? ['*'];
+  const touchesHeldConflict = incomingPaths.some(path =>
+    heldPaths.some(held => held === '*' || path === '*' || pathsOverlap(path, held))
+  );
+  const existingConflict =
+    existing?.status === 'CONFLICT'
       ? {
           error: existing.error,
           lastErrorCode: existing.lastErrorCode,
@@ -277,9 +280,15 @@ export const foldWriteIntoOutbox = ({
           lastErrorAction: existing.lastErrorAction,
           lastErrorAt: existing.lastErrorAt,
         }
-      : undefined;
+      : existing?.conflictBeforeDirectWrite;
+  const preserveHeldConflict = Boolean(existingConflict && !touchesHeldConflict);
+  const conflictBeforeDirectWrite =
+    preserveHeldConflict && task.preOutboxHoldState ? existingConflict : undefined;
+  const keepConflictStatusNow =
+    preserveHeldConflict && !task.preOutboxHoldState ? existingConflict : undefined;
   return {
     ...task,
+    ...(keepConflictStatusNow ? { ...keepConflictStatusNow, status: 'CONFLICT' as const } : {}),
     payload,
     conflictBeforeDirectWrite,
     patchBaseValues,

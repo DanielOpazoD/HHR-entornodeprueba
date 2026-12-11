@@ -246,7 +246,9 @@ const saveDetailedWithinLock = async (
             syncContract,
           },
           {
-            ...buildPreOutboxRemoteAckOptions(syncContract),
+            ...(isFirestoreEnabled()
+              ? buildPreOutboxRemoteAckOptions(syncContract)
+              : { deferProcessing: true }),
             wholeRecordBase: options.baseRecord,
             authoringSession: options.authoringSession,
           }
@@ -420,7 +422,9 @@ const updatePartialDetailedWithinLock = async (
             syncContract,
           },
           {
-            ...buildPreOutboxRemoteAckOptions(syncContract),
+            ...(isFirestoreEnabled()
+              ? buildPreOutboxRemoteAckOptions(syncContract)
+              : { deferProcessing: true }),
             patchWrite,
             authoringSession: options.authoringSession,
           }

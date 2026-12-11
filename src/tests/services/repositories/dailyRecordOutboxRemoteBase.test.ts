@@ -125,7 +125,8 @@ describe('the outbox publishes pending work against the remote version it was bu
     );
 
     const task = await onlyTask();
-    expect(task.status).toBe('PENDING');
+    // W20-Q1: an unrelated offline edit over a held conflict keeps the conflict held and its base.
+    expect(task.status).toBe('CONFLICT');
     expect(task.syncContract?.expectedVersion).toBe(publishedBase);
   });
 });
