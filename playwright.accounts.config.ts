@@ -10,6 +10,7 @@ for (const key of ['FIREBASE_AUTH_EMULATOR_HOST', 'FIRESTORE_EMULATOR_HOST']) {
 export default defineConfig({
   testDir: './e2e',
   testMatch: 'nursing-private-accounts.spec.ts',
+  forbidOnly: !!process.env.CI,
   workers: 1,
   retries: 0,
   timeout: 120000,

@@ -9,6 +9,8 @@ interface DebouncedInputProps extends Omit<
   debounceMs?: number;
 }
 
+export const DEFAULT_DEBOUNCE_MS = 500;
+
 /**
  * Input component that maintains local state while typing
  * and only syncs with parent on blur or after debounce delay.
@@ -18,7 +20,7 @@ export const DebouncedInput: React.FC<DebouncedInputProps> = ({
   value,
   onChange,
   className,
-  debounceMs = 500,
+  debounceMs = DEFAULT_DEBOUNCE_MS,
   ...props
 }) => {
   const [localValue, setLocalValue] = useState(value);

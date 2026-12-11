@@ -487,13 +487,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/tests/security/firestore-rules.test.ts'],
-    plugins: { hhr: HHR_PLUGIN },
-    rules: {
-      'hhr/no-test-modifiers': ['error', { allowSkip: true }],
-    },
-  },
-  {
     // Production clinical audit outcome guard (replaces scripts/check-clinical-mutation-audit-policy.mjs).
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.d.ts', '**/tests/**', '**/*.test.*', '**/*.spec.*', '**/*.stories.*'],
