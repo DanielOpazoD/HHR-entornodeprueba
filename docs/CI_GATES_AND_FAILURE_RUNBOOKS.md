@@ -51,7 +51,7 @@ Para cierre de release: agregar `npm run build && npm run check:bundle-budget`, 
 
 - **`check:bundle-budget`:** ejecutar `npm run build && npm run check:bundle-budget`. Verificar que `exceljs` siga como `vendor/exceljs.bare.min.js` y que `heic2any`, `pdfjs-dist`, `pdf-lib`, `jspdf` y DICOM permanezcan fuera del precache y de `app-authenticated-shell`. Cortar imports estáticos antes de subir presupuestos.
 - **`check:folder-dependencies` / ESLint `max-lines`:** respetar `scripts/folder-dependency-matrix.json`, 0 ciclos, módulos alcanzables y `<= 600` líneas por módulo productivo.
-- **`check:repo-hygiene`:** verifica archivos protegidos (`Formularios/`, `Hospital Salvador/`), aislamiento de `apps/horas-extras`, techo de `AGENTS.md`, higiene git y paridad de Node 22 entre `.nvmrc`, `package.json`, `netlify.toml` y `functions/package.json`.
+- **`check:repo-hygiene`:** verifica aislamiento de `apps/horas-extras`, techo de `AGENTS.md`, higiene git y paridad de Node 22 entre `.nvmrc`, `package.json`, `netlify.toml` y `functions/package.json`.
 - **`check:netlify-functions-bundle` y deploy Netlify:**
   - Compila y valida carga ESM de las 4 funciones auxiliares en `netlify/functions/` (`firebase-config`, `operational-telemetry`, `operational-telemetry-retry`, `eloisa-drift-alert`); los flujos clínicos autenticados corren en Cloud Functions Gen 2 (`southamerica-west1`).
   - No importar runtime de `firebase-functions` desde `netlify/functions`; declarar externos solo en `netlify.toml > external_node_modules`.

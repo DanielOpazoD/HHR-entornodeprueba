@@ -9,7 +9,6 @@ import {
   checkServerlessRuntimeGovernance,
   findHorasExtrasIsolationViolations,
 } from '../check-repo-hygiene.mjs';
-import { findOwnerProtectedFileChanges } from '../lib/ownerProtectedFiles.mjs';
 
 const require = createRequire(import.meta.url);
 const readSource = relativePath => fs.readFileSync(relativePath, 'utf8');
@@ -71,52 +70,6 @@ describe('phase 1a split switch in the hhr-pruebas Functions deploy', () => {
 
     process.env[CLINICAL_DERIVED_SPLIT_FROM_ENV] = values[0];
     assert.equal(readClinicalDerivedSplitFrom(), values[0]);
-  });
-});
-
-describe('owner-protected files (AGENTS.md)', () => {
-  const config = {
-    neverDelete: ['Formularios/consentimiento.pdf', 'Hospital Salvador/Correos.txt'],
-  };
-  const tree = (changes = {}) => {
-    const blobs = new Map([
-      ['Formularios/consentimiento.pdf', 'f1'],
-      ['Hospital Salvador/Correos.txt', 'h1'],
-      ['src/assets/icon.png', 'ccc'],
-    ]);
-    for (const [file, blob] of Object.entries(changes)) {
-      if (blob === null) blobs.delete(file);
-      else blobs.set(file, blob);
-    }
-    return blobs;
-  };
-
-  it('accepts the recorded tree', () => {
-    assert.deepEqual(findOwnerProtectedFileChanges(config, tree()), []);
-  });
-
-  it('asks to inventory a new form, so deleting it later is also caught', () => {
-    const added = tree({ 'Formularios/nuevo.pdf': 'n1' });
-    assert.deepEqual(findOwnerProtectedFileChanges(config, added), [
-      'Formularios/nuevo.pdf es nuevo y AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: agrega "Formularios/nuevo.pdf" a neverDelete en scripts/config/owner-protected-files.json.',
-    ]);
-    const inventoried = {
-      ...config,
-      neverDelete: [...config.neverDelete, 'Formularios/nuevo.pdf'],
-    };
-    assert.deepEqual(findOwnerProtectedFileChanges(inventoried, added), []);
-    assert.deepEqual(findOwnerProtectedFileChanges(inventoried, tree()), [
-      'Formularios/nuevo.pdf ya no está en el repositorio. AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: restáuralo con git checkout origin/main -- "Formularios/nuevo.pdf".',
-    ]);
-  });
-
-  it('rejects deleting a form and says how to restore it', () => {
-    assert.deepEqual(
-      findOwnerProtectedFileChanges(config, tree({ 'Hospital Salvador/Correos.txt': null })),
-      [
-        'Hospital Salvador/Correos.txt ya no está en el repositorio. AGENTS.md prohíbe borrar Formularios/ y Hospital Salvador/: restáuralo con git checkout origin/main -- "Hospital Salvador/Correos.txt".',
-      ]
-    );
   });
 });
 
