@@ -236,12 +236,16 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
       aria-label={count === null ? label : `${label} (${count})`}
       aria-pressed={tab === key}
       className={clsx(
-        'min-w-0 flex-1 rounded-md px-2 py-1 text-[12px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
-        tab === key ? 'bg-white text-medical-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+        'min-w-0 flex-1 border-b-2 px-2 py-2 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
+        tab === key
+          ? 'border-teal-600 font-semibold text-teal-700'
+          : 'border-transparent text-slate-500 hover:text-slate-700'
       )}
     >
       {label}
-      {count !== null && <span className="ml-1 font-bold text-slate-400">{count}</span>}
+      {count !== null && (
+        <span className="ml-1 font-medium tabular-nums text-slate-400">{count}</span>
+      )}
     </button>
   );
 
@@ -265,7 +269,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
         data-testid={`clinical-panel-drawer-${bedId}`}
         style={{ zIndex: LAYER_Z_INDEX.drawer }}
         className={clsx(
-          'clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full cursor-auto select-text flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none',
+          'clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full cursor-auto select-text flex-col border-l border-slate-200 bg-slate-50 shadow-lg focus:outline-none',
           isWide ? 'w-[680px]' : 'w-[460px]'
         )}
       >
@@ -346,7 +350,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               type="button"
               onClick={reload}
               disabled={state.phase === 'loading'}
-              className="disabled:cursor-wait disabled:opacity-50 ml-auto inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+              className="disabled:cursor-wait disabled:opacity-50 ml-auto inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
               title="Actualizar desde Ficha Médico"
               aria-label="Actualizar panel clínico"
             >
@@ -357,7 +361,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
 
         <nav
           aria-label="Secciones clínicas"
-          className="flex shrink-0 gap-1 border-b border-slate-200 bg-slate-100 px-1 py-0.5"
+          className="flex shrink-0 border-b border-slate-200 bg-white px-2"
         >
           {tabButton('evolutions', 'Evoluciones', panel ? panel.evolutions.length : null)}
           {tabButton(

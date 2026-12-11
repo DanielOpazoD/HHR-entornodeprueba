@@ -237,7 +237,7 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
 
   return (
     <WoundCarePhotoCountProvider episodeKeys={visibleEpisodeKeys}>
-      <div className="handoff-patient-table bg-white rounded-2xl shadow-sm border border-slate-200/80 ring-1 ring-black/[0.02] overflow-hidden print:shadow-none print:border-none print:rounded-none print:overflow-visible">
+      <div className="handoff-patient-table bg-white rounded-lg border border-slate-200 overflow-hidden print:shadow-none print:border-none print:rounded-none print:overflow-visible">
         <p id="nursing-handoff-scroll-hint" className="handoff-scroll-hint">
           Desliza para ver diagnóstico, dispositivos y observaciones →
         </p>
