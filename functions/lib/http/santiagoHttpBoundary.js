@@ -247,7 +247,7 @@ const authenticateSantiagoRequest = async (
     return { ok: false, status: 503, error: unavailableMessage };
   }
 
-  if (!role || (allowedRoles && !allowedRoles.has(role))) {
+  if (!role || role === 'unauthorized' || (allowedRoles && !allowedRoles.has(role))) {
     return { ok: false, status: 403, error: forbiddenMessage };
   }
 

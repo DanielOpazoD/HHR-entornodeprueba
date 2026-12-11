@@ -369,6 +369,17 @@ describe('functions clinicalDocumentPdfRenderFunctions', () => {
       expect(
         isAllowedPdfRenderRequestUrl('https://deploy-preview-99--testinghhr.netlify.app/a.css')
       ).toBe(true);
+      expect(isAllowedPdfRenderRequestUrl('https://evil--testinghhr.netlify.app/a.css')).toBe(
+        false
+      );
+      expect(
+        isAllowedPdfRenderRequestUrl('https://deploy-preview-0--testinghhr.netlify.app/a.css')
+      ).toBe(false);
+      expect(
+        isAllowedPdfRenderRequestUrl(
+          'https://deploy-preview-99--testinghhr.netlify.app.evil.example/a.css'
+        )
+      ).toBe(false);
       expect(
         isAllowedPdfRenderRequestUrl('https://firebasestorage.googleapis.com/v0/b/hhr/o/a.png')
       ).toBe(true);

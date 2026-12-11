@@ -59,10 +59,33 @@ const KEYS_SURVIVING_LOGOUT = new Set([
   'hhr_storage_persistent_fallback_count_v1',
   'hhr_feature_flags',
   'hhr_chunk_reload_count',
-  // Audit trail: staff connection record (no patient data) and each device's view preferences.
-  'hhr_audit_connection_v1',
+  // Device view preferences (no user identity or patient data).
   'hhr_audit_trail_view_v1',
 ]);
+
+const AUDIT_CONNECTION_KEY = 'hhr_audit_connection_v1';
+
+/**
+ * Keep the staff connection record across logout only when an offline/bootstrap
+ * logout left a `pendingEnd` marker waiting for the next sign-in to emit it.
+ * Otherwise remove it so no staff identity/IP remains in localStorage on shared PCs.
+ */
+const hasPendingAuditConnectionEnd = (): boolean => {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    const raw = localStorage.getItem(AUDIT_CONNECTION_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { pendingEnd?: unknown } | null;
+    return Boolean(
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.pendingEnd === 'string' &&
+      parsed.pendingEnd.length > 0
+    );
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Key families that survive logout. Undelivered audit connection events (one key each, see
@@ -72,6 +95,7 @@ const KEY_PREFIXES_SURVIVING_LOGOUT = ['hhr_audit_connection_outbox_v1:'];
 
 const survivesLogout = (key: string): boolean =>
   KEYS_SURVIVING_LOGOUT.has(key) ||
+  (key === AUDIT_CONNECTION_KEY && hasPendingAuditConnectionEnd()) ||
   KEY_PREFIXES_SURVIVING_LOGOUT.some(prefix => key.startsWith(prefix));
 
 /** sessionStorage keys that must survive logout (bootstrap coordination). */
@@ -89,6 +113,7 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
   'MIGRATION_V1_PATIENT_MASTER',
   'criticalErrors',
   'censusEmailRecipients',
+  'censusEmailActiveRecipientListId',
   'cie10_ai_cache',
   'hanga_roa_hospital_data',
   'hanga_roa_audit_logs',
@@ -96,7 +121,10 @@ const LEGACY_KEYS_CLEARED_ON_LOGOUT = [
 ];
 
 const isHhrScopedStorageKey = (key: string): boolean =>
-  key.startsWith('hhr_') || key.startsWith('hhr:') || key.startsWith('hhr.');
+  key.startsWith('hhr_') ||
+  key.startsWith('hhr:') ||
+  key.startsWith('hhr.') ||
+  key.startsWith('hhr-');
 
 const clearUserScopedLocalStorage = (): void => {
   if (typeof localStorage === 'undefined') return;
@@ -149,7 +177,7 @@ const clearSensitiveSessionState = async (ownerKey: string | null): Promise<void
 
 // The queue's ownership record, kept here: importing the queue would load Firestore at startup.
 const recordSyncQueueOwnershipTelemetry = (
-  operation: 'session_owner_changed' | 'session_owner_cleared',
+  operation: 'session_owner_changed',
   context: Record<string, unknown>
 ): void => {
   recordOperationalTelemetry({
@@ -362,21 +390,6 @@ export const clearSessionScopedClientState = (
     failedCleanupGeneration = undefined;
     setSessionCleanupFailed(false);
     if (metadataError) throw metadataError;
-    recordSyncQueueOwnershipTelemetry('session_owner_cleared', {
-      ownerKey,
-      logoutReason: reason,
-    });
-    recordOperationalTelemetry({
-      category: 'auth',
-      operation: 'session_owner_cleared_cleanup',
-      status: 'degraded',
-      runtimeState: 'recoverable',
-      issues: ['Se limpió el estado local sensible al cerrar sesión.'],
-      context: {
-        ownerKey,
-        logoutReason: reason,
-      },
-    });
   }).catch(async error => {
     failedCleanupGeneration = expectedGeneration;
     setSessionCleanupFailed(true);

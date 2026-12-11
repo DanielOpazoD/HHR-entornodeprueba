@@ -56,12 +56,11 @@ service firebase.storage {
     function legacyNormalizedRole() {
       let email = request.auth.token.get('email', null);
       let rolesPath = /databases/(default)/documents/config/roles;
-      let configuredRole = email is string && firestore.exists(rolesPath)
+      // When config/roles exists, removing an email immediately revokes access without falling back
+      // to a stale JWT role claim.
+      return email is string && firestore.exists(rolesPath)
         ? firestore.get(rolesPath).data.get(email.lower(), null)
-        : null;
-      let claimRole = request.auth.token.get('role', null);
-      // Explicit revocations and downgrades take precedence over an already issued token.
-      return configuredRole != null ? configuredRole : claimRole;
+        : request.auth.token.get('role', null);
     }
 
     function normalizedRole() {

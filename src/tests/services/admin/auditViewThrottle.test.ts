@@ -10,9 +10,9 @@ import {
 } from '@/services/admin/auditViewThrottle';
 
 describe('auditViewThrottle', () => {
-  it('marks only institutional shared accounts as excluded from view audit', () => {
-    expect(shouldExcludeAuditEmail('hospitalizados@hospitalhangaroa.cl')).toBe(true);
-    expect(shouldExcludeAuditEmail('enfermeria.hospitalizados@hospitalhangaroa.cl')).toBe(true);
+  it('never excludes institutional shared accounts or any clinical account from audit', () => {
+    expect(shouldExcludeAuditEmail('hospitalizados@hospitalhangaroa.cl')).toBe(false);
+    expect(shouldExcludeAuditEmail('enfermeria.hospitalizados@hospitalhangaroa.cl')).toBe(false);
     expect(shouldExcludeAuditEmail('daniel.opazo@hospitalhangaroa.cl')).toBe(false);
     expect(shouldExcludeAuditEmail('doctor@hospital.cl')).toBe(false);
     expect(shouldExcludeAuditEmail(undefined)).toBe(false);

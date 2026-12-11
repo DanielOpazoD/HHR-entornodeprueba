@@ -127,7 +127,7 @@ export const requestAuditDocuments = ({
   };
 
   function onMessage(event: MessageEvent): void {
-    if (event.origin !== window.location.origin) return;
+    if (event.source !== window || event.origin !== window.location.origin) return;
     const data = event.data as Record<string, unknown> | null;
     if (!data || data.reqId !== reqId) return;
     if (data.type === AUDIT_DOCUMENTS_PROGRESS_TYPE) {

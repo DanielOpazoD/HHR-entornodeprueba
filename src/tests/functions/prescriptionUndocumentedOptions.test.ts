@@ -37,14 +37,14 @@ describe('server undocumented people sharing a bed', () => {
           expect.objectContaining({
             key: 'R1',
             bedId: 'R1',
-            patientName: 'Ana Inventada',
+            patientName: pin ? 'A. I.' : 'Ana Inventada',
             patientRut: expectedRut,
             patientStatus: 'active',
           }),
           expect.objectContaining({
             key: 'discharge:synthetic-discharge',
             bedId: 'R1',
-            patientName: 'Bea Inventada',
+            patientName: pin ? 'B. I.' : 'Bea Inventada',
             patientRut: expectedRut,
             patientStatus: 'discharge',
           }),

@@ -230,18 +230,24 @@ describe('service worker and owner-only Storage objects', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('caches same-origin /data/ and /vendor/ static assets in static-assets runtime cache without caching /api/ routes', async () => {
+  it('caches same-origin /data/ and /vendor/ static assets in static-assets runtime cache without caching /api/ or /.netlify/ routes', async () => {
     const dataUrl = `${self.location.origin}/data/cie10_spanish.json`;
     const vendorUrl = `${self.location.origin}/vendor/exceljs.bare.min.js`;
     const apiUrl = `${self.location.origin}/api/entrega-turno`;
+    const netlifyUrl = `${self.location.origin}/.netlify/functions/clinical-ai`;
 
     await fetchThroughWorker(dataUrl);
     await fetchThroughWorker(vendorUrl);
     await fetchThroughWorker(apiUrl);
+    await fetchThroughWorker(apiUrl, { mode: 'navigate' });
+    await fetchThroughWorker(netlifyUrl);
+    await fetchThroughWorker(netlifyUrl, { mode: 'navigate' });
 
     const staticCache = await cacheStorage.open('static-assets-v2.4.0');
     const storedUrls = [...staticCache.entries.keys()].sort();
     expect(storedUrls).toEqual([dataUrl, vendorUrl].sort());
     expect(cacheStorage.cachedUrls()).not.toContain(apiUrl);
+    expect(cacheStorage.cachedUrls()).not.toContain(netlifyUrl);
+    expect(await cacheStorage.has('pages-v2.4.0')).toBe(false);
   });
 });

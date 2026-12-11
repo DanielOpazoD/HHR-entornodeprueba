@@ -538,4 +538,30 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(accounts.deliverNursingPasswordRecoverySantiago).toBeDefined();
     }
   );
+
+  it('rejects role === unauthorized in authenticateSantiagoRequest even when allowedRoles is omitted', async () => {
+    const {
+      authenticateSantiagoRequest,
+    } = require('../../../functions/lib/http/santiagoHttpBoundary.js');
+    const req = {
+      headers: { authorization: 'Bearer synthetic-token' },
+    };
+    const revoked = await authenticateSantiagoRequest(req, {
+      verifyIdToken: vi.fn().mockRejectedValue(new Error('auth/id-token-revoked')),
+      resolveRoleForEmail: vi.fn(),
+    });
+    expect(revoked).toMatchObject({ ok: false, status: 401 });
+
+    const unauthorized = await authenticateSantiagoRequest(req, {
+      verifyIdToken: vi.fn().mockResolvedValue({ uid: 'u-1', email: 'removed@hospital.test' }),
+      resolveRoleForEmail: vi.fn().mockResolvedValue('unauthorized'),
+    });
+    expect(unauthorized).toMatchObject({ ok: false, status: 403 });
+
+    const allowed = await authenticateSantiagoRequest(req, {
+      verifyIdToken: vi.fn().mockResolvedValue({ uid: 'u-2', email: 'nurse@hospital.test' }),
+      resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
+    });
+    expect(allowed).toMatchObject({ ok: true, uid: 'u-2', role: 'nurse_hospital' });
+  });
 });

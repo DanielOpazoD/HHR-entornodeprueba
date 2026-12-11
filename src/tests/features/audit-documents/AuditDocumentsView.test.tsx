@@ -17,9 +17,11 @@ const sentToExtension = (postMessage: ReturnType<typeof vi.spyOn>): PostedMessag
   postMessage.mock.calls.map((call: unknown[]) => call[0] as PostedMessage);
 
 /** Plays the extension's answer as the content script would post it to the page. */
-const fromExtension = (data: PostedMessage) =>
+const fromExtension = (data: PostedMessage, source: MessageEventSource | null = window) =>
   act(() => {
-    window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin }));
+    window.dispatchEvent(
+      new MessageEvent('message', { data, origin: window.location.origin, source })
+    );
   });
 
 describe('Documentos para auditoría', () => {
@@ -60,6 +62,19 @@ describe('Documentos para auditoría', () => {
       saveInPage: true,
     });
     const reqId = request?.reqId;
+
+    // Messages from another window (e.g. a same-origin iframe/popup) must be ignored.
+    fromExtension(
+      {
+        type: 'HHR_RAYEN_AUDIT_DOCUMENTS_PROGRESS',
+        reqId,
+        phase: 'downloading',
+        done: 99,
+        total: 99,
+      },
+      null
+    );
+    expect(screen.queryByText(/99 de 99/)).toBeNull();
 
     fromExtension({
       type: 'HHR_RAYEN_AUDIT_DOCUMENTS_PROGRESS',

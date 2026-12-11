@@ -13,6 +13,10 @@ export const getSessionOwner = (): string | null => admittedOwner;
 export const getSessionWriterRole = (): UserRole | undefined => admittedRole;
 
 export const getSessionGeneration = (): string | null => admittedGeneration;
+export const matchesActiveSessionGeneration = (
+  expectedGeneration: string | null | undefined
+): boolean =>
+  !expectedGeneration || !admittedGeneration || admittedGeneration === expectedGeneration;
 export const getLogoutGeneration = (): string | null => {
   // A bootstrap document has not admitted an owner yet. Shared storage may
   // already belong to a replacement in another tab; it is not local proof.

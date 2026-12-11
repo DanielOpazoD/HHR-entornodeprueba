@@ -65,6 +65,10 @@ export function registerFirestoreRulesAccessGroups({
       await assertFails(auditCollection(db).add({ ...ownEvent, userId: userBasic.userId }));
       await assertFails(auditCollection(db).add({ ...ownEvent, userUid: userBasic.userUid }));
       await assertFails(auditCollection(db).add(ownEvent));
+      await assertFails(auditCollection(db).add({ ...ownEvent, ...userBasic, action: '' }));
+      await assertFails(
+        auditCollection(db).add({ ...ownEvent, ...userBasic, action: 'A'.repeat(81) })
+      );
     });
 
     it('Authenticated users without an effective role cannot create audit logs', async () => {

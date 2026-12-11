@@ -43,11 +43,16 @@ export function registerFirestoreRulesDomainGroups({
       'doctor@example.com'
     );
 
-    it('Doctors can create clinical documents with their own author uid and cannot forge another uid', async () => {
+    it('Doctors can create clinical documents with their own author uid and email and cannot forge either', async () => {
       await assertFails(
         doctor()
           .doc(clinicalDocumentPath)
           .set(buildClinicalDocumentPayload('forged_uid', 'other@example.com'))
+      );
+      await assertFails(
+        doctor()
+          .doc(clinicalDocumentPath)
+          .set(buildClinicalDocumentPayload('user_doctor', 'forged@example.com'))
       );
       await assertFails(
         doctor()

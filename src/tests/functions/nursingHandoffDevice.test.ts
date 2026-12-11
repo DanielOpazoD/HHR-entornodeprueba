@@ -125,6 +125,31 @@ describe('llave individual de enfermería', () => {
     await expect(operate(status)).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
+  it('asigna un TTL de 30 días al grant y rechaza grants expirados', async () => {
+    const { documents, deps } = fixture();
+    let currentNow = instant;
+    deps.now = () => currentNow;
+    const { register, operate } = createDeviceHandoffHandlers(deps);
+    await register(enrollment, context);
+
+    const grantRef = 'hhr_nursing_handoff_devices/' + deviceId;
+    const grant = documents.get(grantRef) as { issuedAt: number; expiresAt: number };
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    expect(grant.expiresAt).toBe(instant + thirtyDaysMs);
+
+    currentNow = instant + thirtyDaysMs - 1000;
+    await expect(operate(status)).resolves.toEqual({ authorized: true });
+
+    currentNow = instant + thirtyDaysMs;
+    await expect(operate(status)).rejects.toMatchObject({ code: 'unauthenticated' });
+
+    // Legacy grants without explicit expiresAt also expire 30 days after issuedAt.
+    documents.set(grantRef, { ...grant, expiresAt: undefined });
+    await expect(operate(status)).rejects.toMatchObject({ code: 'unauthenticated' });
+    currentNow = instant + thirtyDaysMs - 1000;
+    await expect(operate(status)).resolves.toEqual({ authorized: true });
+  });
+
   it('registra al administrador individual con Google y revoca el acceso si pierde el rol', async () => {
     const { documents, deps } = fixture();
     const { register, operate } = createDeviceHandoffHandlers(deps);
