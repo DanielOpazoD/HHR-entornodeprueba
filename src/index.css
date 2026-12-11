@@ -1,7 +1,7 @@
 @import 'tailwindcss' source(none);
 @import './styles/controls.css';
 
-/* Modern woff2-only font faces (drops 6 legacy .woff files = ~159 KB from dist/assets). */
+/* Modern woff2-only font faces (single Inter family across UI and display headings). */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -29,20 +29,6 @@
   font-display: swap;
   font-weight: 700;
   src: url('@fontsource/inter/files/inter-latin-700-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Outfit';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 600;
-  src: url('@fontsource/outfit/files/outfit-latin-600-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Outfit';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url('@fontsource/outfit/files/outfit-latin-700-normal.woff2') format('woff2');
 }
 
 @source "../index.html";
@@ -74,7 +60,7 @@
   --color-medical-900: #0c4a6e;
 
   --color-clinical-teal: #0d9488;
-  --color-clinical-slate: #f8fafc;
+  --color-clinical-slate: #f6f8f9;
   --color-clinical-indigo: #4338ca;
 
   /* Accent system — module-aware, defaults to census/medical blue */
@@ -88,7 +74,7 @@
   --color-accent-900: var(--accent-900);
 
   --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Outfit', sans-serif;
+  --font-display: 'Inter', system-ui, sans-serif;
 
   --animate-login-access: login-access 1.4s ease-in-out 3;
 
@@ -122,7 +108,7 @@
     --medical-900: #0c4a6e;
 
     --clinical-teal: #0d9488;
-    --clinical-slate: #f8fafc;
+    --clinical-slate: #f6f8f9;
     --clinical-indigo: #4338ca;
 
     /* Accent defaults: Census / Medical blue */
@@ -184,7 +170,7 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    color: #0c4a6e;
+    color: #0f172a;
     overscroll-behavior: none;
   }
 
@@ -221,7 +207,7 @@
 
   .btn-primary {
     background-color: var(--accent-600);
-    @apply text-white active:scale-95 shadow-sm;
+    @apply text-white active:scale-95;
   }
   .btn-primary:hover {
     background-color: var(--accent-500);
@@ -236,7 +222,7 @@
   }
 
   .card {
-    @apply bg-white rounded-xl shadow-premium border border-slate-100 overflow-hidden;
+    @apply bg-white rounded-lg border border-slate-200/80 overflow-hidden;
   }
 
   .input-field {

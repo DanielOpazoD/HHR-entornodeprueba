@@ -31,7 +31,7 @@ export const CensusMovementSectionLayout: React.FC<CensusMovementSectionLayoutPr
 }) => (
   <div
     className={clsx(
-      'census-movement-section mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white animate-fade-in print:overflow-visible print:shadow-none',
+      'census-movement-section mt-3.5 overflow-hidden rounded-lg border border-slate-200 bg-white animate-fade-in print:overflow-visible print:shadow-none',
       rootClassName
     )}
   >
@@ -53,9 +53,7 @@ export const CensusMovementSectionLayout: React.FC<CensusMovementSectionLayoutPr
             · {itemCount}
           </span>
           {subtitle ? (
-            <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">
-              {subtitle}
-            </span>
+            <span className="text-[11px] text-slate-500 font-medium">{subtitle}</span>
           ) : null}
         </div>
       </div>
@@ -76,13 +74,13 @@ export const CensusMovementSectionLayout: React.FC<CensusMovementSectionLayoutPr
               tableClassName
             )}
           >
-            <thead className="border-b border-slate-200 bg-slate-50/50 text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-500">
+            <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-medium text-slate-500">
               <tr>
                 {headers.map(header => (
                   <th
                     key={header.label}
                     scope="col"
-                    className={clsx('px-3 py-2', header.className)}
+                    className={clsx('px-3 py-1.5', header.className)}
                   >
                     {header.label}
                   </th>
