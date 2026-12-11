@@ -1,6 +1,9 @@
 import { MAX_RAYEN_SYNC_HISTORY, type RayenSyncEvent } from '@/types/domain/rayenSync';
 import { resolveConflictDomainContextForPath } from '@/services/repositories/conflictResolutionDomainPolicy';
-import { hasPatientFieldSyncOwnership } from '@/services/repositories/dailyRecordSyncOwnershipPolicy';
+import {
+  hasPatientFieldSyncOwnership,
+  resolveBedFieldFromPath,
+} from '@/services/repositories/dailyRecordSyncOwnershipPolicy';
 
 const ROOT_LOCAL_PRIORITY_FIELDS = new Set([
   'handoffNovedadesDayShift',
@@ -102,8 +105,8 @@ export const decideScalarByPolicy = (
     return { value: remote, winner: 'remote', reason: 'metadata_remote_priority' };
   }
 
-  const [root, , patientField] = path.split('.');
-  if (root === 'beds' && patientField) {
+  const patientField = resolveBedFieldFromPath(path);
+  if (patientField) {
     if (isClinicalCensusRemotePriorityField(patientField)) {
       if (isEmptyClinicalValue(local) && !isEmptyClinicalValue(remote)) {
         return {

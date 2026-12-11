@@ -1,6 +1,6 @@
 import type { PatientMainRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
 import type { PatientMainRowActionCellProps } from '@/features/census/components/patient-row/patientRowContracts';
-import { calculateHospitalizedDays } from '@/features/census/controllers/patientBedConfigCardController';
+import { calculateBedOperationalDays } from '@/features/census/controllers/patientBedConfigCardController';
 import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
 import type { PatientClinicalAccessProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { resolvePatientActionMenuViewState } from '@/features/census/controllers/patientActionMenuController';
@@ -48,7 +48,7 @@ export const buildPatientActionSectionBinding = ({
   | 'onOpenImagingRequest'
   | 'onOpenHistory'
 > & { clinicalDocumentCount?: number }): PatientActionSectionBinding => {
-  const daysHospitalized = calculateHospitalizedDays({
+  const daysHospitalized = calculateBedOperationalDays({
     admissionDate: data.admissionDate,
     currentDate: currentDateString,
   });

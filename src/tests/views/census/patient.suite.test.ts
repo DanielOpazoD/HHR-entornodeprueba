@@ -5,7 +5,7 @@ import {
 } from '@/features/census/controllers/patientActionMenuController';
 import {
   buildPatientBedConfigCardState,
-  calculateHospitalizedDays,
+  calculateBedOperationalDays,
   resolvePatientBedIndicators,
 } from '@/features/census/controllers/patientBedConfigCardController';
 import { buildPatientBedConfigSections } from '@/features/census/controllers/patientBedConfigSectionsController';
@@ -435,23 +435,23 @@ describe('patientBedConfigViewController', () => {
   describe('patientBedConfigViewController', () => {
     it('returns null when required dates are missing', () => {
       expect(
-        calculateHospitalizedDays({ admissionDate: undefined, currentDate: '2026-02-15' })
+        calculateBedOperationalDays({ admissionDate: undefined, currentDate: '2026-02-15' })
       ).toBeNull();
       expect(
-        calculateHospitalizedDays({ admissionDate: '2026-02-10', currentDate: undefined })
+        calculateBedOperationalDays({ admissionDate: '2026-02-10', currentDate: undefined })
       ).toBeNull();
     });
 
     it('returns non-negative day difference', () => {
       expect(
-        calculateHospitalizedDays({
+        calculateBedOperationalDays({
           admissionDate: '2026-02-10',
           currentDate: '2026-02-15',
         })
       ).toBe(5);
 
       expect(
-        calculateHospitalizedDays({
+        calculateBedOperationalDays({
           admissionDate: '2026-02-16',
           currentDate: '2026-02-15',
         })
@@ -460,7 +460,7 @@ describe('patientBedConfigViewController', () => {
 
     it('normalizes ISO datetime values before calculating elapsed days', () => {
       expect(
-        calculateHospitalizedDays({
+        calculateBedOperationalDays({
           admissionDate: '2026-02-10T23:59:00.000Z',
           currentDate: '2026-02-15T01:00:00.000Z',
         })

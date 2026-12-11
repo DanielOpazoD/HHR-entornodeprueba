@@ -12,11 +12,14 @@ import {
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
+import { documentIdentityKey } from '@/utils/rutUtils';
 
 type MovementRecord = Pick<
   DischargeData | TransferData,
   'bedId' | 'patientName' | 'rut' | 'admissionDate' | 'clinicalEpisodeId' | 'isNested'
->;
+> & {
+  originalData?: Pick<PatientData, 'documentType'>;
+};
 
 type ConfirmedMovementRecord = MovementRecord | CMAData;
 
@@ -72,8 +75,8 @@ const matchesMovementPatient = (
     return false;
   }
 
-  const patientRut = normalizeIdentity(patient?.rut);
-  const movementRut = normalizeIdentity(movement.rut);
+  const patientRut = documentIdentityKey(patient?.rut, patient?.documentType);
+  const movementRut = documentIdentityKey(movement.rut, movement.originalData?.documentType);
   const hasBothDocuments = Boolean(patientRut && movementRut);
   const left = hasBothDocuments ? patientRut : normalizeIdentity(patient?.patientName);
   const right = hasBothDocuments ? movementRut : normalizeIdentity(movement.patientName);

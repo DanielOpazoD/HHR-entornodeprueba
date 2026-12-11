@@ -131,7 +131,10 @@ export const mergeUnknown = (
   if (Array.isArray(remote) || Array.isArray(local)) {
     const remoteArray = Array.isArray(remote) ? remote : [];
     const localArray = Array.isArray(local) ? local : [];
-    if (remoteArray.length > 0 && typeof remoteArray[0] === 'object') {
+    const hasObjectItem =
+      remoteArray.some(item => item !== null && typeof item === 'object') ||
+      localArray.some(item => item !== null && typeof item === 'object');
+    if (hasObjectItem) {
       return mergeArrayById(remoteArray, localArray, traceContext, path);
     }
     return mergeUniquePrimitiveArray(
@@ -343,6 +346,10 @@ export const mergePatientData = (
     }
 
     if (key === 'clinicalCrib') {
+      if (!remoteValue && !localValue) {
+        merged[key] = undefined;
+        return;
+      }
       merged[key] = mergePatientData(
         remoteValue as PatientData | undefined,
         localValue as PatientData | undefined,

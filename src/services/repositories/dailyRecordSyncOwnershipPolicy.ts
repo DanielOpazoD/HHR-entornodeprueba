@@ -111,11 +111,23 @@ const ROOT_OWNERSHIP = {
 export const resolvePatientFieldSyncOwnership = (field: string): DailyRecordSyncOwnership =>
   PATIENT_FIELD_OWNERSHIP[field as keyof typeof PATIENT_FIELD_OWNERSHIP] ?? 'default';
 
-export const resolveDailyRecordSyncOwnership = (path: string): DailyRecordSyncOwnership => {
-  const [root, , patientField] = path.split('.');
-  if (root === 'beds' && patientField) {
-    return resolvePatientFieldSyncOwnership(patientField);
+export const resolveBedFieldFromPath = (path: string): string | undefined => {
+  const segments = path.split('.');
+  if (segments[0] !== 'beds') {
+    return undefined;
   }
+  if (segments[2] === 'clinicalCrib' && segments[3]) {
+    return segments[3];
+  }
+  return segments[2];
+};
+
+export const resolveDailyRecordSyncOwnership = (path: string): DailyRecordSyncOwnership => {
+  const bedField = resolveBedFieldFromPath(path);
+  if (bedField) {
+    return resolvePatientFieldSyncOwnership(bedField);
+  }
+  const [root] = path.split('.');
   return ROOT_OWNERSHIP[root as keyof typeof ROOT_OWNERSHIP] ?? 'default';
 };
 

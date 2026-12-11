@@ -1,6 +1,8 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { CLINICAL_AUTHORITY_BED_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
+import { documentIdentityKey } from '@/utils/rutUtils';
 
 // Fuente de verdad: el contrato único de autoridad (compartido con functions).
 export const CLINICAL_CENSUS_EDITABLE_FIELDS = CLINICAL_AUTHORITY_BED_FIELDS;
@@ -18,8 +20,6 @@ const normalizeEpisodeScalar = (value: unknown): string =>
     .trim()
     .toLowerCase();
 
-const isCanonicalEpisodeId = (value: string): boolean => value.startsWith('ep_');
-
 export const isSameEpisodeForExplicitCensusPatch = (
   remotePatient: DailyRecord['beds'][string] | undefined,
   localPatient: DailyRecord['beds'][string] | undefined
@@ -34,7 +34,10 @@ export const isSameEpisodeForExplicitCensusPatch = (
     if (remoteEpisodeId === localEpisodeId) {
       return true;
     }
-    if (isCanonicalEpisodeId(remoteEpisodeId) && isCanonicalEpisodeId(localEpisodeId)) {
+    if (
+      resolveAccreditedClinicalEpisodeId(remotePatient) &&
+      resolveAccreditedClinicalEpisodeId(localPatient)
+    ) {
       return false;
     }
   }
@@ -43,10 +46,10 @@ export const isSameEpisodeForExplicitCensusPatch = (
   // a deterministic legacy_ep_* id. Fall through to the tuple comparison so
   // explicit field edits do not flicker away.
 
-  const remoteRut = normalizeEpisodeScalar(remotePatient.rut);
-  const localRut = normalizeEpisodeScalar(localPatient.rut);
-  if (remoteRut || localRut) {
-    if (!remoteRut || !localRut || remoteRut !== localRut) {
+  const remoteDocumentKey = documentIdentityKey(remotePatient.rut, remotePatient.documentType);
+  const localDocumentKey = documentIdentityKey(localPatient.rut, localPatient.documentType);
+  if (remoteDocumentKey || localDocumentKey) {
+    if (!remoteDocumentKey || !localDocumentKey || remoteDocumentKey !== localDocumentKey) {
       return false;
     }
     const remoteAnchor = normalizeEpisodeScalar(

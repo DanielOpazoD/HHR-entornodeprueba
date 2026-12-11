@@ -477,4 +477,102 @@ describe('dailyRecordConflictPostMergeInvariantChecker', () => {
       cudyrCompletedBy: 'Enfermera Noche',
     });
   });
+
+  it('blocks stale medical handoff entries leaked on a same-day bed turnover with distinct RUTs', () => {
+    const remote = makeRecord('2026-07-01T14:10:00.000Z');
+    remote.beds = {
+      R1: makePatient('Paciente Nuevo', '22.222.222-2', '2026-07-01', {
+        medicalHandoffEntries: [],
+      }),
+    };
+
+    const local = makeRecord('2026-07-01T14:00:00.000Z');
+    local.beds = {
+      R1: makePatient('Paciente Saliente', '11.111.111-1', '2026-07-01', {
+        medicalHandoffEntries: [
+          { id: 'entry-same-day-old', specialty: 'cirugia', note: 'Nota paciente saliente' },
+        ] as never,
+      }),
+    };
+
+    const resolved = makeRecord('2026-07-01T14:10:00.000Z');
+    resolved.beds = {
+      R1: makePatient('Paciente Nuevo', '22.222.222-2', '2026-07-01', {
+        medicalHandoffEntries: [
+          { id: 'entry-same-day-old', specialty: 'cirugia', note: 'Nota paciente saliente' },
+        ] as never,
+      }),
+    };
+
+    const result = evaluateDailyRecordConflictPostMergeInvariants({
+      remote,
+      local,
+      resolved,
+      context: { date: '2026-07-01', phase: 'sync_publish' },
+    });
+
+    expect(result.status).toBe('blocked');
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({
+        type: 'medical_handoff_entry_cross_episode_after_merge',
+        path: 'beds.R1.medicalHandoffEntries.entry-same-day-old',
+      })
+    );
+  });
+
+  it('blocks dropped handoff notes and cross-episode medical entries inside clinicalCrib', () => {
+    const remote = makeRecord('2026-07-01T10:10:00.000Z');
+    remote.beds = {
+      R1: makePatient('Madre Uno', '11.111.111-1', '2026-07-01', {
+        clinicalCrib: makePatient('RN Uno', '33.333.333-3', '2026-07-01', {
+          handoffNoteDayShift: 'Nota RN remota',
+          medicalHandoffEntries: [],
+        }),
+      }),
+    };
+
+    const local = makeRecord('2026-07-01T10:00:00.000Z');
+    local.beds = {
+      R1: makePatient('Madre Uno', '11.111.111-1', '2026-07-01', {
+        clinicalCrib: makePatient('RN Otro', '44.444.444-4', '2026-07-01', {
+          medicalHandoffEntries: [
+            { id: 'entry-rn-other', specialty: 'pediatria', note: 'Nota de otro RN' },
+          ] as never,
+        }),
+      }),
+    };
+
+    const resolved = makeRecord('2026-07-01T10:10:00.000Z');
+    resolved.beds = {
+      R1: makePatient('Madre Uno', '11.111.111-1', '2026-07-01', {
+        clinicalCrib: makePatient('RN Uno', '33.333.333-3', '2026-07-01', {
+          handoffNoteDayShift: '',
+          medicalHandoffEntries: [
+            { id: 'entry-rn-other', specialty: 'pediatria', note: 'Nota de otro RN' },
+          ] as never,
+        }),
+      }),
+    };
+
+    const result = evaluateDailyRecordConflictPostMergeInvariants({
+      remote,
+      local,
+      resolved,
+      context: { date: '2026-07-01', phase: 'sync_publish' },
+    });
+
+    expect(result.status).toBe('blocked');
+    expect(result.violations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'handoff_note_missing_after_merge',
+          path: 'beds.R1.clinicalCrib.handoffNoteDayShift',
+        }),
+        expect.objectContaining({
+          type: 'medical_handoff_entry_cross_episode_after_merge',
+          path: 'beds.R1.clinicalCrib.medicalHandoffEntries.entry-rn-other',
+        }),
+      ])
+    );
+  });
 });

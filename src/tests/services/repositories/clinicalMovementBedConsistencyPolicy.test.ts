@@ -447,4 +447,80 @@ describe('clinical movement-bed consistency policy', () => {
     expect(resolved.beds.R1.surgicalComplication).toBe(false);
     expect(resolved.beds.R1.medicalHandoffAudit).toBeUndefined();
   });
+
+  it('clears a discharged bed when discharge and bed RUT differ only in dots or dashes', () => {
+    const record = makeRecord('2026-02-18T10:00:00.000Z');
+    record.beds = {
+      R1: {
+        ...createEmptyPatient('R1'),
+        patientName: 'Paciente Egresado',
+        rut: '33.333.333-3',
+        pathology: 'Diagnostico',
+        admissionDate: '2026-02-10',
+        status: PatientStatus.ESTABLE,
+      },
+    };
+    record.discharges = asStoredDailyRecordShape<DailyRecord['discharges']>([
+      {
+        id: 'discharge-nodots',
+        bedId: 'R1',
+        patientName: 'Paciente Egresado',
+        rut: '33333333-3',
+        admissionDate: '2026-02-10',
+        status: 'Vivo',
+        movementDate: '2026-02-18',
+      },
+    ]);
+
+    const normalized = normalizeMovementBedConsistency(record);
+
+    expect(normalized.record.beds.R1.patientName).toBe('');
+    expect(normalized.record.beds.R1.rut).toBe('');
+    expect(normalized.patches['beds.R1']).toBeDefined();
+  });
+
+  it('does not leak handoff notes or events across a same-day bed turnover with distinct RUTs', () => {
+    const remote = makeRecord('2026-02-18T15:00:00.000Z');
+    remote.beds = {
+      R1: {
+        ...createEmptyPatient('R1'),
+        patientName: 'Paciente B Nuevo',
+        rut: '98.765.432-1',
+        pathology: 'Apendicitis',
+        admissionDate: '2026-02-18',
+        handoffNoteDayShift: 'Nota limpia Paciente B',
+        clinicalEvents: [],
+        medicalHandoffEntries: [],
+        status: PatientStatus.ESTABLE,
+      },
+    };
+
+    const local = makeRecord('2026-02-18T15:05:00.000Z');
+    local.beds = {
+      R1: {
+        ...createEmptyPatient('R1'),
+        patientName: 'Paciente A Egresado',
+        rut: '12.345.678-9',
+        pathology: 'Neumonia',
+        admissionDate: '2026-02-18',
+        handoffNoteDayShift: 'Nota privada Paciente A',
+        clinicalEvents: [
+          {
+            id: 'evt-a',
+            name: 'Evento Paciente A',
+            date: '2026-02-18',
+            note: 'Confidencial A',
+            createdAt: '2026-02-18T10:00:00.000Z',
+          },
+        ],
+        status: PatientStatus.ESTABLE,
+      },
+    };
+
+    const resolved = resolveDailyRecordConflict(remote, local);
+
+    expect(resolved.beds.R1.rut).toBe('98.765.432-1');
+    expect(resolved.beds.R1.handoffNoteDayShift).toBe('Nota limpia Paciente B');
+    expect(resolved.beds.R1.clinicalEvents).toEqual([]);
+  });
 });
