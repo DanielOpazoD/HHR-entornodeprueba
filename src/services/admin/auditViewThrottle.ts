@@ -1,4 +1,3 @@
-import { isInstitutionalAccount } from '@/constants/identities';
 import type { AuditAction } from '@/types/auditActionTypes';
 
 export const VIEW_THROTTLE_KEY = 'hhr_audit_view_throttle';
@@ -19,8 +18,11 @@ const isViewAction = (action: AuditAction): boolean =>
 export const buildViewThrottleKey = (action: AuditAction, subject?: string): string =>
   subject ? `${action}|${subject.trim().toLowerCase()}` : action;
 
-export const shouldExcludeAuditEmail = (email?: string | null): boolean =>
-  isInstitutionalAccount(email);
+/**
+ * Every authenticated account — including shared/institutional clinical accounts — must remain
+ * traceable in audit logs; never exempt accounts from audit recording.
+ */
+export const shouldExcludeAuditEmail = (_email?: string | null): boolean => false;
 
 export const parseViewThrottleState = (rawState: string | null | undefined): ViewThrottleState => {
   if (!rawState) return {};

@@ -55,14 +55,8 @@ export const canReportSystemHealthForRuntime = (
 ): boolean => canReportSystemHealthForRole(role) && remoteSyncStatus === 'ready';
 
 const CONTEXT_SUMMARY_LABELS: Record<string, string> = {
-  patientname: 'paciente',
-  patient: 'paciente',
-  rut: 'rut',
   clinicalepisodeid: 'episodio',
   episodeid: 'episodio',
-  pathology: 'diagnostico',
-  diagnosis: 'diagnostico',
-  diagnostico: 'diagnostico',
   clinicaldate: 'fecha clinica',
   bedlabel: 'cama',
   fieldlabel: 'campo',
@@ -71,14 +65,8 @@ const CONTEXT_SUMMARY_LABELS: Record<string, string> = {
   fieldkey: 'campo',
 };
 const CONTEXT_KEYS = [
-  'patientname',
-  'patient',
-  'rut',
   'clinicalepisodeid',
   'episodeid',
-  'pathology',
-  'diagnosis',
-  'diagnostico',
   'clinicaldate',
   'bedlabel',
   'fieldlabel',

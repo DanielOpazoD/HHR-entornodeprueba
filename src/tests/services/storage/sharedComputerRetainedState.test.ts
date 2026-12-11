@@ -19,6 +19,7 @@ import {
   persistOperationalTelemetryEvents,
   readOperationalTelemetryEvents,
 } from '@/services/observability/operationalTelemetryStore';
+import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: vi.fn(),
@@ -69,8 +70,16 @@ describe('shared Chrome profile: zero residual PHI after logout and 72h queue TT
       JSON.stringify({ date: day.date, value: 'SYNTHETIC PATIENT A HANDOFF' })
     );
     localStorage.setItem('hhr_private_probe', 'SYNTHETIC PATIENT A PRIVATE');
+    await hospitalDB.settings.put({ id: 'censusEmailRecipients', value: ['staff@hhr.invalid'] });
+    await hospitalDB.settings.put({ id: 'censusEmailActiveRecipientListId', value: 'list-a' });
+    vi.mocked(recordOperationalTelemetry).mockClear();
 
     await clearSessionScopedClientState('manual');
+    // Logout must never write ownerKey/telemetry back into localStorage after clearing.
+    expect(recordOperationalTelemetry).not.toHaveBeenCalled();
+    expect(await hospitalDB.settings.get('censusEmailRecipients')).toBeUndefined();
+    expect(await hospitalDB.settings.get('censusEmailActiveRecipientListId')).toBeUndefined();
+
     await reconcileAuthorizedSessionOwner(ownerB);
 
     expect(localStorage.getItem('hhr_private_probe')).toBeNull();

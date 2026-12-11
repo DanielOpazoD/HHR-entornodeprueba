@@ -34,4 +34,16 @@ describe('Security hardening static guards', () => {
       expect(santiagoBoundary).not.toContain(email);
     }
   });
+
+  it('enforces checkRevoked in functions/index.js, rejects unauthorized roles in santiagoHttpBoundary, and omits dead X-User-Role CORS header', () => {
+    const functionsIndex = readProjectFile('functions/index.js');
+    const santiagoBoundary = readProjectFile('functions/lib/http/santiagoHttpBoundary.js');
+    const labProxy = readProjectFile('functions/lib/laboratory/labProxySantiago.js');
+    const netlifyHttp = readProjectFile('netlify/functions/lib/http.ts');
+
+    expect(functionsIndex).toContain('verifyIdToken(token, true)');
+    expect(santiagoBoundary).toContain("role === 'unauthorized'");
+    expect(labProxy).not.toContain('X-User-Role');
+    expect(netlifyHttp).not.toContain('X-User-Role');
+  });
 });

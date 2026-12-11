@@ -156,12 +156,12 @@ describe('AuditService', () => {
       expect(firestore.setDoc).toHaveBeenCalledTimes(1);
     });
 
-    it('should NOT log view events for institutional shared accounts', async () => {
+    it('should log view events for institutional shared accounts too', async () => {
       vi.mocked(auditUtils.getCurrentUserEmail).mockReturnValue(
         'hospitalizados@hospitalhangaroa.cl'
       );
       await logThrottledViewEvent('VIEW_PATIENT', 'R1', { name: 'X' }, mockDate);
-      expect(firestore.setDoc).not.toHaveBeenCalled();
+      expect(firestore.setDoc).toHaveBeenCalledTimes(1);
     });
   });
 

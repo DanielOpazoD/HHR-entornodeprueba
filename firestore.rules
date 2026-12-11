@@ -16,13 +16,17 @@ service cloud.firestore {
     function managedAccount() {
       return get(/databases/$(database)/documents/hhr_account_access/$(request.auth.uid)).data;
     }
-    function hasCurrentManagedSession() {
+    function hasValidManagedAccountCredentials() {
       let account = managedAccount();
       let authTime = request.auth.token.get('auth_time', 0);
       return account.status == 'active' && account.get('credentialOperation', null) == null &&
         request.auth.token.get('hhrAccountVersion', -1) == account.version &&
         request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
-        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60 &&
+        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
+    }
+    function hasCurrentManagedSession() {
+      let authTime = request.auth.token.get('auth_time', 0);
+      return hasValidManagedAccountCredentials() &&
         request.time.toMillis() / 1000 < authTime + 43200;
     }
     function protectedGoogleRole() {
@@ -54,11 +58,9 @@ service cloud.firestore {
     function getLegacyEffectiveRole() {
       let email = request.auth.token.get('email', null);
       let rolesPath = /databases/$(database)/documents/config/roles;
-      let configuredRole = email is string && exists(rolesPath)
+      return email is string && exists(rolesPath)
         ? get(rolesPath).data.get(email.lower(), null)
-        : null;
-      return configuredRole != null
-        ? configuredRole : request.auth.token.get('role', null);
+        : request.auth.token.get('role', null);
     }
     function getEffectiveRole() {
       return !isAuthenticated() ? null : hasManagedAccount() ? managedAccount().role :
@@ -118,9 +120,11 @@ service cloud.firestore {
       return value is string && !value.matches('^\\s*$') ? value : legacyValue;
     }
     function canCreateClinicalDocument() {
+      let author = clinicalDocumentAuthor(request.resource.data);
       return isAdmin() || (
         canWriteClinicalDocument() &&
-        clinicalDocumentAuthor(request.resource.data).get('uid', '') == request.auth.uid
+        author.get('uid', '') == request.auth.uid &&
+        (!hasEmail() || normalizeEmail(author.get('email', '')) == getUserEmail())
       );
     }
     function preservesClinicalDocumentAuthority() {
@@ -191,7 +195,9 @@ service cloud.firestore {
       return entry.userUid is string && entry.userUid == request.auth.uid &&
              entry.userId is string && entry.userId.size() > 0 &&
              (entry.userId.lower() == request.auth.token.get('email', '').lower() ||
-              entry.userId == request.auth.uid);
+              entry.userId == request.auth.uid) &&
+             entry.action is string && entry.action.size() > 0 && entry.action.size() <= 80 &&
+             entry.keys().size() <= 24;
     }
     function canCreateOwnAuditLogEntry() {
       return canCreateAppendOnlyOperationalLogEntry() && isOwnAuditLogEntry();
@@ -620,14 +626,14 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
     }
+    function hasActiveManagedExtensionSession() {
+      return request.auth != null &&
+        request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
+        hasManagedAccount() && hasValidManagedAccountCredentials();
+    }
     function hasNurseTemplatesSession(userId) {
-      let authTime = request.auth.token.get('auth_time', 0);
-      return request.auth != null && request.auth.uid == userId && userId.matches('hhrn_[a-f0-9-]{36}') &&
-        hasManagedAccount() && managedAccount().status == 'active' &&
-        managedAccount().get('credentialOperation', null) == null &&
-        request.auth.token.get('hhrAccountVersion', -1) == managedAccount().version &&
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
-        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
+      return request.auth != null && request.auth.uid == userId &&
+        hasActiveManagedExtensionSession();
     }
     function isValidNurseTemplate(data) {
       return data.keys().hasOnly(['title', 'body', 'createdAt', 'updatedAt']) &&
@@ -640,15 +646,6 @@ service cloud.firestore {
       allow read, delete: if hasNurseTemplatesSession(userId);
       allow create, update: if hasNurseTemplatesSession(userId) && itemId.matches('[A-Za-z0-9_-]{8,40}') &&
         isValidNurseTemplate(request.resource.data);
-    }
-    function hasActiveManagedExtensionSession() {
-      let authTime = request.auth.token.get('auth_time', 0);
-      return request.auth != null && request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
-        hasManagedAccount() && managedAccount().status == 'active' &&
-        managedAccount().get('credentialOperation', null) == null &&
-        request.auth.token.get('hhrAccountVersion', -1) == managedAccount().version &&
-        request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'password' &&
-        authTime > 0 && authTime <= request.time.toMillis() / 1000 + 60;
     }
     function canWriteSharedFreePlanPreset() {
       return canEdit() || hasActiveManagedExtensionSession();

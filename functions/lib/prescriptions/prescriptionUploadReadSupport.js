@@ -103,6 +103,13 @@ const readPickerTokenSecret = async (firestore, { requireConfiguredSecret = fals
   return null;
 };
 
+/** @param {unknown} value @returns {string | undefined} */
+const toPatientInitials = value => {
+  const tokens = typeof value === 'string' ? value.trim().split(/\s+/) : [];
+  const letters = tokens.map(t => t.match(/\p{L}/u)?.[0]?.toUpperCase()).filter(Boolean);
+  return letters.length > 0 ? letters.map(l => `${l}.`).join(' ') : undefined;
+};
+
 /**
  * @param {UploadPatientOptionsResult} optionsResult
  * @param {{ includeRut?: boolean; tokenSecret?: string | null }} [options]
@@ -124,7 +131,7 @@ const sanitizePickerOptionsForTransport = (
     patientOptions: (optionsResult.patientOptions || []).map(option => ({
       key: option.key,
       bedId: option.bedId,
-      patientName: option.patientName,
+      patientName: includeRut ? option.patientName : toPatientInitials(option.patientName) || '',
       patientRut: includeRut ? option.patientRut : '',
       ...(resolvedSecret
         ? {
@@ -505,13 +512,6 @@ const attachReadonlyImageUrls = async (storage, record) => {
       thumbnailDownloadUrl,
     },
   });
-};
-
-/** @param {unknown} value @returns {string | undefined} */
-const toPatientInitials = value => {
-  const tokens = typeof value === 'string' ? value.trim().split(/\s+/) : [];
-  const letters = tokens.map(t => t.match(/\p{L}/u)?.[0]?.toUpperCase()).filter(Boolean);
-  return letters.length > 0 ? letters.map(l => `${l}.`).join(' ') : undefined;
 };
 
 /** Minimized readonly projection for QR + PIN callers (initials + bed only; no full name, prescription type, RUT, email/uid, notes, paths or image URLs). @param {JsonRecord | null | undefined} record @returns {JsonRecord} */

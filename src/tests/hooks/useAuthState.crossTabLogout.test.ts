@@ -15,7 +15,12 @@ import { setSessionGeneration } from '@/services/session/sessionStorageTransitio
 import { registerPendingAuditFlush } from '@/services/admin/auditPendingEvents';
 import { waitForPendingLogout } from '@/services/auth/authLogoutState';
 
-let emitAuthChannelMessage: ((message: AuthChannelMessage) => void) | undefined;
+const authChannelListeners = new Set<(message: AuthChannelMessage) => void>();
+const emitAuthChannelMessage = (message: AuthChannelMessage) => {
+  for (const listener of [...authChannelListeners]) {
+    listener(message);
+  }
+};
 
 vi.mock('@/services/auth/authSession', () => ({
   onAuthSessionStateChange: vi.fn(),
@@ -47,9 +52,9 @@ vi.mock('@/services/auth/authBroadcastChannel', () => ({
   broadcastLogout: vi.fn(),
   broadcastSessionActivity: vi.fn(),
   onAuthChannelMessage: vi.fn((callback: (message: AuthChannelMessage) => void) => {
-    emitAuthChannelMessage = callback;
+    authChannelListeners.add(callback);
     return () => {
-      if (emitAuthChannelMessage === callback) emitAuthChannelMessage = undefined;
+      authChannelListeners.delete(callback);
     };
   }),
 }));
@@ -60,7 +65,7 @@ describe('useAuthState cross-tab logout', () => {
     vi.mocked(clearSessionScopedClientState).mockImplementation(async (_reason, close) => {
       await close?.();
     });
-    emitAuthChannelMessage = undefined;
+    authChannelListeners.clear();
     window.sessionStorage.clear();
     window.localStorage.clear();
     setSessionGeneration(null);
@@ -338,5 +343,52 @@ describe('useAuthState cross-tab logout', () => {
       expect.any(Function),
       undefined
     );
+  });
+
+  it('unmounts an active authorized session synchronously on cross-tab LOGOUT before storage lock resolves', async () => {
+    setSessionGeneration('gen-live');
+    const session = {
+      status: 'authorized' as const,
+      user: { uid: 'current', email: 'test@hhr.cl', role: 'editor' as const, displayName: 'Test' },
+    };
+    vi.mocked(authUseCases.executeResolvedCurrentAuthSessionState).mockResolvedValue({
+      status: 'success',
+      data: session,
+      issues: [],
+    });
+    const { result } = renderHook(() => useAuthState());
+    await waitFor(() => expect(result.current.authorizedUser?.uid).toBe('current'));
+
+    // Simulate Tab A holding the Web Lock while Tab B receives the LOGOUT broadcast.
+    let releaseLock!: () => void;
+    vi.mocked(clearSessionScopedClientState).mockImplementationOnce(
+      async (_reason, close) =>
+        new Promise<void>(resolve => {
+          releaseLock = () => {
+            void Promise.resolve(close?.()).then(resolve);
+          };
+        })
+    );
+
+    expect(authChannelListeners.size).toBeGreaterThan(0);
+    act(() => {
+      emitAuthChannelMessage({
+        type: 'LOGOUT',
+        reason: 'manual',
+        tabId: 'other-tab',
+        generation: 'gen-live',
+      });
+    });
+
+    // PHI must unmount immediately — without waiting for releaseLock().
+    expect(clearSessionScopedClientState).toHaveBeenCalledTimes(1);
+    expect(result.current.sessionState.status).toBe('unauthenticated');
+    expect(result.current.authorizedUser).toBeNull();
+    expect(authSession.signOut).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseLock();
+    });
+    await waitFor(() => expect(authSession.signOut).toHaveBeenCalledTimes(1));
   });
 });

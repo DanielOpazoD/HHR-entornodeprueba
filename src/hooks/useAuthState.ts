@@ -54,6 +54,9 @@ import {
 import type { AuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
 import { onAuthChannelMessage } from '@/services/auth/authBroadcastChannel';
 import { clearQueryCache } from '@/config/queryCacheClearRegistry';
+import { clearConfirmedAuthRole } from '@/services/auth/authRoleLookup';
+import { clearCachedUserAvatarProfiles } from '@/services/user-profile/userAvatarProfileCache';
+import { matchesActiveSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { useNursingHandoffLogout, type NursingLogoutPrompt } from '@/hooks/useNursingHandoffLogout';
 
 const shouldInitializeAsUnauthenticated = (): boolean => {
@@ -274,6 +277,19 @@ export const useAuthState = (): UseAuthStateReturn => {
       if (message.type === 'LOGOUT') {
         // This tab shows the login form at once; a sign-in there waits for this logout.
         const finishLogout = beginPendingLogout();
+        // If this tab currently displays an authorized session matching this logout's
+        // generation, unmount PHI and drop in-memory caches synchronously in 1 frame
+        // instead of waiting for the initiating tab to release the Web Lock.
+        const matchesCurrentAuthorizedSession =
+          sessionStateRef.current.status === 'authorized' &&
+          matchesActiveSessionGeneration(message.generation);
+        if (matchesCurrentAuthorizedSession) {
+          clearQueryCache();
+          clearCachedUserAvatarProfiles();
+          clearConfirmedAuthRole();
+          setSessionState(createUnauthenticatedAuthSessionState());
+          resetLocationToLoginRoute();
+        }
         // Session-scoped Firebase persistence is local to this tab. Clearing
         // browser keys is not enough because Firebase can retain currentUser
         // in memory and emit it again; sign out locally without rebroadcasting.
@@ -282,6 +298,8 @@ export const useAuthState = (): UseAuthStateReturn => {
             message.reason,
             async () => {
               clearQueryCache();
+              clearCachedUserAvatarProfiles();
+              clearConfirmedAuthRole();
               setSessionState(createUnauthenticatedAuthSessionState());
               resetLocationToLoginRoute();
               clearRecentAuthenticatedSessionHint();

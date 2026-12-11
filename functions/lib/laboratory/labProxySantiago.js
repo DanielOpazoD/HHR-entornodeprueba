@@ -89,7 +89,7 @@ const applyLabCors = (req, res, corsOptions) => {
   res.set('Referrer-Policy', 'no-referrer');
   return applySantiagoCors(req, res, {
     methods: 'GET, POST, OPTIONS',
-    headers: 'Authorization, Content-Type, Accept, X-User-Role',
+    headers: 'Authorization, Content-Type, Accept',
     ...corsOptions,
   }).handled;
 };

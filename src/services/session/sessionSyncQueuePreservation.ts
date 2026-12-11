@@ -61,10 +61,16 @@ const preserveSessionSyncQueue = async (
   }
 };
 
+const USER_SCOPED_SETTINGS_KEYS = [
+  'censusEmailRecipients',
+  'censusEmailActiveRecipientListId',
+] as const;
+
 /**
- * Clears every stored day, audit log and local error log while keeping recent unsent queue work
- * recoverable (up to 72 h), in one transaction when IndexedDB is active: either all commit or
- * none does. Any failure fails the logout, keeping the next person out until retry succeeds.
+ * Clears every stored day, audit log, local error log and user-scoped settings while keeping
+ * recent unsent queue work recoverable (up to 72 h), in one transaction when IndexedDB is active:
+ * either all commit or none does. Any failure fails the logout, keeping the next person out until
+ * retry succeeds.
  */
 export const clearSessionDailyRecords = async (ownerKey: string | null): Promise<void> => {
   try {
@@ -74,6 +80,7 @@ export const clearSessionDailyRecords = async (ownerKey: string | null): Promise
       // even if the queue step fails, and a failed clear has not changed the queue. The failed
       // cleanup stands this document's queue worker down until this step succeeds on retry.
       localPersistence.records.clear();
+      USER_SCOPED_SETTINGS_KEYS.forEach(key => localPersistence.settings.save(key, null));
       await hospitalDB.transaction(
         'rw',
         hospitalDB.syncQueue,
@@ -88,12 +95,19 @@ export const clearSessionDailyRecords = async (ownerKey: string | null): Promise
     } else {
       await hospitalDB.transaction(
         'rw',
-        [hospitalDB.dailyRecords, hospitalDB.auditLogs, hospitalDB.errorLogs, hospitalDB.syncQueue],
+        [
+          hospitalDB.dailyRecords,
+          hospitalDB.auditLogs,
+          hospitalDB.errorLogs,
+          hospitalDB.settings,
+          hospitalDB.syncQueue,
+        ],
         async () => {
           await preserveSessionSyncQueue(ownerKey);
           await hospitalDB.dailyRecords.clear();
           await hospitalDB.auditLogs.clear();
           await hospitalDB.errorLogs.clear();
+          await hospitalDB.settings.bulkDelete([...USER_SCOPED_SETTINGS_KEYS]);
         }
       );
     }

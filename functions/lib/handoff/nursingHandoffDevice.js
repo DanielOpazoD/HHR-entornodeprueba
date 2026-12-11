@@ -106,8 +106,16 @@ function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, n
     return !Number.isFinite(revokedAt) || Math.floor(authenticatedAt / 1000) > revokedAt / 1000;
   }
 
+  const GRANT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
   function isGrantCurrent(grant, user) {
-    return validAuthorizationTime(grant.authenticatedAt, user);
+    if (!validAuthorizationTime(grant.authenticatedAt, user)) return false;
+    const expiresAt = Number.isFinite(grant.expiresAt)
+      ? grant.expiresAt
+      : Number.isFinite(grant.issuedAt)
+        ? grant.issuedAt + GRANT_TTL_MS
+        : 0;
+    return now() < expiresAt;
   }
 
   async function assertGrantAccess(uid, user, grant, get) {
@@ -164,12 +172,14 @@ function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, n
           return { registered: true };
         throw enrollmentError();
       }
+      const issuedAt = now();
       tx.create(ref, {
         uid,
         ...registration,
         proofHash: challenge,
         authenticatedAt: authTime,
-        issuedAt: now(),
+        issuedAt,
+        expiresAt: issuedAt + GRANT_TTL_MS,
       });
       return { registered: true };
     });

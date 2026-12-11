@@ -15,7 +15,7 @@ const ALLOWED_HTTPS_ORIGINS = new Set([
   'https://fonts.googleapis.com',
   'https://fonts.gstatic.com',
 ]);
-const ALLOWED_NETLIFY_PREVIEW_SUFFIX = '--testinghhr.netlify.app';
+const ALLOWED_NETLIFY_PREVIEW_HOST_RE = /^deploy-preview-[1-9]\d*--testinghhr\.netlify\.app$/;
 const MAX_OBSERVED_ORIGIN_ENTRIES = 25;
 const PDF_BROWSER_VIEWPORT = {
   deviceScaleFactor: 1,
@@ -79,7 +79,7 @@ const isAllowedPdfRenderRequestUrl = rawUrl => {
   }
   if (parsed.protocol !== 'https:') return false;
   if (ALLOWED_HTTPS_ORIGINS.has(parsed.origin)) return true;
-  return parsed.hostname.endsWith(ALLOWED_NETLIFY_PREVIEW_SUFFIX) && !parsed.port;
+  return ALLOWED_NETLIFY_PREVIEW_HOST_RE.test(parsed.hostname) && !parsed.port;
 };
 
 const classifyObservedRequestOrigin = rawUrl => {

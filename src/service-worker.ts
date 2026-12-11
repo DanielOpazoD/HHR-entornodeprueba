@@ -13,10 +13,7 @@ import {
   APP_SHELL_PRECACHE_URL,
   isAppShellPrecacheNavigation,
 } from '@/services/pwa/appShellNavigationPolicy';
-import {
-  isPrivateStorageObjectUrl,
-  purgePrivateStorageObjectsFromCaches,
-} from '@/services/pwa/privateStorageObjectCache';
+import { purgePrivateStorageObjectsFromCaches } from '@/services/pwa/privateStorageObjectCache';
 
 // Define proper types for Service Worker variables and events
 interface WBManifestEntry {
@@ -174,39 +171,16 @@ registerRoute(
   })
 );
 
-// Firebase Realtime Database (if ever used) - Network First; Firebase Storage objects
-// (prescriptions, attachments, exports, signatures) are excluded via isPrivateStorageObjectUrl
-// so PHI never enters Cache Storage on a shared hospital workstation.
-registerRoute(
-  ({ url }) => {
-    const isFirebaseDataOrigin = url.origin.includes('firebaseio.com');
-    const isAuthOrigin =
-      url.hostname.includes('identitytoolkit.googleapis.com') ||
-      url.hostname.includes('securetoken.googleapis.com') ||
-      url.hostname.includes('apis.google.com') ||
-      url.hostname.includes('accounts.google.com');
-
-    return isFirebaseDataOrigin && !isAuthOrigin && !isPrivateStorageObjectUrl(url);
-  },
-  new NetworkFirst({
-    cacheName: `firebase-${CACHE_VERSION}`,
-    networkTimeoutSeconds: 10,
-    plugins: [
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({
-        maxEntries: 50,
-        maxAgeSeconds: ONE_DAY_SECONDS,
-        purgeOnQuotaError: true,
-      }),
-    ],
-  })
-);
-
-registerRoute(
-  ({ url, request }) => url.pathname.startsWith('/api/') && request.method === 'POST',
-  new NetworkOnly(),
-  'POST'
-);
+// Backend / serverless routes (/api/* and /.netlify/*) must NEVER enter Cache Storage
+// (covers GET, POST, PUT, PATCH, DELETE, HEAD and direct navigations, registered before
+// the catch-all navigation route below).
+const isBackendEndpoint = ({ url }: { url: URL }): boolean =>
+  url.origin === self.location.origin &&
+  (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/'));
+const backendNetworkOnly = new NetworkOnly();
+for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const) {
+  registerRoute(isBackendEndpoint, backendNetworkOnly, method);
+}
 
 const navigationNetworkFirst = new NetworkFirst({
   cacheName: `pages-${CACHE_VERSION}`,

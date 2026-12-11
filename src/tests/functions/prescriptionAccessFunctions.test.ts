@@ -425,7 +425,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
     ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
-  it('returns active bed-patient options without raw RUT and with opaque identity tokens for a valid QR PIN', async () => {
+  it('returns active bed-patient options with minimized initials, no raw RUT, and opaque identity tokens for a valid QR PIN', async () => {
     const { admin, accessConfig } = buildAdminHarness({
       dailyRecords: { '2026-05-04': dailyRecord },
     });
@@ -445,7 +445,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         {
           key: 'H5C1',
           bedId: 'H5C1',
-          patientName: 'Paciente Uno',
+          patientName: 'P. U.',
           patientRut: '',
           patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
@@ -453,7 +453,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         {
           key: 'H5C2',
           bedId: 'H5C2',
-          patientName: 'Paciente Dos',
+          patientName: 'P. D.',
           patientRut: '',
           patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
@@ -512,7 +512,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         {
           key: 'H5C1',
           bedId: 'H5C1',
-          patientName: 'Paciente Uno',
+          patientName: 'P. U.',
           patientRut: '',
           patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
@@ -520,7 +520,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
         {
           key: 'H5C2',
           bedId: 'H5C2',
-          patientName: 'Paciente Dos',
+          patientName: 'P. D.',
           patientRut: '',
           patientIdentityToken: expect.stringMatching(/^[a-f0-9]{24}$/),
           patientStatus: 'active',
@@ -573,14 +573,14 @@ describe('listPrescriptionUploadPatientOptions', () => {
         expect.objectContaining({
           key: 'discharge:discharge-1',
           bedId: 'H5C5',
-          patientName: 'Paciente Alta',
+          patientName: 'P. A.',
           patientRut: '',
           patientStatus: 'discharge',
         }),
         expect.objectContaining({
           key: 'transfer:transfer-1',
           bedId: 'H5C6',
-          patientName: 'Paciente Traslado',
+          patientName: 'P. T.',
           patientRut: '',
           patientStatus: 'transfer',
         }),
@@ -607,6 +607,7 @@ describe('listPrescriptionUploadPatientOptions', () => {
     expect(result.patientOptions[0]).toMatchObject({
       key: 'H5C1',
       bedId: 'H5C1',
+      patientName: 'Paciente Uno',
       patientRut: '11.111.111-1',
     });
     expect(result.patientOptions[0]).not.toHaveProperty('patientIdentityToken');

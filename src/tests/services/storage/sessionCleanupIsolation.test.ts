@@ -91,16 +91,32 @@ describe('session cleanup isolation', () => {
     expect(sessionStorage.getItem('hhr_private')).toBeNull();
   });
 
-  it('keeps undelivered audit connection events and clears the rest of the session', async () => {
+  it('keeps undelivered audit connection events and pendingEnd records while clearing finished connections and user keys', async () => {
     localStorage.setItem('hhr_session_owner_v1', 'user:old');
     const queuedKey = `${AUDIT_CONNECTION_OUTBOX_PREFIX}conn_c1_end`;
     localStorage.setItem(queuedKey, '{"entry":{}}');
-    localStorage.setItem('hhr_audit_connection_v1', '{}');
+    localStorage.setItem(
+      'hhr_audit_connection_v1',
+      JSON.stringify({ id: 'c1', uid: 'u1', email: 'u1@h.cl', endedAt: 100, pendingEnd: 'manual' })
+    );
     localStorage.setItem('hhr_private', 'old');
+    localStorage.setItem('hhr-hyphen-private', 'old');
+    localStorage.setItem('censusEmailActiveRecipientListId', 'list-1');
     await clearSessionScopedClientState('manual');
     expect(localStorage.getItem(queuedKey)).not.toBeNull();
     expect(localStorage.getItem('hhr_audit_connection_v1')).not.toBeNull();
     expect(localStorage.getItem('hhr_private')).toBeNull();
+    expect(localStorage.getItem('hhr-hyphen-private')).toBeNull();
+    expect(localStorage.getItem('censusEmailActiveRecipientListId')).toBeNull();
+
+    // Without pendingEnd (normal ended connection), hhr_audit_connection_v1 is cleared on logout.
+    await reconcileAuthorizedSessionOwner('user:old');
+    localStorage.setItem(
+      'hhr_audit_connection_v1',
+      JSON.stringify({ id: 'c2', uid: 'u1', email: 'u1@h.cl', endedAt: 200 })
+    );
+    await clearSessionScopedClientState('manual');
+    expect(localStorage.getItem('hhr_audit_connection_v1')).toBeNull();
   });
 
   it('still attempts Firebase logout when Web Storage is blocked', async () => {

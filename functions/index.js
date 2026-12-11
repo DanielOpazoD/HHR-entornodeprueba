@@ -15,7 +15,7 @@ const getRoleHelpers = () => {
   return cachedRoleHelpers;
 };
 
-const verifyIdToken = token => appContext.auth.verifyIdToken(token);
+const verifyIdToken = token => appContext.auth.verifyIdToken(token, true);
 const resolveRoleForEmail = (email, context) =>
   getRoleHelpers().resolveRoleForEmail(email, context);
 const hasCallableClinicalAccess = context => getRoleHelpers().hasCallableClinicalAccess(context);

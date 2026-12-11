@@ -83,6 +83,16 @@ describe('Storage Security Rules - clinical attachments', () => {
       uploadClinicalAttachment(storage, filePath, new Uint8Array(32), 'application/pdf')
     );
     await assertFails(getDoc(doc(context.firestore(), recordPath)));
+
+    // Deleting the user key from config/roles must also revoke immediately (never fall back to stale JWT role claim).
+    await testEnv.withSecurityRulesDisabled(async admin => {
+      await setDoc(doc(admin.firestore(), 'config/roles'), {});
+    });
+    await assertFails(getBytes(ref(storage, filePath)));
+    await assertFails(
+      uploadClinicalAttachment(storage, filePath, new Uint8Array(32), 'application/pdf')
+    );
+    await assertFails(getDoc(doc(context.firestore(), recordPath)));
   });
 
   it('allows clinical writers to upload allowed attachment files and clinical readers to read them', async () => {
