@@ -16,7 +16,6 @@ import path from 'path';
 
 import {
   PRESCRIPTION_RETENTION_DAYS,
-  PRESCRIPTION_RETENTION_DAYS_BY_TYPE,
   PRESCRIPTION_TYPES,
 } from '@/features/prescriptions/types/prescriptionTypes';
 
@@ -51,12 +50,10 @@ describe('Prescription constants TS↔JS drift guard', () => {
     const expectedIndependentExpiry = '2026-06-03T12:00:00.000Z';
 
     expect(PRESCRIPTION_RETENTION_DAYS).toBe(30);
+    const clientExpectedIso = new Date(
+      Date.parse(createdAtIso) + PRESCRIPTION_RETENTION_DAYS * DAY_MS
+    ).toISOString();
     for (const type of PRESCRIPTION_TYPES) {
-      const clientDays = PRESCRIPTION_RETENTION_DAYS_BY_TYPE[type];
-      expect(clientDays).toBe(30);
-      const clientExpectedIso = new Date(
-        Date.parse(createdAtIso) + clientDays * DAY_MS
-      ).toISOString();
       const functionExpiry = computeExpiresAt(type, createdAtIso);
       expect(functionExpiry).toBe(clientExpectedIso);
       expect(functionExpiry).toBe(expectedIndependentExpiry);

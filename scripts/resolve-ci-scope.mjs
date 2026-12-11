@@ -46,7 +46,6 @@ const classifyNonClinicalOnly = (normalized, suffix) => {
 
 const DICOM_TRIGGER_PATTERNS = [
   /^src\/features\/radiology\//,
-  /^src\/services\/radiology\//,
   /^functions\/lib\/mmrad\//,
   /^e2e\/dicom-.*\.spec\.ts$/,
   /^e2e\/fixtures\/dicom/,
@@ -62,6 +61,15 @@ const PERF_TRIGGER_PATTERNS = [
   /^e2e\/census-(?:startup|interaction)\.measurement\.ts$/,
   /^\.github\/(?:workflows\/ci-cd\.yml|actions\/setup-ci-)/,
 ];
+
+// Lazy census dialogs/drawers sit behind dynamic imports and do not execute on census startup.
+const PERF_EXCLUDE_PATTERNS = [
+  /^src\/features\/census\/components\/(?:bed-manager|clinical-explorer|demographics|email-config|exam-orders|exam-request|global-search|imaging-request|moa|specialty-round|staff-catalog)\//,
+];
+
+const triggersPerf = file =>
+  PERF_TRIGGER_PATTERNS.some(pattern => pattern.test(file)) &&
+  !PERF_EXCLUDE_PATTERNS.some(pattern => pattern.test(file));
 
 const normalizePath = filePath =>
   String(filePath || '')
@@ -89,9 +97,7 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
     const runDicom = normalized.some(file =>
       DICOM_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
     );
-    const runPerf = normalized.some(file =>
-      PERF_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
-    );
+    const runPerf = normalized.some(triggersPerf);
     return {
       docsOnly: false,
       runDicom,
@@ -126,9 +132,7 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
   const runDicom = normalized.some(file =>
     DICOM_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
   );
-  const runPerf = normalized.some(file =>
-    PERF_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
-  );
+  const runPerf = normalized.some(triggersPerf);
 
   return {
     docsOnly: false,

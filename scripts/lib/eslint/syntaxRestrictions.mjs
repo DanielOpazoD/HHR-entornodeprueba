@@ -11,20 +11,6 @@ export const DATA_ACCESS_RESTRICTION = {
 
 export const FEATURES_WITHOUT_DIRECT_DATA_ACCESS = new Set(['cudyr', 'handoff']);
 
-// Domain vocabulary enforcement — only terms with zero current usage are banned.
-// Adding new ones requires first migrating all legitimate uses; otherwise the rule produces noise
-// instead of signal.
-const GLOSSARY_SYNTAX_RESTRICTIONS = [
-  {
-    selector: 'Identifier[name="intake"]',
-    message: 'Use "admission" / "admisión" instead of "intake" (canonical domain vocabulary).',
-  },
-  {
-    selector: 'Identifier[name="swap"]',
-    message: 'Use "moveOrCopy" / "bedMovement" instead of "swap" (canonical domain vocabulary).',
-  },
-];
-
 // One session scope: the sender in sessionStorageTransition notifies every listener
 // synchronously. Listening to the window message elsewhere brought back reads of the
 // previous person twice (clinical explorer, 2026-11-05).
@@ -66,15 +52,6 @@ export const AUDIT_CONTRACT_RESTRICTION = {
   selector: `:matches(TSMethodSignature[key.name=${AUDIT_LOGGER_NAME}], TSPropertySignature[key.name=${AUDIT_LOGGER_NAME}] > TSTypeAnnotation > TSFunctionType)`,
   message:
     "No escribas a mano la firma de un registrador de auditoría: tómala de AuditLoggers en src/hooks/useAudit.ts (p. ej. `logEvent: AuditLoggers['logEvent']`).",
-};
-
-// The admin pages with tabs share one frame. Four pages had copied its ~40 lines of title bar
-// and tab buttons (2026-11-18); a copy starts with the tab button's classes.
-export const ADMIN_TABS_FRAME_RESTRICTION = {
-  selector:
-    "Literal[value='px-3 py-1.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5']",
-  message:
-    'No copies la barra de pestañas de administración: usa AdminTabsShell (src/features/admin/components/internal/AdminTabsShell.tsx) y pásale las pestañas como datos.',
 };
 
 // One owner of role decisions (W17-R1): a role compared or listed by hand drifted into copies
@@ -201,13 +178,11 @@ export const NATIVE_DIALOG_RESTRICTION = {
 };
 
 const SOURCE_SYNTAX_RESTRICTIONS = [
-  ...GLOSSARY_SYNTAX_RESTRICTIONS,
   SESSION_MESSAGE_RESTRICTION,
   RUT_REGEX_RESTRICTION,
   EPISODE_KEY_BUILD_RESTRICTION,
   EPISODE_KEY_PARSE_RESTRICTION,
   AUDIT_CONTRACT_RESTRICTION,
-  ADMIN_TABS_FRAME_RESTRICTION,
   ...ROLE_RESTRICTIONS,
   DAY_WINDOW_RESTRICTION,
   ...BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,

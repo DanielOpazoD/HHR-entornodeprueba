@@ -46,16 +46,6 @@ export const PRESCRIPTION_ASSIGNMENT_SCOPE_LABELS: Record<PrescriptionAssignment
  */
 export const PRESCRIPTION_RETENTION_DAYS = 30;
 
-/**
- * Per-type monthly review overrides. The exported names stay stable for
- * compatibility with existing records and consumers, but deletion is manual.
- */
-export const PRESCRIPTION_RETENTION_DAYS_BY_TYPE: Record<PrescriptionType, number> = {
-  comun: PRESCRIPTION_RETENTION_DAYS,
-  psicotropicos: PRESCRIPTION_RETENTION_DAYS,
-  benzodiazepinas: PRESCRIPTION_RETENTION_DAYS,
-};
-
 export interface PrescriptionUploaderRef {
   /** Firebase auth uid when the upload comes from a logged-in clinician. */
   uid?: string;

@@ -11,7 +11,6 @@ import { remoteAdmissionRule } from './scripts/lib/eslint/remoteAdmissionRule.mj
 import { QUEUE_REMOVAL_HOMES, queueRemovalRule } from './scripts/lib/eslint/queueRemovalRule.mjs';
 import { sessionRawReadRule } from './scripts/lib/eslint/sessionRawReadRule.mjs';
 import {
-  ADMIN_TABS_FRAME_RESTRICTION,
   AUDIT_CONTRACT_RESTRICTION,
   BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
   CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION,
@@ -184,11 +183,6 @@ export default tseslint.config(
     // The home of the audit loggers contract.
     files: ['src/hooks/useAudit.ts'],
     rules: { 'no-restricted-syntax': syntaxRestrictions({ omit: [AUDIT_CONTRACT_RESTRICTION] }) },
-  },
-  {
-    // The home of the admin tabs frame.
-    files: ['src/features/admin/components/internal/AdminTabsShell.tsx'],
-    rules: { 'no-restricted-syntax': syntaxRestrictions({ omit: [ADMIN_TABS_FRAME_RESTRICTION] }) },
   },
   {
     files: ['src/utils/clinicalDayUtils.ts'],

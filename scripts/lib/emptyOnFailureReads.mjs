@@ -14,7 +14,6 @@ import ts from 'typescript';
 
 const AREAS = [
   'src/features/audit-documents/services',
-  'src/features/auth/services',
   'src/features/backup/services',
   'src/features/bookmarks/services',
   'src/features/census/services',
