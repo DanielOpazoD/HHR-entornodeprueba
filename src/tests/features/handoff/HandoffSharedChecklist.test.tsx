@@ -105,10 +105,13 @@ describe('shared crash cart checklist UI', () => {
     for (const value of ['123', 'abcdefgh', '123456789']) {
       fireEvent.change(code, { target: { value } });
       act(() => vi.advanceTimersByTime(500));
+      expect(screen.getByRole('alert')).toHaveTextContent('Debe tener 8 dígitos.');
+      expect(code).toHaveAttribute('aria-invalid', 'true');
     }
     expect(update).not.toHaveBeenCalled();
     fireEvent.change(code, { target: { value: '00000001' } });
     act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(update).toHaveBeenLastCalledWith('shared', 'crashCartCode', '00000001');
     fireEvent.change(code, { target: { value: '' } });
     act(() => vi.advanceTimersByTime(500));

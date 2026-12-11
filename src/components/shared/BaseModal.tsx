@@ -259,7 +259,11 @@ export const BaseModal: React.FC<BaseModalProps> = ({
         </div>
         <div
           className={clsx(
-            scrollableBody ? 'max-h-[75vh] overflow-y-auto' : 'overflow-visible',
+            scrollableBody
+              ? bodyClassName && /\bmax-h-/.test(bodyClassName)
+                ? 'overflow-y-auto'
+                : 'max-h-[75vh] overflow-y-auto'
+              : 'overflow-visible',
             bodyClassName || 'px-5 py-4 space-y-4'
           )}
         >

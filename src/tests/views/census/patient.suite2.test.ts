@@ -88,19 +88,19 @@ describe('patientMovementCreationErrorPresentation', () => {
   describe('patientMovementCreationErrorPresentation', () => {
     it('formats discharge warnings', () => {
       expect(getMovementCreationWarningMessage('discharge', 'SOURCE_BED_EMPTY', 'R1')).toBe(
-        'Attempted to discharge empty bed: R1'
+        'No se puede registrar el alta: la cama R1 está vacía.'
       );
       expect(getMovementCreationWarningMessage('discharge', 'BED_NOT_FOUND', 'R2')).toBe(
-        'Attempted to discharge unknown bed: R2'
+        'No se puede registrar el alta: no se encontró la cama R2.'
       );
     });
 
     it('formats transfer warnings', () => {
       expect(getMovementCreationWarningMessage('transfer', 'SOURCE_BED_EMPTY', 'R1')).toBe(
-        'Attempted to transfer empty bed: R1'
+        'No se puede registrar el traslado: la cama R1 está vacía.'
       );
       expect(getMovementCreationWarningMessage('transfer', 'BED_NOT_FOUND', 'R2')).toBe(
-        'Attempted to transfer unknown bed: R2'
+        'No se puede registrar el traslado: no se encontró la cama R2.'
       );
     });
   });

@@ -29,7 +29,14 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
+import { subscribeOpenLocalSyncQueue } from '@/shared/runtime/localSyncQueueEvent';
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
+
+const LocalSyncQueueModal = lazyWithRetry(() =>
+  import('@/features/rayen-import/index').then(module => ({
+    default: module.LocalSyncQueueModal,
+  }))
+);
 
 const ClinicalLibraryQuickAction = lazyWithRetry(() =>
   import('@/features/clinical-library/quick-action').then(module => ({
@@ -197,6 +204,9 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     [repositories]
   );
 
+  const [isLocalSyncQueueOpen, setIsLocalSyncQueueOpen] = React.useState(false);
+  React.useEffect(() => subscribeOpenLocalSyncQueue(() => setIsLocalSyncQueueOpen(true)), []);
+
   const shouldMountHandoffExtensionConnection =
     typeof window !== 'undefined' && window.location.pathname === '/conectar-entrega-turno';
 
@@ -208,6 +218,14 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
       <CensusProvider value={censusContextValue}>
         {censusEmailBridge}
         <DeferredSystemHealthReporter />
+        {isLocalSyncQueueOpen ? (
+          <React.Suspense fallback={null}>
+            <LocalSyncQueueModal
+              isOpen={isLocalSyncQueueOpen}
+              onClose={() => setIsLocalSyncQueueOpen(false)}
+            />
+          </React.Suspense>
+        ) : null}
         {shouldMountHandoffExtensionConnection ? (
           <React.Suspense fallback={null}>
             <LazyHandoffExtensionConnection auth={auth} />

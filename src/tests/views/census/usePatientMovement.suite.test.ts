@@ -248,7 +248,9 @@ describe('usePatientMovementFeedback', () => {
 
       result.current.notifyCreationError('discharge', 'SOURCE_BED_EMPTY', 'R1');
 
-      expect(runtime.warn).toHaveBeenCalledWith('Attempted to discharge empty bed: R1');
+      expect(runtime.warn).toHaveBeenCalledWith(
+        'No se puede registrar el alta: la cama R1 está vacía.'
+      );
       expect(runtime.alert).not.toHaveBeenCalled();
     });
 
@@ -260,7 +262,7 @@ describe('usePatientMovementFeedback', () => {
       result.current.notifyCreationError('transfer', 'BED_NOT_FOUND', 'R2');
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Attempted to transfer unknown bed: R2'),
+        expect.stringContaining('No se puede registrar el traslado: no se encontró la cama R2.'),
         ''
       );
       consoleSpy.mockRestore();

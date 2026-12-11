@@ -91,7 +91,7 @@ export const resolveEmailButtonUiState = ({
     return {
       label: 'Enviar censo',
       title: errorMessage || 'Ocurrió un error al enviar el correo',
-      buttonClassName: 'btn-primary bg-teal-600 hover:bg-teal-700',
+      buttonClassName: 'btn-primary bg-red-600 hover:bg-red-700',
       widthClassName: 'min-w-[116px]',
     };
   }

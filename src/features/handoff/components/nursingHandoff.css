@@ -90,7 +90,7 @@
     box-shadow: 1px 0 #e2e8f0;
   }
   .nursing-handoff .handoff-patients thead tr > :first-child {
-    background: #e0f2fe;
+    background: inherit;
     z-index: 2;
   }
   .nursing-handoff .handoff-patient-cell > div > div:first-child {

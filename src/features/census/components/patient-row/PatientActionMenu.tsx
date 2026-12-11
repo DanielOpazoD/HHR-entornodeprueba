@@ -13,9 +13,8 @@ import type { RowMenuAlign } from './patientRowContracts';
 import { usePatientActionMenu } from './usePatientActionMenu';
 import { resolvePatientActionMenuDemographicsInteraction } from '@/features/census/controllers/patientActionMenuController';
 
-// The census row is compact on purpose: these two triggers keep their 20 px height at any
-// pointer type instead of the shared button minimum (28 px with a mouse, 44 px on touch).
-const COMPACT_ROW_BUTTON = '!min-h-5 !border-0 !py-0.5';
+// Keep census rows compact while widening hit areas to 24×28 px (pointer-coarse inherits 44 px).
+const COMPACT_ROW_BUTTON = '!min-h-6 !min-w-7 !border-0 !py-0.5';
 
 const LazyPatientActionMenuPanel = lazyWithRetry(() =>
   import('@/features/census/components/patient-row/PatientActionMenuPanel').then(module => ({

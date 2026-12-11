@@ -60,6 +60,14 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
               {emailBlockedReason}
             </p>
           )}
+          {emailErrorMessage && (
+            <p
+              role="alert"
+              className="mx-3 mb-2 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800"
+            >
+              {emailErrorMessage}
+            </p>
+          )}
 
           {onConfigureEmail && (
             <DateStripActionItem

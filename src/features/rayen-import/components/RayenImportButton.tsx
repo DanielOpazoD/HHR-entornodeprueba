@@ -346,9 +346,20 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             }
             data-module="rayen-import"
             data-testid="rayen-import-button"
-            className="inline-flex h-7 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-progress disabled:opacity-70"
+            className={`inline-flex h-7 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-70 ${
+              mainWorking || extension.connection === 'checking'
+                ? 'disabled:cursor-progress'
+                : 'disabled:cursor-not-allowed'
+            }`}
           >
-            <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
+            <RefreshCw
+              size={13}
+              strokeWidth={1.5}
+              className={
+                mainWorking || extension.connection === 'checking' ? 'animate-spin' : undefined
+              }
+              aria-hidden="true"
+            />
             {primaryActionLabel}
           </button>
         </div>

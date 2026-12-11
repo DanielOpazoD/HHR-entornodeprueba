@@ -9,7 +9,7 @@
  * the Eloísa sync); degrades to an error state with retry.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
@@ -17,7 +17,7 @@ import { ChevronLeft, ChevronRight, Compass, FileDown, RefreshCw } from 'lucide-
 import { type EvolutionProfession } from '@/features/rayen-import/clinical-panel';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
-import { useScrollLock } from '@/hooks/useScrollLock';
+import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import { CareDayCard, EvolutionCard, IndicationDayCard } from './ClinicalPanelSections';
 import { ClinicalPanelHistoryPrintButton } from './ClinicalPanelHistoryPrintButton';
 import { ClinicalPanelHeading } from './ClinicalPanelHeading';
@@ -138,7 +138,11 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
     isDocumentManagerOpen
   );
   const [isWide, setIsWide] = useState<boolean>(readClinicalPanelWidePreference);
-  const drawerRef = useRef<HTMLDivElement>(null);
+  const { modalRef: drawerRef } = useBaseModalLifecycle<HTMLElement>({
+    isOpen: true,
+    onClose,
+    closeOnEscape: !isDocumentManagerOpen,
+  });
 
   const toggleWidth = (): void => {
     setIsWide(wide => {
@@ -148,21 +152,9 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
     });
   };
 
-  useScrollLock(true);
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const activeDialog = document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
-      if (
-        event.key === 'Escape' &&
-        !isDocumentManagerOpen &&
-        (!activeDialog || activeDialog === drawerRef.current)
-      ) {
-        event.stopPropagation();
-        onClose();
-        return;
-      }
-
       if (
         !event.altKey ||
         event.ctrlKey ||
@@ -193,24 +185,11 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   }, [
     canNavigateNext,
     canNavigatePrevious,
+    drawerRef,
     isDocumentManagerOpen,
-    onClose,
     onNavigateNext,
     onNavigatePrevious,
   ]);
-
-  // Move focus into the drawer on open and restore focus to the opener on close.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const openedDrawer = drawerRef.current;
-    openedDrawer?.focus();
-    return () => {
-      const active = document.activeElement;
-      if (opener?.isConnected && (active === document.body || openedDrawer?.contains(active))) {
-        opener.focus();
-      }
-    };
-  }, []);
 
   const panel = state.phase === 'ready' ? state.panel : null;
   const professionCount = (key: EvolutionProfession): number =>

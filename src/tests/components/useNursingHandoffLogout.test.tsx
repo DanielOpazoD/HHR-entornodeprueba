@@ -90,7 +90,9 @@ it('shows exactly three choices after failure; Cancel keeps the current session 
   fireEvent.click(screen.getByText('Cerrar sesión'));
   const dialog = await screen.findByRole('dialog', { name: 'Entrega de turno sin enviar' });
   expect(dialog.querySelectorAll('button')).toHaveLength(3);
-  expect(screen.getByText('Reintentar')).toBeVisible();
+  const retryButton = screen.getByRole('button', { name: 'Reintentar' });
+  expect(retryButton).toBeVisible();
+  expect(retryButton).toHaveClass('hhr-button--primary');
   expect(screen.getByText('Salir igual (queda guardado en este equipo)')).toBeVisible();
   fireEvent.click(screen.getByText('Cancelar'));
   await screen.findByText('Cerrar sesión');

@@ -15,6 +15,7 @@ export const CensusOperationalStateBanner: React.FC<CensusOperationalStateBanner
     message={state.message}
     severity={state.severity}
     phase={state.phase}
+    showLocalQueueAction={state.phase === 'error'}
     testId="census-operational-state-banner"
   />
 );

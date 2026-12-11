@@ -38,16 +38,20 @@ describe('resolveHandoffTitle', () => {
 // resolveHandoffTableHeaderClass
 // ---------------------------------------------------------------------------
 describe('resolveHandoffTableHeaderClass', () => {
-  it('returns sky-themed class for nursing day shift', () => {
+  it('returns flat slate-50 header class for nursing day shift', () => {
     const cls = resolveHandoffTableHeaderClass('day');
-    expect(cls).toContain('bg-medical-50');
-    expect(cls).toContain('text-sky-900');
+    expect(cls).toContain('bg-slate-50');
+    expect(cls).toContain('text-slate-600');
+    expect(cls).not.toContain('bg-gradient-to-b');
+    expect(cls).not.toContain('uppercase');
   });
 
-  it('returns slate-themed class for nursing night shift', () => {
+  it('returns flat slate-100 header class for nursing night shift', () => {
     const cls = resolveHandoffTableHeaderClass('night');
     expect(cls).toContain('bg-slate-100');
-    expect(cls).toContain('text-slate-500');
+    expect(cls).toContain('text-slate-600');
+    expect(cls).not.toContain('bg-gradient-to-b');
+    expect(cls).not.toContain('uppercase');
   });
 });
 

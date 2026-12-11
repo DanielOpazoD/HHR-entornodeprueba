@@ -37,13 +37,13 @@ export const getMovementCreationWarningMessage = (
 ): string => {
   if (kind === 'discharge') {
     return code === 'SOURCE_BED_EMPTY'
-      ? `Attempted to discharge empty bed: ${bedId}`
-      : `Attempted to discharge unknown bed: ${bedId}`;
+      ? `No se puede registrar el alta: la cama ${bedId} está vacía.`
+      : `No se puede registrar el alta: no se encontró la cama ${bedId}.`;
   }
 
   return code === 'SOURCE_BED_EMPTY'
-    ? `Attempted to transfer empty bed: ${bedId}`
-    : `Attempted to transfer unknown bed: ${bedId}`;
+    ? `No se puede registrar el traslado: la cama ${bedId} está vacía.`
+    : `No se puede registrar el traslado: no se encontró la cama ${bedId}.`;
 };
 
 interface UndoDescriptor {

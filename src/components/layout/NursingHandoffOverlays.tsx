@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import {
   useRetainedNursingHandoffOwners,
   type NursingLogoutPrompt,
@@ -17,23 +18,40 @@ export const NursingHandoffLogoutDialog = ({ choose }: NursingLogoutPrompt) => {
         event.preventDefault();
         choose('cancel');
       }}
-      className="max-w-md rounded-xl p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/40"
+      className="max-w-md rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/35"
     >
-      <h2 id="unsent-nursing-title" className="font-semibold">
+      <h2 id="unsent-nursing-title" className="text-sm font-semibold text-slate-900">
         Entrega de turno sin enviar
       </h2>
-      <p className="my-3 text-sm">
+      <p className="my-3 text-xs leading-relaxed text-slate-600">
         La entrega de enfermería sigue en este equipo y aún no se confirmó su envío.
       </p>
-      <div className="flex flex-wrap gap-3 text-sm">
-        <button type="button" onClick={() => choose('retry')}>
-          Reintentar
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          onClick={() => choose('cancel')}
+          className={buttonClassName('ghost', 'sm')}
+        >
+          Cancelar
         </button>
-        <button type="button" onClick={() => choose('leave')}>
+        <button
+          type="button"
+          onClick={() => choose('leave')}
+          className={buttonClassName(
+            'outline',
+            'sm',
+            'border-amber-200 text-amber-800 hover:border-amber-300 hover:bg-amber-50'
+          )}
+        >
           Salir igual (queda guardado en este equipo)
         </button>
-        <button type="button" onClick={() => choose('cancel')} autoFocus>
-          Cancelar
+        <button
+          type="button"
+          onClick={() => choose('retry')}
+          className={buttonClassName('primary', 'sm')}
+          autoFocus
+        >
+          Reintentar
         </button>
       </div>
     </dialog>

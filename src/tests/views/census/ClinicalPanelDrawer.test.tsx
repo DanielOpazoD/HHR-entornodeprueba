@@ -500,4 +500,34 @@ describe('ClinicalPanelDrawer', () => {
       'Se activó la pestaña de Ficha Médico en el episodio seleccionado.'
     );
   });
+
+  it('traps Tab and Shift+Tab keyboard focus inside the drawer', async () => {
+    const outsideButton = document.createElement('button');
+    outsideButton.textContent = 'Botón externo';
+    document.body.appendChild(outsideButton);
+    outsideButton.focus();
+
+    const view = renderDrawer('H1C2');
+    await screen.findByText('Evolución médica estable.');
+
+    const drawer = screen.getByRole('dialog');
+    expect(drawer.contains(document.activeElement)).toBe(true);
+
+    const enabledButtons = within(drawer)
+      .getAllByRole('button')
+      .filter(button => !button.hasAttribute('disabled'));
+    const first = enabledButtons[0];
+    const last = enabledButtons[enabledButtons.length - 1];
+
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(first).toHaveFocus();
+
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
+
+    view.unmount();
+    expect(outsideButton).toHaveFocus();
+    outsideButton.remove();
+  });
 });

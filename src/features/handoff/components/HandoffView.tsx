@@ -108,6 +108,7 @@ const HandoffSyncBannerSlot: React.FC = () => {
         message="La entrega local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de cerrar el turno."
         severity="error"
         phase="error"
+        showLocalQueueAction
         testId="handoff-operational-state-banner"
       />
     );
@@ -128,6 +129,7 @@ const HandoffSyncBannerSlot: React.FC = () => {
       message={`Hay ${parts.join(' y ')} en este equipo. Revisa la cola local o recarga antes de dar el turno por cerrado.`}
       severity={failed > 0 ? 'error' : 'warning'}
       phase="error"
+      showLocalQueueAction
       testId="handoff-operational-state-banner"
     />
   );

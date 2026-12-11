@@ -9,11 +9,11 @@ interface MovementFinalStateNoticeProps {
 
 const resolveToneClassName = (tone: MovementFinalStateNoticeProps['tone']): string =>
   tone === 'blue'
-    ? 'border-blue-100 bg-blue-50/70 text-blue-900'
-    : 'border-emerald-100 bg-emerald-50/70 text-emerald-900';
+    ? 'border-slate-200 bg-slate-50 text-slate-700'
+    : 'border-teal-200/80 bg-teal-50/50 text-teal-900';
 
 const resolveIconClassName = (tone: MovementFinalStateNoticeProps['tone']): string =>
-  tone === 'blue' ? 'text-blue-600' : 'text-emerald-600';
+  tone === 'blue' ? 'text-teal-700' : 'text-teal-700';
 
 export const MovementFinalStateNotice: React.FC<MovementFinalStateNoticeProps> = ({
   children,
@@ -21,14 +21,14 @@ export const MovementFinalStateNotice: React.FC<MovementFinalStateNoticeProps> =
 }) => (
   <div
     className={clsx(
-      'rounded-lg border px-3 py-2.5 flex items-start gap-2.5',
+      'rounded-lg border px-3 py-2 flex items-start gap-2',
       resolveToneClassName(tone)
     )}
   >
     <CheckCircle2 size={15} className={clsx('mt-0.5 shrink-0', resolveIconClassName(tone))} />
     <div className="space-y-0.5">
-      <p className="text-[10px] font-bold uppercase tracking-widest">Estado final</p>
-      <p className="text-xs leading-relaxed text-slate-700">{children}</p>
+      <p className="text-[11px] font-semibold text-slate-700">Estado final</p>
+      <p className="text-xs leading-relaxed text-slate-600">{children}</p>
     </div>
   </div>
 );

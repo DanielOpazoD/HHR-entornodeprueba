@@ -2,6 +2,7 @@ import React from 'react';
 import { LogOut } from 'lucide-react';
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ClinicalCribStatusSection } from '@/features/census/components/movements/discharge/ClinicalCribStatusSection';
 import { DischargeStatusRadioGroup } from '@/features/census/components/movements/discharge/DischargeStatusRadioGroup';
 import { DischargeTargetSelector } from '@/features/census/components/movements/discharge/DischargeTargetSelector';
@@ -83,7 +84,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
       title={isEditing ? 'Editar Alta Médica' : 'Confirmar Alta Médica'}
       icon={<LogOut size={16} />}
       size="md"
-      headerIconColor="text-emerald-600"
+      headerIconColor="text-teal-700"
       variant="white"
     >
       <div className="space-y-5">
@@ -134,7 +135,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
               <label className="block text-xs font-medium text-slate-600">
                 Diagnóstico de egreso
                 <textarea
-                  className="mt-1 min-h-20 w-full rounded border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                  className="mt-1 min-h-20 w-full rounded-md border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
                   value={diagnosis}
                   onChange={event => setDiagnosis(event.target.value)}
                 />
@@ -178,17 +179,11 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
           />
         )}
 
-        <div className="pt-6 flex justify-end items-center gap-4">
-          <button
-            onClick={onClose}
-            className="text-slate-500 hover:text-slate-700 text-sm font-semibold transition-colors"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" onClick={onClose} className={buttonClassName('ghost')}>
             Cancelar
           </button>
-          <button
-            onClick={submit}
-            className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg text-sm font-bold shadow-md shadow-emerald-600/10 hover:bg-emerald-700 transition-all transform active:scale-95"
-          >
+          <button type="button" onClick={submit} className={buttonClassName('primary')}>
             {isEditing ? 'Guardar Cambios' : 'Confirmar Alta'}
           </button>
         </div>

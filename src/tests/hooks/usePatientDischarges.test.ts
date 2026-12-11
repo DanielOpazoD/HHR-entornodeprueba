@@ -425,6 +425,8 @@ describe('usePatientDischarges', () => {
 
     expect(mockSaveAndUpdate).not.toHaveBeenCalled();
     expect(runtime.warn).toHaveBeenCalledTimes(1);
-    expect(runtime.warn).toHaveBeenCalledWith('Attempted to discharge empty bed: R2');
+    expect(runtime.warn).toHaveBeenCalledWith(
+      'No se puede registrar el alta: la cama R2 está vacía.'
+    );
   });
 });

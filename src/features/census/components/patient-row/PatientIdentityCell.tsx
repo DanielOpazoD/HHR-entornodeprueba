@@ -203,6 +203,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                   value={fullName}
                   onChange={handlePatientNameChange}
                   debounceMs={350}
+                  flushOnUnmount={false}
                 />
                 <span
                   aria-hidden="true"
