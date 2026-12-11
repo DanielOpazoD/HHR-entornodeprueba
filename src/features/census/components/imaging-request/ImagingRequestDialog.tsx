@@ -60,19 +60,16 @@ const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
       onClose={onClose}
       printable={false}
       variant="white"
-      className="!rounded-2xl ring-1 ring-black/[0.04] shadow-2xl"
       bodyClassName="max-h-[92vh] overflow-y-auto px-4 py-3"
       title={
         <span className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-500/25">
-            <FileText size={16} />
+          <span className="flex size-7 items-center justify-center rounded-md bg-teal-50 text-teal-700">
+            <FileText size={15} />
           </span>
           <span className="flex flex-col leading-tight">
-            <span className="text-[15px] font-bold tracking-tight text-slate-800">
-              {shellModel.title}
-            </span>
+            <span className="text-sm font-semibold text-slate-800">{shellModel.title}</span>
             {shellModel.subtitle && (
-              <span className="text-[11px] font-medium text-slate-400">{shellModel.subtitle}</span>
+              <span className="text-[11px] font-normal text-slate-400">{shellModel.subtitle}</span>
             )}
           </span>
         </span>
@@ -81,35 +78,32 @@ const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
         <button
           onClick={handlePrint}
           disabled={isPrinting || signing.busy || signing.failed}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-600 px-4 py-1.5 text-[12px] font-semibold text-white shadow-md shadow-indigo-600/25 transition-all hover:from-indigo-600 hover:to-indigo-700 hover:shadow-lg hover:shadow-indigo-600/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none group"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:pointer-events-none disabled:opacity-50"
         >
-          <Printer
-            size={14}
-            className={isPrinting ? 'animate-bounce' : 'group-hover:rotate-12 transition-transform'}
-          />
+          <Printer size={14} />
           <span>{isPrinting ? 'Preparando…' : 'Imprimir'}</span>
         </button>
       }
       size="full"
     >
       {/* Patient info banner */}
-      <div className="mb-3 flex items-center gap-3 rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 via-indigo-50/40 to-transparent px-4 py-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
-          <UserRound size={14} />
+      <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-500">
+          <UserRound size={13} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-          <span className="font-semibold text-slate-700">{shellModel.patientName}</span>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span className="font-semibold text-slate-800">{shellModel.patientName}</span>
           {shellModel.patientRut && (
             <>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-500">{shellModel.patientRut}</span>
+              <span className="text-slate-300">·</span>
+              <span className="tabular-nums text-slate-500">{shellModel.patientRut}</span>
             </>
           )}
           {shellModel.patientPathology && (
             <>
-              <span className="text-slate-300">|</span>
+              <span className="text-slate-300">·</span>
               <span
-                className="max-w-[200px] truncate text-slate-500"
+                className="max-w-[260px] truncate text-slate-500"
                 title={shellModel.patientPathology}
               >
                 {shellModel.patientPathology}

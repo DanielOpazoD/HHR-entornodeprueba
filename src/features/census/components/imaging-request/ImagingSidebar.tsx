@@ -46,26 +46,24 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
   onResetSignaturePlacement,
 }) => {
   return (
-    <div className="w-72 flex-shrink-0 self-start max-h-full overflow-y-auto rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50/60 shadow-sm ring-1 ring-black/[0.02]">
+    <div className="w-72 flex-shrink-0 self-start max-h-full overflow-y-auto rounded-lg border border-slate-200 bg-white">
       {/* Physician Input */}
       <div className="border-b border-slate-100 px-3.5 py-3">
-        <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          Médico Solicitante
+        <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+          Médico solicitante
         </label>
         <input
           type="text"
           placeholder="Nombre y Apellido"
           value={requestingPhysician}
           onChange={e => setRequestingPhysician(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 shadow-sm transition-all placeholder:text-slate-300 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 transition-colors placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
         />
       </div>
 
       {/* Documents */}
       <div className="border-b border-slate-100 px-3.5 py-3">
-        <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          Documentos
-        </h3>
+        <h3 className="mb-2 text-[11px] font-medium text-slate-500">Documentos</h3>
         <div className="flex flex-col gap-1.5">
           {documents.map(doc => {
             const Icon = doc.icon;
@@ -77,33 +75,33 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
                 onClick={() => !doc.disabled && setSelectedDoc(doc.id)}
                 disabled={doc.disabled}
                 className={`
-                  group/doc w-full text-left px-3 py-2.5 rounded-xl border flex items-start gap-2.5 transition-all duration-200
+                  group/doc w-full text-left px-2.5 py-2 rounded-lg border flex items-start gap-2.5 transition-colors
                   ${
                     doc.disabled
                       ? 'opacity-40 cursor-not-allowed border-transparent bg-slate-50'
                       : isSelected
-                        ? 'border-indigo-500 bg-indigo-50/80 shadow-sm shadow-indigo-500/10'
-                        : 'border-slate-200/80 bg-white hover:border-indigo-300 hover:bg-indigo-50/30 active:scale-[0.99]'
+                        ? 'border-teal-600 bg-teal-50/70'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
                   }
                 `}
               >
                 <div
-                  className={`shrink-0 p-1.5 rounded-lg mt-0.5 transition-all duration-200 ${
+                  className={`shrink-0 p-1.5 rounded-md mt-0.5 transition-colors ${
                     isSelected
-                      ? 'bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-sm shadow-indigo-500/20'
-                      : 'bg-slate-100 text-slate-400 group-hover/doc:bg-indigo-100 group-hover/doc:text-indigo-500'
+                      ? 'bg-teal-700 text-white'
+                      : 'bg-slate-100 text-slate-400 group-hover/doc:text-teal-700'
                   }`}
                 >
-                  <Icon size={15} />
+                  <Icon size={14} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p
-                    className={`text-[13px] font-semibold ${isSelected ? 'text-indigo-900' : 'text-slate-700'}`}
+                    className={`text-xs font-semibold ${isSelected ? 'text-teal-900' : 'text-slate-700'}`}
                   >
                     {doc.title}
                   </p>
                   <p
-                    className={`text-[11px] mt-0.5 leading-snug ${isSelected ? 'text-indigo-600/70' : 'text-slate-400'}`}
+                    className={`text-[11px] mt-0.5 leading-snug ${isSelected ? 'text-teal-700/80' : 'text-slate-400'}`}
                   >
                     {doc.subtitle}
                   </p>
@@ -118,14 +116,12 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
       {signing && (
         <div className="border-b border-slate-100 px-3.5 py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Firma y Timbre
-            </h3>
+            <h3 className="text-[11px] font-medium text-slate-500">Firma y timbre</h3>
             {onConfigureSignature && (
               <button
                 type="button"
                 onClick={onConfigureSignature}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50"
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-teal-700 transition-colors hover:bg-teal-50"
               >
                 <Settings2 size={11} />
                 Configurar
@@ -139,26 +135,26 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
                   slot: signing.signature,
                   label: 'Incluir firma',
                   uploadAria: 'Adjuntar firma temporal para imágenes',
-                  icon: <PenLine size={12} className="text-slate-500" />,
+                  icon: <PenLine size={12} className="text-slate-400" />,
                 },
                 {
                   slot: signing.stamp,
                   label: 'Incluir timbre',
                   uploadAria: 'Adjuntar timbre temporal para imágenes',
-                  icon: <Stamp size={12} className="text-slate-500" />,
+                  icon: <Stamp size={12} className="text-slate-400" />,
                 },
               ] as const
             ).map(({ slot, label, uploadAria, icon }) => (
               <div
                 key={slot.kind}
-                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5"
+                className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5"
               >
-                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-[12px] text-slate-700">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs text-slate-700">
                   <input
                     type="checkbox"
                     checked={slot.include}
                     onChange={event => slot.setInclude(event.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                   />
                   {icon}
                   <span className="truncate font-medium">{label}</span>
@@ -171,7 +167,7 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
                 </label>
                 <label
                   title="Cargar imagen solo para este documento"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:border-indigo-300 hover:text-indigo-600"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:border-teal-300 hover:text-teal-700"
                 >
                   <Upload size={10} />
                   <span>{slot.localUrl ? 'Cambiar' : 'Subir'}</span>
@@ -192,14 +188,14 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
           {signing.hasAnyAsset && (
             <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-500">
               <span className="inline-flex items-center gap-1">
-                <Move size={10} className="shrink-0 text-indigo-500" />
+                <Move size={10} className="shrink-0 text-teal-600" />
                 Arrastra y redimensiona en la vista previa
               </span>
               {hasCustomSignaturePlacement && onResetSignaturePlacement && (
                 <button
                   type="button"
                   onClick={onResetSignaturePlacement}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-indigo-300 hover:text-indigo-600"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
                 >
                   <RotateCcw size={10} />
                   Restablecer
@@ -237,35 +233,33 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
 
       {/* Marking tools */}
       <div className="px-3.5 py-3">
-        <div className="rounded-xl bg-gradient-to-br from-indigo-50/80 to-indigo-100/40 p-3 border border-indigo-200/50">
-          <h4 className="flex items-center gap-2 text-[12px] font-bold text-indigo-900">
-            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500 to-indigo-700 text-white">
-              <Target size={10} />
-            </span>
-            Marcado Interactivo
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+          <h4 className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+            <Target size={13} className="text-teal-700" />
+            Marcado interactivo
           </h4>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-indigo-800/60">
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
             Haz clic en el formulario para agregar cruces (
-            <span className="font-bold text-indigo-700">X</span>) o texto libre.
+            <span className="font-semibold text-slate-700">X</span>) o texto libre.
           </p>
 
-          <div className="mt-2.5 flex gap-1.5">
+          <div className="mt-2 flex gap-1.5">
             <button
               onClick={() => setToolMode('cross')}
-              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1 text-[11px] font-bold transition-all duration-200 ${
+              className={`flex-1 py-1.5 px-2 rounded-md flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
                 toolMode === 'cross'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-sm shadow-indigo-600/20'
-                  : 'bg-white text-slate-500 border border-slate-200 hover:border-indigo-300 hover:text-indigo-600 active:scale-[0.98]'
+                  ? 'bg-teal-700 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:text-slate-800'
               }`}
             >
               <Target size={11} /> Cruz (X)
             </button>
             <button
               onClick={() => setToolMode('text')}
-              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1 text-[11px] font-bold transition-all duration-200 ${
+              className={`flex-1 py-1.5 px-2 rounded-md flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
                 toolMode === 'text'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-sm shadow-indigo-600/20'
-                  : 'bg-white text-slate-500 border border-slate-200 hover:border-indigo-300 hover:text-indigo-600 active:scale-[0.98]'
+                  ? 'bg-teal-700 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:text-slate-800'
               }`}
             >
               <Type size={11} /> Texto
@@ -273,12 +267,12 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
           </div>
           {marks.length > 0 && (
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-indigo-600">
+              <span className="text-[11px] font-medium text-teal-700">
                 {marks.length} {marks.length === 1 ? 'marca' : 'marcas'}
               </span>
               <button
                 onClick={handleUndoMark}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-500 shadow-sm transition-all hover:bg-rose-50 hover:border-rose-300 active:scale-[0.98]"
+                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 hover:border-red-300"
               >
                 <Undo2 size={11} /> Deshacer
               </button>
