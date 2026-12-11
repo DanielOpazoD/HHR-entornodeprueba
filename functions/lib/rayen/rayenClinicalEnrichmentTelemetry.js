@@ -2,6 +2,7 @@ const { HOSPITAL_ID } = require('../runtime/runtimeConfig');
 const { sanitizeLogValue } = require('../logging/redaction');
 
 const operation = 'applyRayenClinicalEnrichmentBatch';
+const FUNCTIONS_TELEMETRY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * One metadata-only telemetry row per clinical batch call; a failed write is logged, never thrown.
@@ -40,6 +41,7 @@ const recordTelemetry = async ({
   error,
 }) => {
   try {
+    const nowMs = Date.now();
     await firestore
       .collection('hospitals')
       .doc(HOSPITAL_ID)
@@ -48,12 +50,13 @@ const recordTelemetry = async ({
         service: 'rayenClinicalEnrichment',
         operation,
         hospitalId: HOSPITAL_ID,
-        durationMs: Date.now() - startedAt,
+        durationMs: nowMs - startedAt,
         attempt: transactionAttempts,
         totalAttempts: transactionAttempts,
         status,
         errorCode: error?.code || null,
-        timestamp: new Date().toISOString(),
+        timestamp: new Date(nowMs).toISOString(),
+        expireAt: new Date(nowMs + FUNCTIONS_TELEMETRY_TTL_MS),
         context: {
           ...requestSummary,
           serverTimingsMs,

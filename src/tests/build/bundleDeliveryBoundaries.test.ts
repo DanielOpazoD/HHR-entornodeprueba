@@ -117,7 +117,7 @@ describe('client environment bundle isolation', () => {
 });
 
 describe('preloadAppChunkPlugin', () => {
-  it('injects a modulepreload link for the built App chunk without duplicating it', () => {
+  it('injects modulepreload links for App and vendor-firebase-core chunks without duplicating existing links', () => {
     const plugin = preloadAppChunkPlugin();
     const hook = plugin.transformIndexHtml;
     expect(hook && typeof hook === 'object' && 'handler' in hook).toBe(true);
@@ -129,6 +129,11 @@ describe('preloadAppChunkPlugin', () => {
       bundle: {
         'assets/index-abc.js': { type: 'chunk', name: 'index', fileName: 'assets/index-abc.js' },
         'assets/App-xyz123.js': { type: 'chunk', name: 'App', fileName: 'assets/App-xyz123.js' },
+        'assets/vendor-firebase-core-fb99.js': {
+          type: 'chunk',
+          name: 'vendor-firebase-core',
+          fileName: 'assets/vendor-firebase-core-fb99.js',
+        },
       },
     } as unknown as IndexHtmlTransformContext;
 
@@ -145,11 +150,20 @@ describe('preloadAppChunkPlugin', () => {
           },
           injectTo: 'head',
         },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'modulepreload',
+            crossorigin: true,
+            href: '/assets/vendor-firebase-core-fb99.js',
+          },
+          injectTo: 'head',
+        },
       ],
     });
 
     const alreadyPresent =
-      '<html><head><link rel="modulepreload" crossorigin href="/assets/App-xyz123.js"></head></html>';
+      '<html><head><link rel="modulepreload" crossorigin href="/assets/App-xyz123.js"><link rel="modulepreload" crossorigin href="/assets/vendor-firebase-core-fb99.js"></head></html>';
     expect(hook.handler(alreadyPresent, ctx)).toBe(alreadyPresent);
   });
 });

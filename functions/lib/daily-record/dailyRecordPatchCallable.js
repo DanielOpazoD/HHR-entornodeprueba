@@ -467,23 +467,25 @@ const createPatchHandler =
       });
       txnMs = Date.now() - txnStartedAt;
 
-      historyMs = await writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData });
-
-      await recordAuthorityTelemetry({
-        firestore,
-        date,
-        mode,
-        origin,
-        dryRun,
-        authority,
-        coverage,
-        syncContract,
-        operation: 'patchDailyRecordWithClinicalAuthority',
-        status: 'success',
-        startedAt,
-        timings: buildTimings(),
-        clinicalDerived: clinicalDerivedTelemetry,
-      });
+      const [resolvedHistoryMs] = await Promise.all([
+        writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData }),
+        recordAuthorityTelemetry({
+          firestore,
+          date,
+          mode,
+          origin,
+          dryRun,
+          authority,
+          coverage,
+          syncContract,
+          operation: 'patchDailyRecordWithClinicalAuthority',
+          status: 'success',
+          startedAt,
+          timings: buildTimings(),
+          clinicalDerived: clinicalDerivedTelemetry,
+        }),
+      ]);
+      historyMs = resolvedHistoryMs;
 
       return buildAuthorityResponse({
         date,

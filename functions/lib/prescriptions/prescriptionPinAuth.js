@@ -140,6 +140,7 @@ const resolvePinCallerSourceKey = context => {
  */
 const recordGlobalCircuitBreakerAlert = async (db, { sourceKeyPrefix, attempts, nowMs }) => {
   const createdAt = new Date(nowMs).toISOString();
+  const expireAt = new Date(nowMs + 30 * 24 * 60 * 60 * 1000);
   const alertPayload = {
     severity: 'ALERT',
     service: 'prescriptions',
@@ -154,7 +155,9 @@ const recordGlobalCircuitBreakerAlert = async (db, { sourceKeyPrefix, attempts, 
   console.error(JSON.stringify(alertPayload));
   try {
     const telemetryId = `pin_cb_${nowMs}_${crypto.randomBytes(4).toString('hex')}`;
-    await getFunctionsTelemetryRef(db).doc(telemetryId).set(alertPayload);
+    await getFunctionsTelemetryRef(db)
+      .doc(telemetryId)
+      .set({ ...alertPayload, expireAt });
   } catch (error) {
     console.error(
       '[prescriptions/pin] failed to write circuit-breaker telemetry:',

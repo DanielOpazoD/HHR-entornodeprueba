@@ -171,6 +171,22 @@
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []
+    },
+    {
+      "collectionGroup": "functionsTelemetry",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "functionsTelemetry",
+      "fieldPath": "context",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "functionsTelemetry",
+      "fieldPath": "timings",
+      "indexes": []
     }
   ]
 }

@@ -21,7 +21,9 @@ import {
 type VersionUpdateReason =
   'current' | 'new_build_available' | 'runtime_contract_mismatch' | 'schema_ahead_of_client';
 
-const RUNTIME_CONTRACT_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+// Passive interval raised to 30 min because useVersionCheck already probes /version.json
+// every 5 min on idle, while mount/focus/visibility/online still revalidate the contract.
+const RUNTIME_CONTRACT_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const RUNTIME_CONTRACT_PASSIVE_RECHECK_COOLDOWN_MS = 60 * 1000;
 
 interface VersionContextType {

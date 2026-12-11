@@ -114,6 +114,7 @@ export const expectClinicalTelemetryMetadata = (telemetry: unknown) => {
     status: 'success',
     errorCode: null,
     timestamp: '2026-10-06T18:19:20.120Z',
+    expireAt: expect.any(Date),
     context: {
       date: '2026-07-28',
       mode: expect.stringMatching(/^(shadow|enforced)$/),
