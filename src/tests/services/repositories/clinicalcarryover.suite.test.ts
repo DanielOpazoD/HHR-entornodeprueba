@@ -128,6 +128,7 @@ describe('clinicalCensusFieldConflictPolicy', () => {
       remote.beds = {
         R1: asStoredDailyRecordShape<DailyRecord['beds'][string]>({
           bedId: 'R1',
+          clinicalEpisodeId: 'ep_same-patient-r1',
           patientName: 'Paciente Censo Remoto',
           rut: '11.111.111-1',
           documentType: 'RUT',
@@ -160,6 +161,7 @@ describe('clinicalCensusFieldConflictPolicy', () => {
       local.beds = {
         R1: {
           ...createEmptyPatient('R1'),
+          clinicalEpisodeId: 'ep_same-patient-r1',
           patientName: 'Paciente Censo Local Cache',
           rut: '22.222.222-2',
           documentType: 'Pasaporte',
@@ -233,6 +235,7 @@ describe('clinicalCensusFieldConflictPolicy', () => {
       remote.beds = {
         R1: {
           ...createEmptyPatient('R1'),
+          clinicalEpisodeId: 'ep_same-patient-r1',
           patientName: 'Paciente Remoto',
           rut: '11.111.111-1',
           pathology: 'Diagnostico Firebase vigente',
@@ -245,6 +248,7 @@ describe('clinicalCensusFieldConflictPolicy', () => {
       local.beds = {
         R1: {
           ...createEmptyPatient('R1'),
+          clinicalEpisodeId: 'ep_same-patient-r1',
           patientName: 'Paciente Local Cache',
           rut: '22.222.222-2',
           pathology: 'Diagnostico local stale',

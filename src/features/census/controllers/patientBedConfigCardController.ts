@@ -1,14 +1,15 @@
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
 
-interface CalculateHospitalizedDaysParams {
+interface CalculateBedOperationalDaysParams {
   admissionDate?: string;
   currentDate?: string;
 }
 
-export const calculateHospitalizedDays = ({
+/** Elapsed 0-based operational days on a bed (distinct from 1-based inclusive `calculateHospitalizedDays`). */
+export const calculateBedOperationalDays = ({
   admissionDate,
   currentDate,
-}: CalculateHospitalizedDaysParams): number | null =>
+}: CalculateBedOperationalDaysParams): number | null =>
   calculateOperationalHospitalizedDays(admissionDate, currentDate);
 
 export interface PatientBedIndicatorsParams {
@@ -64,7 +65,7 @@ export const buildPatientBedConfigCardState = ({
   isCunaMode,
   readOnly,
 }: BuildPatientBedConfigCardStateParams) => {
-  const daysHospitalized = calculateHospitalizedDays({
+  const daysHospitalized = calculateBedOperationalDays({
     admissionDate,
     currentDate: currentDateString,
   });

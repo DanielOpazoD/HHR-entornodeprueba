@@ -1,7 +1,8 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
-import { LEGACY_EPISODE_ID_PREFIX } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { documentIdentityKey } from '@/utils/rutUtils';
 
 const EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS = new Set([
   'clinicalEvents',
@@ -25,16 +26,16 @@ const resolveEpisodeTime = (patient: PatientData | undefined): string =>
 const resolvePersistedClinicalEpisodeId = (patient: PatientData | undefined): string =>
   normalizeEpisodeValue(patient?.clinicalEpisodeId);
 
-const isLegacyGeneratedEpisodeId = (value: string): boolean =>
-  value.startsWith(LEGACY_EPISODE_ID_PREFIX);
+const resolveDocumentKey = (patient: PatientData | undefined): string =>
+  documentIdentityKey(patient?.rut, patient?.documentType);
 
 const resolveEpisodeTuple = (patient: PatientData | undefined): string => {
   if (!patient) return '';
-  const rut = normalizeEpisodeValue(patient?.rut);
+  const documentKey = resolveDocumentKey(patient);
   const anchor = resolveEpisodeAnchor(patient);
-  if (!rut || !anchor) return '';
+  if (!documentKey || !anchor) return '';
   const time = resolveEpisodeTime(patient);
-  return normalizeEpisodeValue(buildClinicalEpisodeKey(rut, anchor, time));
+  return normalizeEpisodeValue(buildClinicalEpisodeKey(documentKey, anchor, time));
 };
 
 const areSameRutEpisode = (
@@ -75,22 +76,39 @@ export const shouldPreserveLocalPatientNarrative = (
       return true;
     }
     if (
-      !isLegacyGeneratedEpisodeId(remoteClinicalEpisodeId) &&
-      !isLegacyGeneratedEpisodeId(localClinicalEpisodeId)
+      resolveAccreditedClinicalEpisodeId(remotePatient) &&
+      resolveAccreditedClinicalEpisodeId(localPatient)
     ) {
       return false;
     }
   }
 
-  const remoteRut = normalizeEpisodeValue(remotePatient.rut);
-  const localRut = normalizeEpisodeValue(localPatient.rut);
-  if (remoteRut || localRut) {
-    if (remoteRut && localRut && remoteRut === localRut) {
-      return areSameRutEpisode(remotePatient, localPatient);
+  const remoteDocumentKey = resolveDocumentKey(remotePatient);
+  const localDocumentKey = resolveDocumentKey(localPatient);
+  if (remoteDocumentKey && localDocumentKey) {
+    if (remoteDocumentKey !== localDocumentKey) {
+      return false;
+    }
+    return areSameRutEpisode(remotePatient, localPatient);
+  }
+
+  if (remoteDocumentKey || localDocumentKey) {
+    const remoteName = normalizeEpisodeValue(remotePatient.patientName);
+    const localName = normalizeEpisodeValue(localPatient.patientName);
+    if (remoteName && localName && remoteName !== localName) {
+      return false;
     }
     const remoteEpisode = resolveEpisodeAnchor(remotePatient);
     const localEpisode = resolveEpisodeAnchor(localPatient);
-    return !remoteEpisode || !localEpisode || remoteEpisode === localEpisode;
+    if (remoteEpisode && localEpisode && remoteEpisode !== localEpisode) {
+      return false;
+    }
+    const remoteTime = resolveEpisodeTime(remotePatient);
+    const localTime = resolveEpisodeTime(localPatient);
+    if (remoteTime && localTime && remoteTime !== localTime) {
+      return false;
+    }
+    return true;
   }
 
   const remoteEpisode = resolveEpisodeAnchor(remotePatient);

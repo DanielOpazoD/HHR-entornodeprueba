@@ -1,17 +1,13 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PatientData } from '@/types/domain/patient';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
+import { evaluateDailyRecordClinicalAuthorityCore } from '@/services/repositories/dailyRecordClinicalAuthorityCore';
 
 export type DailyRecordClinicalConsistencyPhase =
-  | 'read_publish'
-  | 'sync_publish'
-  | 'local_hydration'
-  | 'persistence';
+  'read_publish' | 'sync_publish' | 'local_hydration' | 'persistence';
 
 export type DailyRecordClinicalConsistencyViolationType =
-  | 'bed_discharge_violation'
-  | 'duplicate_active_patient';
+  'bed_discharge_violation' | 'duplicate_active_patient';
 
 export interface DailyRecordClinicalConsistencyViolation {
   type: DailyRecordClinicalConsistencyViolationType;
@@ -33,45 +29,18 @@ export interface DailyRecordClinicalConsistencyResult extends DailyRecordClinica
   repairedPaths: string[];
 }
 
-const normalizeIdentity = (value: unknown): string =>
-  String(value || '')
-    .trim()
-    .toLowerCase();
-
-const resolveActivePatientKey = (patient: PatientData | undefined): string => {
-  const rut = normalizeIdentity(patient?.rut);
-  if (rut) return `rut:${rut}`;
-  const name = normalizeIdentity(patient?.patientName);
-  return name ? `name:${name}` : '';
-};
-
 const collectDuplicateActivePatientViolations = (
   record: DailyRecord
-): DailyRecordClinicalConsistencyViolation[] => {
-  const seen = new Map<string, string>();
-  const violations: DailyRecordClinicalConsistencyViolation[] = [];
-
-  Object.entries(record.beds || {}).forEach(([bedId, patient]) => {
-    const key = resolveActivePatientKey(patient);
-    if (!key) return;
-
-    const previousBedId = seen.get(key);
-    if (!previousBedId) {
-      seen.set(key, bedId);
-      return;
-    }
-
-    violations.push({
+): DailyRecordClinicalConsistencyViolation[] =>
+  evaluateDailyRecordClinicalAuthorityCore(record)
+    .violations.filter(violation => violation.type === 'duplicate_active_episode')
+    .map(violation => ({
       type: 'duplicate_active_patient',
-      path: `beds.${bedId}`,
-      bedId,
-      message: `Paciente activo duplicado en ${previousBedId} y ${bedId}.`,
+      path: violation.path,
+      bedId: violation.bedId,
+      message: violation.message,
       repaired: false,
-    });
-  });
-
-  return violations;
-};
+    }));
 
 export const applyDailyRecordClinicalConsistencyCheck = (
   record: DailyRecord,

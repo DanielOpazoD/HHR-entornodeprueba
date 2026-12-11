@@ -1,10 +1,5 @@
 export type ConflictDomainContext =
-  | 'clinical'
-  | 'staffing'
-  | 'movements'
-  | 'handoff'
-  | 'metadata'
-  | 'unknown';
+  'clinical' | 'staffing' | 'movements' | 'handoff' | 'metadata' | 'unknown';
 
 export const ALL_CONFLICT_DOMAIN_CONTEXTS: readonly ConflictDomainContext[] = [
   'clinical',
@@ -30,6 +25,8 @@ export const resolveConflictDomainContextForPath = (path: string): ConflictDomai
   if (
     path.startsWith('nurses') ||
     path.startsWith('tens') ||
+    path === 'staffingDetailsV1' ||
+    path.startsWith('staffingDetailsV1.') ||
     path === 'activeExtraBeds' ||
     path.startsWith('activeExtraBeds.')
   ) {

@@ -159,6 +159,41 @@ const describePatient = (
   return bedId;
 };
 
+interface PatientSlotComparison {
+  pathPrefix: string;
+  bedLabel: string;
+  resolvedPatient: DailyRecord['beds'][string] | undefined;
+  sources: Array<DailyRecord['beds'][string] | undefined>;
+}
+
+const collectPatientSlotsForBed = (
+  bedId: string,
+  {
+    remote,
+    local,
+    resolved,
+  }: Pick<EvaluateDailyRecordConflictPostMergeInvariantsInput, 'remote' | 'local' | 'resolved'>
+): PatientSlotComparison[] => {
+  const slots: PatientSlotComparison[] = [
+    {
+      pathPrefix: `beds.${bedId}`,
+      bedLabel: bedId,
+      resolvedPatient: resolved.beds?.[bedId],
+      sources: [remote.beds?.[bedId], local.beds?.[bedId]],
+    },
+  ];
+  const resolvedCrib = resolved.beds?.[bedId]?.clinicalCrib;
+  if (resolvedCrib) {
+    slots.push({
+      pathPrefix: `beds.${bedId}.clinicalCrib`,
+      bedLabel: `${bedId} (cuna)`,
+      resolvedPatient: resolvedCrib,
+      sources: [remote.beds?.[bedId]?.clinicalCrib, local.beds?.[bedId]?.clinicalCrib],
+    });
+  }
+  return slots;
+};
+
 const collectHandoffNoteInvariantViolations = ({
   remote,
   local,
@@ -175,26 +210,27 @@ const collectHandoffNoteInvariantViolations = ({
   ]);
 
   bedIds.forEach(bedId => {
-    const resolvedPatient = resolved.beds?.[bedId];
-    const sources = [remote.beds?.[bedId], local.beds?.[bedId]];
+    collectPatientSlotsForBed(bedId, { remote, local, resolved }).forEach(
+      ({ pathPrefix, bedLabel, resolvedPatient, sources }) => {
+        HANDOFF_NOTE_FIELDS.forEach((field: HandoffNoteField) => {
+          const resolvedHasNote = hasText(resolvedPatient?.[field]);
+          sources.forEach(sourcePatient => {
+            if (!hasText(sourcePatient?.[field])) return;
+            if (!shouldPreserveLocalPatientNarrative(sourcePatient, resolvedPatient)) return;
+            if (resolvedHasNote) return;
 
-    HANDOFF_NOTE_FIELDS.forEach((field: HandoffNoteField) => {
-      const resolvedHasNote = hasText(resolvedPatient?.[field]);
-      sources.forEach(sourcePatient => {
-        if (!hasText(sourcePatient?.[field])) return;
-        if (!shouldPreserveLocalPatientNarrative(sourcePatient, resolvedPatient)) return;
-        if (resolvedHasNote) return;
-
-        violations.push({
-          type: 'handoff_note_missing_after_merge',
-          path: `beds.${bedId}.${field}`,
-          message: `La nota de entrega ${field} de ${describePatient(
-            sourcePatient,
-            bedId
-          )} desaparecio tras el merge.`,
+            violations.push({
+              type: 'handoff_note_missing_after_merge',
+              path: `${pathPrefix}.${field}`,
+              message: `La nota de entrega ${field} de ${describePatient(
+                sourcePatient,
+                bedLabel
+              )} desaparecio tras el merge.`,
+            });
+          });
         });
-      });
-    });
+      }
+    );
   });
 
   return violations;
@@ -216,47 +252,52 @@ const collectMedicalHandoffEntryInvariantViolations = ({
   ]);
 
   bedIds.forEach(bedId => {
-    const resolvedPatient = resolved.beds?.[bedId];
-    const resolvedEntryIds = new Set(
-      getMedicalHandoffEntries(resolvedPatient)
-        .map(entry => normalizeId(entry.id))
-        .filter(Boolean)
-    );
-    const sources = [remote.beds?.[bedId], local.beds?.[bedId]];
+    collectPatientSlotsForBed(bedId, { remote, local, resolved }).forEach(
+      ({ pathPrefix, bedLabel, resolvedPatient, sources }) => {
+        const resolvedEntryIds = new Set(
+          getMedicalHandoffEntries(resolvedPatient)
+            .map(entry => normalizeId(entry.id))
+            .filter(Boolean)
+        );
 
-    sources.forEach(sourcePatient => {
-      const preserveSource = shouldPreserveLocalPatientNarrative(sourcePatient, resolvedPatient);
-      getMedicalHandoffEntries(sourcePatient).forEach(entry => {
-        const id = normalizeId(entry.id);
-        if (!id) return;
-        const path = `beds.${bedId}.medicalHandoffEntries.${id}`;
+        sources.forEach(sourcePatient => {
+          const preserveSource = shouldPreserveLocalPatientNarrative(
+            sourcePatient,
+            resolvedPatient
+          );
+          getMedicalHandoffEntries(sourcePatient).forEach(entry => {
+            const id = normalizeId(entry.id);
+            if (!id) return;
+            const path = `${pathPrefix}.medicalHandoffEntries.${id}`;
 
-        if (preserveSource) {
-          if (!resolvedEntryIds.has(id)) {
-            violations.push({
-              type: 'medical_handoff_entry_missing_after_merge',
-              path,
-              message: `La entrada medica de entrega ${id} de ${describePatient(
-                sourcePatient,
-                bedId
-              )} desaparecio tras el merge.`,
-            });
-          }
-          return;
-        }
+            if (preserveSource) {
+              if (!resolvedEntryIds.has(id)) {
+                violations.push({
+                  type: 'medical_handoff_entry_missing_after_merge',
+                  path,
+                  message: `La entrada medica de entrega ${id} de ${describePatient(
+                    sourcePatient,
+                    bedLabel
+                  )} desaparecio tras el merge.`,
+                });
+              }
+              return;
+            }
 
-        if (resolvedEntryIds.has(id)) {
-          violations.push({
-            type: 'medical_handoff_entry_cross_episode_after_merge',
-            path,
-            message: `La entrada medica de entrega ${id} de ${describePatient(
-              sourcePatient,
-              bedId
-            )} reaparecio sobre otro episodio clinico.`,
+            if (resolvedEntryIds.has(id)) {
+              violations.push({
+                type: 'medical_handoff_entry_cross_episode_after_merge',
+                path,
+                message: `La entrada medica de entrega ${id} de ${describePatient(
+                  sourcePatient,
+                  bedLabel
+                )} reaparecio sobre otro episodio clinico.`,
+              });
+            }
           });
-        }
-      });
-    });
+        });
+      }
+    );
   });
 
   return violations;

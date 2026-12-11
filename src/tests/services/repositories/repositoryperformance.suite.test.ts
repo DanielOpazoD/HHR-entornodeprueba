@@ -4,6 +4,11 @@ import {
   resolveConflictDomainContextForPath,
 } from '@/services/repositories/conflictResolutionDomainPolicy';
 import {
+  mergePatientData,
+  mergeUnknown,
+} from '@/services/repositories/conflictResolutionMergeUtils';
+import { decideScalarByPolicy } from '@/services/repositories/conflictResolutionPolicy';
+import {
   createCopyPatientToDateCommand,
   createDeleteDayCommand,
 } from '@/services/repositories/contracts/dailyRecordLifecycleCommands';
@@ -249,6 +254,15 @@ describe('repositoryPoliciesAndContracts', () => {
       expect(resolveDailyRecordSyncOwnership('beds.R1.bedMode')).toBe('adminRemote');
       expect(resolveDailyRecordSyncOwnership('beds.R1.location')).toBe('adminRemote');
       expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib')).toBe('movementInvariant');
+      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib.pathology')).toBe(
+        'remoteCanonical'
+      );
+      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib.admissionDate')).toBe(
+        'adminRemote'
+      );
+      expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalCrib.handoffNoteDayShift')).toBe(
+        'localNarrative'
+      );
       expect(resolveDailyRecordSyncOwnership('beds.R1.clinicalSyncCheckpoint')).toBe('mergeById');
       expect(resolveDailyRecordSyncOwnership('beds.R1.handoffNote')).toBe('localNarrative');
       expect(resolveDailyRecordSyncOwnership('beds.R1.medicalHandoffNote')).toBe('localNarrative');
@@ -263,6 +277,43 @@ describe('repositoryPoliciesAndContracts', () => {
       PATIENT_SYNC_OWNERSHIP_FIELDS.forEach(field => {
         expect(resolveDailyRecordSyncOwnership(`beds.R1.${field}`)).not.toBe('default');
       });
+    });
+
+    it('resolves clinicalCrib scalar conflicts by nested field ownership and preserves local object arrays in mergeUnknown', () => {
+      const cribPathologyDecision = decideScalarByPolicy(
+        'beds.R1.clinicalCrib.pathology',
+        'DX REMOTO RN',
+        'DX LOCAL RN',
+        true
+      );
+      expect(cribPathologyDecision.winner).toBe('remote');
+      expect(cribPathologyDecision.value).toBe('DX REMOTO RN');
+      expect(cribPathologyDecision.reason).toBe('clinical_census_remote_priority');
+
+      expect(resolveConflictDomainContextForPath('staffingDetailsV1.day')).toBe('staffing');
+
+      expect(mergeUnknown([], [{ id: 'v1', recordedAt: '08:00' }], true)).toEqual([
+        { id: 'v1', recordedAt: '08:00' },
+      ]);
+
+      const mergedWithoutPhantomCrib = mergePatientData(
+        {
+          bedId: 'R1',
+          patientName: 'Paciente',
+          rut: '11.111.111-1',
+          admissionDate: '2026-07-01',
+          clinicalCrib: undefined,
+        } as DailyRecord['beds'][string],
+        {
+          bedId: 'R1',
+          patientName: 'Paciente',
+          rut: '11.111.111-1',
+          admissionDate: '2026-07-01',
+          clinicalCrib: undefined,
+        } as DailyRecord['beds'][string],
+        true
+      );
+      expect(mergedWithoutPhantomCrib.clinicalCrib).toBeUndefined();
     });
   });
 

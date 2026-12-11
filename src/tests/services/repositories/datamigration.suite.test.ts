@@ -359,6 +359,30 @@ describe('explicitLocalCensusPatchPolicy', () => {
       ).toBe(false);
     });
 
+    it('rejects different accredited numeric Rayen episode ids before tuple fallback', () => {
+      expect(
+        isSameEpisodeForExplicitCensusPatch(
+          patient({ clinicalEpisodeId: '141180' }),
+          patient({ clinicalEpisodeId: '141181' })
+        )
+      ).toBe(false);
+    });
+
+    it('matches RUT formatting variants while separating Pasaporte from RUT documents', () => {
+      expect(
+        isSameEpisodeForExplicitCensusPatch(
+          patient({ clinicalEpisodeId: undefined, rut: '11.111.111-1' }),
+          patient({ clinicalEpisodeId: undefined, rut: '11111111-1' })
+        )
+      ).toBe(true);
+      expect(
+        isSameEpisodeForExplicitCensusPatch(
+          patient({ clinicalEpisodeId: undefined, rut: '11111111', documentType: 'Pasaporte' }),
+          patient({ clinicalEpisodeId: undefined, rut: '11.111.11-1', documentType: 'RUT' })
+        )
+      ).toBe(false);
+    });
+
     it('uses name and admission anchor only when rut is unavailable on both sides', () => {
       expect(
         isSameEpisodeForExplicitCensusPatch(

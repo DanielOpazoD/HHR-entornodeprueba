@@ -89,4 +89,42 @@ describe('dailyRecordClinicalConsistencyCheck', () => {
       })
     );
   });
+
+  it('allows homonyms without document or episode id in separate beds (ID-01)', () => {
+    const record = asStoredDailyRecordShape({
+      date: '2026-02-18',
+      beds: {
+        R1: {
+          bedId: 'R1',
+          patientName: 'Juan Sintetico',
+          rut: '',
+          pathology: 'Obs',
+          admissionDate: '2026-02-18',
+          status: 'Estable',
+        },
+        R2: {
+          bedId: 'R2',
+          patientName: 'Juan Sintetico',
+          rut: '',
+          pathology: 'Obs',
+          admissionDate: '2026-02-18',
+          status: 'Estable',
+        },
+      },
+      discharges: [],
+      transfers: [],
+      cma: [],
+      nurses: [],
+      activeExtraBeds: [],
+      lastUpdated: '2026-02-18T10:00:00.000Z',
+    });
+
+    const result = applyDailyRecordClinicalConsistencyCheck(record, {
+      date: '2026-02-18',
+      phase: 'sync_publish',
+    });
+
+    expect(result.status).toBe('ok');
+    expect(result.violations).toEqual([]);
+  });
 });
