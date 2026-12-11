@@ -34,10 +34,10 @@ describe('Firestore storage operator boundaries', () => {
       cliMock.mock.calls.every(([program, args]) => program === 'gcloud' && args.includes('list'))
     ).toBe(true);
   });
-  it('only changes field metadata and the narrowly scoped conflict and lockout TTL policies', async () => {
+  it('only changes field metadata and the narrowly scoped conflict, telemetry and lockout TTL policies', async () => {
     await run('hhr-pruebas', true);
     const writes = cliMock.mock.calls.filter(([, args]) => isUpdate(args));
-    expect(writes).toHaveLength(26);
+    expect(writes).toHaveLength(30);
     expect(
       writes
         .filter(([, args]) => args.some((arg: string) => arg.includes('clinicalDerived')))
@@ -61,6 +61,7 @@ describe('Firestore storage operator boundaries', () => {
         .sort()
     ).toEqual([
       '--collection-group=conflictSnapshots',
+      '--collection-group=functionsTelemetry',
       '--collection-group=prescriptionPinLockouts',
     ]);
     expect(

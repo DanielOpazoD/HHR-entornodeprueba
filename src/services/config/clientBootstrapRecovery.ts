@@ -26,6 +26,7 @@ interface VersionInfo {
 
 interface ServiceWorkerRegistrationLike {
   unregister: () => Promise<boolean>;
+  update?: () => Promise<unknown>;
   active?: { scriptURL?: string } | null;
   waiting?: { scriptURL?: string } | null;
   installing?: { scriptURL?: string } | null;
@@ -118,6 +119,19 @@ const unregisterServiceWorkers = async (
   return targets.length;
 };
 
+const updateRegisteredServiceWorkers = async (): Promise<void> => {
+  try {
+    const registrations = await getServiceWorkerRegistrations();
+    await Promise.allSettled(
+      registrations.map(registration =>
+        typeof registration.update === 'function' ? registration.update() : Promise.resolve()
+      )
+    );
+  } catch (error) {
+    bootstrapRecoveryLogger.warn('Service worker delta update check skipped', error);
+  }
+};
+
 const clearBrowserCaches = async (): Promise<void> => {
   if (typeof caches === 'undefined') {
     return;
@@ -208,8 +222,15 @@ const performRecoveryReload = async (
   }: { canReload?: () => boolean; beforeReload?: () => void } = {}
 ): Promise<ClientBootstrapRecoveryResult> => {
   clearBootstrapRuntimeCache();
-  await clearBrowserCaches();
-  await unregisterServiceWorkers(() => true);
+  // Normal deploy rollouts keep Workbox precache intact so high-RTT clients (Rapa Nui)
+  // download only changed chunks instead of re-fetching ~3 MB on every release.
+  // Destructive cache + SW teardown stays reserved for legacy /sw.js recovery.
+  if (reason === 'version-change') {
+    await updateRegisteredServiceWorkers();
+  } else {
+    await clearBrowserCaches();
+    await unregisterServiceWorkers(() => true);
+  }
   // The cleanup does not disturb the running page; only the reload does. Asked last, so a person
   // who started working during the cleanup is not interrupted and nothing is recorded as adopted.
   if (!canReload()) {

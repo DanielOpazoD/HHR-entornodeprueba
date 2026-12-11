@@ -26,6 +26,7 @@ import {
 
 type ServiceWorkerRegistrationStub = {
   unregister: ReturnType<typeof vi.fn>;
+  update: ReturnType<typeof vi.fn>;
   active?: { scriptURL?: string } | null;
   waiting?: { scriptURL?: string } | null;
   installing?: { scriptURL?: string } | null;
@@ -33,6 +34,7 @@ type ServiceWorkerRegistrationStub = {
 
 const createRegistration = (scriptURL: string): ServiceWorkerRegistrationStub => ({
   unregister: vi.fn().mockResolvedValue(true),
+  update: vi.fn().mockResolvedValue(undefined),
   active: { scriptURL },
   waiting: null,
   installing: null,
@@ -193,7 +195,11 @@ describe('prepareClientBootstrap', () => {
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
 
-  it('reloads once when the deployed version changes', async () => {
+  it('triggers delta service-worker update without wiping Workbox caches when the deployed version changes', async () => {
+    const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
+    (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
+      workboxRegistration,
+    ]);
     mockGetLocalStorageItem.mockReturnValue('deploy-001');
 
     const { firebaseConfigCacheKey, bootstrapRecoveryKey, postDeployRecentRecordRefreshKey } =
@@ -204,7 +210,9 @@ describe('prepareClientBootstrap', () => {
 
     expect(result).toEqual({ status: 'reload', reason: 'version-change' });
     expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
-    expect(mockCachesDelete).toHaveBeenCalledWith('static-v1');
+    expect(workboxRegistration.update).toHaveBeenCalledTimes(1);
+    expect(workboxRegistration.unregister).not.toHaveBeenCalled();
+    expect(mockCachesDelete).not.toHaveBeenCalled();
     expect(localStorage.getItem(firebaseConfigCacheKey)).toBeNull();
     expect(sessionStorage.getItem(bootstrapRecoveryKey)).toBe('version-change');
     expect(

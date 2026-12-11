@@ -160,6 +160,8 @@ const sanitizeTelemetryErrorMessage = errorMessage => {
   return sanitized.replace(/\s{2,}/g, ' ').slice(0, 240);
 };
 
+const FUNCTIONS_TELEMETRY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 /**
  * @param {{
  *   firestore: FirestoreLike,
@@ -201,6 +203,7 @@ const recordAuthorityTelemetry = async ({
     const changedPaths = collectChangedPaths(syncContract);
     const safeAuthority = authority || emptyAuthority;
     const safeCoverage = coverage || emptyCoverage;
+    const nowMs = Date.now();
     await firestore
       .collection('hospitals')
       .doc(HOSPITAL_ID)
@@ -209,7 +212,7 @@ const recordAuthorityTelemetry = async ({
         service: 'dailyRecordWriteAuthority',
         operation,
         hospitalId: HOSPITAL_ID,
-        durationMs: Date.now() - startedAt,
+        durationMs: nowMs - startedAt,
         // Fases del handler: separa autenticación, transacción (con reintentos)
         // e historial post-commit para poder atacar la tajada dominante.
         timings: timings || null,
@@ -220,7 +223,8 @@ const recordAuthorityTelemetry = async ({
         // .add() fallaba silenciosamente — por eso nunca hubo telemetría de éxito.
         errorCode: errorCode ?? null,
         errorMessage: sanitizeTelemetryErrorMessage(errorMessage),
-        timestamp: new Date().toISOString(),
+        timestamp: new Date(nowMs).toISOString(),
+        expireAt: new Date(nowMs + FUNCTIONS_TELEMETRY_TTL_MS),
         context: {
           date,
           mode,
