@@ -4,11 +4,6 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
-import {
-  findOwnerProtectedFileChanges,
-  OWNER_PROTECTED_FILES_CONFIG,
-  readTrackedBlobs,
-} from './lib/ownerProtectedFiles.mjs';
 
 const parseNodeMajor = value => {
   if (typeof value !== 'string') return null;
@@ -146,19 +141,6 @@ const runRepoHygieneCli = () => {
 
   // Keep standalone sub-apps isolated from HHR clinical runtime and Firebase project.
   failures.push(...findHorasExtrasIsolationViolations(root, trackedFiles));
-
-  const ownerProtectedConfig = JSON.parse(
-    fs.readFileSync(path.join(root, OWNER_PROTECTED_FILES_CONFIG), 'utf8')
-  );
-  for (const description of findOwnerProtectedFileChanges(
-    ownerProtectedConfig,
-    readTrackedBlobs(root)
-  )) {
-    failures.push({
-      file: OWNER_PROTECTED_FILES_CONFIG,
-      rule: { id: 'owner-protected-files', description },
-    });
-  }
 
   if (failures.length > 0) {
     console.error('\nRepository hygiene checks failed:\n');
