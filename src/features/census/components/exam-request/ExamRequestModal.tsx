@@ -137,14 +137,12 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
       printable={true}
       title={
         <span className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-md shadow-emerald-500/20">
-            <FlaskConical size={16} />
+          <span className="flex size-7 items-center justify-center rounded-md bg-teal-50 text-teal-700">
+            <FlaskConical size={15} />
           </span>
           <span className="flex flex-col leading-tight">
-            <span className="text-[15px] font-bold tracking-tight text-slate-800">
-              {shellModel.title}
-            </span>
-            <span className="text-[11px] font-medium text-slate-400">{shellModel.subtitle}</span>
+            <span className="text-sm font-semibold text-slate-800">{shellModel.title}</span>
+            <span className="text-[11px] font-normal text-slate-400">{shellModel.subtitle}</span>
           </span>
         </span>
       }
@@ -152,7 +150,6 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
       variant="white"
       dataModule="exam-request"
       dataTestId="exam-request-modal"
-      className="!rounded-2xl ring-1 ring-black/[0.03]"
       bodyClassName="max-h-[90vh] overflow-y-auto px-5 py-4"
       headerActions={
         orderCount > 0 && (
@@ -166,7 +163,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
                   ? `Imprime las ${orderCount} órdenes en un solo documento, una página por paciente`
                   : undefined
             }
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 px-4 py-2 text-[13px] font-semibold text-white shadow-md shadow-emerald-600/25 transition-all hover:from-emerald-600 hover:to-emerald-700 hover:shadow-lg hover:shadow-emerald-600/30 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
           >
             <Printer size={14} />
             {signing.busy
@@ -199,21 +196,21 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
 
       {/* Patient info banner */}
       {orderCount > 0 && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 via-emerald-50/40 to-transparent px-4 py-3 print:hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-            <UserRound size={16} />
+        <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 print:hidden">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500">
+            <UserRound size={13} />
           </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-            <span className="font-semibold text-slate-700">{shellModel.patientName}</span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="font-semibold text-slate-800">{shellModel.patientName}</span>
             {shellModel.patientRut && (
               <>
-                <span className="text-slate-400">|</span>
-                <span className="text-slate-500">{shellModel.patientRut}</span>
+                <span className="text-slate-300">·</span>
+                <span className="tabular-nums text-slate-500">{shellModel.patientRut}</span>
               </>
             )}
             {shellModel.patientPathology && (
               <>
-                <span className="text-slate-400">|</span>
+                <span className="text-slate-300">·</span>
                 <span
                   className="max-w-[260px] truncate text-slate-500"
                   title={shellModel.patientPathology}
@@ -223,7 +220,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
               </>
             )}
             {shellModel.patientBedName && (
-              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span className="ml-auto inline-flex items-center rounded bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">
                 {shellModel.patientBedName}
               </span>
             )}
@@ -257,19 +254,17 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
       )}
 
       {orderCount > 0 && signatureUid && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2 text-[12px] print:hidden">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs print:hidden">
           <div className="flex flex-wrap items-center gap-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Firma y timbre
-            </span>
+            <span className="text-[11px] font-medium text-slate-500">Firma y timbre</span>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
               <input
                 type="checkbox"
                 checked={signing.signature.include}
                 onChange={event => signing.signature.setInclude(event.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
               />
-              <PenLine size={13} className="text-slate-500" />
+              <PenLine size={13} className="text-slate-400" />
               <span className="font-medium">Firma</span>
               {signing.signature.saved.status === 'none' && !signing.signature.localUrl && (
                 <span className="text-[11px] text-slate-400">(sin guardar)</span>
@@ -280,9 +275,9 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
                 type="checkbox"
                 checked={signing.stamp.include}
                 onChange={event => signing.stamp.setInclude(event.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
               />
-              <Stamp size={13} className="text-slate-500" />
+              <Stamp size={13} className="text-slate-400" />
               <span className="font-medium">Timbre</span>
               {signing.stamp.saved.status === 'none' && !signing.stamp.localUrl && (
                 <span className="text-[11px] text-slate-400">(sin guardar)</span>
@@ -292,7 +287,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
           <div className="flex flex-wrap items-center gap-2">
             {signing.hasAnyAsset && (
               <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                <Move size={11} className="text-emerald-600" />
+                <Move size={11} className="text-teal-600" />
                 Arrastra y redimensiona en la hoja
               </span>
             )}
@@ -303,7 +298,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
                   setSignatureTransform(DEFAULT_LAB_SIGNATURE_TRANSFORM);
                   setStampTransform(DEFAULT_LAB_STAMP_TRANSFORM);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
               >
                 <RotateCcw size={11} />
                 Restablecer posición
@@ -312,7 +307,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
             <button
               type="button"
               onClick={() => setSignatureDialogOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
             >
               <PenLine size={12} />
               Configurar firma y timbre
