@@ -1,33 +1,4 @@
-/**
- * Email Constants and Builders
- *
- * ## EMAIL FORMAT SPECIFICATION
- *
- * The census email is sent in **PLAIN TEXT** format for maximum compatibility.
- *
- * **Structure:**
- * ```
- * Estimados.
- *
- * Junto con saludar, envío adjunto planilla estadística de pacientes
- * hospitalizados correspondiente al día X de [mes] de [año].
- *
- * Clave Excel: XXXX (4-digit monthly PIN)
- *
- * Saludos cordiales
- *
- * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ (Unicode separator)
- * [Nurse Names from Census]
- * Enfermería - Servicio Hospitalizados
- * Hospital Hanga Roa
- * Anexo MINSAL 328388
- * ```
- *
- * **Important:**
- * - PIN is a 4-digit number generated deterministically from the month
- * - Nurse signature comes from `nursesSignature` parameter (typically from Census)
- * - Plain text format ensures compatibility with all email clients
- */
+// The server inserts the per-send Excel password into the final plain-text message.
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
 // Recipients should be configured via admin panel or passed explicitly

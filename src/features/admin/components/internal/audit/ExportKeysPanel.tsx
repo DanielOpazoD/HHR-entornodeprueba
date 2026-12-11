@@ -80,10 +80,9 @@ export const ExportKeysPanel: React.FC = () => {
             <Key className="text-white" size={24} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Claves de Exportación Excel</h3>
+            <h3 className="text-lg font-bold text-slate-900">Historial de claves de Excel</h3>
             <p className="text-sm text-slate-500">
-              Registro permanente de contraseñas usadas en archivos exportados. Guardadas
-              automáticamente en Firestore.
+              Las claves de los nuevos censos se incluyen en el correo de cada envío.
             </p>
           </div>
         </div>
@@ -93,10 +92,7 @@ export const ExportKeysPanel: React.FC = () => {
         {passwords.length === 0 ? (
           <div className="text-center py-12">
             <Key size={48} className="mx-auto text-slate-200 mb-4" />
-            <p className="text-slate-500 font-medium">No hay claves registradas aún</p>
-            <p className="text-slate-400 text-sm mt-1">
-              Las claves se guardan automáticamente al enviar correos o descargar archivos Excel.
-            </p>
+            <p className="text-slate-500 font-medium">No hay claves anteriores</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

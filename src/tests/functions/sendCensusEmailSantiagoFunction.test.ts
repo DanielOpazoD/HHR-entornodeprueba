@@ -259,7 +259,6 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         message: 'Correo enviado correctamente.',
         gmailId: 'gmail-999',
         censusDate: '2026-05-02',
-        exportPassword: '123456',
       });
     });
 
@@ -280,22 +279,15 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     );
     expect(runtime.reserveCensusEmailDiagnoses).toHaveBeenCalledTimes(2);
     expect(encryptWorkbook).toHaveBeenCalledWith(expect.any(Buffer), '123456');
-    // By default (CENSUS_EMAIL_INCLUDE_PIN unset -> 'false'), the password is NEVER placed in
-    // the same email body as the encrypted PHI attachment.
     expect(sendGmail).toHaveBeenCalledWith(
       expect.objectContaining({
         recipients: ['jefe@hospitalhangaroa.cl'],
         subject: 'Censo diario 2026-05-02',
-        body: 'Adjunto censo.\n\nSaludos cordiales,',
+        body: 'Adjunto censo.\n\nClave Excel: 123456\n\nSaludos cordiales,',
         attachment: expect.objectContaining({
           filename: 'Censo diario HHR 2026-05-02.xlsx',
           contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         }),
-      })
-    );
-    expect(sendGmail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.not.stringContaining('123456'),
       })
     );
 
@@ -357,6 +349,11 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
       ).toBe(200);
     });
     expect(sendGmail).toHaveBeenCalledTimes(1);
+    expect(sendGmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: 'Cuerpo por defecto\n\nClave Excel: 123456\n\nSaludos cordiales,',
+      })
+    );
 
     // Admin override allows external recipients and never retries blindly on Gmail timeout
     const timeoutGmail = vi
@@ -367,7 +364,6 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
       createDeps({
         resolveRoleForEmail: vi.fn(async () => 'admin'),
         sendGmail: timeoutGmail,
-        env: { CENSUS_EMAIL_INCLUDE_PIN: 'true' },
       }),
       async endpoint => {
         expect(
@@ -399,6 +395,15 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     );
     // 1 successful admin call + 1 single-attempt timeout failure (never 3 retries!)
     expect(timeoutGmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('replaces pasted keys, including duplicates, and keeps the edited signature', () => {
+    expect(
+      ensurePinInEmailBody(
+        'Hola\r\nClave Excel: anterior\r\nclave excel: otra\r\n━━━\r\nEquipo',
+        'nueva'
+      )
+    ).toBe('Hola\n\nClave Excel: nueva\n\n━━━\r\nEquipo');
   });
 
   it('builds RFC-2045 multipart/mixed MIME messages with attachment and places PIN before signature', () => {

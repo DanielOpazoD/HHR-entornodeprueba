@@ -3,8 +3,6 @@
  *
  * Generates a high-entropy random password for encrypted census Excel exports.
  * This module has NO Firebase dependencies and can be used in both browser and Node.js.
- *
- * For Firestore persistence, use exportPasswordService.ts instead.
  */
 
 const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

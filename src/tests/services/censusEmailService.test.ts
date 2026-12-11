@@ -12,10 +12,6 @@ vi.mock('@/services/integrations/censusEmailNetworkClient', () => ({
   sendCensusEmailRequest: vi.fn(),
 }));
 
-vi.mock('@/services/security/exportPasswordService', () => ({
-  savePasswordToFirestore: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('@/services/integrations/censusEmailSendPolicy', () => ({
   assertCensusEmailSendingAllowed: vi.fn(),
 }));
@@ -25,7 +21,6 @@ vi.mock('@/services/integrations/censusEmailRequestPayload', () => ({
 }));
 
 import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
-import { savePasswordToFirestore } from '@/services/security/exportPasswordService';
 import {
   resolveCensusEmailRecipients,
   triggerCensusEmail,
@@ -36,7 +31,7 @@ describe('censusEmailService', () => {
     vi.clearAllMocks();
   });
 
-  it('returns a validated email response payload and persists the email export password', async () => {
+  it('discards export passwords returned by legacy servers', async () => {
     vi.mocked(sendCensusEmailRequest).mockResolvedValue({
       json: async () => ({
         success: true,
@@ -55,19 +50,12 @@ describe('censusEmailService', () => {
         userEmail: 'admin@hospital.cl',
         userRole: 'admin',
       })
-    ).resolves.toEqual(
-      expect.objectContaining({
-        success: true,
-        message: 'Correo enviado',
-        gmailId: 'gmail-123',
-      })
-    );
-    expect(savePasswordToFirestore).toHaveBeenCalledWith(
-      '2026-03-14',
-      'secret',
-      'admin@hospital.cl',
-      'email'
-    );
+    ).resolves.toEqual({
+      success: true,
+      message: 'Correo enviado',
+      gmailId: 'gmail-123',
+      censusDate: '2026-03-14',
+    });
   });
 
   it('returns explicit recipients when provided and falls back to defaults otherwise', () => {
