@@ -79,7 +79,6 @@ export const OFFLINE_BOOT_CHUNKS = [
 // Any new feature chunk NOT reachable from boot or this allowlist stays network-only by default.
 export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   // Consolidated offline runtime workflow bundles
-  'offline-persistence-runtime',
   'offline-census-modals',
   'clinical-library-offline',
   // Offline persistence, sync queue, audit and error log sinks (SAVE-01..SAVE-06)

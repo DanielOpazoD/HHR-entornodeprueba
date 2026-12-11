@@ -80,13 +80,9 @@ const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
 const CLINICAL_LIBRARY_OFFLINE_PATTERN =
   /\/src\/features\/clinical-library\/components\/(?:LibraryExitConfirmation|tools\/(?:ToolFrame|ToolField|FluidBalanceDetail|TransferCoverTool|CriticalMedicationsTool|InfusionCalculatorTool|DosingCalculatorTool|ScoresTool))\.tsx$/;
 
-// Offline-guaranteed census row/device/detail dialogs & popovers (all lazy-opened after census paint).
+// Offline-guaranteed leaf census row/device/detail dialogs & popovers (never statically imported by app shell).
 const OFFLINE_CENSUS_MODALS_PATTERN =
-  /\/src\/features\/census\/components\/(?:demographics\/|device-selector\/|PatientHistoryModal\.tsx|StaffShiftDetailsModal\.tsx|CensusEmptyBedAdmissionModals\.tsx|patient-row\/(?:PatientRowModals|PatientActionMenuPanel|DeliveryRoutePopoverPanel|VitalsDetailModal|ScoresDetailModal|ClinicalAlertsModal)\.tsx)|\/src\/components\/(?:layout\/UserMenuPanel|ui\/ConfirmDialogRenderer)\.tsx|\/src\/context\/TableConfigContext\.tsx/;
-
-// Offline persistence, outbox and audit runtime modules (dynamically loaded after auth, precached together).
-const OFFLINE_PERSISTENCE_RUNTIME_PATTERN =
-  /\/src\/(?:services\/repositories\/dailyRecord(?:Repository(?:Write|Read|Sync|Initialization|Adoption)Service|DeletionService|RemoteLoader)|services\/storage\/sync\/dexie(?:DailyRecordOutbox|SyncQueueAuthorityAck)|services\/storage\/indexeddb\/indexedDbErrorLogService|services\/audit\/(?:auditService|auditConnectionTracker)|application\/audit\/writeAuditEventUseCase|application\/ports\/auditPort)\.ts$/;
+  /\/src\/features\/census\/components\/(?:demographics\/|device-selector\/|PatientHistoryModal\.tsx|StaffShiftDetailsModal\.tsx|CensusEmptyBedAdmissionModals\.tsx|patient-row\/(?:PatientRowModals|PatientActionMenuPanel|DeliveryRoutePopoverPanel|VitalsDetailModal|ScoresDetailModal|ClinicalAlertsModal)\.tsx)$/;
 
 const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
   chunk: string;
@@ -101,28 +97,23 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
       '/src/schemas/',
       '/src/shared/',
       '/src/types/',
+      '/src/services/repositories/contracts/',
     ],
   },
   {
+    // Leaf offline services strictly above Layer 0 and strictly below repositories/indexeddb/UI shell
+    // (guarantees zero chunk cycles with local-record-store, firestoreDatabaseProvider, or app-authenticated-shell).
     chunk: 'offline-shared-services',
     prefixes: [
-      '/src/services/repositories/',
-      '/src/services/storage/firestore/',
-      '/src/services/storage/sync/',
       '/src/services/utils/',
       '/src/services/calculations/',
       '/src/services/staff/',
-      '/src/services/audit/',
-      '/src/services/observability/',
-      '/src/services/session/',
-      '/src/services/census/',
-      '/src/services/handoff/',
-      '/src/services/records/',
-      '/src/services/clinical-checklists/',
+      '/src/services/terminology/',
       '/src/services/print/',
       '/src/services/table/',
-      '/src/services/sync/',
-      '/src/application/ports/',
+      '/src/services/observability/',
+      '/src/services/session/',
+      '/src/services/handoff/',
     ],
   },
   {
@@ -308,6 +299,9 @@ export const chunkForModule = (
   ) {
     return 'firestoreDatabaseProvider';
   }
+  if (normalizedId.endsWith('/src/services/storage/firestore/firestoreCatalogService.ts')) {
+    return 'firestoreCatalogService';
+  }
   if (SHARED_RUNTIME_LOADERS.some(has)) return 'shared-runtime-loaders';
   if (
     has('/src/features/rayen-import/domain/enrichReportOnlyDischarges.ts') ||
@@ -337,9 +331,6 @@ export const chunkForModule = (
     }
     if (OFFLINE_CENSUS_MODALS_PATTERN.test(normalizedWithoutQuery)) {
       return 'offline-census-modals';
-    }
-    if (OFFLINE_PERSISTENCE_RUNTIME_PATTERN.test(normalizedWithoutQuery)) {
-      return 'offline-persistence-runtime';
     }
     const shared = resolveOfflineSharedChunk(moduleId, normalizedId, graph);
     if (shared) return shared;
