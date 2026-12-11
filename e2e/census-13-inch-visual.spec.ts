@@ -316,8 +316,8 @@ test('keeps toolbar cards at their own height when opening monthly CUDYR', async
       await page
         .getByTestId('census-summary-switcher')
         .evaluate(el => el.getBoundingClientRect().height)
-    ).toBe(84);
-    expect(after).toEqual([84, 84, 84]);
+    ).toBe(76);
+    expect(after).toEqual([76, 76, 76]);
     const footer = page.getByTestId('cudyr-indicator-footer');
     await expect(footer).toBeVisible();
     expect(

@@ -108,9 +108,9 @@
   .census-toolbar .census-toolbar-card,
   .census-toolbar [data-testid='rayen-operations-bar'],
   .census-toolbar [data-testid='rayen-operations-loading'] {
-    height: 84px;
-    min-height: 84px;
-    border-radius: 10px;
+    height: 76px;
+    min-height: 76px;
+    border-radius: 8px;
     border-color: #e2e8f0;
     box-shadow: none;
   }

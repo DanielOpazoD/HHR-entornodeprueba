@@ -96,15 +96,15 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
         aria-haspopup={hasMenuItems ? 'menu' : undefined}
         aria-expanded={hasMenuItems ? isOpen : undefined}
         className={clsx(
-          'hhr-navbar-brand flex items-center gap-2 sm:gap-3 py-1 px-2 sm:px-3 rounded-xl transition-all duration-200',
-          hasMenuItems ? 'hover:bg-white/[0.07]' : 'cursor-default'
+          'hhr-navbar-brand flex items-center gap-2 py-0.5 px-1.5 sm:px-2 rounded-lg transition-colors duration-150',
+          hasMenuItems ? 'hover:bg-white/[0.08]' : 'cursor-default'
         )}
       >
-        <div className="bg-white/[0.1] p-1.5 rounded-xl backdrop-blur-sm ring-1 ring-white/[0.08]">
-          <img src="/images/logos/logo_HHR.svg" alt="HHR" className="w-7 h-7 object-contain" />
+        <div className="bg-white/[0.1] p-1 rounded-lg ring-1 ring-white/[0.08]">
+          <img src="/images/logos/logo_HHR.svg" alt="HHR" className="w-6 h-6 object-contain" />
         </div>
         <div className="hidden text-left sm:block">
-          <span className="block text-sm font-display font-bold leading-tight tracking-tight text-white/95">
+          <span className="block text-[13px] font-display font-semibold leading-tight tracking-tight text-white/95">
             Hospital Hanga Roa
           </span>
         </div>

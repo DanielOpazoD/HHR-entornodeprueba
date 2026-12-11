@@ -210,7 +210,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
       data-app-top-bar
       inert={isLoading || undefined}
       aria-busy={isLoading || undefined}
-      className="hhr-date-strip bg-white border-b border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.06)] sticky z-40 print:hidden flex items-center"
+      className="hhr-date-strip bg-white border-b border-slate-200/80 sticky z-40 print:hidden flex items-center"
       style={{ transform: 'translateZ(0)' }}
     >
       <div className="hhr-date-strip-inner mx-auto px-3 sm:px-5 py-0.5 w-full flex items-center">

@@ -219,7 +219,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
 
   return (
     <div
-      className={`h-full min-h-20 w-full rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+      className={`h-full min-h-[76px] w-full rounded-lg border border-slate-200/90 bg-white ${
         connectionMonitorOpen ? 'relative z-[70]' : ''
       }`}
       data-testid="rayen-operations-bar"
@@ -276,7 +276,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             aria-label={`Abrir historial de sincronización del día, ${history.length} eventos`}
             title={`Historial de sincronización · ${history.length} evento${history.length === 1 ? '' : 's'}`}
             data-testid="rayen-sync-history-button"
-            className="relative inline-flex size-8 min-h-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+            className="relative inline-flex size-7 min-h-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
           >
             <History size={14} aria-hidden="true" />
             {queueAttention && (
