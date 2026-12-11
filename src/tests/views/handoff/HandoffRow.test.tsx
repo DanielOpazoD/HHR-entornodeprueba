@@ -140,6 +140,7 @@ describe('HandoffRow', () => {
       </table>
     );
     expect(screen.getByText('Test Event')).toBeInTheDocument();
+    expect(screen.getByText(PatientStatus.ESTABLE)).toBeInTheDocument();
   });
 
   it('skips re-rendering unchanged HandoffRows through HandoffPatientTable on sync, staff, or sibling bed updates', () => {

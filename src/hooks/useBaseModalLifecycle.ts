@@ -112,7 +112,7 @@ export const resolveBaseModalLifecycleDependencies = (
 });
 
 const focusFirstModalElement = (
-  modalRef: React.RefObject<HTMLDivElement | null>,
+  modalRef: React.RefObject<HTMLElement | null>,
   initialFocusRef: React.RefObject<HTMLElement | null> | undefined,
   runtimeDocument: Document | null
 ) => {
@@ -134,7 +134,7 @@ const focusFirstModalElement = (
 
 const trapModalTabNavigation = (
   event: KeyboardEvent,
-  modalRef: React.RefObject<HTMLDivElement | null>,
+  modalRef: React.RefObject<HTMLElement | null>,
   runtimeDocument: Document | null,
   onSegmentedNativeTab?: (direction: 'forward' | 'backward', from: HTMLElement) => void
 ) => {
@@ -199,7 +199,7 @@ const shouldConfirmOnEnter = (target: EventTarget | null): boolean => {
   return tag !== 'TEXTAREA' && tag !== 'BUTTON' && tag !== 'A' && tag !== 'SELECT';
 };
 
-export const useBaseModalLifecycle = ({
+export const useBaseModalLifecycle = <TElement extends HTMLElement = HTMLDivElement>({
   isOpen,
   onClose,
   onConfirm,
@@ -216,7 +216,7 @@ export const useBaseModalLifecycle = ({
   closeOnEscape?: boolean;
   lifecycleDependencies?: BaseModalLifecycleDependencies;
 }) => {
-  const modalRef = React.useRef<HTMLDivElement>(null);
+  const modalRef = React.useRef<TElement>(null);
   const onCloseRef = React.useRef(onClose);
   const onConfirmRef = React.useRef(onConfirm);
   const closeOnEscapeRef = React.useRef(closeOnEscape);

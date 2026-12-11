@@ -43,7 +43,7 @@ export const HandoffDiagnosisCell: React.FC<HandoffDiagnosisCellProps> = ({
         : 'green';
   const canToggleEvents = !isSubRow && (Boolean(onClinicalEventAdd) || hasEvents);
   const shouldRenderEventsPanel = showEvents && canManageEvents;
-  const showStatusBadge = !showEvents;
+  const showStatusBadge = Boolean(patient.status);
 
   return (
     <td className="p-1.5 border-r border-slate-200/60 w-[220px] text-slate-700 align-top relative print:w-20 print:text-[10px] print:leading-tight print:p-1">

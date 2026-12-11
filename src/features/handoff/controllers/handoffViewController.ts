@@ -16,8 +16,8 @@ export const resolveHandoffTitle = (selectedShift: ShiftType): string =>
 
 export const resolveHandoffTableHeaderClass = (selectedShift: ShiftType): string =>
   selectedShift === 'day'
-    ? 'bg-medical-50 bg-gradient-to-b from-sky-50 to-sky-100/60 text-sky-900 text-[10px] uppercase tracking-[0.06em] font-semibold border-b border-sky-200/60'
-    : 'bg-slate-100 bg-gradient-to-b from-slate-50 to-slate-100/80 text-slate-500 text-[10px] uppercase tracking-[0.06em] font-semibold border-b border-slate-200/60';
+    ? 'bg-slate-50 text-slate-600 text-[11px] font-medium border-b border-slate-200'
+    : 'bg-slate-100 text-slate-600 text-[11px] font-medium border-b border-slate-200';
 
 interface ResolveHandoffNovedadesValueParams {
   selectedShift: ShiftType;

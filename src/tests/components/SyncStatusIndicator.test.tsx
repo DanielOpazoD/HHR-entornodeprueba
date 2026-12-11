@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SyncStatusIndicator } from '@/components/layout/SyncStatusIndicator';
+import { OperationalSyncBanner } from '@/components/ui/OperationalSyncBanner';
+import { subscribeOpenLocalSyncQueue } from '@/shared/runtime/localSyncQueueEvent';
 
 const mockUseDailyRecordStatus = vi.hoisted(() => vi.fn());
 
@@ -25,14 +27,33 @@ describe('layout SyncStatusIndicator', () => {
     }
   );
 
-  it('shows a visible local-only status indicator when changes are pending sync', () => {
+  it('shows a clickable local-only status button that opens the local sync queue', () => {
     mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'local', lastSyncTime: null });
+    const onOpenQueue = vi.fn();
+    const unsubscribe = subscribeOpenLocalSyncQueue(onOpenQueue);
 
     render(<SyncStatusIndicator />);
 
     const indicator = screen.getByTestId('sync-status-indicator-slot');
+    expect(indicator.tagName).toBe('BUTTON');
     expect(indicator).not.toHaveClass('invisible');
     expect(screen.getByText('Local')).toBeInTheDocument();
+
+    fireEvent.click(indicator);
+    expect(onOpenQueue).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('opens the local sync queue when clicking an error status indicator', () => {
+    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'error', lastSyncTime: null });
+    const onOpenQueue = vi.fn();
+    const unsubscribe = subscribeOpenLocalSyncQueue(onOpenQueue);
+
+    render(<SyncStatusIndicator />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Error:/i }));
+    expect(onOpenQueue).toHaveBeenCalledOnce();
+    unsubscribe();
   });
 
   it('uses the same reserved width while saving', () => {
@@ -45,5 +66,27 @@ describe('layout SyncStatusIndicator', () => {
     expect(indicator).toHaveClass('sm:w-[88px]');
     expect(indicator).not.toHaveClass('invisible');
     expect(screen.getByText('Guardando')).toBeInTheDocument();
+  });
+});
+
+describe('OperationalSyncBanner', () => {
+  it('uses role="alert" on errors and opens the local sync queue from its button', () => {
+    const onOpenQueue = vi.fn();
+    const unsubscribe = subscribeOpenLocalSyncQueue(onOpenQueue);
+
+    render(
+      <OperationalSyncBanner
+        visible
+        label="Error de sincronización"
+        message="Revisa la cola local."
+        severity="error"
+        showLocalQueueAction
+      />
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/Error de sincronización/);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver cola local' }));
+    expect(onOpenQueue).toHaveBeenCalledOnce();
+    unsubscribe();
   });
 });

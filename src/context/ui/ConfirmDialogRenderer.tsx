@@ -32,21 +32,15 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
   const variantStyles = {
     danger: {
       icon: 'text-red-600',
-      bg: 'bg-red-50',
-      border: 'border-red-200',
       button: 'bg-red-600 hover:bg-red-700 text-white',
     },
     warning: {
       icon: 'text-amber-600',
-      bg: 'bg-amber-50',
-      border: 'border-amber-200',
       button: 'bg-amber-700 hover:bg-amber-800 text-white',
     },
     info: {
-      icon: 'text-blue-600',
-      bg: 'bg-blue-50',
-      border: 'border-blue-200',
-      button: 'bg-blue-600 hover:bg-blue-700 text-white',
+      icon: 'text-teal-700',
+      button: 'bg-teal-700 hover:bg-teal-800 text-white',
     },
   };
 
@@ -65,7 +59,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 animate-fade-in no-print"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[1px] animate-fade-in no-print"
       onClick={e => {
         if (e.target === e.currentTarget && !dialog.isAlert) {
           onCancel();
@@ -75,16 +69,14 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`flex max-h-[calc(100dvh-32px)] w-full max-w-sm flex-col overflow-hidden rounded-xl border bg-white shadow-xl ${styles.border} animate-scale-in`}
+        className="flex max-h-[calc(100dvh-32px)] w-full max-w-sm flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg animate-scale-in"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={messageId}
         onClick={e => e.stopPropagation()}
       >
-        <div
-          className={`flex shrink-0 items-center gap-2 border-b px-4 py-3 ${styles.bg} ${styles.border}`}
-        >
+        <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">
           {dialog.variant === 'info' ? (
             <Info className={`shrink-0 ${styles.icon}`} size={18} aria-hidden="true" />
           ) : (
@@ -97,7 +89,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-white/70 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600"
+              className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
               aria-label="Cerrar diálogo"
             >
               <X size={16} aria-hidden="true" />
@@ -128,12 +120,12 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
             </div>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3">
           {!dialog.isAlert && (
             <button
               type="button"
               onClick={onCancel}
-              className="min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600"
+              className="min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
               autoFocus={isDangerConfirm}
             >
               {dialog.cancelText}
@@ -143,7 +135,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={!isInputValid}
-            className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-medical-600 ${styles.button} ${!isInputValid ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${styles.button} ${!isInputValid ? 'opacity-50 cursor-not-allowed' : ''}`}
             autoFocus={shouldAutoFocusConfirm}
           >
             {dialog.confirmText}

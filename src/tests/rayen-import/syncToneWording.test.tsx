@@ -418,7 +418,6 @@ describe('sync dialogs rendered calm tone', () => {
       />
     );
     const details = screen.getByTestId('rayen-local-sync-details');
-    fireEvent.click(details.querySelector('summary')!);
     expect(renderedAlarmClasses(details)).toEqual([]);
     expect(details.textContent ?? '').not.toMatch(DIALOG_FAILURE);
     view.unmount();

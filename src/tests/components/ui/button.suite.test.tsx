@@ -193,6 +193,31 @@ describe('DebouncedInput', () => {
       // blur from the previous session does not leak.
       expect(handleChange).toHaveBeenCalledTimes(1);
     });
+
+    it('flushes a pending user edit on unmount by default and skips flush when flushOnUnmount is false', () => {
+      const handleFlush = vi.fn();
+      const first = render(<DebouncedInput value="A" onChange={handleFlush} debounceMs={500} />);
+      const firstInput = screen.getByRole('textbox') as HTMLInputElement;
+      fireEvent.focus(firstInput);
+      fireEvent.change(firstInput, { target: { value: 'AB' } });
+      first.unmount();
+      expect(handleFlush).toHaveBeenCalledExactlyOnceWith('AB');
+
+      const handleDiscard = vi.fn();
+      const second = render(
+        <DebouncedInput
+          value="A"
+          onChange={handleDiscard}
+          debounceMs={500}
+          flushOnUnmount={false}
+        />
+      );
+      const secondInput = screen.getByRole('textbox') as HTMLInputElement;
+      fireEvent.focus(secondInput);
+      fireEvent.change(secondInput, { target: { value: 'AC' } });
+      second.unmount();
+      expect(handleDiscard).not.toHaveBeenCalled();
+    });
   });
 });
 

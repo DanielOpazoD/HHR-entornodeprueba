@@ -95,8 +95,12 @@ const HandoffSharedChecklist: React.FC<HandoffSharedChecklistProps> = ({
   readOnly,
   inline = false,
 }) => {
+  const [codeError, setCodeError] = React.useState<string | null>(null);
   const inputClass =
     'handoff-review-input h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500';
+
+  const validateCrashCartCode = (rawValue: string): string | null =>
+    rawValue && !/^[0-9]{8}$/.test(rawValue) ? 'Debe tener 8 dígitos.' : null;
 
   return (
     <div
@@ -123,23 +127,38 @@ const HandoffSharedChecklist: React.FC<HandoffSharedChecklistProps> = ({
           maxLength={8}
           pattern="[0-9]{8}"
           value={data?.crashCartCode || ''}
+          flushOnUnmount={false}
+          aria-invalid={Boolean(codeError) || undefined}
           onChange={value => {
-            if (/^(?:[0-9]{8})?$/.test(value)) onUpdate('crashCartCode', value);
+            const nextError = validateCrashCartCode(value);
+            setCodeError(nextError);
+            if (!nextError) onUpdate('crashCartCode', value);
           }}
           onInput={event => {
             const input = event.currentTarget;
-            input.setCustomValidity(
-              input.value && !/^[0-9]{8}$/.test(input.value)
-                ? 'Ingrese un código de 8 dígitos.'
-                : ''
-            );
+            const nextError = validateCrashCartCode(input.value);
+            setCodeError(nextError);
+            input.setCustomValidity(nextError ? 'Ingrese un código de 8 dígitos.' : '');
           }}
-          onBlur={event => event.currentTarget.reportValidity()}
+          onBlur={event => {
+            const input = event.currentTarget;
+            setCodeError(validateCrashCartCode(input.value));
+            input.reportValidity();
+          }}
           placeholder="8 dígitos"
           disabled={readOnly}
-          className={`${inputClass} w-24`}
+          className={clsx(
+            inputClass,
+            'w-24',
+            codeError && 'border-red-400 focus:border-red-500 focus:ring-red-200'
+          )}
         />
       </label>
+      {codeError && (
+        <span role="alert" className="text-[11px] font-medium text-red-700">
+          {codeError}
+        </span>
+      )}
     </div>
   );
 };

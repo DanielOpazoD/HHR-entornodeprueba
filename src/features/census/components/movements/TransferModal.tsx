@@ -196,7 +196,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       title={isEditing ? 'Editar Traslado' : 'Confirmar Traslado'}
       icon={<Share2 size={16} />}
       size="xl"
-      headerIconColor="text-blue-600"
+      headerIconColor="text-teal-700"
       variant="white"
       bodyClassName="transfer-entry p-4 sm:p-5"
     >
@@ -236,18 +236,18 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               type="button"
               disabled={!canPrepare || loadingPaperwork === paperworkKey}
               onClick={() => void openPaperwork()}
-              className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-left text-blue-900 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:opacity-60"
+              className="flex min-h-14 w-full items-center gap-3 rounded-lg border border-teal-200 bg-teal-50/60 px-3.5 py-2.5 text-left text-teal-900 transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60"
             >
-              <ClipboardList size={20} aria-hidden="true" className="shrink-0" />
+              <ClipboardList size={20} aria-hidden="true" className="shrink-0 text-teal-700" />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold">
+                <span className="block text-sm font-semibold">
                   {loadingPaperwork === paperworkKey
                     ? 'Buscando preparación…'
                     : storedDraft
                       ? 'Retomar formularios'
                       : 'Preparar formularios'}
                 </span>
-                <span className="block text-xs text-blue-900">
+                <span className="block text-xs text-teal-800">
                   {packSummary.documentCount}{' '}
                   {packSummary.documentCount === 1 ? 'documento' : 'documentos'}
                   {storedDraft ? ' · Borrador guardado' : ' para completar y descargar'}
@@ -278,15 +278,15 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           <label className="block text-xs font-medium text-slate-600">
             Diagnóstico de egreso
             <textarea
-              className="mt-1 min-h-20 w-full rounded border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              className="mt-1 min-h-20 w-full rounded-md border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               value={diagnosis || ''}
               onChange={event => onUpdate('diagnosis', event.target.value)}
             />
           </label>
         )}
         {!isEditing && hasClinicalCrib && (
-          <p className="flex items-start gap-2 rounded-md bg-blue-50 p-2 text-sm text-blue-900">
-            <Baby size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <p className="flex items-start gap-2 rounded-lg border border-teal-200/80 bg-teal-50/50 p-2.5 text-xs text-teal-900">
+            <Baby size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-teal-700" />
             <span>
               <strong>Cuna RN detectada.</strong> Se generará un traslado adicional para{' '}
               {clinicalCribName || 'RN'}.

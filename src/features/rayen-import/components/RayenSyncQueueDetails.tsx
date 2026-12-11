@@ -63,13 +63,14 @@ export const RayenSyncQueueDetails: React.FC<{
   return (
     <>
       {(total > 0 || unavailable) && (
-        <details
+        <section
           className="mt-3 border-t border-slate-100 pt-2 text-[11px]"
           data-testid="rayen-local-sync-details"
+          aria-label="Guardado local"
         >
-          <summary className="cursor-pointer font-semibold text-slate-600">
+          <p className="font-semibold text-slate-600">
             Guardado local · {unavailable ? 'por comprobar' : summary}
-          </summary>
+          </p>
           {unavailable && (
             <p className={`mt-1 ${SYNC_TONE.review.text}`}>
               Envíos por comprobar. Vuelve a abrir este panel.
@@ -203,7 +204,7 @@ export const RayenSyncQueueDetails: React.FC<{
               El envío sigue pendiente; vuelve a intentar o revisa el detalle.
             </p>
           )}
-        </details>
+        </section>
       )}
     </>
   );

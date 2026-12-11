@@ -309,6 +309,18 @@ describe('BaseModal.focus', () => {
       expect(onTabHandled).toHaveBeenCalledOnce();
       expect(editor).toHaveFocus();
     });
+
+    it('omits the default max-h-[75vh] cap when bodyClassName supplies its own max-h-* utility', () => {
+      render(
+        <BaseModal isOpen onClose={vi.fn()} title="Tall modal" bodyClassName="p-0 max-h-[90vh]">
+          <div data-testid="tall-body-child">Body</div>
+        </BaseModal>
+      );
+
+      const body = screen.getByTestId('tall-body-child').parentElement;
+      expect(body).toHaveClass('max-h-[90vh]', 'overflow-y-auto');
+      expect(body).not.toHaveClass('max-h-[75vh]');
+    });
   });
 });
 
@@ -596,6 +608,20 @@ describe('DateStripDropdownPanel', () => {
       fireEvent.keyDown(panel, { key: 'Escape' });
       expect(trigger).toHaveFocus();
       expect(panel).not.toBeInTheDocument();
+    });
+
+    it('surfaces emailErrorMessage visibly inside the dropdown panel', () => {
+      render(
+        <EmailDropdown
+          onSendEmail={vi.fn()}
+          emailStatus="error"
+          emailErrorMessage="No se pudo conectar con el servidor de correo."
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar censo' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'No se pudo conectar con el servidor de correo.'
+      );
     });
   });
 });

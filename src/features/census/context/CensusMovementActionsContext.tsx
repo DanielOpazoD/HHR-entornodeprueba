@@ -33,7 +33,10 @@ export const CensusMovementActionsProvider: React.FC<{ children: React.ReactNode
             alert: message => {
               ui.warning('No se pudo deshacer el movimiento', message);
             },
-            warn: patientMovementBrowserRuntime.warn,
+            warn: message => {
+              patientMovementBrowserRuntime.warn?.(message);
+              ui.warning('No se pudo registrar el movimiento', message);
+            },
           }
         : patientMovementBrowserRuntime,
     [ui]

@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { BEDS } from '@/constants/beds';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { useRepositories } from '@/context/RepositoryContext';
 import {
   resolveMoveCopyBedOptions,
@@ -128,16 +129,14 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
       title={type === 'move' ? 'Mover Paciente' : 'Copiar Paciente'}
       icon={type === 'move' ? <Move size={18} /> : <Copy size={18} />}
       size="lg"
-      headerIconColor="text-medical-600"
+      headerIconColor="text-teal-700"
       variant="white"
     >
       <div className="space-y-4">
         {/* Date Selection (Only for Copy) */}
         {type === 'copy' && (
-          <div className="space-y-1 pb-3 border-b border-slate-50">
-            <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-2">
-              Fecha de Destino
-            </label>
+          <div className="space-y-1.5 pb-3 border-b border-slate-100">
+            <label className="block text-[11px] font-medium text-slate-500">Fecha de destino</label>
             <div className="flex gap-2">
               {dateOptions.map(opt => {
                 const isSelected = selectedDate === opt.isoDate;
@@ -145,11 +144,12 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
                 return (
                   <button
                     key={opt.isoDate}
+                    type="button"
                     onClick={() => handleDateSelect(opt.isoDate)}
                     className={clsx(
-                      'flex-1 py-2 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2',
+                      'flex-1 py-2 px-3 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-2',
                       isSelected
-                        ? 'bg-medical-600 text-white border-medical-600 shadow-sm'
+                        ? 'bg-teal-700 text-white border-teal-700'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     )}
                   >
@@ -166,11 +166,9 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
         )}
 
         <div className="space-y-1">
-          <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">
-            Cama de Destino
-          </label>
-          <p className="text-[11px] text-slate-500 mb-2 ml-1">
-            Desde <span className="font-bold text-slate-700">{sourceBedName}</span> hacia:
+          <label className="block text-[11px] font-medium text-slate-500">Cama de destino</label>
+          <p className="text-xs text-slate-500 mb-2">
+            Desde <span className="font-semibold text-slate-700">{sourceBedName}</span> hacia:
           </p>
 
           {isOfflineUnverified && !isTargetLoading && (
@@ -219,22 +217,23 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
                 return (
                   <button
                     key={bed.id}
+                    type="button"
                     onClick={() => !bed.isDisabled && onSetTarget(bed.id)}
                     disabled={bed.isDisabled}
                     className={clsx(
-                      'p-2 rounded-lg border text-left transition-all h-[52px] flex flex-col justify-between group',
+                      'p-2 rounded-lg border text-left transition-colors h-[52px] flex flex-col justify-between group',
                       bed.isSelected
-                        ? 'bg-medical-50 border-medical-500 ring-1 ring-medical-500 shadow-sm'
+                        ? 'bg-teal-50 border-teal-600 ring-1 ring-teal-600'
                         : bed.isDisabled
                           ? 'bg-slate-50 border-slate-100 opacity-60 cursor-not-allowed'
-                          : 'bg-slate-50 border-slate-200 hover:border-medical-300 hover:bg-white'
+                          : 'bg-slate-50 border-slate-200 hover:border-teal-300 hover:bg-white'
                     )}
                   >
                     <div className="flex justify-between items-center w-full">
                       <p
                         className={clsx(
-                          'font-bold text-[11px] truncate',
-                          bed.isSelected ? 'text-medical-800' : 'text-slate-700'
+                          'font-semibold text-[11px] truncate',
+                          bed.isSelected ? 'text-teal-900' : 'text-slate-700'
                         )}
                       >
                         {bed.name}
@@ -248,14 +247,14 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
                               ? 'bg-amber-400'
                               : bed.isUnverified
                                 ? 'bg-slate-400'
-                                : 'bg-emerald-400'
+                                : 'bg-emerald-500'
                         )}
                       />
                     </div>
                     <p
                       className={clsx(
-                        'text-[9px] uppercase tracking-wider font-semibold',
-                        bed.isSelected ? 'text-medical-600' : 'text-slate-400'
+                        'text-[10px] font-medium',
+                        bed.isSelected ? 'text-teal-700' : 'text-slate-400'
                       )}
                     >
                       {bed.statusLabel}
@@ -268,17 +267,15 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-4 flex justify-end items-center gap-3 border-t border-slate-50">
-          <button
-            onClick={onClose}
-            className="text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" onClick={onClose} className={buttonClassName('ghost', 'sm')}>
             Cancelar
           </button>
           <button
+            type="button"
             disabled={!canConfirm}
             onClick={handleConfirmAction}
-            className="px-5 py-2 bg-medical-600 text-white rounded-lg text-xs font-bold shadow-md shadow-medical-600/10 hover:bg-medical-700 transition-all transform active:scale-95 disabled:opacity-50 disabled:transform-none"
+            className={buttonClassName('primary', 'sm')}
           >
             Confirmar {type === 'move' ? 'Movimiento' : 'Copia'}
           </button>

@@ -88,7 +88,7 @@ export const StatusSelect: React.FC<StatusSelectProps> = ({
   }, [open]);
 
   if (isEmpty && !isSubRow) {
-    return <PatientEmptyCell tdClassName="py-0.5 px-0.5 border-r border-slate-200 w-4" />;
+    return <PatientEmptyCell tdClassName="py-0.5 px-0 border-r border-slate-200 w-7" />;
   }
 
   const status = data.status || '';
@@ -103,8 +103,8 @@ export const StatusSelect: React.FC<StatusSelectProps> = ({
   };
 
   return (
-    <td className="py-0.5 px-0.5 border-r border-slate-200 w-4 text-center">
-      <div className="relative inline-flex">
+    <td className="py-0.5 px-0 border-r border-slate-200 w-7 text-center">
+      <div className="relative inline-flex items-center justify-center">
         <button
           ref={buttonRef}
           type="button"
@@ -118,14 +118,21 @@ export const StatusSelect: React.FC<StatusSelectProps> = ({
           }}
           disabled={readOnly}
           className={clsx(
-            'relative inline-flex h-3.5 w-3.5 items-center justify-center rounded-full ring-1 transition-transform',
-            RING_CLASSES[level],
-            !readOnly && 'cursor-pointer hover:scale-110'
+            'group relative inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700',
+            !readOnly && 'cursor-pointer hover:bg-slate-100/80'
           )}
           title={readOnlyReason || (status ? `Estado: ${status}` : 'Sin estado clínico — asignar')}
           aria-label={status ? `Estado: ${status}` : 'Sin estado clínico'}
         >
-          <span className={clsx('h-2 w-2 rounded-full', DOT_CLASSES[level])} />
+          <span
+            className={clsx(
+              'inline-flex h-3.5 w-3.5 items-center justify-center rounded-full ring-1 transition-transform',
+              RING_CLASSES[level],
+              !readOnly && 'group-hover:scale-110'
+            )}
+          >
+            <span className={clsx('h-2 w-2 rounded-full', DOT_CLASSES[level])} />
+          </span>
         </button>
 
         {open &&

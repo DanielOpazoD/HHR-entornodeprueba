@@ -503,6 +503,8 @@ describe('usePatientTransfers', () => {
 
     expect(mockSaveAndUpdate).not.toHaveBeenCalled();
     expect(runtime.warn).toHaveBeenCalledTimes(1);
-    expect(runtime.warn).toHaveBeenCalledWith('Attempted to transfer empty bed: R2');
+    expect(runtime.warn).toHaveBeenCalledWith(
+      'No se puede registrar el traslado: la cama R2 está vacía.'
+    );
   });
 });
