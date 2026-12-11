@@ -205,8 +205,9 @@ describe('PatientInputCells', () => {
 
     // The status is now a colored circle (amber for "De cuidado"), not a text label in the editor.
     const statusButton = screen.getByRole('button', { name: /estado: de cuidado/i });
+    expect(statusButton).toHaveClass('h-7', 'w-7');
     expect(statusButton.querySelector('.bg-amber-400')).toBeInTheDocument();
-    expect(statusButton.closest('td')).toHaveClass('w-4');
+    expect(statusButton.closest('td')).toHaveClass('w-7');
     // And it is no longer part of the diagnosis/specialty editor.
     expect(
       screen.queryByRole('button', { name: /editar estado clínico/i })

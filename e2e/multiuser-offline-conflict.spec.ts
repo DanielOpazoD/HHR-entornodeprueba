@@ -122,7 +122,6 @@ for (const rejection of [
     await expect(page.getByTestId('census-table')).toBeVisible();
     await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
     const details = page.getByTestId('rayen-local-sync-details');
-    await details.locator('summary').first().click();
     await expect(details.getByText('Revisar antes de reenviar')).toBeVisible();
     await expect(details.getByText(/Los cambios siguen guardados en este equipo/)).toBeVisible();
     await expect(details.getByRole('button', { name: 'Reintentar', exact: true })).toHaveCount(0);
@@ -155,7 +154,6 @@ test('withdraws an unnecessary permission-blocked send via one-step confirmation
   await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
   await expect(page.getByText('Envíos descartados')).toHaveCount(0);
   const details = page.getByTestId('rayen-local-sync-details');
-  await details.locator('summary').first().click();
   // A nurse's send for a day whose 48 h already passed: the window, not the account, refused it,
   // and a retry can never succeed, so only the confirmed discard is offered.
   await expect(details.getByText('Guardado local · 1 por revisar')).toBeVisible();
@@ -223,7 +221,6 @@ test('reaches an older blocked send beyond two pages and deletes only that send 
   const [blockedId, ...pendingIds] = await insertSyncTasks(page, [blocked, ...pendingTasks]);
   await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
   const details = page.getByTestId('rayen-local-sync-details');
-  await details.locator('summary').first().click();
   await expect(details.getByText('Guardado local · 24 por enviar · 1 por revisar')).toBeVisible();
   const oldSend = details.getByText('Censo del 22-10-2026');
   await expect(oldSend).toHaveCount(0);
@@ -265,7 +262,6 @@ test('shows a failed recent-send read instead of a healthy empty queue and recov
   await expect(attention).toBeVisible({ timeout: 10_000 });
   await attention.click();
   const details = page.getByTestId('rayen-local-sync-details');
-  await details.locator('summary').first().click();
   await expect(details.getByText('Guardado local · por comprobar')).toBeVisible();
   await expect(details.getByText(/Envíos por comprobar\. Vuelve a abrir este panel/)).toBeVisible();
   await expect(details.getByText('Guardado local · 0 por enviar')).toHaveCount(0);

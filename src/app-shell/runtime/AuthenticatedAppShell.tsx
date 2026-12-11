@@ -33,7 +33,7 @@ import { subscribeOpenLocalSyncQueue } from '@/shared/runtime/localSyncQueueEven
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 
 const LocalSyncQueueModal = lazyWithRetry(() =>
-  import('@/features/rayen-import/public').then(module => ({
+  import('@/features/rayen-import/index').then(module => ({
     default: module.LocalSyncQueueModal,
   }))
 );

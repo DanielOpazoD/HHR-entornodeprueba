@@ -278,7 +278,6 @@ test.describe('Night admission critical sync recovery', () => {
     await pendingSave.click();
     const localSaveDetails = page.getByTestId('rayen-local-sync-details');
     await expect(localSaveDetails).toContainText('Guardado local · 1 por revisar');
-    await localSaveDetails.locator(':scope > summary').click();
     await localSaveDetails.getByRole('button', { name: 'Reintentar', exact: true }).click();
     expect(await page.evaluate(() => navigator.onLine)).toBe(true);
     const retryCall = await syncTransport.nextCall();
