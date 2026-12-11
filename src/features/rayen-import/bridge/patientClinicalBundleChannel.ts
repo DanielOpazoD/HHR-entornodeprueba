@@ -7,6 +7,7 @@ import type {
   RayenDeviceReportResult,
   RayenHistoryScaleEvent,
   RayenHistoryScalesResult,
+  RayenHistoryVitalEvent,
   RayenPatientClinicalBundle,
   RayenScalesFormsResult,
 } from '../contracts/patientClinicalBundle';
@@ -41,6 +42,9 @@ export const mapHistoryScalesPayload = (
   nursingActivity: Array.isArray(data.nursingActivity)
     ? (data.nursingActivity as RayenNursingActivity[])
     : [],
+  ...(Array.isArray(data.vitalEvents)
+    ? { vitalEvents: data.vitalEvents as RayenHistoryVitalEvent[] }
+    : {}),
   effectiveLookbackDays: Number.isFinite(Number(data.effectiveLookbackDays))
     ? Number(data.effectiveLookbackDays)
     : undefined,
@@ -49,7 +53,8 @@ export const mapHistoryScalesPayload = (
   ...decodeClinicalReadFailure(
     data,
     Array.isArray(data.events) &&
-      (data.nursingActivity === undefined || Array.isArray(data.nursingActivity))
+      (data.nursingActivity === undefined || Array.isArray(data.nursingActivity)) &&
+      (data.vitalEvents === undefined || Array.isArray(data.vitalEvents))
       ? undefined
       : 'La extensión no entregó un historial clínico válido.'
   ),
