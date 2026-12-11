@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { A, E, reconnect } from './dayRecordOutboxHarness';
+import { A, E, harnessState, reconnect } from './dayRecordOutboxHarness';
 import {
   local,
   queue,
@@ -10,9 +10,11 @@ import {
   resetDay,
   writeDay,
 } from './dayRecordDaySupport';
+import { applyDailyRecordStaffingCompatibility } from '@/domain/staff/dailyRecordStaffingCompatibility';
 import { getValueAtPath } from '@/services/repositories/conflictResolutionUtils';
+import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { hasUnchangedPatchBase } from '@/services/storage/sync/dailyRecordPatchBase';
-import { DataFactory } from '@/tests/factories/DataFactory';
+import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 beforeEach(() => resetDay('user:synthetic-patch-identity'));
@@ -97,11 +99,11 @@ describe('staffing patch rebase base checks (W22-SAVE-B)', () => {
       nursesDayShift: ['SINTETICA BASE'],
       tensDayShift: ['SINTETICO BASE'],
     });
-    const localRecord = {
+    const localRecord = applyDailyRecordStaffingCompatibility({
       ...base,
       nursesDayShift: ['SINTETICA A'],
       ...localOverrides,
-    };
+    });
     const task: SyncTask = {
       opId: 'op-staffing-1',
       type: 'UPDATE_DAILY_RECORD',
@@ -121,15 +123,15 @@ describe('staffing patch rebase base checks (W22-SAVE-B)', () => {
     return { base, localRecord, task };
   };
 
-  it('allows rebasing a staffing shift edit when remote changed only an independent shift or handoff field (including trailing empty slot padding)', () => {
+  it('allows rebasing a staffing shift edit when remote changed only an independent shift or handoff field (including trailing empty slot padding and legacy nurses mirror)', () => {
     const { base, localRecord, task } = buildStaffingTask();
-    const remoteRecord = {
+    const remoteRecord = applyDailyRecordStaffingCompatibility({
       ...base,
       lastUpdated: '2026-10-24T10:05:00.000Z',
       nursesDayShift: ['SINTETICA BASE', ''],
       tensDayShift: ['SINTETICO DIRECTO'],
       handoffNovedadesDayShift: 'NOVEDAD REMOTA',
-    };
+    });
 
     expect(hasUnchangedPatchBase(task, remoteRecord, localRecord)).toBe(true);
   });
@@ -171,5 +173,73 @@ describe('staffing patch rebase base checks (W22-SAVE-B)', () => {
     };
 
     expect(hasUnchangedPatchBase(task, remoteRecord, localRecord)).toBe(false);
+  });
+
+  it('replays compacted offline staffing edits through the sync transport while preserving independent remote handoff edits', async () => {
+    localStorage.removeItem('hhr_session_owner_v1');
+    await readStored({ R4: A() }, '2026-10-24T10:00:00.000Z', { revision: 1 });
+    const seededBase = {
+      ...remote(),
+      nurses: [],
+      nursesDayShift: ['SINTETICA BASE'],
+      tensDayShift: ['SINTETICO BASE'],
+      handoffNovedadesDayShift: 'BASE SINTETICA',
+    };
+    harnessState().remote = seededBase;
+    await hospitalDB.dailyRecords.put(seededBase);
+    await writeDay({ nursesDayShift: ['SINTETICA A'] }, '2026-10-24T10:45:00.000Z', seededBase);
+    harnessState().remote = asStoredDailyRecordShape({
+      ...remote(),
+      lastUpdated: '2026-10-24T10:44:59.000Z',
+      handoffNovedadesDayShift: 'EDICION REMOTA INDEPENDIENTE',
+      meta: { revision: 2, lastChangedPaths: ['handoffNovedadesDayShift'] },
+    });
+    await writeDay({ tensDayShift: ['SINTETICO B'] }, '2026-10-24T10:46:00.000Z', await local());
+
+    await reconnect();
+
+    expect(await queue()).toEqual([]);
+    expect(remote()).toMatchObject({
+      nursesDayShift: expect.arrayContaining(['SINTETICA A']),
+      tensDayShift: expect.arrayContaining(['SINTETICO B']),
+      handoffNovedadesDayShift: 'EDICION REMOTA INDEPENDIENTE',
+    });
+  });
+
+  it('publishes offline staffing edit A after direct online staffing edit B lands with its remote mutation marker', async () => {
+    localStorage.removeItem('hhr_session_owner_v1');
+    await readStored({ R4: A() }, '2026-10-24T10:00:00.000Z', { revision: 1 });
+    const seededBase = {
+      ...remote(),
+      nurses: [],
+      nursesDayShift: ['SINTETICA BASE'],
+      tensDayShift: ['SINTETICO BASE'],
+      handoffNovedadesDayShift: 'BASE SINTETICA',
+    };
+    harnessState().remote = seededBase;
+    await hospitalDB.dailyRecords.put(seededBase);
+    await writeDay(
+      { nursesDayShift: ['SINTETICA SIN RED'] },
+      '2026-10-24T10:45:00.000Z',
+      seededBase
+    );
+    const { updatePartialDetailed } =
+      await import('@/services/repositories/dailyRecordRepositoryWriteService');
+    const { captureAuthoringSession } = await import('@/services/session/authoringSession');
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    harnessState().offline = false;
+    await updatePartialDetailed(
+      '2026-10-24',
+      { tensDayShift: ['SINTETICO DIRECTO'] },
+      { authoringSession: captureAuthoringSession(), baseRecord: await local() }
+    );
+
+    await reconnect();
+
+    expect(await queue()).toEqual([]);
+    expect(remote()).toMatchObject({
+      nursesDayShift: expect.arrayContaining(['SINTETICA SIN RED']),
+      tensDayShift: expect.arrayContaining(['SINTETICO DIRECTO']),
+    });
   });
 });

@@ -1,6 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { readStoredShiftSlots } from '@/domain/staff/dailyRecordStaffingCompatibility';
 import { RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
 import { STAFFING_PATH } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import {
@@ -113,16 +114,10 @@ const INDEPENDENT_STAFFING_SHIFT_FIELDS = new Set([
 ]);
 
 /** Hydration pads shift arrays with trailing empty slots; slot order still matters. */
-const normalizeStaffingComparisonValue = (value: unknown): unknown => {
-  if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) {
-    return value;
-  }
-  const normalized = value.map(item => item.trim());
-  while (normalized.length > 0 && normalized[normalized.length - 1] === '') {
-    normalized.pop();
-  }
-  return normalized;
-};
+const normalizeStaffingComparisonValue = (value: unknown): unknown =>
+  Array.isArray(value) && value.every(item => typeof item === 'string')
+    ? readStoredShiftSlots(value)
+    : value;
 
 const hasSameStaffingComparableValue = (left: unknown, right: unknown): boolean =>
   hasSameComparableValue(
@@ -146,19 +141,6 @@ const hasVerifiedStaffingTarget = (
     !hasSameComparableValue(local.staffingDetailsV1, remote.staffingDetailsV1)
   ) {
     return false;
-  }
-  if (path === 'nursesDayShift' && !paths.includes('nurses')) {
-    if (
-      !hasSameStaffingComparableValue(
-        getValueAtPath(local, 'nurses'),
-        getValueAtPath(remote, 'nurses')
-      )
-    ) {
-      return false;
-    }
-  }
-  if (path === 'nurses' && !paths.includes('nursesDayShift')) {
-    if (!hasSameStaffingComparableValue(local.nursesDayShift, remote.nursesDayShift)) return false;
   }
   if (isDetailedPath) {
     for (const shiftField of INDEPENDENT_STAFFING_SHIFT_FIELDS) {

@@ -45,6 +45,8 @@ import {
 } from './plainDayFieldReplay';
 import { resolveRecordBaseRevision } from './syncTaskContractPolicy';
 import { applyPatches } from '@/utils/patchUtils';
+import { applyDailyRecordStaffingCompatibility } from '@/domain/staff/dailyRecordStaffingCompatibility';
+import { STAFFING_PATH } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { runSyncTaskOverride } from '@/shared/runtime/localRuntimeOverrides';
 import {
   assertKnownWholeRecordBase,
@@ -200,8 +202,7 @@ const resolveRecordForSyncTask = async (
       storedData: remoteData,
       publishTask: remainingPlainTask,
     };
-  const remainingOwnTask = applied.length ? withoutAppliedPaths(ownTask, applied) : ownTask;
-  const rebasedPart = withoutUnchangedPlainDayFields(remainingOwnTask, remoteRecord, queuedRecord);
+  const rebasedPart = withoutUnchangedPlainDayFields(ownTask, remoteRecord, queuedRecord);
   const canRebasePatch =
     !stripped &&
     Boolean(rebasedPart && checks?.hasUnchangedPatchBase(rebasedPart, remoteRecord, queuedRecord));
@@ -240,13 +241,18 @@ const resolveRecordForSyncTask = async (
   const changed = normalizeChangedPaths(task.syncContract?.changedPaths);
   // The captured bases prove these edits are independent. Apply the named values to the
   // stored day so a remote-priority merge cannot acknowledge an age it left unchanged.
-  const merged = canRebasePatch
+  const rebasedRecord = canRebasePatch
     ? applyPatches(
         remoteRecord,
         Object.fromEntries(
           changed.map(path => [path, getValueAtPath(record, path)])
         ) as DailyRecordPatch
       )
+    : undefined;
+  const merged = rebasedRecord
+    ? changed.some(path => STAFFING_PATH.test(path))
+      ? applyDailyRecordStaffingCompatibility(rebasedRecord)
+      : rebasedRecord
     : resolveDailyRecordConflict(remoteRecord, record, { changedPaths: changed });
   const revalidatedRecord = validateMergedRecord(remoteRecord, record, merged);
 
