@@ -128,7 +128,14 @@ describe('preloadAppChunkPlugin', () => {
       filename: 'dist/index.html',
       bundle: {
         'assets/index-abc.js': { type: 'chunk', name: 'index', fileName: 'assets/index-abc.js' },
-        'assets/App-xyz123.js': { type: 'chunk', name: 'App', fileName: 'assets/App-xyz123.js' },
+        'assets/App-xyz123.js': {
+          type: 'chunk',
+          name: 'App',
+          fileName: 'assets/App-xyz123.js',
+          imports: ['assets/vendor-firebase-core-fb99.js', 'assets/runtime.js'],
+          dynamicImports: ['assets/census.js'],
+          viteMetadata: { importedCss: new Set(['assets/App.css']) },
+        },
         'assets/vendor-firebase-core-fb99.js': {
           type: 'chunk',
           name: 'vendor-firebase-core',
@@ -159,11 +166,21 @@ describe('preloadAppChunkPlugin', () => {
           },
           injectTo: 'head',
         },
+        {
+          tag: 'link',
+          attrs: { rel: 'modulepreload', crossorigin: true, href: '/assets/runtime.js' },
+          injectTo: 'head',
+        },
+        {
+          tag: 'link',
+          attrs: { rel: 'stylesheet', crossorigin: true, href: '/assets/App.css' },
+          injectTo: 'head',
+        },
       ],
     });
 
     const alreadyPresent =
-      '<html><head><link rel="modulepreload" crossorigin href="/assets/App-xyz123.js"><link rel="modulepreload" crossorigin href="/assets/vendor-firebase-core-fb99.js"></head></html>';
+      '<html><head><link rel="modulepreload" crossorigin href="/assets/App-xyz123.js"><link rel="modulepreload" crossorigin href="/assets/vendor-firebase-core-fb99.js"><link href="/assets/runtime.js"><link href="/assets/App.css"></head></html>';
     expect(hook.handler(alreadyPresent, ctx)).toBe(alreadyPresent);
   });
 });

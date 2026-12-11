@@ -64,24 +64,12 @@ const isAppShellLoadFailure = (error: unknown): boolean => {
 };
 
 const schedulePostLoginRoutePreload = () => {
-  const runPreload = () =>
-    preloadPostLoginRoute(
-      () =>
-        import('@/application/ports/dailyRecordPort').then(module =>
-          module.preloadDailyRecordReadPath()
-        ),
-      () =>
-        import('@/services/firebase-runtime/firebaseConfig').then(module =>
-          module.ensureFirestoreReady()
-        )
-    );
-
   // Let Firebase Auth finish initializeAuth() and dispatch its accounts:lookup
   // request BEFORE evaluating ~1 MB of post-login chunks on the main thread, so
   // chunk parsing overlaps the Auth network RTT instead of delaying it.
   void waitForFirebaseAuthInit()
     .catch(() => undefined)
-    .then(runPreload);
+    .then(preloadPostLoginRoute);
 };
 
 let appMounted = false;

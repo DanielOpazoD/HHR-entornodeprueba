@@ -42,18 +42,6 @@ import { markPerf } from '@/shared/runtime/perfAudit';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 
-const preparePostLogin = () =>
-  preloadPostLoginRoute(
-    () =>
-      import('@/application/ports/dailyRecordPort').then(module =>
-        module.preloadDailyRecordReadPath()
-      ),
-    () =>
-      import('@/services/firebase-runtime/firebaseConfig').then(module =>
-        module.ensureFirestoreReady()
-      )
-  );
-
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider deferInitialCheck>
     <VersionMismatchOverlay />
@@ -109,28 +97,27 @@ function App({ openingDay }: { openingDay: string }) {
     import.meta.env.DEV && pathname.startsWith('/documentos/pendientes-local');
   const isPublicStandaloneRoute =
     isPrescriptionsUploadRoute || isDocumentScannerDemoRoute || isDocumentScannerLocalQueueRoute;
+  const isPrivateRoute =
+    isPrescriptionsVisorRoute || isPrescriptionsAdminRoute || isDocumentScannerQueueRoute;
   const isAuthenticatedStandaloneRoute =
-    bootstrapState.status === 'authenticated' &&
-    (isPrescriptionsVisorRoute || isPrescriptionsAdminRoute || isDocumentScannerQueueRoute);
-  const isMainAuthenticatedShellRoute =
+    bootstrapState.status === 'authenticated' && isPrivateRoute;
+  const loadingScreenMode =
+    bootstrapState.status === 'loading'
+      ? resolveRuntimeLoadingScreenMode({ pathname, bootstrapState })
+      : null;
+
+  // Load UI code during session reconciliation. Rendering still requires admission.
+  const loadedAuthenticatedShell = useLoadedAuthenticatedAppShell(
     !isPublicStandaloneRoute &&
-    bootstrapState.status === 'authenticated' &&
-    !isAuthenticatedStandaloneRoute;
-  const loadedAuthenticatedShell = useLoadedAuthenticatedAppShell(isMainAuthenticatedShellRoute);
+      !isPrivateRoute &&
+      (bootstrapState.status === 'authenticated' || loadingScreenMode === 'bootstrap-route-chrome')
+  );
 
   useDeferredAppCheckActivation({
     enabled: isPublicStandaloneRoute || isAuthenticatedStandaloneRoute,
     ready: true,
     immediate: true,
   });
-
-  const loadingScreenMode =
-    bootstrapState.status === 'loading'
-      ? resolveRuntimeLoadingScreenMode({
-          pathname,
-          bootstrapState,
-        })
-      : null;
 
   if (isPrescriptionsUploadRoute) {
     return (
@@ -186,7 +173,7 @@ function App({ openingDay }: { openingDay: string }) {
       <LoginPage
         onLoginSuccess={() => setLoginCompletionPending(true)}
         initialAuthError={initialAuthError}
-        onPreloadPostLoginRoute={preparePostLogin}
+        onPreloadPostLoginRoute={preloadPostLoginRoute}
       />
     );
   }
