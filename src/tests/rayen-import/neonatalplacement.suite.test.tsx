@@ -8,7 +8,7 @@ import { RayenImportConfirmButton } from '@/features/rayen-import/components/Ray
 import { RayenImportFlowStatus } from '@/features/rayen-import/components/RayenImportFlowStatus';
 import type { NeonatalPlacementReview as Review } from '@/features/rayen-import/contracts/neonatalPlacementReview';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -356,41 +356,33 @@ describe('RayenImportFlowStatus.staffing', () => {
   });
 
   describe('compact synchronization presentation', () => {
-    it('delays the single slow indicator and clears it immediately on completion', () => {
-      vi.useFakeTimers();
-      try {
-        const base = {
-          diff: null,
-          error: null,
-          hasPersistedSync: false,
-          compactFallback: 'Sin sincronizar',
-        };
-        const view = render(
-          <RayenImportFlowStatus {...base} fill={fill({ running: true, done: 1, total: 2 })} />
-        );
-        expect(screen.getByRole('status')).toHaveTextContent('Lectura clínica · 1/2');
-        const arc = view.container.querySelector('svg')!;
-        expect(arc).toHaveClass(
-          'invisible',
-          'motion-reduce:animate-none',
-          '[animation-duration:2s]'
-        );
-        act(() => vi.advanceTimersByTime(300));
-        expect(arc).not.toHaveClass('invisible');
-        view.rerender(
-          <RayenImportFlowStatus
-            {...base}
-            fill={fill({ lastCompletedAt: '2026-07-21T17:00:00.000Z' })}
-            executionStage={{ type: 'complete' }}
-          />
-        );
-        expect(screen.getByRole('status')).toHaveTextContent('Actualizado · 11:00');
-        expect(view.container.querySelector('svg')).toBeNull();
-        expect(view.container.querySelector('section')).toHaveClass('h-4');
-      } finally {
-        vi.useRealTimers();
-      }
+    it('keeps one inline progress indicator and clears it on completion', () => {
+      const base = {
+        diff: null,
+        error: null,
+        hasPersistedSync: false,
+        compactFallback: 'Sin sincronizar',
+      };
+      const view = render(
+        <RayenImportFlowStatus {...base} fill={fill({ running: true, done: 1, total: 2 })} />
+      );
+      const line = screen.getByTestId('rayen-sync-pulse');
+      expect(screen.getByRole('status')).toHaveTextContent('Lectura clínica · 1/2');
+      expect(line).toHaveClass('flex', 'h-4');
+      expect(screen.getByRole('progressbar')).not.toHaveClass('absolute');
+      expect(line.querySelector('svg')).toBeNull();
+      view.rerender(
+        <RayenImportFlowStatus
+          {...base}
+          fill={fill({ lastCompletedAt: '2026-07-21T17:00:00.000Z' })}
+          executionStage={{ type: 'complete' }}
+        />
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('Actualizado · 11:00');
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(line).toHaveClass('h-4');
     });
+
     it('shows measured reading progress, then confirmation without a false 100% claim', () => {
       const base = {
         diff: null,
@@ -417,7 +409,12 @@ describe('RayenImportFlowStatus.staffing', () => {
       expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     });
 
-    it('shows capture activity without inventing a progress value', () => {
+    it.each([
+      ['preparing_context', 'Preparando censo'],
+      ['capturing', 'Leyendo censo'],
+      ['planning_structure', 'Comparando cambios'],
+      ['persisting_structure', 'Guardando censo'],
+    ] as const)('shows %s without inventing a progress value', (type, label) => {
       render(
         <RayenImportFlowStatus
           diff={null}
@@ -425,10 +422,10 @@ describe('RayenImportFlowStatus.staffing', () => {
           hasPersistedSync={false}
           compactFallback="Anterior"
           fill={fill()}
-          executionStage={{ type: 'capturing' }}
+          executionStage={{ type }}
         />
       );
-      expect(screen.getByRole('status')).toHaveTextContent('Leyendo Eloísa');
+      expect(screen.getByRole('status')).toHaveTextContent(label);
       expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
     });
 

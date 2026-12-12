@@ -5,6 +5,7 @@ import {
   buildCanonicalE2ERecord,
   ensureAuthenticated,
 } from './fixtures/auth';
+import { installPreviewFirebaseRuntime } from './fixtures/previewFirebase';
 
 const E2E_DATE = process.env.E2E_FIXED_DATE ?? '2026-02-20';
 
@@ -53,21 +54,33 @@ const openNursingHandoff = async (page: Page) => {
 };
 
 test.describe('Handoff shift export smoke', () => {
-  test('exports the active nursing handoff as a local PDF artifact', async ({ page }) => {
+  test('prints and backs up the active nursing handoff PDF in one click', async ({ page }) => {
+    const { storageBucket } = await installPreviewFirebaseRuntime(page);
+    await page.route('https://**/*', route => route.abort());
+    const uploads: string[] = [];
+    await page.route('https://firebasestorage.googleapis.com/**', route => {
+      const request = route.request();
+      if (request.method() !== 'POST') return route.fulfill({ status: 404, json: {} });
+      const name = new URL(request.url()).searchParams.get('name');
+      if (name && request.postDataBuffer()?.includes('%PDF-')) uploads.push(name);
+      return route.fulfill({
+        json: { bucket: storageBucket, name, contentType: 'application/pdf' },
+      });
+    });
     await openNursingHandoff(page);
+    await page.getByTestId('handoff-shift-day-button').click();
+    await page.getByRole('button', { name: 'Imprimir y respaldar PDF' }).click();
 
-    const saveButton = page.getByRole('button', { name: /guardar|guardado|archivado/i }).first();
-    await expect(saveButton).toBeVisible({ timeout: 10000 });
-    await saveButton.click();
-
-    const exportPdfAction = page.getByRole('button', { name: /descargar pdf/i }).first();
-    await expect(exportPdfAction).toBeVisible({ timeout: 10000 });
-
-    const downloadPromise = page.waitForEvent('download');
-    await exportPdfAction.click();
-    const download = await downloadPromise;
-
-    expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+    const printFrame = page.locator('iframe[aria-hidden="true"][src^="blob:"]');
+    await expect(printFrame).toHaveCount(1);
+    const pdf = await printFrame.evaluate(async frame => {
+      const response = await fetch((frame as HTMLIFrameElement).src);
+      const file = await response.blob();
+      return { type: file.type, header: await file.slice(0, 5).text() };
+    });
+    expect(pdf).toEqual({ type: 'application/pdf', header: '%PDF-' });
+    await expect(page.locator('[data-save-status="archived"]')).toBeVisible();
+    expect(uploads).toEqual([expect.stringMatching(/^entregas-enfermeria\/.*Turno Largo\.pdf$/)]);
     await expect(page.locator('main')).toContainText('HANDOFF EXPORT');
   });
 });

@@ -456,8 +456,9 @@ describe('RayenImportButton feedback', () => {
     expect(screen.queryByTestId('rayen-local-sync-details')).not.toBeInTheDocument();
   });
 
-  it('shows Sincronizando while working instead of Comprobando', () => {
-    expect(rayenSourceStateLabel('ready', true, true)).toBe('Sincronizando');
+  it('keeps the verified connection visible during sync and distinguishes preflight', () => {
+    expect(rayenSourceStateLabel('ready', true, true)).toBe('Conectada');
+    expect(rayenSourceStateLabel('checking', true, true)).toBe('Sincronizando');
     expect(rayenSourceStateLabel('checking', false, false)).toBe('Comprobando');
   });
 });

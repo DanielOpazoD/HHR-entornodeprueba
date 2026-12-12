@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ReminderBadgeFallback } from '@/components/layout/Navbar';
 import NursingPasswordDialog from '@/components/layout/NursingPasswordDialog';
-import { HandoffSaveDropdown } from '@/components/layout/date-strip/actions/HandoffSaveDropdown';
+import { HandoffPdfButton } from '@/components/layout/date-strip/DateStripButtonControls';
 import { MoaHelpButton } from '@/components/layout/navbar/MoaHelpButton';
 import {
   InitialLoadingScreen,
@@ -17,56 +17,52 @@ import type { DischargeData } from '@/types/domain/movements';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('HandoffSaveDropdown', () => {
-  describe('HandoffSaveDropdown', () => {
-    it('runs local export first and then triggers firebase backup when clicking "Descargar y respaldar PDF"', async () => {
-      const onExportPDF = vi.fn();
-      const onBackupPDF = vi.fn().mockResolvedValue(undefined);
+describe('HandoffPdfButton', () => {
+  it('waits for print before backup and locks the button until both actions finish', async () => {
+    let finishPrint!: () => void;
+    let finishBackup!: () => void;
+    const onExportPDF = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishPrint = resolve;
+        })
+    );
+    const onBackupPDF = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishBackup = resolve;
+        })
+    );
+    render(
+      <HandoffPdfButton onExportPDF={onExportPDF} onBackupPDF={onBackupPDF} isBackingUp={false} />
+    );
+    const button = screen.getByRole('button', { name: 'Imprimir y respaldar PDF' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(onExportPDF).toHaveBeenCalledTimes(1);
+    expect(onBackupPDF).not.toHaveBeenCalled();
+    await act(async () => finishPrint());
+    expect(onBackupPDF).toHaveBeenCalledWith(true);
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(button);
+    expect(onBackupPDF).toHaveBeenCalledTimes(1);
+    await act(async () => finishBackup());
+    expect(button).toBeEnabled();
+  });
 
-      render(
-        <HandoffSaveDropdown
-          onExportPDF={onExportPDF}
-          onBackupPDF={onBackupPDF}
-          isArchived={false}
-          isBackingUp={false}
-        />
-      );
-
-      fireEvent.click(screen.getByTitle('PDF y respaldo de entrega de turno'));
-      fireEvent.click(screen.getByText('Descargar y respaldar PDF'));
-
-      await waitFor(() => {
-        expect(onExportPDF).toHaveBeenCalledTimes(1);
-        expect(onBackupPDF).toHaveBeenCalledTimes(1);
-        expect(onBackupPDF).toHaveBeenCalledWith(true);
-      });
-      expect(onExportPDF.mock.invocationCallOrder[0]).toBeLessThan(
-        onBackupPDF.mock.invocationCallOrder[0]
-      );
-    });
-
-    it('runs browser print without triggering the generated PDF backup path', async () => {
-      const onExportPDF = vi.fn();
-      const onPrintWithBrowserOptions = vi.fn();
-      const onBackupPDF = vi.fn().mockResolvedValue(undefined);
-
-      render(
-        <HandoffSaveDropdown
-          onExportPDF={onExportPDF}
-          onPrintWithBrowserOptions={onPrintWithBrowserOptions}
-          onBackupPDF={onBackupPDF}
-          isArchived={false}
-          isBackingUp={false}
-        />
-      );
-
-      fireEvent.click(screen.getByTitle('PDF y respaldo de entrega de turno'));
-      fireEvent.click(screen.getByText('Imprimir con opciones…'));
-
-      expect(onPrintWithBrowserOptions).toHaveBeenCalledTimes(1);
-      expect(onExportPDF).not.toHaveBeenCalled();
-      expect(onBackupPDF).not.toHaveBeenCalled();
-    });
+  it('respects a running backup and allows printing an archived report again', async () => {
+    const props = { onExportPDF: vi.fn(), onBackupPDF: vi.fn().mockResolvedValue(undefined) };
+    const { rerender } = render(<HandoffPdfButton {...props} isBackingUp />);
+    const button = screen.getByTitle('Imprimir y respaldar PDF');
+    fireEvent.click(button);
+    expect(props.onExportPDF).not.toHaveBeenCalled();
+    rerender(<HandoffPdfButton {...props} isBackingUp={false} isArchived />);
+    expect(button).toHaveAttribute('data-save-status', 'archived');
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(props.onExportPDF).toHaveBeenCalledOnce();
+    expect(props.onBackupPDF).toHaveBeenCalledWith(true);
   });
 });
 

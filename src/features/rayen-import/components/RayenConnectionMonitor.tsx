@@ -59,24 +59,18 @@ export const rayenSourceStateLabel = (
   fichaMedicoReady: boolean,
   working: boolean,
   blockedBy?: RayenExtensionHealthState['blockedBy']
-): string =>
-  working
-    ? 'Sincronizando'
-    : connection === 'checking'
-      ? 'Comprobando'
-      : connection === 'ready'
-        ? 'Conectada'
-        : connection === 'degraded'
-          ? 'Conexión parcial'
-          : connection === 'incompatible'
-            ? 'Actualizar extensión'
-            : connection === 'blocked'
-              ? // Quién bloquea manda (una Ficha Médico «lista» pero por vencer no es GC).
-                (blockedBy ?? (fichaMedicoReady ? 'gestionCamas' : 'fichaMedico')) ===
-                'gestionCamas'
-                ? 'Conectar Gestión de Camas'
-                : 'Revisar Ficha Médico'
-              : 'Revisar la extensión';
+): string => {
+  if (connection === 'ready') return 'Conectada';
+  if (working) return 'Sincronizando';
+  if (connection === 'checking') return 'Comprobando';
+  if (connection === 'degraded') return 'Conexión parcial';
+  if (connection === 'incompatible') return 'Actualizar extensión';
+  if (connection === 'blocked') {
+    const source = blockedBy ?? (fichaMedicoReady ? 'gestionCamas' : 'fichaMedico');
+    return source === 'gestionCamas' ? 'Conectar Gestión de Camas' : 'Revisar Ficha Médico';
+  }
+  return 'Revisar la extensión';
+};
 
 interface SourceRowProps {
   label: string;
@@ -208,7 +202,7 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
     working,
     expiredSource ?? extension.blockedBy
   );
-  const checking = working || connection === 'checking';
+  const checking = connection !== 'ready' && (working || connection === 'checking');
   const attention = !checking && connection !== 'ready';
 
   const handleRefresh = async (): Promise<void> => {
@@ -292,8 +286,8 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
           <p className="text-xs font-semibold leading-tight text-slate-700">Eloísa</p>
           <span
             className={`size-1.5 rounded-full ${
-              working || connection === 'checking'
-                ? `animate-pulse ${SYNC_TONE_INFO_VARIANT.progress.dot}`
+              checking
+                ? SYNC_TONE_INFO_VARIANT.progress.dot
                 : connection === 'ready'
                   ? SYNC_TONE_INFO_VARIANT.ok.dot
                   : SYNC_TONE.review.dot

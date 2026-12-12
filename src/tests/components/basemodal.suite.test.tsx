@@ -2,7 +2,6 @@
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
 import { DateStripDayButtons } from '@/components/layout/date-strip/DateStripDayButtons';
 import { EmailDropdown } from '@/components/layout/date-strip/actions/EmailDropdown';
-import { HandoffSaveDropdown } from '@/components/layout/date-strip/actions/HandoffSaveDropdown';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { UIProvider } from '@/context/UIContext';
 import { BookmarkBarActionsMenu } from '@/features/bookmarks/components/BookmarkBarActionsMenu';
@@ -553,42 +552,42 @@ describe('DateStripDayButtons.prefetch', () => {
 describe('DateStripDropdownPanel', () => {
   describe('Date strip action panels', () => {
     it('renders outside the scrolling toolbar and preserves clicks inside the portal', () => {
-      const onExportPDF = vi.fn();
+      const onSendEmail = vi.fn();
       const { container } = render(
         <div style={{ overflowX: 'auto' }}>
-          <HandoffSaveDropdown onExportPDF={onExportPDF} isBackingUp={false} />
+          <EmailDropdown onSendEmail={onSendEmail} />
         </div>
       );
-      const trigger = screen.getByTitle('PDF y respaldo de entrega de turno');
+      const trigger = screen.getByTitle('Enviar censo');
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       fireEvent.click(trigger);
-      const panel = screen.getByRole('group', { name: 'PDF y respaldo' });
+      const panel = screen.getByRole('group', { name: 'Opciones de envío' });
       expect(container).not.toContainElement(panel);
       expect(document.body).toContainElement(panel);
       expect(trigger).toHaveAttribute('aria-controls', panel.id);
-      const exportAction = screen.getByRole('button', { name: /Descargar y respaldar PDF/ });
-      expect(exportAction).toHaveFocus();
-      fireEvent.mouseDown(exportAction);
+      const sendAction = screen.getByRole('button', { name: /Enviar Archivo Excel/ });
+      expect(sendAction).toHaveFocus();
+      fireEvent.mouseDown(sendAction);
       expect(panel).toBeInTheDocument();
-      fireEvent.click(exportAction);
-      expect(onExportPDF).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).not.toBeInTheDocument();
+      fireEvent.click(sendAction);
+      expect(onSendEmail).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('group', { name: 'Opciones de envío' })).not.toBeInTheDocument();
     });
 
     it('returns focus to the trigger on Escape and dismisses on an outside click', () => {
-      render(<HandoffSaveDropdown onExportPDF={vi.fn()} isBackingUp={false} />);
-      const trigger = screen.getByTitle('PDF y respaldo de entrega de turno');
+      render(<EmailDropdown onSendEmail={vi.fn()} />);
+      const trigger = screen.getByTitle('Enviar censo');
       trigger.focus();
       fireEvent.click(trigger);
-      fireEvent.keyDown(screen.getByRole('button', { name: /Descargar y respaldar PDF/ }), {
+      fireEvent.keyDown(screen.getByRole('button', { name: /Enviar Archivo Excel/ }), {
         key: 'Escape',
       });
-      expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Opciones de envío' })).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       fireEvent.click(trigger);
       fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Opciones de envío' })).not.toBeInTheDocument();
     });
 
     it('keeps blocked sending disabled and makes its explanation keyboard reachable', () => {

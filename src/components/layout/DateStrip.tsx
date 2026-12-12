@@ -16,6 +16,7 @@ import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import {
   SaveButton,
+  HandoffPdfButton,
   EmailButton,
   BookmarkButton,
   PdfButton,
@@ -27,11 +28,6 @@ import type { ModuleType } from '@/constants/navigationConfig';
 import { canUseDayActions } from '@/shared/access/operationalAccessPolicy';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
-const HandoffSaveDropdown = lazyWithRetry(() =>
-  import('./date-strip/actions/HandoffSaveDropdown').then(module => ({
-    default: module.HandoffSaveDropdown,
-  }))
-);
 const EmailDropdown = lazyWithRetry(() =>
   import('./date-strip/actions/EmailDropdown').then(module => ({
     default: module.EmailDropdown,
@@ -46,13 +42,6 @@ const DateStripMonthNavigator = lazyWithRetry(() =>
   import('@/components/layout/date-strip/DateStripMonthNavigator').then(module => ({
     default: module.DateStripMonthNavigator,
   }))
-);
-
-const DateStripActionFallback = ({ widthClassName }: { widthClassName: string }) => (
-  <div
-    className={`hhr-toolbar-control shrink-0 rounded-lg border border-slate-100 bg-slate-50/70 ${widthClassName}`}
-    aria-hidden="true"
-  />
 );
 
 export interface DateNavigationProps {
@@ -74,9 +63,8 @@ export interface DateNavigationProps {
 
 export interface DateStripActionsProps {
   onExportPDF?: () => void;
-  onPrintWithBrowserOptions?: () => void;
   onExportExcel?: () => void;
-  onBackupPDF?: () => Promise<void>;
+  onBackupPDF?: (skipConfirmation?: boolean) => Promise<void>;
   isArchived?: boolean;
 }
 
@@ -124,7 +112,6 @@ export const DateStrip: React.FC<DateStripProps> = ({
   daysInMonth,
   existingDaysInMonth,
   onExportPDF,
-  onPrintWithBrowserOptions,
   onExportExcel,
   onBackupPDF,
   isArchived = false,
@@ -183,14 +170,14 @@ export const DateStrip: React.FC<DateStripProps> = ({
   const canShowRoleRestrictedActions = !isGuest && !specialistCensusAccess;
 
   const showBookmarkAction = !isGuest && Boolean(onToggleBookmarks);
-  const showHandoffSaveDropdown = isHandoffModule && !isGuest;
+  const showHandoffPdf = isHandoffModule && !isGuest && Boolean(onExportPDF && onBackupPDF);
   const showCensusExcelAction =
     currentModule === 'CENSUS' && canShowRoleRestrictedActions && Boolean(onExportExcel);
   const showEmailAction = canShowRoleRestrictedActions && Boolean(onSendEmail);
   const showCensusPdfAction = currentModule === 'CENSUS' && Boolean(onExportPDF);
   const hasLeadingActions =
     showBookmarkAction ||
-    showHandoffSaveDropdown ||
+    showHandoffPdf ||
     showCensusExcelAction ||
     showEmailAction ||
     showCensusPdfAction;
@@ -225,18 +212,13 @@ export const DateStrip: React.FC<DateStripProps> = ({
                   />
                 )}
 
-                {showHandoffSaveDropdown && (
-                  <React.Suspense
-                    fallback={<DateStripActionFallback widthClassName="min-w-[64px]" />}
-                  >
-                    <HandoffSaveDropdown
-                      onExportPDF={onExportPDF}
-                      onPrintWithBrowserOptions={onPrintWithBrowserOptions}
-                      onBackupPDF={onBackupPDF}
-                      isArchived={isArchived}
-                      isBackingUp={isBackingUp}
-                    />
-                  </React.Suspense>
+                {showHandoffPdf && onExportPDF && onBackupPDF && (
+                  <HandoffPdfButton
+                    onExportPDF={onExportPDF}
+                    onBackupPDF={onBackupPDF}
+                    isArchived={isArchived}
+                    isBackingUp={isBackingUp}
+                  />
                 )}
 
                 {showCensusExcelAction && onExportExcel && (

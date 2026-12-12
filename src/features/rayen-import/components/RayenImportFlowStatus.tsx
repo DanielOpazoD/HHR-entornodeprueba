@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { formatRayenSyncIslandTime, formatRayenSyncTargetDate } from './rayenSyncPresentation';
 import { Check, Circle, LoaderCircle } from 'lucide-react';
 import {
@@ -25,49 +25,37 @@ const toneClass: Record<RayenSyncBarTone, string> = {
 };
 const reviewIconClass = SYNC_TONE.review.icon;
 
-const CompactSyncSpinner = () => {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <LoaderCircle
-      size={12}
-      strokeWidth={1.5}
-      className={`animate-spin text-teal-600 [animation-duration:2s] motion-reduce:animate-none ${visible ? '' : 'invisible'}`}
-    />
-  );
+const compactLabel = (
+  { executionStage, fill, persistedSync, targetDate }: RayenImportFlowStatusProps,
+  { phase, progress, label }: RayenSyncBarViewModel
+): string => {
+  if (phase === 'clinical') {
+    if (progress?.kind === 'determinate')
+      return `Lectura clínica · ${progress.done}/${progress.total}`;
+    return fill.total > 0 && fill.done >= fill.total
+      ? 'Confirmando datos clínicos'
+      : 'Leyendo datos clínicos';
+  }
+  if (phase === 'capture') {
+    if (executionStage?.type === 'preparing_context') return 'Preparando censo';
+    if (executionStage?.type === 'planning_structure') return 'Comparando cambios';
+    return 'Leyendo censo';
+  }
+  if (phase === 'apply') return 'Guardando censo';
+  if (phase === 'complete') {
+    const at = executionStage?.type === 'complete' ? fill.lastCompletedAt : persistedSync?.at;
+    const time = at && Number.isFinite(Date.parse(at)) ? formatRayenSyncIslandTime(at) : null;
+    return ['Actualizado', targetDate && formatRayenSyncTargetDate(targetDate), time]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  return executionStage?.type === 'partial' ? 'Datos clínicos por completar' : label;
 };
 
 export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props => {
   const viewModel = props.viewModel ?? buildRayenSyncBarViewModel(props);
   const compact = props.compactFallback !== undefined;
-  const completedAt =
-    props.executionStage?.type === 'complete'
-      ? props.fill.lastCompletedAt
-      : props.persistedSync?.at;
-  const completedTime =
-    completedAt && Number.isFinite(Date.parse(completedAt))
-      ? formatRayenSyncIslandTime(completedAt)
-      : null;
-  const label = !compact
-    ? viewModel.label
-    : viewModel.ariaBusy
-      ? viewModel.phase === 'clinical'
-        ? viewModel.progress?.kind === 'determinate'
-          ? `Lectura clínica · ${viewModel.progress.done}/${viewModel.progress.total}`
-          : props.fill.total > 0 && props.fill.done >= props.fill.total
-            ? 'Confirmando datos clínicos'
-            : 'Leyendo datos clínicos'
-        : viewModel.phase === 'apply'
-          ? 'Guardando censo'
-          : 'Leyendo Eloísa'
-      : viewModel.phase === 'complete'
-        ? `Actualizado${props.targetDate ? ` · ${formatRayenSyncTargetDate(props.targetDate)}` : ''}${completedTime ? ` · ${completedTime}` : ''}`
-        : props.executionStage?.type === 'partial'
-          ? 'Datos clínicos por completar'
-          : viewModel.label;
+  const label = compact ? compactLabel(props, viewModel) : viewModel.label;
   const visuallyHidden = viewModel.visuallyHidden && !(compact && viewModel.phase === 'complete');
   const detail =
     viewModel.detail ?? (compact && viewModel.tone === 'warning' ? viewModel.label : undefined);
@@ -87,7 +75,7 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
   return (
     <section
       className={
-        props.compactFallback !== undefined ? 'relative h-4 min-w-0' : 'relative min-w-0 px-0.5'
+        compact ? 'relative flex h-4 min-w-0 items-center gap-2' : 'relative min-w-0 px-0.5'
       }
       aria-label="Estado de sincronización con Eloísa"
       aria-busy={viewModel.ariaBusy}
@@ -95,34 +83,27 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
       data-testid="rayen-sync-pulse"
       title={props.compactFallback}
     >
-      {props.compactFallback !== undefined && (
+      {compact && (
         <p className={visuallyHidden ? 'truncate' : 'sr-only'}>{props.compactFallback}</p>
       )}
-      <div className={visuallyHidden ? 'sr-only' : 'flex min-w-0 items-center gap-2'}>
-        <span
-          className="inline-flex w-4 shrink-0 items-center justify-center empty:hidden"
-          aria-hidden="true"
-        >
-          {compact && viewModel.tone === 'progress' ? (
-            <CompactSyncSpinner />
-          ) : (
-            (!compact || viewModel.tone === 'warning') && (
-              <StatusIcon
-                size={compact ? 12 : 15}
-                strokeWidth={compact ? 1.5 : 2}
-                className={
-                  viewModel.tone === 'progress'
-                    ? `animate-spin ${SYNC_TONE_INFO_VARIANT.progress.icon} motion-reduce:animate-none`
-                    : viewModel.tone === 'warning'
-                      ? reviewIconClass
-                      : toneClass[viewModel.tone]
-                }
-              />
-            )
-          )}
-        </span>
+      <div className={visuallyHidden ? 'sr-only' : 'flex min-w-0 items-center gap-2 last:flex-1'}>
+        {(!compact || viewModel.tone === 'warning') && (
+          <span className="inline-flex w-4 shrink-0 justify-center" aria-hidden="true">
+            <StatusIcon
+              size={compact ? 12 : 15}
+              strokeWidth={compact ? 1.5 : 2}
+              className={
+                viewModel.tone === 'progress'
+                  ? `animate-spin ${SYNC_TONE_INFO_VARIANT.progress.icon} motion-reduce:animate-none`
+                  : viewModel.tone === 'warning'
+                    ? reviewIconClass
+                    : toneClass[viewModel.tone]
+              }
+            />
+          </span>
+        )}
         <p
-          className={`min-w-0 font-semibold leading-snug ${props.compactFallback !== undefined ? 'truncate text-[10px]' : 'text-xs'} ${compact && viewModel.tone === 'success' ? 'text-slate-500' : toneClass[viewModel.tone]}`}
+          className={`min-w-0 font-semibold leading-snug ${compact ? 'truncate text-[10px]' : 'text-xs'} ${compact && viewModel.tone === 'success' ? 'text-slate-500' : toneClass[viewModel.tone]}`}
           title={viewModel.label}
           role="status"
           aria-live="polite"
@@ -135,7 +116,7 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
             data-testid="rayen-import-error"
           >
             <summary
-              className={`cursor-pointer rounded px-1.5 ${props.compactFallback !== undefined ? 'py-0' : 'py-1'} font-semibold ${SYNC_TONE.review.hover} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600`}
+              className={`cursor-pointer rounded px-1.5 ${compact ? 'py-0' : 'py-1'} font-semibold ${SYNC_TONE.review.hover} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600`}
             >
               Ver detalle
             </summary>
@@ -158,7 +139,7 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
 
       {viewModel.progress && (
         <div
-          className={`rayen-sync-track ${compact ? 'absolute -bottom-1 left-0 right-0' : 'relative mt-1.5'} h-[3px] min-w-0 overflow-hidden rounded-full bg-teal-100`}
+          className={`rayen-sync-track relative overflow-hidden rounded-full bg-teal-100 ${compact ? 'h-[5px] min-w-8 flex-1' : 'mt-1.5 h-[3px]'}`}
           role="progressbar"
           aria-label="Progreso de sincronización con Eloísa"
           aria-valuemin={viewModel.progress.kind === 'determinate' ? 0 : undefined}
@@ -172,15 +153,12 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
         >
           {viewModel.progress.kind === 'determinate' ? (
             <span
-              className="block h-full rounded-full bg-teal-600 transition-[width] duration-300 motion-reduce:transition-none"
+              className="rayen-sync-fill relative block h-full overflow-hidden rounded-full bg-teal-600 transition-[width] duration-300 motion-reduce:transition-none"
               style={{ width: `${progressPercent}%` }}
               aria-hidden="true"
             />
           ) : (
-            <span
-              className="rayen-sync-scan absolute inset-y-0 w-1/3 rounded-full bg-teal-600"
-              aria-hidden="true"
-            />
+            <span className="rayen-sync-scan" aria-hidden="true" />
           )}
         </div>
       )}

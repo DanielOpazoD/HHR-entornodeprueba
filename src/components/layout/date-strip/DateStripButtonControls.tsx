@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import clsx from 'clsx';
 import { ChevronDown, Loader2, Save, CheckCircle, Send, Printer } from 'lucide-react';
 import {
@@ -6,31 +7,37 @@ import {
 } from './actions/dateStripActionStateController';
 import type { EmailStatus } from './actions/types';
 
-// Shared visual controls; menus and action orchestration stay in their lazy owners.
 export const SaveButton = ({
   onClick,
+  variant = 'census',
   disabled,
   isBackingUp = false,
   isArchived = false,
 }: {
   onClick?: () => void;
+  variant?: 'census' | 'handoff';
   disabled?: boolean;
   isBackingUp?: boolean;
   isArchived?: boolean;
 }) => {
-  const uiState = resolveSaveButtonUiState({ isArchived, isBackingUp, variant: 'census' });
-  const label = isBackingUp ? uiState.label : isArchived ? uiState.label : 'Descargar Excel';
+  const uiState = resolveSaveButtonUiState({ isArchived, isBackingUp, variant });
+  const handoff = variant === 'handoff';
+  const DefaultIcon = handoff ? Printer : Save;
+  const title = handoff ? 'Imprimir y respaldar PDF' : 'Descargar Excel';
+  const label = isBackingUp || (isArchived && !handoff) ? uiState.label : title;
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled || isBackingUp}
       className={clsx(
-        'hhr-toolbar-control hhr-toolbar-save btn h-[30px] !px-0 !py-0 text-[10px] flex items-center justify-center transition-all',
+        'hhr-toolbar-control btn h-[30px] !py-0 text-[10px] flex items-center justify-center transition-all',
+        handoff ? 'gap-1 !px-2.5' : 'hhr-toolbar-save !px-0',
         uiState.buttonClassName,
         uiState.widthClassName
       )}
-      title="Descargar Excel"
+      title={title}
+      aria-busy={isBackingUp || undefined}
       aria-label={label}
       data-save-status={isBackingUp ? 'loading' : isArchived ? 'archived' : 'idle'}
     >
@@ -38,10 +45,44 @@ export const SaveButton = ({
         <Loader2 size={13} className="animate-spin" aria-hidden="true" />
       )}
       {uiState.iconKind === 'archived' && <CheckCircle size={13} aria-hidden="true" />}
-      {uiState.iconKind === 'default' && <Save size={13} aria-hidden="true" />}
+      {uiState.iconKind === 'default' && <DefaultIcon size={13} aria-hidden="true" />}
+      {handoff && <span>PDF</span>}
     </button>
   );
 };
+
+export const HandoffPdfButton = ({
+  onExportPDF,
+  onBackupPDF,
+  isArchived,
+  isBackingUp,
+}: {
+  onExportPDF: () => void | Promise<void>;
+  onBackupPDF: (skipConfirmation?: boolean) => Promise<void>;
+  isArchived?: boolean;
+  isBackingUp: boolean;
+}) => {
+  const [pending, setPending] = useState(false);
+  const printAndBackup = async () => {
+    setPending(true);
+    try {
+      await onExportPDF();
+      await onBackupPDF(true);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <SaveButton
+      variant="handoff"
+      onClick={printAndBackup}
+      isArchived={isArchived}
+      isBackingUp={pending || isBackingUp}
+    />
+  );
+};
+
 export const EmailButton = ({
   onClick,
   disabled,

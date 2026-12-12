@@ -14,7 +14,6 @@ describe('DateStrip', () => {
   beforeAll(async () => {
     // Test real controls without including Vite's cold module transform in UI readiness waits.
     await Promise.all([
-      import('@/components/layout/date-strip/actions/HandoffSaveDropdown'),
       import('@/components/layout/date-strip/actions/EmailDropdown'),
       import('@/components/layout/date-strip/DateStripYearNavigator'),
       import('@/components/layout/date-strip/DateStripMonthNavigator'),
@@ -191,21 +190,18 @@ describe('DateStrip', () => {
     expect(screen.queryByText('Respaldo en Firebase')).not.toBeInTheDocument();
   });
 
-  it('offers unified PDF/backup menu in nursing handoff without duplicate quick PDF button', async () => {
-    render(
-      <DateStrip
-        {...defaultProps}
-        currentModule="NURSING_HANDOFF"
-        onPrintWithBrowserOptions={vi.fn()}
-      />
-    );
-
+  it('prints and backs up the nursing handoff in one click without a menu', async () => {
+    render(<DateStrip {...defaultProps} currentModule="NURSING_HANDOFF" />);
+    const pdf = screen.getByRole('button', { name: 'Imprimir y respaldar PDF' });
+    expect(pdf).toHaveTextContent('PDF');
+    expect(pdf).not.toHaveAttribute('aria-expanded');
     expect(screen.queryByTitle('Descargar PDF (rápido)')).not.toBeInTheDocument();
-    await clickReadyControl('PDF y respaldo de entrega de turno');
-
-    expect(screen.getByText('Descargar y respaldar PDF')).toBeInTheDocument();
-    expect(screen.getByText('Imprimir con opciones…')).toBeInTheDocument();
-    expect(screen.queryByText('Respaldo en Firebase')).not.toBeInTheDocument();
+    fireEvent.click(pdf);
+    expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).toBeNull();
+    expect(screen.queryByText('Imprimir con opciones…')).toBeNull();
+    expect(defaultProps.onExportPDF).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(defaultProps.onBackupPDF).toHaveBeenCalledWith(true));
+    expect(defaultProps.onBackupPDF).toHaveBeenCalledTimes(1);
   });
 
   it('triggers actions when buttons are clicked', async () => {
