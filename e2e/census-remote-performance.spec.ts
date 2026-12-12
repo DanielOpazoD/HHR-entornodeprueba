@@ -1,3 +1,4 @@
+import { applyNetworkProfile, networkProfile } from './fixtures/censusNetworkProfile';
 import { expect, test, type Page } from '@playwright/test';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -153,12 +154,14 @@ test('measures authenticated census readiness after a real emulator read', async
     }, firebaseConfig);
     await page.goto(`/?date=${date}`);
     const submit = await fillSignIn(page);
+    // Profile only the measured sign-in. Reloading every Vite dev module is outside this interval.
+    const profile = await applyNetworkProfile(page);
     await submit.evaluate(button => {
       button.addEventListener('click', () => performance.mark('rut-submit'), { once: true });
     });
     await submit.click();
     await waitForConfirmedCensus(page, patientName);
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate(networkProfile => {
       const audit = (window as AuditWindow).__HHR_CENSUS_PERF__;
       const visit = audit?.visits.find(item => Number.isFinite(item.events.remote_confirmed));
       const submittedAt = performance.getEntriesByName('rut-submit', 'mark')[0]?.startTime;
@@ -175,6 +178,7 @@ test('measures authenticated census readiness after a real emulator read', async
       return {
         fixture: 'firebase-auth-and-firestore-emulator',
         build: 'vite-development',
+        networkProfile,
         authMeasured: 'managed-rut-sign-in',
         authorization: 'managed-firestore-rules-with-stubbed-account-callables',
         remoteMeasured: true,
@@ -183,7 +187,8 @@ test('measures authenticated census readiness after a real emulator read', async
         submitToTablePaintMs: tablePaintAt - submittedAt,
         authorizedToRemoteConfirmedMs: remoteConfirmedAt - audit.navigationEvents['auth:ready'],
       };
-    });
+    }, networkProfile);
+    await profile?.detach();
     expect(result.submitToRemoteConfirmedMs).toBeGreaterThanOrEqual(result.submitToAuthorizedMs);
     expect(result.submitToTablePaintMs).toBeGreaterThanOrEqual(result.submitToAuthorizedMs);
     expect(result.submitToAuthorizedMs).toBeGreaterThanOrEqual(0);
