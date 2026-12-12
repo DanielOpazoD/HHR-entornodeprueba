@@ -8,8 +8,6 @@ export const LOCAL_DAILY_RECORD_RETENTION_DAYS = 120;
 export const LOCAL_DAILY_RECORD_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY = 'hhr_daily_records_prune_last_run_v1';
 
-const PENDING_PATCH_STORAGE_KEY = PENDING_DAILY_RECORD_PATCH_STORAGE_KEY;
-
 const extractCalendarDates = (value: unknown): string[] => {
   if (typeof value !== 'string') {
     return [];
@@ -35,28 +33,15 @@ const collectProtectedDatesFromSyncTasks = (tasks: readonly SyncTask[]): Set<str
   return protectedDates;
 };
 
+// If we cannot exclude pending changes, let the transaction abort and retry later.
 const collectProtectedDatesFromPendingPatches = (): Set<string> => {
-  const protectedDates = new Set<string>();
-  if (typeof window === 'undefined') {
-    return protectedDates;
+  const raw = window.localStorage.getItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);
+  if (raw === null) return new Set();
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid pending daily record patch store');
   }
-  try {
-    const raw = window.localStorage?.getItem(PENDING_PATCH_STORAGE_KEY);
-    if (!raw) {
-      return protectedDates;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      for (const key of Object.keys(parsed as Record<string, unknown>)) {
-        for (const date of extractCalendarDates(key)) {
-          protectedDates.add(date);
-        }
-      }
-    }
-  } catch {
-    // Best-effort guard; ignore malformed or inaccessible storage.
-  }
-  return protectedDates;
+  return new Set(Object.keys(parsed).flatMap(extractCalendarDates));
 };
 
 const readLastPruneTimestamp = ():
@@ -110,6 +95,7 @@ export const pruneOldSyncedLocalDailyRecords = async (
     force = false,
   } = options;
 
+  if (typeof window === 'undefined') return 0;
   if (!force) {
     const lastRun = readLastPruneTimestamp();
     if (

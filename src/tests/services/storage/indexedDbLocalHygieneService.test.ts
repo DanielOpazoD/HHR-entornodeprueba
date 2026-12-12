@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
+import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 import { hospitalDB as db } from '@/services/storage/indexeddb/indexedDbCore';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
@@ -37,7 +38,7 @@ describe('indexedDbLocalHygieneService', () => {
       { id: 2, key: 'other', payload: { date: '2025-03-01' } },
     ] as SyncTask[]);
     window.localStorage.setItem(
-      'hhr_pending_daily_record_patches_v1',
+      PENDING_DAILY_RECORD_PATCH_STORAGE_KEY,
       JSON.stringify({ '2025-03-10': { 'beds.R1.pathology': 'Pendiente' } })
     );
 
@@ -63,6 +64,26 @@ describe('indexedDbLocalHygieneService', () => {
     expect(skippedCount).toBe(0);
     expect(await db.dailyRecords.count()).toBe(dates.length);
   });
+
+  it.each(['{', 'null', '[]', 'denied'])(
+    'defers cleanup when pending patches are unreadable (%s)',
+    async raw => {
+      await db.dailyRecords.put({ date: '2025-01-01', beds: {} } as DailyRecord);
+      if (raw === 'denied') {
+        vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce(() => {
+          throw new DOMException('Denied', 'SecurityError');
+        });
+      } else {
+        localStorage.setItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY, raw);
+      }
+      const options = { todayIso: '2026-12-03' };
+      expect(await pruneOldSyncedLocalDailyRecords({ ...options, force: true })).toBe(0);
+      expect(await db.dailyRecords.count()).toBe(1);
+      expect(localStorage.getItem(LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY)).toBeNull();
+      localStorage.removeItem(PENDING_DAILY_RECORD_PATCH_STORAGE_KEY);
+      expect(await pruneOldSyncedLocalDailyRecords(options)).toBe(1);
+    }
+  );
 
   it('preserves both the day and its task when a concurrent save follows the queue read', async () => {
     const date = '2025-01-01';
