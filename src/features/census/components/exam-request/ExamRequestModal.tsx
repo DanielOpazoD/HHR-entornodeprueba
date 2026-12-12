@@ -48,25 +48,12 @@ export interface ExamRequestModalProps {
 
 const SINGLE_PATIENT_KEY = 'patient';
 
-const hasSeveralPatients = ({ candidates, patientKey }: ExamRequestModalProps): boolean =>
-  Boolean(patientKey && candidates?.some(candidate => candidate.key === patientKey));
-
-/**
- * Mounted only while open, so every opening starts with nothing marked, and a session change
- * starts it over: several people share one computer. Whether it serves several patients is decided
- * when it opens, so the batch stays whole until it closes, whoever leaves the census; only that
- * patient's tab goes. With one patient the request restarts when another patient or episode takes
- * the bed.
- */
+// A census request stays bound to the original episode keys, including when the
+// opener leaves while the form is downloading. Never fall back to its stale snapshot.
 export const ExamRequestModal: React.FC<ExamRequestModalProps> = props => {
   const sessionEpoch = useSessionEpoch();
-  const [batch, setBatch] = useState<{ severalPatients: boolean } | null>(null);
-  if (!props.isOpen) {
-    if (batch) setBatch(null);
-    return null;
-  }
-  const severalPatients = batch ? batch.severalPatients : hasSeveralPatients(props);
-  if (!batch) setBatch({ severalPatients });
+  if (!props.isOpen) return null;
+  const severalPatients = Boolean(props.patientKey && props.candidates);
   return (
     <ExamRequestDialog
       key={

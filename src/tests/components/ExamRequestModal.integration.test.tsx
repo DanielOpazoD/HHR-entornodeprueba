@@ -41,6 +41,27 @@ describe('ExamRequestModal integration', () => {
     cleanup();
   });
 
+  it('does not reopen an old episode when a bed changes during download or retry', () => {
+    render(
+      <ExamRequestModal
+        isOpen
+        onClose={vi.fn()}
+        patient={mockPatient}
+        patientKey="departed"
+        candidates={[
+          {
+            key: 'replacement',
+            label: 'R1',
+            patient: { ...mockPatient, patientName: 'Otro episodio' },
+          },
+        ]}
+      />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('ya no están en el censo');
+    expect(screen.queryByRole('button', { name: /Imprimir/ })).toBeNull();
+    expect(screen.queryByText(/Paciente Integracion/)).toBeNull();
+  });
+
   it('renders the exam request modal without duplicated green-tube exams', () => {
     render(<ExamRequestModal isOpen={true} onClose={vi.fn()} patient={mockPatient} />);
 

@@ -1,3 +1,4 @@
+import { updateClinicalDiagnosis } from './fixtures/clinicalBlockEditor';
 import { readFile } from 'node:fs/promises';
 import PizZip from 'pizzip';
 import { checkCensusToolbarRefresh } from './fixtures/censusToolbarRefresh';
@@ -1108,13 +1109,26 @@ test.describe('Laboratory orders in the census', () => {
   test.describe('Interrupted download', () => {
     test.use({ serviceWorkers: 'block' });
     test('keeps the row mounted and retries without reloading', async ({ page }) => {
-      const row = await page.locator('[data-bed-id="R1"]').first().elementHandle();
+      const patient = page.locator('[data-testid="patient-row"][data-bed-id="R1"]');
+      await updateClinicalDiagnosis(page, patient, 'R1', 'EDICIÓN LOCAL');
+      const row = await patient.elementHandle();
+      await page.evaluate(() => window.scrollTo(0, 60));
+      const scrollY = await page.evaluate(() => window.scrollY);
       await page.route('**/ExamRequestModal-*.js', route => route.abort(), { times: 1 });
       await openOrder(page);
       await expect(page.getByText('No se pudo abrir la solicitud de laboratorio.')).toBeVisible();
       await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
       await expect(page.getByTestId('exam-request-modal')).toBeVisible();
+      await expect(
+        page.getByTestId('exam-request-modal').getByLabel('Diagnóstico', { exact: true })
+      ).toHaveValue('EDICIÓN LOCAL');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('exam-request-modal')).toBeHidden();
       expect(await row?.evaluate(element => element.isConnected)).toBe(true);
+      await expect(patient.getByTitle('Editar diagnóstico', { exact: true })).toContainText(
+        'EDICIÓN LOCAL'
+      );
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
     });
   });
 });
