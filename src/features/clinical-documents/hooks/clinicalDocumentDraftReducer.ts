@@ -95,11 +95,6 @@ export type ClinicalDocumentDraftAction =
   | { type: 'PATCH_ANNEX_CONTENT'; content: string }
   | { type: 'PATCH_ANNEX_INCLUDED_IN_PRINT'; included: boolean }
   | { type: 'CLEAR_ANNEX_CONTENT' }
-  | {
-      type: 'PATCH_IEEH_DRAFT';
-      draft: import('@/features/clinical-documents/contracts/ieehContracts').ClinicalDocumentIeehDraft;
-    }
-  | { type: 'CLEAR_IEEH_DRAFT' }
   | { type: 'PATCH_UPDATE_DATE'; sectionId: string; date: string }
   | { type: 'PATCH_UPDATE_TIME'; sectionId: string; time: string }
   | { type: 'APPLY_TEMPLATE'; templateId: string }
@@ -319,16 +314,6 @@ export const clinicalDocumentDraftReducer = (
     case 'CLEAR_ANNEX_CONTENT':
       return patchDraft(state, draft => {
         const { annexContent: _, annexIncludedInPrint: __, ...rest } = draft;
-        return rest as typeof draft;
-      });
-    case 'PATCH_IEEH_DRAFT':
-      return patchDraft(state, draft => ({
-        ...draft,
-        ieehDraft: action.draft,
-      }));
-    case 'CLEAR_IEEH_DRAFT':
-      return patchDraft(state, draft => {
-        const { ieehDraft: _, ...rest } = draft;
         return rest as typeof draft;
       });
     case 'PATCH_UPDATE_DATE':

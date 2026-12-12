@@ -9,7 +9,6 @@ import type {
   ClinicalDocumentSheetAnnexBinding,
   ClinicalDocumentSheetAttachmentsBinding,
   ClinicalDocumentSheetDocumentActions,
-  ClinicalDocumentSheetIeehBinding,
   ClinicalDocumentSheetIndicationsCatalogBinding,
   ClinicalDocumentSheetSignatureBinding,
   ClinicalDocumentUploadPastedImage,
@@ -53,7 +52,6 @@ export interface ClinicalDocumentsWorkspaceSheetModel {
   indicationsCatalog: ClinicalDocumentSheetIndicationsCatalogBinding;
   attachments: ClinicalDocumentSheetAttachmentsBinding;
   annex: ClinicalDocumentSheetAnnexBinding;
-  ieeh: ClinicalDocumentSheetIeehBinding;
   signature: ClinicalDocumentSheetSignatureBinding;
   onUploadPastedImage: ClinicalDocumentUploadPastedImage;
   onImagePasteRejected: (message: string) => void;
@@ -134,7 +132,6 @@ export const useClinicalDocumentsWorkspaceModel = ({
     flushPendingAutosave,
     documentActions,
     annexActions,
-    ieehActions,
     restoreTemplateContent,
     addClinicalUpdate,
     applyRemoteUpdate,
@@ -276,7 +273,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
   }, []);
 
   const handleToggleAnnex = useCallback(() => {
-    if (!canEdit || !draft) return;
+    if (!canEdit || !draft || draft.isLocked) return;
     if (draft.annexContent == null) {
       annexActions.onPatchContent('<br>');
     }
@@ -436,10 +433,6 @@ export const useClinicalDocumentsWorkspaceModel = ({
         ...annexActions,
         onPrint: handlePrintAnnex,
       },
-      ieeh: {
-        ...ieehActions,
-        workspacePatient: patient,
-      },
       signature: {
         profile: signatureProfile,
         onSave: handleSaveSignatureProfile,
@@ -465,11 +458,9 @@ export const useClinicalDocumentsWorkspaceModel = ({
       handleSaveSignatureProfile,
       hasLocalDraftChanges,
       hasPendingRemoteUpdate,
-      ieehActions,
       indicationsState,
       isSaving,
       lastSavedAt,
-      patient,
       selectedDocument,
       signatureProfile,
     ]

@@ -129,8 +129,6 @@ export const defaultHandlers = {
   setAnnexIncludedInPrint: vi.fn(),
   clearAnnexContent: vi.fn(),
   onPrintAnnex: vi.fn(),
-  patchIeehDraft: vi.fn(),
-  clearIeehDraft: vi.fn(),
   patchUpdateDate: vi.fn(),
   patchUpdateTime: vi.fn(),
 };
@@ -215,10 +213,6 @@ export const buildSheetProps = (
     onSetIncludedInPrint: defaultHandlers.setAnnexIncludedInPrint,
     onClear: defaultHandlers.clearAnnexContent,
     onPrint: defaultHandlers.onPrintAnnex,
-  },
-  ieeh: {
-    onPatchDraft: defaultHandlers.patchIeehDraft,
-    onClearDraft: defaultHandlers.clearIeehDraft,
   },
 });
 

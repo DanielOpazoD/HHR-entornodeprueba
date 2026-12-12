@@ -88,14 +88,9 @@ describe('clinicalDocumentBrowserPrintService', () => {
     vi.spyOn(window, 'print').mockImplementation(() => {});
     document.body.innerHTML = `<section id="${CLINICAL_DOCUMENT_SHEET_ID}"><div>Contenido</div></section>`;
 
-    const opened = await openClinicalDocumentBrowserPrintPreview(
-      'Epicrisis médica',
-      'epicrisis',
-      undefined,
-      {
-        includePatientSignature: false,
-      }
-    );
+    const opened = await openClinicalDocumentBrowserPrintPreview('Epicrisis médica', 'epicrisis', {
+      includePatientSignature: false,
+    });
 
     expect(opened).toBe(true);
     const printRoot = document.getElementById(CLINICAL_DOCUMENT_INLINE_PRINT_ROOT_ID);
@@ -115,14 +110,9 @@ describe('clinicalDocumentBrowserPrintService', () => {
       </section>
     `;
 
-    const opened = await openClinicalDocumentBrowserPrintPreview(
-      'Epicrisis médica',
-      'epicrisis',
-      undefined,
-      {
-        annexMode: 'exclude',
-      }
-    );
+    const opened = await openClinicalDocumentBrowserPrintPreview('Epicrisis médica', 'epicrisis', {
+      annexMode: 'exclude',
+    });
 
     expect(opened).toBe(true);
     const printRoot = document.getElementById(CLINICAL_DOCUMENT_INLINE_PRINT_ROOT_ID);
@@ -146,7 +136,6 @@ describe('clinicalDocumentBrowserPrintService', () => {
     const opened = await openClinicalDocumentBrowserPrintPreview(
       'Anexo del documento',
       'epicrisis',
-      undefined,
       {
         annexMode: 'annex_only',
       }

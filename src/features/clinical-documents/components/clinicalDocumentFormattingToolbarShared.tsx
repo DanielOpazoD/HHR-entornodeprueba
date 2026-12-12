@@ -48,9 +48,9 @@ export const FORMATTING_PANEL_Z_INDEX = 120;
 // ---------------------------------------------------------------------------
 
 export const iconBtn =
-  'inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-300';
+  'inline-flex size-8 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:text-slate-300';
 
-export const defaultIconBtn = `${iconBtn} border-slate-200 text-slate-600 hover:bg-slate-50`;
+export const defaultIconBtn = `${iconBtn} text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-teal-800`;
 
 // ---------------------------------------------------------------------------
 // Formatting sub-panel actions
@@ -86,12 +86,11 @@ export const ToolbarCluster: React.FC<{
 }> = ({ label, children }) => (
   <div
     data-clinical-document-toolbar-cluster
-    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-1.5 py-1"
+    className="inline-flex items-center border-l border-slate-200 pl-2 first:border-0 first:pl-0"
     role="group"
     aria-label={label}
   >
-    <span className="whitespace-nowrap text-[11px] font-medium text-slate-500">{label}</span>
-    <div className="flex items-center gap-1">{children}</div>
+    {children}
   </div>
 );
 

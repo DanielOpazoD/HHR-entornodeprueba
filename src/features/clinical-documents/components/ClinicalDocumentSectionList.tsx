@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import {
   AlignJustify,
   ArrowDown,
@@ -11,11 +11,6 @@ import {
 
 import { ClinicalDocumentIndicationsPanel } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsPanel';
 
-const ClinicalDocumentIeehPanel = lazy(() =>
-  import('@/features/clinical-documents/components/ClinicalDocumentIeehPanel').then(m => ({
-    default: m.ClinicalDocumentIeehPanel,
-  }))
-);
 import { ClinicalUpdateDateTimeHeader } from '@/features/clinical-documents/components/ClinicalUpdateDateTimeHeader';
 import { InlineEditableTitle } from '@/features/clinical-documents/components/InlineEditableTitle';
 import { renderClinicalDocumentSectionContent } from '@/features/clinical-documents/components/clinicalDocumentSectionRendererRegistry';
@@ -28,7 +23,6 @@ import {
 } from '@/features/clinical-documents/controllers/clinicalDocumentPlanSectionController';
 import type {
   ClinicalDocumentSheetEditorState,
-  ClinicalDocumentSheetIeehBinding,
   ClinicalDocumentSheetIndicationsBinding,
   ClinicalDocumentSheetSectionActions,
 } from '@/features/clinical-documents/components/clinicalDocumentSheetShared';
@@ -41,7 +35,6 @@ interface ClinicalDocumentSectionListProps {
   sectionActions: ClinicalDocumentSheetSectionActions;
   editorState: ClinicalDocumentSheetEditorState;
   indications: ClinicalDocumentSheetIndicationsBinding;
-  ieeh: ClinicalDocumentSheetIeehBinding;
 }
 
 export const ClinicalDocumentSectionList: React.FC<ClinicalDocumentSectionListProps> = ({
@@ -51,7 +44,6 @@ export const ClinicalDocumentSectionList: React.FC<ClinicalDocumentSectionListPr
   sectionActions,
   editorState,
   indications,
-  ieeh,
 }) => {
   const [insertMenuSectionId, setInsertMenuSectionId] = React.useState<string | null>(null);
 
@@ -273,20 +265,6 @@ export const ClinicalDocumentSectionList: React.FC<ClinicalDocumentSectionListPr
                   onUploadPastedImage: editorState.onUploadPastedImage,
                   onImagePasteRejected: editorState.onImagePasteRejected,
                 })}
-
-                {/* IEEH panel: only for epicrisis, below "diagnósticos" section */}
-                {section.id === 'diagnosticos' && document.documentType === 'epicrisis' && (
-                  <Suspense fallback={null}>
-                    <ClinicalDocumentIeehPanel
-                      document={document}
-                      workspacePatient={ieeh.workspacePatient}
-                      draft={document.ieehDraft}
-                      canEdit={canEdit && !document.isLocked}
-                      onPatchDraft={ieeh.onPatchDraft}
-                      onClearDraft={ieeh.onClearDraft}
-                    />
-                  </Suspense>
-                )}
               </div>
             </div>
           </div>

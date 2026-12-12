@@ -203,6 +203,38 @@ describe('ClinicalDocumentsWorkspace', () => {
     );
   });
 
+  it('removes only the selected annex and lets the clinician add a fresh one', async () => {
+    vi.mocked(clinicalDocumentUseCases.executePersistClinicalDocumentDraft).mockImplementation(
+      async record => ({ status: 'success', data: record, issues: [] })
+    );
+    render(
+      <ClinicalDocumentsWorkspace
+        patient={workspacePatient}
+        currentDateString="2026-03-06"
+        bedId="R1"
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar anexo' }));
+    expect(screen.getByRole('button', { name: 'Ver anexo' })).toBeVisible();
+    const annex = screen.getByRole('textbox', { name: /contenido anexo del documento/i });
+    annex.innerHTML = 'Texto del anexo';
+    fireEvent.input(annex);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir al imprimir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar anexo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+
+    expect(screen.queryByText('Anexo del documento')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /contenido antecedentes/i })).toHaveTextContent(
+      'Antecedentes completo'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar anexo' }));
+    expect(screen.getByRole('checkbox', { name: 'Incluir al imprimir' })).toBeChecked();
+    expect(
+      screen.getByRole('textbox', { name: /contenido anexo del documento/i })
+    ).not.toHaveTextContent('Texto del anexo');
+  });
+
   it('renders the real shell and wires create/print through use-case boundaries', async () => {
     render(
       <ClinicalDocumentsWorkspace
@@ -217,11 +249,11 @@ describe('ClinicalDocumentsWorkspace', () => {
     });
 
     expect(
-      screen.getByRole('button', { name: 'Acta de devolución de fármacos' })
-    ).toBeInTheDocument();
+      screen.queryByText(/actas de farmacia|acta de devolución|acta de entrega/i)
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Acta de entrega de fármacos eliminados' })
-    ).toBeInTheDocument();
+      screen.queryByText(/egreso estadístico|diagnóstico principal .CIE-10/i)
+    ).not.toBeInTheDocument();
 
     const antecedentesEditor = screen.getByRole('textbox', { name: /contenido antecedentes/i });
     antecedentesEditor.innerHTML = 'Antecedentes actualizados';
@@ -309,24 +341,18 @@ describe('ClinicalDocumentsWorkspace', () => {
     await waitFor(() => {
       expect(screen.getByText(/tipo de documento/i)).toBeInTheDocument();
     });
-    expect(screen.getByTestId('clinical-document-sheet-zoom-layer')).toHaveStyle({
-      transform: 'scale(1.1)',
-    });
+    expect(Number(screen.getByTestId('clinical-document-sheet-zoom-layer').style.zoom)).toBe(1.1);
 
     fireEvent.click(screen.getByRole('button', { name: /ocultar panel lateral/i }));
 
     expect(screen.queryByText(/tipo de documento/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /mostrar panel lateral/i })).toBeInTheDocument();
-    expect(screen.getByTestId('clinical-document-sheet-zoom-layer')).toHaveStyle({
-      transform: 'scale(1.3)',
-    });
+    expect(Number(screen.getByTestId('clinical-document-sheet-zoom-layer').style.zoom)).toBe(1.3);
 
     fireEvent.click(screen.getByRole('button', { name: /mostrar panel lateral/i }));
 
     expect(screen.getByText(/tipo de documento/i)).toBeInTheDocument();
-    expect(screen.getByTestId('clinical-document-sheet-zoom-layer')).toHaveStyle({
-      transform: 'scale(1.1)',
-    });
+    expect(Number(screen.getByTestId('clinical-document-sheet-zoom-layer').style.zoom)).toBe(1.1);
   });
 
   it('allows hiding and restoring sections on the real shell boundary', async () => {

@@ -179,7 +179,7 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
                   type="checkbox"
                   checked={signing.signature.include}
                   onChange={event => signing.signature.setInclude(event.target.checked)}
-                  className="h-3 w-3 rounded border-slate-300 text-sky-600"
+                  className="h-3 w-3 rounded border-slate-300 accent-teal-700"
                 />
                 <PenLine size={10} />
                 <span>Incluir firma</span>
@@ -189,7 +189,7 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
                   type="checkbox"
                   checked={signing.stamp.include}
                   onChange={event => signing.stamp.setInclude(event.target.checked)}
-                  className="h-3 w-3 rounded border-slate-300 text-sky-600"
+                  className="h-3 w-3 rounded border-slate-300 accent-teal-700"
                 />
                 <Stamp size={10} />
                 <span>Incluir timbre</span>
@@ -207,7 +207,7 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
                     setSignatureTransform(DEFAULT_DOC_SIGNATURE_TRANSFORM);
                     setStampTransform(DEFAULT_DOC_STAMP_TRANSFORM);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-sky-300 hover:text-sky-700"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
                 >
                   <RotateCcw size={10} />
                   Restablecer
@@ -216,7 +216,7 @@ export const ClinicalDocumentFooterSection: React.FC<ClinicalDocumentFooterSecti
               <button
                 type="button"
                 onClick={() => setSignatureDialogOpen(true)}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-sky-700 transition-colors hover:border-sky-300 hover:bg-sky-50"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-teal-700 transition-colors hover:border-teal-300 hover:bg-teal-50"
               >
                 Configurar firma/timbre
               </button>

@@ -3,7 +3,7 @@
  *
  * FLUJO COMPLETO DEL SELECTOR DE DIAGNÓSTICOS:
  *
- * 1. Usuario abre el selector CIE-10 (ej. IEEH en ClinicalDocumentIeehPanel)
+ * 1. Consulta del catálogo CIE-10
  *    → Permite buscar por texto libre o código CIE-10
  *
  * 2. searchDiagnoses(query) — Búsqueda por defecto (instantánea)

@@ -21,12 +21,11 @@ export const ClinicalDocumentSheet: React.FC<ClinicalDocumentSheetProps> = ({
   indications,
   attachments,
   annex,
-  ieeh,
   signature,
 }) => {
   if (!selectedDocument) {
     return (
-      <div className="mx-auto max-w-4xl rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
+      <div className="mx-auto mt-12 max-w-sm text-center text-xs text-slate-500">
         Selecciona o crea un documento clínico para comenzar.
       </div>
     );
@@ -111,7 +110,6 @@ export const ClinicalDocumentSheet: React.FC<ClinicalDocumentSheetProps> = ({
           sectionActions={documentActions}
           editorState={editorState}
           indications={indications}
-          ieeh={ieeh}
         />
 
         <ClinicalDocumentFooterSection

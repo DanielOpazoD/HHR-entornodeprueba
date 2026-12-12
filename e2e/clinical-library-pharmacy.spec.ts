@@ -135,9 +135,7 @@ const expectPreviewInvalidated = async (editor: Locator): Promise<void> => {
   await expect(editor.getByRole('button', { name: 'Imprimir', exact: true })).toBeEnabled();
 };
 
-test('pharmacy acts are reachable inside clinical documents without closing its workspace', async ({
-  page,
-}) => {
+test('keeps pharmacy acts outside the patient document workspace', async ({ page }) => {
   const beds = z
     .record(z.string(), z.record(z.string(), z.unknown()))
     .parse(buildCanonicalE2ERecord(PREVIEW_DATE).beds);
@@ -153,29 +151,10 @@ test('pharmacy acts are reachable inside clinical documents without closing its 
   await openPatientClinicalTopic(page, 'R1', 'Documentos');
   const workspace = page.getByTestId('clinical-documents-workspace');
   await expect(workspace).toBeVisible();
-  await capture(page, 'clinical-documents-pharmacy-entrypoints.png');
-  for (const [label, kind] of [
-    ['Acta de devolución de fármacos', 'return'],
-    ['Acta de entrega de fármacos eliminados', 'disposal'],
-  ]) {
-    const opener = workspace.getByRole('button', { name: label, exact: true });
-    await opener.click();
-    const editor = page.getByTestId(`library-tool-pharmacy-${kind}`);
-    const name = editor.getByLabel('Nombre del responsable', { exact: true });
-    await expect(name).toHaveValue(MOCK_USERS.admin.displayName);
-    await expect(editor.getByLabel('Tamaño de papel')).toBeVisible();
-    await name.fill('Responsable de validación');
-    await name.press('Escape');
-    const confirmation = page.getByRole('alertdialog');
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByRole('button', { name: 'Seguir editando' }).click();
-    await expect(name).toHaveValue('Responsable de validación');
-    await editor.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();
-    await confirmation.getByRole('button', { name: 'Salir y descartar' }).click();
-    await expect(editor).toHaveCount(0);
-    await expect(workspace).toBeVisible();
-    await expect(opener).toBeFocused();
-  }
+  await expect(workspace.getByRole('button', { name: /crear documento/i })).toBeVisible();
+  await expect(
+    workspace.getByText(/actas de farmacia|acta de devolución|acta de entrega/i)
+  ).toHaveCount(0);
 });
 
 const pageOperators = (pdf: PDFDocument, index: number): string => {

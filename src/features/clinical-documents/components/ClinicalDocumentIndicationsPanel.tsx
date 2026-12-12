@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Settings } from 'lucide-react';
+import { ClipboardList, Plus, Settings } from 'lucide-react';
 
 import type {
   ClinicalDocumentIndicationCatalogItem,
@@ -288,7 +288,7 @@ export const ClinicalDocumentIndicationsPanel: React.FC<ClinicalDocumentIndicati
     <>
       <button
         type="button"
-        className={`clinical-document-inline-action clinical-document-inline-action--panel-toggle clinical-document-inline-action--panel-emoji${
+        className={`clinical-document-inline-action clinical-document-inline-action--panel-toggle${
           isOpen ? ' is-open' : ''
         }`}
         onMouseDown={event => event.preventDefault()}
@@ -300,7 +300,7 @@ export const ClinicalDocumentIndicationsPanel: React.FC<ClinicalDocumentIndicati
         }
         title="Indicaciones predeterminadas"
       >
-        <span aria-hidden="true">📋</span>
+        <ClipboardList size={14} aria-hidden="true" />
       </button>
 
       {panel && typeof document !== 'undefined' ? createPortal(panel, document.body) : panel}

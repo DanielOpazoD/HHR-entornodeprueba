@@ -1,7 +1,5 @@
-import type { ClinicalDocumentIeehDraft } from '@/features/clinical-documents/contracts/ieehContracts';
 import type { ClinicalDocumentType } from '@/domain/clinical-documents/entities';
 import { getClinicalDocumentDefinition } from '@/domain/clinical-documents/definitions';
-import { escapeHtml } from '@/utils/htmlEscape';
 import {
   applyClinicalDocumentAnnexPrintMode,
   CLINICAL_DOCUMENT_INLINE_PRINT_ROOT_ID,
@@ -20,49 +18,15 @@ const DOCUMENT_TYPES_WITH_PATIENT_SIGNATURE = new Set<ClinicalDocumentType>([
   'epicrisis_traslado',
 ]);
 
-/** DOM selector for the diagnósticos section editor. */
-const DIAGNOSTICOS_SECTION_SELECTOR = '[data-section-editor="diagnosticos"]';
-
-/** CSS class wrapping each section in the sheet. */
-const SECTION_WRAPPER_CLASS = '.clinical-document-section-wrapper';
-
-/** Inline style for the CIE-10 print block. */
-const CIE10_PRINT_BLOCK_STYLE =
-  'margin-top:8px;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;background:#f0fdf4;font-size:11px;color:#15803d';
-
 /** Timeout (ms) to auto-cleanup print DOM after printing. */
 const PRINT_CLEANUP_TIMEOUT_MS = 60_000;
 
 /** Delay (ms) before calling window.print to let DOM settle. */
 const PRINT_TRIGGER_DELAY_MS = 100;
 
-// ---------------------------------------------------------------------------
-// CIE-10 print injection
-// ---------------------------------------------------------------------------
-
-/**
- * Injects a CIE-10 block after the diagnósticos section in the print clone.
- * Only called when the epicrisis has an ieehDraft with a code selected.
- * Uses {@link escapeHtml} to prevent XSS from user-provided text.
- */
-const injectCie10PrintBlock = (
-  sheetClone: HTMLElement,
-  ieehDraft: ClinicalDocumentIeehDraft
-): void => {
-  const diagEditor = sheetClone.querySelector(DIAGNOSTICOS_SECTION_SELECTOR);
-  const container = diagEditor?.closest(SECTION_WRAPPER_CLASS) ?? diagEditor?.parentElement;
-  if (!container) return;
-
-  const block = document.createElement('div');
-  block.style.cssText = CIE10_PRINT_BLOCK_STYLE;
-  block.innerHTML = `<strong>CIE-10:</strong> ${escapeHtml(ieehDraft.cie10Code)} — ${escapeHtml(ieehDraft.cie10Description)}`;
-  container.appendChild(block);
-};
-
 export const openClinicalDocumentBrowserPrintPreview = async (
   pageTitle: string,
   documentType: ClinicalDocumentType = 'epicrisis',
-  ieehDraft?: ClinicalDocumentIeehDraft,
   options: {
     annexMode?: ClinicalDocumentAnnexPrintMode;
     includePatientSignature?: boolean;
@@ -85,11 +49,6 @@ export const openClinicalDocumentBrowserPrintPreview = async (
   const printableRoot = applyClinicalDocumentAnnexPrintMode(sheetClone, options.annexMode);
   if (!(printableRoot instanceof HTMLElement)) {
     return false;
-  }
-
-  // Inject CIE-10 block when printing an epicrisis with IEEH data
-  if (ieehDraft?.cie10Code && options.annexMode !== 'annex_only') {
-    injectCie10PrintBlock(printableRoot, ieehDraft);
   }
 
   const printOptions = getClinicalDocumentDefinition(documentType).printOptions;

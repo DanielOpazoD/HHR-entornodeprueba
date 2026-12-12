@@ -57,23 +57,14 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={handleRequestClose}
-      title={
-        <span className="block text-base font-bold text-slate-800 leading-tight">
-          Documentos Clínicos
-        </span>
-      }
-      icon={<FileText size={18} className="text-medical-600" />}
+      title="Documentos clínicos"
+      icon={<FileText size={16} />}
+      headerIconColor="text-teal-700"
       size="full"
-      className="max-w-[96vw] max-h-[98vh] xl:max-w-[1500px]"
+      className="flex h-[calc(100dvh-2rem)] flex-col xl:max-w-[1500px]"
       variant="white"
-      bodyClassName="p-0"
-      scrollableBody={false}
-      headerActions={
-        <div
-          id={headerActionsId}
-          className="flex min-h-[60px] min-w-0 flex-1 items-center justify-end overflow-x-auto overflow-y-visible sm:justify-center"
-        />
-      }
+      bodyClassName="min-h-0 max-h-full flex-1 !overflow-hidden [&>div]:h-full"
+      headerActions={<div id={headerActionsId} className="flex min-w-0 items-center gap-3" />}
     >
       <ClinicalDocumentsWorkspace
         patient={patient}

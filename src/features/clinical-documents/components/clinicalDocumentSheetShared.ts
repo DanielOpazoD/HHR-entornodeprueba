@@ -1,5 +1,4 @@
 import type { AttachmentReadFailure } from '../hooks/useClinicalAttachmentList';
-import type { ClinicalDocumentIeehDraft } from '@/features/clinical-documents/contracts/ieehContracts';
 import type {
   ClinicalDocumentRecord,
   ClinicalDocumentSectionLayout,
@@ -129,13 +128,6 @@ export interface ClinicalDocumentSheetAnnexBinding {
   onPrint: () => void;
 }
 
-export interface ClinicalDocumentSheetIeehBinding {
-  onPatchDraft: (draft: ClinicalDocumentIeehDraft) => void;
-  onClearDraft: () => void;
-  /** Workspace patient data (provides birthDate and documentType for IEEH printing). */
-  workspacePatient?: { birthDate?: string; documentType?: 'RUT' | 'Pasaporte' };
-}
-
 export interface ClinicalDocumentSheetSignatureBinding {
   profile?: ClinicalDocumentSignatureProfile | null;
   onSave?: () => void;
@@ -151,7 +143,6 @@ export interface ClinicalDocumentSheetProps {
   indications: ClinicalDocumentSheetIndicationsBinding;
   attachments: ClinicalDocumentSheetAttachmentsBinding;
   annex: ClinicalDocumentSheetAnnexBinding;
-  ieeh: ClinicalDocumentSheetIeehBinding;
   signature?: ClinicalDocumentSheetSignatureBinding;
 }
 

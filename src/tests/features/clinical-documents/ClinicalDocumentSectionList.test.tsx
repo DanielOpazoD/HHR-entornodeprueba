@@ -151,10 +151,6 @@ describe('ClinicalDocumentSectionList', () => {
           onDeleteIndication: vi.fn(),
           onImportCatalog: vi.fn(),
         }}
-        ieeh={{
-          onPatchDraft: vi.fn(),
-          onClearDraft: vi.fn(),
-        }}
       />
     );
 
