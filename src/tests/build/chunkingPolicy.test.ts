@@ -177,6 +177,20 @@ describe('chunkingPolicy', () => {
     ).toBe(false);
   });
 
+  it('keeps icons shared by the sync controls and document editor independent of either feature', () => {
+    const icon = '/repo/node_modules/lucide-react/dist/esm/icons/cloud-upload.js';
+    const importers = [
+      '/repo/src/features/rayen-import/components/RayenSyncStatusLine.tsx',
+      '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
+    ];
+    const graph = {
+      getModuleIds: () => [icon, ...importers].values(),
+      getModuleInfo: (id: string) =>
+        ({ isEntry: false, importedIds: [], importers: id === icon ? importers : [] }) as never,
+    };
+    expect(chunkForModule(icon, graph)).toBe('vendor-icons-workspace');
+  });
+
   it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {
     const exportMap = new Map([
       ['AlertCircle', 'lucide-react/dist/esm/icons/circle-alert.js'],
