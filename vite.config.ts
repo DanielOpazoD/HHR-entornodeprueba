@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { chunkFileNameForChunk, chunkForModule } from './scripts/config/chunkingPolicy';
-import { createPrecacheGraphGuard } from './scripts/config/pwaPrecacheGraph';
+import { createPrecacheGraphGuard, OFFLINE_STATIC_ASSETS } from './scripts/config/pwaPrecacheGraph';
 import {
   ONLINE_ONLY_ASSET_GLOBS,
   ONLINE_ONLY_PRECACHE_PATTERNS,
@@ -166,6 +166,7 @@ export default defineConfig(({ mode }) => {
       precacheGraph.plugin,
       // PWA plugin configuration
       VitePWA({
+        includeAssets: OFFLINE_STATIC_ASSETS.filter(path => path.startsWith('images/')),
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'service-worker.js',
