@@ -8,7 +8,6 @@ import {
   buildExamRequestFooterFields,
   buildExamRequestFooterSection,
   buildExamRequestFormColumns,
-  buildExamRequestModalShellModel,
 } from '@/features/census/components/exam-request/examRequestModalController';
 import {
   buildImagingClosedState,
@@ -177,22 +176,7 @@ describe('deviceSelectorMutationController', () => {
 });
 
 describe('examRequestModalController', () => {
-  const mockPatient = {
-    patientName: 'Paciente Demo',
-    rut: '11.111.111-1',
-    pathology: 'Neumonia',
-    bedName: 'A1',
-  } as PatientData;
-
   describe('examRequestModalController', () => {
-    it('builds the shell model from patient data', () => {
-      const result = buildExamRequestModalShellModel(mockPatient);
-
-      expect(result.title).toBe('Solicitud de Laboratorio');
-      expect(result.subtitle).toBe('Paciente Demo');
-      expect(result.patientBedName).toBe('A1');
-    });
-
     it('builds the exam request columns without duplicating green-tube exams', () => {
       const result = buildExamRequestFormColumns();
 

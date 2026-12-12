@@ -1,9 +1,17 @@
 /** Lines of the form the person may type on before printing. */
-export type ExamRequestFreeTextField = 'otros' | 'medicoTratante';
+export interface ExamRequestFreeText {
+  otros: string;
+  medicoTratante: string;
+  /** Until edited, follow the census. An empty string is an intentional blank on this order. */
+  diagnostico?: string;
+}
 
-export type ExamRequestFreeText = Record<ExamRequestFreeTextField, string>;
+export type ExamRequestFreeTextField = keyof ExamRequestFreeText;
+
+export const MAX_EXAM_COPIES = 10;
 
 export interface ExamRequestOpenState {
+  copies: number;
   selectedExams: Set<string>;
   procedencia: string;
   prevision: string;
@@ -20,6 +28,7 @@ export const resolveExamRequestPrevision = (insurance?: string): string => {
 };
 
 export const buildExamRequestOpenState = (insurance?: string): ExamRequestOpenState => ({
+  copies: 1,
   selectedExams: new Set(),
   procedencia: DEFAULT_PROCEDENCIA,
   prevision: resolveExamRequestPrevision(insurance),

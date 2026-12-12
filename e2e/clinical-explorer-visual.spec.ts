@@ -7,6 +7,8 @@ import {
   VISUAL_PATIENT as PATIENT,
   VISUAL_SECOND_PATIENT as SECOND_PATIENT,
 } from './fixtures/censusVisualSeed';
+import { MOCK_USERS } from './fixtures/auth';
+import { installSavedSicSignature } from './fixtures/sicSavedSignature';
 import { openPatientClinicalTopic } from './fixtures/patientClinicalTopics';
 
 const openExplorerFromBed = async (page: Page, bedId: string): Promise<void> => {
@@ -349,6 +351,62 @@ test('keeps the clinical explorer legible at 13-inch 100% and 125% and returns t
     .toBe('R1');
 });
 
+test('keeps a fully marked laboratory order visible and positions each image independently', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1423, height: 750 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedVisualCensus(page);
+  await installSavedSicSignature(page, MOCK_USERS.admin.uid, true);
+  await page.goto(`/?date=${DATE}`);
+  await openExplorerFromBed(page, 'R1');
+  await page.getByRole('button', { name: 'Exámenes', exact: true }).click();
+  const dialog = page.getByTestId('exam-request-modal');
+  await expect(dialog.getByText(PATIENT, { exact: true }).filter({ visible: true })).toHaveCount(1);
+  const checks = dialog.locator('.lab-exam input');
+  await expect(checks).toHaveCount(67);
+  for (const checkbox of await checks.all()) await checkbox.check();
+  await expect(dialog.getByText('67 exámenes', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Diagnóstico' })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('.lab-ink')).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate(node => node.scrollTop)).toBe(0);
+  const signature = dialog.getByAltText('Firma', { exact: true });
+  const stamp = dialog.getByAltText('Timbre', { exact: true });
+  await expect(signature).toBeVisible();
+  await expect(stamp).toBeVisible();
+  await dialog.getByRole('button', { name: 'Configurar firma y timbre' }).click();
+  const editor = page.getByTestId('user-signature-dialog');
+  await editor.getByRole('button', { name: 'Listo' }).click();
+  await expect(editor).toBeHidden();
+  await expect(dialog.getByText('67 exámenes', { exact: true })).toBeVisible();
+  const signingArea = (await dialog.locator('.lab-ink').boundingBox())!;
+  expect(signingArea.height).toBeCloseTo(75.2, 1);
+  const originalStamp = await stamp.boundingBox();
+  const originalSignature = await signature.boundingBox();
+  await signature.locator('..').press('+');
+  const enlarged = await signature.boundingBox();
+  expect(enlarged!.height).toBeGreaterThan(originalSignature!.height);
+  expect(await stamp.boundingBox()).toEqual(originalStamp);
+  await stamp.locator('..').press('ArrowLeft');
+  expect((await stamp.boundingBox())!.x).toBeLessThan(originalStamp!.x);
+  expect(await signature.boundingBox()).toEqual(enlarged);
+  const movedStamp = await stamp.boundingBox();
+  for (let i = 0; i < 4; i++) await signature.locator('..').press('Shift+=');
+  const largest = (await signature.boundingBox())!;
+  expect(largest.height).toBe(72);
+  expect(largest.y).toBeGreaterThanOrEqual(signingArea.y);
+  expect(largest.y + largest.height).toBeLessThanOrEqual(signingArea.y + signingArea.height);
+  expect(await stamp.boundingBox()).toEqual(movedStamp);
+  await page.setViewportSize({ width: 390, height: 720 });
+  await checks.first().uncheck();
+  await checks.last().uncheck();
+  await expect(dialog.getByRole('button', { name: 'Imprimir' })).toBeInViewport();
+  expect(await dialog.evaluate(node => node.scrollTop)).toBe(0);
+  expect(
+    await dialog.locator('.lab-body').evaluate(node => node.scrollWidth - node.clientWidth)
+  ).toBe(0);
+});
+
 test('prints the laboratory orders of several patients as one document, one page each', async ({
   page,
 }) => {
@@ -363,8 +421,11 @@ test('prints the laboratory orders of several patients as one document, one page
   await page.getByRole('button', { name: 'Exámenes', exact: true }).click();
   const dialog = page.getByTestId('exam-request-modal');
   await expect(dialog).toBeVisible({ timeout: 20_000 });
+  const diagnosis = dialog.getByRole('textbox', { name: 'Diagnóstico' });
+  await diagnosis.fill('Diagnóstico de prueba R1');
   await dialog.getByRole('button', { name: 'Paciente', exact: true }).click();
   await dialog.getByRole('checkbox', { name: /R2/ }).check();
+  await diagnosis.fill('Diagnóstico de prueba R2');
   const tabs = dialog.getByRole('tablist', { name: 'Pacientes de la solicitud' });
   await expect(tabs.getByRole('tab')).toHaveCount(2);
   await expect(tabs.getByRole('tab', { selected: true })).toContainText(SECOND_PATIENT);
@@ -376,6 +437,12 @@ test('prints the laboratory orders of several patients as one document, one page
   await page.emulateMedia({ media: 'print' });
   await expect(forms.nth(0)).toBeVisible();
   await expect(forms.nth(1)).toBeVisible();
+  await expect(forms.nth(0).getByTestId('exam-request-print-diagnostico')).toHaveText(
+    'Diagnóstico de prueba R1'
+  );
+  await expect(forms.nth(1).getByTestId('exam-request-print-diagnostico')).toHaveText(
+    'Diagnóstico de prueba R2'
+  );
 
   const pdf = await page.pdf({ format: 'Letter', printBackground: true });
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g) ?? [];
@@ -383,6 +450,47 @@ test('prints the laboratory orders of several patients as one document, one page
   if (process.env.CENSUS_VISUAL_OUTPUT_DIR) {
     writeFileSync(`${process.env.CENSUS_VISUAL_OUTPUT_DIR}/exam-orders-two-patients.pdf`, pdf);
   }
+});
+
+test('prints the chosen copy count per patient, including repeat prints without changing tabs', async ({
+  page,
+}) => {
+  await seedVisualCensus(page);
+  await installSavedSicSignature(page, MOCK_USERS.admin.uid, true);
+  await page.goto(`/?date=${DATE}`);
+  await openExplorerFromBed(page, 'R1');
+  await page.getByRole('button', { name: 'Exámenes', exact: true }).click();
+  const dialog = page.getByTestId('exam-request-modal');
+  const add = dialog.getByRole('button', { name: 'Agregar una copia' });
+  const remove = dialog.getByRole('button', { name: 'Quitar una copia' });
+  const printPages = async (count: number) => {
+    await expect(dialog.getByRole('button', { name: `Imprimir ${count} copias` })).toBeEnabled();
+    // Let Chromium enter print mode itself, so this also catches late page creation.
+    const pdf = await page.pdf({ format: 'Letter', printBackground: true });
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g)).toHaveLength(count);
+  };
+  await add.click();
+  await dialog.getByRole('textbox', { name: 'Diagnóstico' }).fill('Primera orden');
+  await printPages(2);
+  await add.click();
+  await dialog.getByRole('button', { name: 'Paciente', exact: true }).click();
+  await dialog.getByRole('checkbox', { name: /R2/ }).check();
+  await expect(remove).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'Diagnóstico' }).fill('Segunda orden');
+  await add.click();
+  await expect(dialog.getByRole('tab')).toHaveCount(2);
+  await expect(dialog.getByTestId('exam-request-print-diagnostico')).toHaveText([
+    'Primera orden',
+    'Primera orden',
+    'Primera orden',
+    'Segunda orden',
+    'Segunda orden',
+  ]);
+  await printPages(5);
+  await dialog.getByRole('tab').first().click();
+  await expect(dialog.getByRole('group', { name: 'Copias de este paciente' })).toContainText('3');
+  await remove.click();
+  await printPages(4);
 });
 
 test('compares compact original laboratory reports on desktop and opens the exact PDF', async ({

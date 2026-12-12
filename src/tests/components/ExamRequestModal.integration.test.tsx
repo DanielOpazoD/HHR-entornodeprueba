@@ -49,6 +49,71 @@ describe('ExamRequestModal integration', () => {
     expect(screen.getAllByText('LACTATO')).toHaveLength(1);
   });
 
+  it('keeps the name beside the bed, separate from the dialog title', () => {
+    render(
+      <ExamRequestModal isOpen onClose={vi.fn()} patient={{ ...mockPatient, bedName: 'R1' }} />
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Solicitud de Laboratorio' });
+    expect(within(dialog).getByText(/R1 Paciente Integracion/i)).toBeInTheDocument();
+  });
+
+  it('follows census updates only until the diagnosis is edited, including a deliberate blank', () => {
+    const modal = (pathology: string) => (
+      <ExamRequestModal
+        isOpen
+        onClose={vi.fn()}
+        patient={{ ...mockPatient, clinicalEpisodeId: 'episode-1', pathology }}
+      />
+    );
+    const { rerender } = render(modal('Inicial'));
+    const input = screen.getByRole('textbox', { name: 'Diagnóstico' });
+    const paper = screen.getByTestId('exam-request-print-diagnostico');
+    expect(input).toHaveValue('Inicial');
+    rerender(modal('Actualizado'));
+    expect(input).toHaveValue('Actualizado');
+    fireEvent.change(input, { target: { value: 'Solo en la orden' } });
+    rerender(modal('Otro cambio del censo'));
+    expect(input).toHaveValue('Solo en la orden');
+    expect(paper).toHaveTextContent('Solo en la orden');
+    fireEvent.change(input, { target: { value: '' } });
+    rerender(modal('Cambio posterior'));
+    expect(input).toHaveValue('');
+    expect(paper).toBeEmptyDOMElement();
+  });
+
+  it('keeps one editable order, mirrors edits to the copies and resets on reopening', () => {
+    const modal = (isOpen: boolean) => (
+      <ExamRequestModal isOpen={isOpen} onClose={vi.fn()} patient={mockPatient} />
+    );
+    const { rerender } = render(modal(true));
+    const add = screen.getByRole('button', { name: 'Agregar una copia' });
+    const remove = screen.getByRole('button', { name: 'Quitar una copia' });
+    expect(remove).toBeDisabled();
+    fireEvent.click(add);
+    expect(screen.getByRole('button', { name: 'Imprimir 2 copias' })).toBeEnabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Diagnóstico' }), {
+      target: { value: 'Exclusivo de esta solicitud' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'GLICEMIA' }));
+    const copy = screen.getByTestId('exam-request-copy');
+    expect(copy).toHaveClass('hidden', 'print:block');
+    expect(within(copy).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(copy).getByTestId('exam-request-print-diagnostico')).toHaveTextContent(
+      'Exclusivo de esta solicitud'
+    );
+    expect(within(copy).getByText('GLICEMIA').parentElement).toHaveTextContent('X');
+    expect(screen.getByTestId('exam-request-form')).toHaveStyle({ breakAfter: 'page' });
+    expect(copy.style.breakAfter).toBe('');
+    fireEvent.click(remove);
+    expect(screen.queryByTestId('exam-request-copy')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'GLICEMIA' })).toBeChecked();
+    fireEvent.click(add);
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(screen.getByRole('button', { name: 'Quitar una copia' })).toBeDisabled();
+    expect(screen.queryByTestId('exam-request-copy')).not.toBeInTheDocument();
+  });
+
   it('prints the census date in the exam request form', () => {
     render(
       <ExamRequestModal
@@ -59,7 +124,9 @@ describe('ExamRequestModal integration', () => {
       />
     );
 
-    expect(screen.getByText('30-04-2026')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('exam-request-form')).getByText('30-04-2026')
+    ).toBeInTheDocument();
   });
 
   it('prepares orders for several census patients and prints them as one document', () => {
@@ -84,6 +151,9 @@ describe('ExamRequestModal integration', () => {
     expect(within(tabs).getAllByRole('tab')).toHaveLength(1);
     expect(screen.getByRole('button', { name: /^Imprimir$/ })).toBeInTheDocument();
 
+    fireEvent.change(screen.getByRole('textbox', { name: 'Diagnóstico' }), {
+      target: { value: 'Diagnóstico para R1' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Paciente/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /R2/ }));
     const [first, added] = within(tabs).getAllByRole('tab');
@@ -101,6 +171,17 @@ describe('ExamRequestModal integration', () => {
     expect(forms[0]).toHaveClass('hidden', 'print:block');
     expect(forms[0]).toHaveStyle({ breakAfter: 'page' });
     expect(forms[1]).not.toHaveClass('hidden');
+    const secondDiagnosis = within(forms[1]).getByRole('textbox', { name: 'Diagnóstico' });
+    expect(secondDiagnosis).toHaveValue(second.pathology);
+    fireEvent.change(secondDiagnosis, { target: { value: 'Diagnóstico para R2' } });
+    expect(within(forms[0]).getByTestId('exam-request-print-diagnostico')).toHaveTextContent(
+      'Diagnóstico para R1'
+    );
+    expect(within(forms[1]).getByTestId('exam-request-print-diagnostico')).toHaveTextContent(
+      'Diagnóstico para R2'
+    );
+    expect(mockPatient.pathology).toBe('Neumonia');
+    expect(second.pathology).toBe('Neumonia');
     fireEvent.click(screen.getByRole('button', { name: /Imprimir 2 órdenes/ }));
     expect(printMock).toHaveBeenCalledTimes(1);
 
@@ -148,15 +229,16 @@ describe('ExamRequestModal integration', () => {
       .getAllByRole('textbox')
       .forEach(input => expect(input).toHaveClass('print:hidden'));
     // FIRMA stays a blank line for handwriting.
-    expect(within(form).getAllByRole('textbox')).toHaveLength(2);
+    expect(within(form).getAllByRole('textbox')).toHaveLength(3);
 
     // Nothing is kept once the dialog closes: the next opening starts blank.
     rerender(<ExamRequestModal isOpen={false} onClose={vi.fn()} patient={mockPatient} />);
     rerender(<ExamRequestModal isOpen={true} onClose={vi.fn()} patient={mockPatient} />);
     const reopened = screen.getByTestId('exam-request-form');
     within(reopened)
-      .getAllByRole('textbox')
+      .getAllByRole('textbox', { name: /OTROS|MEDICO TRATANTE/ })
       .forEach(input => expect(input).toHaveValue(''));
+    expect(screen.getByRole('textbox', { name: 'Diagnóstico' })).toHaveValue(mockPatient.pathology);
     expect(within(reopened).getByTestId('exam-request-print-otros')).toBeEmptyDOMElement();
   });
 
@@ -166,8 +248,15 @@ describe('ExamRequestModal integration', () => {
       target: { value: 'Ferritina' },
     });
 
+    fireEvent.change(screen.getByRole('textbox', { name: 'Diagnóstico' }), {
+      target: { value: 'Privado' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar una copia' }));
     act(() => setSessionGeneration(`session-${Date.now()}`));
 
+    expect(screen.getByRole('button', { name: 'Quitar una copia' })).toBeDisabled();
+
+    expect(screen.getByRole('textbox', { name: 'Diagnóstico' })).toHaveValue(mockPatient.pathology);
     expect(screen.getByRole('textbox', { name: 'OTROS' })).toHaveValue('');
   });
 
@@ -223,7 +312,7 @@ describe('ExamRequestModal integration', () => {
       />
     );
     expect(screen.getByDisplayValue('Ferritina')).toBeInTheDocument();
-    expect(screen.getByText('X')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'ELECTROLITOS PLASMATICOS' })).toBeChecked();
 
     rerender(
       <ExamRequestModal
@@ -239,10 +328,13 @@ describe('ExamRequestModal integration', () => {
     );
     const form = screen.getByTestId('exam-request-form');
     expect(within(form).getByText(/Otro Sintetico/i)).toBeInTheDocument();
-    expect(within(form).queryByText('X')).not.toBeInTheDocument();
+    expect(
+      within(form).getByRole('checkbox', { name: 'ELECTROLITOS PLASMATICOS' })
+    ).not.toBeChecked();
     within(form)
-      .getAllByRole('textbox')
+      .getAllByRole('textbox', { name: /OTROS|MEDICO TRATANTE/ })
       .forEach(input => expect(input).toHaveValue(''));
+    expect(screen.getByRole('textbox', { name: 'Diagnóstico' })).toHaveValue(mockPatient.pathology);
   });
 
   it('never carries a request between patients that no episode or document identifies', () => {
@@ -269,10 +361,13 @@ describe('ExamRequestModal integration', () => {
       />
     );
     const form = screen.getByTestId('exam-request-form');
-    expect(within(form).queryByText('X')).not.toBeInTheDocument();
+    expect(
+      within(form).getByRole('checkbox', { name: 'ELECTROLITOS PLASMATICOS' })
+    ).not.toBeChecked();
     within(form)
-      .getAllByRole('textbox')
+      .getAllByRole('textbox', { name: /OTROS|MEDICO TRATANTE/ })
       .forEach(input => expect(input).toHaveValue(''));
+    expect(screen.getByRole('textbox', { name: 'Diagnóstico' })).toHaveValue(mockPatient.pathology);
   });
 
   it('updates the selected exam count when a visible exam is toggled', async () => {
@@ -281,7 +376,7 @@ describe('ExamRequestModal integration', () => {
     fireEvent.click(screen.getByText('ELECTROLITOS PLASMATICOS'));
 
     await waitFor(() => {
-      expect(screen.getByText('X')).toBeInTheDocument();
+      expect(screen.getByText('1 examen')).toBeInTheDocument();
     });
   });
 });

@@ -11,6 +11,8 @@ interface DraggableInlineSignatureItemProps {
   label: string;
   transform: InlineSignatureTransform;
   onChange: (next: InlineSignatureTransform) => void;
+  /** Optional independent origin (% from left) inside a CSS size container. */
+  anchorX?: number;
   bounds?: {
     minX?: number;
     maxX?: number;
@@ -20,6 +22,8 @@ interface DraggableInlineSignatureItemProps {
     maxHeight?: number;
   };
 }
+
+const BASELINE_INSET = 12;
 
 interface InlineDragSession {
   mode: 'move' | 'resize';
@@ -40,11 +44,25 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
   label,
   transform,
   onChange,
+  anchorX,
   bounds,
 }) => {
   const [active, setActive] = useState(false);
   const groupRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<InlineDragSession | null>(null);
+
+  // A drag past an edge or a narrower screen can clamp the image. Resume where it is visible.
+  const visibleTransform = () => {
+    const item = groupRef.current;
+    if (anchorX === undefined || !item?.parentElement) return transform;
+    const frame = item.parentElement.getBoundingClientRect();
+    const image = item.getBoundingClientRect();
+    return {
+      ...transform,
+      x: Math.round(image.left - frame.left - (anchorX * frame.width) / 100),
+      y: Math.round(image.bottom - frame.top - item.parentElement.clientHeight) + BASELINE_INSET,
+    };
+  };
 
   const begin = (event: React.PointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
     event.stopPropagation();
@@ -54,7 +72,7 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
       mode,
       startClientX: event.clientX,
       startClientY: event.clientY,
-      startTransform: transform,
+      startTransform: visibleTransform(),
     };
     setActive(true);
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -104,29 +122,32 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 12 : 4;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      onChange(clampInlineSignatureTransform({ ...transform, x: transform.x - step }, bounds));
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      onChange(clampInlineSignatureTransform({ ...transform, x: transform.x + step }, bounds));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      onChange(clampInlineSignatureTransform({ ...transform, y: transform.y - step }, bounds));
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      onChange(clampInlineSignatureTransform({ ...transform, y: transform.y + step }, bounds));
-    } else if (event.key === '+' || event.key === '=') {
-      event.preventDefault();
-      onChange(
-        clampInlineSignatureTransform({ ...transform, height: transform.height + step }, bounds)
-      );
-    } else if (event.key === '-') {
-      event.preventDefault();
-      onChange(
-        clampInlineSignatureTransform({ ...transform, height: transform.height - step }, bounds)
-      );
+    const current = { ...visibleTransform() };
+    switch (event.key) {
+      case 'ArrowLeft':
+        current.x -= step;
+        break;
+      case 'ArrowRight':
+        current.x += step;
+        break;
+      case 'ArrowUp':
+        current.y -= step;
+        break;
+      case 'ArrowDown':
+        current.y += step;
+        break;
+      case '+':
+      case '=':
+        current.height += step;
+        break;
+      case '-':
+        current.height -= step;
+        break;
+      default:
+        return;
     }
+    event.preventDefault();
+    onChange(clampInlineSignatureTransform(current, bounds));
   };
 
   const badgeBg = kind === 'stamp' ? 'bg-sky-600' : 'bg-emerald-600';
@@ -147,11 +168,14 @@ export const DraggableInlineSignatureItem: React.FC<DraggableInlineSignatureItem
       onPointerCancel={finish}
       onKeyDown={handleKeyDown}
       style={{
-        transform: `translate(${transform.x}px, ${transform.y}px)`,
+        transform:
+          anchorX === undefined
+            ? `translate(${transform.x}px, ${transform.y}px)`
+            : `translate(clamp(0px, ${anchorX}cqw + ${transform.x}px, 100cqw - 100%), clamp(100% - 100cqh, ${transform.y - BASELINE_INSET}px, 0px))`,
         height: `${transform.height}px`,
         touchAction: 'none',
       }}
-      className={`group/inline-sig relative inline-flex shrink-0 select-none items-end focus:outline-none focus:ring-2 focus:ring-sky-500/50 ${
+      className={`group/inline-sig ${anchorX === undefined ? 'relative' : 'absolute bottom-0 left-0'} inline-flex shrink-0 select-none items-end focus:outline-none focus:ring-2 focus:ring-sky-500/50 ${
         active ? 'z-30 cursor-grabbing' : 'z-10 cursor-grab'
       }`}
     >

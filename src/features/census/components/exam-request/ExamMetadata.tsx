@@ -1,15 +1,4 @@
-/**
- * ExamMetadata Component
- * Displays procedencia and prevision selectors for the laboratory request form.
- */
-
-import React from 'react';
-import { Check } from 'lucide-react';
-import clsx from 'clsx';
-import {
-  PROCEDENCIA_OPTIONS,
-  FONASA_LEVELS,
-} from '@/features/census/components/exam-request/examCategories';
+import { PROCEDENCIA_OPTIONS, FONASA_LEVELS } from './examCategories';
 
 interface ExamMetadataProps {
   procedencia: string;
@@ -18,88 +7,73 @@ interface ExamMetadataProps {
   onPrevisionChange: (value: string) => void;
 }
 
-export const ExamMetadata: React.FC<ExamMetadataProps> = ({
+const PaperOption = ({ text, checked }: { text: string; checked: boolean }) => (
+  <span className="flex items-center gap-1">
+    {text}
+    <span className="flex size-3 items-center justify-center border border-slate-900 text-[10px] font-bold leading-none">
+      {checked && 'X'}
+    </span>
+  </span>
+);
+
+export const ExamMetadata = ({
+  procedencia,
+  prevision,
+}: Pick<ExamMetadataProps, 'procedencia' | 'prevision'>) => (
+  <div className="mb-0.5 flex items-start justify-between gap-4 text-[9px] font-medium">
+    <div className="flex items-center gap-2">
+      <strong className="text-[10px]">PROCEDENCIA:</strong>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-0.5">
+        {PROCEDENCIA_OPTIONS.map(value => (
+          <PaperOption key={value} text={value} checked={procedencia === value} />
+        ))}
+      </div>
+    </div>
+    <div className="flex items-start gap-2">
+      <strong className="text-[10px]">PREVISION:</strong>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <strong>FONASA:</strong>
+          {FONASA_LEVELS.map(level => (
+            <PaperOption key={level} text={level} checked={prevision === `FONASA ${level}`} />
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          {prevision === 'PARTICULAR' && <strong>PARTICULAR</strong>}
+          <PaperOption text="ISAPRE" checked={prevision === 'ISAPRE'} />
+          <PaperOption text="PRAIS" checked={prevision === 'PRAIS'} />
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+export const ExamMetadataSelectors = ({
   procedencia,
   prevision,
   onProcedenciaChange,
   onPrevisionChange,
-}) => {
-  return (
-    <div className="flex justify-between items-start gap-4 mb-0.5">
-      {/* Procedencia */}
-      <div className="flex gap-2 items-center">
-        <span className="text-[10px] font-black text-slate-900 uppercase">PROCEDENCIA:</span>
-        <div className="grid grid-cols-3 gap-x-3 gap-y-0.5">
-          {PROCEDENCIA_OPTIONS.map(p => (
-            <label
-              key={p}
-              className="flex items-center gap-1 cursor-pointer"
-              onClick={() => onProcedenciaChange(p)}
-            >
-              <span className="text-[9px] font-medium text-slate-700">{p}</span>
-              <div
-                className={clsx(
-                  'w-3 h-3 border border-slate-900 flex items-center justify-center',
-                  procedencia === p ? 'bg-medical-600 text-white' : 'bg-white'
-                )}
-              >
-                {procedencia === p && <Check size={8} strokeWidth={4} />}
-              </div>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* Prevision */}
-      <div className="flex gap-2 items-start">
-        <span className="text-[10px] font-black text-slate-900 uppercase">PREVISION:</span>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] font-bold text-slate-700">FONASA:</span>
-            {FONASA_LEVELS.map(f => (
-              <label
-                key={f}
-                className="flex items-center gap-1 cursor-pointer"
-                onClick={() => onPrevisionChange(`FONASA ${f}`)}
-              >
-                <span className="text-[9px] font-medium text-slate-700">{f}</span>
-                <div
-                  className={clsx(
-                    'w-3 h-3 border border-slate-900 flex items-center justify-center',
-                    prevision === `FONASA ${f}` || (prevision === 'Fonasa' && f === 'A')
-                      ? 'bg-medical-600 text-white'
-                      : 'bg-white'
-                  )}
-                >
-                  {(prevision === `FONASA ${f}` || (prevision === 'Fonasa' && f === 'A')) && (
-                    <Check size={8} strokeWidth={4} />
-                  )}
-                </div>
-              </label>
-            ))}
-          </div>
-          <div className="flex items-center gap-4">
-            <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[9px] font-medium text-slate-700 uppercase">ISAPRE</span>
-              <div className="w-16 border-b border-slate-900 h-2.5"></div>
-            </label>
-            <label
-              className="flex items-center gap-1 cursor-pointer"
-              onClick={() => onPrevisionChange('Particular')}
-            >
-              <span className="text-[9px] font-medium text-slate-700">PRAIS</span>
-              <div
-                className={clsx(
-                  'w-3 h-3 border border-slate-900 flex items-center justify-center',
-                  prevision === 'Particular' ? 'bg-medical-600 text-white' : 'bg-white'
-                )}
-              >
-                {prevision === 'Particular' && <Check size={8} strokeWidth={4} />}
-              </div>
-            </label>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+}: ExamMetadataProps) => (
+  <>
+    <label className="lab-field">
+      Procedencia
+      <select value={procedencia} onChange={event => onProcedenciaChange(event.target.value)}>
+        {PROCEDENCIA_OPTIONS.map(value => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+    </label>
+    <label className="lab-field">
+      Previsión
+      <select value={prevision} onChange={event => onPrevisionChange(event.target.value)}>
+        <option value="FONASA">FONASA</option>
+        {FONASA_LEVELS.map(level => (
+          <option key={level}>FONASA {level}</option>
+        ))}
+        <option value="ISAPRE">Isapre</option>
+        <option value="PARTICULAR">Particular</option>
+        <option value="PRAIS">PRAIS</option>
+      </select>
+    </label>
+  </>
+);
