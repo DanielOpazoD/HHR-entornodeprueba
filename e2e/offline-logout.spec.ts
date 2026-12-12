@@ -23,9 +23,14 @@ for (const pending of [false, true]) {
     await expect(page.getByText('Observaciones', { exact: true }).first()).toBeVisible();
 
     // The preview fixture bypasses the actual outbox. Exercise the real session cleanup on disk.
+    const ownerKey = await page.evaluate(() => {
+      const { uid } = JSON.parse(localStorage.getItem('hhr_e2e_bootstrap_user') || '{}');
+      if (!uid) throw new Error('Missing preview user');
+      return 'user:' + uid;
+    });
     const inspect = (seed = false) =>
       page.evaluate(
-        async ({ date, pending, seed }) => {
+        async ({ date, pending, seed, ownerKey }) => {
           const read = <T>(request: IDBRequest<T>) =>
             new Promise<T>((resolve, reject) => {
               request.onsuccess = () => resolve(request.result);
@@ -43,12 +48,10 @@ for (const pending of [false, true]) {
               const payload = { date, beds: { R1: { handoffNote: 'Nota sintética' } } };
               await read(days.put(payload));
               if (pending) {
-                const { uid } = JSON.parse(localStorage.getItem('hhr_e2e_bootstrap_user') || '{}');
-                if (!uid) throw new Error('Missing preview user');
                 await read(
                   queue.add({
                     type: 'UPDATE_DAILY_RECORD',
-                    ownerKey: 'user:' + uid,
+                    ownerKey,
                     opId: 'preview-handoff',
                     key: 'daily:' + date,
                     payload,
@@ -62,16 +65,24 @@ for (const pending of [false, true]) {
             }
             return {
               days: await read(days.count()),
-              queue: (await read(queue.getAll())).map(task => task.status),
+              queue: (await read(queue.getAll())).map(task => ({
+                status: task.status,
+                owner: task.ownerKey === ownerKey,
+                retained: Boolean(task.retainedAt && task.projectionReleased),
+                intact: task.payload?.beds?.R1?.handoffNote === 'Nota sintética',
+              })),
               cleanupPending: localStorage.getItem('hhr_session_cleanup_pending_v1') === '1',
             };
           } finally {
             db.close();
           }
         },
-        { date: PREVIEW_BOOTSTRAP_DATE, pending, seed }
+        { date: PREVIEW_BOOTSTRAP_DATE, pending, seed, ownerKey }
       );
-    expect(await inspect(true)).toMatchObject({ days: 1, queue: pending ? ['PENDING'] : [] });
+    expect(await inspect(true)).toMatchObject({
+      days: 1,
+      queue: pending ? [{ status: 'PENDING', owner: true, intact: true, retained: false }] : [],
+    });
     await page.getByTestId('authenticated-user-menu-button').click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     if (pending) await page.getByRole('button', { name: /Salir igual/ }).click();
@@ -80,7 +91,7 @@ for (const pending of [false, true]) {
       .poll(() => inspect())
       .toEqual({
         days: 0,
-        queue: pending ? ['FAILED'] : [],
+        queue: pending ? [{ status: 'FAILED', owner: true, intact: true, retained: true }] : [],
         cleanupPending: false,
       });
   });

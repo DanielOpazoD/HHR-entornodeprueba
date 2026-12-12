@@ -24,10 +24,10 @@ const summary = {
   warnings: ['El día contiene CUDYR: puede incluir resultados saneados.'],
 };
 const date = '2026-11-01';
-const consult = () => {
-  fireEvent.change(screen.getByLabelText('Fecha del censo'), { target: { value: date } });
+const consult = (day = date, time = '10:00') => {
+  fireEvent.change(screen.getByLabelText('Fecha del censo'), { target: { value: day } });
   fireEvent.change(screen.getByLabelText('Momento a recuperar (hora de Rapa Nui)'), {
-    target: { value: '2026-11-01T10:00' },
+    target: { value: day + 'T' + time },
   });
   fireEvent.click(screen.getByText('Consultar comparación'));
 };
@@ -53,6 +53,23 @@ describe('administrative daily restore screen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo leer la comparación');
     expect(screen.queryByText('Estado actual')).toBeNull();
     expect(screen.queryByText('Restaurar el día completo')).toBeNull();
+    expect(restoreDailyRecord).not.toHaveBeenCalled();
+  });
+  it('uses the first occurrence of a repeated Rapa Nui minute in the comparison', async () => {
+    render(<DailyRecordRestorePanel />);
+    consult('2026-04-04', '21:30');
+    await screen.findByText('Estado actual');
+    expect(previewDailyRecordRestore).toHaveBeenCalledWith({
+      date: '2026-04-04',
+      readTime: '2026-04-05T02:30:00.000Z',
+    });
+    expect(restoreDailyRecord).not.toHaveBeenCalled();
+  });
+  it('rejects a skipped minute before requesting any snapshot', () => {
+    render(<DailyRecordRestorePanel />);
+    consult('2026-09-05', '22:30');
+    expect(screen.getByRole('alert')).toHaveTextContent('no es válido en Rapa Nui');
+    expect(previewDailyRecordRestore).not.toHaveBeenCalled();
     expect(restoreDailyRecord).not.toHaveBeenCalled();
   });
   it('requires exact date and displayed version, then offers comparison to undo', async () => {
