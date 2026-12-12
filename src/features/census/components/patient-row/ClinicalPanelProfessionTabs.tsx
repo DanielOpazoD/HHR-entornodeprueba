@@ -2,6 +2,12 @@ import React from 'react';
 import clsx from 'clsx';
 import type { EvolutionProfession } from '@/features/rayen-import/clinical-panel';
 
+const professions = [
+  { key: 'medical', label: 'Médico' },
+  { key: 'nursing', label: 'Enfermería' },
+  { key: 'other', label: 'Otros' },
+] as const;
+
 export const ClinicalPanelProfessionTabs: React.FC<{
   selected: EvolutionProfession;
   onSelect: (value: EvolutionProfession) => void;
@@ -13,24 +19,26 @@ export const ClinicalPanelProfessionTabs: React.FC<{
   children: React.ReactNode;
 }> = ({ selected, onSelect, count, view, onViewChange, notesCount, handoffsCount, children }) => (
   <div
-    className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 bg-white px-2 py-1"
+    className="flex shrink-0 flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-2 py-1.5"
     role="group"
     aria-label="Filtrar evoluciones"
   >
-    {(['medical', 'nursing', 'other'] as const).map(key => (
+    {professions.map(({ key, label }) => (
       <button
         key={key}
         type="button"
         onClick={() => onSelect(key)}
-        aria-label={`${{ medical: 'Médico', nursing: 'Enfermería', other: 'Otros' }[key]} (${count(key)})`}
+        aria-label={`${label} (${count(key)})`}
         aria-pressed={selected === key}
         className={clsx(
-          'shrink-0 rounded-md px-1.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
-          selected === key ? 'bg-medical-50 text-medical-800' : 'text-slate-500 hover:bg-slate-100'
+          'shrink-0 rounded-md px-1 py-1.5 sm:px-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+          selected === key
+            ? 'bg-teal-50 font-semibold text-teal-800'
+            : 'text-slate-600 hover:bg-slate-100'
         )}
       >
-        {{ medical: 'Médico', nursing: 'Enfermería', other: 'Otros' }[key]}
-        <span className="ml-1 hidden font-bold opacity-60 min-[400px]:inline">{count(key)}</span>
+        {label}
+        <span className="hidden tabular-nums sm:inline"> ({count(key)})</span>
       </button>
     ))}
     {selected !== 'other' && (
@@ -50,14 +58,14 @@ export const ClinicalPanelProfessionTabs: React.FC<{
             aria-label={`${item.label} (${item.count})`}
             aria-pressed={view === item.key}
             className={clsx(
-              'shrink-0 rounded-md px-1.5 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+              'shrink-0 rounded-md px-1 py-1.5 sm:px-1.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
               view === item.key
-                ? 'bg-slate-100 text-slate-800'
-                : 'text-slate-500 hover:bg-slate-100'
+                ? 'bg-slate-100 font-semibold text-slate-800'
+                : 'text-slate-600 hover:bg-slate-100'
             )}
           >
             {item.label}
-            <span className="ml-1 hidden opacity-60 min-[400px]:inline">{item.count}</span>
+            <span className="hidden tabular-nums sm:inline"> ({item.count})</span>
           </button>
         ))}
       </div>

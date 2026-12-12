@@ -153,8 +153,6 @@ const resolveOfflineSharedChunk = (
 };
 
 const SHARED_RUNTIME_LOADERS = [
-  '/src/services/runtime/createCachedRuntimeLoader.ts',
-  '/src/services/firebase-runtime/santiagoCallableRouter.ts',
   '/src/services/pdf/pdfJsTextRuntime.ts',
   '/src/services/pdf/pdfTextExtractionRuntime.ts',
   '/src/services/transport/extensionRequestChannel.ts',
@@ -227,9 +225,9 @@ const resolveVendorChunk = (
       if (importers.some(imp => startup.bootstrap.has(imp) || startup.login.has(imp))) {
         return 'vendor-react';
       }
-      if (importers.length > 1 && importers.some(imp => !isOnlineOnlyImporter(imp))) {
-        return 'vendor-icons-workspace';
-      }
+      // A shared icon must not pull one feature's entire workspace into another.
+      // The census sync controls and the document editor share icons, for example.
+      if (importers.length > 1) return 'vendor-icons-workspace';
     }
   }
 

@@ -513,11 +513,9 @@ describe('ClinicalPanelDrawer', () => {
     const drawer = screen.getByRole('dialog');
     expect(drawer.contains(document.activeElement)).toBe(true);
 
-    const enabledButtons = within(drawer)
-      .getAllByRole('button')
-      .filter(button => !button.hasAttribute('disabled'));
-    const first = enabledButtons[0];
-    const last = enabledButtons[enabledButtons.length - 1];
+    const first = within(drawer).getByRole('button', { name: 'Ampliar panel de lectura' });
+    const last = within(drawer).getByRole('region', { name: 'Contenido de la ficha' });
+    expect(last).toHaveAttribute('tabindex', '0');
 
     last.focus();
     fireEvent.keyDown(last, { key: 'Tab' });

@@ -1,13 +1,6 @@
 import type { HtmlTagDescriptor, Plugin } from 'vite';
 
-const PRELOAD_CHUNK_NAMES = ['App', 'vendor-firebase-core'] as const;
-
-/**
- * Injects `<link rel="modulepreload">` for the dynamically-imported `App-*.js` chunk
- * and its core Firebase runtime chunk (`vendor-firebase-core-*.js`) into the built
- * `dist/index.html` so high-RTT browsers (Rapa Nui) fetch them in parallel with
- * `index-*.js` and `app-bootstrap-*.js` instead of paying serial round-trips after boot.
- */
+// Discover App's static imports from this build. Keep route chunks lazy.
 export const preloadAppChunkPlugin = (): Plugin => ({
   name: 'preload-app-chunk',
   apply: 'build',
@@ -18,25 +11,18 @@ export const preloadAppChunkPlugin = (): Plugin => ({
       if (!bundle) return html;
 
       const tags: HtmlTagDescriptor[] = [];
-      for (const chunkName of PRELOAD_CHUNK_NAMES) {
-        const chunk = Object.values(bundle).find(
-          item => item.type === 'chunk' && item.name === chunkName && item.fileName.endsWith('.js')
-        );
-        if (!chunk) continue;
-
-        const href = `/${chunk.fileName.replace(/^\/+/, '')}`;
-        if (html.includes(`href="${href}"`)) continue;
-
-        tags.push({
-          tag: 'link',
-          attrs: {
-            rel: 'modulepreload',
-            crossorigin: true,
-            href,
-          },
-          injectTo: 'head',
-        });
+      const add = (file: string, rel: string) => {
+        const href = `/${file.replace(/^\/+/, '')}`;
+        if (html.includes(`href="${href}"`)) return;
+        tags.push({ tag: 'link', attrs: { rel, crossorigin: true, href }, injectTo: 'head' });
+      };
+      const app = Object.values(bundle).find(item => item.type === 'chunk' && item.name === 'App');
+      if (app?.type !== 'chunk') return html;
+      add(app.fileName, 'modulepreload');
+      for (const file of app.imports) {
+        if (file.endsWith('.js')) add(file, 'modulepreload');
       }
+      app.viteMetadata?.importedCss.forEach(file => add(file, 'stylesheet'));
 
       if (tags.length === 0) return html;
 

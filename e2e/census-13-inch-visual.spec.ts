@@ -51,13 +51,21 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     await expect(accessButton).toBeVisible();
     const accessBounds = await accessCell.boundingBox();
     expect(accessBounds!.width).toBeGreaterThanOrEqual(56);
-    // One access button, centred in its column.
+    // The ring and Eloísa have separate, centred hit areas in a shared column.
     const buttonBounds = await accessButton.boundingBox();
-    expect(
-      Math.abs(
-        buttonBounds!.x + buttonBounds!.width / 2 - (accessBounds!.x + accessBounds!.width / 2)
-      )
-    ).toBeLessThanOrEqual(1);
+    const eloisa = accessCell.getByTestId('clinical-access-eloisa-R1');
+    await expect(eloisa).toBeVisible();
+    const eloisaBounds = await eloisa.boundingBox();
+    for (const bounds of [buttonBounds, eloisaBounds]) {
+      expect(bounds!.width).toBeGreaterThanOrEqual(24);
+      expect(bounds!.height).toBeGreaterThanOrEqual(24);
+    }
+    expect(buttonBounds!.x + buttonBounds!.width).toBeLessThanOrEqual(eloisaBounds!.x);
+    const leftInset = buttonBounds!.x - accessBounds!.x;
+    const rightInset =
+      accessBounds!.x + accessBounds!.width - eloisaBounds!.x - eloisaBounds!.width;
+    expect(Math.min(leftInset, rightInset)).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(leftInset - rightInset)).toBeLessThanOrEqual(1);
     // Its ring holds the four topics around the explorer and fits on screen at both zooms.
     await accessButton.click();
     const ring = page.getByTestId('clinical-access-menu');

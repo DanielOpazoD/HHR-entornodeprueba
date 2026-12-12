@@ -236,7 +236,7 @@ test.describe('Production Preview Bootstrap', () => {
     ).toBeVisible();
 
     const name = page.locator('.census-identity-name').first();
-    const diagnosis = page.getByRole('button', { name: 'Editar diagnóstico', exact: true }).first();
+    const diagnosis = page.getByRole('button', { name: /^Editar diagnóstico/ }).first();
     await expect(name).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(diagnosis).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     await diagnosis.focus();
@@ -318,7 +318,7 @@ test.describe('Production Preview Bootstrap', () => {
       }
 
       // Full hit targets and panels must remain usable, not just their icons.
-      const utility = topBar.getByRole('button', { name: 'Abrir módulos utilitarios' });
+      const utility = topBar.getByRole('button', { name: 'Más módulos' });
       await expect(utility).toBeInViewport({ ratio: 1 });
       await utility.click();
       const utilityPanel = page.getByRole('group', { name: 'Módulos adicionales' });
@@ -482,7 +482,7 @@ test.describe('Production Preview Bootstrap', () => {
     }).format(new Date(`${PREVIEW_BOOTSTRAP_DATE}T12:00:00Z`));
     await expect(page.getByRole('button', { name: selectedDateLabel })).toBeVisible();
     await expect(page.getByTitle('Descargar Excel')).toHaveClass(/bg-white/);
-    await expect(page.getByTitle('Enviar censo')).toHaveClass(/bg-teal-600/);
+    await expect(page.getByTitle('Enviar censo')).toHaveClass(/bg-teal-700/);
     runtimeCollector.detach();
   });
 

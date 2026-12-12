@@ -1,5 +1,5 @@
 import React from 'react';
-import { Baby, Clock, Plus } from 'lucide-react';
+import { Baby, Plus } from 'lucide-react';
 import clsx from 'clsx';
 import { usePatientBedConfigController } from '@/features/census/components/patient-row/usePatientBedConfigController';
 import { PatientBedConfigMenuPanel } from '@/features/census/components/patient-row/PatientBedConfigMenuPanel';
@@ -70,31 +70,62 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
   });
 
   return (
-    <td className="p-[2px] border-r border-slate-200 text-center w-24 relative">
+    <td className="p-[2px] border-r border-slate-200 text-center w-24 relative group-hover/row:bg-teal-50 group-focus-within/row:bg-teal-50">
       <div className="flex flex-col items-center gap-0.5">
         {/* BED NAME */}
         <div
           className={clsx(
             'font-display font-bold text-slate-800 flex items-center justify-center gap-1 leading-none tracking-tight whitespace-nowrap',
-            sections.display.bedName.length > 6
+            sections.display.bedName.length > 4
               ? 'text-xs'
-              : sections.display.bedName.length > 4
+              : sections.display.bedName.length > 2
                 ? 'text-sm'
-                : 'text-lg'
+                : 'text-base'
           )}
         >
           <span>{sections.display.bedName}</span>
           {sections.display.showCunaIcon && <Baby size={14} className="shrink-0 text-pink-500" />}
         </div>
 
-        {/* Days Hospitalized Counter */}
-        {sections.display.showDaysCounter && (
-          <div
-            className="flex items-center gap-0.5 text-slate-500"
-            title={`${sections.display.daysHospitalized} días hospitalizado`}
-          >
-            <Clock size={10} className="text-slate-400" />
-            <span className="text-[10px] font-semibold">{sections.display.daysHospitalized}d</span>
+        {(sections.display.showDaysCounter || viewState.showMenu) && (
+          <div className="flex flex-wrap items-center justify-center gap-0.5">
+            {sections.display.showDaysCounter && (
+              <span
+                className="text-[11px] font-medium tabular-nums text-slate-600"
+                title={`${sections.display.daysHospitalized} días hospitalizado`}
+              >
+                {sections.display.daysHospitalized}d
+              </span>
+            )}
+            {viewState.showMenu && (
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={toggleMenu}
+                  className={clsx(
+                    'min-h-6 min-w-6 flex items-center justify-center rounded-md border transition-colors duration-150',
+                    isMenuOpen
+                      ? 'bg-slate-800 border-slate-900 text-white'
+                      : 'border-transparent text-slate-500 hover:border-teal-200 hover:bg-white hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700'
+                  )}
+                  title="Configuración de cama"
+                  aria-label="Configuración de cama"
+                  aria-expanded={isMenuOpen}
+                  aria-haspopup="menu"
+                >
+                  <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+
+                {/* Dropdown content */}
+                {isMenuOpen && (
+                  <PatientBedConfigMenuPanel
+                    {...sections.menu}
+                    anchorRef={menuRef}
+                    onClose={closeMenu}
+                  />
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -126,33 +157,6 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
           </div>
         )}
       </div>
-
-      {/* FLOATING CONFIG MENU (Top Right) */}
-      {viewState.showMenu && (
-        <div className="absolute top-0 right-0 p-0.5 z-20" ref={menuRef}>
-          <button
-            type="button"
-            onClick={toggleMenu}
-            className={clsx(
-              'min-h-6 min-w-6 flex items-center justify-center rounded-md border transition-colors duration-150',
-              isMenuOpen
-                ? 'bg-slate-800 border-slate-900 text-white'
-                : 'opacity-60 sm:opacity-40 group-hover/row:opacity-100 focus-visible:opacity-100 bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700 hover:bg-slate-100'
-            )}
-            title="Configuración de cama"
-            aria-label="Configuración de cama"
-            aria-expanded={isMenuOpen}
-            aria-haspopup="menu"
-          >
-            <Plus size={12} strokeWidth={2.5} aria-hidden="true" />
-          </button>
-
-          {/* Dropdown content */}
-          {isMenuOpen && (
-            <PatientBedConfigMenuPanel {...sections.menu} anchorRef={menuRef} onClose={closeMenu} />
-          )}
-        </div>
-      )}
 
       {/* Extra beds allow editing location */}
       {sections.extraLocation.shouldRender && (

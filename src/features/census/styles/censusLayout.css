@@ -37,6 +37,59 @@
   }
 }
 
+/* Use the same edges as the register and share extra room between the names and totals. */
+@media screen and (min-width: 1200px) {
+  .census-toolbar-with-sync {
+    margin-inline: 56px 24px;
+    grid-template-columns: minmax(430px, 1.38fr) minmax(240px, 0.7fr) minmax(350px, 1fr);
+    gap: 10px;
+  }
+
+  .census-toolbar-with-sync > .census-toolbar-staff {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .census-toolbar-sync,
+  .census-toolbar-summary > [data-testid='census-summary-switcher'] {
+    width: 100%;
+  }
+}
+
+@media screen and (min-width: 1200px), screen and (max-width: 639px) {
+  .census-toolbar-staff .census-toolbar-card,
+  .census-toolbar-staff .group {
+    flex: 1;
+  }
+
+  .census-toolbar-staff .census-toolbar-card:last-child {
+    flex-grow: 1.2;
+  }
+
+  .census-toolbar-staff select {
+    width: 100%;
+    font-size: 11px;
+  }
+}
+
+@media screen and (max-width: 639px) {
+  .census-toolbar-staff,
+  .census-toolbar-sync,
+  .census-toolbar-summary,
+  .census-toolbar-summary > [data-testid='census-summary-switcher'] {
+    width: 100%;
+  }
+
+  .census-toolbar-staff {
+    flex-direction: column;
+  }
+
+  .census-toolbar-staff .census-toolbar-card {
+    width: 100%;
+    flex: none;
+  }
+}
+
 @media (pointer: coarse) {
   .census-movement-action {
     min-width: 2.75rem;
@@ -69,7 +122,7 @@
   .census-table-scroll > table > tbody > tr > td,
   .census-table-scroll > table > thead > tr > th {
     border-right: 0;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #e8eef3;
   }
 
   .census-table-scroll > table > tbody > tr > .census-identity-cell {
@@ -151,7 +204,7 @@
   .census-table-scroll[data-horizontal-overflow='false'] > table > thead > tr > th {
     position: relative;
     top: auto;
-    box-shadow: 0 1px 0 #e2e8f0;
+    box-shadow: 0 1px 0 #cbd5e1;
   }
 
   /* Every occupied, empty and crib row has actions first and bed second. */
@@ -160,7 +213,7 @@
     position: sticky;
     left: 0;
     z-index: 20;
-    background: #f8fafc;
+    background: #f1f5f9;
     box-shadow: 1px 0 0 #f1f5f9;
   }
 

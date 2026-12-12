@@ -53,7 +53,7 @@ const NavTab: React.FC<NavTabProps> = ({
     title={label}
     className={clsx(
       controlInteractionClass,
-      'hhr-nav-tab flex shrink-0 items-center gap-2 whitespace-nowrap px-2 lg:px-4 py-1.5 duration-200 text-[13px] tracking-tight rounded-lg ring-1 ring-transparent focus-visible:outline-offset-2 focus-visible:outline-white',
+      'hhr-nav-tab flex shrink-0 items-center gap-1.5 xl:gap-2 whitespace-nowrap px-2 xl:px-4 py-1.5 duration-200 text-[13px] tracking-tight rounded-lg ring-1 ring-transparent focus-visible:outline-offset-2 focus-visible:outline-white',
       isActive
         ? 'text-white font-semibold bg-white/[0.16] ring-white/18'
         : 'text-white/85 hover:text-white hover:bg-white/[0.08] hover:ring-white/12 font-medium'
@@ -190,7 +190,7 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
             aria-expanded={isUtilityMenuOpen}
             aria-controls={isUtilityMenuOpen ? utilityPanelId : undefined}
             onClick={toggle}
-            aria-label="Abrir módulos utilitarios"
+            aria-label="Más módulos"
             data-testid="navbar-utility-menu-button"
             className={clsx(
               controlInteractionClass,

@@ -32,7 +32,7 @@ describe('Navbar B1 disclosure and selection', () => {
 
   it('links the expanded utility trigger to its panel', () => {
     render(<NavbarTabs {...props} />);
-    const trigger = screen.getByRole('button', { name: 'Abrir módulos utilitarios' });
+    const trigger = screen.getByRole('button', { name: 'Más módulos' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -41,7 +41,7 @@ describe('Navbar B1 disclosure and selection', () => {
 
   it('restores focus on Escape from a utility item', () => {
     render(<NavbarTabs {...props} />);
-    const trigger = screen.getByRole('button', { name: 'Abrir módulos utilitarios' });
+    const trigger = screen.getByRole('button', { name: 'Más módulos' });
     fireEvent.click(trigger);
     const item = screen.getByRole('button', { name: 'Estadísticas' });
     item.focus();
@@ -53,36 +53,36 @@ describe('Navbar B1 disclosure and selection', () => {
   it('does not expose utilities outside the supplied authorized modules', () => {
     render(<NavbarTabs {...props} visibleModules={['CENSUS']} />);
     expect(screen.getByRole('button', { name: 'Censo Diario' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Abrir módulos utilitarios' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Más módulos' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Entrega Turno Enfermería' })).toBeNull();
   });
 
   it('keeps navigation actions distinct from help or new persistence actions', () => {
     render(<NavbarTabs {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir módulos utilitarios' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Más módulos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Estadísticas' }));
     expect(props.onModuleChange).toHaveBeenCalledTimes(1);
     expect(props.onModuleChange).toHaveBeenCalledWith('ANALYTICS');
     expect(props.setCensusViewMode).not.toHaveBeenCalled();
     expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abrir módulos utilitarios' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Más módulos' })).toHaveFocus();
   });
 
   it('closes an old disclosure when the external module changes', () => {
     const { rerender } = render(<NavbarTabs {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir módulos utilitarios' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Más módulos' }));
     rerender(<NavbarTabs {...props} currentModule="ANALYTICS" />);
     expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
   });
 
   it('does not reopen a stale menu after authorized modules disappear and return', () => {
     const { rerender } = render(<NavbarTabs {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir módulos utilitarios' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Más módulos' }));
     rerender(<NavbarTabs {...props} visibleModules={['CENSUS']} />);
     expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
     rerender(<NavbarTabs {...props} />);
     expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abrir módulos utilitarios' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Más módulos' })).toHaveAttribute(
       'aria-expanded',
       'false'
     );

@@ -50,7 +50,7 @@ const renderEditor = (
       onMultipleUpdate={onMultipleUpdate}
     />
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
   return onMultipleUpdate;
 };
 
@@ -67,7 +67,7 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
       />
     );
 
-    const trigger = screen.getByRole('button', { name: 'Ver diagnóstico' });
+    const trigger = screen.getByRole('button', { name: /^Ver diagnóstico/ });
     expect(trigger).toHaveAttribute('title', 'Ver diagnóstico');
     fireEvent.click(trigger);
     expect(screen.getByRole('region', { name: 'Diagnóstico' })).toHaveTextContent(diagnosis);
@@ -318,7 +318,7 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
         onMultipleUpdate={onMultipleUpdate}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
     fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Cirugía' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 

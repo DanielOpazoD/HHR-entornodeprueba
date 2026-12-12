@@ -183,8 +183,7 @@ export const ScoresCell: React.FC<ScoresCellProps> = ({
               title={cudyrPending.detail}
               aria-label={`CUDYR ${cudyrPending.label}. ${cudyrPending.detail}. Abrir detalle`}
             >
-              <span className="font-semibold">CUDYR</span>
-              <span>{cudyrPending.label}</span>
+              <span className="font-semibold">CUDYR</span> <span>{cudyrPending.label}</span>
             </button>
           )}
         </div>

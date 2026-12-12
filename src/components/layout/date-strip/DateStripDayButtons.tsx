@@ -124,7 +124,7 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
           onFocus={triggerDayPrefetch}
           disabled={isFutureBlocked}
           aria-pressed={isSelected}
-          aria-label={isClinicalToday ? `${fullDate} (hoy)` : fullDate}
+          aria-label={`${weekday} ${day} · ${fullDate}${isClinicalToday ? ' (hoy)' : ''}`}
           title={fullDate}
           className={clsx(
             'hhr-toolbar-day flex items-center justify-center w-10 h-[30px] rounded-lg text-[10px] font-semibold transition-colors shrink-0 relative border',
@@ -146,15 +146,13 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
           {isClinicalToday ? (
             <span className="flex flex-col items-center justify-center leading-none">
               <span className="flex items-center gap-0.5">
-                <span className="text-[8px] font-medium">{weekday}</span>
-                <span>{day}</span>
+                <span className="text-[8px] font-medium">{weekday}</span> <span>{day}</span>
               </span>
               <span className="text-[8px] font-bold tracking-wider mt-px">HOY</span>
             </span>
           ) : (
             <span className="flex items-center gap-0.5 leading-none">
-              <span className="text-[8px] font-medium">{weekday}</span>
-              <span>{day}</span>
+              <span className="text-[8px] font-medium">{weekday}</span> <span>{day}</span>
             </span>
           )}
           {hasData && (

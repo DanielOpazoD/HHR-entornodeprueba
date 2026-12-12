@@ -172,7 +172,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
         'shrink-0 text-[11px] font-medium tabular-nums transition-colors',
         hasAgeValidationError
           ? 'text-red-500 hover:text-red-600'
-          : 'text-slate-400 hover:text-medical-600'
+          : 'text-slate-600 hover:text-medical-700'
       )}
       title="Datos demográficos"
       aria-label="Edad del paciente, abre datos demográficos"
@@ -329,9 +329,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 aria-label={admissionDetail}
               >
                 {hasRutValue && <span className="text-slate-300">/</span>}
-                <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400/90">
-                  FI:
-                </span>
+                <span className="text-[10px] font-semibold text-slate-600">FI:</span>
                 {admissionShort}
               </span>
             )}

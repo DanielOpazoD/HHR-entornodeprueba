@@ -3,20 +3,17 @@ import { FileClock } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import {
-  RecoverableClinicalPanelModule,
+  createRecoverablePanel,
   PanelModuleRetry,
 } from './patient-row/RecoverableClinicalPanelModule';
 import type { PatientHospitalizationReportsDialog } from './PatientHospitalizationReportsDialog';
 
 type ReportsProps = React.ComponentProps<typeof PatientHospitalizationReportsDialog>;
-const loadReports = () =>
-  import('./PatientHospitalizationReportsDialog').then(module => ({
-    default: module.PatientHospitalizationReportsDialog,
-  }));
-let ReportsModule = React.lazy(loadReports);
-const resetReportsModule = () => {
-  ReportsModule = React.lazy(loadReports);
-};
+const DeferredPatientHospitalizationReportsDialog = createRecoverablePanel(() =>
+  import('./PatientHospitalizationReportsDialog').then(
+    module => module.PatientHospitalizationReportsDialog
+  )
+);
 
 const ReportsImportFallback: React.FC<{
   patientName: string;
@@ -67,12 +64,11 @@ const OpenReports = (props: ReportsProps) => {
     if (opener.current?.isConnected) opener.current.focus();
   };
   return (
-    <RecoverableClinicalPanelModule
-      resetModule={resetReportsModule}
+    <DeferredPatientHospitalizationReportsDialog
       fallback={retry => (
         <ReportsImportFallback patientName={props.patientName} onClose={close} onRetry={retry} />
       )}
-      render={() => <ReportsModule {...props} onClose={close} />}
+      render={ReportsModule => <ReportsModule {...props} onClose={close} />}
     />
   );
 };

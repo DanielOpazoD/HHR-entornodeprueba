@@ -38,7 +38,11 @@ describe('chunkingPolicy', () => {
         '/repo/node_modules/react/index.js',
       ],
       '/repo/src/shared/runtime/perfAudit.ts': [],
-      '/repo/src/App.tsx': ['/repo/src/config/queryClient.ts'],
+      '/repo/src/App.tsx': [
+        '/repo/src/config/queryClient.ts',
+        '/repo/src/services/runtime/createCachedRuntimeLoader.ts',
+        '/repo/src/services/firebase-runtime/santiagoCallableRouter.ts',
+      ],
       '/repo/src/config/queryClient.ts': [],
       '/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx': [
         '/repo/src/shared/runtime/perfAudit.ts',
@@ -55,6 +59,13 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/src/index.tsx', graph)).toBeUndefined();
     expect(chunkForModule('/repo/src/shared/runtime/perfAudit.ts', graph)).toBe('app-bootstrap');
     expect(chunkForModule('/repo/src/config/queryClient.ts', graph)).toBe('App');
+    // The callable router imports functionsRuntime from App. Splitting it off creates a cycle.
+    expect(
+      chunkForModule('/repo/src/services/firebase-runtime/santiagoCallableRouter.ts', graph)
+    ).toBe('App');
+    expect(chunkForModule('/repo/src/services/runtime/createCachedRuntimeLoader.ts', graph)).toBe(
+      'App'
+    );
     expect(chunkForModule('/repo/node_modules/react/index.js', graph)).toBe('vendor-react');
     expect(chunkForModule('/repo/src/app-shell/runtime/AuthenticatedAppShell.tsx', graph)).toBe(
       'app-authenticated-shell'
@@ -99,7 +110,6 @@ describe('chunkingPolicy', () => {
       'vendor-firebase-app-check'
     );
     for (const shared of [
-      'src/services/runtime/createCachedRuntimeLoader.ts',
       'src/services/pdf/pdfJsTextRuntime.ts',
       'src/services/pdf/pdfTextExtractionRuntime.ts',
       'src/services/transport/extensionRequestChannel.ts',
@@ -165,6 +175,20 @@ describe('chunkingPolicy', () => {
     expect(
       patterns.some(pattern => pattern.test('assets/clinical-documents-workspace-test.css'))
     ).toBe(false);
+  });
+
+  it('keeps icons shared by the sync controls and document editor independent of either feature', () => {
+    const icon = '/repo/node_modules/lucide-react/dist/esm/icons/cloud-upload.js';
+    const importers = [
+      '/repo/src/features/rayen-import/components/RayenSyncStatusLine.tsx',
+      '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
+    ];
+    const graph = {
+      getModuleIds: () => [icon, ...importers].values(),
+      getModuleInfo: (id: string) =>
+        ({ isEntry: false, importedIds: [], importers: id === icon ? importers : [] }) as never,
+    };
+    expect(chunkForModule(icon, graph)).toBe('vendor-icons-workspace');
   });
 
   it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {

@@ -22,17 +22,18 @@ import {
   useClinicalPanelOpener,
 } from './useActiveClinicalPanel';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
-import { RecoverableClinicalPanelModule, PanelModuleRetry } from './RecoverableClinicalPanelModule';
+import { createRecoverablePanel, PanelModuleRetry } from './RecoverableClinicalPanelModule';
 import { DeferredHospitalizationReportsDialog } from '../DeferredHospitalizationReportsDialog';
-import { readClinicalPanelWidePreference } from './clinicalPanelWidthPreference';
+import {
+  clinicalPanelWidthClass,
+  readClinicalPanelWidePreference,
+} from './clinicalPanelWidthPreference';
 
-const loadDrawer = () =>
-  import('./ClinicalPanelDrawer').then(module => ({ default: module.ClinicalPanelDrawer }));
+const DeferredClinicalPanelDrawer = createRecoverablePanel(() =>
+  import('./ClinicalPanelDrawer').then(module => module.ClinicalPanelDrawer)
+);
 
-let DrawerModule = React.lazy(loadDrawer);
-const resetDrawerModule = () => {
-  DrawerModule = React.lazy(loadDrawer);
-};
+export const preloadClinicalPanel = DeferredClinicalPanelDrawer.preload;
 
 interface ClinicalPanelTriggerProps {
   bedId: string;
@@ -103,11 +104,11 @@ const ClinicalPanelImportFallback: React.FC<{
         tabIndex={-1}
         data-testid="clinical-panel-module-loading"
         style={{ zIndex: LAYER_Z_INDEX.drawer }}
-        className={`clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none ${readClinicalPanelWidePreference() ? 'w-[680px]' : 'w-[460px]'}`}
+        className={`clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none ${clinicalPanelWidthClass(readClinicalPanelWidePreference())}`}
       >
         <header className="flex shrink-0 items-start gap-2 border-b border-slate-200 bg-white px-3 py-2">
           <div className="min-w-0 flex-1">
-            <h2 className="break-words text-[14px] font-semibold leading-snug text-slate-800">
+            <h2 className="break-words text-[15px] sm:text-base font-semibold leading-snug text-slate-800">
               {patientName}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">Cama {bedId}</p>
@@ -193,8 +194,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
     <>
       <span ref={triggerRef} data-clinical-panel-key={panelKey} aria-hidden="true" />
       {isOpen && (
-        <RecoverableClinicalPanelModule
-          resetModule={resetDrawerModule}
+        <DeferredClinicalPanelDrawer
           fallback={retry => (
             <ClinicalPanelImportFallback
               bedId={bedId}
@@ -204,7 +204,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
               onRetry={retry}
             />
           )}
-          render={() => (
+          render={DrawerModule => (
             <DrawerModule
               {...{
                 bedId,

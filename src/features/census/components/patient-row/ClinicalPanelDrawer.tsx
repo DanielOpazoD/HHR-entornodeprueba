@@ -28,6 +28,7 @@ import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
 import { ClinicalPanelPrescriptionButton } from './ClinicalPanelPrescriptionButton';
 import { ClinicalPanelProfessionTabs } from './ClinicalPanelProfessionTabs';
 import {
+  clinicalPanelWidthClass,
   readClinicalPanelWidePreference,
   writeClinicalPanelWidePreference,
 } from './clinicalPanelWidthPreference';
@@ -38,7 +39,7 @@ const ClinicalPanelLoadingContent: React.FC = () => (
     <span className="sr-only">Consultando Ficha Médico…</span>
     <div
       aria-hidden="true"
-      className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white"
+      className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white"
     >
       {[0, 1, 2].map(index => (
         <div key={index} className="min-h-28 space-y-3 px-3 py-3.5">
@@ -95,19 +96,11 @@ const HEADER_TEXT_BUTTON = buttonClassName('outline', 'xs', 'shrink-0 gap-1 px-1
 type PanelTab = 'evolutions' | 'indications' | 'care' | 'antecedents';
 type EvolutionView = 'notes' | 'handoffs';
 
-const PROFESSION_TABS: { key: EvolutionProfession; label: string; empty: string }[] = [
-  { key: 'medical', label: 'Médico', empty: 'Sin registros médicos en los últimos 14 días.' },
-  {
-    key: 'nursing',
-    label: 'Enfermería',
-    empty: 'Sin registros de enfermería en los últimos 14 días.',
-  },
-  {
-    key: 'other',
-    label: 'Otros',
-    empty: 'Sin evoluciones de otros profesionales en los últimos 14 días.',
-  },
-];
+const EMPTY_EVOLUTIONS: Record<EvolutionProfession, string> = {
+  medical: 'Sin registros médicos en los últimos 14 días.',
+  nursing: 'Sin registros de enfermería en los últimos 14 días.',
+  other: 'Sin evoluciones de otros profesionales en los últimos 14 días.',
+};
 
 export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   bedId,
@@ -215,16 +208,14 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
       aria-label={count === null ? label : `${label} (${count})`}
       aria-pressed={tab === key}
       className={clsx(
-        'min-w-0 flex-1 border-b-2 px-2 py-2 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
+        'flex-auto whitespace-nowrap border-b-2 px-1 py-2 text-xs font-medium lg:text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
         tab === key
-          ? 'border-teal-600 font-semibold text-teal-700'
-          : 'border-transparent text-slate-500 hover:text-slate-700'
+          ? 'border-teal-700 bg-teal-50/60 font-semibold text-teal-800'
+          : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800'
       )}
     >
       {label}
-      {count !== null && (
-        <span className="ml-1 font-medium tabular-nums text-slate-400">{count}</span>
-      )}
+      {count !== null && <span className="hidden text-xs tabular-nums sm:inline"> ({count})</span>}
     </button>
   );
 
@@ -249,10 +240,10 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
         style={{ zIndex: LAYER_Z_INDEX.drawer }}
         className={clsx(
           'clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full cursor-auto select-text flex-col border-l border-slate-200 bg-slate-50 shadow-lg focus:outline-none',
-          isWide ? 'w-[680px]' : 'w-[460px]'
+          clinicalPanelWidthClass(isWide)
         )}
       >
-        <header className="shrink-0 border-b border-slate-200 bg-white px-3 py-2">
+        <header className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 lg:px-4 lg:py-3">
           <ClinicalPanelHeading
             bedId={bedId}
             patientName={patientName}
@@ -265,7 +256,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             onClose={onClose}
           />
           <div
-            className="mt-1 flex items-center gap-1.5"
+            className="mt-2 flex flex-wrap items-center gap-1.5"
             role="group"
             aria-label="Accesos del paciente"
           >
@@ -340,7 +331,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
 
         <nav
           aria-label="Secciones clínicas"
-          className="flex shrink-0 border-b border-slate-200 bg-white px-2"
+          className="flex shrink-0 overflow-x-auto border-b border-slate-200 bg-white"
         >
           {tabButton('evolutions', 'Evoluciones', panel ? panel.evolutions.length : null)}
           {tabButton(
@@ -384,7 +375,10 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
 
         <div
           data-testid="clinical-panel-content"
-          className="min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words bg-white p-3"
+          role="region"
+          aria-label="Contenido de la ficha"
+          tabIndex={0}
+          className="min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words bg-slate-50 p-2 sm:p-3 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700"
         >
           {state.phase === 'loading' && tab !== 'antecedents' && <ClinicalPanelLoadingContent />}
           {state.phase === 'error' && tab !== 'antecedents' && (
@@ -411,14 +405,14 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           {state.phase === 'ready' && tab === 'evolutions' && (
             <>
               {visibleEvolutions.length === 0 && (
-                <p className="py-10 text-center text-[12px] italic text-slate-400">
+                <p className="py-10 text-center text-[13px] italic text-slate-600">
                   {evolutionView === 'handoffs' && profession !== 'other'
                     ? `Sin entregas de turno de ${profession === 'medical' ? 'medicina' : 'enfermería'} en los últimos 14 días.`
-                    : PROFESSION_TABS.find(p => p.key === profession)?.empty}
+                    : EMPTY_EVOLUTIONS[profession]}
                 </p>
               )}
               {visibleEvolutions.length > 0 && (
-                <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
                   {visibleEvolutions.map(entry => (
                     <EvolutionCard
                       key={`${entry.kind}-${entry.id}`}
@@ -438,7 +432,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 clinicalEpisodeId={clinicalEpisodeId}
               />
               {panel && panel.indicationDays.length === 0 && (
-                <p className="py-10 text-center text-[12px] italic text-slate-400">
+                <p className="py-10 text-center text-[13px] italic text-slate-600">
                   Sin indicaciones en los últimos 14 días.
                 </p>
               )}
@@ -451,7 +445,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           {state.phase === 'ready' && tab === 'care' && (
             <>
               {panel && panel.careDays.length === 0 && (
-                <p className="py-10 text-center text-[12px] italic text-slate-400">
+                <p className="py-10 text-center text-[13px] italic text-slate-600">
                   Sin cuidados asignados registrados en el plan visible.
                 </p>
               )}

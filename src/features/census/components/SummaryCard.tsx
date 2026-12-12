@@ -28,132 +28,78 @@ interface SummaryCardProps {
   newAdmissions?: number;
 }
 
-/**
- * Legacy wrapper for backward compatibility, though we'll now prefer individual components
- */
-export const SummaryCard: React.FC<SummaryCardProps> = ({
-  stats,
-  discharges = [],
-  transfers = [],
-  cmaCount = 0,
-  newAdmissions = 0,
-}) => {
-  return (
-    <CombinedSummaryCard
-      stats={stats}
-      discharges={discharges}
-      transfers={transfers}
-      cmaCount={cmaCount}
-      newAdmissions={newAdmissions}
-    />
-  );
-};
+const Stat = ({
+  label,
+  value,
+  tone = 'text-slate-800',
+}: {
+  label: string;
+  value: number;
+  tone?: string;
+}) => (
+  <span className="inline-flex items-baseline gap-0.5 xl:gap-1 whitespace-nowrap">
+    <span>{label}</span>
+    <strong className={`text-[11px] xl:text-xs font-semibold ${tone}`}>{value}</strong>
+  </span>
+);
 
-/**
- * Combined Summary Card - All stats sections in one unified card (compact 2-row)
- */
 export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
   stats,
-  discharges = [],
-  transfers = [],
-  cmaCount = 0,
-  newAdmissions = 0,
+  discharges,
+  transfers,
+  cmaCount,
+  newAdmissions,
 }) => {
-  const capacidadServicio = stats.serviceCapacity - stats.blockedBeds;
-  const movementSummary = buildMovementSummaryModel(discharges, transfers, cmaCount, newAdmissions);
+  const movements = buildMovementSummaryModel(discharges, transfers, cmaCount, newAdmissions);
+  const section = 'flex min-w-0 flex-col justify-between gap-0.5';
+  const heading =
+    'flex items-center gap-1 pb-0.5 border-b border-slate-100 font-semibold text-xs text-slate-800';
+  const row = 'flex flex-wrap items-baseline gap-x-1 xl:gap-x-1.5 2xl:gap-x-3';
 
   return (
-    <div className="census-toolbar-card flex min-h-[76px] self-stretch flex-row gap-0 tabular-nums text-[10px] leading-4 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 transition-colors hover:border-slate-300 animate-fade-in">
-      {/* Section 1: Censo camas */}
-      <div className="min-w-0 pr-2 flex flex-col justify-between gap-0.5">
-        <div className="flex items-center gap-1 pb-0.5 border-b border-slate-100">
-          <Bed size={12} aria-hidden="true" className="text-slate-400" />
-          <span className="text-[11px] font-semibold text-slate-600">Censo Camas</span>
+    <div className="census-toolbar-card flex min-h-[76px] self-stretch tabular-nums text-[10px] 2xl:text-[11px] leading-4 text-slate-600 rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+      <div className={`${section} flex-[1.05] pr-1.5`}>
+        <div className={heading}>
+          <Bed size={13} aria-hidden="true" className="text-teal-700" />
+          <span>Censo Camas</span>
         </div>
-        {/* Row 1: Ocu + Cap */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-baseline gap-1">
-            <span className="text-slate-500 text-[10px]">Ocu.</span>
-            <span className="font-semibold text-slate-900 text-[12px]">{stats.occupiedBeds}</span>
-          </div>
-          <div className="flex items-baseline gap-1">
-            <span className="text-slate-500 text-[10px]">Cap.</span>
-            <span className="font-semibold text-teal-800 text-[12px]">{capacidadServicio}</span>
-          </div>
+        <div className={row}>
+          <Stat label="Ocu." value={stats.occupiedBeds} />
+          <Stat label="Cap." value={stats.serviceCapacity - stats.blockedBeds} />
         </div>
-        {/* Row 2: Bloq + Lib + Cunas */}
-        <div className="flex flex-wrap items-center gap-x-2">
-          <div className="flex items-baseline gap-1">
-            <span className="text-slate-500 text-[10px]">Bloq.</span>
-            <span
-              className={`font-semibold text-[11px] ${stats.blockedBeds > 0 ? 'text-amber-700' : 'text-slate-700'}`}
-            >
-              {stats.blockedBeds}
-            </span>
-          </div>
-          <div className="flex items-baseline gap-1">
-            <span className="text-slate-500 text-[10px]">Lib.</span>
-            <span className="font-semibold text-slate-700 text-[11px]">
-              {stats.availableCapacity}
-            </span>
-          </div>
-          <div className="flex items-baseline gap-1">
-            <span className="text-slate-500 text-[10px]">Cunas</span>
-            <span className="font-semibold text-slate-700 text-[11px]">{stats.totalCribsUsed}</span>
-          </div>
+        <div className={row}>
+          <Stat
+            label="Bloq."
+            value={stats.blockedBeds}
+            tone={stats.blockedBeds ? 'text-amber-800' : undefined}
+          />
+          {stats.availableCapacity < 0 ? (
+            <Stat label="Exceso" value={-stats.availableCapacity} tone="text-amber-800" />
+          ) : (
+            <Stat label="Lib." value={stats.availableCapacity} tone="text-teal-800" />
+          )}
+          <Stat label="Cunas" value={stats.totalCribsUsed} />
         </div>
       </div>
-
-      {/* Vertical Separator */}
-      <div className="w-px bg-slate-200/70 mx-1 self-stretch" />
-
-      {/* Section 2: Movimientos */}
-      <div className="min-w-0 pl-2 flex flex-col justify-between gap-0.5">
-        <div className="flex items-center gap-1 pb-0.5 pr-7 border-b border-slate-100">
-          <Activity size={12} aria-hidden="true" className="shrink-0 text-slate-400" />
-          <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
-            Movimientos
-          </span>
+      <div className={`${section} flex-1 pl-2 border-l border-slate-200`}>
+        <div className={`${heading} pr-5`}>
+          <Activity size={13} aria-hidden="true" className="text-teal-700" />
+          <span>Movimientos</span>
         </div>
-        {/* Row 1: Altas + Traslados */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-baseline gap-1 text-[10px]">
-            <span className="text-slate-500">Altas</span>
-            <span className="font-semibold text-slate-800 text-[11px]">
-              {movementSummary.totalDischarges}
-            </span>
-          </div>
-          <div className="flex items-baseline gap-1 text-[10px]">
-            <span className="text-slate-500">Traslados</span>
-            <span className="font-semibold text-slate-800 text-[11px]">
-              {movementSummary.totalTransfers}
-            </span>
-          </div>
+        <div className={row}>
+          <Stat label="Altas" value={movements.totalDischarges} />
+          <Stat label="Traslados" value={movements.totalTransfers} />
         </div>
-        {/* Row 2: H.Diurna + Ingresos + Fallecidos */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-baseline gap-1 text-[10px]">
-            <span className="text-slate-500">H.Diurna</span>
-            <span className="font-semibold text-slate-800 text-[11px]">
-              {movementSummary.cmaCount}
-            </span>
-          </div>
-          <div className="flex items-baseline gap-1 text-[10px]">
-            <span className="text-slate-500">Ingresos</span>
-            <span className="font-semibold text-teal-800 text-[11px]">
-              {movementSummary.newAdmissions}
-            </span>
-          </div>
-          {movementSummary.totalDeaths > 0 && (
-            <div className="flex items-baseline gap-1 text-[10px]">
-              <span className="text-red-600 font-medium">Fall.</span>
-              <span className="font-semibold text-red-700 text-[11px]">
-                {movementSummary.totalDeaths}
-              </span>
-            </div>
+        <div className={row}>
+          <Stat label="H.Diurna" value={movements.cmaCount} />
+          <Stat label="Ingresos" value={movements.newAdmissions} tone="text-teal-800" />
+          {movements.totalDeaths > 0 && (
+            <Stat label="Fall." value={movements.totalDeaths} tone="text-red-700" />
           )}
         </div>
       </div>
     </div>
   );
 };
+
+export { CombinedSummaryCard as SummaryCard };

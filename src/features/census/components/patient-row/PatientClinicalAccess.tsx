@@ -3,34 +3,26 @@
  * ring with the patient's four clinical topics around the clinical explorer. Each topic opens its
  * window, where the patient is read and, when the row can edit, requested. A topic the patient
  * cannot use stays in the ring, greyed out, so the ring never changes shape. A small Eloísa mark
- * on the button's lower-right edge opens the episode in Eloísa, as nurses do.
+ * beside the button opens the episode in Eloísa, as nurses do.
  */
 
-import React, { Suspense, useCallback, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { buildClinicalPanelKey } from '@/features/census/controllers/clinicalPanelNavigationController';
 import { resolvePatientClinicalTopics } from '@/features/census/controllers/patientClinicalTopicsController';
 import type { PatientClinicalAccessProps } from './patientRowContracts';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
-import type { ClinicalAccessRadialItem } from './ClinicalAccessRadialMenu';
+import {
+  ClinicalAccessRadialMenu,
+  type ClinicalAccessRadialItem,
+} from './ClinicalAccessRadialMenu';
 import {
   PatientClinicalTopicSurfaces,
   usePatientClinicalTopicSurface,
 } from './PatientClinicalTopicSurfaces';
 import { CLINICAL_ACCESS_ICON_SRC } from './patientClinicalAccessIcons';
+import { preloadClinicalPanel } from './ClinicalPanelTrigger';
 import { openClinicalPanel } from './useActiveClinicalPanel';
-
-const loadClinicalAccessRadialMenu = () =>
-  import('./ClinicalAccessRadialMenu').then(module => ({
-    default: module.ClinicalAccessRadialMenu,
-  }));
-
-const LazyClinicalAccessRadialMenu = lazyWithRetry(loadClinicalAccessRadialMenu);
-
-const preloadClinicalAccessRadialMenu = (): void => {
-  void loadClinicalAccessRadialMenu().catch(() => undefined);
-};
 
 /** The page nurses open for a patient in Eloísa: the episode in Ficha Médico's nurse list. */
 const buildEloisaNurseEncounterUrl = (episode: string): string =>
@@ -98,7 +90,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
 
   return (
     <>
-      <span className="relative mx-auto block size-10">
+      <span className="mx-auto flex h-10 items-center justify-center gap-0.5">
         <button
           ref={triggerRef}
           type="button"
@@ -108,20 +100,22 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
           aria-expanded={anchor !== null}
           aria-label={`Accesos de ${patientName}`}
           title="Ficha clínica, laboratorio, imágenes, documentos y explorador clínico"
-          onPointerEnter={preloadClinicalAccessRadialMenu}
-          onFocus={preloadClinicalAccessRadialMenu}
           onClick={event => {
             event.stopPropagation();
             const button = event.currentTarget;
+            // Warm only the code. The drawer requests its patient after selection.
+            if (!anchor && topics.clinicalPanel && episode) {
+              void preloadClinicalPanel().catch(() => undefined);
+            }
             setAnchor(open => (open ? null : button));
           }}
-          className="group flex size-10 items-center justify-center rounded-full transition-colors duration-200 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+          className="group flex size-9 min-w-6 items-center justify-center rounded-full transition-colors duration-200 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
         >
           <img
             src={CLINICAL_ACCESS_ICON_SRC}
             alt=""
             draggable={false}
-            className="size-[30px] object-contain opacity-40 transition duration-300 group-hover:-rotate-[8deg] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100"
+            className="size-7 max-w-full object-contain opacity-70 transition duration-300 group-hover:-rotate-[8deg] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100"
           />
         </button>
         {episode && (
@@ -133,29 +127,27 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
             title="Abrir en Eloísa"
             data-testid={`clinical-access-eloisa-${triggerKey}`}
             onClick={event => event.stopPropagation()}
-            className="absolute -bottom-0.5 -right-1 flex size-[18px] items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-emerald-200 transition hover:scale-110 hover:ring-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-emerald-200 transition hover:scale-110 hover:ring-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
           >
             <img
               src="/images/logos/rayen-mark.png"
               alt=""
               aria-hidden="true"
               draggable={false}
-              className="size-3.5 object-contain"
+              className="size-4 object-contain"
             />
           </a>
         )}
       </span>
       {anchor && (
-        <Suspense fallback={null}>
-          <LazyClinicalAccessRadialMenu
-            anchor={anchor}
-            patientName={patientName}
-            triggerKey={triggerKey}
-            items={items}
-            onExplore={explore}
-            onClose={close}
-          />
-        </Suspense>
+        <ClinicalAccessRadialMenu
+          anchor={anchor}
+          patientName={patientName}
+          triggerKey={triggerKey}
+          items={items}
+          onExplore={explore}
+          onClose={close}
+        />
       )}
       <PatientClinicalTopicSurfaces
         patient={patient}

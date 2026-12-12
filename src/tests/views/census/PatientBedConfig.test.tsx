@@ -49,7 +49,7 @@ describe('PatientBedConfig', () => {
       </table>
     );
     const trigger = screen.getByRole('button', { name: 'Configuración de cama' });
-    expect(trigger).toHaveClass('min-h-6', 'min-w-6', 'focus-visible:opacity-100');
+    expect(trigger).toHaveClass('min-h-6', 'min-w-6', 'focus-visible:outline');
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     trigger.focus();

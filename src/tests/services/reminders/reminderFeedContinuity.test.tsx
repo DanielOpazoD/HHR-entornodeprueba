@@ -97,12 +97,12 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
       await waitFor(() =>
         expect(screen.getByTestId('reminder-badge-count')).toHaveTextContent('0')
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Abrir avisos' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Abrir avisos,/ }));
       expect(screen.getByText(reminder.title)).toBeVisible();
       act(() => mocks.fail(error));
       expect(screen.getByText(reminder.title)).toBeVisible();
       expect(screen.getByTestId('reminder-badge-count')).toHaveTextContent('0');
-      expect(screen.getByRole('button', { name: 'Abrir avisos' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: /^Abrir avisos,/ })).toHaveAttribute(
         'data-reminder-center-available',
         'false'
       );
@@ -120,14 +120,14 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
   it('distinguishes a first-read failure from a confirmed empty feed and a subsequent successful feed', () => {
     mount();
     act(() => mocks.fail({ code: 'unavailable' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir avisos' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Abrir avisos,/ }));
     expect(screen.getByText(/No fue posible cargar los avisos/)).toBeVisible();
     expect(
       screen.queryByText('No hay avisos activos para tu rol y turno.')
     ).not.toBeInTheDocument();
     emit([]);
     expect(screen.getByText('No hay avisos activos para tu rol y turno.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Abrir avisos' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Abrir avisos,/ })).toHaveAttribute(
       'data-reminder-center-available',
       'true'
     );
@@ -166,7 +166,7 @@ describe('reminder feed continuity from Firestore listener to screen', () => {
     );
 
     expect(screen.getByTestId('reminder-badge-count')).toHaveTextContent('1');
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir avisos' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Abrir avisos,/ }));
     expect(screen.getByText(urgentReminder.title)).toBeVisible();
     expect(
       screen.queryByText('No hay avisos activos para tu rol y turno.')

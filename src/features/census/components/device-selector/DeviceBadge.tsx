@@ -51,7 +51,7 @@ export const DeviceBadge: React.FC<DeviceBadgeProps> = React.memo(
         >
           {badgeText}
           {days !== null && <span className="text-[9px] opacity-70">({days}d)</span>}
-        </MedicalBadge>
+        </MedicalBadge>{' '}
       </span>
     );
   }

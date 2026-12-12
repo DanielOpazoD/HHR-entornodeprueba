@@ -81,12 +81,11 @@ const VIEW_SIZE = RADIAL_VIEW_RADIUS * 2;
 
 const Sector: React.FC<{
   item: ClinicalAccessRadialItem;
-  index: number;
   pathId: string;
   testId: string;
   patientName: string;
   onActivate: () => void;
-}> = ({ item, index, pathId, testId, patientName, onActivate }) => {
+}> = ({ item, pathId, testId, patientName, onActivate }) => {
   const enabled = Boolean(item.onOpen);
   const Icon = ICONS[item.key];
   const icon = radialPoint(RADIAL_ICON_RADIUS, radialSectorMiddle(item.key));
@@ -99,9 +98,8 @@ const Sector: React.FC<{
       aria-disabled={!enabled || undefined}
       data-sector={item.key}
       data-testid={testId}
-      style={{ '--sector-index': index } as React.CSSProperties}
       className={clsx(
-        'clinical-access-radial-sector group outline-none',
+        'group outline-none',
         TONES[item.key].text,
         enabled ? 'cursor-pointer' : 'cursor-not-allowed'
       )}
@@ -270,11 +268,10 @@ export const ClinicalAccessRadialMenu: React.FC<ClinicalAccessRadialMenuProps> =
             />
           ))}
           <g className="pointer-events-auto">
-            {items.map((item, index) => (
+            {items.map(item => (
               <Sector
                 key={item.key}
                 item={item}
-                index={index}
                 pathId={`${idPrefix}-${item.key}`}
                 testId={`clinical-access-${item.key}-${triggerKey}`}
                 patientName={patientName}

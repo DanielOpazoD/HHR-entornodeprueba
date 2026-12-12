@@ -31,7 +31,7 @@ describe('ClinicalInitialBlockCells', () => {
 
     for (const date of ['2026-10-16', '2026-10-17', '2026-10-16', '2026-10-17']) {
       rerender(cells(date));
-      expect(screen.getAllByRole('button', { name: 'Editar diagnóstico' })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /^Editar diagnóstico/ })).toHaveLength(1);
       expect(screen.getAllByText(patient.pathology)).toHaveLength(1);
     }
 
@@ -44,10 +44,10 @@ describe('ClinicalInitialBlockCells', () => {
         specialty: Specialty.MEDICINA,
       })
     );
-    expect(screen.getAllByRole('button', { name: 'Editar diagnóstico' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Editar diagnóstico/ })).toHaveLength(1);
     expect(screen.queryByText(patient.pathology)).not.toBeInTheDocument();
     expect(screen.getByText('Diagnóstico médico sintético')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
     expect(screen.getByTestId('clinical-block-pathology-R1')).toHaveValue(
       'Diagnóstico médico sintético'
     );
@@ -105,7 +105,7 @@ describe('ClinicalInitialBlockCells', () => {
     expect(diagnosis).toHaveClass('line-clamp-2');
     expect(diagnosis).not.toHaveClass('truncate');
     expect(diagnosis).not.toHaveAttribute('title');
-    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
     expect(screen.getByTestId('clinical-block-pathology-R1')).toHaveValue(longDiagnosis);
   });
 });
