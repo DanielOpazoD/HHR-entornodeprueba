@@ -3,6 +3,8 @@ import { reconcileBootstrapRuntime } from '@/app-shell/bootstrap/bootstrapAppRun
 import { ACTIVITY_EVENTS } from '@/constants/security';
 import { versionCheckLogger } from '@/hooks/hookLoggers';
 
+// Paste, autofill and speech input can change a field without a key or pointer event.
+const VERSION_ACTIVITY_EVENTS = [...ACTIVITY_EVENTS, 'input'];
 const VERSION_CHECK_DELAY_MS = 1000;
 const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const STARTUP_VERSION_CHECK_DEDUP_WINDOW_MS = 30_000;
@@ -60,14 +62,16 @@ export const useVersionCheck = (): void => {
 
     // Capture also sees scrolling inside panels, which does not bubble to the window.
     const activityOptions = { capture: true, passive: true } as const;
-    ACTIVITY_EVENTS.forEach(event => window.addEventListener(event, onActivity, activityOptions));
+    VERSION_ACTIVITY_EVENTS.forEach(event =>
+      window.addEventListener(event, onActivity, activityOptions)
+    );
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.clearTimeout(timeoutId);
       window.clearInterval(intervalId);
-      ACTIVITY_EVENTS.forEach(event =>
+      VERSION_ACTIVITY_EVENTS.forEach(event =>
         window.removeEventListener(event, onActivity, activityOptions)
       );
       window.removeEventListener('focus', handleFocus);

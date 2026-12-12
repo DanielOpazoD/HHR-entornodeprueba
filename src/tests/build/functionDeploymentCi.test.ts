@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
+import { extractFunctionBundleInputs } from '../../../scripts/lib/functionBundleMetafile.mjs';
 import {
   affectsFunctionDeployment,
   captureFunctionsList,
@@ -125,6 +126,114 @@ describe('validated Functions deployment', () => {
       expect(affectsFunctionDeployment(file), file).toBe(true);
     for (const file of ['src/views/CensusView.tsx', 'README.md', 'docs/API.md'])
       expect(affectsFunctionDeployment(file), file).toBe(false);
+  });
+
+  it('uses the actual packages imported by the server, including nested and scoped modules', () => {
+    expect(
+      extractFunctionBundleInputs({
+        inputs: {
+          'src/foo.ts': {},
+          'node_modules/zod/index.js': {},
+          'node_modules/zod/node_modules/@example/dep/index.js': {},
+          'node_modules\\@example\\dep\\other.js': {},
+          'lazy-xlsx:xlsx': {},
+        },
+      })
+    ).toEqual(['node_modules/@example/dep', 'node_modules/zod', 'src/foo.ts']);
+  });
+
+  describe('root manifest changes', () => {
+    const extension = '@hhr/eloisa-extension';
+    const manifests = (revision: string) => {
+      const devDependencies = { [extension]: `git+https://example.test/ui.git#${revision}` };
+      return {
+        pkg: {
+          scripts: { test: 'vitest', 'ci:preview-smoke:built': 'playwright', build: 'vite' },
+          devDependencies,
+        },
+        lock: {
+          lockfileVersion: 3,
+          packages: {
+            '': { devDependencies },
+            'node_modules/@hhr/eloisa-extension': {
+              dev: true,
+              version: '1.0.0',
+              integrity: 'sha512-' + revision,
+              resolved: `git+ssh://example.test/ui.git#${revision}`,
+              dependencies: { fflate: '0.8.2' },
+            },
+            'node_modules/zod': { version: '4.0.0' },
+            'node_modules/esbuild': { dev: true, version: '0.28.0' },
+            'node_modules/fflate': { version: '0.8.2' },
+          },
+        },
+      };
+    };
+    const before = 'b'.repeat(40);
+    const compare = (current = manifests(sha), extra: string[] = []) => {
+      const previous = manifests(before);
+      const git = ([op, spec]: string[]) => {
+        if (op === 'cat-file') return '';
+        if (op === 'diff') return ['package.json', 'package-lock.json', ...extra].join('\0');
+        const snapshot = spec.startsWith(before) ? previous : current;
+        return JSON.stringify(spec.endsWith(':package.json') ? snapshot.pkg : snapshot.lock);
+      };
+      return { git, changed: deploymentSourceChanged(git, before, sha) };
+    };
+
+    it('ignores isolated tests and browser extension revisions in both decisions', () => {
+      const tests = manifests(before);
+      tests.pkg.scripts.test += ' run';
+      expect(compare(tests).changed).toBe(false);
+      const current = manifests(sha);
+      current.pkg.scripts['ci:preview-smoke:built'] += ' tests';
+      const { git } = compare(current, ['src/views/CensusView.tsx']);
+      const baseline = { lastSuccessSha: before, unsettled: false };
+      expect(alreadyDeployed({ git, sha, baseline })).toBe(true);
+      expect(resolveDeploymentScope({ git, before, sha, baseline }).changed).toBe(false);
+    });
+
+    it.each(['functions/package-lock.json', 'src/services/exporters/excel/builder.ts'])(
+      'retains a simultaneous change to %s',
+      file => {
+        expect(compare(manifests(sha), [file]).changed).toBe(true);
+      }
+    );
+
+    it.each(['node_modules/zod', 'node_modules/esbuild', 'node_modules/fflate'] as const)(
+      'retains package changes to %s',
+      key => {
+        const current = manifests(sha);
+        current.lock.packages[key].version += '1';
+        expect(compare(current).changed).toBe(true);
+      }
+    );
+
+    it('keeps build commands, extension dependencies and unexpected digests in scope', () => {
+      const build = manifests(sha);
+      build.pkg.scripts.build += ' --debug';
+      expect(compare(build).changed).toBe(true);
+      const tree = manifests(sha);
+      tree.lock.packages['node_modules/@hhr/eloisa-extension'].dependencies.fflate = '1.0.0';
+      expect(compare(tree).changed).toBe(true);
+      const digest = manifests(before);
+      digest.lock.packages['node_modules/@hhr/eloisa-extension'].integrity = 'unexpected';
+      expect(compare(digest).changed).toBe(true);
+    });
+
+    it('schedules a deploy for unfamiliar or unreadable npm manifests', () => {
+      const current = manifests(sha);
+      current.lock.lockfileVersion = 0;
+      expect(compare(current).changed).toBe(true);
+      const { git } = compare();
+      expect(
+        deploymentSourceChanged(
+          (args: string[]) => (args[0] === 'show' ? 'invalid' : git(args)),
+          before,
+          sha
+        )
+      ).toBe(true);
+    });
   });
 
   it('conservatively schedules a validated deployment when the old Git object is unavailable', () => {

@@ -46,11 +46,54 @@ describe('useCensusEmailRecipientRuntimeState', () => {
       expect(result.current.recipientLists).toEqual([remoteList]);
       expect(result.current.recipients).toEqual(['remote@example.com']);
       expect(result.current.recipientsSource).toBe('firebase');
-      expect(result.current.runtimeMetadata).toEqual({
+      expect(result.current).toMatchObject({
         recipientsReady: true,
         activeRecipientListId: 'census-default',
         lastRemoteRecipients: ['remote@example.com'],
       });
+    });
+
+    it('keeps the newer selection on a late rename and reuses confirmed edits', () => {
+      const { result } = renderHook(() => useCensusEmailRecipientRuntimeState());
+      const night = { ...remoteList, id: 'night', recipients: ['night@example.test'] };
+      const submitted = {
+        recipientLists: [remoteList, night],
+        recipients: remoteList.recipients,
+        recipientsSource: 'firebase' as const,
+        activeRecipientListId: remoteList.id,
+        recipientsSyncError: null,
+        lastRemoteRecipients: remoteList.recipients,
+      };
+      act(() => result.current.applyRecipientRuntimeState(submitted));
+      const finishRename = result.current.applyRecipientMutation;
+      act(() =>
+        result.current.applyRecipientRuntimeState({
+          ...submitted,
+          activeRecipientListId: night.id,
+          recipients: night.recipients,
+          lastRemoteRecipients: night.recipients,
+        })
+      );
+      act(() =>
+        finishRename({
+          ...submitted,
+          recipientLists: [{ ...remoteList, name: 'Diurno' }, night],
+        })
+      );
+      expect(result.current.activeRecipientListId).toBe(night.id);
+      expect(result.current.recipients).toEqual(night.recipients);
+      expect(result.current.recipientLists[0].name).toBe('Diurno');
+      const confirmed = ['updated@example.test'];
+      act(() => {
+        result.current.setRecipients(confirmed);
+        result.current.applyRecipientSyncState({
+          recipientsSource: 'firebase',
+          recipientsSyncError: null,
+          lastRemoteRecipients: confirmed,
+        });
+      });
+      expect(result.current.recipientLists[1].recipients).toEqual(confirmed);
+      expect(result.current.recipientLists[0].recipients).toEqual(remoteList.recipients);
     });
 
     it('applies deferred sync metadata without losing the active list id', () => {
@@ -67,9 +110,23 @@ describe('useCensusEmailRecipientRuntimeState', () => {
 
       expect(result.current.recipientsSource).toBe('firebase');
       expect(result.current.recipientsSyncError).toBeNull();
-      expect(result.current.runtimeMetadata).toMatchObject({
+      expect(result.current).toMatchObject({
         activeRecipientListId: 'custom',
         lastRemoteRecipients: ['synced@example.com'],
+      });
+
+      act(() => {
+        result.current.applyRecipientSyncState({
+          recipientsSource: null,
+          recipientsSyncError: 'sync failed',
+          lastRemoteRecipients: null,
+        });
+      });
+      expect(result.current).toMatchObject({
+        activeRecipientListId: 'custom',
+        recipientsSource: 'firebase',
+        lastRemoteRecipients: ['synced@example.com'],
+        recipientsSyncError: 'sync failed',
       });
     });
   });

@@ -24,14 +24,6 @@ interface VersionInfo {
   buildDate: string;
 }
 
-interface ServiceWorkerRegistrationLike {
-  unregister: () => Promise<boolean>;
-  update?: () => Promise<unknown>;
-  active?: { scriptURL?: string } | null;
-  waiting?: { scriptURL?: string } | null;
-  installing?: { scriptURL?: string } | null;
-}
-
 const bootstrapRecoveryLogger = createScopedLogger('BootstrapRecovery');
 
 const canUseBrowser = (): boolean =>
@@ -88,17 +80,15 @@ const clearRecoveryAttempt = (): void => {
 const isJsonResponse = (contentType: string | null): boolean =>
   typeof contentType === 'string' && contentType.toLowerCase().includes('application/json');
 
-const getRegistrationScriptUrls = (registration: ServiceWorkerRegistrationLike): string[] =>
+const getRegistrationScriptUrls = (registration: ServiceWorkerRegistration): string[] =>
   [registration.active, registration.waiting, registration.installing]
     .map(worker => String(worker?.scriptURL || ''))
     .filter(Boolean);
 
-const isLegacyServiceWorkerRegistration = (registration: ServiceWorkerRegistrationLike): boolean =>
+const isLegacyServiceWorkerRegistration = (registration: ServiceWorkerRegistration): boolean =>
   getRegistrationScriptUrls(registration).some(scriptUrl => scriptUrl.endsWith('/sw.js'));
 
-const getServiceWorkerRegistrations = async (): Promise<
-  readonly ServiceWorkerRegistrationLike[]
-> => {
+const getServiceWorkerRegistrations = async (): Promise<readonly ServiceWorkerRegistration[]> => {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return [];
   }
@@ -107,7 +97,7 @@ const getServiceWorkerRegistrations = async (): Promise<
 };
 
 const unregisterServiceWorkers = async (
-  predicate: (registration: ServiceWorkerRegistrationLike) => boolean
+  predicate: (registration: ServiceWorkerRegistration) => boolean
 ): Promise<number> => {
   const registrations = await getServiceWorkerRegistrations();
   const targets = registrations.filter(predicate);
@@ -119,16 +109,35 @@ const unregisterServiceWorkers = async (
   return targets.length;
 };
 
-const updateRegisteredServiceWorkers = async (): Promise<void> => {
+// update() can finish before Workbox has precached the new HTML. Reloading
+// during installation would let the previous worker serve the old shell again.
+const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<boolean> => {
+  await registration.update();
+  const worker = registration.installing ?? registration.waiting ?? registration.active;
+  if (!worker?.state || worker.state === 'activated') return true;
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timeout);
+      worker.removeEventListener('statechange', check);
+      resolve(worker.state === 'activated');
+    };
+    const check = () => {
+      if (worker.state === 'activated' || worker.state === 'redundant') finish();
+    };
+    const timeout = setTimeout(finish, 30_000);
+    worker.addEventListener('statechange', check);
+    check();
+  });
+};
+
+const updateRegisteredServiceWorkers = async (): Promise<boolean> => {
   try {
     const registrations = await getServiceWorkerRegistrations();
-    await Promise.allSettled(
-      registrations.map(registration =>
-        typeof registration.update === 'function' ? registration.update() : Promise.resolve()
-      )
-    );
+    const ready = await Promise.all(registrations.map(updateAppShell));
+    return ready.every(Boolean);
   } catch (error) {
     bootstrapRecoveryLogger.warn('Service worker delta update check skipped', error);
+    return false;
   }
 };
 
@@ -200,19 +209,8 @@ const fetchVersionInfo = async (): Promise<VersionInfo | null> => {
   }
 };
 
-const getFallbackVersionInfo = (): VersionInfo | null => {
-  const buildVersion = String(
-    typeof __APP_BUILD_VERSION__ === 'string' ? __APP_BUILD_VERSION__ : ''
-  );
-  if (!buildVersion.trim()) {
-    return null;
-  }
-
-  return {
-    version: buildVersion,
-    buildDate: '',
-  };
-};
+const readHtmlVersion = (): string | undefined =>
+  document.querySelector<HTMLMetaElement>('meta[name="hhr-build-version"]')?.content.trim();
 
 const performRecoveryReload = async (
   reason: BootstrapRecoveryReason,
@@ -221,12 +219,11 @@ const performRecoveryReload = async (
     beforeReload,
   }: { canReload?: () => boolean; beforeReload?: () => void } = {}
 ): Promise<ClientBootstrapRecoveryResult> => {
-  clearBootstrapRuntimeCache();
   // Normal deploy rollouts keep Workbox precache intact so high-RTT clients (Rapa Nui)
   // download only changed chunks instead of re-fetching ~3 MB on every release.
   // Destructive cache + SW teardown stays reserved for legacy /sw.js recovery.
   if (reason === 'version-change') {
-    await updateRegisteredServiceWorkers();
+    if (!(await updateRegisteredServiceWorkers())) return { status: 'continue', reason: null };
   } else {
     await clearBrowserCaches();
     await unregisterServiceWorkers(() => true);
@@ -239,6 +236,7 @@ const performRecoveryReload = async (
       reason: null,
     };
   }
+  clearBootstrapRuntimeCache();
   beforeReload?.();
   writeRecoveryAttempt(reason);
   defaultBrowserWindowRuntime.reload();
@@ -282,9 +280,12 @@ const runVersionRecoveryCheck = async ({
   legacyWorkerCount: number;
   recoveryAttempt: BootstrapRecoveryReason | null;
 }): Promise<ClientBootstrapRecoveryResult> => {
-  const fetchedServerVersion = await fetchVersionInfo();
-  const serverVersion = fetchedServerVersion || getFallbackVersionInfo();
+  const serverVersion = await fetchVersionInfo();
+  const stored = defaultBrowserWindowRuntime.getLocalStorageItem(VERSION_KEY);
+  const html = readHtmlVersion();
   if (!serverVersion) {
+    // Offline HTML is a fallback for a first visit, never proof of a newer deploy.
+    if (!stored && html) defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, html);
     if (legacyWorkerCount === 0) {
       clearRecoveryAttempt();
     }
@@ -294,12 +295,11 @@ const runVersionRecoveryCheck = async ({
     };
   }
 
-  const localVersion = defaultBrowserWindowRuntime.getLocalStorageItem(VERSION_KEY);
+  // Another tab may have adopted this release while this tab still runs the old HTML.
+  const localVersion = html && html !== serverVersion.version ? html : stored;
   if (!localVersion) {
     defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, serverVersion.version);
-    if (fetchedServerVersion) {
-      lastConfirmedVersionCheckAt = Date.now();
-    }
+    lastConfirmedVersionCheckAt = Date.now();
     clearRecoveryAttempt();
     return {
       status: 'continue',
@@ -336,9 +336,7 @@ const runVersionRecoveryCheck = async ({
     adoptServerVersion();
   }
 
-  if (fetchedServerVersion) {
-    lastConfirmedVersionCheckAt = Date.now();
-  }
+  lastConfirmedVersionCheckAt = Date.now();
   clearRecoveryAttempt();
   return {
     status: 'continue',

@@ -29,14 +29,67 @@ export const affectsFunctionDeployment = file =>
 export const deploymentChangedFiles = (git, from, to) =>
   git(['diff', '--no-renames', '--name-only', '-z', from, to]).split('\0').filter(Boolean);
 
+// Compare the whole lock, including transitive and build dependencies. Only the
+// browser extension's revision can vary independently of the server bundles.
+const rootPackageInputs = (git, ref) => {
+  const read = file => JSON.parse(git(['show', `${ref}:${file}`]));
+  const pkg = read('package.json');
+  const lock = read('package-lock.json');
+  if (
+    lock.lockfileVersion !== 3 ||
+    !lock.packages?.[''] ||
+    !pkg.scripts ||
+    typeof pkg.scripts !== 'object' ||
+    Array.isArray(pkg.scripts)
+  ) {
+    throw new Error('Unknown npm manifest format');
+  }
+  for (const name of Object.keys(pkg.scripts)) {
+    if (/^test(:|$)/.test(name) || name === 'ci:preview-smoke:built') delete pkg.scripts[name];
+  }
+  const extension = '@hhr/eloisa-extension';
+  const path = `node_modules/${extension}`;
+  const entry = lock.packages[path];
+  const pin = pkg.devDependencies?.[extension];
+  const revision = /^git\+https:\/\/[^#]+#([a-f0-9]{40})$/.exec(pin)?.[1];
+  if (
+    revision &&
+    entry?.dev === true &&
+    !FUNCTION_DEPLOYMENT_FILES.has(path) &&
+    lock.packages[''].devDependencies?.[extension] === pin &&
+    entry.resolved?.endsWith(`#${revision}`) &&
+    entry.integrity &&
+    entry.version
+  ) {
+    // Keep the origin and dependency tree. Ignore version and digest only for a new pin.
+    pkg.devDependencies[extension] = pin.slice(0, -revision.length);
+    lock.packages[''].devDependencies[extension] = pkg.devDependencies[extension];
+    entry.resolved = entry.resolved.slice(0, -revision.length);
+    const { version, integrity } = entry;
+    delete entry.version;
+    delete entry.integrity;
+    return { inputs: JSON.stringify([pkg, lock]), revision, version, integrity };
+  }
+  return { inputs: JSON.stringify([pkg, lock]) };
+};
+
 export const deploymentSourceChanged = (git, before, sha) => {
   try {
     git(['cat-file', '-e', `${before}^{commit}`]);
+    const relevant = deploymentChangedFiles(git, before, sha).filter(affectsFunctionDeployment);
+    if (!relevant.length) return false;
+    if (relevant.some(file => file !== 'package.json' && file !== 'package-lock.json')) return true;
+    const previous = rootPackageInputs(git, before);
+    const current = rootPackageInputs(git, sha);
+    return (
+      previous.inputs !== current.inputs ||
+      (previous.revision === current.revision &&
+        (previous.version !== current.version || previous.integrity !== current.integrity))
+    );
   } catch {
-    // Missing history must not silently omit a deploy of validated Functions.
+    // Missing history or unreadable manifests must not suppress a validated deployment.
     return true;
   }
-  return deploymentChangedFiles(git, before, sha).some(affectsFunctionDeployment);
 };
 
 const FAILED_DEPLOY_CONCLUSIONS = new Set(['failure', 'cancelled', 'timed_out', 'startup_failure']);

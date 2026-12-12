@@ -1,5 +1,6 @@
 {
   "censusEmailRuntime": [
+    "node_modules/zod",
     "src/constants/beds.ts",
     "src/constants/clinicalDerived.ts",
     "src/constants/email.ts",

@@ -19,6 +19,7 @@ export interface CensusEmailRecipientsBootstrapResult {
   recipientsSource: 'firebase' | 'local' | 'default';
   recipientLists: GlobalEmailRecipientList[];
   activeRecipientList: GlobalEmailRecipientList | null;
+  storedActiveListId?: string | null;
   syncError: string | null;
 }
 
@@ -54,17 +55,6 @@ const resolvePreferredActiveList = (
   }
 
   return lists.find(list => list.id === CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id) ?? lists[0] ?? null;
-};
-
-const resolveRecipientListOutcomeErrorMessage = (
-  fallback: string,
-  input: {
-    status: string;
-    issues?: Array<{ userSafeMessage?: string; message?: string }>;
-    userSafeMessage?: string;
-  }
-): string | null => {
-  return resolveFailedApplicationOutcomeMessage(input, fallback);
 };
 
 export const resolveCensusRecipientsBootstrap = async ({
@@ -104,9 +94,9 @@ export const resolveCensusRecipientsBootstrap = async ({
 
   try {
     const listResult = await getGlobalEmailRecipientListsWithResult();
-    const listResultError = resolveRecipientListOutcomeErrorMessage(
-      'No se pudo cargar la lista global compartida.',
-      listResult
+    const listResultError = resolveFailedApplicationOutcomeMessage(
+      listResult,
+      'No se pudo cargar la lista global compartida.'
     );
     if (listResultError) {
       throw new Error(listResultError);
@@ -122,9 +112,9 @@ export const resolveCensusRecipientsBootstrap = async ({
         updatedByEmail: user?.email ?? null,
       });
       const refreshResult = await getGlobalEmailRecipientListsWithResult();
-      const refreshResultError = resolveRecipientListOutcomeErrorMessage(
-        'No se pudo cargar la lista global compartida.',
-        refreshResult
+      const refreshResultError = resolveFailedApplicationOutcomeMessage(
+        refreshResult,
+        'No se pudo cargar la lista global compartida.'
       );
       if (refreshResultError) {
         throw new Error(refreshResultError);
@@ -149,6 +139,7 @@ export const resolveCensusRecipientsBootstrap = async ({
       recipientsSource: storedRecipients ? 'local' : 'default',
       recipientLists: [],
       activeRecipientList: null,
+      storedActiveListId,
       syncError: 'No se pudo cargar la lista global compartida. Se usará la copia local.',
     };
   }

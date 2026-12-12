@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Plus, Settings2, Trash2, Users, X } from 'lucide-react';
 import { ModalSection } from '@/components/shared/BaseModal';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
@@ -74,6 +74,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
   onCancelEditRecipient,
   onRemoveRecipient,
 }) => {
+  const listSelectId = useId();
   const activeRecipientList = useMemo(
     () => recipientLists.find(list => list.id === activeRecipientListId) ?? null,
     [activeRecipientListId, recipientLists]
@@ -90,35 +91,37 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
       variant="info"
       className="p-3"
     >
-      <div className="mb-2 rounded-lg border border-blue-100 bg-blue-50/70 px-2.5 py-2">
-        <p className="text-[10px] font-semibold text-blue-900">
-          Lista global sincronizada con Firebase
-        </p>
-        <p className="text-[9px] text-blue-700 mt-0.5 leading-snug">
-          {!canManageGlobalRecipientLists
-            ? 'Solo administración puede modificar las listas globales de destinatarios.'
-            : recipientsSource === 'firebase'
-              ? 'Estos destinatarios se guardan globalmente y podran reutilizarse en futuras funciones.'
-              : recipientsSource === 'local'
-                ? 'Se esta usando una copia local mientras se sincroniza o recrea la lista global.'
-                : 'Se estan usando destinatarios por defecto hasta crear una lista global.'}
-        </p>
-        {isRecipientsSyncing && (
-          <p className="text-[9px] text-blue-700 mt-1 font-medium">Sincronizando cambios…</p>
+      <div className="mb-2 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+        <span>
+          {recipientsSource === 'firebase'
+            ? 'Lista compartida'
+            : recipientsSource === 'local'
+              ? 'Copia local'
+              : 'Destinatarios predeterminados'}
+        </span>
+        {!canManageGlobalRecipientLists && (
+          <span>· Solo administración puede editar la lista compartida.</span>
         )}
-        {recipientsSyncError && (
-          <p className="text-[9px] text-amber-700 mt-1 font-medium">{recipientsSyncError}</p>
-        )}
+        <span role="status" className={recipientsSyncError ? 'text-amber-800' : 'text-teal-700'}>
+          {recipientsSyncError || (isRecipientsSyncing && 'Sincronizando cambios…')}
+        </span>
       </div>
 
       <div className="space-y-2 mb-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2.5">
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-slate-700">Lista activa</label>
+          <label htmlFor={listSelectId} className="text-[10px] font-semibold text-slate-700">
+            Lista activa
+          </label>
           <select
+            id={listSelectId}
+            disabled={!recipientLists.length}
             value={activeRecipientListId}
             onChange={event => onActiveRecipientListChange(event.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30"
           >
+            {!recipientLists.length && (
+              <option value={activeRecipientListId}>Sin listas disponibles</option>
+            )}
             {recipientLists.map(list => (
               <option key={list.id} value={list.id}>
                 {list.name}

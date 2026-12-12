@@ -134,6 +134,45 @@ describe('prepareClientBootstrap', () => {
     expect(mockSetLocalStorageItem).toHaveBeenLastCalledWith('hhr_app_version', 'deploy-002');
   });
 
+  it('uses the cached HTML offline and still adopts the next confirmed server release', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'hhr-build-version';
+    meta.content = 'deploy-001';
+    document.head.append(meta);
+    try {
+      mockGetLocalStorageItem.mockReturnValue(null);
+      vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+      await expect(prepareClientBootstrap()).resolves.toMatchObject({ status: 'continue' });
+      expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-001');
+      mockGetLocalStorageItem.mockReturnValue('deploy-001');
+      await expect(prepareClientBootstrap()).resolves.toEqual({
+        status: 'reload',
+        reason: 'version-change',
+      });
+      expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
+    } finally {
+      meta.remove();
+    }
+  });
+
+  it('keeps a newer version from another tab offline and updates this old document on reconnect', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'hhr-build-version';
+    meta.content = 'deploy-001';
+    document.head.append(meta);
+    try {
+      mockGetLocalStorageItem.mockReturnValue('deploy-002');
+      vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+      await prepareClientBootstrap();
+      expect(mockReload).not.toHaveBeenCalled();
+      expect(mockSetLocalStorageItem).not.toHaveBeenCalled();
+      await expect(prepareClientBootstrap()).resolves.toMatchObject({ status: 'reload' });
+      expect(mockReload).toHaveBeenCalledTimes(1);
+    } finally {
+      meta.remove();
+    }
+  });
+
   it('stores the current version on first bootstrap visit', async () => {
     mockGetLocalStorageItem.mockReturnValue(null);
 
@@ -251,6 +290,45 @@ describe('prepareClientBootstrap', () => {
     });
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['activated', 'redundant', 'timeout', 'editing'])(
+    'waits for the new offline shell before adopting a release (%s)',
+    async outcome => {
+      vi.useFakeTimers();
+      try {
+        const worker = Object.assign(new EventTarget(), {
+          state: 'installing',
+          scriptURL: 'https://app.example.com/service-worker.js',
+        });
+        const registration = createRegistration(worker.scriptURL);
+        registration.installing = worker;
+        vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+          registration as unknown as ServiceWorkerRegistration,
+        ]);
+        mockGetLocalStorageItem.mockReturnValue('deploy-001');
+        let idle = true;
+        const pending = prepareClientBootstrap({ canReloadForNewVersion: () => idle });
+        await vi.advanceTimersByTimeAsync(1);
+        expect(registration.update).toHaveBeenCalledOnce();
+        expect(mockReload).not.toHaveBeenCalled();
+        expect(mockSetLocalStorageItem).not.toHaveBeenCalled();
+        if (outcome === 'timeout') {
+          await vi.advanceTimersByTimeAsync(30_000);
+        } else {
+          idle = outcome !== 'editing';
+          worker.state = outcome === 'redundant' ? 'redundant' : 'activated';
+          worker.dispatchEvent(new Event('statechange'));
+        }
+        const adopted = outcome === 'activated';
+        expect((await pending).status).toBe(adopted ? 'reload' : 'continue');
+        expect(mockReload).toHaveBeenCalledTimes(adopted ? 1 : 0);
+        expect(mockSetLocalStorageItem).toHaveBeenCalledTimes(adopted ? 1 : 0);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 
   it('leaves a new version for the next check when the person resumed work meanwhile', async () => {
     mockGetLocalStorageItem.mockReturnValue('deploy-001');

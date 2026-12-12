@@ -10,7 +10,7 @@ import {
   buildCreatedRecipientList,
   buildRecipientListSavePayload,
   buildRecipientSyncPayload,
-  resolveActiveRecipientListForSync,
+  resolveRecipientListForSelection,
   resolveBootstrapRecipientSelection,
   resolveCreateRecipientListError,
   resolveDeleteRecipientListError,
@@ -103,16 +103,14 @@ export const executeLoadCensusRecipientRuntimeState = async (
 ): Promise<ApplicationOutcome<CensusRecipientRuntimeState>> => {
   const canReadGlobalLists =
     input.canReadGlobalRecipientLists ?? input.canManageGlobalRecipientLists;
-  if (!canReadGlobalLists || !input.enabled) {
-    const [storedRecipients, storedActiveListId] = await Promise.all([
+  const loadLocal = async (error: string | null = null) => {
+    const [recipients, listId] = await Promise.all([
       getSetting<string[] | null>(input.recipientsStorageKey, null),
       getSetting<string | null>(input.activeListStorageKey, null),
     ]);
-
-    return createApplicationSuccess(
-      resolveStoredRecipientRuntimeState(storedRecipients, storedActiveListId)
-    );
-  }
+    return createApplicationSuccess(resolveStoredRecipientRuntimeState(recipients, listId, error));
+  };
+  if (!canReadGlobalLists || !input.enabled) return loadLocal();
 
   const bootstrapResult = await executeBootstrapCensusRecipientLists(input);
   if (bootstrapResult.status === 'success' && bootstrapResult.data) {
@@ -124,14 +122,7 @@ export const executeLoadCensusRecipientRuntimeState = async (
     );
   }
 
-  const storedRecipients = await getSetting<string[] | null>(input.recipientsStorageKey, null);
-  return createApplicationSuccess(
-    resolveStoredRecipientRuntimeState(
-      storedRecipients,
-      null,
-      resolveBootstrapRecipientFallbackMessage(bootstrapResult)
-    )
-  );
+  return loadLocal(resolveBootstrapRecipientFallbackMessage(bootstrapResult));
 };
 
 export interface SyncCensusRecipientListInput {
@@ -148,21 +139,13 @@ export const executeSyncCensusRecipientList = async (
   input: SyncCensusRecipientListInput
 ): Promise<ApplicationOutcome<{ skipped: boolean }>> => {
   try {
-    if (
-      shouldSkipRecipientSync({
-        canManageGlobalRecipientLists: input.canManageGlobalRecipientLists,
-        recipientsReady: input.recipientsReady,
-        recipients: input.recipients,
-        lastRemoteRecipients: input.lastRemoteRecipients,
-      })
-    ) {
-      return createApplicationSuccess({ skipped: true });
-    }
-
-    const activeList = resolveActiveRecipientListForSync(
+    const activeList = resolveRecipientListForSelection(
       input.recipientLists,
       input.activeRecipientListId
     );
+    if (!activeList || shouldSkipRecipientSync(input)) {
+      return createApplicationSuccess({ skipped: true });
+    }
 
     const saveResult = await saveGlobalEmailRecipientListWithResult(
       buildRecipientSyncPayload({

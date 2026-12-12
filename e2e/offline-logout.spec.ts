@@ -15,9 +15,15 @@ for (const pending of [false, true]) {
     await page.addInitScript(() => localStorage.setItem('hhr_e2e_force_local_only_sync', 'true'));
     await page.goto('/census?date=' + PREVIEW_BOOTSTRAP_DATE);
     await expectSeededPatientVisible(page);
+    const { version } = await (await context.request.get('/version.json')).json();
+    expect(version).toBeTruthy();
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('meta[name="hhr-build-version"]')).toHaveAttribute(
+      'content',
+      version
+    );
     await expectSeededPatientVisible(page);
     await page.getByRole('button', { name: /Entrega Turno Enfermer/i }).click();
     await expect(page.getByText('Observaciones', { exact: true }).first()).toBeVisible();

@@ -204,6 +204,7 @@ export const resolveStoredRecipientSelection = (
 export const resolveBootstrapRecipientSelection = (input: {
   recipientLists: GlobalEmailRecipientList[];
   activeRecipientList: GlobalEmailRecipientList | null;
+  storedActiveListId?: string | null;
   recipients: string[];
   recipientsSource: CensusRecipientSelectionSource;
   syncError: string | null;
@@ -222,7 +223,10 @@ export const resolveBootstrapRecipientSelection = (input: {
     recipientLists: input.recipientLists,
     recipients: input.recipients,
     recipientsSource: input.recipientsSource,
-    activeRecipientListId: input.recipientLists[0]?.id ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
+    activeRecipientListId:
+      input.recipientLists[0]?.id ??
+      input.storedActiveListId ??
+      CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
     lastRemoteRecipients: null,
   };
 };
@@ -237,23 +241,15 @@ export const shouldSkipRecipientSync = (input: {
   !input.recipientsReady ||
   areGlobalEmailRecipientsEqual(input.recipients, input.lastRemoteRecipients);
 
-export const resolveActiveRecipientListForSync = (
-  recipientLists: GlobalEmailRecipientList[],
-  activeRecipientListId: string
-): GlobalEmailRecipientList | null =>
-  recipientLists.find(list => list.id === activeRecipientListId) ??
-  recipientLists.find(list => list.id === CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id) ??
-  null;
-
 export const buildRecipientSyncPayload = (input: {
-  activeList: GlobalEmailRecipientList | null;
+  activeList: GlobalEmailRecipientList;
   recipients: string[];
   actor: { uid?: string; email?: string | null } | null;
 }) =>
   buildRecipientListSavePayload({
-    listId: input.activeList?.id ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
-    name: input.activeList?.name ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,
-    description: input.activeList?.description ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
+    listId: input.activeList.id,
+    name: input.activeList.name,
+    description: input.activeList.description ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
     recipients: input.recipients,
     actor: input.actor,
   });
@@ -261,11 +257,7 @@ export const buildRecipientSyncPayload = (input: {
 export const resolveDeferredRecipientSyncInput = (
   input: DeferredRecipientSyncInput
 ): DeferredRecipientSyncInput | null =>
-  shouldSkipRecipientSync({
-    canManageGlobalRecipientLists: input.canManageGlobalRecipientLists,
-    recipientsReady: input.recipientsReady,
-    recipients: input.recipients,
-    lastRemoteRecipients: input.lastRemoteRecipients,
-  })
+  shouldSkipRecipientSync(input) ||
+  !resolveRecipientListForSelection(input.recipientLists, input.activeRecipientListId)
     ? null
     : input;

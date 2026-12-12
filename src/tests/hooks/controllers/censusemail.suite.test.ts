@@ -1,6 +1,6 @@
 import {
   buildRecipientSyncPayload,
-  resolveActiveRecipientListForSync,
+  resolveRecipientListForSelection,
   resolveBootstrapRecipientSelection,
   resolveDeferredRecipientSyncInput,
   resolveStoredRecipientSelection,
@@ -146,7 +146,7 @@ describe('censusEmailRecipientSyncController', () => {
     });
 
     it('resolves active list and builds sync payload', () => {
-      const activeList = resolveActiveRecipientListForSync(
+      const activeList = resolveRecipientListForSelection(
         [
           { id: 'census-default', name: 'Base', description: null },
           { id: 'sec', name: 'Sec', description: 'd' },

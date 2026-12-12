@@ -37,55 +37,34 @@ export const defaultCensusEmailBrowserRuntime: CensusEmailBrowserRuntime = {
   },
 };
 
-let censusRecipientListUseCasesPromise: Promise<
-  typeof import('@/features/census/email/use-cases/censusRecipientListUseCases')
-> | null = null;
+export type CensusRecipientListUseCasesModule =
+  typeof import('@/features/census/email/use-cases/censusRecipientListUseCases');
 
-const loadCensusRecipientListUseCases = async () => {
-  censusRecipientListUseCasesPromise ??=
-    import('@/features/census/email/use-cases/censusRecipientListUseCases');
-  try {
-    return await censusRecipientListUseCasesPromise;
-  } catch (error) {
-    censusRecipientListUseCasesPromise = null;
-    throw error;
-  }
-};
-
-export type CensusRecipientListUseCasesModule = Awaited<
-  ReturnType<typeof loadCensusRecipientListUseCases>
->;
-
-export type RecipientUseCaseResult<T> = {
+export type RecipientUseCaseResult<T = unknown> = {
   status: string;
   data?: T;
   issues?: Array<{ message?: string; userSafeMessage?: string }>;
   userSafeMessage?: string;
 };
 
-export const withRecipientListUseCases = async <TResult>(
-  run: (useCases: CensusRecipientListUseCasesModule) => Promise<TResult>
-): Promise<TResult> => {
-  const useCases = await loadCensusRecipientListUseCases();
-  return run(useCases);
+export const withRecipientListUseCases = async <T>(
+  run: (useCases: CensusRecipientListUseCasesModule) => Promise<RecipientUseCaseResult<T>>
+): Promise<RecipientUseCaseResult<T>> => {
+  try {
+    const useCases = await import('@/features/census/email/use-cases/censusRecipientListUseCases');
+    return await run(useCases);
+  } catch {
+    return {
+      status: 'failed',
+      userSafeMessage:
+        'No se pudieron cargar las acciones de las listas de destinatarios. Intente nuevamente.',
+    };
+  }
 };
-
-interface ApplicationOutcomeLike<TData = unknown> {
-  status: string;
-  data?: TData;
-  issues?: Array<{ message?: string; userSafeMessage?: string }>;
-  userSafeMessage?: string;
-}
 
 export interface RecipientRuntimeState extends CensusRecipientSelectionState {
   recipientLists: GlobalEmailRecipientList[];
   recipientsSyncError: string | null;
-  lastRemoteRecipients: string[] | null;
-}
-
-export interface RecipientRuntimeMetadata {
-  recipientsReady: boolean;
-  activeRecipientListId: string;
   lastRemoteRecipients: string[] | null;
 }
 
@@ -153,22 +132,14 @@ export const resolveBootstrapRecipientRuntimeState = (
   lastRemoteRecipients: input.lastRemoteRecipients,
 });
 
-export const resolveBootstrapRecipientFallbackMessage = (result: ApplicationOutcomeLike): string =>
+export const resolveBootstrapRecipientFallbackMessage = (result: RecipientUseCaseResult): string =>
   resolveApplicationOutcomeMessage(
     result,
     'No se pudo cargar la lista global compartida. Se usará la copia local.'
   );
 
-export const resolveRecipientRuntimeMetadata = (
-  state: RecipientRuntimeState
-): RecipientRuntimeMetadata => ({
-  recipientsReady: true,
-  activeRecipientListId: state.activeRecipientListId,
-  lastRemoteRecipients: state.lastRemoteRecipients,
-});
-
 export const resolveRecipientSyncState = (
-  result: ApplicationOutcomeLike<{ skipped?: boolean }>,
+  result: RecipientUseCaseResult<{ skipped?: boolean }>,
   recipients: string[]
 ): {
   recipientsSource: CensusRecipientSelectionSource | null;
@@ -201,16 +172,8 @@ export const resolveRecipientSyncState = (
   };
 };
 
-export const applyRecipientSyncRuntimeMetadata = (
-  current: RecipientRuntimeMetadata,
-  syncState: ReturnType<typeof resolveRecipientSyncState>
-): RecipientRuntimeMetadata => ({
-  ...current,
-  lastRemoteRecipients: syncState.lastRemoteRecipients ?? current.lastRemoteRecipients,
-});
-
 export const resolveRecipientMutationFailureMessage = (
-  result: ApplicationOutcomeLike,
+  result: RecipientUseCaseResult,
   fallbackMessage: string
 ): string => resolveApplicationOutcomeMessage(result, fallbackMessage);
 

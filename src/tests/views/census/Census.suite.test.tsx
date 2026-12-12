@@ -212,11 +212,26 @@ describe('CensusEmailConfigModal', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('shows the global firebase recipients hint', () => {
+    it('identifies the shared recipient list', () => {
       const props = buildProps();
       render(<CensusEmailConfigModal {...props} />);
 
-      expect(screen.getByText(/lista global sincronizada con firebase/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Lista compartida$/)).toBeInTheDocument();
+    });
+
+    it('identifies local recipients and announces the error without claiming a sync', () => {
+      render(
+        <CensusEmailConfigModal
+          {...buildProps()}
+          recipientsSource="local"
+          recipientLists={[]}
+          recipientsSyncError="Sin conexión"
+        />
+      );
+      expect(screen.getByText('Copia local')).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent('Sin conexión');
+      expect(screen.getByLabelText('Lista activa')).toBeDisabled();
+      expect(screen.queryByText(/sincronizada/i)).not.toBeInTheDocument();
     });
 
     it('creates a new named recipient list', async () => {

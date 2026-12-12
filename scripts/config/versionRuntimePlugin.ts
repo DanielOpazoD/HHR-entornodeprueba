@@ -61,6 +61,10 @@ export const versionRuntimePlugin = (
   runtimeContractInfo: RuntimeContractInfo = readDefaultRuntimeContractInfo()
 ): Plugin => ({
   name: 'version-runtime',
+  // Keep the release timestamp out of shared JS and its transitive chunk hashes.
+  transformIndexHtml() {
+    return [{ tag: 'meta', attrs: { name: 'hhr-build-version', content: versionInfo.version } }];
+  },
   buildStart() {
     console.log(`[versionRuntimePlugin] Prepared version.json: ${versionInfo.version}`);
   },

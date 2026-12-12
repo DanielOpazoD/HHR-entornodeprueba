@@ -98,7 +98,9 @@ describe('censusRecipientListUseCases', () => {
     vi.mocked(bootstrapController.resolveCensusRecipientsBootstrap).mockRejectedValueOnce(
       new Error('bootstrap failed')
     );
-    vi.mocked(indexedDbSettingsService.getSetting).mockResolvedValueOnce(['fallback@test.com']);
+    vi.mocked(indexedDbSettingsService.getSetting)
+      .mockResolvedValueOnce(['fallback@test.com'])
+      .mockResolvedValueOnce('night');
 
     const result = await executeLoadCensusRecipientRuntimeState({
       canManageGlobalRecipientLists: true,
@@ -112,7 +114,7 @@ describe('censusRecipientListUseCases', () => {
     expect(result.status).toBe('success');
     expect(result.data).toMatchObject({
       recipients: ['fallback@test.com'],
-      activeRecipientListId: 'census-default',
+      activeRecipientListId: 'night',
       recipientsSource: 'local',
     });
     expect(result.data?.recipientsSyncError).toBe('bootstrap failed');
@@ -233,5 +235,30 @@ describe('censusRecipientListUseCases', () => {
 
     expect(result.status).toBe('success');
     expect(result.data.skipped).toBe(true);
+  });
+
+  it('never writes a local selection to another list if the selected list was not loaded', async () => {
+    const result = await executeSyncCensusRecipientList({
+      canManageGlobalRecipientLists: true,
+      recipientsReady: true,
+      recipients: ['local@example.test'],
+      lastRemoteRecipients: null,
+      recipientLists: [
+        {
+          id: 'census-default',
+          name: 'Global',
+          scope: 'global',
+          description: null,
+          recipients: [],
+          updatedAt: '',
+          updatedByUid: null,
+          updatedByEmail: null,
+        },
+      ],
+      activeRecipientListId: 'night',
+      actor: null,
+    });
+    expect(result.data.skipped).toBe(true);
+    expect(emailRecipientListService.saveGlobalEmailRecipientListWithResult).not.toHaveBeenCalled();
   });
 });
