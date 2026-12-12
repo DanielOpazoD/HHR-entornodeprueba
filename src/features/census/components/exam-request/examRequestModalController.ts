@@ -2,7 +2,6 @@ import {
   getExamCategoryById,
   type ExamCategory,
 } from '@/features/census/components/exam-request/examCategories';
-import type { PatientData } from '@/types/domain/patient';
 import type { ExamRequestFreeTextField } from '@/features/census/components/exam-request/examRequestController';
 
 interface ExamRequestSectionModel {
@@ -10,7 +9,6 @@ interface ExamRequestSectionModel {
   tube?: string;
   exams: string[];
   columns?: 1 | 2;
-  muted?: boolean;
 }
 
 interface ExamRequestColumnModel {
@@ -24,15 +22,6 @@ interface ExamRequestFooterFieldModel {
   lines?: number;
   /** Typed before printing; without it the line stays blank for handwriting. */
   freeText?: ExamRequestFreeTextField;
-}
-
-export interface ExamRequestModalShellModel {
-  title: string;
-  subtitle: string;
-  patientName: string;
-  patientRut?: string;
-  patientPathology?: string;
-  patientBedName?: string;
 }
 
 const bioquimica = getExamCategoryById('bioquimica');
@@ -51,17 +40,6 @@ const greenTubeSection = {
   exams: ['ELECTROLITOS PLASMATICOS', 'LACTATO'],
 } as const;
 
-export const buildExamRequestModalShellModel = (
-  patient: PatientData
-): ExamRequestModalShellModel => ({
-  title: 'Solicitud de Laboratorio',
-  subtitle: patient.patientName,
-  patientName: patient.patientName,
-  patientRut: patient.rut,
-  patientPathology: patient.pathology,
-  patientBedName: patient.bedName,
-});
-
 export const buildExamRequestFormColumns = (): ExamRequestColumnModel[] => [
   {
     sections: [mapCategorySection(bioquimica)],
@@ -72,7 +50,7 @@ export const buildExamRequestFormColumns = (): ExamRequestColumnModel[] => [
     sections: [
       mapCategorySection(hematologia, { columns: 2 }),
       mapCategorySection(coagulacion),
-      mapCategorySection(microbiologicos, { muted: true }),
+      mapCategorySection(microbiologicos),
     ],
   },
   {
@@ -101,11 +79,10 @@ export const buildExamRequestFooterFields = (): ExamRequestFooterFieldModel[] =>
 
 const mapCategorySection = (
   category: ExamCategory,
-  options?: { columns?: 1 | 2; muted?: boolean }
+  options?: { columns?: 1 | 2 }
 ): ExamRequestSectionModel => ({
   title: category.name,
   tube: category.tube,
   exams: category.exams,
   columns: options?.columns,
-  muted: options?.muted,
 });

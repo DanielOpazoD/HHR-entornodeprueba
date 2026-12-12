@@ -13,6 +13,28 @@ export const seedVisualCensus = async (
   options: { includeClinicalDetails?: boolean; extraVitalReadings?: boolean } = {}
 ): Promise<void> => {
   const config = await installPreviewFirebaseRuntime(page);
+  // The visual fixture has no saved clinical documents. Keep its counts local as well.
+  await page.route(
+    `https://firestore.googleapis.com/v1/projects/${config.projectId}/**/*:runAggregationQuery*`,
+    route => {
+      const headers = {
+        'Access-Control-Allow-Origin': new URL(page.url()).origin,
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Allow-Headers':
+          route.request().headers()['access-control-request-headers'] ?? 'content-type',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const { structuredAggregationQuery: query } = route.request().postDataJSON();
+      if (query.structuredQuery.from[0].collectionId !== 'clinicalDocuments') return route.abort();
+      const [{ alias, count }] = query.aggregations;
+      if (!count) return route.abort();
+      return route.fulfill({
+        headers,
+        json: [{ result: { aggregateFields: { [alias]: { integerValue: '0' } } } }],
+      });
+    }
+  );
   const base = buildCanonicalE2ERecord(VISUAL_DATE);
   const beds = base.beds as Record<string, Record<string, unknown>>;
   const record = buildCanonicalE2ERecord(VISUAL_DATE, {

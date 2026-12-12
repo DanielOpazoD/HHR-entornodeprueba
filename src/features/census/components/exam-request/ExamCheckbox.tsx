@@ -1,60 +1,38 @@
-/**
- * ExamCheckbox Component
- * Renders an individual exam checkbox item for the laboratory request form.
- */
-
 import React from 'react';
-import clsx from 'clsx';
 
 interface ExamCheckboxProps {
   exam: string;
   categoryTitle: string;
   isSelected: boolean;
-  onToggle: (examKey: string) => void;
+  onToggle?: (examKey: string) => void;
 }
 
-export const ExamCheckbox: React.FC<ExamCheckboxProps> = ({
+export const ExamCheckbox = React.memo(function ExamCheckbox({
   exam,
   categoryTitle,
   isSelected,
   onToggle,
-}) => {
-  const examKey = `${categoryTitle}|${exam}`;
-
+}: ExamCheckboxProps) {
   return (
-    <label className="flex items-center gap-1.5 py-0.5 px-1 cursor-pointer transition-colors text-slate-700 hover:bg-slate-50">
-      <input
-        type="checkbox"
-        className="sr-only"
-        checked={isSelected}
-        onChange={() => onToggle(examKey)}
-      />
-      <div
+    <label
+      className="lab-exam flex min-w-0 cursor-pointer items-center gap-1.5 hover:bg-slate-50"
+      data-selected={isSelected || undefined}
+    >
+      {onToggle && (
+        <input
+          type="checkbox"
+          className="size-3.5 shrink-0 cursor-pointer accent-teal-700 print:hidden"
+          checked={isSelected}
+          onChange={() => onToggle(`${categoryTitle}|${exam}`)}
+        />
+      )}
+      <span
         aria-hidden="true"
-        className={clsx(
-          'w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 border-slate-900',
-          'bg-white'
-        )}
+        className="hidden size-3.5 shrink-0 items-center justify-center rounded-sm border border-black text-[12px] font-bold leading-none print:flex"
       >
-        {isSelected && (
-          <span
-            className="font-bold text-[12px] leading-none"
-            style={{
-              color: 'black',
-              display: 'block',
-              textAlign: 'center',
-              width: '100%',
-              height: '100%',
-              visibility: 'visible',
-              WebkitPrintColorAdjust: 'exact',
-              printColorAdjust: 'exact',
-            }}
-          >
-            X
-          </span>
-        )}
-      </div>
-      <span className="text-[11px] font-medium leading-[1.1]">{exam}</span>
+        {isSelected && 'X'}
+      </span>
+      <span>{exam}</span>
     </label>
   );
-};
+});

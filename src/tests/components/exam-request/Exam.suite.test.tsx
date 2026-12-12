@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { ExamCheckbox } from '@/features/census/components/exam-request/ExamCheckbox';
 import { ExamFormHeader } from '@/features/census/components/exam-request/ExamFormHeader';
-import { ExamMetadata } from '@/features/census/components/exam-request/ExamMetadata';
+import {
+  ExamMetadata,
+  ExamMetadataSelectors,
+} from '@/features/census/components/exam-request/ExamMetadata';
 import { ExamPatientInfo } from '@/features/census/components/exam-request/ExamPatientInfo';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -182,11 +185,15 @@ describe('ExamMetadata', () => {
         expect(screen.getByText('Urgencia')).toBeInTheDocument();
       });
 
-      it('should call onProcedenciaChange when option is clicked', () => {
+      it('should call onProcedenciaChange when an option is selected', () => {
         const onProcedenciaChange = vi.fn();
-        render(<ExamMetadata {...defaultProps} onProcedenciaChange={onProcedenciaChange} />);
+        render(
+          <ExamMetadataSelectors {...defaultProps} onProcedenciaChange={onProcedenciaChange} />
+        );
 
-        fireEvent.click(screen.getByText('Urgencia'));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Procedencia' }), {
+          target: { value: 'Urgencia' },
+        });
 
         expect(onProcedenciaChange).toHaveBeenCalledWith('Urgencia');
       });
@@ -226,34 +233,41 @@ describe('ExamMetadata', () => {
         expect(screen.getByText('PRAIS')).toBeInTheDocument();
       });
 
-      it('should call onPrevisionChange when FONASA level is clicked', () => {
+      it('should call onPrevisionChange when FONASA level is selected', () => {
         const onPrevisionChange = vi.fn();
-        render(<ExamMetadata {...defaultProps} onPrevisionChange={onPrevisionChange} />);
+        render(<ExamMetadataSelectors {...defaultProps} onPrevisionChange={onPrevisionChange} />);
 
-        fireEvent.click(screen.getByText('A'));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Previsión' }), {
+          target: { value: 'FONASA A' },
+        });
 
         expect(onPrevisionChange).toHaveBeenCalledWith('FONASA A');
       });
 
-      it('should call onPrevisionChange when PRAIS is clicked', () => {
+      it('should call onPrevisionChange when PRAIS is selected', () => {
         const onPrevisionChange = vi.fn();
-        render(<ExamMetadata {...defaultProps} onPrevisionChange={onPrevisionChange} />);
+        render(<ExamMetadataSelectors {...defaultProps} onPrevisionChange={onPrevisionChange} />);
 
-        fireEvent.click(screen.getByText('PRAIS'));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Previsión' }), {
+          target: { value: 'PRAIS' },
+        });
 
-        expect(onPrevisionChange).toHaveBeenCalledWith('Particular');
+        expect(onPrevisionChange).toHaveBeenCalledWith('PRAIS');
       });
     });
 
     describe('Visual States', () => {
-      it('should show checkmark for selected procedencia', () => {
-        const { container } = render(
-          <ExamMetadata {...defaultProps} procedencia="Hospitalización" />
-        );
-
-        // Check that the selected option has a checkmark icon (Check component from lucide-react)
-        const checkIcons = container.querySelectorAll('svg');
-        expect(checkIcons.length).toBeGreaterThan(0);
+      it('prints only the selected origin and coverage, also in monochrome', () => {
+        const { rerender } = render(<ExamMetadata {...defaultProps} />);
+        expect(screen.getByText('Hospitalización')).toHaveTextContent('X');
+        expect(screen.getByText('Urgencia')).not.toHaveTextContent('X');
+        expect(screen.getByText('B')).toHaveTextContent('X');
+        rerender(<ExamMetadata {...defaultProps} prevision="PARTICULAR" />);
+        expect(screen.getByText('PARTICULAR')).toBeInTheDocument();
+        expect(screen.getByText('PRAIS')).not.toHaveTextContent('X');
+        rerender(<ExamMetadata {...defaultProps} prevision="ISAPRE" />);
+        expect(screen.getByText('ISAPRE')).toHaveTextContent('X');
+        expect(screen.getByText('B')).not.toHaveTextContent('X');
       });
     });
   });

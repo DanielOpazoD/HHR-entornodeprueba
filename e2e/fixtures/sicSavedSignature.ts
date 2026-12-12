@@ -24,7 +24,11 @@ const signatureRgb = () =>
     }).flat()
   );
 
-export const installSavedSicSignature = async (page: Page, owner: string | null) => {
+export const installSavedSicSignature = async (
+  page: Page,
+  owner: string | null,
+  includeStamp = false
+) => {
   const reads: string[] = [];
   // Intercept the SDK's getBlob request, not the React hook or either document generator.
   // Reject every other storage read; never contact the configured bucket with this fixture.
@@ -43,7 +47,12 @@ export const installSavedSicSignature = async (page: Page, owner: string | null)
     }
     if (url.includes('/o/user-signatures/')) reads.push(url);
     expect(route.request().method()).toBe('GET');
-    if (owner && url.includes(`/o/user-signatures/${owner}/signature?alt=media`)) {
+    const base = `/o/user-signatures/${owner}/`;
+    if (
+      owner &&
+      (url.includes(`${base}signature?alt=media`) ||
+        (includeStamp && url.includes(`${base}stamp?alt=media`)))
+    ) {
       await route.fulfill({
         status: 200,
         contentType: 'image/png',

@@ -2,7 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 /**
  * Laboratory requests for one or more patients. Each order keeps its own marked exams, origin,
- * insurance and typed lines; all of them print together, one page per patient. The state lives
+ * insurance, typed lines and number of copies. Copies print together by patient. The state lives
  * while the dialog is mounted, so every opening starts from the patient it was opened for, with
  * nothing marked or typed.
  */
@@ -12,6 +12,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { runExamRequestPrint } from '@/features/census/components/exam-request/examRequestPrintController';
 import {
   buildExamRequestOpenState,
+  MAX_EXAM_COPIES,
   toggleExamRequestSelection,
   type ExamRequestFreeTextField,
   type ExamRequestOpenState,
@@ -54,6 +55,7 @@ export interface UseExamRequestOrdersResult {
   /** Adds the patient and shows its order, or removes it while another order remains. */
   togglePatient: (key: string) => void;
   toggleExam: (examKey: string) => void;
+  changeCopies: (delta: -1 | 1) => void;
   setProcedencia: (value: string) => void;
   setPrevision: (value: string) => void;
   setFreeText: (field: ExamRequestFreeTextField, value: string) => void;
@@ -146,6 +148,11 @@ export const useExamRequestOrders = ({
       updateActive(order => ({
         ...order,
         selectedExams: toggleExamRequestSelection(order.selectedExams, examKey),
+      })),
+    changeCopies: delta =>
+      updateActive(order => ({
+        ...order,
+        copies: Math.max(1, Math.min(MAX_EXAM_COPIES, order.copies + delta)),
       })),
     setProcedencia: value => updateActive(order => ({ ...order, procedencia: value })),
     setPrevision: value => updateActive(order => ({ ...order, prevision: value })),

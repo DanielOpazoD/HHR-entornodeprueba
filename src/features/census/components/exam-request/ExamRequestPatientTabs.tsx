@@ -38,6 +38,11 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeIndex = orders.findIndex(order => order.key === activeKey);
+  React.useLayoutEffect(() => {
+    const tab = tabRefs.current[activeIndex];
+    tab?.parentElement?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeKey, activeIndex]);
   // Arrows, Home and End move between patients, as in any tab list.
   const onTabKeyDown = (event: React.KeyboardEvent, index: number): void => {
     const last = orders.length - 1;
@@ -58,9 +63,13 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
     tabRefs.current[next]?.focus();
   };
   return (
-    <div className="mb-3 flex flex-col gap-2 print:hidden">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div role="tablist" aria-label="Pacientes de la solicitud" className="flex flex-wrap gap-1">
+    <div className="min-w-0 flex-1 basis-[30rem] print:hidden">
+      <div className="flex items-center gap-1.5">
+        <div
+          role="tablist"
+          aria-label="Pacientes de la solicitud"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:thin]"
+        >
           {orders.map((order, index) => {
             const selected = order.key === activeKey;
             const name = order.patient.patientName.trim();
@@ -69,10 +78,10 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
                 key={order.key}
                 role="presentation"
                 className={clsx(
-                  'inline-flex h-8 max-w-[264px] items-center rounded-lg border text-[12px] font-semibold transition-colors',
+                  'inline-flex min-h-8 shrink-0 items-center rounded-md border text-xs font-semibold transition-colors',
                   selected
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'max-w-full border-teal-200 bg-teal-50 text-teal-900'
+                    : 'max-w-48 border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 )}
               >
                 <button
@@ -87,12 +96,26 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => onSelect(order.key)}
                   onKeyDown={event => onTabKeyDown(event, index)}
-                  className="inline-flex h-full min-w-0 items-center gap-1.5 rounded-lg px-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+                  title={name}
+                  className="inline-flex min-h-[30px] min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700"
                 >
                   <span className="font-bold">{order.label}</span>
-                  <span className="truncate font-medium uppercase">{name}</span>
+                  <span className={selected ? 'min-w-0 break-words' : 'truncate font-medium'}>
+                    {name}
+                  </span>
+                  {orders.length > 1 && order.copies > 1 && (
+                    <span
+                      className="shrink-0 text-[11px] font-semibold text-teal-700"
+                      aria-label={`${order.copies} copias`}
+                    >
+                      ×{order.copies}
+                    </span>
+                  )}
                   <span
-                    className="rounded-full bg-white/80 px-1.5 text-[10px] tabular-nums ring-1 ring-slate-200"
+                    className={clsx(
+                      'shrink-0 rounded-full bg-white/80 px-1.5 text-[10px] tabular-nums ring-1 ring-slate-200',
+                      orders.length === 1 && 'sm:hidden'
+                    )}
                     aria-label={`${order.selectedExams.size} exámenes marcados`}
                   >
                     {order.selectedExams.size}
@@ -118,7 +141,7 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
           type="button"
           aria-expanded={pickerOpen}
           onClick={() => setPickerOpen(open => !open)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-2.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-2.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
         >
           <Plus size={14} aria-hidden="true" />
           Paciente
@@ -130,7 +153,7 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
         </button>
       </div>
       {pickerOpen && (
-        <fieldset className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/60 p-2 sm:grid-cols-3">
+        <fieldset className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/60 p-2 lg:grid-cols-3">
           <legend className="sr-only">Pacientes del censo para esta solicitud</legend>
           {candidates
             .filter(
