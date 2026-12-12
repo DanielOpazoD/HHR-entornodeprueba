@@ -17,8 +17,9 @@ describe('Ficha Medico session continuity', () => {
         {},
         true,
         undefined,
-        () => (++requests === 1 ? first : Promise.resolve())
+        () => (++requests <= 2 ? first : Promise.resolve())
       );
+      // Both the passive refresh and the first authoritative request are stalled.
       const blocked = harness.send({ type: 'RAYEN_FM_SESSION_STATUS_REQUEST', reqId: 'blocked' });
       await vi.advanceTimersByTimeAsync(3000);
       expect(await blocked).toMatchObject({ ready: false });
@@ -47,7 +48,7 @@ describe('Ficha Medico session continuity', () => {
       url => {
         requested.push(url);
         const parsed = new URL(url);
-        if (parsed.pathname === '/encounter/list/filter') {
+        if (parsed.pathname === '/api/encounter/list/filter') {
           return parsed.searchParams.get('filterType') === '3'
             ? [{ id: 142070, patientName: 'Jennifer Lemef', isIsolated: true }]
             : [];
@@ -121,7 +122,7 @@ describe('Ficha Medico session continuity', () => {
       identityVerified: true,
     });
     const listUrl = new URL(String(response?.info?.listUrl));
-    expect(listUrl.pathname).toBe('/encounter/list/filter');
+    expect(listUrl.pathname).toBe('/api/encounter/list/filter');
     expect(listUrl.searchParams.get('facilityId')).toBe('1342');
     expect(listUrl.searchParams.get('healthCarePractitionerId')).toBe('7936');
     expect(listUrl.searchParams.get('healthCarePractitionerRoleId')).toBe('2');

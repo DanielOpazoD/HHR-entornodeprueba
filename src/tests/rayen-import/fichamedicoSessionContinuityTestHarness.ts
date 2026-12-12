@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const extensionSource = (file: string) => readFileSync(resolveExtensionPath(file), 'utf8');
-const injectSource = extensionSource('inject-fichamedico.js');
-const bridgeGenerationSource = extensionSource('bridge-generation-main.js');
-const isolationNormalizationSource = extensionSource('fichamedico-isolation-normalization.js');
-const diagnosisCodingSource = extensionSource('fichamedico-diagnosis-coding.js');
-const normalizationSource = extensionSource('fichamedico-normalization.js');
-const resilienceSource = extensionSource('fichamedico-read-resilience.js');
-const censusSource = extensionSource('fichamedico-census-runtime.js');
+const injectSource = extensionSource('fichamedico/inject-fichamedico.js');
+const bridgeGenerationSource = extensionSource('salud/bridge-generation-main.js');
+const isolationNormalizationSource = extensionSource(
+  'fichamedico/fichamedico-isolation-normalization.js'
+);
+const diagnosisCodingSource = extensionSource('fichamedico/fichamedico-diagnosis-coding.js');
+const normalizationSource = extensionSource('fichamedico/fichamedico-normalization.js');
+const resilienceSource = extensionSource('fichamedico/fichamedico-read-resilience.js');
+const censusSource = extensionSource('fichamedico/fichamedico-census-runtime.js');
 const AUTH_HEADER_FIXTURE = ['HSP', 'fixture'].join(' ');
 const RUNTIME_GENERATION_FIXTURE = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const MAIN_WORLD_GENERATION_KEY = '__hhrExtensionRuntimeGenerationV1__';
@@ -148,21 +150,37 @@ export const createHarness = async (
     },
   });
 
+  for (const name of [
+    'contratos/shared-text-dom.js',
+    'contratos/eloisa-map-main.js',
+    'fichamedico/fichamedico-session-dom-helpers.js',
+    'contratos/clinical-read-error-contract.js',
+    'fichamedico/fichamedico-treating-physician-normalization.js',
+    'fichamedico/fichamedico-main-census-bridge.js',
+  ]) {
+    vm.runInContext(readFileSync(resolveExtensionPath(name), 'utf8'), context, { filename: name });
+  }
   vm.runInContext(isolationNormalizationSource, context, {
-    filename: 'fichamedico-isolation-normalization.js',
+    filename: 'fichamedico/fichamedico-isolation-normalization.js',
   });
-  vm.runInContext(diagnosisCodingSource, context, { filename: 'fichamedico-diagnosis-coding.js' });
-  vm.runInContext(normalizationSource, context, { filename: 'fichamedico-normalization.js' });
-  vm.runInContext(resilienceSource, context, { filename: 'fichamedico-read-resilience.js' });
-  vm.runInContext(extensionSource('fichamedico-capture-cache.js'), context, {
-    filename: 'fichamedico-capture-cache.js',
+  vm.runInContext(diagnosisCodingSource, context, {
+    filename: 'fichamedico/fichamedico-diagnosis-coding.js',
   });
-  vm.runInContext(censusSource, context, { filename: 'fichamedico-census-runtime.js' });
-  vm.runInContext(bridgeGenerationSource, context, { filename: 'bridge-generation-main.js' });
-  vm.runInContext(extensionSource('connection-relay-recovery.js'), context, {
-    filename: 'connection-relay-recovery.js',
+  vm.runInContext(normalizationSource, context, {
+    filename: 'fichamedico/fichamedico-normalization.js',
   });
-  vm.runInContext(injectSource, context, { filename: 'inject-fichamedico.js' });
+  vm.runInContext(resilienceSource, context, {
+    filename: 'fichamedico/fichamedico-read-resilience.js',
+  });
+  vm.runInContext(extensionSource('fichamedico/fichamedico-capture-cache.js'), context, {
+    filename: 'fichamedico/fichamedico-capture-cache.js',
+  });
+  vm.runInContext(censusSource, context, { filename: 'fichamedico/fichamedico-census-runtime.js' });
+  vm.runInContext(bridgeGenerationSource, context, { filename: 'salud/bridge-generation-main.js' });
+  vm.runInContext(extensionSource('salud/connection-relay-recovery.js'), context, {
+    filename: 'salud/connection-relay-recovery.js',
+  });
+  vm.runInContext(injectSource, context, { filename: 'fichamedico/inject-fichamedico.js' });
 
   const send = async (data: PostedMessage) => {
     const request = { runtimeGeneration: RUNTIME_GENERATION_FIXTURE, ...data };

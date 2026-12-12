@@ -172,7 +172,7 @@ describe('Gestión de Camas connection runtime', () => {
       await expect(
         runtime.health('generation', undefined, { verifySessions: true })
       ).resolves.toMatchObject({ status: 'stale' });
-      expect(fetchWithTimeout).toHaveBeenCalledTimes(1);
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(failure === 'network' ? 2 : 1);
     }
   );
 
@@ -191,12 +191,12 @@ describe('Gestión de Camas connection runtime', () => {
       runtime.health('generation', undefined, { verifySessions: true })
     ).resolves.toMatchObject({ status: 'stale' });
     await expect(runtime.health()).resolves.toMatchObject({ status: 'stale' });
-    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(4);
 
     fetchWithTimeout.mockResolvedValue({ ok: true });
     await expect(runtime.health()).resolves.toMatchObject({ status: 'ready' });
     await runtime.health();
-    expect(fetchWithTimeout).toHaveBeenCalledTimes(3);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(5);
   });
 
   it('scopes clean-repair health and the stored session to the exact new Gestión de Camas tab', async () => {
@@ -334,7 +334,9 @@ describe('Gestión de Camas connection runtime', () => {
       .mockResolvedValueOnce({ ok: false, status: 401 })
       .mockResolvedValueOnce({ ok: true, status: 200 });
 
-    await expect(fixture.runtime.health()).resolves.toMatchObject({
+    await expect(
+      fixture.runtime.health(undefined, undefined, { verifySessions: true })
+    ).resolves.toMatchObject({
       status: 'ready',
       verification: 'fresh',
     });
@@ -451,7 +453,9 @@ describe('Gestión de Camas connection runtime', () => {
     const { runtime, fetchWithTimeout } = createFixture({ 'gc-session': record });
     fetchWithTimeout.mockResolvedValue({ ok: false, status: 401 });
 
-    await expect(runtime.health()).resolves.toMatchObject({
+    await expect(
+      runtime.health(undefined, undefined, { verifySessions: true })
+    ).resolves.toMatchObject({
       status: 'stale',
       reason: 'session_expired',
     });

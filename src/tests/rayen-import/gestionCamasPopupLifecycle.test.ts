@@ -141,7 +141,9 @@ describe('Gestión de Camas new-popup lifecycle', () => {
     await fixture.connectAndVerify();
     await vi.advanceTimersByTimeAsync(15 * 60 * 1000 + 1);
     fixture.fetchWithTimeout.mockResolvedValue({ ok: false, status: 401 });
-    await expect(fixture.runtime.health()).resolves.toMatchObject({
+    await expect(
+      fixture.runtime.health(undefined, undefined, { verifySessions: true })
+    ).resolves.toMatchObject({
       status: 'stale',
       reason: 'session_expired',
     });

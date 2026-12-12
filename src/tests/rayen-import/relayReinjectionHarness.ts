@@ -1,12 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolveExtensionPath } from './extensionSourcePath';
 import { vi } from 'vitest';
 
-import '~/eloisa-extension/hhr-origin-policy.js';
-import '~/eloisa-extension/relay-reinjection-manifest.js';
-import '~/eloisa-extension/relay-reinjection-health.js';
-import '~/eloisa-extension/relay-reinjection-operations.js';
-import '~/eloisa-extension/relay-reinjection-session.js';
-import '~/eloisa-extension/relay-reinjection-tab-events.js';
-import '~/eloisa-extension/relay-reinjection-runtime.js';
+import '~/eloisa-extension/contratos/hhr-origin-policy.js';
+import '~/eloisa-extension/salud/relay-reinjection-runtime.js';
 
 type ReinjectionRuntime = {
   create: (deps: Record<string, unknown>) => {
@@ -45,88 +42,26 @@ export const runtimeModule = (
   globalThis as unknown as { HhrRelayReinjectionRuntime: ReinjectionRuntime }
 ).HhrRelayReinjectionRuntime;
 
+const shipped = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
+  version: string;
+  content_scripts: Array<{ matches: string[]; js: string[]; world?: string; all_frames?: boolean }>;
+};
+// Preserve the fixture's tab order while exercising the actual packaged scripts.
 export const MANIFEST = {
-  version: '0.48.33',
+  version: shipped.version,
   content_scripts: [
-    {
-      matches: ['https://fichamedico.rayensalud.cl/*'],
-      js: [
-        'fichamedico-isolation-normalization.js',
-        'fichamedico-treating-physician-dom.js',
-        'fichamedico-treating-physician-sources.js',
-        'fichamedico-treating-physician-normalization.js',
-        'fichamedico-diagnosis-coding.js',
-        'fichamedico-normalization.js',
-        'fichamedico-read-resilience.js',
-        'fichamedico-capture-cache.js',
-        'fichamedico-census-runtime.js',
-        'bridge-generation-main.js',
-        'connection-relay-recovery.js',
-        'inject-fichamedico.js',
-      ],
-      world: 'MAIN',
-    },
-    {
-      matches: ['https://fichamedico.rayensalud.cl/*'],
-      js: ['message-contract.js', 'bridge-generation.js', 'content-fichamedico.js'],
-    },
-    {
-      matches: ['https://hospitalizado.rayensalud.cl/*'],
-      js: ['bridge-generation-main.js', 'connection-relay-recovery.js', 'inject-gestioncamas.js'],
-      world: 'MAIN',
-    },
-    {
-      matches: ['https://hospitalizado.rayensalud.cl/*'],
-      js: [
-        'message-contract.js',
-        'bridge-generation.js',
-        'gestion-camas-bridge-health.js',
-        'health-push-ordering-runtime.js',
-        'hhr-connection-action-model.js',
-        'hhr-connection-presentation.js',
-        'gestion-camas-connection-indicator.js',
-        'gestion-camas-connection-indicator-bootstrap.js',
-        'content-gestioncamas.js',
-      ],
-    },
-    {
-      matches: ['http://localhost:3001/*'],
-      js: [
-        'message-contract.js',
-        'hhr-origin-policy.js',
-        'bridge-generation.js',
-        'health-push-ordering-runtime.js',
-        'content-hhr-sync-bundle.js',
-        'content-hhr-connection-repair.js',
-        'health-request-runtime.js',
-        'content-hhr.js',
-        'content-hhr-patient-flow.js',
-        'content-hhr-epicrisis.js',
-        'content-hhr-audit-documents.js',
-        'content-hhr-patient-documents.js',
-        'content-hhr-statistical-discharge.js',
-        'content-hhr-statistical-evidence.js',
-        'content-hhr-syslab.js',
-        'clinical-checklist-hhr.js',
-      ],
-    },
-    {
-      matches: ['http://10.4.69.90/syslab/*'],
-      js: ['lab-result-parser.js', 'lab-viewer.js', 'syslab-network-probe.js', 'syslab-bridge.js'],
-      all_frames: true,
-    },
-    {
-      matches: ['https://fichamedico.rayensalud.cl/*'],
-      js: [
-        'message-contract.js',
-        'hhr-ui.js',
-        'hhr-connection-presentation.js',
-        'hhr-prescription-content-runtime.js',
-        'hhr-prescription-ui-lifecycle.js',
-        'content-prescription-print.js',
-      ],
-    },
-  ],
+    'fichamedico/inject-fichamedico.js',
+    'contenido/content-fichamedico.js',
+    'gestion-camas/inject-gestioncamas.js',
+    'contenido/content-gestioncamas.js',
+    'contenido/content-hhr.js',
+    'syslab/syslab-bridge.js',
+    'contenido/content-prescription-print.js',
+  ].map(file => {
+    const entry = shipped.content_scripts.find(script => script.js.includes(file));
+    if (!entry) throw Error('Missing relay ' + file);
+    return entry;
+  }),
 };
 
 export const createFixture = () => {

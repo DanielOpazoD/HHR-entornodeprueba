@@ -1,30 +1,37 @@
-import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { vi } from 'vitest';
+import { resolveExtensionPath } from './extensionSourcePath';
 
-import '~/eloisa-extension/message-contract.js';
-import '~/eloisa-extension/hhr-ui.js';
-import '~/eloisa-extension/hhr-center-styles.js';
-import '~/eloisa-extension/hhr-center-shell-runtime.js';
-import '~/eloisa-extension/hhr-document-preview-runtime.js';
-import '~/eloisa-extension/hhr-prescription-center.js';
-import '~/eloisa-extension/hhr-hospitalized-documents-center.js';
-import '~/eloisa-extension/hhr-lab-request-patient.js';
-import '~/eloisa-extension/hhr-lab-center.js';
-import '~/eloisa-extension/hhr-clinical-write-client-runtime.js';
-import '~/eloisa-extension/hhr-discharge-actions-runtime.js';
-import '~/eloisa-extension/hhr-medication-actions-runtime.js';
-import '~/eloisa-extension/hhr-connection-repair-controls.js';
-import '~/eloisa-extension/hhr-connection-action-model.js';
-import '~/eloisa-extension/hhr-connection-presentation.js';
-import '~/eloisa-extension/hhr-connection-center-runtime.js';
-import '~/eloisa-extension/prescription-print.js';
-import '~/eloisa-extension/health-push-ordering-runtime.js';
-import '~/eloisa-extension/hhr-prescription-content-runtime.js';
-import '~/eloisa-extension/hhr-prescription-ui-lifecycle.js';
+import '~/eloisa-extension/contratos/message-contract.js';
+import '~/eloisa-extension/contratos/eloisa-map.js';
+import '~/eloisa-extension/ficha/hhr-ficha-themes.js';
+
+// Use the shipped startup order and the actual deferred Centro bundle.
+const read = (file: string) => readFileSync(resolveExtensionPath(file), 'utf8');
+const manifest = JSON.parse(read('manifest.json')) as { content_scripts: { js: string[] }[] };
+const entry = 'contenido/content-prescription-print.js';
+const scripts = manifest.content_scripts.find(script => script.js.includes(entry))!.js;
+const load = (file: string) => vm.runInThisContext(read(file), { filename: file });
+for (const file of scripts.slice(0, scripts.indexOf(entry))) {
+  if (!file.endsWith('nursing-handoff-preference.js')) load(file);
+}
+const { files } = (
+  globalThis as typeof globalThis & { HhrCenterBundleContract: { files: string[] } }
+).HhrCenterBundleContract;
+files.forEach(load);
+export const storage = {
+  local: {
+    get: async (_: string, done?: (result: object) => void) => {
+      done?.({});
+      return {};
+    },
+  },
+  onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+};
 
 export const contentSource = readFileSync(
-  resolveExtensionPath('content-prescription-print.js'),
+  resolveExtensionPath('contenido/content-prescription-print.js'),
   'utf8'
 );
 export const NativeMutationObserver = globalThis.MutationObserver;

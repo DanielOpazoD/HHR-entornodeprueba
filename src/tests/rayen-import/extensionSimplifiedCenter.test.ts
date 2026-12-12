@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanupContent,
+  storage,
   contentObservers,
   contentSource,
   NativeMutationObserver,
@@ -25,6 +26,7 @@ describe('simplified Centro HHR', () => {
     );
     window.matchMedia = vi.fn().mockReturnValue({ matches: false });
     vi.stubGlobal('chrome', {
+      storage,
       runtime: {
         getManifest: () => ({ version: '0.48.59' }),
         getURL: (file: string) => `chrome-extension://test/${file}`,
@@ -34,7 +36,7 @@ describe('simplified Centro HHR', () => {
       },
     });
     document.body.innerHTML = '<main><h2>Ficha sintética</h2></main>';
-    vm.runInThisContext(contentSource, { filename: 'content-prescription-print.js' });
+    vm.runInThisContext(contentSource, { filename: 'contenido/content-prescription-print.js' });
     const bar = await vi.waitFor(() => {
       const root = document.getElementById('hhr-clinical-operations-bar')?.shadowRoot;
       expect(root).toBeTruthy();
@@ -51,7 +53,7 @@ describe('simplified Centro HHR', () => {
     expect(modules).toEqual(['home', 'recipes', 'lab', 'imaging', 'settings', 'connection']);
     expect(
       Array.from(modal.querySelectorAll<HTMLElement>('.hhr-home-card')).map(card => [
-        card.textContent?.trim(),
+        card.getAttribute('aria-label'),
         card.dataset.module,
         card.dataset.flow,
       ])

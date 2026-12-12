@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolveExtensionPath } from './extensionSourcePath';
 import { describe, expect, it, vi } from 'vitest';
 import {
   backgroundSource,
@@ -12,13 +14,15 @@ describe('clinical Scores write runtime owner', () => {
   it('loads fail-closed before background wiring and removes the inline write owner', () => {
     const startup = backgroundSource.slice(0, backgroundSource.indexOf('const REPORT_FILE'));
 
-    expect(startup).toContain("'clinical-score-write-runtime.js'");
-    expect(startup).toContain("'clinical-score-write-model.js'");
+    expect(startup).toContain("'clinico/clinical-score-write-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-score-write-model.js'");
     expect(startup).toContain('!self.HhrClinicalScoreWriteModel ||');
     expect(startup).toContain('No se pudo cargar el runtime de escritura de Scores.');
     expect(backgroundSource).toContain('self.HhrClinicalScoreWriteRuntime.create({');
-    expect(backgroundSource).toContain(
-      'return clinicalScoreWriteRuntime.readRecoveryReview({ encId, instrument, info });'
+    expect(
+      readFileSync(resolveExtensionPath('clinico/worker-clinical-handlers.js'), 'utf8')
+    ).toContain(
+      'return getClinicalScoreWriteRuntime().readRecoveryReview({ encId, instrument, info });'
     );
     expect(backgroundSource).not.toContain('const handleCudyrSave = async');
     expect(backgroundSource).not.toContain('const handleEvaluationScaleSave = async');

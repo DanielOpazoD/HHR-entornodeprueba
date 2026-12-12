@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { normalizeRut } from '@/utils/rutUtils';
-import '~/eloisa-extension/hhr-origin-policy.js';
-import '~/eloisa-extension/urgency-api.js';
-import '~/eloisa-extension/urgency-auth-model.js';
-import '~/eloisa-extension/urgency-auth-state.js';
-import '~/eloisa-extension/urgency-dau-api.js';
-import '~/eloisa-extension/urgency-auth-runtime.js';
+import '~/eloisa-extension/contratos/hhr-origin-policy.js';
+import '~/eloisa-extension/urgencia/urgency-api.js';
+import '~/eloisa-extension/urgencia/urgency-auth-model.js';
+import '~/eloisa-extension/urgencia/urgency-auth-state.js';
+import '~/eloisa-extension/urgencia/urgency-dau-api.js';
+import '~/eloisa-extension/urgencia/urgency-auth-runtime.js';
 
 export type Sender = { id?: string; url: string; tab: { id: number; url?: string } };
 export type NativeSession = {

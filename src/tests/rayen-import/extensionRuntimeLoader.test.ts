@@ -5,47 +5,50 @@ import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 
-const loaderSource = readFileSync(resolveExtensionPath('runtime-loader.js'), 'utf8');
+const loaderSource = readFileSync(resolveExtensionPath('salud/runtime-loader.js'), 'utf8');
 const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 const clinicalWriteRecoveryPolicySource = readFileSync(
-  resolveExtensionPath('clinical-write-recovery-policy.js'),
+  resolveExtensionPath('clinico/clinical-write-recovery-policy.js'),
   'utf8'
 );
 const patientContextSource = readFileSync(
-  resolveExtensionPath('fichamedico-patient-context.js'),
+  resolveExtensionPath('fichamedico/fichamedico-patient-context.js'),
   'utf8'
 );
 const clinicalScoreRuntimeSource = readFileSync(
-  resolveExtensionPath('clinical-score-runtime.js'),
+  resolveExtensionPath('clinico/clinical-score-runtime.js'),
   'utf8'
 );
 const clinicalScoreWriteRuntimeSource = readFileSync(
-  resolveExtensionPath('clinical-score-write-runtime.js'),
+  resolveExtensionPath('clinico/clinical-score-write-runtime.js'),
   'utf8'
 );
 const clinicalScoreWriteModelSource = readFileSync(
-  resolveExtensionPath('clinical-score-write-model.js'),
+  resolveExtensionPath('clinico/clinical-score-write-model.js'),
   'utf8'
 );
 const clinicalHandoffRuntimeSource = readFileSync(
-  resolveExtensionPath('clinical-handoff-runtime.js'),
+  resolveExtensionPath('clinico/clinical-handoff-runtime.js'),
   'utf8'
 );
 const clinicalBatchPrintRuntimeSource = readFileSync(
-  resolveExtensionPath('clinical-batch-print-runtime.js'),
+  resolveExtensionPath('clinico/clinical-batch-print-runtime.js'),
   'utf8'
 );
-const gestionCamasSource = readFileSync(resolveExtensionPath('inject-gestioncamas.js'), 'utf8');
+const gestionCamasSource = readFileSync(
+  resolveExtensionPath('gestion-camas/inject-gestioncamas.js'),
+  'utf8'
+);
 const gestionCamasRuntimeSource = readFileSync(
-  resolveExtensionPath('gestion-camas-runtime.js'),
+  resolveExtensionPath('gestion-camas/gestion-camas-runtime.js'),
   'utf8'
 );
 const gestionCamasEgresoQuerySource = readFileSync(
-  resolveExtensionPath('gestion-camas-egreso-query-runtime.js'),
+  resolveExtensionPath('gestion-camas/gestion-camas-egreso-query-runtime.js'),
   'utf8'
 );
 const fichaMedicoTransportSource = readFileSync(
-  resolveExtensionPath('fichamedico-transport-runtime.js'),
+  resolveExtensionPath('fichamedico/fichamedico-transport-runtime.js'),
   'utf8'
 );
 const extensionManifest = JSON.parse(
@@ -58,6 +61,9 @@ const healthBridgeSource = readFileSync(
   'utf8'
 );
 const extensionDirectory = resolveExtensionPath();
+const offscreen = readFileSync(resolveExtensionPath('syslab-offscreen.html'), 'utf8');
+const workerRoutes = readFileSync(resolveExtensionPath('salud/worker-routes.js'), 'utf8');
+const deferred = readFileSync(resolveExtensionPath('contratos/center-bundle-contract.js'), 'utf8');
 
 describe('extension heavy runtime loading', () => {
   it('injects the Ficha Medico session bridge and operations UI on every route', () => {
@@ -67,39 +73,40 @@ describe('extension heavy runtime loading', () => {
     const scripts = fichaEntries.flatMap(entry => entry.js || []);
 
     // MAIN inject + ISOLATED relay at document_start (session identity, health, reads); the
-    // Centro HHR UI (~530 KB) at document_idle so it never delays Ficha Médico's own boot.
+    // Centro HHR UI (~530 KB) at document_end so it never delays Ficha Médico's own boot.
     expect(fichaEntries).toHaveLength(3);
     const [mainEntry, relayEntry, uiEntry] = fichaEntries;
     expect(mainEntry?.run_at).toBe('document_start');
     expect(relayEntry?.run_at).toBe('document_start');
-    expect(relayEntry?.js).toEqual([
-      'message-contract.js',
-      'bridge-generation.js',
-      'content-fichamedico.js',
+    expect(relayEntry?.js?.slice(0, 4)).toEqual([
+      'contratos/message-contract.js',
+      'contratos/eloisa-map.js',
+      'salud/bridge-generation.js',
+      'contenido/content-fichamedico.js',
     ]);
-    expect(uiEntry?.run_at).toBe('document_idle');
-    // The deferred entry stays self-contained: the contract is loaded again before its callers.
+    expect(uiEntry?.run_at).toBe('document_end');
     expect(uiEntry?.js?.slice(0, 3)).toEqual([
-      'message-contract.js',
-      'health-push-ordering-runtime.js',
-      'hhr-ui.js',
+      'contratos/shared-text-dom.js',
+      'contratos/clinical-formatters.js',
+      'contratos/center-bundle-contract.js',
     ]);
-    expect(scripts.indexOf('fichamedico-treating-physician-dom.js')).toBeLessThan(
-      scripts.indexOf('fichamedico-treating-physician-sources.js')
+    expect(scripts.indexOf('fichamedico/fichamedico-treating-physician-dom.js')).toBeLessThan(
+      scripts.indexOf('fichamedico/inject-fichamedico.js')
     );
-    expect(scripts).toContain('inject-fichamedico.js');
-    expect(scripts).toContain('content-fichamedico.js');
-    expect(scripts).toContain('hhr-center-styles.js');
-    expect(scripts).toContain('exam-request-print.js');
-    expect(scripts).toContain('content-exam-request-print.js');
-    expect(scripts).toContain('hhr-discharge-actions-runtime.js');
-    expect(scripts).toContain('hhr-medication-actions-runtime.js');
-    expect(scripts).toContain('content-prescription-print.js');
-    expect(scripts.indexOf('hhr-discharge-actions-runtime.js')).toBeLessThan(
-      scripts.indexOf('content-prescription-print.js')
+    expect(scripts).toContain('fichamedico/inject-fichamedico.js');
+    expect(scripts).toContain('contenido/content-fichamedico.js');
+    expect(scripts).not.toContain('centro/hhr-center-styles.js');
+    expect(deferred).toContain('centro/hhr-center-styles.js');
+    expect(backgroundSource).toContain('centro/exam-request-print.js');
+    expect(deferred).toContain('contenido/content-exam-request-print.js');
+    expect(scripts).toContain('centro/hhr-discharge-actions-runtime.js');
+    expect(scripts).toContain('centro/hhr-medication-actions-runtime.js');
+    expect(scripts).toContain('contenido/content-prescription-print.js');
+    expect(scripts.indexOf('centro/hhr-discharge-actions-runtime.js')).toBeLessThan(
+      scripts.indexOf('contenido/content-prescription-print.js')
     );
-    expect(scripts.indexOf('hhr-medication-actions-runtime.js')).toBeLessThan(
-      scripts.indexOf('content-prescription-print.js')
+    expect(scripts.indexOf('centro/hhr-medication-actions-runtime.js')).toBeLessThan(
+      scripts.indexOf('contenido/content-prescription-print.js')
     );
   });
 
@@ -130,27 +137,28 @@ describe('extension heavy runtime loading', () => {
     );
   });
 
-  it('registers PDF and spreadsheet vendors during classic MV3 worker startup', () => {
+  it('reserves PDF and spreadsheet vendors for the offscreen document', () => {
     const startup = backgroundSource.slice(0, backgroundSource.indexOf('const REPORT_FILE'));
 
-    expect(startup).toContain("'runtime-loader.js'");
-    expect(startup).toContain("'jspdf.umd.min.js'");
-    expect(startup).toContain("'pdf-lib.min.js'");
-    expect(startup).toContain("'xlsx.full.min.js'");
-    expect(startup).toContain("'gestion-camas-runtime.js'");
-    expect(startup).toContain("'fichamedico-transport-runtime.js'");
-    expect(startup).toContain("'clinical-score-runtime.js'");
-    expect(startup).toContain("'clinical-write-recovery-policy.js'");
-    expect(startup.indexOf("'clinical-write-recovery-policy.js'")).toBeLessThan(
-      startup.indexOf("'clinical-write-runtime.js'")
+    expect(startup).toContain("'salud/runtime-loader.js'");
+    for (const vendor of ['jspdf.umd.min.js', 'pdf-lib.min.js', 'xlsx.full.min.js']) {
+      expect(startup).not.toContain(vendor);
+      expect(offscreen).toContain(`src="vendor/${vendor}"`);
+    }
+    expect(startup).toContain("'gestion-camas/gestion-camas-runtime.js'");
+    expect(startup).toContain("'fichamedico/fichamedico-transport-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-score-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-write-recovery-policy.js'");
+    expect(startup.indexOf("'clinico/clinical-write-recovery-policy.js'")).toBeLessThan(
+      startup.indexOf("'clinico/clinical-write-runtime.js'")
     );
     expect(startup).toContain('!self.HhrClinicalWriteRecoveryPolicy ||');
     expect(clinicalWriteRecoveryPolicySource).toContain(
       'root.HhrClinicalWriteRecoveryPolicy = Object.freeze({'
     );
     expect(startup).toContain('No se pudo cargar el runtime de lectura de Scores.');
-    expect(startup).toContain("'clinical-score-write-runtime.js'");
-    expect(startup).toContain("'clinical-score-write-model.js'");
+    expect(startup).toContain("'clinico/clinical-score-write-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-score-write-model.js'");
     expect(startup).toContain('!self.HhrClinicalScoreWriteModel ||');
     expect(clinicalScoreWriteModelSource).toContain(
       'root.HhrClinicalScoreWriteModel = Object.freeze({'
@@ -159,7 +167,7 @@ describe('extension heavy runtime loading', () => {
     expect(clinicalScoreWriteRuntimeSource).toContain(
       'root.HhrClinicalScoreWriteRuntime = Object.freeze({ create, buildClinicalAge });'
     );
-    expect(startup).toContain("'clinical-batch-print-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-batch-print-runtime.js'");
     expect(startup).toContain('No se pudo cargar el runtime batch de documentos hospitalizados.');
     expect(clinicalBatchPrintRuntimeSource).toContain(
       'root.HhrClinicalBatchPrintRuntime = Object.freeze({ create });'
@@ -260,13 +268,17 @@ describe('extension heavy runtime loading', () => {
       XLSX?: unknown;
     } = context;
 
-    expect(globals.jspdf?.jsPDF).toBeTypeOf('function');
-    expect(globals.PDFLib?.PDFDocument).toBeDefined();
-    expect(globals.HhrPrescriptionPdf).toBeDefined();
+    expect(globals.jspdf).toBeUndefined();
+    expect(globals.PDFLib).toBeUndefined();
+    expect(globals.XLSX).toBeUndefined();
     expect(globals.HhrExamRequestPrintUi).toBeDefined();
-    expect(globals.HhrExamRequestPdf).toBeDefined();
-    expect(globals.HhrPdfPrint).toBeDefined();
-    expect(globals.XLSX).toBeDefined();
+    for (const script of [
+      'centro/prescription-pdf.js',
+      'centro/exam-request-pdf.js',
+      'documentos/pdf-print.js',
+    ]) {
+      expect(offscreen).toContain(`src="${script}"`);
+    }
     expect(patientContextSource).toContain('firstTruthy(header.birthDate)');
     expect(patientContextSource).toContain('formatAgeLabel');
   });
@@ -275,11 +287,13 @@ describe('extension heavy runtime loading', () => {
     expect(backgroundSource).toContain('BACKEND_REQUEST_TIMEOUT_MS = 45_000');
     expect(backgroundSource).toContain('TAB_MESSAGE_TIMEOUT_MS = 50_000');
     expect(backgroundSource).toContain('HEALTH_PROBE_TIMEOUT_MS = 5_000');
-    expect(fichaMedicoTransportSource).toMatch(/withTimeout\(\s*tabs\.sendMessage/);
+    expect(fichaMedicoTransportSource).toContain('sendMessage: sendRawMessage, withTimeout');
+    expect(fichaMedicoTransportSource).toContain('timeoutMs: tabMessageTimeoutMs');
     expect(fichaMedicoTransportSource).toContain('sendMessage: sendHealthProbe');
     expect(gestionCamasRuntimeSource).toContain('extensionHealth.orderTabs(tabs)');
     expect(fichaMedicoTransportSource).toContain('response && !response.error');
-    expect(backgroundSource.match(/await fetch\(/g) || []).toHaveLength(1);
+    expect(backgroundSource).toContain('self.HhrExtensionRuntime.fetchWithTimeout(');
+    expect(loaderSource.match(/await fetch\(/g) || []).toHaveLength(1);
     expect(backgroundSource).not.toContain('.then(sendResponse)');
   });
 
@@ -304,7 +318,7 @@ describe('extension heavy runtime loading', () => {
     );
     expect(gestionCamasRuntimeSource).toContain('attemptId: crypto.randomUUID()');
     expect(gestionCamasRuntimeSource).toContain('RAYEN_GC_SET_CONNECTION_ATTEMPT');
-    expect(backgroundSource).toContain('[RUNTIME_MESSAGES.GC_DOCUMENT_READY]: runtimeRoute(');
+    expect(workerRoutes).toContain('[M.GC_DOCUMENT_READY]: runtimeRoute(');
     expect(gestionCamasRuntimeSource).toContain('CONNECTION_CONTROL_STORAGE_KEY');
     expect(gestionCamasRuntimeSource).toContain('CLOSING_WINDOW_STORAGE_KEY');
     expect(gestionCamasRuntimeSource).toContain('clearUnusableGestionCamasSession');

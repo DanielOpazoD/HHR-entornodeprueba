@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import '~/eloisa-extension/offscreen-contract.js';
-import '~/eloisa-extension/offscreen-coordinator.js';
+import '~/eloisa-extension/contratos/offscreen-contract.js';
+import '~/eloisa-extension/syslab/offscreen-coordinator.js';
 
 export type Message = {
   target: string;

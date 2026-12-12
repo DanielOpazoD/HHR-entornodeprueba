@@ -29,24 +29,26 @@ describe('Centro HHR connection runtime', () => {
     expect(() => owner().create({})).toThrow(/runtime de conexiones HHR/);
     expect(Object.isFrozen(owner())).toBe(true);
 
-    const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
-      content_scripts?: Array<{ js?: string[] }>;
-    };
-    const scripts =
-      manifest.content_scripts?.find(entry => entry.js?.includes('content-prescription-print.js'))
-        ?.js || [];
-    const content = readFileSync(resolveExtensionPath('content-prescription-print.js'), 'utf8');
-    const runtime = readFileSync(resolveExtensionPath('hhr-connection-center-runtime.js'), 'utf8');
+    const scripts = readFileSync(
+      resolveExtensionPath('contratos/center-bundle-contract.js'),
+      'utf8'
+    );
+    const content = readFileSync(
+      resolveExtensionPath('contenido/content-prescription-print.js'),
+      'utf8'
+    );
+    const runtime = readFileSync(
+      resolveExtensionPath('salud/hhr-connection-center-runtime.js'),
+      'utf8'
+    );
 
-    expect(scripts.indexOf('hhr-connection-center-runtime.js')).toBeGreaterThan(-1);
-    expect(scripts.indexOf('hhr-connection-center-runtime.js')).toBeLessThan(
-      scripts.indexOf('content-prescription-print.js')
+    expect(scripts.indexOf('salud/hhr-connection-center-runtime.js')).toBeGreaterThan(-1);
+    expect(scripts.indexOf('salud/hhr-connection-center-runtime.js')).toBeLessThan(
+      scripts.indexOf('centro/hhr-center-panel-runtime.js')
     );
-    expect(content).toContain(
-      'const connectionCenterOwner = globalThis.HhrConnectionCenterRuntime'
-    );
+    expect(content).toContain('const owner = globalThis.HhrConnectionCenterRuntime');
     expect(content).toContain('renderConnectionCenter,');
-    expect(content).not.toContain('const renderConnectionCenter =');
+    expect(content).toContain('ensureConnectionCenter().renderConnectionCenter(root, encId)');
     expect(runtime).toContain('120');
     expect(runtime).toContain('schedulePanelTimer(controller, poll, 700)');
     expect(runtime).toContain('schedulePanelTimer(controller, poll, 1000)');

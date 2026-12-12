@@ -23,7 +23,7 @@ type Factory = {
   };
 };
 const source = (file: string) => readFileSync(resolveExtensionPath(file), 'utf8');
-const syntheticRun = '10000000K';
+const syntheticRun = '100000008';
 const day = '2030-01-10';
 const sender = { tab: { id: 17 }, frameId: 0 };
 const mother = { id: 101, dateDischarge: day, hasAdministrativeDischarge: true };
@@ -36,9 +36,9 @@ function harness(payloads: unknown[] = [[], []]) {
   const context = vm.createContext({});
   vm.runInContext('self = globalThis', context);
   for (const file of [
-    'clinical-day-runtime.js',
-    'gestion-camas-egreso-lookup.js',
-    'gestion-camas-egreso-query-runtime.js',
+    'clinico/clinical-day-runtime.js',
+    'gestion-camas/gestion-camas-egreso-lookup.js',
+    'gestion-camas/gestion-camas-egreso-query-runtime.js',
   ])
     vm.runInContext(source(file), context, { filename: file });
   const record = {
@@ -202,7 +202,7 @@ describe('Gestión de Camas RUN/maternal RUN discharge query runtime', () => {
 
   it('does not select legacy RUN-only targets without an exact episode or discharge day', async () => {
     const h = harness([[mother], [newborn]]);
-    expect((await h.runtime.request(['10.000.000-K'], undefined, sender)).results).toEqual([
+    expect((await h.runtime.request(['10.000.000-8'], undefined, sender)).results).toEqual([
       { run: syntheticRun, encounterId: '', egreso: null },
     ]);
     expect(h.authorizeVerifiedEncounter).not.toHaveBeenCalled();
@@ -307,9 +307,9 @@ describe('Gestión de Camas RUN/maternal RUN discharge query runtime', () => {
 
   it('imports the pure policy before the query runtime and wires session/authorization dependencies', () => {
     const background = source('background.js');
-    expect(background.indexOf("'gestion-camas-egreso-query-runtime.js'")).toBeGreaterThan(
-      background.indexOf("'gestion-camas-egreso-lookup.js'")
-    );
+    expect(
+      background.indexOf("'gestion-camas/gestion-camas-egreso-query-runtime.js'")
+    ).toBeGreaterThan(background.indexOf("'gestion-camas/gestion-camas-egreso-lookup.js'"));
     expect(background).toContain(
       'const { request: handleEgresoLookup } = self.HhrGestionCamasEgresoQueryRuntime.create({'
     );

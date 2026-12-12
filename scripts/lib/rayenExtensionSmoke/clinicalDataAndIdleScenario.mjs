@@ -191,7 +191,9 @@ export const verifyMainProbeUpgradeAndIdleCycles = async ({
   });
   assert.equal(removedMainProbe, true, 'Could not simulate a compatible pre-probe MAIN reader');
   const fichaMainFiles = manifest.content_scripts.find(
-    entry => entry.world === 'MAIN' && entry.js.includes('inject-fichamedico.js')
+    entry =>
+      entry.world === 'MAIN' &&
+      entry.js.some(file => file.split('/').pop() === 'inject-fichamedico.js')
   )?.js;
   assert.ok(fichaMainFiles, 'Ficha MAIN manifest entry is missing');
   await reloadedStatusPage.evaluate(async files => {

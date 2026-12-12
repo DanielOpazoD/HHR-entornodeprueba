@@ -28,7 +28,7 @@ try {
   await cp(path.resolve(extensionDirectory), extensionPath, { recursive: true });
   const htmlPath = path.join(extensionPath, 'syslab-offscreen.html');
   const html = await readFile(htmlPath, 'utf8');
-  const bootstrap = '<script src="syslab-offscreen.js"></script>';
+  const bootstrap = '<script src="syslab/syslab-offscreen.js"></script>';
   assert.equal(html.split(bootstrap).length, 2, 'Expected exactly one offscreen bootstrap');
   await cp(
     path.join(fixtures, 'router-fixture.js'),

@@ -4,8 +4,14 @@ import vm from 'node:vm';
 
 import { vi } from 'vitest';
 
-const runtimeSource = readFileSync(resolveExtensionPath('clinical-score-write-runtime.js'), 'utf8');
-const modelSource = readFileSync(resolveExtensionPath('clinical-score-write-model.js'), 'utf8');
+const runtimeSource = readFileSync(
+  resolveExtensionPath('clinico/clinical-score-write-runtime.js'),
+  'utf8'
+);
+const modelSource = readFileSync(
+  resolveExtensionPath('clinico/clinical-score-write-model.js'),
+  'utf8'
+);
 const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 
 type RuntimeDependencies = Record<string, unknown>;
@@ -27,8 +33,8 @@ type RuntimeApi = {
 
 const loadOwner = () => {
   const context = vm.createContext({ Date, Map, Set, Promise, URL, encodeURIComponent });
-  vm.runInContext(modelSource, context, { filename: 'clinical-score-write-model.js' });
-  vm.runInContext(runtimeSource, context, { filename: 'clinical-score-write-runtime.js' });
+  vm.runInContext(modelSource, context, { filename: 'clinico/clinical-score-write-model.js' });
+  vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-score-write-runtime.js' });
   return (
     context as unknown as {
       HhrClinicalScoreWriteRuntime: {
@@ -74,7 +80,7 @@ const response = (status = 200, body = '{}') => ({
 const createDependencies = (overrides: RuntimeDependencies = {}) => ({
   scoreWriteModel: (() => {
     const context = vm.createContext({ Map });
-    vm.runInContext(modelSource, context, { filename: 'clinical-score-write-model.js' });
+    vm.runInContext(modelSource, context, { filename: 'clinico/clinical-score-write-model.js' });
     return (context as unknown as { HhrClinicalScoreWriteModel: Record<string, unknown> })
       .HhrClinicalScoreWriteModel;
   })(),

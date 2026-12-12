@@ -1,13 +1,13 @@
-import '~/eloisa-extension/bridge-generation.js';
-import '~/eloisa-extension/fichamedico-device-evidence-runtime.js';
+import { workerRoute } from './support/workerRoute';
+import '~/eloisa-extension/salud/bridge-generation.js';
+import '~/eloisa-extension/fichamedico/fichamedico-device-evidence-runtime.js';
 import { resolveExtensionPath } from './extensionSourcePath';
 import {
   fichaMedicoActivityStampInRapaNui,
   fichaMedicoHistoryStampInRapaNui,
 } from '@/features/rayen-import/mapping/fichaMedicoHistoryClock';
-import fs, { readFileSync } from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('extensionPageBridgeOriginGuard', () => {
@@ -23,8 +23,8 @@ describe('extensionPageBridgeOriginGuard', () => {
   const read = (file: string) => fs.readFileSync(path.join(extensionDir, file), 'utf8');
 
   const pageBridges = fs
-    .readdirSync(extensionDir)
-    .filter(file => /^(content-|inject-)[a-z-]+\.js$/.test(file))
+    .readdirSync(extensionDir, { recursive: true, encoding: 'utf8' })
+    .filter(file => /^(content-|inject-)[a-z-]+\.js$/.test(path.basename(file)))
     .filter(file => read(file).includes("addEventListener('message'"));
 
   describe('extension page bridges validate the message origin', () => {
@@ -44,7 +44,7 @@ describe('extensionPageBridgeOriginGuard', () => {
 
   describe('diagnosis reads fail closed without the practitioner id', () => {
     it('does not fall back to a hardcoded healthCarePractitionerId', () => {
-      const inject = read('inject-fichamedico.js');
+      const inject = read('fichamedico/fichamedico-main-census-bridge.js');
       expect(inject).not.toMatch(/\|\|\s*'7941'/);
       expect(inject).toContain('no expone el identificador del profesional');
     });
@@ -266,7 +266,7 @@ describe('extensionRepairAndHandshakeHardening', () => {
   });
 
   describe('no page-triggered privileged diagnostics in production', () => {
-    it.each(['content-fichamedico.js', 'content-gestioncamas.js'])(
+    it.each(['contenido/content-fichamedico.js', 'contenido/content-gestioncamas.js'])(
       '%s has no RAYEN_*_TEST_* hooks',
       file => {
         expect(read(file)).not.toMatch(/RAYEN_(FM|GC)_TEST_/);
@@ -280,10 +280,10 @@ describe('extensionRepairAndHandshakeHardening', () => {
         path.resolve('scripts/check-rayen-extension-release.mjs'),
         'utf8'
       );
-      expect(checker).toContain("'inject-gestioncamas.js'");
+      expect(checker).toContain("'gestion-camas/inject-gestioncamas.js'");
       expect(checker).toContain('inject-gestioncamas.js declara INJECT_VERSION');
       const manifest = JSON.parse(read('manifest.json')) as { version: string };
-      expect(read('inject-gestioncamas.js')).toContain(
+      expect(read('gestion-camas/inject-gestioncamas.js')).toContain(
         `const INJECT_VERSION = '${manifest.version}';`
       );
     });
@@ -373,18 +373,10 @@ describe('fichamedicoDeviceEvidenceRuntime', () => {
     const create = () =>
       factory.create({ resolveSession, readJson, fetchDeviceReportBuffer, clinicalDayAt });
 
-    const backgroundRoute = () => {
-      const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-      const start = source.indexOf('[RUNTIME_MESSAGES.DEVICE_REPORT_REQUEST]: runtimeRoute(');
-      const end = source.indexOf('[RUNTIME_MESSAGES.PATIENT_FLOW_REPORT_REQUEST]', start);
-      const runtime = create();
-      const context = vm.createContext({
-        RUNTIME_MESSAGES: { DEVICE_REPORT_REQUEST: 'device' },
-        runtimeRoute: (handle: unknown) => handle,
-        handleDeviceReportRequest: runtime.fetchDeviceEvidence,
+    const backgroundRoute = () =>
+      workerRoute('DEVICE_REPORT_REQUEST', {
+        clinicalHandlers: { handleDeviceReportRequest: create().fetchDeviceEvidence },
       });
-      return vm.runInContext('({' + source.slice(start, end) + '})', context).device;
-    };
 
     it.each([
       { acceptEntries: true, fecha: '2026-07-28', source: 'json' },

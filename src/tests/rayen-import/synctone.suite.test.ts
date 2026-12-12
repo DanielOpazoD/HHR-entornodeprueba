@@ -249,7 +249,7 @@ describe('syncTone', () => {
 });
 
 describe('syslabHhrContentBridgeExtension', () => {
-  const source = readHhrBridgeSource('content-hhr-syslab.js');
+  const source = readHhrBridgeSource('contenido/content-hhr-syslab.js');
 
   const runtimeTypes = {
     SYSLAB_STATUS_REQUEST: 'RAYEN_SYSLAB_STATUS_REQUEST',
@@ -290,7 +290,7 @@ describe('syslabHhrContentBridgeExtension', () => {
       },
       HhrRayenMessageContract: { types: runtimeTypes },
     });
-    vm.runInContext(source, context, { filename: 'content-hhr-syslab.js' });
+    vm.runInContext(source, context, { filename: 'contenido/content-hhr-syslab.js' });
     return { onMessage, onRuntimeMessage, postMessage, sendMessage, windowObject };
   };
 
@@ -325,7 +325,7 @@ describe('syslabHhrContentBridgeExtension', () => {
           HhrRayenMessageContract: { types: runtimeTypes },
         });
 
-        vm.runInContext(source, context, { filename: 'content-hhr-syslab.js' });
+        vm.runInContext(source, context, { filename: 'contenido/content-hhr-syslab.js' });
         expect(addEventListener).toHaveBeenCalledWith('message', expect.any(Function));
       }
     );
@@ -341,7 +341,7 @@ describe('syslabHhrContentBridgeExtension', () => {
         HhrRayenMessageContract: { types: runtimeTypes },
       });
 
-      vm.runInContext(source, context, { filename: 'content-hhr-syslab.js' });
+      vm.runInContext(source, context, { filename: 'contenido/content-hhr-syslab.js' });
       expect(addEventListener).not.toHaveBeenCalled();
     });
 

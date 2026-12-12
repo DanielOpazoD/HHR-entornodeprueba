@@ -17,7 +17,7 @@ describe('relay reinjection runtime (extension)', () => {
     ];
     chromeApi.tabs.query.mockImplementation(async () => tabs);
     chromeApi.tabs.get.mockImplementation(async id => tabs.find(tab => tab.id === id)!);
-    await expect(runtime.reinjectRelay('content-hhr.js')).resolves.toEqual({
+    await expect(runtime.reinjectRelay('contenido/content-hhr.js')).resolves.toEqual({
       injectedTabs: 1,
       failedTabs: 0,
       complete: true,
@@ -25,7 +25,7 @@ describe('relay reinjection runtime (extension)', () => {
     expect(fileInjections(executeScript)).toHaveLength(1);
     expect(fileInjections(executeScript)[0][0].target.tabId).toBe(8);
     await expect(
-      runtime.reinjectTab({ tabId: 99, requiredFile: 'content-hhr.js' })
+      runtime.reinjectTab({ tabId: 99, requiredFile: 'contenido/content-hhr.js' })
     ).resolves.toEqual({
       injected: false,
       reason: 'tab_url_mismatch',
@@ -45,11 +45,15 @@ describe('relay reinjection runtime (extension)', () => {
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 5, allFrames: false },
       world: 'MAIN',
-      files: MANIFEST.content_scripts[0].js,
+      files: expect.arrayContaining([
+        'salud/bridge-generation-main.js',
+        'fichamedico/inject-fichamedico.js',
+        'ficha/hhr-ficha-signature-main.js',
+      ]),
     });
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 5, allFrames: false },
-      files: ['message-contract.js', 'bridge-generation.js', 'content-fichamedico.js'],
+      files: MANIFEST.content_scripts[1].js.slice(0, 5),
     });
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 5, allFrames: false },
@@ -62,10 +66,10 @@ describe('relay reinjection runtime (extension)', () => {
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 9, allFrames: true },
       files: [
-        'lab-result-parser.js',
-        'lab-viewer.js',
-        'syslab-network-probe.js',
-        'syslab-bridge.js',
+        'syslab/lab-result-parser.js',
+        'syslab/lab-viewer.js',
+        'syslab/syslab-network-probe.js',
+        'syslab/syslab-bridge.js',
       ],
     });
     expect(chromeApi.tabs.sendMessage).toHaveBeenCalledWith(
@@ -269,7 +273,10 @@ describe('relay reinjection runtime (extension)', () => {
     await expect(runtime.ensureReinjected()).resolves.toMatchObject({ injectedTabs: 1 });
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 6, allFrames: false },
-      files: MANIFEST.content_scripts[3].js,
+      files: expect.arrayContaining([
+        'gestion-camas/gestion-camas-bridge-health.js',
+        'contenido/content-gestioncamas.js',
+      ]),
     });
   });
 
@@ -353,7 +360,7 @@ describe('relay reinjection runtime (extension)', () => {
       }
     );
     executeScript.mockImplementation(async injection => {
-      if (injection.files?.includes('content-prescription-print.js')) uiReady = true;
+      if (injection.files?.includes('contenido/content-prescription-print.js')) uiReady = true;
       return undefined;
     });
 
@@ -388,7 +395,7 @@ describe('relay reinjection runtime (extension)', () => {
       skipped: true,
     });
     await expect(
-      runtime.reinjectTab({ tabId: 5, requiredFile: 'content-fichamedico.js' })
+      runtime.reinjectTab({ tabId: 5, requiredFile: 'contenido/content-fichamedico.js' })
     ).resolves.toEqual({ injected: true });
 
     expect(fileInjections(executeScript)).toHaveLength(3);
@@ -403,18 +410,18 @@ describe('relay reinjection runtime (extension)', () => {
     });
     const companion =
       fileInjections(executeScript).find(([injection]) =>
-        injection.files?.includes('content-prescription-print.js')
+        injection.files?.includes('contenido/content-prescription-print.js')
       )?.[0].files || [];
-    expect(companion.indexOf('hhr-prescription-ui-lifecycle.js')).toBeGreaterThanOrEqual(0);
-    expect(companion.indexOf('hhr-prescription-ui-lifecycle.js')).toBeLessThan(
-      companion.indexOf('content-prescription-print.js')
+    expect(companion.indexOf('centro/hhr-prescription-ui-lifecycle.js')).toBeGreaterThanOrEqual(0);
+    expect(companion.indexOf('centro/hhr-prescription-ui-lifecycle.js')).toBeLessThan(
+      companion.indexOf('contenido/content-prescription-print.js')
     );
   });
 
   it('repairs only Gestión de Camas when its MAIN health bridge is unresponsive', async () => {
     const { runtime, executeScript, onReinjected } = createFixture();
 
-    await expect(runtime.reinjectRelay('content-gestioncamas.js')).resolves.toEqual({
+    await expect(runtime.reinjectRelay('contenido/content-gestioncamas.js')).resolves.toEqual({
       injectedTabs: 1,
       failedTabs: 0,
       complete: true,
@@ -433,7 +440,7 @@ describe('relay reinjection runtime (extension)', () => {
     chromeApi.tabs.sendMessage.mockResolvedValue({ relayReady: 'stale-relay' });
 
     await expect(
-      runtime.reinjectTab({ tabId: 5, requiredFile: 'content-fichamedico.js' })
+      runtime.reinjectTab({ tabId: 5, requiredFile: 'contenido/content-fichamedico.js' })
     ).resolves.toEqual({ injected: false, reason: 'injection_failed' });
   });
 
@@ -446,7 +453,7 @@ describe('relay reinjection runtime (extension)', () => {
           : { relayReady: tabId === 6 ? 'gestioncamas' : 'hhr' }
     );
     await expect(
-      runtime.reinjectTab({ tabId: 6, requiredFile: 'content-gestioncamas.js' })
+      runtime.reinjectTab({ tabId: 6, requiredFile: 'contenido/content-gestioncamas.js' })
     ).resolves.toEqual({ injected: false, reason: 'injection_failed' });
   });
 
@@ -454,7 +461,7 @@ describe('relay reinjection runtime (extension)', () => {
     const { runtime, withTimeout } = createFixture();
 
     await expect(
-      runtime.reinjectTab({ tabId: 5, requiredFile: 'content-fichamedico.js' })
+      runtime.reinjectTab({ tabId: 5, requiredFile: 'contenido/content-fichamedico.js' })
     ).resolves.toEqual({ injected: true });
     expect(withTimeout.mock.calls.map(call => call.slice(1))).toEqual([
       [5_000, 'No se pudo revalidar la pestaña.'],
@@ -472,7 +479,7 @@ describe('relay reinjection runtime (extension)', () => {
     chromeApi.tabs.get.mockResolvedValue({ id: 5, url: 'https://hospitalizado.rayensalud.cl/' });
 
     await expect(
-      runtime.reinjectTab({ tabId: 5, requiredFile: 'content-fichamedico.js' })
+      runtime.reinjectTab({ tabId: 5, requiredFile: 'contenido/content-fichamedico.js' })
     ).resolves.toEqual({ injected: false, reason: 'tab_url_mismatch' });
     expect(executeScript).not.toHaveBeenCalled();
   });

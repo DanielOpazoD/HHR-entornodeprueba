@@ -9,10 +9,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // generación y versión/protocolo; el relay acepta sólo contratos compatibles de la misma
 // sesión y rechaza lectores desconocidos o pertenecientes a otra generación.
 
-const contractSource = readFileSync(resolveExtensionPath('message-contract.js'), 'utf8');
-const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
-const relaySource = readFileSync(resolveExtensionPath('content-fichamedico.js'), 'utf8');
-const injectSource = readFileSync(resolveExtensionPath('inject-fichamedico.js'), 'utf8');
+const contractSource = readFileSync(resolveExtensionPath('contratos/message-contract.js'), 'utf8');
+const bridgeGenerationSource = readFileSync(
+  resolveExtensionPath('salud/bridge-generation.js'),
+  'utf8'
+);
+const relaySource = readFileSync(resolveExtensionPath('contenido/content-fichamedico.js'), 'utf8');
+const injectSource = readFileSync(
+  resolveExtensionPath('fichamedico/inject-fichamedico.js'),
+  'utf8'
+);
 const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
   version: string;
 };

@@ -16,7 +16,7 @@ import {
  */
 
 const STALE_LIST_URL =
-  'https://fichamedicoback.rayensalud.cl/encounter/list/filter?facilityId=1342&healthCarePractitionerId=7936&healthCarePractitionerRoleId=2&stale=1';
+  'https://fichamedicoback.rayensalud.cl/api/encounter/list/filter?facilityId=1342&healthCarePractitionerId=7936&healthCarePractitionerRoleId=2&stale=1';
 
 const networkFailure = () => new TypeError('Failed to fetch');
 
@@ -202,7 +202,7 @@ describe('Ficha Médico · lectura ante fallo de red', () => {
 
     const failed = await harness.send({ type: 'RAYEN_EXT_READ_REQUEST', reqId: 'http' });
     expect(failed?.error).toContain(
-      '500 en https://fichamedicoback.rayensalud.cl/encounter/list/filter'
+      '500 en https://fichamedicoback.rayensalud.cl/api/encounter/list/filter'
     );
     expect(activeListCalls).toBe(1);
 

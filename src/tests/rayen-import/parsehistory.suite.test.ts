@@ -1,4 +1,4 @@
-import '~/eloisa-extension/patient-clinical-bundle-runtime.js';
+import '~/eloisa-extension/censo/patient-clinical-bundle-runtime.js';
 import {
   encounter,
   newborn,

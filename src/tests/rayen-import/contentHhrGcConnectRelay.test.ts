@@ -5,11 +5,14 @@ import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
 
-const contentBridgeSource = readHhrBridgeSource('content-hhr.js');
-const repairBridgeSource = readHhrBridgeSource('content-hhr-connection-repair.js');
-const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
+const contentBridgeSource = readHhrBridgeSource('contenido/content-hhr.js');
+const repairBridgeSource = readHhrBridgeSource('contenido/content-hhr-connection-repair.js');
+const bridgeGenerationSource = readFileSync(
+  resolveExtensionPath('salud/bridge-generation.js'),
+  'utf8'
+);
 const healthPushOrderingSource = readFileSync(
-  resolveExtensionPath('health-push-ordering-runtime.js'),
+  resolveExtensionPath('salud/health-push-ordering-runtime.js'),
   'utf8'
 );
 
@@ -75,19 +78,19 @@ const createHarness = (
       },
     },
   });
-  vm.runInContext(bridgeGenerationSource, context, { filename: 'bridge-generation.js' });
+  vm.runInContext(bridgeGenerationSource, context, { filename: 'salud/bridge-generation.js' });
   vm.runInContext(healthPushOrderingSource, context, {
-    filename: 'health-push-ordering-runtime.js',
+    filename: 'salud/health-push-ordering-runtime.js',
   });
   vm.runInContext(repairBridgeSource, context, {
-    filename: 'content-hhr-connection-repair.js',
+    filename: 'contenido/content-hhr-connection-repair.js',
   });
   vm.runInContext(
-    readFileSync(resolveExtensionPath('health-request-runtime.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('salud/health-request-runtime.js'), 'utf8'),
     context,
-    { filename: 'health-request-runtime.js' }
+    { filename: 'salud/health-request-runtime.js' }
   );
-  vm.runInContext(contentBridgeSource, context, { filename: 'content-hhr.js' });
+  vm.runInContext(contentBridgeSource, context, { filename: 'contenido/content-hhr.js' });
   return {
     onMessage: (event: PageMessage) =>
       pageListeners.forEach(listener =>
@@ -96,7 +99,8 @@ const createHarness = (
     onRuntimeMessage,
     postMessage,
     windowObject,
-    reinject: () => vm.runInContext(contentBridgeSource, context, { filename: 'content-hhr.js' }),
+    reinject: () =>
+      vm.runInContext(contentBridgeSource, context, { filename: 'contenido/content-hhr.js' }),
   };
 };
 

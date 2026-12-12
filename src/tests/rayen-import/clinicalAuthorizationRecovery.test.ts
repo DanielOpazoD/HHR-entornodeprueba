@@ -40,9 +40,9 @@ const candidate = {
 const loadRuntime = () => {
   const context = vm.createContext({ Date });
   for (const file of [
-    'hhr-origin-policy.js',
-    'tab-encounter-authorization.js',
-    'fichamedico-patient-flow-runtime.js',
+    'contratos/hhr-origin-policy.js',
+    'clinico/tab-encounter-authorization.js',
+    'fichamedico/fichamedico-patient-flow-runtime.js',
   ])
     vm.runInContext(readFileSync(resolveExtensionPath(file), 'utf8'), context);
   return vm.runInContext(
@@ -55,16 +55,16 @@ const loadRuntime = () => {
 };
 
 const scalesHandler = (runtime: Runtime) => {
-  const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-  const start = source.indexOf('const handleScalesReportRequest =');
-  const end = source.indexOf('\n};', start) + 3;
-  return vm.runInContext(
-    source.slice(start, end) + '\nhandleScalesReportRequest;',
-    vm.createContext({
-      patientFlowRuntime: runtime,
-      resolveFichaClinicalSession: async () => ({ info: {} }),
-      fetchScalesReportWithInfo: async () => ({ forms: [{ synthetic: true }] }),
-    })
+  const source = readFileSync(resolveExtensionPath('clinico/worker-clinical-handlers.js'), 'utf8');
+  return vm.runInNewContext(
+    source + '\nHhrWorkerClinicalHandlers.create(deps).handleScalesReportRequest;',
+    {
+      deps: {
+        patientFlowRuntime: runtime,
+        resolveFichaClinicalSession: async () => ({ info: {} }),
+        fetchScalesReportWithInfo: async () => ({ forms: [{ synthetic: true }] }),
+      },
+    }
   ) as (request: {
     encId: string;
     sender: Sender;

@@ -1,4 +1,4 @@
-import '~/eloisa-extension/clinical-antecedents-fields.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-fields.js';
 import { uniqueClinicalAntecedentEntries } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
 import { formatClinicalAntecedentDate } from '@/features/census/components/patient-row/clinicalAntecedentDate';
 import type { ClinicalAntecedentEntry } from '@/features/rayen-import/bridge/clinicalActionsBridge';

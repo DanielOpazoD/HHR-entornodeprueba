@@ -1,5 +1,5 @@
-import '~/eloisa-extension/clinical-day-runtime.js';
-import '~/eloisa-extension/clinical-history-coverage.js';
+import '~/eloisa-extension/clinico/clinical-day-runtime.js';
+import '~/eloisa-extension/clinico/clinical-history-coverage.js';
 import { runClinicalFill } from './support/batchClinicalFill';
 import type { ClinicalFillDeps } from './support/batchClinicalFill';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';

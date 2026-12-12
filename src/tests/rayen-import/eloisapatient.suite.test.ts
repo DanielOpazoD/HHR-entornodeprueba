@@ -1,4 +1,4 @@
-import '~/eloisa-extension/eloisa-patient-code-contract.js';
+import '~/eloisa-extension/contratos/eloisa-patient-code-contract.js';
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
@@ -186,7 +186,7 @@ describe('eloisaPatientCodeExtension', () => {
 });
 
 describe('epicrisisContentBridgeExtension', () => {
-  const source = readHhrBridgeSource('content-hhr-epicrisis.js');
+  const source = readHhrBridgeSource('contenido/content-hhr-epicrisis.js');
 
   describe('HHR epicrisis content bridge', () => {
     it('does not install the authenticated bridge on unrelated localhost origins', () => {
@@ -207,7 +207,7 @@ describe('epicrisisContentBridgeExtension', () => {
         },
       });
 
-      vm.runInContext(source, context, { filename: 'content-hhr-epicrisis.js' });
+      vm.runInContext(source, context, { filename: 'contenido/content-hhr-epicrisis.js' });
       expect(addEventListener).not.toHaveBeenCalled();
     });
 
@@ -241,7 +241,7 @@ describe('epicrisisContentBridgeExtension', () => {
             },
           },
         });
-        vm.runInContext(source, context, { filename: 'content-hhr-epicrisis.js' });
+        vm.runInContext(source, context, { filename: 'contenido/content-hhr-epicrisis.js' });
 
         onMessage?.({
           source: windowObject,

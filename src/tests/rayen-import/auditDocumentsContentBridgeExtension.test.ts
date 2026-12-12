@@ -3,7 +3,7 @@ import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
 
-const source = readHhrBridgeSource('content-hhr-audit-documents.js');
+const source = readHhrBridgeSource('contenido/content-hhr-audit-documents.js');
 const TYPES = {
   AUDIT_DOCUMENTS_REQUEST: 'RAYEN_AUDIT_DOCUMENTS_REQUEST',
   AUDIT_DOCUMENTS_CANCEL: 'RAYEN_AUDIT_DOCUMENTS_CANCEL',
@@ -74,7 +74,7 @@ const install = (
     },
     document: { createElement: () => link, documentElement: { appendChild: vi.fn() } },
   });
-  vm.runInContext(source, context, { filename: 'content-hhr-audit-documents.js' });
+  vm.runInContext(source, context, { filename: 'contenido/content-hhr-audit-documents.js' });
   const fromPage = (data: unknown) =>
     onPageMessage?.({ source: windowObject, origin: windowObject.location.origin, data });
   return {

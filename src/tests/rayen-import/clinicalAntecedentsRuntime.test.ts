@@ -12,7 +12,7 @@ describe('clinical antecedents runtime', () => {
   it('compone una sola instancia persistente en el service worker', () => {
     const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
     expect(background.match(/HhrClinicalAntecedents\.create/g)).toHaveLength(1);
-    expect(background).toContain(
+    expect(readFileSync(resolveExtensionPath('salud/worker-routes.js'), 'utf8')).toContain(
       'clinicalAntecedentsRuntime.handleRequest({ ...message, sender })'
     );
   });

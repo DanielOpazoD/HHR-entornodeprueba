@@ -1,8 +1,9 @@
-import '~/eloisa-extension/capture-read-recovery.js';
-import '~/eloisa-extension/census-sync-horizon-runtime.js';
-import '~/eloisa-extension/clinical-day-runtime.js';
-import '~/eloisa-extension/fichamedico-read-resilience.js';
-import '~/eloisa-extension/rayen-sync-bundle-runtime.js';
+import '~/eloisa-extension/contratos/clinical-read-error-contract.js';
+import '~/eloisa-extension/censo/capture-read-recovery.js';
+import '~/eloisa-extension/censo/census-sync-horizon-runtime.js';
+import '~/eloisa-extension/clinico/clinical-day-runtime.js';
+import '~/eloisa-extension/fichamedico/fichamedico-read-resilience.js';
+import '~/eloisa-extension/censo/rayen-sync-bundle-runtime.js';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/domain/rayenStructuralPersistenceBase';
