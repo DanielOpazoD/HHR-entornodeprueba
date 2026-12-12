@@ -1,12 +1,12 @@
 import { History, RefreshCw, UsersRound } from 'lucide-react';
 
 /** Matches the synchronization card without loading its runtime or claiming connection health. */
-export const RayenOperationsLoadingCard = () => (
+export const RayenOperationsLoadingCard = ({ offline = false }: { offline?: boolean }) => (
   <div
     className="h-full min-h-[76px] w-full rounded-lg border border-slate-200/90 bg-white"
     role="status"
-    aria-busy="true"
-    aria-label="Cargando panel de Eloísa"
+    aria-busy={!offline}
+    aria-label={offline ? 'Eloísa sin conexión' : 'Cargando panel de Eloísa'}
     data-testid="rayen-operations-loading"
   >
     <div className="flex h-full min-w-0 flex-col justify-between gap-1.5 px-2 py-[3px]">
@@ -21,7 +21,7 @@ export const RayenOperationsLoadingCard = () => (
             <span className="census-toolbar-title text-slate-700">Eloísa</span>
           </button>
           <p className="mt-0.5 text-[10px] font-medium tabular-nums text-slate-500">
-            Cargando controles…
+            {offline ? 'Sin conexión' : 'Cargando controles…'}
           </p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import React, { Suspense, type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { BedDefinition } from '@/types/domain/beds';
@@ -158,6 +159,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
 }) => {
   const shouldRenderSections = !isSpecialistCensusAccessProfile(accessProfile);
   const shouldRenderDeferredSections = useDeferredCensusEnhancement(shouldRenderSections);
+  const onlineStartup = useOnlineStartupReady();
   const isAuxiliaryReady = useDeferredCensusEnhancement(true);
   const [attentionFilter, setAttentionFilter] = useState<CensusAttentionFilter>('all');
   const clearAttentionFilter = useCallback(() => setAttentionFilter('all'), []);
@@ -210,7 +212,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
     <CensusMovementActionsProvider>
       <CensusActionsProvider>
         <CensusPrintHeader currentDateString={currentDateString} />
-        {shouldComputeAuxiliaryData ? (
+        {onlineStartup && shouldComputeAuxiliaryData ? (
           <Suspense fallback={null}>
             <LazyClinicalExplorerMenuEntry
               censusDate={currentDateString}
@@ -218,7 +220,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
             />
           </Suspense>
         ) : null}
-        {laboratoryCohort ? (
+        {onlineStartup && laboratoryCohort ? (
           <Suspense fallback={null}>
             <LazyCensusLaboratoryMenuEntry {...laboratoryCohort} censusDate={currentDateString} />
           </Suspense>

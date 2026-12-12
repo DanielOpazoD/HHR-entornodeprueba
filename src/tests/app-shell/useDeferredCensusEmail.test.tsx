@@ -85,6 +85,26 @@ describe('useDeferredCensusEmail', () => {
     expect(loadEmail).not.toHaveBeenCalled();
   });
 
+  it('defers email until reconnection and retains the mounted bridge on a second outage', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const params = baseParams();
+      const { result, rerender } = renderHook(() => useDeferredCensusEmail(params), { wrapper });
+      expect(loadEmail).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+      await waitFor(() => expect(result.current.censusEmailBridge).not.toBeNull());
+      online.mockReturnValue(false);
+      rerender();
+      expect(result.current.censusEmailBridge).not.toBeNull();
+      expect(loadEmail).toHaveBeenCalledTimes(1);
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it('loads the bridge asynchronously when enabled and replays early open/send actions', async () => {
     const live = buildLiveCensusEmail();
     mockUseCensusEmail.mockReturnValue(live);

@@ -1099,6 +1099,10 @@ test.describe('Laboratory orders in the census', () => {
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
     await expectSeededPatientVisible(page);
+    await expect(page.getByRole('status', { name: 'Eloísa sin conexión' })).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByTestId('rayen-operations-loading')).toBeHidden();
+    await expect(page.getByTitle('Enviar censo')).toBeEnabled();
   });
 
   test.describe('Interrupted download', () => {

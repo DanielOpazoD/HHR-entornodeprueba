@@ -17,6 +17,7 @@ import {
 import { useCensusToolbarMenuTarget } from '@/context/CensusToolbarMenuTargetContext';
 import { useCensusStaffActions } from '../hooks/useCensusStaffActions';
 import { useStaffContext } from '@/context/StaffContext';
+import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import { buildCensusStaffHeaderReadModel } from '@/features/census/controllers/censusStaffHeaderReadModel';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
@@ -85,6 +86,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
 
   const { updateShiftStaff, updateDetailedStaffing } = useCensusStaffActions();
   const { nursesList, tensList, professionalsCatalog = [] } = useStaffContext();
+  const onlineStartup = useOnlineStartupReady();
   const postRemoteStartupReady = usePostRemoteStartupReady();
   const [activeDetail, setActiveDetail] = React.useState<{
     role: DetailedStaffingRole;
@@ -155,7 +157,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
             <div className="census-toolbar-sync relative isolate w-60 max-w-full shrink-0 self-stretch">
               {/* Keep shortcuts mounted while the synchronization controls load or retry. */}
               <EloisaLinksButton />
-              {postRemoteStartupReady || Boolean(rayenBootstrapRequestId) ? (
+              {(onlineStartup && postRemoteStartupReady) || Boolean(rayenBootstrapRequestId) ? (
                 <Suspense fallback={<RayenOperationsLoadingCard />}>
                   <RayenImportButton
                     selectedDate={selectedDate}
@@ -164,7 +166,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
                   />
                 </Suspense>
               ) : (
-                <RayenOperationsLoadingCard />
+                <RayenOperationsLoadingCard offline={!onlineStartup} />
               )}
             </div>
           )}

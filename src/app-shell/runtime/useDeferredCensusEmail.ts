@@ -3,7 +3,7 @@ import React from 'react';
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { CensusEmailRuntimeBridgeProps } from '@/app-shell/runtime/CensusEmailRuntimeBridge';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
-import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
+import { useCensusStartupReady, useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import {
   getDailyRecordLastRemoteConfirmedAt,
   subscribeDailyRecordFreshness,
@@ -90,20 +90,20 @@ export const useDeferredCensusEmail = (
       ),
     () => false
   );
-  const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const onlineStartup = useOnlineStartupReady();
   const isRecordReadyForEmailBridge = useCensusStartupReady(
-    hasRemoteConfirmed || (Boolean(record) && isBrowserOffline),
+    hasRemoteConfirmed || (Boolean(record) && !onlineStartup),
     2_000
   );
 
   React.useEffect(() => {
-    if (!enabled || !isRecordReadyForEmailBridge) {
+    if (!enabled || !onlineStartup || !isRecordReadyForEmailBridge) {
       return undefined;
     }
     return scheduleWhenIdle(() => {
       void ensureBridgeLoaded();
     }, CENSUS_EMAIL_IDLE_TIMEOUT_MS);
-  }, [enabled, ensureBridgeLoaded, isRecordReadyForEmailBridge]);
+  }, [enabled, onlineStartup, ensureBridgeLoaded, isRecordReadyForEmailBridge]);
 
   React.useEffect(() => {
     if (!loadedValue) return;
