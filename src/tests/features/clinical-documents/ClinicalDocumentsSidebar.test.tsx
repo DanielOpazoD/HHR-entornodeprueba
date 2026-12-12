@@ -198,7 +198,7 @@ describe('ClinicalDocumentsSidebar', () => {
     expect(onOpenMMRADDialog).toHaveBeenCalledTimes(1);
   });
 
-  it('labels the annex shortcut as an add-annexes action', () => {
+  it.each([false, true])('distinguishes adding from opening an existing annex (%s)', hasAnnex => {
     const document = buildDocument();
     const onToggleAnnex = vi.fn();
 
@@ -217,6 +217,7 @@ describe('ClinicalDocumentsSidebar', () => {
         onSelectDocument={() => {}}
         onDuplicateDocument={() => {}}
         onDeleteDocument={() => {}}
+        hasAnnex={hasAnnex}
         onToggleAnnex={onToggleAnnex}
       />
     );
@@ -224,8 +225,9 @@ describe('ClinicalDocumentsSidebar', () => {
     expect(
       screen.queryByRole('button', { name: /documento complementario/i })
     ).not.toBeInTheDocument();
-    const annexAction = screen.getByRole('button', { name: /agregar anexos/i });
-    expect(annexAction).toHaveAttribute('aria-pressed', 'false');
+    const annexAction = screen.getByRole('button', {
+      name: hasAnnex ? 'Ver anexo' : 'Agregar anexo',
+    });
     fireEvent.click(annexAction);
 
     expect(onToggleAnnex).toHaveBeenCalledTimes(1);
@@ -258,7 +260,11 @@ describe('ClinicalDocumentsSidebar', () => {
 
     expect(screen.queryByRole('button', { name: /exportar json/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /herramientas avanzadas/i }));
+    const more = screen.getByRole('button', { name: /herramientas avanzadas/i });
+    expect(more).toHaveTextContent(/^$/);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: /exportar json/i }));
     fireEvent.change(screen.getByLabelText(/archivo json de documento clínico/i), {
       target: {
@@ -270,6 +276,8 @@ describe('ClinicalDocumentsSidebar', () => {
 
     expect(onExportJson).toHaveBeenCalledWith(document);
     expect(onImportJson).toHaveBeenCalledWith(expect.any(File));
+    fireEvent.click(more);
+    expect(screen.queryByRole('button', { name: /exportar json/i })).not.toBeInTheDocument();
   });
 
   it('offers AI import for PDF and DOCX files from advanced tools', () => {

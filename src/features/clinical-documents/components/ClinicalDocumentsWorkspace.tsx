@@ -9,7 +9,6 @@ import '@/features/clinical-documents/styles/clinicalDocumentSheet.css';
 import { ClinicalDocumentFormattingToolbar } from '@/features/clinical-documents/components/ClinicalDocumentFormattingToolbar';
 import { ClinicalDocumentStatusBar } from '@/features/clinical-documents/components/ClinicalDocumentStatusBar';
 import { ClinicalDocumentsSidebar } from '@/features/clinical-documents/components/ClinicalDocumentsSidebar';
-import { ClinicalDocumentPharmacyForms } from '@/features/clinical-documents/components/ClinicalDocumentPharmacyForms';
 import { ClinicalDocumentSheet } from '@/features/clinical-documents/components/ClinicalDocumentSheet';
 import { ClinicalDocumentLabInsertDialog } from '@/features/clinical-documents/components/ClinicalDocumentLabInsertDialog';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
@@ -199,7 +198,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
       onToggleFormatting={() => sheetState.setIsFormattingOpen(prev => !prev)}
       onApplyFormatting={sheetState.applyFormatting}
       onInsertHtml={sheetState.insertHtml}
-      zoom={zoom}
+      zoom={isCompactViewport ? undefined : zoom}
       onZoomIn={() => setZoom(z => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
       onZoomOut={() => setZoom(z => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
     />
@@ -219,25 +218,28 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
     ? document.getElementById(headerActionsContainerId)
     : null;
 
-  // Toolbar uses fixed centering over the full modal width.
-  // Status stays in normal flow (right-aligned in headerActions).
-  const headerContent =
-    toolbarNode || statusNode ? (
-      <>
-        {toolbarNode && (
-          <div className="relative z-20 flex items-center max-md:pl-10">{toolbarNode}</div>
-        )}
-        {statusNode && <div className="flex items-center">{statusNode}</div>}
-      </>
-    ) : null;
-
-  const workspaceGridClass = isSidebarCollapsed
-    ? 'relative grid h-[86vh] min-h-[86vh] grid-cols-[minmax(0,1fr)] overflow-hidden'
-    : 'relative grid h-[86vh] min-h-[86vh] grid-cols-[260px_minmax(0,1fr)] overflow-hidden max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)]';
-  const effectiveZoom = isCompactViewport ? 100 : zoom;
-  const shouldPortalHeaderContent = Boolean(
-    headerContent && headerActionsContainer && !isCompactViewport
+  const sidebarToggle = (
+    <button
+      type="button"
+      onClick={handleToggleSidebar}
+      aria-label={isSidebarCollapsed ? 'Mostrar panel lateral' : 'Ocultar panel lateral'}
+      title={isSidebarCollapsed ? 'Mostrar panel lateral' : 'Ocultar panel lateral'}
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-teal-800"
+    >
+      {isSidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+    </button>
   );
+  const editorTools = (
+    <>
+      {toolbarNode}
+      {statusNode}
+    </>
+  );
+  const workspaceGridClass = isSidebarCollapsed
+    ? 'grid h-[86dvh] max-h-full grid-cols-[minmax(0,1fr)] overflow-hidden'
+    : 'grid h-[86dvh] max-h-full grid-cols-[256px_minmax(0,1fr)] overflow-hidden max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)]';
+  const effectiveZoom = isCompactViewport ? 100 : zoom;
+  const inlineTools = !headerActionsContainer || isCompactViewport;
 
   return (
     <div
@@ -245,11 +247,16 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
       data-testid="clinical-documents-workspace"
       data-module="clinical-documents"
     >
-      {shouldPortalHeaderContent && headerActionsContainer
-        ? createPortal(headerContent, headerActionsContainer)
-        : null}
+      {headerActionsContainer &&
+        createPortal(
+          <>
+            {sidebarToggle}
+            {!inlineTools && editorTools}
+          </>,
+          headerActionsContainer
+        )}
       {!isSidebarCollapsed && (
-        <div className="min-w-0 overflow-y-auto overflow-x-hidden">
+        <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden border-r border-slate-200 max-md:max-h-[35dvh] max-md:border-b max-md:border-r-0">
           <ClinicalDocumentsSidebar
             {...sidebarProps}
             onOpenLabDialog={
@@ -263,21 +270,16 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
                 : undefined
             }
           />
-          <ClinicalDocumentPharmacyForms />
         </div>
       )}
 
-      <section className="relative min-w-0 overflow-y-auto overflow-x-hidden bg-[#f3f4f6] p-3 max-md:p-2">
-        <button
-          type="button"
-          onClick={handleToggleSidebar}
-          aria-label={isSidebarCollapsed ? 'Mostrar panel lateral' : 'Ocultar panel lateral'}
-          title={isSidebarCollapsed ? 'Mostrar panel lateral' : 'Ocultar panel lateral'}
-          className="absolute left-3 top-3 z-30 inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white/95 text-slate-500 shadow-sm transition-colors hover:border-medical-300 hover:text-medical-700"
-        >
-          {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-        </button>
-
+      <section className="relative min-h-0 min-w-0 overflow-auto bg-slate-100 p-3 max-md:p-2">
+        {inlineTools && (!headerActionsContainer || toolbarNode) && (
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 rounded-md bg-white px-2 py-1">
+            {!headerActionsContainer && sidebarToggle}
+            {editorTools}
+          </div>
+        )}
         {sheetModel.chrome.hasPendingRemoteUpdate && (
           <div
             role="alert"
@@ -306,17 +308,11 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
           </div>
         )}
 
-        <div
-          data-testid="clinical-document-sheet-zoom-layer"
-          style={{ transform: `scale(${effectiveZoom / 100})`, transformOrigin: 'top center' }}
-        >
+        <div data-testid="clinical-document-sheet-zoom-layer" style={{ zoom: effectiveZoom / 100 }}>
           <ClinicalDocumentSheet
             key={sheetModel.selectedDocument?.id ?? 'no-document'}
             selectedDocument={sheetModel.selectedDocument}
             canEdit={sheetModel.canEdit}
-            toolbar={
-              headerContent && (!headerActionsContainer || isCompactViewport) ? headerContent : null
-            }
             documentActions={sheetModel.documentActions}
             editorState={{
               activeTitleTarget: sheetState.activeTitleTarget,
@@ -339,7 +335,6 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
             }}
             attachments={sheetModel.attachments}
             annex={sheetModel.annex}
-            ieeh={sheetModel.ieeh}
             signature={sheetModel.signature}
           />
         </div>

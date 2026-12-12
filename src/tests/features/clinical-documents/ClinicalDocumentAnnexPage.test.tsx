@@ -77,67 +77,39 @@ describe('ClinicalDocumentAnnexPage', () => {
     expect(onPrintAnnex).toHaveBeenCalledTimes(1);
   });
 
-  it('reveals delete controls on title double-click, confirms clear, and resets state', () => {
+  it('offers removal without a title gesture and clears only after confirmation', () => {
     const onClear = vi.fn();
     render(<ClinicalDocumentAnnexPage {...baseProps} onClear={onClear} />);
-
-    expect(screen.getByText('Anexo del documento')).toBeInTheDocument();
-    expect(screen.getByText('Pertenece solo a este documento')).toBeInTheDocument();
-
-    const title = screen.getByText('Anexo del documento').closest('div[title]') as HTMLElement;
-    fireEvent.doubleClick(title);
-
-    const deleteButton = screen.getByTitle('Eliminar anexo del documento');
-    fireEvent.click(deleteButton);
-
-    expect(screen.getByText('¿Eliminar anexo del documento?')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Sí, eliminar'));
-
-    expect(onClear).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('¿Eliminar anexo del documento?')).not.toBeInTheDocument();
-  });
-
-  it('allows cancelling the delete confirmation', () => {
-    const onClear = vi.fn();
-    render(<ClinicalDocumentAnnexPage {...baseProps} onClear={onClear} />);
-
-    fireEvent.doubleClick(
-      screen.getByText('Anexo del documento').closest('div[title]') as HTMLElement
-    );
-    fireEvent.click(screen.getByTitle('Eliminar anexo del documento'));
-    expect(screen.getByText('¿Eliminar anexo del documento?')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('No'));
-
+    expect(screen.getByRole('heading', { name: 'Anexo del documento' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar anexo' }));
+    expect(screen.getByText('¿Eliminar este anexo y su contenido?')).toBeVisible();
     expect(onClear).not.toHaveBeenCalled();
-    expect(screen.queryByText('¿Eliminar anexo del documento?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('¿Eliminar este anexo y su contenido?')).not.toBeInTheDocument();
   });
 
-  it('hides delete controls immediately via the cancel (X) button before confirming', () => {
-    render(<ClinicalDocumentAnnexPage {...baseProps} />);
-
-    fireEvent.doubleClick(
-      screen.getByText('Anexo del documento').closest('div[title]') as HTMLElement
-    );
-    fireEvent.click(screen.getByTitle('Cancelar'));
-
-    expect(screen.queryByTitle('Eliminar anexo del documento')).not.toBeInTheDocument();
+  it('keeps content and print options when removal is cancelled', () => {
+    const onClear = vi.fn();
+    render(<ClinicalDocumentAnnexPage {...baseProps} onClear={onClear} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar anexo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(onClear).not.toHaveBeenCalled();
+    expect(screen.getByTestId('rich-text-editor')).toHaveValue('<p>initial</p>');
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Eliminar anexo' })).toBeVisible();
   });
 
-  it('does not reveal delete controls when the user cannot edit', () => {
-    render(<ClinicalDocumentAnnexPage {...baseProps} canEdit={false} />);
-
-    fireEvent.doubleClick(screen.getByText('Anexo del documento').closest('div') as HTMLElement);
-
-    expect(screen.queryByTitle('Eliminar anexo del documento')).not.toBeInTheDocument();
-  });
-
-  it('does not reveal delete controls when the document is locked', () => {
-    render(<ClinicalDocumentAnnexPage {...baseProps} isLocked />);
-
-    fireEvent.doubleClick(screen.getByText('Anexo del documento').closest('div') as HTMLElement);
-
-    expect(screen.queryByTitle('Eliminar anexo del documento')).not.toBeInTheDocument();
+  it.each([
+    { canEdit: false, isLocked: false },
+    { canEdit: true, isLocked: true },
+  ])('prevents removal when read-only or locked (%o)', props => {
+    const { rerender } = render(<ClinicalDocumentAnnexPage {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar anexo' }));
+    rerender(<ClinicalDocumentAnnexPage {...baseProps} {...props} />);
+    expect(screen.queryByRole('button', { name: /eliminar/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Imprimir solo anexo' })).toBeEnabled();
   });
 
   it('forwards editor changes via onChange', () => {

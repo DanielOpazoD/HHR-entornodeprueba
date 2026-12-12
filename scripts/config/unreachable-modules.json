@@ -21,6 +21,26 @@
     {
       "reason": "Cargador de ExcelJS para Node: lo activa el alias de vitest.config.ts en lugar del cargador del navegador.",
       "files": ["src/services/exporters/excelJsModuleLoader.node.ts"]
+    },
+    {
+      "reason": "Generador independiente del formulario oficial IEEH. Se conserva con las pruebas de calibración de la plantilla MINSAL, fuera del editor de epicrisis.",
+      "files": [
+        "src/features/clinical-documents/services/ieehPdfCoordinates.ts",
+        "src/features/clinical-documents/services/ieehPdfService.ts",
+        "src/features/clinical-documents/services/ieehPdfSupport.ts"
+      ]
+    },
+    {
+      "reason": "Servicios de consulta de catálogos CIE-10 y FONASA con pruebas propias. Se conservan fuera del paquete del editor al retirar el formulario de egreso estadístico.",
+      "files": [
+        "src/features/clinical-documents/services/terminologyService.ts",
+        "src/features/clinical-documents/services/fonasaService.ts",
+        "src/features/clinical-documents/services/cie10AISearch.ts",
+        "src/features/clinical-documents/services/aiProviderConfig.ts",
+        "src/features/clinical-documents/services/aiRequestManager.ts",
+        "src/features/clinical-documents/services/aiResultsCache.ts",
+        "src/features/clinical-documents/services/aiTelemetryService.ts"
+      ]
     }
   ]
 }

@@ -281,26 +281,6 @@ describe('clinicalDocumentDraftReducer — branch coverage backfill', () => {
     expect(cleared.draft).not.toHaveProperty('annexIncludedInPrint');
   });
 
-  it('PATCH_IEEH_DRAFT and CLEAR_IEEH_DRAFT round-trip', () => {
-    const state = loadedState();
-    const ieeh = {
-      diagnosticoPrincipal: 'Test',
-      cie10Code: 'A00',
-      cie10Description: 'Cólera',
-      condicionEgreso: '1' as const,
-      intervencionQuirurgica: '2' as const,
-      procedimiento: '2' as const,
-    };
-    const withDraft = clinicalDocumentDraftReducer(state, {
-      type: 'PATCH_IEEH_DRAFT',
-      draft: ieeh,
-    });
-    expect(withDraft.draft?.ieehDraft).toEqual(ieeh);
-
-    const cleared = clinicalDocumentDraftReducer(withDraft, { type: 'CLEAR_IEEH_DRAFT' });
-    expect(cleared.draft).not.toHaveProperty('ieehDraft');
-  });
-
   it('PATCH_UPDATE_DATE and PATCH_UPDATE_TIME update only matching sections', () => {
     const state = loadedState();
     const sectionId = state.draft!.sections[0].id;

@@ -44,12 +44,6 @@ export interface ClinicalDocumentWorkspaceDraftState extends ClinicalDocumentShe
     onSetIncludedInPrint: (included: boolean) => void;
     onClear: () => void;
   };
-  ieehActions: {
-    onPatchDraft: (
-      draft: import('@/features/clinical-documents/contracts/ieehContracts').ClinicalDocumentIeehDraft
-    ) => void;
-    onClearDraft: () => void;
-  };
   restoreTemplateContent: () => void;
   addClinicalUpdate: () => void;
   applyRemoteUpdate: () => void;
@@ -183,17 +177,9 @@ export const useClinicalDocumentWorkspaceDraft = ({
       onClear: () => dispatch({ type: 'CLEAR_ANNEX_CONTENT' }),
     };
 
-    const ieehActions = {
-      onPatchDraft: (
-        draft: import('@/features/clinical-documents/contracts/ieehContracts').ClinicalDocumentIeehDraft
-      ) => dispatch({ type: 'PATCH_IEEH_DRAFT', draft }),
-      onClearDraft: () => dispatch({ type: 'CLEAR_IEEH_DRAFT' }),
-    };
-
     return {
       documentActions,
       annexActions,
-      ieehActions,
       restoreTemplateContent: () => dispatch({ type: 'RESTORE_TEMPLATE_CONTENT' }),
       addClinicalUpdate: () => dispatch({ type: 'ADD_CLINICAL_UPDATE' }),
       applyRemoteUpdate: () => dispatch({ type: 'APPLY_REMOTE_UPDATE' }),

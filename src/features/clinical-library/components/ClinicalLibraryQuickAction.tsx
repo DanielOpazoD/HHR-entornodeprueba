@@ -5,7 +5,7 @@ import { DATE_STRIP_TRAILING_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuic
 import type { LibraryPatientOption } from '../domain/libraryCatalogTypes';
 
 const ClinicalLibraryDrawer = lazyWithRetry(() =>
-  import('./ClinicalLibraryDrawer').then(module => ({ default: module.ClinicalLibraryDrawer }))
+  import('../public').then(module => ({ default: module.ClinicalLibraryDrawer }))
 );
 
 export const CLINICAL_LIBRARY_QUICK_ACTION_TITLE = 'Documentos y herramientas clínicas';

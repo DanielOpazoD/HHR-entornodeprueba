@@ -128,7 +128,6 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
     expect(browserPrintService.openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
       document.title,
       document.documentType,
-      document.ieehDraft,
       {
         annexMode: 'include',
         includePatientSignature: true,
@@ -178,7 +177,6 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
     expect(browserPrintService.openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
       document.title,
       document.documentType,
-      document.ieehDraft,
       {
         annexMode: 'exclude',
         includePatientSignature: true,
@@ -206,7 +204,6 @@ describe('useClinicalDocumentWorkspaceExportActions', () => {
     expect(browserPrintService.openClinicalDocumentBrowserPrintPreview).toHaveBeenCalledWith(
       expect.stringContaining('Anexo del documento'),
       document.documentType,
-      document.ieehDraft,
       {
         annexMode: 'annex_only',
         includePatientSignature: true,

@@ -32,15 +32,10 @@ const openClinicalDocumentPrint = async (
 ): Promise<boolean> => {
   const { openClinicalDocumentBrowserPrintPreview } =
     await import('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService');
-  return openClinicalDocumentBrowserPrintPreview(
-    record.title,
-    record.documentType,
-    record.ieehDraft,
-    {
-      annexMode: options.annexMode,
-      includePatientSignature: record.includePatientSignature ?? true,
-    }
-  );
+  return openClinicalDocumentBrowserPrintPreview(record.title, record.documentType, {
+    annexMode: options.annexMode,
+    includePatientSignature: record.includePatientSignature ?? true,
+  });
 };
 
 const downloadClinicalDocumentJson = (document: ClinicalDocumentRecord) => {

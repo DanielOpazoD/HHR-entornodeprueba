@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Bold,
+  Type,
   Link2,
   Printer,
   Redo2,
@@ -58,7 +58,7 @@ export interface ClinicalDocumentFormattingToolbarProps {
   onApplyFormatting: (command: ClinicalDocumentFormattingCommand) => void;
   /** Insert raw HTML at the cursor position of the active editor. */
   onInsertHtml?: (html: string) => void;
-  zoom: number;
+  zoom?: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
 }
@@ -151,11 +151,7 @@ export const ClinicalDocumentFormattingToolbar: React.FC<
   return (
     <div
       data-formatting-open={isFormattingOpen ? 'true' : 'false'}
-      className={`flex flex-wrap items-start gap-2 rounded-2xl transition-all ${
-        isFormattingOpen
-          ? 'bg-white/80 px-1.5 py-1 shadow-[0_8px_24px_rgba(14,165,233,0.08)] ring-1 ring-sky-100/90 backdrop-blur-sm'
-          : 'bg-transparent'
-      }`}
+      className="flex flex-wrap items-center gap-x-2"
     >
       <ToolbarCluster label="Historial">
         <button
@@ -192,21 +188,22 @@ export const ClinicalDocumentFormattingToolbar: React.FC<
           aria-pressed={isFormattingOpen}
           aria-label="Formato"
           title="Formato avanzado"
-          className={`relative ${iconBtn} ${
+          className={`relative ${iconBtn} lg:w-auto lg:gap-1.5 lg:px-2 ${
             isFormattingOpen
-              ? 'border-sky-300 bg-sky-100 text-sky-900 hover:bg-sky-100'
+              ? 'bg-teal-100 text-teal-900'
               : formattingReady
-                ? 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100'
-                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-teal-50 text-teal-800 hover:bg-teal-100'
+                : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           {formattingReady && (
             <span
               aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-sky-500"
+              className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-teal-600"
             />
           )}
-          <Bold size={TOOLBAR_ICON_SIZE} />
+          <Type size={TOOLBAR_ICON_SIZE} />
+          <span className="hidden text-xs font-medium lg:inline">Formato</span>
         </button>
       </ToolbarCluster>
 
@@ -214,11 +211,11 @@ export const ClinicalDocumentFormattingToolbar: React.FC<
         <button
           type="button"
           onClick={onPrint}
-          className={defaultIconBtn}
+          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
           aria-label="Imprimir PDF"
           title="Imprimir PDF"
         >
-          <Printer size={TOOLBAR_ICON_SIZE} />
+          <Printer size={TOOLBAR_ICON_SIZE} /> <span className="hidden sm:inline">Imprimir</span>
         </button>
         <button
           type="button"
@@ -226,37 +223,39 @@ export const ClinicalDocumentFormattingToolbar: React.FC<
           disabled={!editEnabled}
           aria-label="Restablecer plantilla"
           title="Restablecer plantilla"
-          className={`${iconBtn} border-amber-200 text-amber-600 hover:bg-amber-50`}
+          className={`${iconBtn} text-slate-500 hover:bg-amber-50 hover:text-amber-700`}
         >
           <RotateCcw size={TOOLBAR_ICON_SIZE} />
         </button>
       </ToolbarCluster>
 
-      <ToolbarCluster label="Vista">
-        <button
-          type="button"
-          onClick={onZoomOut}
-          disabled={zoom <= 60}
-          className={defaultIconBtn}
-          aria-label="Reducir zoom"
-          title="Reducir zoom"
-        >
-          <ZoomOut size={TOOLBAR_ICON_SIZE} />
-        </button>
-        <span className="text-[9px] font-mono text-slate-400 w-7 text-center shrink-0">
-          {zoom}%
-        </span>
-        <button
-          type="button"
-          onClick={onZoomIn}
-          disabled={zoom >= 150}
-          className={defaultIconBtn}
-          aria-label="Aumentar zoom"
-          title="Aumentar zoom"
-        >
-          <ZoomIn size={TOOLBAR_ICON_SIZE} />
-        </button>
-      </ToolbarCluster>
+      {zoom !== undefined && (
+        <ToolbarCluster label="Vista">
+          <button
+            type="button"
+            onClick={onZoomOut}
+            disabled={zoom <= 60}
+            className={defaultIconBtn}
+            aria-label="Reducir zoom"
+            title="Reducir zoom"
+          >
+            <ZoomOut size={TOOLBAR_ICON_SIZE} />
+          </button>
+          <span className="w-8 shrink-0 text-center text-[11px] font-medium tabular-nums text-slate-600">
+            {zoom}%
+          </span>
+          <button
+            type="button"
+            onClick={onZoomIn}
+            disabled={zoom >= 150}
+            className={defaultIconBtn}
+            aria-label="Aumentar zoom"
+            title="Aumentar zoom"
+          >
+            <ZoomIn size={TOOLBAR_ICON_SIZE} />
+          </button>
+        </ToolbarCluster>
+      )}
 
       {/* Formatting panel — portaled to <body> so the modal header's scroll
           container can never clip it (see updatePanelPosition). */}

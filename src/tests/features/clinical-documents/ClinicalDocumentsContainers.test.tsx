@@ -37,7 +37,7 @@ describe('ClinicalDocuments containers', () => {
       />
     );
 
-    expect(screen.getByText('Documentos Clínicos')).toBeInTheDocument();
+    expect(screen.getByText('Documentos clínicos')).toBeInTheDocument();
     expect(screen.getByTestId('clinical-documents-workspace')).toBeInTheDocument();
     expect(workspaceSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -58,10 +58,8 @@ describe('ClinicalDocuments containers', () => {
       />
     );
 
-    expect(screen.getByText('Documentos Clínicos')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Paciente Test · 11.111.111-1 · 11\.111\.111-1__2026-03-06/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText('Documentos clínicos')).toBeInTheDocument();
+    expect(screen.queryByText(/__2026-03-06/)).not.toBeInTheDocument();
     expect(workspaceSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         isActive: true,

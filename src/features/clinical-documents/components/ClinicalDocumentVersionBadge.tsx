@@ -32,10 +32,10 @@ export const ClinicalDocumentVersionBadge: React.FC<ClinicalDocumentVersionBadge
           e.stopPropagation();
           setShowHistory(true);
         }}
-        className="flex items-center gap-0.5 text-[9px] font-mono text-slate-400 hover:text-medical-600 transition-colors"
+        className="flex min-h-5 shrink-0 items-center gap-1 rounded px-1 text-[10px] tabular-nums text-slate-500 hover:bg-white hover:text-teal-700"
         title="Ver historial de versiones"
       >
-        <History size={9} />v{currentVersion}
+        <History size={11} aria-hidden="true" />v{currentVersion}
       </button>
       {showHistory && (
         <ClinicalDocumentVersionHistory

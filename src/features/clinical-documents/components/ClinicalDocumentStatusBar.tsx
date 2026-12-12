@@ -85,7 +85,7 @@ const AUTOSAVE_BADGE_VARIANTS: Record<AutosaveIndicatorPhase, AutosaveBadgeVaria
   saved: {
     Icon: CheckCircle2,
     iconClass: 'text-emerald-600',
-    containerClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    containerClass: 'border-transparent text-teal-700',
     label: savedAtLabel => (savedAtLabel ? `Guardado · ${savedAtLabel}` : 'Guardado'),
     ariaLabel: savedAtLabel =>
       savedAtLabel ? `Cambios guardados a las ${savedAtLabel}` : 'Cambios guardados',
@@ -126,7 +126,7 @@ export const ClinicalDocumentStatusBar: React.FC<ClinicalDocumentStatusBarProps>
         aria-label={accessibleLabel}
         title={accessibleLabel}
         data-autosave-phase={autosaveState.phase}
-        className={`inline-flex h-8 min-w-[148px] items-center justify-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition-colors ${variant.containerClass}`}
+        className={`inline-flex h-7 min-w-[118px] items-center justify-center gap-1.5 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${variant.containerClass}`}
       >
         <VariantIcon size={14} className={variant.iconClass} aria-hidden="true" />
         <span className="whitespace-nowrap">{visibleLabel}</span>
