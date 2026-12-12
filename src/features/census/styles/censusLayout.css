@@ -180,6 +180,13 @@
     border-top-right-radius: 7px;
   }
 
+  /* During a write the actions unmount. Keep the two 1.5rem buttons, gap and padding in flow. */
+  .census-register[data-sync-commit]
+    .census-table-scroll[data-access-profile='default']
+    [data-patient-actions] {
+    min-height: 3.375rem;
+  }
+
   /* Quiet row guides replace the grid; never style nested clinical controls. */
   .census-table-scroll > table > tbody > tr > td,
   .census-table-scroll > table > thead > tr > th {
