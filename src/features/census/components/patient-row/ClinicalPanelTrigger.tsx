@@ -22,17 +22,13 @@ import {
   useClinicalPanelOpener,
 } from './useActiveClinicalPanel';
 import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
-import { RecoverableClinicalPanelModule, PanelModuleRetry } from './RecoverableClinicalPanelModule';
+import { createRecoverablePanel, PanelModuleRetry } from './RecoverableClinicalPanelModule';
 import { DeferredHospitalizationReportsDialog } from '../DeferredHospitalizationReportsDialog';
 import { readClinicalPanelWidePreference } from './clinicalPanelWidthPreference';
 
-const loadDrawer = () =>
-  import('./ClinicalPanelDrawer').then(module => ({ default: module.ClinicalPanelDrawer }));
-
-let DrawerModule = React.lazy(loadDrawer);
-const resetDrawerModule = () => {
-  DrawerModule = React.lazy(loadDrawer);
-};
+const DeferredClinicalPanelDrawer = createRecoverablePanel(() =>
+  import('./ClinicalPanelDrawer').then(module => module.ClinicalPanelDrawer)
+);
 
 interface ClinicalPanelTriggerProps {
   bedId: string;
@@ -193,8 +189,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
     <>
       <span ref={triggerRef} data-clinical-panel-key={panelKey} aria-hidden="true" />
       {isOpen && (
-        <RecoverableClinicalPanelModule
-          resetModule={resetDrawerModule}
+        <DeferredClinicalPanelDrawer
           fallback={retry => (
             <ClinicalPanelImportFallback
               bedId={bedId}
@@ -204,7 +199,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
               onRetry={retry}
             />
           )}
-          render={() => (
+          render={DrawerModule => (
             <DrawerModule
               {...{
                 bedId,

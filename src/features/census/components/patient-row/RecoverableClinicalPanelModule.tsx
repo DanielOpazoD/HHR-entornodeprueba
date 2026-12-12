@@ -1,26 +1,30 @@
-import { Suspense, useReducer, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import { createComponentLoader } from '@/components/ui/createComponentLoader';
 
-/** Keeps load failures local; the caller replaces React.lazy's rejected payload. */
-export function RecoverableClinicalPanelModule({
-  render,
-  resetModule,
-  fallback,
-}: {
-  render: () => ReactNode;
-  resetModule: () => void;
+interface PanelProps<T> {
+  render: (component: T) => ReactNode;
   fallback: (retry?: () => void) => ReactNode;
-}) {
-  const [, refresh] = useReducer(value => value + 1, 0);
-  return (
-    <ErrorBoundary
-      onError={resetModule}
-      onReset={refresh}
-      fallbackRender={({ resetErrorBoundary }) => fallback(resetErrorBoundary)}
-    >
-      <Suspense fallback={fallback()}>{render()}</Suspense>
-    </ErrorBoundary>
-  );
+}
+
+// Mount only while open. Resetting the boundary remounts the loader, so a
+// failed download can be retried without resetting the surrounding census.
+export function createRecoverablePanel<T>(resolve: () => Promise<T>) {
+  const { useLoaded } = createComponentLoader(resolve);
+  const Content = ({ render, fallback }: PanelProps<T>) => {
+    const component = useLoaded();
+    if (component === null) throw new Error('No se pudo cargar el módulo del panel');
+    return component === undefined ? fallback() : render(component);
+  };
+  return function RecoverablePanel(props: PanelProps<T>) {
+    return (
+      <ErrorBoundary
+        fallbackRender={({ resetErrorBoundary }) => props.fallback(resetErrorBoundary)}
+      >
+        <Content {...props} />
+      </ErrorBoundary>
+    );
+  };
 }
 
 export const PanelModuleRetry = ({ onRetry }: { onRetry: () => void }) => (

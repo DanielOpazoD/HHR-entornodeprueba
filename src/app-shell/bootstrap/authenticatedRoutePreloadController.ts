@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { resolveInitialModuleFromLocation } from '@/hooks/controllers/appStateNavigationController';
-import { createRouteLoader } from '@/app-shell/routing/createRouteLoader';
+import { createComponentLoader } from '@/components/ui/createComponentLoader';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import { loadCensusRouteView } from '@/app-shell/routing/censusRouteLoader';
 
 type LoadRuntime = () => Promise<unknown>;
 
-const { load: loadAuthenticatedShell, useLoaded: useShell } = createRouteLoader(() =>
+const { load: loadAuthenticatedShell, useLoaded: useShell } = createComponentLoader(() =>
   import('@/app-shell/runtime/AuthenticatedAppShell').then(module => module.AuthenticatedAppShell)
 );
 

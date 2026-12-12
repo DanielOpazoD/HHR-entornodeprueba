@@ -95,7 +95,7 @@ describe('PatientClinicalAccess', () => {
     fireEvent.click(accessButton());
 
     expect(accessButton()).toHaveAttribute('aria-expanded', 'true');
-    const menu = await screen.findByRole('menu', { name: 'Accesos de Paciente de prueba' });
+    const menu = screen.getByRole('menu', { name: 'Accesos de Paciente de prueba' });
     expect(
       within(menu)
         .getAllByRole('menuitem')

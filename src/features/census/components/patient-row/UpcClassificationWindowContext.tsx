@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
-import { PanelModuleRetry, RecoverableClinicalPanelModule } from './RecoverableClinicalPanelModule';
+import { PanelModuleRetry, createRecoverablePanel } from './RecoverableClinicalPanelModule';
 import {
   isLegacyUpcSubjectIdentity,
   isSameUpcCellSubjectIdentity,
@@ -14,15 +14,9 @@ import {
   type LegacyCensusObservation,
 } from './upcPendingOpenGuard';
 
-const loadUpcClassificationWindow = () =>
-  import('./UpcClassificationWindow').then(module => ({
-    default: module.UpcClassificationWindow,
-  }));
-
-let UpcClassificationWindowModule = React.lazy(loadUpcClassificationWindow);
-const resetUpcClassificationWindowModule = () => {
-  UpcClassificationWindowModule = React.lazy(loadUpcClassificationWindow);
-};
+const DeferredUpcClassificationWindow = createRecoverablePanel(() =>
+  import('./UpcClassificationWindow').then(module => module.UpcClassificationWindow)
+);
 
 interface OpenUpcWindowOptions {
   crib?: boolean;
@@ -315,8 +309,7 @@ const UpcWindowHost: React.FC<UpcWindowHostProps> = ({
   }
 
   return (
-    <RecoverableClinicalPanelModule
-      resetModule={resetUpcClassificationWindowModule}
+    <DeferredUpcClassificationWindow
       fallback={retry =>
         retry ? (
           <UpcClassificationWindowErrorFallback onClose={onClose} onRetry={retry} />
@@ -324,7 +317,7 @@ const UpcWindowHost: React.FC<UpcWindowHostProps> = ({
           <UpcClassificationWindowLoadingFallback onClose={onClose} />
         )
       }
-      render={() => (
+      render={UpcClassificationWindowModule => (
         <UpcResolvedWindowBoundary
           canOpenResolvedTarget={hasClassifiableTargetRow}
           onMissingTarget={onCancelStaleOpen}
