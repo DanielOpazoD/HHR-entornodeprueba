@@ -28,18 +28,6 @@ export const CensusView = (() => {
   return NonSuspendingCensusView;
 })();
 
-export const CensusEmailConfigModal = lazyWithRetry(() =>
-  import('@/features/census/public-components').then(module => ({
-    default: module.CensusEmailConfigModal,
-  }))
-);
-
-export const GlobalPatientSearchModal = lazyWithRetry(() =>
-  import('@/features/census/public-components').then(module => ({
-    default: module.GlobalPatientSearchModal,
-  }))
-);
-
 export const AnalyticsView = lazyWithRetry(() =>
   import('@/features/analytics/public').then(module => ({
     default: module.AnalyticsView,

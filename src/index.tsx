@@ -1,3 +1,4 @@
+import { CensusTools, createCensusTools } from '@/app-shell/runtime/CensusTools';
 import { isChunkLoadError } from '@/utils/chunkLoadError';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -108,13 +109,22 @@ const renderBootstrapLoadingScreen = () => {
   );
 };
 
+// Keep these dynamic imports in the entry, which has no importers. A new email
+// chunk hash then changes just the entry instead of invalidating shared offline chunks.
+const censusTools = createCensusTools(
+  () => import('@/features/census/public-components'),
+  () => import('@/app-shell/runtime/CensusEmailRuntimeBridge')
+);
+
 const renderApp = async () => {
   bootLogger.info('Rendering application');
   const { default: App } = await appModulePromise;
   appMounted = true;
   root.render(
     <React.StrictMode>
-      <App openingDay={openingDay} />
+      <CensusTools.Provider value={censusTools}>
+        <App openingDay={openingDay} />
+      </CensusTools.Provider>
     </React.StrictMode>
   );
 };

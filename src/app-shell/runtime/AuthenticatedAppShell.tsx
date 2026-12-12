@@ -13,7 +13,7 @@ import { AppProviders } from '@/components/AppProviders';
 import { AppRouter } from '@/app-shell/routing/AppRouter';
 import type { AppRouterShellState } from '@/app-shell/routing/appRouterController';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
-import { CensusEmailConfigModal, GlobalPatientSearchModal } from '@/app-shell/routing/LazyViews';
+import { useCensusTools } from './CensusTools';
 import { preloadModuleRoute } from '@/app-shell/routing/moduleRoutePreloader';
 import { CensusProvider } from '@/context/CensusContext';
 import { useRepositories } from '@/context/RepositoryContext';
@@ -93,12 +93,6 @@ const CensusConflictQuickActionFallback = () => (
   </button>
 );
 
-const AUTHENTICATED_OVERLAY_VIEWS = {
-  CensusEmailConfigModal,
-  GlobalPatientSearchModal,
-  ReminderModal,
-};
-
 const renderAuthenticatedModuleRouter = (ui: UseUIStateReturn, shell: AppRouterShellState) => (
   <AppRouter ui={ui} shell={shell} />
 );
@@ -109,6 +103,8 @@ interface AuthenticatedAppShellProps {
 }
 
 const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProps) => {
+  const tools = useCensusTools();
+  const overlayViews = React.useMemo(() => ({ ...tools.views, ReminderModal }), [tools]);
   useStalenessGuard();
   useClinicalChecklistBridge(auth);
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
@@ -234,7 +230,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
         <AppContent
           ui={ui}
           renderModuleRouter={renderAuthenticatedModuleRouter}
-          overlayViews={AUTHENTICATED_OVERLAY_VIEWS}
+          overlayViews={overlayViews}
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
           renderConflictQuickAction={renderConflictQuickAction}
