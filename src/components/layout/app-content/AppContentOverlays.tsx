@@ -7,6 +7,7 @@ import { useReminderCenter } from '@/context/reminderCenterContextContract';
 interface CensusEmailOverlayModalProps {
   isOpen: true;
   onClose: () => void;
+  onKeepLocal: () => void;
   recipients: AppContentRuntime['censusEmail']['recipients'];
   onRecipientsChange: AppContentRuntime['censusEmail']['setRecipients'];
   recipientLists: AppContentRuntime['censusEmail']['recipientLists'];
@@ -93,6 +94,7 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
           <CensusEmailConfigModal
             isOpen
             onClose={() => censusEmail.setShowEmailConfig(false)}
+            onKeepLocal={() => censusEmail.setShowEmailConfig(false, true)}
             recipients={censusEmail.recipients}
             onRecipientsChange={censusEmail.setRecipients}
             recipientLists={censusEmail.recipientLists}

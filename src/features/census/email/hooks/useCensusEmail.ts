@@ -99,19 +99,9 @@ export const useCensusEmail = ({
     canManageGlobalRecipientLists,
     areGlobalRecipientListsEnabled,
   } = resolveCensusEmailAccess(role, user, activeShowEmailConfig);
-  const setEnabledShowEmailConfig = useCallback(
-    (show: boolean) => {
-      if (!enabled) {
-        setShowEmailConfig(false);
-        return;
-      }
-      setShowEmailConfig(show);
-    },
-    [enabled]
-  );
-
   // ========== RECIPIENTS STATE ==========
   const {
+    flushRecipients,
     recipients,
     setRecipients,
     recipientLists,
@@ -131,6 +121,17 @@ export const useCensusEmail = ({
     enabled: areGlobalRecipientListsEnabled,
     user,
   });
+
+  const setEnabledShowEmailConfig = useCallback(
+    async (show: boolean, localOnly = false) => {
+      if (!show && enabled && !localOnly) {
+        const saving = flushRecipients();
+        if (saving && !(await saving)) return;
+      }
+      setShowEmailConfig(enabled && show);
+    },
+    [enabled, flushRecipients]
+  );
 
   // ========== MESSAGE STATE ==========
   // Message is always generated dynamically based on date and nurses

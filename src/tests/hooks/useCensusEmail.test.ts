@@ -53,6 +53,7 @@ describe('useCensusEmail', () => {
     } as unknown as ReturnType<typeof useConfirmDialog>);
 
     vi.mocked(useCensusEmailRecipientLists).mockReturnValue({
+      flushRecipients: vi.fn(),
       recipients: ['test@test.com'],
       setRecipients: vi.fn(),
       recipientLists: [],

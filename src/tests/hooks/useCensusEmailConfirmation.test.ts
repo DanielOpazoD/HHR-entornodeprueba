@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useCensusEmail } from '@/features/census/email/hooks/useCensusEmail';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+
+const storage = vi.hoisted(() => ({
+  settings: new Map<string, unknown>(),
+  load: vi.fn(),
+  save: vi.fn(),
+}));
+vi.mock('@/context/UIContext', () => ({ useConfirmDialog: () => ({}) }));
+vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
+  getSetting: async (key: string, fallback: unknown) => storage.settings.get(key) ?? fallback,
+  saveSetting: async (key: string, value: unknown) => storage.settings.set(key, value),
+}));
+vi.mock('@/services/email/emailRecipientListService', () => ({
+  CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST: { id: 'a', name: 'A' },
+  getGlobalEmailRecipientListsWithResult: storage.load,
+  saveGlobalEmailRecipientListWithResult: storage.save,
+}));
+
+const edited = ['keep@example.invalid'];
+const initial = [...edited, 'remove@example.invalid'];
+const other = ['night@example.invalid'];
+const user = { uid: 'synthetic', role: 'admin' };
+const tick = async (ms = 0) =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(ms);
+    await vi.dynamicImportSettled();
+  });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  storage.settings.clear();
+  const lists = [
+    { id: 'a', name: 'A', recipients: initial },
+    { id: 'b', name: 'B', recipients: other },
+  ];
+  storage.load.mockImplementation(async () => ({
+    status: 'success',
+    data: structuredClone(lists),
+    issues: [],
+  }));
+  storage.save.mockImplementation(async ({ listId, recipients }) => {
+    const list = lists.find(item => item.id === listId);
+    if (!list) throw new Error('Unexpected list');
+    list.recipients = recipients;
+    return { status: 'success', issues: [] };
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+const edit = async () => {
+  const { result } = renderHook(() =>
+    useCensusEmail({
+      record: null,
+      currentDateString: '2026-01-03',
+      selectedYear: 2026,
+      selectedMonth: 0,
+      selectedDay: 3,
+      nurseSignature: '',
+      user,
+      role: user.role,
+    })
+  );
+  await tick();
+  act(() => {
+    result.current.setShowEmailConfig(true);
+  });
+  await tick();
+  expect(result.current.recipients).toEqual(initial);
+  act(() => {
+    result.current.setRecipients(edited);
+  });
+  return result;
+};
+
+it.each([0, 100, 249, 250, 300])('confirms a removal at %i ms exactly once', async ms => {
+  const result = await edit();
+  await tick(ms);
+  const reads = storage.load.mock.calls.length;
+  act(() => {
+    result.current.setShowEmailConfig(false);
+  });
+  await tick(500);
+  expect(result.current.showEmailConfig).toBe(false);
+  expect(storage.load).toHaveBeenCalledTimes(reads);
+  expect(storage.save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ listId: 'a', recipients: edited })
+  );
+  act(() => {
+    result.current.setShowEmailConfig(true);
+  });
+  await tick();
+  expect(result.current.recipients).toEqual(edited);
+});
+
+it('flushes the original list before switching, including the cached selection', async () => {
+  const result = await edit();
+  act(() => {
+    result.current.setActiveRecipientListId('b');
+  });
+  await tick(500);
+  expect(result.current.recipients).toEqual(other);
+  act(() => {
+    result.current.setActiveRecipientListId('a');
+  });
+  await tick();
+  expect(result.current.recipients).toEqual(edited);
+  expect(storage.save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ listId: 'a', recipients: edited })
+  );
+});
+
+it('keeps the draft after a failed close and retries on the next confirmation', async () => {
+  const result = await edit();
+  storage.save.mockRejectedValueOnce(new Error('offline'));
+  act(() => {
+    result.current.setShowEmailConfig(false);
+  });
+  await tick(500);
+  expect(result.current.showEmailConfig).toBe(true);
+  expect(result.current.recipientsSyncError).toBeTruthy();
+  expect(storage.settings.get('censusEmailRecipients')).toEqual(edited);
+  act(() => {
+    result.current.setShowEmailConfig(false);
+  });
+  await tick();
+  expect(result.current.showEmailConfig).toBe(false);
+  expect(storage.save).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a local draft across close and reopen without silently publishing it', async () => {
+  const result = await edit();
+  storage.save.mockRejectedValueOnce(new Error('offline'));
+  act(() => {
+    result.current.setShowEmailConfig(false);
+  });
+  await tick(500);
+  const reads = storage.load.mock.calls.length;
+  act(() => {
+    result.current.setShowEmailConfig(false, true);
+  });
+  await tick(500);
+  expect(result.current.showEmailConfig).toBe(false);
+  act(() => {
+    result.current.setShowEmailConfig(true);
+  });
+  await tick(500);
+  expect(storage.settings.get('censusEmailRecipients')).toEqual(edited);
+  expect(result.current.recipients).toEqual(edited);
+  expect(storage.load).toHaveBeenCalledTimes(reads);
+  expect(storage.save).toHaveBeenCalledTimes(1);
+  act(() => {
+    result.current.setShowEmailConfig(false);
+  });
+  await tick();
+  expect(result.current.showEmailConfig).toBe(false);
+  expect(storage.save).toHaveBeenCalledTimes(2);
+});
+
+it('shares a slow save with confirmation and ignores its result after a session change', async () => {
+  const result = await edit();
+  let finish!: () => void;
+  storage.save.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = () => resolve({ status: 'success', issues: [] });
+      })
+  );
+  await tick(260);
+  act(() => {
+    result.current.setShowEmailConfig(false);
+  });
+  await tick();
+  expect(result.current.showEmailConfig).toBe(true);
+  expect(storage.save).toHaveBeenCalledTimes(1);
+  act(() => setSessionGeneration('synthetic-replacement'));
+  await tick();
+  finish();
+  await tick();
+  expect(result.current.recipients).not.toEqual(edited);
+  act(() => setSessionGeneration(null));
+});
