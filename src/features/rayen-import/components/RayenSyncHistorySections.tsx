@@ -75,7 +75,9 @@ const TechnicalMetadata: React.FC<{ event: RayenSyncEvent }> = ({ event }) => {
 export const RayenSyncClinicalSection: React.FC<{
   event: RayenSyncEvent;
   targetDate?: string | null;
-}> = ({ event, targetDate }) => {
+  summary: string | null;
+  children?: React.ReactNode;
+}> = ({ event, targetDate, summary, children }) => {
   const [technicalOpen, setTechnicalOpen] = React.useState(false);
   const censusDate = event.sourceDate ?? targetDate;
   const coverage = presentRayenCoverage(
@@ -84,29 +86,36 @@ export const RayenSyncClinicalSection: React.FC<{
     event.status === 'applied'
   );
   return (
-    <section aria-label="Datos clínicos" className="mt-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section
+      aria-label="Datos clínicos"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]"
+    >
+      <span className="text-xs font-medium text-slate-800">{summary}</span>
+      {event.status !== 'failed' && (
         <span
           className={
             coverage.tone === 'success'
-              ? `text-xs ${SYNC_TONE_INFO_VARIANT.ok.text}`
+              ? SYNC_TONE_INFO_VARIANT.ok.text
               : coverage.tone === 'warning'
-                ? `text-sm font-semibold ${SYNC_TONE.review.text}`
-                : 'text-sm text-slate-500'
+                ? `font-semibold ${SYNC_TONE.review.text}`
+                : 'text-slate-500'
           }
         >
-          Cobertura clínica: {coverage.label}
+          {event.coverage?.total
+            ? `Cobertura ${event.coverage.completed}/${event.coverage.total}`
+            : coverage.label}
         </span>
-      </div>
+      )}
+      {children}
       <RayenSyncStructuralReviewDetail review={event.structuralReview} censusDate={censusDate} />
       {event.coverage &&
         (event.coverage.errors > 0 ||
           event.coverage.sourceErrors > 0 ||
           Boolean(event.coverage.issues?.length)) && (
           <details
-            className={`mt-2 rounded-lg border px-2.5 py-2 text-sm leading-relaxed ${SYNC_TONE.review.surface}`}
+            className={`w-full rounded-md border px-2.5 py-1.5 text-xs leading-relaxed ${SYNC_TONE.review.surface}`}
           >
-            <summary className="cursor-pointer font-bold">
+            <summary className="cursor-pointer font-semibold">
               Qué quedó pendiente en la información clínica
             </summary>
             {event.coverage.issues?.length ? (
@@ -137,10 +146,10 @@ export const RayenSyncClinicalSection: React.FC<{
 
       <details
         data-testid="rayen-sync-technical-report"
-        className="mt-1 text-xs text-slate-500"
+        className="ml-auto text-slate-500 open:w-full"
         onToggle={event => setTechnicalOpen(event.currentTarget.open)}
       >
-        <summary className="cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
+        <summary className="ml-auto w-fit cursor-pointer font-medium hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
           Reporte técnico
         </summary>
         <TechnicalMetadata event={event} />

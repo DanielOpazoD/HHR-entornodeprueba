@@ -74,14 +74,12 @@ export const UpcChecklistCell: React.FC<UpcChecklistCellProps> = ({
         }
         aria-haspopup="dialog"
         className={clsx(
-          'inline-flex min-h-8 min-w-8 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 text-[10px] font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700',
-          !reviewReason && 'min-w-[56px]',
+          'inline-flex min-h-8 flex-col items-center justify-center gap-0.5 rounded-md py-1 text-[10px] font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-teal-700',
+          reviewReason ? 'min-w-8 px-1' : '@container w-full max-w-12',
           readOnly && 'cursor-default',
-          reviewReason
-            ? 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-            : label
-              ? clsx(colors.text, colors.bg, !readOnly && 'hover:opacity-80')
-              : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+          !reviewReason && label
+            ? clsx(colors.text, colors.bg, !readOnly && 'hover:opacity-80')
+            : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
         )}
         title={
           readOnlyReason ||
@@ -95,7 +93,7 @@ export const UpcChecklistCell: React.FC<UpcChecklistCellProps> = ({
         {reviewReason ? (
           <ClipboardList size={15} aria-hidden="true" />
         ) : !label ? (
-          <span>Sin criterios</span>
+          <span className="@max-[41px]:text-[9px] @max-[41px]:tracking-tighter">Sin criterios</span>
         ) : null}
       </button>
     </td>

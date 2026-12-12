@@ -10,11 +10,9 @@ import {
   buildExamRequestFormColumns,
 } from '@/features/census/components/exam-request/examRequestModalController';
 import {
-  buildImagingClosedState,
-  buildImagingDialogShellModel,
+  buildImagingFormPatient,
   IMAGING_DOCUMENT_OPTIONS,
   resolveImagingCanvasIntent,
-  runImagingPrintAction,
 } from '@/features/census/components/imaging-request/imagingRequestDialogController';
 import { moaScenes } from '@/features/census/components/moa/MoaSequence';
 import { parseMoaCatalog } from '@/features/census/components/moa/moaCatalog';
@@ -33,7 +31,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('deviceSelectorMutationController', () => {
   describe('deviceSelectorMutationController', () => {
@@ -205,44 +203,29 @@ describe('imagingRequestDialogController', () => {
   } as PatientData;
 
   describe('imagingRequestDialogController', () => {
-    it('builds shell data and exposes the static document catalog', () => {
-      const shell = buildImagingDialogShellModel(mockPatient);
-
-      expect(shell.title).toBe('Solicitud de Imágenes');
-      expect(shell.subtitle).toBe('Paciente Imagen');
-      expect(IMAGING_DOCUMENT_OPTIONS).toHaveLength(3);
+    it('keeps document choices separate from the census diagnosis and respects an explicit empty edit', () => {
+      expect(IMAGING_DOCUMENT_OPTIONS.map(doc => doc.id)).toEqual([
+        'solicitud',
+        'encuesta',
+        'consentimiento',
+      ]);
+      const patient = { ...mockPatient, cie10Description: 'CIE-10 de prueba' };
+      expect(buildImagingFormPatient(patient)).toBe(patient);
+      expect(buildImagingFormPatient(patient, '')).toMatchObject({
+        pathology: '',
+        cie10Description: '',
+      });
+      expect(patient.pathology).toBe('Colelitiasis');
     });
 
-    it('builds the closed state and canvas intent', () => {
-      const closedState = buildImagingClosedState();
+    it('builds the canvas intent for both tools', () => {
       const crossIntent = resolveImagingCanvasIntent('solicitud', 'cross', { x: 10, y: 20 });
       const textIntent = resolveImagingCanvasIntent('encuesta', 'text', { x: 30, y: 40 });
 
-      expect(closedState.marks).toEqual([]);
-      expect(closedState.toolMode).toBe('cross');
       expect(crossIntent.nextMark).toEqual({ x: 10, y: 20 });
       expect(crossIntent.nextActiveText).toBeNull();
       expect(textIntent.nextMark).toBeUndefined();
       expect(textIntent.nextActiveText).toEqual({ x: 30, y: 40, text: '' });
-    });
-
-    it('routes print actions by selected document', async () => {
-      const printImagingRequestForm = vi.fn();
-      const printImagingEncuestaForm = vi.fn();
-      const printConsentimientoForm = vi.fn();
-      const marks = [{ x: 10, y: 20 }];
-
-      await runImagingPrintAction(
-        { printImagingRequestForm, printImagingEncuestaForm, printConsentimientoForm },
-        'consentimiento',
-        mockPatient,
-        'Dr. Test',
-        marks
-      );
-
-      expect(printConsentimientoForm).toHaveBeenCalledWith(mockPatient, 'Dr. Test', marks);
-      expect(printImagingRequestForm).not.toHaveBeenCalled();
-      expect(printImagingEncuestaForm).not.toHaveBeenCalled();
     });
   });
 });

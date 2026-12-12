@@ -351,6 +351,62 @@ test('keeps the clinical explorer legible at 13-inch 100% and 125% and returns t
     .toBe('R1');
 });
 
+test('edits imaging fields on the paper and keeps marks scoped to each template', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1423, height: 814 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedVisualCensus(page);
+  await installSavedSicSignature(page, MOCK_USERS.admin.uid, true);
+  await page.goto(`/?date=${DATE}`);
+  await openExplorerFromBed(page, 'R1');
+  const radiology = page.getByRole('button', { name: 'Radiología', exact: true });
+  await radiology.click();
+  const dialog = page.getByTestId('imaging-request-modal');
+  const sheet = dialog.getByTestId('imaging-sheet');
+  const diagnosis = sheet.getByRole('textbox', { name: 'Diagnóstico' });
+  const physician = sheet.getByRole('textbox', { name: 'Médico solicitante' });
+  await expect(dialog.getByText(PATIENT, { exact: true })).toHaveCount(1);
+  await expect(dialog).toBeInViewport({ ratio: 0.99 });
+  const original = await diagnosis.inputValue();
+  await diagnosis.click();
+  await diagnosis.fill('Control de prueba');
+  await diagnosis.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Deshacer' })).toHaveCount(0);
+  const cross = dialog.getByRole('button', { name: 'Cruz', exact: true });
+  await expect(cross).toHaveAttribute('aria-pressed', 'false');
+  await sheet.click({ position: { x: 80, y: 290 } });
+  await expect(dialog.getByRole('button', { name: 'Deshacer' })).toHaveCount(0);
+  await cross.click();
+  await sheet.click({ position: { x: 80, y: 290 } });
+  await expect(dialog.getByText('1 marca', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Médico solicitante' }).click();
+  await expect(physician).toBeFocused();
+  await expect(physician).toBeInViewport();
+  await physician.fill('Dra. Sintética');
+  await dialog.getByRole('button', { name: 'Encuesta de contraste' }).click();
+  await expect(cross).toHaveAttribute('aria-pressed', 'false');
+  await expect(diagnosis).toHaveValue('Control de prueba');
+  await expect(physician).toHaveValue('Dra. Sintética');
+  await expect(dialog.getByRole('button', { name: 'Deshacer' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Solicitud', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(dialog.getByText('1 marca', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cerrar modal' }).click();
+  await radiology.click();
+  await expect(diagnosis).toHaveValue(original);
+  await expect(physician).toHaveValue('');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(sheet).toBeInViewport();
+  const width = () => sheet.evaluate(el => el.clientWidth);
+  const fitted = await width();
+  expect(fitted).toBeLessThanOrEqual(390);
+  await dialog.getByRole('button', { name: 'Ampliar planilla' }).click();
+  expect(await width()).toBeGreaterThan(fitted);
+  await dialog.getByRole('button', { name: 'Ajustar al ancho' }).click();
+  expect(await width()).toBe(fitted);
+});
+
 test('keeps a fully marked laboratory order visible and positions each image independently', async ({
   page,
 }) => {

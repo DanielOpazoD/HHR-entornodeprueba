@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CheckCheck, ChevronRight, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { Check, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useDailyRecordBeds } from '@/context/DailyRecordContext';
@@ -52,6 +52,7 @@ const UpcRound: React.FC<
   const [message, setMessage] = useState('');
   const [retry, setRetry] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const initialPatient = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const pending = useRef<Record<string, UpcRoundEvaluation>>({});
@@ -87,10 +88,6 @@ const UpcRound: React.FC<
     const draft = drafts[row.key];
     return draft?.row.episodeIdentity === row.episodeIdentity ? draft : undefined;
   };
-  const selectedIndex = selectedRow ? rows.indexOf(selectedRow) : -1;
-  const nextPending = [...rows.slice(selectedIndex + 1), ...rows.slice(0, selectedIndex)].find(
-    row => row.pendingReason && !currentDraft(row)
-  );
   const confirmedCount = rows.filter(row => !row.pendingReason && !currentDraft(row)).length;
   const subjectOf = (row: UpcClassificationRow) =>
     row.isCrib ? beds?.[row.bedId]?.clinicalCrib : beds?.[row.bedId];
@@ -196,12 +193,22 @@ const UpcRound: React.FC<
     <BaseModal
       isOpen
       onClose={requestClose}
-      title={`Clasificación UPC · ${confirmedCount} de ${rows.length} ${rows.length === 1 ? 'confirmada' : 'confirmadas'}`}
+      initialFocusRef={initialPatient}
+      title={
+        <>
+          Clasificación UPC{' '}
+          <span className="block text-xs font-medium text-slate-500 sm:ml-1 sm:inline-block">
+            <span className="max-sm:sr-only">·</span> {confirmedCount} de {rows.length}{' '}
+            {rows.length === 1 ? 'confirmada' : 'confirmadas'}
+          </span>
+        </>
+      }
       icon={<ShieldCheck aria-hidden="true" />}
-      headerIconColor="text-medical-700"
+      headerIconColor="text-teal-700"
       size="5xl"
       closeOnBackdrop
-      bodyClassName="p-0"
+      className="flex max-h-[calc(100dvh-2rem)] flex-col [&>div:first-child]:shrink-0 [&>div:first-child]:py-2"
+      bodyClassName="flex min-h-0 max-h-none flex-col"
     >
       {message && (
         <p
@@ -212,19 +219,26 @@ const UpcRound: React.FC<
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[340px_1fr]">
-        <ul className="min-h-0 overflow-y-auto border-b border-slate-200 md:border-b-0 md:border-r">
+      <div className="grid min-h-0 grid-cols-1 overflow-hidden md:max-h-[min(72dvh,30rem)] md:grid-cols-[minmax(310px,34%)_1fr] max-md:grid-rows-[auto_minmax(0,1fr)]">
+        <ul className="min-h-0 overflow-y-auto overscroll-contain border-b border-slate-200 max-md:max-h-[25dvh] md:border-b-0 md:border-r">
           {rows.map(row => (
             <UpcClassificationRowItem
               key={row.key}
               row={row}
               isSelected={row.key === selectedRow?.key}
+              buttonRef={row.key === selectedRow?.key ? initialPatient : undefined}
               draft={currentDraft(row)}
               canEdit={canEdit}
               saving={isSaving}
-              onToggleMark={() =>
-                editDraft(row, draft => ({ ...draft, noCriteria: !draft.noCriteria }))
-              }
+              onToggleMark={checked => {
+                selectRow(row.key);
+                // Desmarcar tras quitar el último criterio recupera la evaluación guardada.
+                editDraft(row, draft =>
+                  !checked && !draft.noCriteria
+                    ? createUpcRowDraft(row, draft.previousChecklist)
+                    : { ...draft, noCriteria: checked }
+                );
+              }}
               onSelect={selectRow}
             />
           ))}
@@ -235,10 +249,10 @@ const UpcRound: React.FC<
           )}
         </ul>
 
-        <div className="flex min-h-0 flex-col items-stretch overflow-y-auto p-3">
+        <div key={selection.visit} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain">
           {selectedRow && selectedPatient && selectedDraft ? (
             <UpcBedCriteriaDraftPanel
-              key={`${selectedRow.key}:${selectedRow.episodeIdentity}:${selection.visit}`}
+              key={`${selectedRow.key}:${selectedRow.episodeIdentity}`}
               row={selectedRow}
               criteria={selectedDraft.noCriteria ? { uci: [], uti: [] } : selectedDraft}
               readOnly={!canEdit}
@@ -256,15 +270,7 @@ const UpcRound: React.FC<
         </div>
       </div>
 
-      <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-4 py-3">
-        <button
-          type="button"
-          onClick={() => nextPending && selectRow(nextPending.key)}
-          disabled={!nextPending || isSaving}
-          className="mr-auto inline-flex min-h-8 items-center gap-1 rounded px-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-600 disabled:text-slate-400"
-        >
-          Siguiente pendiente <ChevronRight size={14} aria-hidden="true" />
-        </button>
+      <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-4 py-2.5">
         <span className="sr-only" role="status">
           {selectedRow && `Cama seleccionada: ${selectedRow.bedName}, ${selectedRow.patientName}`}
         </span>
@@ -280,12 +286,12 @@ const UpcRound: React.FC<
           type="button"
           onClick={() => void confirmChanges()}
           disabled={isSaving || selectedCount === 0 || !canEdit}
-          className="inline-flex items-center gap-1.5 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-teal-50 disabled:text-teal-800 disabled:shadow-none disabled:ring-1 disabled:ring-inset disabled:ring-emerald-200"
+          className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
         >
           {isSaving ? (
             <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
           ) : (
-            <CheckCheck size={13} aria-hidden="true" />
+            <Check size={14} aria-hidden="true" />
           )}
           {isSaving
             ? 'Confirmando…'

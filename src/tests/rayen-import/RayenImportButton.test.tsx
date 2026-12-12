@@ -125,7 +125,7 @@ describe('RayenImportButton', () => {
     await screen.findByTestId('rayen-sync-history-modal');
     expect(screen.getByRole('dialog', { name: 'Historial de sincronización · hoy' })).toBeVisible();
     expect(screen.getByText('Daniel Opazo')).toBeInTheDocument();
-    expect(screen.getByText('Cobertura clínica: 10/10 completa')).toBeInTheDocument();
+    expect(screen.getByText('Cobertura 10/10')).toBeInTheDocument();
     expect(
       screen.getByText('Ext. v0.6.0 · Conexiones al iniciar: Ficha ✓ · Camas ✓')
     ).toBeInTheDocument();
@@ -424,7 +424,7 @@ describe('RayenImportButton', () => {
     expect(historyButton).toHaveAttribute('title', 'Historial de sincronización · 1 evento');
     fireEvent.click(historyButton);
     expect(screen.getByRole('dialog', { name: 'Historial de sincronización · hoy' })).toBeVisible();
-    expect(screen.getByText('1 ingresos · 2 actualizaciones')).toBeInTheDocument();
+    expect(screen.getByText('1 ingreso · 2 actualizaciones')).toBeInTheDocument();
     expect(screen.getByText('Por completar')).toBeInTheDocument();
     expect(screen.getAllByText(/1 paciente por completar/).length).toBeGreaterThan(0);
     expect(

@@ -222,8 +222,8 @@ describe('RayenSyncHistoryModal.staffing', () => {
 
       expect(screen.queryByTestId('rayen-staffing-observation')).not.toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Enfermería y TENS' })).not.toBeInTheDocument();
-      expect(screen.getByText('Duración 2 min')).toBeVisible();
-      expect(screen.getByText(/Cobertura clínica: 12\/12 completa/)).toBeVisible();
+      expect(screen.getByTitle('Duración')).toHaveTextContent('Duración 2 min');
+      expect(screen.getByText(/Cobertura 12\/12/)).toBeVisible();
     });
 
     it('does not render staffing evidence in the census history', () => {

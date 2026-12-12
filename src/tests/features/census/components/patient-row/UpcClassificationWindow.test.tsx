@@ -42,7 +42,7 @@ beforeEach(() => {
   mocks.loadPatientUpcHistory.mockClear();
 });
 
-const quickButtons = () => screen.getAllByRole('button', { name: /Sin criterios UPC/i });
+const quickCheckboxes = () => screen.getAllByRole('checkbox', { name: /Sin criterios UPC/i });
 const date = '2026-09-15';
 const signedR1 = () =>
   DataFactory.createMockPatient('R1', {
@@ -60,14 +60,15 @@ const signedR1 = () =>
   });
 
 describe('UpcClassificationWindow', () => {
-  it('opens on the first pending subject, skips saved rows and drafts, and wraps without writing', async () => {
+  it('opens on the first pending subject and preserves drafts when selecting other beds', async () => {
     mocks.beds = {
       ...mocks.beds,
       R1: signedR1(),
       R4: DataFactory.createMockPatient('R4', { patientName: 'Paciente R4' }),
     };
     render(<UpcClassificationWindow currentDateString={date} onClose={vi.fn()} />);
-    const next = screen.getByRole('button', { name: 'Siguiente pendiente' });
+    expect(screen.queryByText('Siguiente pendiente')).toBeNull();
+    expect(screen.queryByText('Evaluar')).toBeNull();
     const selection = (id: string) =>
       screen.getByRole('button', { name: new RegExp('^' + id + '.*Paciente') });
     expect(screen.getByRole('dialog')).toHaveAccessibleName(
@@ -75,15 +76,18 @@ describe('UpcClassificationWindow', () => {
     );
     expect(selection('R1')).toHaveAccessibleDescription(/Confirmada.*Sin criterios.*09:42/);
     expect(selection('R3')).toHaveAttribute('aria-current', 'true');
-    fireEvent.click(next);
+    fireEvent.click(selection('R4'));
     expect(selection('R4')).toHaveAttribute('aria-current', 'true');
-    fireEvent.click(next);
+    fireEvent.click(selection('R3'));
     expect(selection('R3')).toHaveAttribute('aria-current', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar sin criterios UPC en R3' }));
+    const noCriteria = screen.getByRole('checkbox', { name: 'Sin criterios UPC en R3' });
+    expect(noCriteria).not.toBeChecked();
+    fireEvent.click(noCriteria);
+    expect(noCriteria).toBeChecked();
     expect(selection('R3')).toHaveAccessibleDescription(/Borrador · Sin criterios/);
-    fireEvent.click(next);
+    fireEvent.click(selection('R4'));
     expect(selection('R4')).toHaveAttribute('aria-current', 'true');
-    expect(next).toBeDisabled();
+    expect(noCriteria).toBeChecked();
     fireEvent.click(screen.getByRole('checkbox', { name: UPC_UCI_CRITERIA[0].label }));
     expect(selection('R4')).toHaveAccessibleDescription(/Borrador · UCI/);
     expect(screen.getByRole('dialog')).toHaveAccessibleName(
@@ -92,6 +96,77 @@ describe('UpcClassificationWindow', () => {
     expect(mocks.confirmUpcRound).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambios (2)' }));
     await waitFor(() => expect(mocks.confirmUpcRound).toHaveBeenCalledTimes(1));
+  });
+
+  it('follows the quick mark and shows the current UPC level in the same slot per patient', () => {
+    render(<UpcClassificationWindow currentDateString={date} onClose={vi.fn()} />);
+    const first = screen.getByRole('button', { name: /^R1.*Paciente/ });
+    const next = screen.getByRole('button', { name: /^R3.*Paciente/ });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sin criterios UPC en R3' }));
+    expect(first).not.toHaveAttribute('aria-current');
+    expect(next).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('region', { name: /Checklist/ })).toHaveTextContent('Criterios· R3');
+    const uti = screen.getByRole('checkbox', { name: UPC_UTI_CRITERIA[0].label });
+    const uci = screen.getByRole('checkbox', { name: UPC_UCI_CRITERIA[0].label });
+    fireEvent.click(uti);
+    expect(next.closest('li')).toHaveTextContent('UPC-UTI');
+    expect(next.closest('li')).not.toHaveTextContent('Sin criterios');
+    fireEvent.click(uci);
+    expect(next.closest('li')).toHaveTextContent('UPC-UCI');
+    fireEvent.click(uci);
+    expect(next.closest('li')).toHaveTextContent('UPC-UTI');
+    fireEvent.click(uti);
+    expect(screen.getByRole('checkbox', { name: 'Sin criterios UPC en R3' })).not.toBeChecked();
+    expect(first).toHaveAccessibleDescription(/Pendiente/);
+    expect(mocks.confirmUpcRound).not.toHaveBeenCalled();
+  });
+
+  it('keeps clearing reversible, including while reviewing the history', async () => {
+    render(<UpcClassificationWindow currentDateString={date} onClose={vi.fn()} />);
+    const mark = () => screen.getByRole('checkbox', { name: 'Sin criterios UPC en R1' });
+    const clear = () => screen.getByRole('button', { name: 'Marcar sin criterios UPC en R1' });
+    const criterion = () => screen.getByRole('checkbox', { name: UPC_UCI_CRITERIA[0].label });
+    fireEvent.click(criterion());
+    fireEvent.click(clear());
+    expect(mark()).toBeChecked();
+    expect(criterion()).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+    await screen.findByText(/No hay evaluaciones UPC guardadas/);
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a criterios' }));
+    expect(mark()).toBeChecked();
+    fireEvent.click(mark());
+    expect(criterion()).toBeChecked();
+    fireEvent.click(clear());
+    fireEvent.click(criterion());
+    expect(screen.getByText('UPC-UCI')).toBeVisible();
+    expect(criterion()).toBeChecked();
+    expect(mocks.confirmUpcRound).not.toHaveBeenCalled();
+  });
+
+  it('shows the saved level and restores it when undoing removal of the last criterion', () => {
+    const patient = signedR1();
+    mocks.beds = {
+      R1: {
+        ...patient,
+        isUPC: true,
+        upcChecklist: {
+          ...patient.upcChecklist,
+          utiCriteria: [UPC_UTI_CRITERIA[0].id],
+          classification: 'UPC_UTI',
+        },
+      },
+    };
+    render(<UpcClassificationWindow currentDateString={date} onClose={vi.fn()} />);
+    const criterion = () => screen.getByRole('checkbox', { name: UPC_UTI_CRITERIA[0].label });
+    expect(screen.getByText('UPC-UTI')).toBeVisible();
+    fireEvent.click(criterion());
+    const mark = screen.getByRole('checkbox', { name: 'Sin criterios UPC en R1' });
+    expect(mark).toBeChecked();
+    fireEvent.click(mark);
+    expect(screen.getByText('UPC-UTI')).toBeVisible();
+    expect(criterion()).toBeChecked();
+    expect(screen.getByRole('button', { name: /Confirmar cambios/ })).toBeDisabled();
+    expect(mocks.confirmUpcRound).not.toHaveBeenCalled();
   });
 
   it('honors an explicit confirmed bed and keeps the attached crib independently pending', () => {
@@ -107,13 +182,15 @@ describe('UpcClassificationWindow', () => {
     const mother = screen.getByRole('button', { name: /^R1.*Paciente R1/ });
     expect(mother).toHaveAttribute('aria-current', 'true');
     expect(screen.queryByText('Ver detalle')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Marcar sin criterios UPC en R1' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente pendiente' }));
+    expect(screen.queryByRole('checkbox', { name: 'Sin criterios UPC en R1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /cuna clínica.*Recién nacido/ }));
     expect(screen.getByRole('button', { name: /cuna clínica.*Recién nacido/ })).toHaveAttribute(
       'aria-current',
       'true'
     );
-    expect(screen.getByRole('button', { name: 'Siguiente pendiente' })).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: /Sin criterios UPC en R1 · cuna clínica/ })
+    ).not.toBeChecked();
   });
 
   it('keeps completed and empty rounds available for consultation', () => {
@@ -126,13 +203,13 @@ describe('UpcClassificationWindow', () => {
       'Clasificación UPC · 1 de 1 confirmada'
     );
     expect(screen.getByRole('button', { name: /^R1.*Paciente/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Siguiente pendiente' })).toBeDisabled();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     mocks.beds = {};
     rerender(ui());
     expect(screen.getByRole('dialog')).toHaveAccessibleName(
       'Clasificación UPC · 0 de 0 confirmadas'
     );
-    expect(screen.getByRole('button', { name: 'Siguiente pendiente' })).toBeDisabled();
+    expect(screen.getByText(/No hay pacientes en camas clasificables/)).toBeVisible();
   });
   it('lists only the occupied classifiable beds', () => {
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />);
@@ -149,7 +226,7 @@ describe('UpcClassificationWindow', () => {
   it('does not write until the round is confirmed', async () => {
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />);
 
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
 
     expect(mocks.confirmUpcRound).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -172,7 +249,7 @@ describe('UpcClassificationWindow', () => {
     const onClose = vi.fn();
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={onClose} />);
 
-    quickButtons().forEach(button => fireEvent.click(button));
+    quickCheckboxes().forEach(button => fireEvent.click(button));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambios (2)' }));
 
     await waitFor(() => expect(mocks.confirmUpcRound).toHaveBeenCalledTimes(1));
@@ -184,7 +261,7 @@ describe('UpcClassificationWindow', () => {
     const onClose = vi.fn();
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={onClose} />);
 
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar modal' }));
 
     expect(onClose).not.toHaveBeenCalled();
@@ -197,7 +274,7 @@ describe('UpcClassificationWindow', () => {
     const onClose = vi.fn();
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={onClose} />);
 
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(mocks.confirmUpcRound).not.toHaveBeenCalled();
@@ -234,7 +311,7 @@ describe('UpcClassificationWindow', () => {
     const cribRow = screen.getByText('R1 · cuna clínica').closest('li');
     expect(cribRow).not.toBeNull();
     fireEvent.click(
-      within(cribRow as HTMLElement).getByRole('button', { name: /Sin criterios UPC/i })
+      within(cribRow as HTMLElement).getByRole('checkbox', { name: /Sin criterios UPC/i })
     );
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('button', { name: 'Confirmar cambios (1)' })).toBeEnabled();
@@ -269,7 +346,7 @@ describe('UpcClassificationWindow', () => {
     const { rerender } = render(
       <UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />
     );
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
 
     mocks.beds = {
       ...mocks.beds,
@@ -294,7 +371,7 @@ describe('UpcClassificationWindow', () => {
   it('recovers from a rejected write and leaves confirmation available', async () => {
     mocks.confirmUpcRound.mockRejectedValueOnce(new Error('network'));
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />);
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambios (1)' }));
 
     const retry = await screen.findByRole('button', { name: 'Reintentar confirmación (1)' });
@@ -308,14 +385,14 @@ describe('UpcClassificationWindow', () => {
   it('rebuilds failed records when the criteria or marked beds change', async () => {
     mocks.confirmUpcRound.mockResolvedValueOnce(false);
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />);
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambios (1)' }));
     await screen.findByRole('button', { name: 'Reintentar confirmación (1)' });
 
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     fireEvent.click(screen.getByRole('button', { name: /^R1.*Paciente R1/ }));
     fireEvent.click(screen.getAllByLabelText(UPC_UCI_CRITERIA[0].label)[0]);
-    fireEvent.click(quickButtons()[1]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sin criterios UPC en R3' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambios (2)' }));
 
     await waitFor(() => expect(mocks.confirmUpcRound).toHaveBeenCalledTimes(2));
@@ -342,7 +419,7 @@ describe('UpcClassificationWindow', () => {
     expect(screen.getByRole('button', { name: 'Confirmando…' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmando…' }));
     expect(mocks.confirmUpcRound).toHaveBeenCalledTimes(1);
-    expect(quickButtons().every(button => button.hasAttribute('disabled'))).toBe(true);
+    expect(quickCheckboxes().every(button => button.hasAttribute('disabled'))).toBe(true);
     expect(screen.getByRole('button', { name: /^R1.*Paciente R1/ })).toBeDisabled();
     expect(screen.getAllByLabelText(UPC_UCI_CRITERIA[0].label)[0]).toBeDisabled();
 
@@ -377,7 +454,7 @@ describe('UpcClassificationWindow', () => {
   it('uses the signed-in user directly and opens the detail in the same window', () => {
     render(<UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />);
 
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     expect(screen.getByRole('button', { name: 'Confirmar cambios (1)' })).toBeEnabled();
     expect(screen.queryByLabelText(/Enfermero responsable/i)).toBeNull();
     expect(screen.queryByText(/marca sin criterios o ajusta/i)).toBeNull();
@@ -398,14 +475,14 @@ describe('UpcClassificationWindow', () => {
         onClose={vi.fn()}
       />
     );
-    expect(screen.queryByRole('button', { name: /marcar sin criterios UPC/i })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /sin criterios UPC/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Confirmar cambios' })).toBeDisabled();
   });
 
   it('keeps the other draft for review when a marked bed becomes vacant', async () => {
     const ui = <UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />;
     const { rerender } = render(ui);
-    quickButtons().forEach(button => fireEvent.click(button));
+    quickCheckboxes().forEach(button => fireEvent.click(button));
     delete mocks.beds.R1;
     mocks.beds = { ...mocks.beds };
     rerender(<UpcClassificationWindow currentDateString="2026-09-15" onClose={vi.fn()} />);
@@ -422,7 +499,7 @@ describe('UpcClassificationWindow', () => {
       <UpcClassificationWindow currentDateString="2026-09-15" onClose={onClose} />
     );
     const { rerender } = render(renderRound());
-    fireEvent.click(quickButtons()[0]);
+    fireEvent.click(quickCheckboxes()[0]);
     const previous = {
       uciCriteria: ['uci_vmi'],
       utiCriteria: [],

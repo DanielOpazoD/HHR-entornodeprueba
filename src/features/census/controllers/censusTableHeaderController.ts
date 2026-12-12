@@ -34,7 +34,7 @@ export const CENSUS_HEADER_COLUMNS: readonly CensusHeaderColumnDefinition[] = [
   { key: 'name', label: 'Paciente' },
   {
     key: 'access',
-    label: 'Accesos',
+    label: '',
     title: 'Ficha clínica, laboratorio, imágenes y documentos del paciente',
     // Buttons only: print collapses the column to zero width (censusLayout.css) instead of
     // removing it, so the blocked and empty rows' colSpans still count it.

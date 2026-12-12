@@ -94,6 +94,20 @@ describe('imaging request PDFs · patient fields', () => {
     }
   );
 
+  it('prints the day, month and year between the slashes of the contrast questionnaire', async () => {
+    const patient = DataFactory.createMockPatient('R1', { birthDate: '1985-08-27' });
+    const items = await readTextItems(await fillImagingEncuestaForm(patient));
+    for (const [text, left, right] of [
+      ['27', 163, 179],
+      ['08', 184, 200],
+      ['1985', 205, 227],
+    ] as const) {
+      const item = items.find(entry => entry.text === text);
+      expect(item?.x).toBeGreaterThanOrEqual(left);
+      expect(item!.x + item!.width).toBeLessThanOrEqual(right);
+    }
+  });
+
   it('generates all three documents when the diagnosis spans several lines', async () => {
     const patient = DataFactory.createMockPatient('R3', {
       patientName: 'Tiare Rapu',
@@ -102,9 +116,27 @@ describe('imaging request PDFs · patient fields', () => {
 
     for (const fill of [fillImagingRequestForm, fillImagingEncuestaForm, fillConsentimientoForm]) {
       const items = await readTextItems(await fill(patient, 'Dra. Sintética Prueba'));
-      expect(items.map(item => item.text)).toEqual(
-        expect.arrayContaining(['NEUMONÍA', 'CONTROL RADIOLÓGICO'])
-      );
+      expect(items.map(item => item.text)).toContain('NEUMONÍA CONTROL RADIOLÓGICO');
+    }
+  });
+
+  it.each([
+    ['solicitud', fillImagingRequestForm, SOLICITUD_FIELD_COORDS],
+    ['encuesta', fillImagingEncuestaForm, ENCUESTA_FIELD_COORDS],
+    ['consentimiento', fillConsentimientoForm, CONSENTIMIENTO_FIELD_COORDS],
+  ])('fits edited diagnosis and physician into their %s lines', async (_document, fill, fields) => {
+    const diagnosis =
+      'DIAGNÓSTICO SINTÉTICO DE PRUEBA CON DESCRIPCIÓN EXTENSA PARA VERIFICAR EL AJUSTE COMPLETO DE LA LÍNEA';
+    const physician = 'DRA. NOMBRE SINTÉTICO PRIMER APELLIDO SEGUNDO APELLIDO';
+    const patient = DataFactory.createMockPatient('R1', { pathology: diagnosis });
+    const items = await readTextItems(await fill(patient, physician));
+    for (const [text, field] of [
+      [diagnosis, fields.diagnostico],
+      [physician, fields.medicoTratante],
+    ] as const) {
+      const item = items.find(entry => entry.text === text);
+      expect(item?.x).toBeCloseTo(field.x, 1);
+      expect(item?.width).toBeLessThanOrEqual(field.maxWidth * 1.02);
     }
   });
 });
