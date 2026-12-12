@@ -123,6 +123,33 @@ const mirrorTransactionalDailyRecordWrite = (record: DailyRecord): void => {
   dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
 };
 
+const countVisibleByStatus = (
+  ownerKey: string | null,
+  [first, second]: [SyncTask['status'], SyncTask['status']]
+) => {
+  const queue = hospitalDB.syncQueue;
+  return hospitalDB.transaction('r', queue, async () => {
+    const total = (status: SyncTask['status']) => queue.where('status').equals(status).count();
+    const totals = await Promise.all([total(first), total(second)]);
+    if (totals.every(count => count === 0)) return totals;
+
+    // Missing owners have no compound index entry. Subtract other owners so legacy
+    // tasks with absent or empty keys stay visible, without loading any payload.
+    const owners = await queue.where('ownerKey').notEqual('').uniqueKeys();
+    const foreign = owners.filter(
+      owner => typeof owner === 'string' && !matchesOwner(ownerKey, owner)
+    );
+    const visible = async (state: SyncTask['status'], count: number) => {
+      if (!count || !foreign.length) return count;
+      const counts = await Promise.all(
+        foreign.map(owner => queue.where('[ownerKey+status]').equals([owner, state]).count())
+      );
+      return counts.reduce((remaining, n) => remaining - n, count);
+    };
+    return Promise.all([visible(first, totals[0]), visible(second, totals[1])]);
+  });
+};
+
 export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
   async completeDirectDailyRecord(input) {
     const { completeDirectDailyRecord } = await loadAuthorityAck();
@@ -132,27 +159,9 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
   },
   withEnqueueTransaction: operation =>
     hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => operation()),
-  countActive(ownerKey) {
-    const queue = hospitalDB.syncQueue;
-    return hospitalDB.transaction('r', queue, async () => {
-      const states = ['PENDING', 'PROCESSING'] as const;
-      const totals = await Promise.all(
-        states.map(state => queue.where('status').equals(state).count())
-      );
-      const total = totals.reduce((sum, count) => sum + count, 0);
-      if (total === 0) return 0;
-      // Older ownerless tasks have no compound index entry. Subtract foreign owners
-      // from the state totals so both missing and empty owner keys remain visible.
-      const owners = await queue.where('ownerKey').notEqual('').uniqueKeys();
-      const foreignCounts = await Promise.all(
-        owners.flatMap(owner =>
-          typeof owner === 'string' && !matchesOwner(ownerKey, owner)
-            ? states.map(state => queue.where('[ownerKey+status]').equals([owner, state]).count())
-            : []
-        )
-      );
-      return foreignCounts.reduce((remaining, count) => remaining - count, total);
-    });
+  async countActive(ownerKey) {
+    const [pending, processing] = await countVisibleByStatus(ownerKey, ['PENDING', 'PROCESSING']);
+    return pending + processing;
   },
   async listAll(ownerKey) {
     const tasks = await hospitalDB.syncQueue.toArray();
@@ -473,24 +482,7 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
     return { rows, foreignCount };
   },
   async countAlertTasks(ownerKey) {
-    const [totalFailed, totalConflict] = await Promise.all([
-      hospitalDB.syncQueue.where('status').equals('FAILED').count(),
-      hospitalDB.syncQueue.where('status').equals('CONFLICT').count(),
-    ]);
-    if (totalFailed === 0 && totalConflict === 0) {
-      return { failed: 0, conflict: 0 };
-    }
-    const [failedRows, conflictRows] = await Promise.all([
-      totalFailed > 0
-        ? hospitalDB.syncQueue.where('status').equals('FAILED').toArray()
-        : Promise.resolve([]),
-      totalConflict > 0
-        ? hospitalDB.syncQueue.where('status').equals('CONFLICT').toArray()
-        : Promise.resolve([]),
-    ]);
-    return {
-      failed: failedRows.filter(task => matchesOwner(ownerKey, task.ownerKey)).length,
-      conflict: conflictRows.filter(task => matchesOwner(ownerKey, task.ownerKey)).length,
-    };
+    const [failed, conflict] = await countVisibleByStatus(ownerKey, ['FAILED', 'CONFLICT']);
+    return { failed, conflict };
   },
 });

@@ -31,6 +31,39 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('bounded sync queue reads', () => {
+  it.each([0, 100, 1000])(
+    'counts %i alerts without loading payloads across accounts',
+    async size => {
+      const tasks = Array.from({ length: size }, (_, i) =>
+        makeTask(i, {
+          status: i % 2 ? 'CONFLICT' : 'FAILED',
+          ownerKey: [OWNER, 'another', undefined, ''][i % 4],
+        })
+      );
+      if (size) await hospitalDB.syncQueue.bulkAdd(tasks);
+      const table = asDexieDatabase(hospitalDB).syncQueue;
+      const read = vi.fn((task: SyncTask) => task);
+      table.hook('reading', read);
+      try {
+        expect(await store.countAlertTasks!(OWNER)).toEqual({
+          failed: size / 2,
+          conflict: size / 4,
+        });
+        expect(await store.countAlertTasks!('another')).toEqual({
+          failed: size / 4,
+          conflict: size / 2,
+        });
+        expect(await store.countAlertTasks!(null)).toEqual({
+          failed: size / 4,
+          conflict: size / 4,
+        });
+        expect(read.mock.calls.length).toBe(0);
+      } finally {
+        table.hook('reading').unsubscribe(read);
+      }
+    }
+  );
+
   it('counts active tasks by owner, including legacy work, without reading clinical payloads', async () => {
     await hospitalDB.syncQueue.bulkAdd([
       ...Array.from({ length: 500 }, (_, i) => makeTask(i, { status: 'RETIRED' })),
