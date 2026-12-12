@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import clsx from 'clsx';
-import { History, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, History, X } from 'lucide-react';
 import { UPC_UCI_CRITERIA, UPC_UTI_CRITERIA } from '@/domain/upc/upcCriteria';
 import { resolveUpcClassificationLabel } from '@/domain/upc/upcClassification';
 import { resolveUpcBadgeColor } from './upcClassificationTone';
@@ -39,16 +39,15 @@ const CriterionCheckbox: React.FC<{
 }> = ({ id, label, checked, disabled = false, onToggle, accent = 'amber' }) => (
   <label
     className={clsx(
-      'flex min-h-7 items-start gap-2 rounded-md px-2 py-1 transition-colors text-[11px] leading-snug',
+      'flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 text-xs leading-[1.125rem] tracking-[-0.01em] transition-colors',
       disabled
-        ? 'opacity-40 cursor-not-allowed'
+        ? 'cursor-not-allowed text-slate-400'
         : checked
           ? accent === 'red'
             ? 'bg-red-50 text-red-800 cursor-pointer'
             : 'bg-amber-50 text-amber-800 cursor-pointer'
-          : 'text-slate-600 hover:bg-slate-50 cursor-pointer'
+          : 'cursor-pointer text-slate-700 hover:bg-slate-50'
     )}
-    aria-label={label}
   >
     <input
       type="checkbox"
@@ -56,12 +55,12 @@ const CriterionCheckbox: React.FC<{
       disabled={disabled}
       onChange={() => onToggle(id)}
       className={clsx(
-        'mt-0.5 w-3.5 h-3.5 rounded shrink-0',
-        accent === 'red' ? 'text-red-600' : 'text-amber-600'
+        'mt-0.5 size-3.5 shrink-0 cursor-[inherit]',
+        accent === 'red' ? 'accent-red-700' : 'accent-amber-700'
       )}
       aria-label={label}
     />
-    <span>{label}</span>
+    <span className="text-pretty">{label}</span>
   </label>
 );
 
@@ -81,15 +80,16 @@ export const UpcChecklistPanel: React.FC<UpcChecklistPanelProps> = ({
   historyContent,
   readOnly = false,
 }) => {
-  const [selectedView, setView] = useState<'evaluation' | 'history'>('evaluation');
-  const view = readOnly ? 'history' : selectedView;
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const showHistory = readOnly || historyOpen;
+  const count = draftUci.size + draftUti.size;
   const badgeColors = resolveUpcBadgeColor(draftClassification);
   const classLabel = resolveUpcClassificationLabel(draftClassification);
 
   return (
     <div
       className={clsx(
-        'flex max-h-[inherit] flex-col bg-white',
+        'flex flex-col bg-white',
         embedded
           ? 'w-full'
           : 'max-w-[calc(100vw-16px)] rounded-xl border border-slate-200 shadow-xl'
@@ -98,161 +98,116 @@ export const UpcChecklistPanel: React.FC<UpcChecklistPanelProps> = ({
       role={embedded ? 'region' : 'dialog'}
       aria-label="Checklist de clasificación UPC"
     >
-      {/* Header */}
-      <div className="flex shrink-0 items-center justify-between px-3 py-1.5 border-b border-slate-100">
-        <div className="flex items-center gap-2">
-          <ShieldCheck size={14} className="text-slate-500" />
-          <span className="text-[12px] font-bold text-slate-700 tracking-tight">
-            Clasificación UPC
-            {bedId && <span className="ml-1 font-normal text-slate-500">· {bedId}</span>}
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="font-semibold text-slate-800">
+            {showHistory ? 'Historial' : embedded ? 'Criterios' : 'Clasificación UPC'}
+            {bedId && <span className="ml-1 text-teal-800">· {bedId}</span>}
           </span>
-          {view === 'evaluation' && hasDraftCriteria && (
-            <span className="text-[10px] text-slate-500">
-              Selección: {draftUci.size + draftUti.size} criterio
-              {draftUci.size + draftUti.size === 1 ? '' : 's'}
+          {!showHistory && hasDraftCriteria && (
+            <span className="text-[11px] text-slate-500">
+              {!embedded && 'Selección: '}
+              {count} {count === 1 ? 'criterio' : 'criterios'}
             </span>
           )}
-          {view === 'evaluation' && (
+          {!showHistory && !embedded && (
             <span
               aria-live="polite"
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors',
-                draftClassification
-                  ? clsx(badgeColors.text, badgeColors.bg, badgeColors.border)
-                  : 'text-slate-400 bg-transparent border-transparent'
+                'rounded px-1.5 py-0.5 text-[11px] font-bold',
+                draftClassification ? [badgeColors.text, badgeColors.bg] : 'text-slate-500'
               )}
             >
               {classLabel || 'No UPC'}
             </span>
           )}
         </div>
+        {historyContent && !readOnly && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => setHistoryOpen(open => !open)}
+            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-600 disabled:opacity-50"
+          >
+            {showHistory ? (
+              <ArrowLeft size={14} aria-hidden="true" />
+            ) : (
+              <History size={14} aria-hidden="true" />
+            )}
+            {showHistory ? 'Volver a criterios' : 'Historial'}
+          </button>
+        )}
         {!embedded && onClose && (
           <button
+            type="button"
             onClick={onClose}
             aria-label="Cerrar checklist UPC"
-            className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+            className="rounded p-1 text-slate-500 hover:bg-slate-100"
           >
             <X size={14} />
           </button>
         )}
       </div>
 
-      {historyContent && (
-        <nav
-          aria-label="Vistas UPC"
-          className="flex shrink-0 gap-1 border-b border-slate-100 px-3 py-1 text-[11px]"
-        >
-          {!readOnly && (
-            <button
-              type="button"
-              aria-pressed={view === 'evaluation'}
-              onClick={() => setView('evaluation')}
-              className={clsx(
-                'rounded px-2 py-1 font-semibold focus-visible:ring-2 focus-visible:ring-emerald-600',
-                view === 'evaluation'
-                  ? 'bg-emerald-50 text-emerald-800'
-                  : 'text-slate-600 hover:bg-slate-50'
-              )}
-            >
-              Evaluar
-            </button>
-          )}
-          <button
-            type="button"
-            aria-pressed={view === 'history'}
-            disabled={saving}
-            onClick={() => setView('history')}
-            className={clsx(
-              'inline-flex items-center gap-1 rounded px-2 py-1 font-semibold focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50',
-              view === 'history'
-                ? 'bg-emerald-50 text-emerald-800'
-                : 'text-slate-600 hover:bg-slate-50'
-            )}
-          >
-            <History size={12} />
-            Historial
-          </button>
-        </nav>
-      )}
-
-      {view === 'history' ? (
+      {showHistory ? (
         historyContent
       ) : (
-        <>
-          {/* Full content at normal sizes; scrolling is only a fallback for very short viewports. */}
-          <div className="min-h-0 overflow-y-auto px-3 py-1.5 space-y-1.5">
-            {/* UCI section */}
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <div
-                  className={clsx(
-                    'w-1.5 h-1.5 rounded-full',
-                    uciAllowed ? 'bg-red-500' : 'bg-slate-300'
-                  )}
-                />
-                <span
-                  className={clsx(
-                    'text-[10px] font-bold uppercase tracking-wider',
-                    uciAllowed ? 'text-red-700' : 'text-slate-400'
-                  )}
-                >
-                  UCI — Soporte vital avanzado
-                </span>
-                {!uciAllowed && (
-                  <span className="text-[9px] text-slate-400 font-normal normal-case">
-                    (no disponible en Neo)
-                  </span>
-                )}
-              </div>
-              <div
+        <div className="divide-y divide-slate-100 px-2">
+          {(
+            [
+              {
+                title: 'UCI — Soporte vital avanzado',
+                options: UPC_UCI_CRITERIA,
+                selected: draftUci,
+                onToggle: onToggleUci,
+                allowed: uciAllowed,
+                accent: 'red',
+              },
+              {
+                title: 'UTI — Monitorización y soporte no invasivo',
+                options: UPC_UTI_CRITERIA,
+                selected: draftUti,
+                onToggle: onToggleUti,
+                allowed: true,
+                accent: 'amber',
+              },
+            ] as const
+          ).map(({ title, options, selected, onToggle, allowed, accent }) => (
+            <fieldset key={title} className="min-w-0 py-2">
+              <legend
                 className={clsx(
-                  'rounded-lg border p-0.5',
-                  uciAllowed ? 'border-red-100' : 'border-slate-100'
+                  'float-left mb-1 flex w-full items-center gap-2 px-2 text-xs font-semibold',
+                  !allowed ? 'text-slate-500' : accent === 'red' ? 'text-red-700' : 'text-amber-800'
                 )}
               >
-                {UPC_UCI_CRITERIA.map(c => (
+                <span
+                  className={clsx(
+                    'size-1.5 shrink-0 rounded-full',
+                    !allowed ? 'bg-slate-300' : accent === 'red' ? 'bg-red-500' : 'bg-amber-500'
+                  )}
+                />
+                {title}
+                {!allowed && (
+                  <span className="text-[11px] font-normal">(no disponible en Neo)</span>
+                )}
+              </legend>
+              <div className="clear-both">
+                {options.map(({ id, label }) => (
                   <CriterionCheckbox
-                    key={c.id}
-                    id={c.id}
-                    label={c.label}
-                    checked={draftUci.has(c.id)}
-                    disabled={!uciAllowed || saving}
-                    onToggle={onToggleUci}
-                    accent="red"
+                    key={id}
+                    id={id}
+                    label={label}
+                    checked={selected.has(id)}
+                    disabled={!allowed || saving}
+                    onToggle={onToggle}
+                    accent={accent}
                   />
                 ))}
               </div>
-            </div>
-
-            {/* UTI section */}
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">
-                  UTI — Monitorización y soporte no invasivo
-                </span>
-              </div>
-              <div className="rounded-lg border border-amber-100 p-0.5">
-                {UPC_UTI_CRITERIA.map(c => (
-                  <CriterionCheckbox
-                    key={c.id}
-                    id={c.id}
-                    label={c.label}
-                    checked={draftUti.has(c.id)}
-                    disabled={saving}
-                    onToggle={onToggleUti}
-                    accent="amber"
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div className="shrink-0 px-3 py-1.5 border-t border-slate-100 bg-slate-50/50 rounded-b-xl">
-            {evaluationControls}
-          </div>
-        </>
+            </fieldset>
+          ))}
+          {evaluationControls && <div className="px-2 py-2">{evaluationControls}</div>}
+        </div>
       )}
     </div>
   );

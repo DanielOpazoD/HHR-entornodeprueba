@@ -149,7 +149,13 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
               onResize={onResizeColumn(cell.key)}
               className={clsx(headerClassName, cell.className, `census-column-${cell.key}`)}
               title={cell.title}
-              ariaLabel={cell.key === 'status' ? 'Estado clínico' : undefined}
+              ariaLabel={
+                cell.key === 'status'
+                  ? 'Estado clínico'
+                  : cell.key === 'access'
+                    ? 'Accesos'
+                    : undefined
+              }
               minWidth={cell.key === 'status' ? 32 : undefined}
             >
               {cell.key === 'scores' && canSwitchView ? (

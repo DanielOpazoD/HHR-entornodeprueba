@@ -54,13 +54,6 @@ const remainingLabel = (source: RayenSourceHealth | undefined, now: number): str
   return minutes >= 120 ? `vence en ~${Math.round(minutes / 60)} h` : `vence en ~${minutes} min`;
 };
 
-const sourceDotClass = (status: RayenSourceHealth['status'] | undefined): string =>
-  status === 'ready'
-    ? SYNC_TONE_INFO_VARIANT.ok.dot
-    : status === 'stale'
-      ? SYNC_TONE.review.dot
-      : SYNC_TONE_INFO_VARIANT.idle.dot;
-
 export const rayenSourceStateLabel = (
   connection: RayenExtensionConnectionState,
   fichaMedicoReady: boolean,
@@ -87,23 +80,29 @@ export const rayenSourceStateLabel = (
 
 interface SourceRowProps {
   label: string;
-  source: RayenSourceHealth | undefined;
-  detail: string | null;
+  source: RayenSourceHealth;
+  blocked: boolean;
+  detail?: string | null;
 }
 
-const SourceRow: React.FC<SourceRowProps> = ({ label, source, detail }) => (
-  <div className="flex items-start gap-2">
-    <span
-      className={`mt-1 size-1.5 shrink-0 rounded-full ${sourceDotClass(source?.status)}`}
-      aria-hidden="true"
-    />
-    <div className="min-w-0">
-      <p className="text-[11px] font-semibold text-slate-700">{label}</p>
-      <p className="text-[11px] leading-snug text-slate-500">{source?.message ?? 'Sin datos.'}</p>
-      {detail && <p className="text-[10px] font-medium tabular-nums text-slate-400">{detail}</p>}
+const SourceRow: React.FC<SourceRowProps> = ({ label, source, blocked, detail }) => {
+  const ready = source.status === 'ready';
+  const available = ready && !blocked && !source.expiring;
+  const tone = available ? SYNC_TONE_INFO_VARIANT.ok : SYNC_TONE.review;
+  return (
+    <div role="group" aria-label={label}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-slate-800">{label}</span>
+        <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${tone.text}`}>
+          <span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+          {available ? 'Disponible' : source.status === 'missing' ? 'Sin conexión' : 'Revisar'}
+        </span>
+      </div>
+      {!ready && <p className="mt-1 text-[11px] leading-snug text-slate-600">{source.message}</p>}
+      {detail && <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">{detail}</p>}
     </div>
-  </div>
-);
+  );
+};
 
 interface RayenConnectionMonitorProps {
   extension: RayenExtensionHealthState & {
@@ -269,8 +268,9 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
     remainingLabel(report?.fichaMedico, now),
   ].filter((part): part is string => Boolean(part));
   const fichaDetail = fichaDetailParts.length > 0 ? fichaDetailParts.join(' · ') : null;
+  const showGestionExpiry = gestionCamas?.expiring || extension.blockedBy === 'gestionCamas';
   const gestionDetailParts = [
-    remainingLabel(gestionCamas, now),
+    showGestionExpiry ? null : remainingLabel(gestionCamas, now),
     gestionCamas?.lastVerifiedAt != null
       ? `verificada ${relativeAgo(gestionCamas.lastVerifiedAt, now) ?? ''}`.trim()
       : null,
@@ -324,28 +324,40 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
           <div
             id="rayen-connection-monitor"
             data-testid="rayen-connection-monitor"
-            className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-80 rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
+            className="absolute left-1/2 top-[calc(100%+0.5rem)] z-50 max-h-[60dvh] w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-3 text-left text-xs shadow-lg"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                Conexiones Eloísa
-              </p>
-              <span className="text-[10px] font-medium tabular-nums text-slate-400">
-                {report
-                  ? `v${report.version}${reportAgo ? ` · estado ${reportAgo}` : ''}`
-                  : 'sin reporte'}
-              </span>
-            </div>
-            <div className="space-y-2">
-              <SourceRow label="Ficha Médico" source={report?.fichaMedico} detail={fichaDetail} />
-              <SourceRow
-                label="Gestión de Camas"
-                source={gestionCamas}
-                detail={gestionDetailParts.length > 0 ? gestionDetailParts.join(' · ') : null}
-              />
-            </div>
+            {report ? (
+              <div className="space-y-2.5">
+                <SourceRow
+                  label="Ficha Médico"
+                  source={report.fichaMedico}
+                  blocked={extension.blockedBy === 'fichaMedico'}
+                  detail={fichaDetail}
+                />
+                <SourceRow
+                  label="Gestión de Camas"
+                  source={report.gestionCamas}
+                  blocked={extension.blockedBy === 'gestionCamas'}
+                  detail={showGestionExpiry ? remainingLabel(gestionCamas, now) : null}
+                />
+                <details className="border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                  <summary className="cursor-pointer font-medium text-slate-600 hover:text-teal-800">
+                    Detalles de conexión
+                  </summary>
+                  <p className="mt-1 tabular-nums">
+                    v{report.version}
+                    {reportAgo && ` · estado ${reportAgo}`}
+                  </p>
+                  {gestionDetailParts.length > 0 && (
+                    <p>Gestión de Camas · {gestionDetailParts.join(' · ')}</p>
+                  )}
+                  <RayenCompatibleReaderNotice report={report} connection={connection} />
+                </details>
+              </div>
+            ) : (
+              connection !== 'incompatible' && <p className="text-slate-600">{extension.message}</p>
+            )}
             {syncQueueDetail}
-            <RayenCompatibleReaderNotice report={report} connection={connection} />
             {connection === 'incompatible' && (
               <p
                 data-testid="rayen-incompatible-extension-notice"

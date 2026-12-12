@@ -7,6 +7,35 @@ import {
 } from './fixtures/censusVisualSeed';
 import { openPatientClinicalTopic } from './fixtures/patientClinicalTopics';
 
+test('keeps the Eloísa shortcut behind the fixed navigation when the census scrolls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1488, height: 833 });
+  await seedCensus(page);
+  await page.goto(`/?date=${DATE}`);
+  const logo = page.getByRole('button', { name: 'Accesos a Eloísa' });
+  await expect(logo).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Accesos', exact: true })).toHaveText('');
+  await logo.click();
+  await expect(
+    page.getByRole('menu', { name: 'Accesos a Eloísa' }).getByRole('menuitem')
+  ).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  const bounds = (await logo.boundingBox())!;
+  await page.mouse.move(80, 400);
+  await page.mouse.wheel(0, Math.round(bounds.y + bounds.height / 2 - 22));
+  await expect
+    .poll(() =>
+      logo.evaluate(element => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return Boolean(
+          document.elementFromPoint(left + width / 2, top + height / 2)?.closest('.hhr-navbar')
+        );
+      })
+    )
+    .toBe(true);
+});
+
 test('keeps long identity, vital grid, devices and open clinical panels legible at 13-inch 100% and 125%', async ({
   page,
 }) => {
@@ -40,6 +69,17 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     await expect(vitals).toContainText('SAT');
     await expect(vitals).toContainText('T°');
     await expect(deviceCell).toBeVisible();
+    const upc = page
+      .locator('[data-testid="patient-row"][data-bed-id="R2"] button')
+      .filter({ hasText: 'Sin criterios' });
+    await expect(upc).toBeVisible();
+    const margins = await upc.evaluate(button => {
+      const cell = button.closest('td')!.getBoundingClientRect();
+      const badge = button.getBoundingClientRect();
+      return { left: badge.left - cell.left, right: cell.right - badge.right };
+    });
+    expect(Math.min(margins.left, margins.right)).toBeGreaterThanOrEqual(2);
+    expect(Math.abs(margins.left - margins.right)).toBeLessThan(1);
     const vitalBounds = await vitalCell.boundingBox();
     const deviceBounds = await deviceCell.boundingBox();
     const nameBounds = await name.boundingBox();

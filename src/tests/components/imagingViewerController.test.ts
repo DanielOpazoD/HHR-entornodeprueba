@@ -21,11 +21,42 @@ describe('imagingViewerController', () => {
   it('builds the solicitud overlay model', () => {
     const model = buildImagingViewerDocumentModel('solicitud', mockPatient, 'Dr. House');
 
-    expect(model.imageSrc).toBe('/docs/solicitud_imagenologia.png');
+    expect(model.imageSrc).toBe('/docs/solicitud-imagen.webp');
     expect(model.aspectRatio).toBe('612 / 936');
     expect(model.overlays.some(overlay => overlay.text === 'Juan Perez Soto')).toBe(true);
     expect(model.overlays.some(overlay => overlay.text === 'Apendicitis')).toBe(true);
     expect(model.overlays.some(overlay => overlay.text === 'Dr. House')).toBe(true);
+  });
+
+  it('uses each preprinted date slot without duplicating separators', () => {
+    const patient = { ...mockPatient, birthDate: '1985-08-27' };
+    const parts = (doc: 'solicitud' | 'encuesta' | 'consentimiento') =>
+      buildImagingViewerDocumentModel(doc, patient, '').overlays;
+    for (const doc of ['solicitud', 'consentimiento'] as const) {
+      expect(
+        parts(doc)
+          .filter(({ field }) => ['dia', 'mes', 'anio'].includes(field))
+          .map(({ text }) => text)
+      ).toEqual(['15', '04', '2026']);
+    }
+    expect(parts('solicitud').find(({ field }) => field === 'fechaNacimiento')?.text).toBe(
+      '27-08-1985'
+    );
+    const birth = parts('encuesta').filter(({ field }) => field.endsWith('Nacimiento'));
+    expect(birth.map(({ text }) => text)).toEqual(['27', '08', '1985']);
+    expect(new Set(birth.map(({ top }) => top)).size).toBe(1);
+    expect(new Set(birth.map(({ left }) => left)).size).toBe(3);
+  });
+
+  it('leaves all birth date slots blank when the birth date is absent', () => {
+    const { overlays } = buildImagingViewerDocumentModel(
+      'encuesta',
+      { ...mockPatient, birthDate: undefined },
+      ''
+    );
+    expect(
+      overlays.filter(({ field }) => field.endsWith('Nacimiento')).map(({ text }) => text)
+    ).toEqual(['', '', '']);
   });
 
   it('builds consent and encuesta variants with their own assets', () => {
@@ -37,8 +68,8 @@ describe('imagingViewerController', () => {
     const encuesta = buildImagingViewerDocumentModel('encuesta', mockPatient, 'Dra. Grey');
 
     expect(consentimiento.imageSrc).toBe('/docs/consentimiento.png');
-    expect(consentimiento.aspectRatio).toBe('612 / 842');
-    expect(encuesta.imageSrc).toBe('/docs/encuesta_imagenologia.png');
+    expect(consentimiento.aspectRatio).toBe('595.25 / 842');
+    expect(encuesta.imageSrc).toBe('/docs/encuesta-contraste.webp');
     expect(encuesta.aspectRatio).toBe('612 / 792');
   });
 

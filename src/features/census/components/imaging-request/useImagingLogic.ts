@@ -1,15 +1,13 @@
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { PatientData } from '@/types/domain/patient';
 import type { CustomMark } from '@/features/census/components/imaging-request/imagingRequestPdfService';
 import { createScopedLogger } from '@/services/utils/loggerScope';
-import { DocumentOption, ActiveTextMark } from './types';
+import type { DocumentOption, ActiveTextMark, MarkTool } from './types';
 import {
-  buildImagingClosedState,
+  buildImagingFormPatient,
   resolveImagingCanvasIntent,
-  runImagingPrintAction,
 } from './imagingRequestDialogController';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 import {
@@ -18,7 +16,7 @@ import {
   type NormalizedSignatureBox,
   type NormalizedSignaturePlacement,
 } from '@/utils/signaturePlacementUtils';
-import { getImagingDocumentPageGeometry } from './imagingViewerController';
+import { IMAGING_TEMPLATES } from './imagingRequestPdfCoordinates';
 import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
 interface UseImagingLogicProps {
@@ -37,10 +35,11 @@ const EMPTY_MARKS: CustomMark[] = [];
 export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
   const [selectedDoc, setSelectedDoc] = useState<DocumentOption>('solicitud');
   const [requestingPhysician, setRequestingPhysician] = useState('');
-  const [debouncedPhysician, setDebouncedPhysician] = useState('');
+  const [diagnosis, setDiagnosis] = useState<string>();
+  const formPatient = buildImagingFormPatient(patient, diagnosis);
   const [marksByDoc, setMarksByDoc] = useState<Partial<Record<DocumentOption, CustomMark[]>>>({});
   const [isPrinting, setIsPrinting] = useState(false);
-  const [toolMode, setToolMode] = useState<'cross' | 'text'>('cross');
+  const [toolMode, setToolMode] = useState<MarkTool>(null);
   const [activeText, setActiveText] = useState<ActiveTextMark | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [customPlacements, setCustomPlacements] = useState<
@@ -58,12 +57,13 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     });
   };
 
-  const pageGeometry = getImagingDocumentPageGeometry(selectedDoc);
+  const pageGeometry = IMAGING_TEMPLATES[selectedDoc];
   const defaultPlacement = buildDefaultNormalizedPlacement(
     pageGeometry.defaultRect,
     pageGeometry.pageWidth,
     pageGeometry.pageHeight,
     {
+      stampRect: pageGeometry.stampRect,
       hasSignature: Boolean(signing.signature.url),
       hasStamp: Boolean(signing.stamp.url),
     }
@@ -95,25 +95,6 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     });
   };
 
-  // Debounce the physician name input
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedPhysician(requestingPhysician);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [requestingPhysician]);
-
-  // Cleanup when closing
-  if (useChangedOnRender([isOpen]) && !isOpen) {
-    const closedState = buildImagingClosedState();
-    setMarksByDoc({});
-    setIsPrinting(closedState.isPrinting);
-    setToolMode(closedState.toolMode);
-    setActiveText(closedState.activeText);
-    setPrintError(null);
-    setCustomPlacements({});
-  }
-
   const handlePrint = async () => {
     setIsPrinting(true);
     setPrintError(null);
@@ -140,11 +121,10 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
         loadImagingPdfService(),
         signing.resolvePdfAssets(rectOverrides),
       ]);
-      await runImagingPrintAction(
-        imagingPdfService,
+      await imagingPdfService.printImagingDocument(
         selectedDoc,
-        patient,
-        debouncedPhysician,
+        formPatient,
+        requestingPhysician,
         marks,
         signatureAssets
       );
@@ -154,46 +134,38 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
         resolveClinicalErrorMessage(err, 'No se pudo preparar el documento para imprimir.')
       );
     } finally {
-      // Re-enable button quickly
       setIsPrinting(false);
     }
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (
-      selectedDoc !== 'solicitud' &&
-      selectedDoc !== 'encuesta' &&
-      selectedDoc !== 'consentimiento'
-    )
-      return;
-
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-    const canvasIntent = resolveImagingCanvasIntent(selectedDoc, toolMode, { x, y });
+    const canvasIntent = resolveImagingCanvasIntent(selectedDoc, toolMode, {
+      x,
+      y,
+    });
 
-    if (canvasIntent.nextMark) {
-      setMarksByDoc(prev => ({
-        ...prev,
-        [selectedDoc]: [...(prev[selectedDoc] ?? EMPTY_MARKS), canvasIntent.nextMark!],
-      }));
-    }
+    const mark = canvasIntent.nextMark;
+    if (mark) setMarks(current => [...current, mark]);
     setActiveText(canvasIntent.nextActiveText);
   };
 
-  const handleUndoMark = () => {
-    setMarksByDoc(prev => ({
-      ...prev,
-      [selectedDoc]: (prev[selectedDoc] ?? EMPTY_MARKS).slice(0, -1),
-    }));
-  };
+  const handleUndoMark = () => setMarks(current => current.slice(0, -1));
 
   return {
     selectedDoc,
-    setSelectedDoc,
+    setSelectedDoc: (doc: DocumentOption) => {
+      if (doc === selectedDoc) return;
+      setToolMode(null);
+      setActiveText(null);
+      setSelectedDoc(doc);
+    },
     requestingPhysician,
     setRequestingPhysician,
-    debouncedPhysician,
+    formPatient,
+    setDiagnosis,
     marks,
     setMarks,
     isPrinting,
@@ -202,7 +174,7 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     activeText,
     setActiveText,
     handlePrint,
-    handleCanvasClick,
+    handleCanvasClick: toolMode ? handleCanvasClick : undefined,
     handleUndoMark,
     signatureUid,
     signing,

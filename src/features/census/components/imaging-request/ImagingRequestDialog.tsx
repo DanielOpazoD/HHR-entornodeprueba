@@ -1,23 +1,21 @@
-import React, { Suspense, useState } from 'react';
-import { FileText, Printer, UserRound } from 'lucide-react';
+import React, { Suspense, useRef, useState } from 'react';
+import { FileText, Printer, ZoomIn, ZoomOut } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { ImagingRequestDialogProps } from './types';
-
-const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
+import { resolveExamRequestPatientIdentity } from '../exam-request/examRequestPatientIdentity';
+import type { ImagingRequestDialogProps } from './types';
 import { useImagingLogic } from './useImagingLogic';
 import { ImagingSidebar } from './ImagingSidebar';
 import { ImagingViewer } from './ImagingViewer';
-import {
-  buildImagingDialogShellModel,
-  IMAGING_DOCUMENT_OPTIONS,
-} from './imagingRequestDialogController';
+
+const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 
 export const ImagingRequestDialog: React.FC<ImagingRequestDialogProps> = props => {
   const sessionEpoch = useSessionEpoch();
   if (!props.isOpen) return null;
-  return <ImagingRequestDialogBody key={sessionEpoch} {...props} />;
+  const identity = resolveExamRequestPatientIdentity(props.patient);
+  return <ImagingRequestDialogBody key={sessionEpoch + ':' + identity} {...props} />;
 };
 
 const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
@@ -25,138 +23,110 @@ const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
   onClose,
   patient,
 }) => {
-  const {
-    selectedDoc,
-    setSelectedDoc,
-    requestingPhysician,
-    setRequestingPhysician,
-    debouncedPhysician,
-    marks,
-    setMarks,
-    isPrinting,
-    toolMode,
-    setToolMode,
-    activeText,
-    setActiveText,
-    handlePrint,
-    handleCanvasClick,
-    handleUndoMark,
-    signatureUid,
-    signing,
-    printError,
-    signatureBox,
-    stampBox,
-    updateSignatureBox,
-    updateStampBox,
-    hasCustomSignaturePlacement,
-    resetSignaturePlacement,
-  } = useImagingLogic({ isOpen, patient });
+  const form = useImagingLogic({ isOpen, patient });
+  const { signing, signatureUid, isPrinting } = form;
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
-  const shellModel = buildImagingDialogShellModel(patient);
+  const [zoomed, setZoomed] = useState(false);
+  const heading = useRef<HTMLSpanElement>(null);
+  const diagnosis = useRef<HTMLInputElement>(null);
+  const physician = useRef<HTMLInputElement>(null);
+  const editors = {
+    diagnostico: {
+      ref: diagnosis,
+      label: 'Diagnóstico',
+      onChange: form.setDiagnosis,
+    },
+    medicoTratante: {
+      ref: physician,
+      label: 'Médico solicitante',
+      onChange: form.setRequestingPhysician,
+    },
+  };
+  const printLabel = isPrinting ? 'Preparando…' : 'Imprimir';
 
   return (
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      printable={false}
-      variant="white"
-      bodyClassName="max-h-[92vh] overflow-y-auto px-4 py-3"
+      dataTestId="imaging-request-modal"
+      size="5xl"
+      className="flex h-[calc(100dvh-2rem)] max-h-[1180px] flex-col [&>div:first-child]:shrink-0 [&>div:first-child]:py-1.5"
+      bodyClassName="min-h-0 max-h-none flex flex-1 flex-col"
       title={
-        <span className="flex items-center gap-2.5">
-          <span className="flex size-7 items-center justify-center rounded-md bg-teal-50 text-teal-700">
-            <FileText size={15} />
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold text-slate-800">{shellModel.title}</span>
-            {shellModel.subtitle && (
-              <span className="text-[11px] font-normal text-slate-400">{shellModel.subtitle}</span>
-            )}
-          </span>
+        <span ref={heading} tabIndex={-1} className="outline-none">
+          Solicitud de imágenes
         </span>
       }
+      icon={<FileText />}
+      headerIconColor="text-teal-700"
+      initialFocusRef={heading}
       headerActions={
-        <button
-          onClick={handlePrint}
-          disabled={isPrinting || signing.busy || signing.failed}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:pointer-events-none disabled:opacity-50"
-        >
-          <Printer size={14} />
-          <span>{isPrinting ? 'Preparando…' : 'Imprimir'}</span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="flex size-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 lg:hidden"
+            onClick={() => setZoomed(value => !value)}
+            aria-label={zoomed ? 'Ajustar al ancho' : 'Ampliar planilla'}
+          >
+            {zoomed ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+          </button>
+          <button
+            type="button"
+            aria-label={printLabel}
+            onClick={form.handlePrint}
+            disabled={isPrinting || signing.busy || signing.failed}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+          >
+            <Printer size={14} aria-hidden="true" />
+            <span className="hidden sm:inline">{printLabel}</span>
+          </button>
+        </>
       }
-      size="full"
     >
-      {/* Patient info banner */}
-      <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-500">
-          <UserRound size={13} />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span className="font-semibold text-slate-800">{shellModel.patientName}</span>
-          {shellModel.patientRut && (
-            <>
-              <span className="text-slate-300">·</span>
-              <span className="tabular-nums text-slate-500">{shellModel.patientRut}</span>
-            </>
-          )}
-          {shellModel.patientPathology && (
-            <>
-              <span className="text-slate-300">·</span>
-              <span
-                className="max-w-[260px] truncate text-slate-500"
-                title={shellModel.patientPathology}
-              >
-                {shellModel.patientPathology}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {printError && (
-        <p
-          role="alert"
-          className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12px] text-rose-700"
-        >
-          {printError}
+      {form.printError && (
+        <p role="alert" className="bg-rose-50 px-3 py-1.5 text-xs text-rose-700">
+          {form.printError}
         </p>
       )}
-
-      {/* Main content */}
-      <div className="flex h-[calc(100vh-180px)] w-full gap-3 pb-2">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <ImagingSidebar
-          documents={IMAGING_DOCUMENT_OPTIONS}
-          selectedDoc={selectedDoc}
-          setSelectedDoc={setSelectedDoc}
-          requestingPhysician={requestingPhysician}
-          setRequestingPhysician={setRequestingPhysician}
-          toolMode={toolMode}
-          setToolMode={setToolMode}
-          marks={marks}
-          handleUndoMark={handleUndoMark}
+          selectedDoc={form.selectedDoc}
+          setSelectedDoc={form.setSelectedDoc}
+          onEdit={field => {
+            const input = editors[field].ref.current;
+            input?.focus({ preventScroll: true });
+            input?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+          }}
+          toolMode={form.toolMode}
+          setToolMode={form.setToolMode}
+          markCount={form.marks.length}
+          handleUndoMark={form.handleUndoMark}
           signing={signing}
           onConfigureSignature={signatureUid ? () => setSignatureDialogOpen(true) : undefined}
-          hasCustomSignaturePlacement={hasCustomSignaturePlacement}
-          onResetSignaturePlacement={resetSignaturePlacement}
+          onResetSignaturePlacement={
+            form.hasCustomSignaturePlacement ? form.resetSignaturePlacement : undefined
+          }
         />
         <ImagingViewer
-          selectedDoc={selectedDoc}
-          patient={patient}
-          debouncedPhysician={debouncedPhysician}
-          handleCanvasClick={handleCanvasClick}
-          marks={marks}
-          setMarks={setMarks}
-          activeText={activeText}
-          setActiveText={setActiveText}
+          key={form.selectedDoc}
+          zoomed={zoomed}
+          selectedDoc={form.selectedDoc}
+          patient={form.formPatient}
+          requestingPhysician={form.requestingPhysician}
+          editors={editors}
+          handleCanvasClick={form.handleCanvasClick}
+          marks={form.marks}
+          setMarks={form.setMarks}
+          activeText={form.activeText}
+          setActiveText={form.setActiveText}
           signatureUrl={signing.signature.url}
           stampUrl={signing.stamp.url}
-          signatureBox={signatureBox}
-          stampBox={stampBox}
-          onSignatureBoxChange={updateSignatureBox}
-          onStampBoxChange={updateStampBox}
+          signatureBox={form.signatureBox}
+          stampBox={form.stampBox}
+          onSignatureBoxChange={form.updateSignatureBox}
+          onStampBoxChange={form.updateStampBox}
         />
       </div>
-
       {signatureDialogOpen && signatureUid && (
         <Suspense fallback={null}>
           <UserSignatureDialog

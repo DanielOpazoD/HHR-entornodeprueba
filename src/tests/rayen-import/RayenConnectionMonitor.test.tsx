@@ -111,7 +111,11 @@ describe('RayenConnectionMonitor', () => {
     expect(screen.queryByText('Conectada')).not.toBeInTheDocument();
     expect(screen.queryByText(/Sesión clínica vigente/)).not.toBeInTheDocument();
     const message = screen.getByText(/La sesión de Ficha Médico venció/);
-    expect(message.parentElement?.parentElement?.querySelector('.bg-teal-500')).toBeNull();
+    const ficha = screen.getByRole('group', { name: 'Ficha Médico' });
+    expect(ficha).toContainElement(message);
+    expect(ficha).toHaveTextContent('Revisar');
+    expect(ficha.querySelector('.bg-teal-500')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Gestión de Camas' })).toHaveTextContent('Disponible');
     expect(screen.getByText('Revisar Ficha Médico')).toBeVisible();
   });
   it('muestra identidad, vigencia y frescura de cada fuente', () => {
@@ -120,6 +124,10 @@ describe('RayenConnectionMonitor', () => {
     expect(screen.getByText('Conectada')).toBeVisible();
     // La vigencia larga se lee en horas; la identidad sigue primero.
     expect(screen.getByText('Daniel Opazo · Médico · vence en ~23 h')).toBeVisible();
+    expect(screen.getAllByText('Disponible')).toHaveLength(2);
+    expect(screen.queryByText(/Sesión clínica vigente/)).toBeNull();
+    expect(screen.getByText('Detalles de conexión').closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByText('Detalles de conexión'));
     expect(screen.getByText(/vence en ~30 min · verificada hace 3 min/)).toBeVisible();
     expect(screen.getByText(/v0\.48\.61 · estado hace 45 s/)).toBeVisible();
     expect(screen.queryByTestId('rayen-compatible-reader-version-notice')).not.toBeInTheDocument();
@@ -223,6 +231,7 @@ describe('RayenConnectionMonitor', () => {
 
     expect(screen.getByText('Revisar Ficha Médico')).toBeVisible();
     expect(screen.queryByTestId('rayen-monitor-connect-gc')).not.toBeInTheDocument();
+    expect(screen.getByText('Revisar')).toBeVisible();
     expect(screen.getByText(/Daniel Opazo · Médico · vence en ~3 min/)).toBeVisible();
   });
 

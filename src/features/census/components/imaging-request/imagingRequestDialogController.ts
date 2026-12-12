@@ -1,37 +1,7 @@
 import { ClipboardList, FileText, ShieldCheck } from 'lucide-react';
 import type { PatientData } from '@/types/domain/patient';
 import type { CustomMark } from '@/features/census/components/imaging-request/imagingRequestPdfService';
-import type { PdfSignatureAssets } from '@/services/pdf/pdfSignatureOverlay';
-import type { ActiveTextMark, DocumentOption, DocumentTypeOption } from './types';
-
-interface ImagingDialogShellModel {
-  title: string;
-  subtitle?: string;
-  patientName: string;
-  patientRut?: string;
-  patientPathology?: string;
-}
-
-interface ImagingPrintService {
-  printImagingRequestForm: (
-    patient: PatientData,
-    requestingPhysician?: string,
-    marks?: CustomMark[],
-    signatureAssets?: PdfSignatureAssets
-  ) => Promise<void>;
-  printImagingEncuestaForm: (
-    patient: PatientData,
-    requestingPhysician?: string,
-    marks?: CustomMark[],
-    signatureAssets?: PdfSignatureAssets
-  ) => Promise<void>;
-  printConsentimientoForm: (
-    patient: PatientData,
-    requestingPhysician?: string,
-    marks?: CustomMark[],
-    signatureAssets?: PdfSignatureAssets
-  ) => Promise<void>;
-}
+import type { ActiveTextMark, DocumentOption, DocumentTypeOption, MarkTool } from './types';
 
 interface ImagingCanvasPoint {
   x: number;
@@ -44,50 +14,25 @@ interface ImagingCanvasIntent {
 }
 
 export const IMAGING_DOCUMENT_OPTIONS: DocumentTypeOption[] = [
-  {
-    id: 'solicitud',
-    title: 'Formulario Solicitud',
-    subtitle: 'Con autocompletado y marcado interactivo',
-    icon: FileText,
-    disabled: false,
-  },
-  {
-    id: 'encuesta',
-    title: 'Encuesta Medio Contraste',
-    subtitle: 'Con autocompletado y marcado interactivo',
-    icon: ClipboardList,
-    disabled: false,
-  },
+  { id: 'solicitud', title: 'Solicitud', icon: FileText },
+  { id: 'encuesta', title: 'Encuesta de contraste', icon: ClipboardList },
   {
     id: 'consentimiento',
-    title: 'Consentimiento Informado',
-    subtitle: 'Documento legal para procedimientos',
+    title: 'Consentimiento informado',
     icon: ShieldCheck,
-    disabled: false,
   },
 ];
 
-export const buildImagingDialogShellModel = (patient: PatientData): ImagingDialogShellModel => ({
-  title: 'Solicitud de Imágenes',
-  subtitle: patient.patientName || undefined,
-  patientName: patient.patientName,
-  patientRut: patient.rut,
-  patientPathology: patient.pathology,
-});
-
-export const buildImagingClosedState = () => ({
-  marks: [] as CustomMark[],
-  isPrinting: false,
-  toolMode: 'cross' as const,
-  activeText: null as ActiveTextMark | null,
-});
+// Clearing the field is intentional. Only an untouched order inherits the census or CIE-10.
+export const buildImagingFormPatient = (patient: PatientData, diagnosis?: string): PatientData =>
+  diagnosis === undefined ? patient : { ...patient, pathology: diagnosis, cie10Description: '' };
 
 export const resolveImagingCanvasIntent = (
   selectedDoc: DocumentOption,
-  toolMode: 'cross' | 'text',
+  toolMode: MarkTool,
   point: ImagingCanvasPoint
 ): ImagingCanvasIntent => {
-  if (!['solicitud', 'encuesta', 'consentimiento'].includes(selectedDoc)) {
+  if (!toolMode || !['solicitud', 'encuesta', 'consentimiento'].includes(selectedDoc)) {
     return { nextActiveText: null };
   }
 
@@ -101,26 +46,4 @@ export const resolveImagingCanvasIntent = (
   return {
     nextActiveText: { x: point.x, y: point.y, text: '' },
   };
-};
-
-export const runImagingPrintAction = async (
-  printService: ImagingPrintService,
-  selectedDoc: DocumentOption,
-  patient: PatientData,
-  requestingPhysician: string,
-  marks: CustomMark[],
-  signatureAssets?: PdfSignatureAssets
-): Promise<void> => {
-  const run =
-    selectedDoc === 'solicitud'
-      ? printService.printImagingRequestForm
-      : selectedDoc === 'encuesta'
-        ? printService.printImagingEncuestaForm
-        : printService.printConsentimientoForm;
-
-  if (signatureAssets) {
-    await run(patient, requestingPhysician, marks, signatureAssets);
-    return;
-  }
-  await run(patient, requestingPhysician, marks);
 };
