@@ -230,6 +230,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
             <CensusExamOrderDateContext.Provider value={examOrderDate}>
               <div
                 className="census-register space-y-4"
+                data-sync-commit={(!readOnly && isSyncCommit) || undefined}
                 style={marginStyle}
                 hidden={explorer !== null}
               >

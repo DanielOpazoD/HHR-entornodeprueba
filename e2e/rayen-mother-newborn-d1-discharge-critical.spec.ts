@@ -346,10 +346,20 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
         await expect(preview).toContainText('Modificar días previos (1)');
         await expect(preview).toContainText('Paciente Materna Sintética');
         await preview.getByLabel('Acepto modificar los días previos indicados').check();
+        // The mother and crib must keep their place while editing is paused for the write.
+        const patientRows = page
+          .getByTestId('patient-row')
+          .filter({ hasText: 'Paciente Materna Sintética' });
+        await expect(patientRows).toHaveCount(alreadyFiled ? 1 : 2);
+        const rowHeights = () =>
+          patientRows.evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+        const heightsBeforeWrite = await rowHeights();
         await preview.getByRole('button', { name: 'Confirmar censo y días previos' }).click();
 
         const currentWrite = await authority.nextCall();
         expect(currentWrite.payload.date).toBe(CENSUS_DAY);
+        await expect(patientRows.getByTitle('Acciones', { exact: true })).toHaveCount(0);
+        expect(await rowHeights()).toEqual(heightsBeforeWrite);
         await currentWrite.succeed();
 
         // Authority must receive the movements and vacated bed together: a split patch would
