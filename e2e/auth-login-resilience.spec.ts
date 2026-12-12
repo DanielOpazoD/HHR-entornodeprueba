@@ -212,9 +212,22 @@ test.describe('Auth login resilience matrix', () => {
       await expect(username).toBeEnabled();
       await expect(password).toBeEnabled();
       await expect(password).toHaveValue('Synthetic example 1');
+      // Separate a lost Enter event from a submit that never reached the callable.
+      await form.evaluate(element => {
+        element.addEventListener(
+          'submit',
+          () => {
+            element.dataset.retrySubmitted = 'true';
+          },
+          { once: true }
+        );
+      });
       await password.focus();
       await password.press('Enter');
-      await expect.poll(() => calls).toBe(2);
+      await expect(form).toHaveAttribute('data-retry-submitted', 'true');
+      await expect
+        .poll(() => calls, { message: 'The second submit should reach the RUT callable' })
+        .toBe(2);
       await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeEnabled();
     } finally {
       finish();
