@@ -43,20 +43,6 @@ export interface AppContentOverlayViews {
   ReminderModal?: React.ComponentType;
 }
 
-const usePatientSearchShortcut = (togglePatientSearch: () => void): void => {
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
-        event.preventDefault();
-        togglePatientSearch();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [togglePatientSearch]);
-};
-
 export interface AppContentOverlaysProps {
   ui: UseUIStateReturn;
   runtime: AppContentRuntime;
@@ -70,7 +56,6 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
   onOpenCensusDate,
   overlayViews,
 }) => {
-  usePatientSearchShortcut(ui.patientSearchModal.toggle);
   const { isOpen: isReminderCenterOpen } = useReminderCenter();
   const {
     censusEmail,

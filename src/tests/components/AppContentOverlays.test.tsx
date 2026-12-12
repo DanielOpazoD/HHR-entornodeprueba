@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi, beforeAll, beforeEach } from 'vitest';
 import {
   createShellCensusEmailMock,
@@ -95,14 +95,5 @@ describe('AppContentOverlays', () => {
     );
 
     expect(screen.queryByTestId('email-modal')).not.toBeInTheDocument();
-  });
-
-  it('opens patient search with the global Ctrl/Cmd+K shortcut', () => {
-    const ui = buildUi();
-    render(<AppContentOverlays ui={ui} runtime={buildRuntime()} overlayViews={overlayViews} />);
-
-    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
-
-    expect(ui.patientSearchModal.toggle).toHaveBeenCalledTimes(1);
   });
 });
