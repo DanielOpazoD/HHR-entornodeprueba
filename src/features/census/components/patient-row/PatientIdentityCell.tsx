@@ -333,7 +333,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 {admissionShort}
               </span>
             )}
-            <span className="flex min-w-0 items-center gap-1">
+            <span className="contents">
               {(hasRutValue || admissionShort) && <span className="text-slate-300">/</span>}
               <SpecialtyChip
                 key={saveScopeKey}

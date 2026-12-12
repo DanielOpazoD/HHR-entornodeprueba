@@ -211,7 +211,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
   }
 
   return (
-    <span className="inline-flex">
+    <>
       <button
         ref={anchorRef}
         type="button"
@@ -229,12 +229,17 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
         <SpecialtyBadge specialty={trimmed} decision={decision} />
       </button>
       {manualSave.isSaving && (
-        <span role="status" className="ml-1 text-[10px] text-slate-500">
+        <span role="status" className="order-last basis-full text-[10px] text-slate-500">
           Guardando especialidad…
         </span>
       )}
-      {manualSave.failed && !open && (
-        <span role="alert" className="ml-1 text-[10px] text-red-700">
+      {/* Keep the retry target still when the selector takes over the error message. */}
+      {manualSave.failed && (
+        <span
+          role="alert"
+          aria-hidden={open}
+          className={clsx('order-last basis-full text-[10px] text-red-700', open && 'invisible')}
+        >
           No se pudo confirmar el cambio. Revisa el dato e inténtalo de nuevo.
         </span>
       )}
@@ -353,6 +358,6 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
           </div>,
           document.body
         )}
-    </span>
+    </>
   );
 };
