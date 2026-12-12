@@ -21,7 +21,7 @@ export interface UseCensusEmailReturn {
   recipientsSource: 'firebase' | 'local' | 'default';
   isRecipientsSyncing: boolean;
   recipientsSyncError: string | null;
-  recipientReview?: import('@/services/email/emailRecipientListSupport').RecipientReview;
+  recipientReview?: import('@/features/census/email/controllers/censusEmailRecipientRuntimeController').RecipientReview;
 
   // Message
   message: string;

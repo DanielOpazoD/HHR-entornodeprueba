@@ -9,8 +9,9 @@ import { CensusEmailTestModeSection } from '@/features/census/components/email-c
 import {
   areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
-  type RecipientReview,
 } from '@/services/email/emailRecipientListSupport';
+
+import type { RecipientReview } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
 interface Props {
   isOpen: boolean;
@@ -122,18 +123,10 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={recipientReview && onKeepLocal ? onKeepLocal : onClose}
-      title={
-        <div>
-          <span className="block text-lg font-bold text-slate-800">Envío de Correo</span>
-          <p className="text-xs text-slate-500 font-medium">
-            Personaliza destinatarios y el mensaje antes de enviar el censo.
-          </p>
-        </div>
-      }
-      icon={<Mail size={20} />}
+      title="Envío del censo"
+      icon={<Mail size={17} />}
       size="5xl"
-      headerIconColor="text-blue-600"
-      scrollableBody={false}
+      headerIconColor="text-teal-700"
       bodyClassName="p-4 space-y-3"
       className="max-w-[88vw]"
     >
@@ -167,10 +160,14 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
                 <div className="flex flex-wrap gap-3">
                   <button
                     type="button"
-                    className="font-semibold underline"
+                    className="font-semibold text-slate-700 hover:underline"
                     onClick={() => recipientReview.resolve(false)}
                   >
-                    {recipientReview.shared ? 'Usar lista vigente' : 'Descartar borrador'}
+                    {recipientReview.shared
+                      ? 'Usar lista vigente'
+                      : recipientReview.fallbackName
+                        ? 'Usar lista «' + recipientReview.fallbackName + '»'
+                        : 'Descartar borrador'}
                   </button>
                   {recipientReview.shared &&
                     recipientReview.added.length + recipientReview.removed.length > 0 && (
@@ -256,7 +253,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
           )}
           <button
             onClick={recipientReview ? onKeepLocal : onClose}
-            className="px-5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold hover:bg-black transition-all active:scale-95 shadow-md shadow-slate-200"
+            className="px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors"
           >
             {recipientReview
               ? 'Cerrar con borrador'
@@ -264,7 +261,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
                 ? 'Guardando…'
                 : retry
                   ? 'Reintentar y cerrar'
-                  : 'Confirmar y Cerrar'}
+                  : 'Confirmar y cerrar'}
           </button>
         </div>
       </div>

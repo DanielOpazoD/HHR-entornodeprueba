@@ -4,8 +4,6 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
-  type RecipientReview,
-  normalizeGlobalEmailRecipients,
 } from '@/services/email/emailRecipientListSupport';
 import { resolveDeferredRecipientSyncInput } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
@@ -14,7 +12,8 @@ import {
   buildRenameRecipientListMutationSpec,
   resolveRecipientMutationFailureMessage,
   resolveRecipientSelectionRuntimeState,
-  resolveActiveRecipientRuntimeState,
+  buildRecipientReview,
+  type RecipientReview,
   resolveRecipientSyncState,
   resolveStoredRecipientRuntimeState,
   withRecipientListUseCases,
@@ -146,40 +145,10 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
   );
 
   const recipientReview = useMemo((): RecipientReview | undefined => {
-    const shared = state.conflict;
-    if (shared === undefined) return;
-    const before = state.lastRemoteRecipients ?? [];
-    const draft = normalizeGlobalEmailRecipients(state.recipients);
-    const current = shared?.recipients ?? [];
-    const added = draft.filter(address => !before.includes(address) && !current.includes(address));
-    const removed = before.filter(address => !draft.includes(address) && current.includes(address));
-    return {
-      shared,
-      added,
-      removed,
-      resolve: apply => {
-        setState(previous => {
-          if (previous !== state) return previous;
-          const other = state.recipientLists.filter(
-            list => list.id !== state.activeRecipientListId
-          );
-          const active = shared ?? other[0];
-          if (!active) return { ...initialSelection(), recipients: [], recipientsReady: true };
-          const list = shared
-            ? state.recipientLists.map(item => (item.id === shared.id ? shared : item))
-            : other;
-          const recipients =
-            apply && shared
-              ? [...current.filter(address => !removed.includes(address)), ...added]
-              : active.recipients;
-          return {
-            ...resolveActiveRecipientRuntimeState(list, active),
-            recipients,
-            recipientsReady: true,
-          };
-        });
-      },
-    };
+    if (state.conflict === undefined) return;
+    return buildRecipientReview(state, state.conflict, next => {
+      setState(previous => (previous === state ? { ...next, recipientsReady: true } : previous));
+    });
   }, [state]);
 
   return {

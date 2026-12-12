@@ -216,3 +216,46 @@ it('preserves the draft and requires explicit review before applying only the lo
   );
   expect(result.current.recipientReview).toBeUndefined();
 });
+
+it('keeps a deleted list closed to writes and identifies the replacement before switching', async () => {
+  const result = await edit();
+  storage.save.mockResolvedValueOnce({
+    status: 'failed',
+    data: { saved: false, conflict: null },
+    issues: [{ kind: 'conflict', message: 'Eliminada' }],
+  });
+  await tick(350);
+  expect(result.current.recipientReview?.fallbackName).toBe('B');
+  expect(result.current.recipients).toEqual(edited);
+  act(() => result.current.recipientReview?.resolve(false));
+  await tick(350);
+  expect(result.current.activeRecipientListId).toBe('b');
+  expect(result.current.recipients).toEqual(other);
+  expect(storage.save).toHaveBeenCalledTimes(1);
+});
+
+it('reviews a second conflict against the new version and allows discarding a local removal', async () => {
+  const result = await edit();
+  const first = { id: 'a', name: 'Revisada', recipients: [...initial, ...other] };
+  const latest = { ...first, recipients: [...first.recipients, 'last@example.invalid'] };
+  for (const conflict of [first, latest]) {
+    storage.save.mockResolvedValueOnce({
+      status: 'failed',
+      data: { saved: false, conflict },
+      issues: [{ kind: 'conflict', message: 'Modificada' }],
+    });
+  }
+  await tick(350);
+  expect(result.current.recipientReview?.removed).toEqual([initial[1]]);
+  act(() => result.current.recipientReview?.resolve(true));
+  await tick(350);
+  expect(storage.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ recipients: [...edited, ...other] }),
+    first
+  );
+  expect(result.current.recipientReview?.shared).toEqual(latest);
+  act(() => result.current.recipientReview?.resolve(false));
+  await tick(350);
+  expect(result.current.recipients).toEqual(latest.recipients);
+  expect(storage.save).toHaveBeenCalledTimes(2);
+});

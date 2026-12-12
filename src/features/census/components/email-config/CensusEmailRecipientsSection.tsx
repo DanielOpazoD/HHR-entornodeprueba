@@ -87,7 +87,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
   return (
     <ModalSection
       title="Destinatarios"
-      icon={<Users size={15} className="text-blue-600" />}
+      icon={<Users size={15} className="text-teal-700" />}
       variant="info"
       className="p-3"
     >
@@ -107,7 +107,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
         </span>
       </div>
 
-      <div className="space-y-2 mb-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2.5">
+      <div className="space-y-2 mb-2 pb-2 border-b border-slate-100">
         <div className="space-y-1">
           <label htmlFor={listSelectId} className="text-[10px] font-semibold text-slate-700">
             Lista activa
@@ -179,7 +179,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
             <button
               type="button"
               onClick={() => void onRenameRecipientList(listNameDraft)}
-              className="inline-flex items-center justify-center gap-1 rounded-md bg-slate-900 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-black"
+              className="inline-flex items-center justify-center gap-1 rounded-md bg-teal-700 px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-teal-800"
             >
               <Pencil size={11} />
               Guardar
@@ -218,7 +218,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
           {safeRecipients.length > maxVisibleRecipients && !showBulkEditor && (
             <button
               onClick={onToggleShowAllRecipients}
-              className="text-[10px] font-semibold text-blue-600 hover:text-blue-800 underline underline-offset-2"
+              className="text-[10px] font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2"
             >
               {showAllRecipients ? 'Ocultar lista' : `Mostrar todos (${safeRecipients.length})`}
             </button>
@@ -294,7 +294,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                   <button
                     type="button"
                     onClick={() => onStartEditRecipient(index)}
-                    className="text-left focus:outline-none hover:text-blue-600 transition-colors truncate max-w-[108px]"
+                    className="text-left focus:outline-none hover:text-teal-700 transition-colors truncate max-w-[108px]"
                     title={email}
                   >
                     {email}
@@ -335,7 +335,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
               <button
                 aria-label="Agregar correo"
                 onClick={onAddRecipient}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-all"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 bg-teal-50 text-teal-700 rounded-md hover:bg-teal-100 transition-all"
               >
                 <Plus size={12} aria-hidden="true" />
               </button>
@@ -343,7 +343,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
           )}
         </div>
       )}
-      {error && <p className="text-[9px] text-red-600 mt-1 font-medium px-1">✕ {error}</p>}
+      {error && <p className="text-[11px] text-red-700 mt-1 font-medium px-1">✕ {error}</p>}
     </ModalSection>
   );
 };
