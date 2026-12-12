@@ -64,7 +64,7 @@ export const printImagingDocument = async (
   );
   await injectPrintScriptAndOpen({
     filledBytes,
-    fileName: `IMPRIMIR_${IMAGING_TEMPLATES[selectedDoc].prefix}_${patient.patientName}.pdf`,
+    fileName: `IMPRIMIR_${IMAGING_TEMPLATES[selectedDoc].prefix}.pdf`,
   });
 };
 
