@@ -1,5 +1,6 @@
 import type { FirebaseStorage } from 'firebase/storage';
-import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
+import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 
 type FirebaseStorageModule = Pick<
   typeof import('firebase/storage'),
@@ -11,24 +12,11 @@ export interface UserAvatarStorageRuntime {
   loadStorageModule: () => Promise<FirebaseStorageModule>;
 }
 
-let storageModulePromise: Promise<FirebaseStorageModule> | null = null;
-
-export const loadUserAvatarStorageModule = (): Promise<FirebaseStorageModule> => {
-  storageModulePromise ??= import('firebase/storage')
-    .then(module => ({
-      deleteObject: module.deleteObject,
-      getDownloadURL: module.getDownloadURL,
-      ref: module.ref,
-      uploadBytes: module.uploadBytes,
-    }))
-    .catch(error => {
-      storageModulePromise = null;
-      throw error;
-    });
-  return storageModulePromise;
-};
-
+// Reading the avatar in the navbar must not pull in the document editor.
 export const defaultUserAvatarStorageRuntime: UserAvatarStorageRuntime = {
-  getStorage: defaultStorageRuntime.getStorage,
-  loadStorageModule: loadUserAvatarStorageModule,
+  getStorage: defaultFirebaseConfigRuntimeAdapter.getStorage,
+  loadStorageModule: createCachedRuntimeLoader(async () => {
+    const { deleteObject, getDownloadURL, ref, uploadBytes } = await import('firebase/storage');
+    return { deleteObject, getDownloadURL, ref, uploadBytes };
+  }),
 };
