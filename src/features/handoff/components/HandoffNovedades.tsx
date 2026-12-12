@@ -1,7 +1,6 @@
 import React, { useId } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { DebouncedTextarea } from '@/features/handoff/components/DebouncedTextarea';
-import clsx from 'clsx';
 
 interface HandoffNovedadesProps {
   value: string;
@@ -42,10 +41,10 @@ export const HandoffNovedades: React.FC<HandoffNovedadesProps> = React.memo(
     const headingId = useId();
 
     return (
-      <div className="min-w-0 max-w-full bg-white border border-slate-200 rounded-lg px-3 py-2.5 print:rounded-lg print:shadow-none print:border-none print:p-0 print:mt-2 print:bg-transparent">
+      <div className="min-w-0 max-w-full bg-white border border-slate-200 rounded-lg px-3 py-2 print:rounded-lg print:shadow-none print:border-none print:p-0 print:mt-2 print:bg-transparent">
         <h2
           id={headingId}
-          className="font-semibold text-[13px] text-slate-700 mb-1.5 flex items-center gap-1.5 print:font-bold print:text-sm print:mb-1 print:text-black"
+          className="font-semibold text-xs text-slate-700 mb-1.5 flex items-center gap-1.5 print:font-bold print:text-sm print:mb-1 print:text-black"
         >
           <MessageCircle
             size={14}
@@ -64,11 +63,7 @@ export const HandoffNovedades: React.FC<HandoffNovedadesProps> = React.memo(
             placeholder={
               readOnly ? 'Sin novedades registradas.' : 'Escriba las novedades del turno aquí...'
             }
-            className={clsx(
-              'min-w-0 max-w-full w-full px-2.5 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 focus:outline-none text-sm text-slate-700 min-h-[76px]',
-              readOnly && 'bg-slate-50 cursor-not-allowed text-slate-500'
-            )}
-            debounceMs={1500}
+            className="handoff-note"
             aria-labelledby={headingId}
           />
         </div>
