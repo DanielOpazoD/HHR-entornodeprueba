@@ -10,7 +10,7 @@ import {
   diffSyncablePatientFields,
   mergeSyncablePatient,
 } from '@/features/rayen-import/domain/patientSyncPolicy';
-import { presentPatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
+import { summarizePatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
 import { buildRestoreEloisaDiagnosisPatch } from '@/shared/census/diagnosisManualOverridePolicy';
 import { PatientDataSchema } from '@/schemas/zod/patient';
 
@@ -221,7 +221,7 @@ describe('diagnosis authority', () => {
       ])
     );
 
-    const presented = presentPatientUpdates([
+    const presented = summarizePatientUpdates([
       {
         bedId: 'R1',
         rut: manual.rut,
@@ -230,7 +230,7 @@ describe('diagnosis authority', () => {
         patient: newerEloisa,
       },
     ]);
-    expect(presented[0]?.visibleLabels).toEqual(['diagnóstico', 'diagnóstico CIE-10']);
+    expect(presented).toEqual({ count: 1, cribPlacements: [] });
 
     const confirmed = applyReviewedPatientChanges(manual, newerEloisa, changes);
     expect(confirmed).toMatchObject({

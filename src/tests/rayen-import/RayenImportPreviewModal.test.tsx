@@ -9,6 +9,7 @@ import { RayenNursingShiftProposalModal } from '@/features/rayen-import/componen
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
 import { EMPTY_PATIENT } from '@/constants/patient';
+import { syntheticEncounter } from './deterministicClinicalReplay.fixtures';
 
 const diff: CensusImportDiff = {
   admissions: [],
@@ -84,6 +85,83 @@ const renderPulse = (
   );
 
 describe('Rayen synchronization decisions and pulse', () => {
+  it('summarizes routine updates once while keeping each movement identifiable', () => {
+    const updates = Array.from({ length: 17 }, (_, i): CensusImportDiff['updates'][number] => ({
+      bedId: `U${i}`,
+      rut: `TEST-${i}`,
+      patientName: `Solo datos ${i}`,
+      patient: { ...EMPTY_PATIENT, bedId: `U${i}`, patientName: `Solo datos ${i}` },
+      changes: [
+        { field: 'vitalSigns', from: undefined, to: { heartRate: 80 } },
+        { field: 'pathology', from: '', to: 'Diagnóstico de prueba' },
+      ],
+    }));
+    const plan: CensusImportDiff = {
+      ...diff,
+      updates,
+      admissions: [
+        {
+          bedId: 'R2',
+          patient: { ...EMPTY_PATIENT, bedId: 'R2', patientName: 'Nuevo ingreso' },
+          isCma: false,
+        },
+      ],
+      moves: [
+        {
+          fromBedId: 'R1',
+          toBedId: 'H3C2',
+          patientName: 'Cambio interno',
+          rut: 'TEST-M',
+          source: syntheticEncounter('moving'),
+        },
+      ],
+      discharges: [
+        ...diff.discharges,
+        { ...diff.discharges[0], bedId: 'R4', patientName: 'Derivación externa', kind: 'traslado' },
+      ],
+      pendingAdministrativeDischarges: [],
+      summary: {
+        ...diff.summary,
+        admissions: 1,
+        updates: 17,
+        moves: 1,
+        discharges: 2,
+        pendingAdministrativeDischarges: 0,
+      },
+    };
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <RayenImportPreviewModal
+        isOpen
+        diff={plan}
+        error={null}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
+    );
+    expect(screen.getByText('17 actualizaciones de datos')).toBeVisible();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(
+      /Solo datos|TEST-|Diagnóstico de prueba|U16/
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    for (const [name, bed] of [
+      ['Nuevo ingreso', 'R2'],
+      ['Cambio interno', 'R1 → H3C2'],
+      ['Paciente Egresado', 'H2C1'],
+      ['Derivación externa', 'R4'],
+    ]) {
+      expect(screen.getByText(name).closest('li')).toHaveTextContent(bed);
+    }
+    expect(screen.getByText(/Traslado a otro hospital/)).toBeVisible();
+    expect(screen.getByTitle('Egreso hospitalario confirmado')).toHaveTextContent(
+      'Egreso médico y de enfermería'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it('makes a newborn included in the mother admission explicit in the preview', () => {
     const motherAndNewbornDiff: CensusImportDiff = {
       ...diff,
@@ -126,20 +204,10 @@ describe('Rayen synchronization decisions and pulse', () => {
       />
     );
 
-    expect(
-      screen.getByText(
-        (_content, element) =>
-          element?.tagName === 'DIV' &&
-          element.textContent === 'H4C1 — Miduc Enudovur Mopef Tinu Genavi'
-      )
-    ).toBeVisible();
-    expect(
-      screen.getByText(
-        (_content, element) =>
-          element?.tagName === 'DIV' &&
-          element.textContent === '↳ Cuna RN — RN de Miduc Tinu Genavi'
-      )
-    ).toBeVisible();
+    const admission = screen.getByRole('listitem');
+    expect(admission).toHaveTextContent('H4C1');
+    expect(admission).toHaveTextContent('Miduc Enudovur Mopef Tinu Genavi');
+    expect(admission).toHaveTextContent('Cuna RN — RN de Miduc Tinu Genavi');
   });
 
   it('shows the newborn as an associated non-statistical discharge under the mother', () => {
@@ -175,25 +243,40 @@ describe('Rayen synchronization decisions and pulse', () => {
     expect(screen.queryByText(/no suma egreso/)).not.toBeInTheDocument();
   });
 
-  it('shows independent document evidence in the review decision', () => {
+  it('confirms both clinical discharges only for verified hospital departures', () => {
     render(
       <RayenImportPreviewModal
         isOpen
-        diff={diff}
+        diff={{
+          ...diff,
+          reportEgresos: [
+            {
+              run: 'TEST-1',
+              patientName: 'Solo informe',
+              bedLabel: 'R2',
+              destino: 'Domicilio',
+              fechaEgreso: '11-12-2026 13:00',
+              kind: 'alta',
+              status: 'Vivo',
+            },
+          ],
+        }}
         error={null}
         onConfirm={vi.fn()}
         onCancel={vi.fn()}
       />
     );
 
-    expect(screen.getAllByTitle('Epicrisis médica: confirmado')).toHaveLength(2);
-    expect(screen.getByTitle('Epicrisis enfermería: confirmado')).toBeInTheDocument();
-    expect(screen.getByTitle('Egreso hospitalario: confirmado')).toBeInTheDocument();
-    expect(screen.getByTitle('Epicrisis enfermería: no detectado')).toBeInTheDocument();
-    expect(screen.getByTitle('Egreso hospitalario: no detectado')).toBeInTheDocument();
-    expect(
-      screen.getAllByRole('group', { name: 'Verificación documental del egreso' })
-    ).toHaveLength(2);
+    for (const name of ['Paciente Egresado', 'Solo informe']) {
+      const section = screen.getByText(name, { exact: false }).closest('section');
+      expect(section).toHaveTextContent('Egreso médico y de enfermería');
+      expect(section).not.toHaveTextContent(/sin dato|no detectado/);
+    }
+    const pending = screen.getByRole('group', { name: 'Estado de los egresos' });
+    expect(pending.closest('li')).toHaveTextContent('Paciente Pendiente');
+    expect(screen.getByTitle('Egreso médico: confirmado')).toBeVisible();
+    expect(screen.getByTitle('Egreso de enfermería: no detectado')).toBeVisible();
+    expect(screen.getByTitle('Egreso hospitalario: no detectado')).toBeVisible();
   });
 
   it('shows live clinical progress from the real patient counter', () => {

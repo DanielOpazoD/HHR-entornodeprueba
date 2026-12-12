@@ -35,6 +35,12 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData } from '@/types/domain/movements';
 import { describe, expect, it, vi } from 'vitest';
 
+const confirmedDischarges = {
+  hospitalDischarge: 'confirmed',
+  medicalEpicrisis: 'confirmed',
+  nursingEpicrisis: 'confirmed',
+};
+
 describe('egresoLookupFallback', () => {
   const makeDiff = (): CensusImportDiff => ({
     admissions: [],
@@ -111,7 +117,31 @@ describe('egresoLookupFallback', () => {
         encounterId: '141704',
         correctedDay: '2026-07-19',
         correctedTime: '13:58',
+        verification: confirmedDischarges,
       });
+      expect(enriched.pendingAdministrativeDischarges).toHaveLength(0);
+    });
+
+    it('keeps both clinical discharges confirmed even if a hospital lookup contradicts them', () => {
+      const enriched = applyEgresoLookupFallback(
+        makeDiff(),
+        [
+          {
+            run: '100001349',
+            encounterId: '141704',
+            egreso: {
+              endPeriod: '2026-07-19T17:10:00-04:00',
+              hasAdministrativeDischarge: true,
+              hasMedicalDischarge: false,
+              hasNurseDischarge: false,
+              hasNursingDischarge: false,
+            },
+          },
+        ],
+        makeRecord()
+      );
+
+      expect(enriched.discharges[0].verification).toEqual(confirmedDischarges);
       expect(enriched.pendingAdministrativeDischarges).toHaveLength(0);
     });
 
@@ -303,6 +333,8 @@ describe('egresoLookupFallback', () => {
               id: 141704,
               endPeriod: '2026-07-19T17:10:00-04:00',
               hasAdministrativeDischarge: false,
+              hasMedicalDischarge: true,
+              hasNurseDischarge: true,
             },
           },
         ],
@@ -427,6 +459,7 @@ describe('egresoOfficialCalendarDay', () => {
         correctedTime: '08:30',
       });
       const egreso = reportEgresoFromRow(lookupRow);
+      expect(reportEgresoEntry(egreso).verification).toEqual(confirmedDischarges);
       const record = recordFor('2026-11-06');
       expect(buildTransfer(record.beds.R2, reportEgresoEntry(egreso), record, ctx)).toMatchObject({
         movementDate: '2026-11-06',

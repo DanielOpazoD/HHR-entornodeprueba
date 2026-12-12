@@ -4,7 +4,7 @@ import type {
   CmaAdmissionResolution,
 } from '../contracts/censusImportDiff';
 import { cmaAdmissionReviewKey } from '../domain/cmaAdmissionReview';
-import { Section } from './RayenImportDiffReviewParts';
+import { MovementRow, Section } from './RayenImportDiffReviewParts';
 import { BEDS } from '@/constants/beds';
 import { SYNC_TONE, SYNC_TONE_ICON } from './syncTone';
 
@@ -18,11 +18,26 @@ interface RayenAdmissionReviewProps {
   onCmaAdmissionResolutionsChange: (resolutions: CmaAdmissionResolution[]) => void;
 }
 
+const AdmissionPatient = ({ entry }: { entry: CensusImportDiff['admissions'][number] }) => (
+  <>
+    <div>
+      {entry.patient.patientName}
+      {entry.isCma && <span className="ml-1 text-teal-600">(procedencia CMA)</span>}
+    </div>
+    {entry.patient.clinicalCrib?.patientName && (
+      <div className="text-xs text-slate-600">
+        ↳ Cuna RN — {entry.patient.clinicalCrib.patientName}
+      </div>
+    )}
+  </>
+);
+
 export const RayenAdmissionReview = ({
   admissions,
   cmaAdmissionResolutions,
   onCmaAdmissionResolutionsChange,
 }: RayenAdmissionReviewProps) => {
+  const regularAdmissions = admissions.filter(entry => !entry.isCma);
   const cmaAdmissions = admissions.filter(entry => entry.isCma);
   const selectedDisposition = (admissionKey: string): CmaAdmissionDisposition | undefined =>
     cmaAdmissionResolutions.find(resolution => resolution.admissionKey === admissionKey)
@@ -36,60 +51,44 @@ export const RayenAdmissionReview = ({
 
   return (
     <>
-      <Section title="Ingresos" count={admissions.length}>
-        {admissions.map(entry => (
-          <li key={`adm-${entry.bedId}`}>
-            <div>
-              <span className="font-semibold">{bedName(entry.bedId)}</span> —{' '}
-              {entry.patient.patientName}
-              {entry.isCma && <span className="ml-1 text-teal-600">(procedencia CMA)</span>}
-            </div>
-            {entry.patient.clinicalCrib?.patientName && (
-              <div className="ml-4 text-gray-600">
-                ↳ Cuna RN — {entry.patient.clinicalCrib.patientName}
-              </div>
-            )}
-          </li>
+      <Section title="Ingresos" count={regularAdmissions.length}>
+        {regularAdmissions.map(entry => (
+          <MovementRow key={entry.bedId} bed={bedName(entry.bedId)}>
+            <AdmissionPatient entry={entry} />
+          </MovementRow>
         ))}
       </Section>
 
       {cmaAdmissions.length > 0 && (
-        <div className={`mb-4 rounded-lg p-3 ${SYNC_TONE.action.surface}`}>
-          <h4 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
+        <div className={`mt-3 first:mt-0 rounded-lg p-3 ${SYNC_TONE.action.surface}`}>
+          <h4 className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold">
             <DecisionIcon size={16} className={SYNC_TONE.action.icon} aria-hidden="true" />
             Revisar ingresos provenientes de CMA ({cmaAdmissions.length})
           </h4>
-          <p className="mb-2 text-xs leading-relaxed text-slate-700">
-            Las ubicaciones CMA se muestran por separado de las camas hospitalarias. Confirma su
-            incorporación al censo.
-          </p>
-          <ul className="space-y-3 text-sm">
+          <ul className="divide-y divide-slate-200 text-[13px] font-normal leading-5 text-slate-700">
             {cmaAdmissions.map(entry => {
               const admissionKey = cmaAdmissionReviewKey(entry);
               const radioName = `cma-admission-${admissionKey}`;
               return (
-                <li key={admissionKey} className="rounded border border-slate-200 p-2">
-                  <div className="mb-2">
-                    <span className="font-semibold">{bedName(entry.bedId)}</span> —{' '}
-                    {entry.patient.patientName}
-                  </div>
-                  <label className="mb-1 flex items-start gap-2">
+                <MovementRow key={admissionKey} bed={bedName(entry.bedId)}>
+                  <AdmissionPatient entry={entry} />
+                  <label className="my-1 flex cursor-pointer items-start gap-2 text-xs leading-5">
                     <input
                       type="radio"
                       name={radioName}
                       checked={selectedDisposition(admissionKey) === 'admit'}
                       onChange={() => selectDisposition(admissionKey, 'admit')}
-                      className="mt-0.5 h-4 w-4"
+                      className="mt-0.5 size-4 shrink-0 accent-teal-700"
                     />
                     Incorporar al censo en la cama {bedName(entry.bedId)}
                   </label>
-                  <label className="flex items-start gap-2">
+                  <label className="flex cursor-pointer items-start gap-2 text-xs leading-5">
                     <input
                       type="radio"
                       name={radioName}
                       checked={selectedDisposition(admissionKey) === 'defer'}
                       onChange={() => selectDisposition(admissionKey, 'defer')}
-                      className="mt-0.5 h-4 w-4"
+                      className="mt-0.5 size-4 shrink-0 accent-teal-700"
                     />
                     <span>
                       No incorporar por ahora
@@ -98,7 +97,7 @@ export const RayenAdmissionReview = ({
                       </span>
                     </span>
                   </label>
-                </li>
+                </MovementRow>
               );
             })}
           </ul>

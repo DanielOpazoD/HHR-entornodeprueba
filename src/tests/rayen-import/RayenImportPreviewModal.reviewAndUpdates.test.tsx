@@ -156,7 +156,7 @@ describe('RayenImportPreviewModal · contenido revisable', () => {
     expect(screen.getByRole('button', { name: 'Listo' })).toBeVisible();
   });
 
-  it('identifies the patient when only internal episode metadata changes, before confirmation', () => {
+  it('counts metadata-only updates without identifying a patient and still requires confirmation', () => {
     const onConfirm = vi.fn();
     const diff: CensusImportDiff = {
       ...pendingOnlyDiff,
@@ -182,9 +182,11 @@ describe('RayenImportPreviewModal · contenido revisable', () => {
         onCancel={vi.fn()}
       />
     );
-    expect(screen.getByText('Paciente sintético:', { exact: false })).toBeVisible();
-    expect(screen.getByText('datos del episodio')).toBeVisible();
-    expect(screen.getAllByText('Actualizaciones').length).toBeGreaterThan(0);
+    expect(screen.getByText('1 actualización de datos')).toBeVisible();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(
+      /R1|Paciente sintético|datos del episodio/
+    );
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar e importar' }));
     expect(onConfirm).toHaveBeenCalledWith(false);
@@ -211,7 +213,7 @@ describe('RayenImportPreviewModal · contenido revisable', () => {
 });
 
 describe('RayenImportPreviewModal update presentation', () => {
-  it('shows an automatically recovered RN instead of reporting zero visible updates', () => {
+  it('shows a newly occupied crib once as a placement, separate from data updates', () => {
     const mother = { ...EMPTY_PATIENT, bedId: 'H5C1', patientName: 'Ana Perez' };
     const diff: CensusImportDiff = {
       admissions: [],
@@ -259,12 +261,14 @@ describe('RayenImportPreviewModal update presentation', () => {
         onCancel={vi.fn()}
       />
     );
-    expect(screen.getByText(/cuna C-H5C1 · RN de Ana Perez/)).toBeVisible();
-    expect(screen.getAllByText('Actualizaciones')[0]).toHaveTextContent('1 Actualizaciones');
+    const placement = screen.getByRole('listitem');
+    expect(placement).toHaveTextContent('C-H5C1');
+    expect(placement).toHaveTextContent('RN de Ana Perez');
+    expect(screen.queryByText(/actualización de datos/)).not.toBeInTheDocument();
     expect(screen.queryByText('Confirma la ubicación del RN')).not.toBeInTheDocument();
   });
 
-  it('keeps persistence-only identifiers out of the nurse-facing update list', () => {
+  it('counts all updates once per entry without exposing identifiers, names or diagnoses', () => {
     const diff: CensusImportDiff = {
       admissions: [],
       updates: [
@@ -319,8 +323,10 @@ describe('RayenImportPreviewModal update presentation', () => {
     expect(screen.queryByText(/treatingPhysician/)).not.toBeInTheDocument();
     expect(screen.queryByText(/clinicalEpisodeId/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Cogube Paci Lateb/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Mopef Marevev Dinila/)).toBeVisible();
-    expect(screen.getByText(/diagnóstico, diagnóstico CIE-10/)).toBeVisible();
-    expect(screen.getAllByText('Actualizaciones')[0]).toHaveTextContent('1 Actualizaciones');
+    expect(screen.getByText('2 actualizaciones de datos')).toBeVisible();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(
+      /H1C2|H2C1|Mopef Marevev Dinila|diagnóstico|J80|Angelica Vargas/i
+    );
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 });

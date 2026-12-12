@@ -56,7 +56,6 @@ const DIALOGS = [
   'RayenDayBootstrapButton.tsx',
   'RayenImportDiffReviewParts.tsx',
   'RayenImportPreviewModal.tsx',
-  'RayenImportSummaryChips.tsx',
   'RayenNursingShiftProposalModal.tsx',
   'RayenPreviousDayReview.tsx',
   'RayenReportEgresoStamp.tsx',

@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import type { ReportEgreso } from '../contracts/egresoReport';
-import type { DischargeEntry } from '../contracts/censusImportDiff';
+import { CONFIRMED_HOSPITAL_DISCHARGE, type DischargeEntry } from '../contracts/censusImportDiff';
 
 // A report egreso HHR never synced has no bed here — synthesize the minimal patient the movement
 // builders read, so the day's altas census can log it from the report's data.
@@ -30,6 +30,7 @@ export const reportEgresoEntry = (egreso: ReportEgreso): DischargeEntry => ({
   kind: egreso.kind,
   status: egreso.status,
   reason: 'administrative-discharge',
+  verification: CONFIRMED_HOSPITAL_DISCHARGE,
   correctedDay: egreso.correctedDay,
   correctedTime: egreso.correctedTime,
   correctedCalendarDay: egreso.correctedCalendarDay,
