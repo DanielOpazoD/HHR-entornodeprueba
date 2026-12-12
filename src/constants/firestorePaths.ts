@@ -56,8 +56,6 @@ export const HOSPITAL_COLLECTIONS = {
   PRINT_TEMPLATES: 'printTemplates',
   /** Internal staff reminders/announcements */
   REMINDERS: 'reminders',
-  /** Laboratory results parsed from Syslab */
-  LAB_RESULTS: 'labResults',
   /** Wound care informed consent records */
   WOUND_CARE_CONSENTS: 'woundCareConsents',
   /** Wound care photo metadata records */
@@ -127,12 +125,6 @@ export const getSettingsDocPath = (
  */
 export const getExportPasswordsPath = (hospitalId: string = getActiveHospitalId()) =>
   `${COLLECTIONS.HOSPITALS}/${hospitalId}/${HOSPITAL_COLLECTIONS.EXPORT_PASSWORDS}` as const;
-
-/**
- * Build path to laboratory results collection
- */
-export const getLabResultsPath = (hospitalId: string = getActiveHospitalId()) =>
-  `${COLLECTIONS.HOSPITALS}/${hospitalId}/${HOSPITAL_COLLECTIONS.LAB_RESULTS}` as const;
 
 /**
  * Build path to wound care consents collection
