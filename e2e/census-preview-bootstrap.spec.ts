@@ -1049,3 +1049,68 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
     contentType: 'image/png',
   });
 });
+
+test.describe('Laboratory orders in the census', () => {
+  test.beforeEach(async ({ page, context }) => {
+    await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
+    const beds = buildCanonicalE2ERecord(PREVIEW_BOOTSTRAP_DATE).beds as Record<
+      string,
+      Record<string, unknown>
+    >;
+    await seedPersistedSessionAndRecord(page, {
+      beds: {
+        ...beds,
+        R1: {
+          ...beds.R1,
+          clinicalEpisodeId: 'synthetic-order',
+          patientName: SEEDED_PATIENT_NAME,
+          pathology: 'DIAGNOSTICO PREVIEW',
+        },
+      },
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem('hhr_e2e_force_local_only_sync', 'true');
+      localStorage.setItem('hhr_e2e_force_editable_record', 'true');
+    });
+    await page.goto('/census?date=' + PREVIEW_BOOTSTRAP_DATE);
+    await expectSeededPatientVisible(page);
+  });
+
+  const openOrder = async (page: Page) => {
+    await page
+      .locator('[data-bed-id="R1"] [data-exam-order-name]')
+      .first()
+      .click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: 'Orden de exámenes', exact: true }).click();
+  };
+
+  test('opens the first order after an offline reload and returns to the same census', async ({
+    page,
+    context,
+  }) => {
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expectSeededPatientVisible(page);
+    await openOrder(page);
+    const modal = page.getByTestId('exam-request-modal');
+    await modal.getByText('GLICEMIA', { exact: true }).first().click();
+    await expect(modal.getByText('1 examen', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expectSeededPatientVisible(page);
+  });
+
+  test.describe('Interrupted download', () => {
+    test.use({ serviceWorkers: 'block' });
+    test('keeps the row mounted and retries without reloading', async ({ page }) => {
+      const row = await page.locator('[data-bed-id="R1"]').first().elementHandle();
+      await page.route('**/ExamRequestModal-*.js', route => route.abort(), { times: 1 });
+      await openOrder(page);
+      await expect(page.getByText('No se pudo abrir la solicitud de laboratorio.')).toBeVisible();
+      await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+      await expect(page.getByTestId('exam-request-modal')).toBeVisible();
+      expect(await row?.evaluate(element => element.isConnected)).toBe(true);
+    });
+  });
+});

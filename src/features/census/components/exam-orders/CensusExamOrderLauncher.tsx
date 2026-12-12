@@ -1,5 +1,5 @@
-import React, { Suspense, useEffect } from 'react';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import React, { useEffect } from 'react';
+import { LazyExamRequestModal } from '../exam-request/LazyExamRequestModal';
 import { FlaskConical, X } from 'lucide-react';
 import type { ExamRequestCandidate } from '@/features/census/components/exam-request/useExamRequestOrders';
 import {
@@ -10,12 +10,6 @@ import {
   useExamOrderRequest,
   useExamOrderSelection,
 } from './examOrderSelectionStore';
-
-const LazyExamRequestModal = lazyWithRetry(() =>
-  import('@/features/census/components/exam-request/ExamRequestModal').then(module => ({
-    default: module.ExamRequestModal,
-  }))
-);
 
 interface CensusExamOrderLauncherProps {
   censusDate: string;
@@ -110,18 +104,16 @@ export const CensusExamOrderLauncher: React.FC<CensusExamOrderLauncherProps> = (
         </div>
       )}
       {request && currentOpener && (
-        <Suspense fallback={null}>
-          <LazyExamRequestModal
-            key={request.id}
-            isOpen
-            onClose={closeExamOrderRequest}
-            patient={currentOpener.patient}
-            recordDate={censusDate}
-            candidates={candidates}
-            patientKey={currentOpener.key}
-            alsoInclude={request.keys}
-          />
-        </Suspense>
+        <LazyExamRequestModal
+          key={request.id}
+          isOpen
+          onClose={closeExamOrderRequest}
+          patient={currentOpener.patient}
+          recordDate={censusDate}
+          candidates={candidates}
+          patientKey={currentOpener.key}
+          alsoInclude={request.keys}
+        />
       )}
     </>
   );

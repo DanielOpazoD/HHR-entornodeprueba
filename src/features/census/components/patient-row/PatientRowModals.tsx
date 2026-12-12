@@ -1,3 +1,4 @@
+import { LazyExamRequestModal } from '../exam-request/LazyExamRequestModal';
 import React, { Suspense, useContext, useEffect, useRef } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { buildPatientRowModalRenderModel } from '@/features/census/controllers/patientRowModalRenderController';
@@ -13,12 +14,6 @@ import { openExamOrderRequest } from '../exam-orders/examOrderSelectionStore';
 const LazyDemographicsModal = lazyWithRetry(() =>
   import('@/features/census/components/demographics/DemographicsModal').then(module => ({
     default: module.DemographicsModal,
-  }))
-);
-
-const LazyExamRequestModal = lazyWithRetry(() =>
-  import('@/features/census/components/exam-request/ExamRequestModal').then(module => ({
-    default: module.ExamRequestModal,
   }))
 );
 
@@ -151,15 +146,13 @@ export const PatientRowModals: React.FC<PatientRowModalsProps> = ({
       ) : null}
 
       {visibilityState.shouldRenderExamRequest && (
-        <Suspense fallback={null}>
-          <RowExamRequestModal
-            key={`exam-request-${bedId}-${showExamRequest}`}
-            isOpen={showExamRequest}
-            onClose={onCloseExamRequest}
-            patient={data}
-            recordDate={currentDateString}
-          />
-        </Suspense>
+        <RowExamRequestModal
+          key={`exam-request-${bedId}-${showExamRequest}`}
+          isOpen={showExamRequest}
+          onClose={onCloseExamRequest}
+          patient={data}
+          recordDate={currentDateString}
+        />
       )}
 
       {visibilityState.shouldRenderImagingRequest ? (

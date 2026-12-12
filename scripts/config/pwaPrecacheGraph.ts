@@ -103,6 +103,8 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'ConfirmDialogRenderer',
   'TableConfigProvider',
   'PatientRowModals',
+  'CensusExamOrderLauncher',
+  'ExamRequestModal',
   'PatientActionMenuPanel',
   'CensusEmptyBedAdmissionModals',
   'DeliveryRoutePopoverPanel',

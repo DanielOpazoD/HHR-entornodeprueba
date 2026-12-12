@@ -24,7 +24,7 @@ import type { PatientData } from '@/types/domain/patient';
 import { EXAM_REQUEST_PRINT_STYLES } from '@/features/census/components/exam-request/examRequestPrintStyles';
 import { ExamPatientSummary } from './ExamPatientInfo';
 import { ExamSigningControls, INITIAL_PLACEMENT } from './ExamSigningControls';
-import './examRequest.css';
+import examStyles from './examRequest.css?inline';
 import { resolveExamRequestPatientIdentity } from '@/features/census/components/exam-request/examRequestPatientIdentity';
 import { ExamRequestForm } from '@/features/census/components/exam-request/ExamRequestForm';
 import {
@@ -33,7 +33,7 @@ import {
   examRequestTabId,
 } from '@/features/census/components/exam-request/ExamRequestPatientTabs';
 
-interface ExamRequestModalProps {
+export interface ExamRequestModalProps {
   isOpen: boolean;
   onClose: () => void;
   patient: PatientData;
@@ -290,7 +290,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
         />
       ))}
 
-      <style dangerouslySetInnerHTML={{ __html: EXAM_REQUEST_PRINT_STYLES }} />
+      <style>{examStyles + EXAM_REQUEST_PRINT_STYLES}</style>
     </BaseModal>
   );
 };
