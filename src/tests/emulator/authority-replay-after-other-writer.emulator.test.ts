@@ -335,8 +335,7 @@ describe('a replay of a committed edit after another computer saved', () => {
     }
   );
 
-  it('decides as main after a restore, and after a tracked write that follows it', async () => {
-    const sent = await begin();
+  const prepareRestore = async () => {
     const restored = await stored();
     await dayRef()
       .collection('conflictSnapshots')
@@ -350,11 +349,58 @@ describe('a replay of a committed edit after another computer saved', () => {
     const {
       createDailyRecordRestoreFunctions,
     } = require('../../../functions/lib/daily-record/dailyRecordRestoreFunctions');
-    await createDailyRecordRestoreFunctions({
+    return createDailyRecordRestoreFunctions({
       firestore: db,
       Timestamp,
       resolveRoleForEmail: async () => 'admin',
-    }).restoreDailyRecordSantiago.run({
+    });
+  };
+
+  it('rejects a stale comparison, then restores and undoes the entire day with an audit trail', async () => {
+    const api = await prepareRestore();
+    const snapshots = dayRef().collection('conflictSnapshots');
+    const preview = (backupId: string) =>
+      api.previewDailyRecordRestoreSantiago.run({ data: { date, backupId }, ...context('admin') });
+    const restore = (backupId: string, expectedLastUpdated: string) =>
+      api.restoreDailyRecordSantiago.run({
+        data: { date, backupId, confirmationDate: date, expectedLastUpdated },
+        ...context('admin'),
+      });
+    const before = await preview('restore_synthetic');
+    await write('B', 'concurrent', { [diagnosis]: 'CAMBIO', 'beds.R2.pathology': 'OTRO' });
+    await expect(restore(before.backupId, before.current.lastUpdated)).rejects.toMatchObject({
+      code: 'aborted',
+    });
+    expect((await snapshots.get()).size).toBe(1);
+    const current = await preview(before.backupId);
+    expect(current).toMatchObject({ current: { revision: 2 }, selected: { revision: 1 } });
+    const changed = await stored();
+    const applied = await restore(current.backupId, current.current.lastUpdated);
+    expect(applied).toMatchObject({ success: true, revision: 3 });
+    expect((await stored()).beds).toMatchObject({ R1: { pathology: '' }, R2: { pathology: '' } });
+    const undo = await preview(applied.backupId);
+    expect(undo).toMatchObject({ current: { revision: 3 }, selected: { revision: 2 } });
+    const reversed = await restore(undo.backupId, undo.current.lastUpdated);
+    expect(reversed).toMatchObject({ success: true, revision: 4 });
+    expect((await stored()).beds).toEqual(changed.beds);
+    for (const { backupId, revision } of [applied, reversed]) {
+      const audit = await db
+        .collection(root + '/auditLogs')
+        .where('details.backupId', '==', backupId)
+        .get();
+      expect(audit.size).toBe(1);
+      expect(audit.docs[0].data()).toMatchObject({
+        entityId: date,
+        details: { event: 'daily_record_restored', revision },
+      });
+    }
+  });
+
+  it('decides as main after a restore, and after a tracked write that follows it', async () => {
+    const sent = await begin();
+    const restored = await stored();
+    const api = await prepareRestore();
+    await api.restoreDailyRecordSantiago.run({
       data: {
         date,
         backupId: 'restore_synthetic',
