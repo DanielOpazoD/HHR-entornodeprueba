@@ -70,12 +70,35 @@ export const useCensusEmailRecipientRuntimeState = () => {
     setState({ ...next, recipientsReady: true });
   }, []);
 
+  // The callback captures the selection at submission. A delayed reply must
+  // not replace a newly loaded list, a later selection or an edit in progress.
+  const applyRecipientMutation = useCallback(
+    (next: RecipientRuntimeState) => {
+      setState(current => {
+        if (current.recipientLists !== state.recipientLists) return current;
+        const switched = current.activeRecipientListId !== state.activeRecipientListId;
+        const edited =
+          current.recipients !== state.recipients &&
+          current.activeRecipientListId === next.activeRecipientListId;
+        if (switched || edited) return { ...current, recipientLists: next.recipientLists };
+        return { ...next, recipientsReady: true };
+      });
+    },
+    [state]
+  );
+
   const applyRecipientSyncState = useCallback(
     (next: ReturnType<typeof resolveRecipientSyncState>) => {
+      const confirmed = next.lastRemoteRecipients;
       setState(current => ({
         ...current,
+        recipientLists: confirmed
+          ? current.recipientLists.map(list =>
+              list.id === current.activeRecipientListId ? { ...list, recipients: confirmed } : list
+            )
+          : current.recipientLists,
         recipientsSource: next.recipientsSource ?? current.recipientsSource,
-        lastRemoteRecipients: next.lastRemoteRecipients ?? current.lastRemoteRecipients,
+        lastRemoteRecipients: confirmed ?? current.lastRemoteRecipients,
         recipientsSyncError: next.recipientsSyncError,
       }));
     },
@@ -90,6 +113,7 @@ export const useCensusEmailRecipientRuntimeState = () => {
     setRecipientsSyncError,
     setActiveRecipientListId,
     applyRecipientRuntimeState,
+    applyRecipientMutation,
     applyRecipientSyncState,
   };
 };
@@ -328,6 +352,7 @@ export const useCensusEmailRecipientLists = ({
     lastRemoteRecipients,
     setActiveRecipientListId,
     applyRecipientRuntimeState,
+    applyRecipientMutation,
     applyRecipientSyncState,
   } = useCensusEmailRecipientRuntimeState();
 
@@ -365,9 +390,7 @@ export const useCensusEmailRecipientLists = ({
         const result = await withRecipientListUseCases(spec.execute);
         if (result.status === 'success' && result.data != null) {
           const nextState = spec.resolveRuntimeState(result.data);
-          if (nextState) {
-            applyRecipientRuntimeState(nextState);
-          }
+          if (nextState) applyRecipientMutation(nextState);
           return;
         }
 
@@ -378,7 +401,7 @@ export const useCensusEmailRecipientLists = ({
         setIsRecipientsSyncing(false);
       }
     },
-    [applyRecipientRuntimeState, setIsRecipientsSyncing, setRecipientsSyncError]
+    [applyRecipientMutation, setIsRecipientsSyncing, setRecipientsSyncError]
   );
 
   const deferredSyncHandlers = useMemo(

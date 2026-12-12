@@ -53,6 +53,49 @@ describe('useCensusEmailRecipientRuntimeState', () => {
       });
     });
 
+    it('keeps the newer selection on a late rename and reuses confirmed edits', () => {
+      const { result } = renderHook(() => useCensusEmailRecipientRuntimeState());
+      const night = { ...remoteList, id: 'night', recipients: ['night@example.test'] };
+      const submitted = {
+        recipientLists: [remoteList, night],
+        recipients: remoteList.recipients,
+        recipientsSource: 'firebase' as const,
+        activeRecipientListId: remoteList.id,
+        recipientsSyncError: null,
+        lastRemoteRecipients: remoteList.recipients,
+      };
+      act(() => result.current.applyRecipientRuntimeState(submitted));
+      const finishRename = result.current.applyRecipientMutation;
+      act(() =>
+        result.current.applyRecipientRuntimeState({
+          ...submitted,
+          activeRecipientListId: night.id,
+          recipients: night.recipients,
+          lastRemoteRecipients: night.recipients,
+        })
+      );
+      act(() =>
+        finishRename({
+          ...submitted,
+          recipientLists: [{ ...remoteList, name: 'Diurno' }, night],
+        })
+      );
+      expect(result.current.activeRecipientListId).toBe(night.id);
+      expect(result.current.recipients).toEqual(night.recipients);
+      expect(result.current.recipientLists[0].name).toBe('Diurno');
+      const confirmed = ['updated@example.test'];
+      act(() => {
+        result.current.setRecipients(confirmed);
+        result.current.applyRecipientSyncState({
+          recipientsSource: 'firebase',
+          recipientsSyncError: null,
+          lastRemoteRecipients: confirmed,
+        });
+      });
+      expect(result.current.recipientLists[1].recipients).toEqual(confirmed);
+      expect(result.current.recipientLists[0].recipients).toEqual(remoteList.recipients);
+    });
+
     it('applies deferred sync metadata without losing the active list id', () => {
       const { result } = renderHook(() => useCensusEmailRecipientRuntimeState());
 
