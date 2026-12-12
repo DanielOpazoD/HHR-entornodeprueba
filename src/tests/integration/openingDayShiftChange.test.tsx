@@ -30,13 +30,6 @@ vi.mock('react-dom/client', async importOriginal => {
   };
 });
 
-vi.mock('@/app-shell/bootstrap/authenticatedRoutePreloadController', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/app-shell/bootstrap/authenticatedRoutePreloadController')
-  >()),
-  preloadPostLoginRoute: () => undefined,
-}));
-
 vi.mock('@/app-shell/bootstrap/bootstrapAppRuntime', () => ({
   reconcileBootstrapRuntime: () => startup.gate.promise,
   resolveFirebaseBootstrapRuntime: async () => ({ status: 'ready' }),
@@ -105,6 +98,7 @@ afterEach(async () => {
   });
   document.body.innerHTML = '';
   reads.length = 0;
+  vi.restoreAllMocks();
   vi.resetModules();
 });
 
@@ -128,6 +122,9 @@ it.each([
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(openedAt));
     await act(async () => {
+      // Each simulated page needs its own shell loader and the same context as its entry.
+      const preload = await import('@/app-shell/bootstrap/authenticatedRoutePreloadController');
+      vi.spyOn(preload, 'preloadPostLoginRoute').mockImplementation(() => undefined);
       await import('@/index');
     });
     await waitFor(() => {
