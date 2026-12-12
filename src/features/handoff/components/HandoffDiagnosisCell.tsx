@@ -33,8 +33,6 @@ export const HandoffDiagnosisCell: React.FC<HandoffDiagnosisCellProps> = ({
   onClinicalEventUpdate,
   onClinicalEventDelete,
 }) => {
-  const canManageEvents =
-    Boolean(onClinicalEventAdd) && Boolean(onClinicalEventUpdate) && Boolean(onClinicalEventDelete);
   const statusVariant: MedicalBadgeVariant =
     patient.status === PatientStatus.GRAVE
       ? 'red'
@@ -42,56 +40,52 @@ export const HandoffDiagnosisCell: React.FC<HandoffDiagnosisCellProps> = ({
         ? 'orange'
         : 'green';
   const canToggleEvents = !isSubRow && (Boolean(onClinicalEventAdd) || hasEvents);
-  const shouldRenderEventsPanel = showEvents && canManageEvents;
-  const showStatusBadge = Boolean(patient.status);
 
   return (
-    <td className="p-1.5 border-r border-slate-200/60 w-[220px] text-slate-700 align-top relative print:w-20 print:text-[10px] print:leading-tight print:p-1">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-start justify-between gap-0">
-          <div className="font-medium leading-tight flex-1 pr-6">{patient.pathology}</div>
+    <td className="p-1.5 border-r border-slate-200/60 text-slate-800 align-middle print:align-top print:w-20 print:text-[10px] print:leading-tight print:p-1">
+      <div className="flex flex-col gap-0.5">
+        <div className="relative">
+          <div className="leading-snug pr-5 [overflow-wrap:anywhere]">{patient.pathology}</div>
           {canToggleEvents && (
             <button
+              type="button"
+              aria-expanded={showEvents}
               onClick={() => setShowEvents(!showEvents)}
               className={clsx(
-                'absolute top-1 right-1 flex items-center gap-0.5 px-1 py-0.5 rounded transition-all print:hidden',
+                'absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded transition-colors print:hidden',
                 hasEvents
-                  ? 'text-medical-600 bg-medical-50/80 hover:bg-medical-100 shadow-sm border border-medical-100'
-                  : 'text-slate-400 hover:text-slate-600 border border-transparent'
+                  ? 'text-teal-700 bg-teal-50 hover:bg-teal-100 shadow-sm'
+                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
               )}
               title={showEvents ? 'Ocultar eventos' : 'Ver eventos clínicos'}
             >
               <ChevronDown
-                size={10}
+                size={12}
                 className={clsx('transition-transform', showEvents && 'rotate-180')}
               />
             </button>
           )}
         </div>
 
-        {showStatusBadge && (
-          <div className="animate-in fade-in slide-in-from-top-1 duration-200 flex justify-start">
-            <MedicalBadge variant={statusVariant} className="text-center">
+        {patient.status && (
+          <div className="flex">
+            <MedicalBadge variant={statusVariant} className="text-center leading-3">
               {patient.status}
             </MedicalBadge>
           </div>
         )}
 
-        {shouldRenderEventsPanel &&
-          canManageEvents &&
-          onClinicalEventAdd &&
-          onClinicalEventUpdate &&
-          onClinicalEventDelete && (
-            <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-              <ClinicalEventsPanel
-                events={patient.clinicalEvents || []}
-                onAdd={onClinicalEventAdd}
-                onUpdate={onClinicalEventUpdate}
-                onDelete={onClinicalEventDelete}
-                readOnly={isFieldReadOnly}
-              />
-            </div>
-          )}
+        {showEvents && onClinicalEventAdd && onClinicalEventUpdate && onClinicalEventDelete && (
+          <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+            <ClinicalEventsPanel
+              events={patient.clinicalEvents || []}
+              onAdd={onClinicalEventAdd}
+              onUpdate={onClinicalEventUpdate}
+              onDelete={onClinicalEventDelete}
+              readOnly={isFieldReadOnly}
+            />
+          </div>
+        )}
       </div>
     </td>
   );

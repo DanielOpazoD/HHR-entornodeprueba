@@ -1,135 +1,128 @@
 @media screen {
-  .handoff-shifts {
-    flex: 0 1 auto;
-  }
-  .handoff-shifts button {
-    flex: 1 0 auto;
-    white-space: nowrap;
-  }
-  .handoff-staff {
-    gap: 0.375rem 1rem;
-  }
-  .handoff-review {
-    gap: 0.375rem 0.75rem;
-  }
   .handoff-review-input {
-    height: 1.75rem;
-    border-radius: 0.375rem;
-    border-color: #cbd5e1;
-    font-size: 0.75rem;
+    height: 24px;
+    padding-inline: 6px;
+    border: 1px solid #dbe3ed;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: #334155;
+    background: #f8fafc;
+  }
+  .handoff-review-input:disabled {
+    color: #64748b;
+  }
+  .handoff-review-input[aria-invalid='true'] {
+    border-color: #dc2626;
   }
   .handoff-review-input:focus-visible {
     outline: 2px solid #0f766e;
-    outline-offset: 2px;
-    box-shadow: none;
+    outline-offset: 1px;
+    background: #fff;
   }
   .handoff-checklist {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
     align-items: center;
-    gap: 0.25rem 0.625rem;
+    gap: 6px 12px;
     min-width: 0;
-  }
-  .handoff-checklist > div:first-child {
-    width: auto;
-    min-height: 1.5rem;
   }
   .handoff-checklist-items {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.625rem;
+    gap: 2px 14px;
     min-width: 0;
   }
-  .handoff-checklist-item {
+  .handoff-checklist-item:not(:has(input:disabled)) {
     cursor: pointer;
   }
-  .handoff-checklist-item:has(input:disabled) {
-    cursor: default;
-  }
-  .handoff-checklist-items input[type='date'] {
-    border-color: #cbd5e1;
-  }
-  .nursing-handoff .handoff-patient-table {
+  .handoff-patient-table {
     container-type: inline-size;
   }
   .handoff-scroll-hint {
     display: none;
-    padding: 0.5rem 0.75rem;
+    padding: 6px 10px;
     margin: 0;
     color: #475569;
     background: #f8fafc;
-    font-size: 0.75rem;
+    font-size: 11px;
   }
-  .nursing-handoff .handoff-patients:focus-visible {
+  .handoff-patients:focus-visible {
     outline: 2px solid #0f766e;
     outline-offset: -2px;
   }
-  .nursing-handoff .handoff-patients table {
-    min-width: 920px;
+  .handoff-patients table {
+    /* Leave a full note beside the sticky bed column, even on a phone. */
+    min-width: min(920px, calc(100% + 525px));
+    border-collapse: separate;
+    border-spacing: 0;
   }
-  .nursing-handoff .handoff-patients tr {
-    --handoff-row-bg: #fff;
+  .handoff-patients th {
+    padding: 6px 10px;
+    text-align: center;
+    background: #f7f9fc;
+    border-bottom: 1px solid #dbe3ed;
+    color: #40566f;
+    font-size: 12px;
+    font-weight: 600;
   }
-  .nursing-handoff .handoff-patients tr[data-nested='true'] {
-    --handoff-row-bg: #fdf2f8;
+  .handoff-patients td {
+    padding: 5px 10px;
+    border-color: #eef2f7;
   }
-  .nursing-handoff .handoff-patients tbody tr:hover {
-    --handoff-row-bg: #f8fafc;
-    background: var(--handoff-row-bg);
+  .handoff-patients tr:not(:last-child) > td {
+    border-bottom: 1px solid #e9eff4;
   }
-  .nursing-handoff .handoff-patients tbody tr:focus-within {
-    --handoff-row-bg: #f0fdfa;
-    background: var(--handoff-row-bg);
-  }
-  .nursing-handoff .handoff-patients tr > :first-child:not([colspan]) {
+  .handoff-patients tr > :first-child:not([colspan]) {
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
-    background: var(--handoff-row-bg);
-    box-shadow: 1px 0 #e2e8f0;
+    background: #f7f9fc;
+    padding-inline: 4px;
+    border-right: 1px solid #e9eff4;
   }
-  .nursing-handoff .handoff-patients thead tr > :first-child {
-    background: inherit;
-    z-index: 2;
+  .handoff-patients tr[data-nested='true'] > td {
+    background: #fdf2f8;
   }
-  .nursing-handoff .handoff-patient-cell > div > div:first-child {
-    flex-wrap: nowrap;
-    align-items: start;
-    gap: 0.5rem;
+  .handoff-patients tbody tr:hover > td {
+    background: #f8fafc;
   }
-  .nursing-handoff .handoff-patient-cell > div > div:first-child > span {
-    min-width: 0;
-    overflow-wrap: anywhere;
+  .handoff-patients tbody tr:focus-within > td {
+    background: #f0fdfa;
   }
-  .nursing-handoff .handoff-patient-cell button {
-    flex-shrink: 0;
-    min-width: 1.5rem;
-    min-height: 1.5rem;
-    display: grid;
-    place-items: center;
-    border-radius: 0.25rem;
+  .handoff-patients .handoff-devices {
+    padding-inline: 5px;
   }
-  .nursing-handoff .handoff-patient-cell button:focus-visible {
-    outline: 2px solid #0f766e;
-    outline-offset: 2px;
+  .handoff-patients .handoff-observations {
+    padding: 5px 8px;
   }
-  .nursing-handoff .handoff-patient-cell .font-mono {
-    font-size: 0.6875rem;
-    line-height: 1.4;
+  .handoff-note {
+    display: block;
+    width: 100%;
+    min-height: 64px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid #dbe3ed;
+    background: #fff;
+    font-size: 13px;
+    line-height: 18px;
+    color: #1e293b;
   }
-  .handoff-observations {
-    padding: 0.5rem 0.75rem;
+  .handoff-observations .handoff-note {
+    min-height: 44px;
+    padding-block: 3px;
   }
-  .handoff-observations textarea,
-  .handoff-observations > div {
-    min-height: 4rem;
-    border-radius: 0.5rem;
-    line-height: 1.5;
+  .handoff-note:hover {
+    border-color: #64748b;
   }
-  .handoff-observations textarea:focus {
+  .handoff-note:focus {
+    outline: 2px solid #0d948822;
     border-color: #0f766e;
-    --tw-ring-color: #99f6e4;
+  }
+  .handoff-note:disabled {
+    color: #475569;
+    background: #f8fafc;
   }
 }
 .handoff-movements {
@@ -160,7 +153,7 @@
   gap: 0.375rem;
   margin-bottom: 0.5rem;
   color: #334155;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .handoff-movement-empty {
@@ -197,7 +190,7 @@
   padding: 0;
   background: none;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 .handoff-movement-table {
   width: 100%;
@@ -218,6 +211,10 @@
   }
 }
 @media (min-width: 768px) {
+  .handoff-shifts + .handoff-staff {
+    padding-left: 12px;
+    border-left: 1px solid #e2e8f0;
+  }
   .handoff-staff:has(select) {
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   }
@@ -227,24 +224,23 @@
     border-left: 1px solid #f1f5f9;
   }
 }
-@media (min-width: 1024px) {
-  .handoff-top-bar > .handoff-shifts + .handoff-staff {
-    border-left: 1px solid #f1f5f9;
-    padding-left: 0.75rem;
-  }
-}
-@media (max-width: 639px) {
-  .handoff-shifts {
-    flex: 1;
+@media screen and (min-width: 1024px) {
+  .handoff-review {
+    flex: none;
+    max-width: 46%;
   }
   .handoff-checklist {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: flex-start;
-    gap: 0.25rem 0.625rem;
+    padding-left: 16px;
+    border-left: 1px solid #e2e8f0;
   }
-  .handoff-review .handoff-review-field {
-    display: grid;
-    gap: 0.25rem;
+}
+@media screen and (max-width: 639px) {
+  .handoff-checklist {
+    flex-wrap: wrap;
+  }
+  .handoff-review-field {
+    flex: auto;
+    justify-content: space-between;
   }
 }
 @media print {
@@ -304,12 +300,6 @@
   color: #64748b;
   font-size: 0.6875rem;
   font-weight: 500;
-}
-
-@media screen {
-  .nursing-handoff .handoff-patients th:nth-child(2) {
-    width: 13rem;
-  }
 }
 
 @media screen and (max-width: 359px) {

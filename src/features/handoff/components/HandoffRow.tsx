@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Clock3 } from 'lucide-react';
 import clsx from 'clsx';
 import type { ClinicalEvent, PatientData } from '@/types/domain/patient';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
@@ -23,8 +23,8 @@ export const HandoffBedCell: React.FC<HandoffBedCellProps> = ({
   isSubRow,
   daysHospitalized,
 }) => (
-  <td className="p-2 border-r border-slate-200/60 text-center w-20 align-middle print:w-auto print:text-[10px] print:p-1">
-    <div className="font-semibold text-slate-700 text-sm print:text-[10px] flex flex-col items-center">
+  <td className="border-r border-slate-200/60 text-center align-middle print:w-auto print:text-[10px] print:p-1">
+    <div className="font-semibold text-slate-800 text-sm print:text-[10px] flex flex-col items-center">
       <span>{!isSubRow && bedName}</span>
       {!isSubRow && daysHospitalized !== null && (
         <span className="hidden print:inline font-normal text-[9px] text-slate-500 leading-none mt-0.5">
@@ -34,9 +34,10 @@ export const HandoffBedCell: React.FC<HandoffBedCellProps> = ({
     </div>
     {!isSubRow && daysHospitalized !== null && (
       <div
-        className="mt-0.5 text-[10px] font-medium tabular-nums text-slate-400 print:hidden"
+        className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-medium tabular-nums text-slate-500 print:hidden"
         title="Días Hospitalizado"
       >
+        <Clock3 size={10} aria-hidden="true" />
         {daysHospitalized}d
       </div>
     )}
@@ -49,8 +50,8 @@ interface HandoffDevicesCellProps {
 }
 
 export const HandoffDevicesCell: React.FC<HandoffDevicesCellProps> = ({ patient, reportDate }) => (
-  <td className="p-2 border-r border-slate-200/60 w-28 text-xs align-middle print:w-auto print:text-[9px] print:p-1">
-    <div className="flex flex-wrap gap-1">
+  <td className="handoff-devices border-r border-slate-200/60 text-xs align-middle print:w-auto print:text-[9px] print:p-1">
+    <div className="flex flex-wrap justify-center gap-1 print:justify-start">
       {patient.devices.length > 0 ? (
         patient.devices.map(d => {
           let deviceDays: number | null = null;
@@ -63,10 +64,15 @@ export const HandoffDevicesCell: React.FC<HandoffDevicesCellProps> = ({ patient,
             }
           }
           return (
-            <MedicalBadge key={d} variant="slate" pill={false}>
+            <MedicalBadge
+              key={d}
+              variant="blue"
+              pill={false}
+              className="max-w-full leading-3 [overflow-wrap:anywhere]"
+            >
               {d}
               {deviceDays !== null && deviceDays > 0 && (
-                <span className="font-bold ml-0.5">({deviceDays}d)</span>
+                <span className="ml-0.5 font-medium">({deviceDays}d)</span>
               )}
             </MedicalBadge>
           );
@@ -89,23 +95,21 @@ export const HandoffObservationsCell: React.FC<HandoffObservationsCellProps> = (
   onNoteChange,
   isFieldReadOnly,
 }) => (
-  <td className="handoff-observations p-2 w-full min-w-[300px] align-top print:w-auto print:min-w-0 print:text-[8px] print:p-0.5">
+  <td className="handoff-observations align-middle print:align-top print:text-[8px] print:p-0.5">
     {isFieldReadOnly ? (
-      <div className="whitespace-pre-wrap break-words text-sm text-slate-800 p-2 min-h-[50px] print:min-h-0 print:p-0 print:text-[8px] print:leading-tight">
+      <div className="whitespace-pre-wrap break-words text-slate-800 px-2 py-1 print:p-0 print:text-[8px] print:leading-tight">
         {noteValue || <span className="text-slate-400 italic">Sin observaciones</span>}
       </div>
     ) : (
       <>
-        <div className="print:hidden">
-          <DebouncedTextarea
-            aria-label="Observaciones del paciente"
-            value={noteValue}
-            onChangeValue={onNoteChange}
-            className="w-full p-2 text-sm border border-slate-300 rounded focus:ring-2 focus:ring-medical-500 focus:outline-none bg-white"
-            minRows={2}
-            debounceMs={1500}
-          />
-        </div>
+        <DebouncedTextarea
+          aria-label="Observaciones del paciente"
+          value={noteValue}
+          onChangeValue={onNoteChange}
+          className="handoff-note print:hidden"
+          minRows={2}
+          debounceMs={1500}
+        />
         <div className="hidden print:block w-full whitespace-pre-wrap break-words text-slate-800 print:text-[8px] print:leading-tight">
           {noteValue}
         </div>
@@ -189,7 +193,7 @@ export const HandoffRow: React.FC<HandoffRowProps> = React.memo(function Handoff
     <tr
       data-nested={isSubRow}
       className={clsx(
-        'handoff-patient-row border-b border-slate-100/80 hover:bg-blue-50/30 transition-all duration-150 text-sm print:last:border-b-0',
+        'handoff-patient-row border-b border-slate-100/80 transition-colors text-[13px] leading-[18px] print:last:border-b-0',
         isSubRow ? 'bg-pink-50/40 print:!bg-white' : 'bg-white'
       )}
     >

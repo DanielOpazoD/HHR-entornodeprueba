@@ -5,6 +5,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Baby, Camera, Loader2 } from 'lucide-react';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 
+import { formatAge } from '@/utils/ageDisplayUtils';
 import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { useWoundCarePhotoCount } from '@/features/wound-care/public';
 
@@ -73,49 +74,51 @@ export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient,
   const photoCountDescription = describePhotoCount(photoCount);
 
   return (
-    <td className="handoff-patient-cell p-2 border-r border-slate-200/60 min-w-[150px] align-middle print:min-w-0 print:w-auto print:text-[10px] print:p-1">
-      <div className="font-medium text-slate-800 flex flex-col gap-0.5 leading-snug print:leading-none">
-        <div className="flex items-center gap-1 flex-wrap">
-          {isSubRow && <Baby size={14} className="text-pink-400 print:hidden" />}
-          {isSubRow && (
-            <span className="hidden print:inline text-[8px] text-pink-600 font-bold">(RN)</span>
-          )}
-          <span className="font-bold text-slate-900">{patient.patientName}</span>
-          {hasValidEpisode && !isSubRow && (
-            <button
-              type="button"
-              onClick={() => setShowWoundCare(true)}
-              className={`transition-colors print:hidden ${
-                unavailable
-                  ? 'text-amber-600 hover:text-amber-700'
-                  : hasPhotos
-                    ? 'text-sky-500 hover:text-sky-600'
-                    : 'text-slate-300 hover:text-sky-500'
-              }`}
-              title={photoCountDescription}
-              aria-label={photoCountDescription}
-              aria-busy={loading}
-            >
-              {loading ? (
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <span className="inline-flex items-center gap-0.5">
-                  <Camera size={14} aria-hidden="true" />
-                  {unavailable && (
-                    <span className="text-[10px] font-bold" aria-hidden="true">
-                      ?
-                    </span>
-                  )}
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-        <div className="font-mono text-[10px] text-slate-500 leading-none mt-1">{patient.rut}</div>
-        {patient.age && (
-          <div className="text-slate-400 font-normal text-[10px] print:text-[8px] mt-0.5">
-            ({patient.age})
+    <td className="handoff-patient-cell border-r border-slate-200/60 align-middle print:text-[10px] print:p-1">
+      <div className="flex items-center gap-1.5">
+        {isSubRow && <Baby size={14} className="shrink-0 text-pink-500 print:hidden" />}
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <div className="font-semibold leading-snug text-pretty text-slate-700 print:leading-none print:text-black">
+            {isSubRow && <span className="hidden print:inline">(RN) </span>}
+            <span>{patient.patientName}</span>
+            {patient.age && (
+              <span className="ml-1 inline-block text-[11px] font-medium tabular-nums text-slate-600 print:text-[8px]">
+                ({formatAge(patient.age)})
+              </span>
+            )}
           </div>
+          <div className="mt-0.5 text-[10.5px] leading-snug tabular-nums text-slate-500 print:text-[9px]">
+            {patient.rut}
+          </div>
+        </div>
+        {hasValidEpisode && !isSubRow && (
+          <button
+            type="button"
+            onClick={() => setShowWoundCare(true)}
+            className={`ml-auto grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-slate-100 focus-visible:outline-teal-700 print:hidden ${
+              unavailable
+                ? 'text-amber-600 hover:text-amber-700'
+                : hasPhotos
+                  ? 'text-sky-500 hover:text-sky-600'
+                  : 'text-slate-400 hover:text-teal-700'
+            }`}
+            title={photoCountDescription}
+            aria-label={photoCountDescription}
+            aria-busy={loading}
+          >
+            {loading ? (
+              <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <span className="inline-flex items-center gap-0.5">
+                <Camera size={13} aria-hidden="true" />
+                {unavailable && (
+                  <span className="text-[10px] font-bold" aria-hidden="true">
+                    ?
+                  </span>
+                )}
+              </span>
+            )}
+          </button>
         )}
       </div>
 
