@@ -43,7 +43,10 @@ describe('tabEncounterAuthorizationSleep', () => {
     ready: Promise<void>;
   };
 
-  const source = readFileSync(resolveExtensionPath('tab-encounter-authorization.js'), 'utf8');
+  const source = readFileSync(
+    resolveExtensionPath('clinico/tab-encounter-authorization.js'),
+    'utf8'
+  );
 
   /** Each call loads the script anew, as a worker waking up from sleep does. */
   const wakeWorker = (storage?: unknown): Authorization => {

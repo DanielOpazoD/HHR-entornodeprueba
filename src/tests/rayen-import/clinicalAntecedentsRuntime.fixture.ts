@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 import type { ClinicalActionResult } from '@/features/rayen-import/bridge/clinicalActionsBridge';
-import '~/eloisa-extension/clinical-antecedents-attachment.js';
-import '~/eloisa-extension/clinical-antecedents-fields.js';
-import '~/eloisa-extension/clinical-antecedents-cache.js';
-import '~/eloisa-extension/clinical-antecedents-detail.js';
-import '~/eloisa-extension/clinical-antecedents-window.js';
-import '~/eloisa-extension/clinical-antecedents-transport.js';
-import '~/eloisa-extension/clinical-antecedents-sources.js';
-import '~/eloisa-extension/clinical-antecedents-runtime.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-attachment.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-fields.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-cache.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-detail.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-window.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-transport.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-sources.js';
+import '~/eloisa-extension/clinico/clinical-antecedents-runtime.js';
 
 type Result = {
   ok: boolean;

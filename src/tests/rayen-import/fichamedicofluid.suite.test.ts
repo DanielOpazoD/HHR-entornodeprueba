@@ -1,6 +1,7 @@
-import '~/eloisa-extension/fichamedico-fluid-balance-runtime.js';
-import '~/eloisa-extension/fichamedico-manual-patient-code-runtime.js';
-import '~/eloisa-extension/fichamedico-read-resilience.js';
+import '~/eloisa-extension/fichamedico/fichamedico-fluid-balance-runtime.js';
+import '~/eloisa-extension/fichamedico/fichamedico-manual-patient-code-runtime.js';
+import '~/eloisa-extension/contratos/clinical-read-error-contract.js';
+import '~/eloisa-extension/fichamedico/fichamedico-read-resilience.js';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';

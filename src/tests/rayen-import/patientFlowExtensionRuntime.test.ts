@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import '~/eloisa-extension/hhr-origin-policy.js';
-import '~/eloisa-extension/tab-encounter-authorization.js';
-import '~/eloisa-extension/fichamedico-patient-flow-runtime.js';
+import '~/eloisa-extension/contratos/hhr-origin-policy.js';
+import '~/eloisa-extension/clinico/tab-encounter-authorization.js';
+import '~/eloisa-extension/fichamedico/fichamedico-patient-flow-runtime.js';
 
 type RuntimeFactory = {
   create: (dependencies: {
@@ -140,15 +140,20 @@ describe('Ficha Médico patient-flow runtime', () => {
     resolve: unknown,
     fetch: unknown
   ) => {
-    const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-    const start = source.indexOf('const handleScalesReportRequest =');
-    const end = source.indexOf('\n};', start) + 3;
-    const context = vm.createContext({
-      patientFlowRuntime: runtime,
-      resolveFichaClinicalSession: resolve,
-      fetchScalesReportWithInfo: fetch,
-    });
-    return vm.runInContext(source.slice(start, end) + '\nhandleScalesReportRequest;', context);
+    const source = readFileSync(
+      resolveExtensionPath('clinico/worker-clinical-handlers.js'),
+      'utf8'
+    );
+    return vm.runInNewContext(
+      source + '\nHhrWorkerClinicalHandlers.create(deps).handleScalesReportRequest;',
+      {
+        deps: {
+          patientFlowRuntime: runtime,
+          resolveFichaClinicalSession: resolve,
+          fetchScalesReportWithInfo: fetch,
+        },
+      }
+    );
   };
 
   it('blocks scales for unknown, other-tab, expired and invalid HHR episodes before any session or read', async () => {

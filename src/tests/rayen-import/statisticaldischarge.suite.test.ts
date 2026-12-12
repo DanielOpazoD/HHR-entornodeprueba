@@ -1,4 +1,4 @@
-import '~/eloisa-extension/sync-bundle-cancellation-runtime.js';
+import '~/eloisa-extension/censo/sync-bundle-cancellation-runtime.js';
 import { rayenFailureReasonLabel } from '@/features/rayen-import/components/rayenSyncPresentation';
 import {
   POLICY_SESSION_EXPIRED_MESSAGE,

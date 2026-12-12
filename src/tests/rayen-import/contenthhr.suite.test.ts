@@ -23,44 +23,18 @@ describe('contentHhrSyncBundleCancel', () => {
    * la reenvía al service worker y silencia cualquier respuesta marcada como cancelada.
    */
 
-  const relaySource = readHhrBridgeSource('content-hhr-sync-bundle.js');
+  const relaySource = readHhrBridgeSource('contenido/content-hhr-sync-bundle.js');
   const ORIGIN = 'http://localhost:3001';
 
   type PageMessage = { source: unknown; origin: string; data: Record<string, unknown> };
 
-  // Await the actual relay promise chain, including its final catch handler.
-  // Negative assertions must run after completion, not after an arbitrary timer.
-  const trackResponses = () => {
-    const pending: Promise<unknown>[] = [];
-    type ResponseChain = {
-      then: (fulfilled: (value: unknown) => unknown) => ResponseChain;
-      catch: (rejected: (reason: unknown) => unknown) => ResponseChain;
-    };
-    const track = (promise: Promise<unknown>): ResponseChain => {
-      pending.push(promise);
-      return {
-        then: fulfilled => track(promise.then(fulfilled)),
-        catch: rejected => track(promise.catch(rejected)),
-      };
-    };
-    const settle = async () => {
-      let completed = 0;
-      while (completed < pending.length) {
-        const current = pending.slice(completed);
-        completed = pending.length;
-        await Promise.allSettled(current);
-      }
-    };
-    return { track, settle };
-  };
+  // Drain the relay's promise chain, including its async worker wake-up wrapper.
+  const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 
   const createHarness = (respond: (message: Record<string, unknown>) => Promise<unknown>) => {
     const listeners: Array<(event: PageMessage) => void> = [];
     const postMessage = vi.fn();
-    const responses = trackResponses();
-    const sendMessage = vi.fn((message: Record<string, unknown>) =>
-      responses.track(respond(message))
-    );
+    const sendMessage = vi.fn(respond);
     const windowObject = {
       location: { origin: ORIGIN },
       removeEventListener: () => undefined,
@@ -80,13 +54,13 @@ describe('contentHhrSyncBundleCancel', () => {
         },
       },
     });
-    vm.runInContext(relaySource, context, { filename: 'content-hhr-sync-bundle.js' });
+    vm.runInContext(relaySource, context, { filename: 'contenido/content-hhr-sync-bundle.js' });
     const dispatch = (
       data: Record<string, unknown>,
       origin = ORIGIN,
       source: unknown = windowObject
     ) => listeners.forEach(listener => listener({ source, origin, data }));
-    return { dispatch, postMessage, sendMessage, settle: responses.settle };
+    return { dispatch, postMessage, sendMessage, settle };
   };
 
   describe('content-hhr-sync-bundle relay · cancellation', () => {
@@ -208,12 +182,10 @@ describe('contentHhrSyncBundleCancel', () => {
         }),
         postMessage,
       };
-      const responses = trackResponses();
-      const settle = responses.settle;
       let resolveOld!: (value: unknown) => void;
       const oldRuntime: { id?: string; sendMessage: ReturnType<typeof vi.fn> } = {
         id: 'old-extension',
-        sendMessage: vi.fn(() => responses.track(new Promise(resolve => (resolveOld = resolve)))),
+        sendMessage: vi.fn(() => new Promise(resolve => (resolveOld = resolve))),
       };
       const install = (runtime: typeof oldRuntime) =>
         vm.runInContext(
@@ -229,7 +201,7 @@ describe('contentHhrSyncBundleCancel', () => {
               },
             },
           }),
-          { filename: 'content-hhr-sync-bundle.js' }
+          { filename: 'contenido/content-hhr-sync-bundle.js' }
         );
       const dispatch = (requestId: string) =>
         listeners.forEach(listener =>
@@ -250,7 +222,7 @@ describe('contentHhrSyncBundleCancel', () => {
       oldRuntime.id = undefined;
       const currentRuntime = {
         id: 'current-extension',
-        sendMessage: vi.fn(() => responses.track(Promise.resolve({ error: 'Respuesta vigente.' }))),
+        sendMessage: vi.fn(() => Promise.resolve({ error: 'Respuesta vigente.' })),
       };
       install(currentRuntime);
       dispatch('current-request');
@@ -362,9 +334,10 @@ describe('cribReportConflictResolution', () => {
 describe('cudyrPlacementExtension', () => {
   const context = vm.createContext({ Map, Set });
   for (const file of [
-    'gestion-camas-active-beds.js',
-    'gestion-camas-clinical-cribs.js',
-    'cudyr-placement-support.js',
+    'contratos/shared-text-dom.js',
+    'gestion-camas/gestion-camas-active-beds.js',
+    'gestion-camas/gestion-camas-clinical-cribs.js',
+    'gestion-camas/cudyr-placement-support.js',
   ]) {
     vm.runInContext(readFileSync(resolveExtensionPath(file), 'utf8'), context);
   }

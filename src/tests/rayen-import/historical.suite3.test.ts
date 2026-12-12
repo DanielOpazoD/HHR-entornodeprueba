@@ -1,5 +1,5 @@
-import '~/eloisa-extension/census-sync-horizon-runtime.js';
-import '~/eloisa-extension/clinical-day-runtime.js';
+import '~/eloisa-extension/censo/census-sync-horizon-runtime.js';
+import '~/eloisa-extension/clinico/clinical-day-runtime.js';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { resolveOccupiedBedTraceabilityChain } from '@/features/rayen-import/bedTraceabilityResolver';

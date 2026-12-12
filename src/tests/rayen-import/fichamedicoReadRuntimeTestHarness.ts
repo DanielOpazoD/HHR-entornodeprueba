@@ -2,34 +2,40 @@ import { resolveExtensionPath } from './extensionSourcePath';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const injectSource = readFileSync(resolveExtensionPath('inject-fichamedico.js'), 'utf8');
+const injectSource = readFileSync(
+  resolveExtensionPath('fichamedico/inject-fichamedico.js'),
+  'utf8'
+);
 const bridgeGenerationSource = readFileSync(
-  resolveExtensionPath('bridge-generation-main.js'),
+  resolveExtensionPath('salud/bridge-generation-main.js'),
   'utf8'
 );
 const connectionRecoverySource = readFileSync(
-  resolveExtensionPath('connection-relay-recovery.js'),
+  resolveExtensionPath('salud/connection-relay-recovery.js'),
   'utf8'
 );
 const isolationNormalizationSource = readFileSync(
-  resolveExtensionPath('fichamedico-isolation-normalization.js'),
+  resolveExtensionPath('fichamedico/fichamedico-isolation-normalization.js'),
   'utf8'
 );
 const diagnosisCodingSource = readFileSync(
-  resolveExtensionPath('fichamedico-diagnosis-coding.js'),
+  resolveExtensionPath('fichamedico/fichamedico-diagnosis-coding.js'),
   'utf8'
 );
 const normalizationSource = readFileSync(
-  resolveExtensionPath('fichamedico-normalization.js'),
+  resolveExtensionPath('fichamedico/fichamedico-normalization.js'),
   'utf8'
 );
 const resilienceSource = readFileSync(
-  resolveExtensionPath('fichamedico-read-resilience.js'),
+  resolveExtensionPath('fichamedico/fichamedico-read-resilience.js'),
   'utf8'
 );
-const censusSource = readFileSync(resolveExtensionPath('fichamedico-census-runtime.js'), 'utf8');
+const censusSource = readFileSync(
+  resolveExtensionPath('fichamedico/fichamedico-census-runtime.js'),
+  'utf8'
+);
 const AUTH_HEADER_FIXTURE = ['HSP', 'fixture'].join(' ');
-export const LIST_PATH = '/encounter/list/filter';
+export const LIST_PATH = '/api/encounter/list/filter';
 const RUNTIME_GENERATION_FIXTURE = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const MAIN_WORLD_GENERATION_KEY = '__hhrExtensionRuntimeGenerationV1__';
 
@@ -142,23 +148,39 @@ export const createFichamedicoReadHarness = async (apiResolver: (url: string) =>
       }
     },
   });
+  for (const name of [
+    'contratos/shared-text-dom.js',
+    'contratos/eloisa-map-main.js',
+    'fichamedico/fichamedico-session-dom-helpers.js',
+    'contratos/clinical-read-error-contract.js',
+    'fichamedico/fichamedico-treating-physician-normalization.js',
+    'fichamedico/fichamedico-main-census-bridge.js',
+  ]) {
+    vm.runInContext(readFileSync(resolveExtensionPath(name), 'utf8'), context, { filename: name });
+  }
   vm.runInContext(isolationNormalizationSource, context, {
-    filename: 'fichamedico-isolation-normalization.js',
+    filename: 'fichamedico/fichamedico-isolation-normalization.js',
   });
-  vm.runInContext(diagnosisCodingSource, context, { filename: 'fichamedico-diagnosis-coding.js' });
-  vm.runInContext(normalizationSource, context, { filename: 'fichamedico-normalization.js' });
-  vm.runInContext(resilienceSource, context, { filename: 'fichamedico-read-resilience.js' });
+  vm.runInContext(diagnosisCodingSource, context, {
+    filename: 'fichamedico/fichamedico-diagnosis-coding.js',
+  });
+  vm.runInContext(normalizationSource, context, {
+    filename: 'fichamedico/fichamedico-normalization.js',
+  });
+  vm.runInContext(resilienceSource, context, {
+    filename: 'fichamedico/fichamedico-read-resilience.js',
+  });
   vm.runInContext(
-    readFileSync(resolveExtensionPath('fichamedico-capture-cache.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('fichamedico/fichamedico-capture-cache.js'), 'utf8'),
     context,
-    { filename: 'fichamedico-capture-cache.js' }
+    { filename: 'fichamedico/fichamedico-capture-cache.js' }
   );
-  vm.runInContext(censusSource, context, { filename: 'fichamedico-census-runtime.js' });
-  vm.runInContext(bridgeGenerationSource, context, { filename: 'bridge-generation-main.js' });
+  vm.runInContext(censusSource, context, { filename: 'fichamedico/fichamedico-census-runtime.js' });
+  vm.runInContext(bridgeGenerationSource, context, { filename: 'salud/bridge-generation-main.js' });
   vm.runInContext(connectionRecoverySource, context, {
-    filename: 'connection-relay-recovery.js',
+    filename: 'salud/connection-relay-recovery.js',
   });
-  vm.runInContext(injectSource, context, { filename: 'inject-fichamedico.js' });
+  vm.runInContext(injectSource, context, { filename: 'fichamedico/inject-fichamedico.js' });
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
   const wrappedFetch = windowObject.fetch;
 
@@ -196,7 +218,8 @@ export const createFichamedicoReadHarness = async (apiResolver: (url: string) =>
         'message',
         (listeners.get('message') || []).filter(listener => listener.name !== 'onBridgeMessage')
       ),
-    reinject: () => vm.runInContext(injectSource, context, { filename: 'inject-fichamedico.js' }),
+    reinject: () =>
+      vm.runInContext(injectSource, context, { filename: 'fichamedico/inject-fichamedico.js' }),
     messageListenerCount: () => (listeners.get('message') || []).length,
     fetchWasNotWrappedAgain: () => windowObject.fetch === wrappedFetch,
   };

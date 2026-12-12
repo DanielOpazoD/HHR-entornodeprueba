@@ -127,6 +127,7 @@ export const verifyInitialOperationsBarAndRouteIsolation = async ({
 
   await page.locator('#hhr-clinical-operations-bar .brand').click();
   const home = page.locator('#hhr-prescription-print-modal');
+  await home.locator('.hhr-center-nav-button').first().waitFor({ state: 'visible' });
   assert.deepEqual(
     await home
       .locator('.hhr-center-nav-button')

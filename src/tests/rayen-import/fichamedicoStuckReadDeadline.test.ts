@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '~/eloisa-extension/health-check.js';
-import '~/eloisa-extension/encounter-navigation.js';
-import '~/eloisa-extension/connection-relay-recovery.js';
-import '~/eloisa-extension/fichamedico-transport-runtime.js';
-import '~/eloisa-extension/capture-read-recovery.js';
+import '~/eloisa-extension/salud/health-check.js';
+import '~/eloisa-extension/clinico/encounter-navigation.js';
+import '~/eloisa-extension/salud/connection-relay-recovery.js';
+import '~/eloisa-extension/fichamedico/fichamedico-transport-runtime.js';
+import '~/eloisa-extension/contratos/clinical-read-error-contract.js';
+import '~/eloisa-extension/censo/capture-read-recovery.js';
 
 import { createRayenSyncRequestController } from '@/features/rayen-import/hooks/rayenSyncRequestLifecycle';
 

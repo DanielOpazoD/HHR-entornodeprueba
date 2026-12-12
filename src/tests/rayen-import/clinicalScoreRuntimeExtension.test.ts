@@ -13,7 +13,7 @@ describe('clinical Scores read runtime owner', () => {
   it('loads before background orchestration, fails closed and removes the former inline owner', () => {
     const startup = backgroundSource.slice(0, backgroundSource.indexOf('const REPORT_FILE'));
 
-    expect(startup).toContain("'clinical-score-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-score-runtime.js'");
     expect(startup).toContain('No se pudo cargar el runtime de lectura de Scores.');
     expect(backgroundSource).toContain('self.HhrClinicalScoreRuntime.create({');
     expect(backgroundSource).not.toContain('const normalizeScaleDefinition =');

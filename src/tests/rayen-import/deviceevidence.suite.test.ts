@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import '~/eloisa-extension/epicrisis-pdf.js';
-import '~/eloisa-extension/prescription-print.js';
+import '~/eloisa-extension/documentos/epicrisis-pdf.js';
+import '~/eloisa-extension/contratos/eloisa-map.js';
+import '~/eloisa-extension/contratos/clinical-formatters.js';
+import '~/eloisa-extension/clinico/clinical-scales-derivation.js';
+import '~/eloisa-extension/centro/official-pdf-reading.js';
+import '~/eloisa-extension/centro/prescription-print.js';
 import { resolveExtensionPath } from './extensionSourcePath';
 import {
   RAYEN_OPEN_ENCOUNTER_REQUEST_TYPE,
@@ -123,7 +127,7 @@ describe('deviceEvidenceNegotiation', () => {
     });
 
     it('has the extension preserve PDF compatibility unless the page opts in', () => {
-      const source = readFileSync(resolveExtensionPath('content-hhr.js'), 'utf8');
+      const source = readFileSync(resolveExtensionPath('contenido/content-hhr.js'), 'utf8');
 
       expect(source).toContain('acceptEntries: data.acceptEntries === true');
       expect(source).not.toContain('fecha: data.fecha, acceptEntries: true');
@@ -422,10 +426,9 @@ describe('epicrisisPdfExtension', () => {
     });
 
     it('uses a finite header boundary and accepts continuation pages without Próximo Control', () => {
-      const source = readFileSync(resolveExtensionPath('prescription-print.js'), 'utf8');
+      const source = readFileSync(resolveExtensionPath('centro/official-pdf-reading.js'), 'utf8');
       const epicrisisStart = source.indexOf('var extractOfficialEpicrisisLayout');
-      const epicrisisEnd = source.indexOf('var derivePrescriptionDates', epicrisisStart);
-      const extractor = source.slice(epicrisisStart, epicrisisEnd);
+      const extractor = source.slice(epicrisisStart);
       expect(extractor).toContain('continuationDate ? continuationDate.y - 22 : headerBottomY');
       expect(extractor).toContain('headerContentBottomY = Math.max(0, headerDate.y - 4)');
       expect(extractor).toContain('item.y >= headerContentBottomY');

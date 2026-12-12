@@ -1,9 +1,10 @@
-import '~/eloisa-extension/clinical-day-runtime.js';
-import '~/eloisa-extension/clinical-history-coverage.js';
-import '~/eloisa-extension/clinical-read-error-contract.js';
-import '~/eloisa-extension/fichamedico-clinical-client.js';
-import '~/eloisa-extension/fichamedico-device-evidence-runtime.js';
-import '~/eloisa-extension/fichamedico-history-read-model.js';
+import { workerRoute } from './support/workerRoute';
+import '~/eloisa-extension/clinico/clinical-day-runtime.js';
+import '~/eloisa-extension/clinico/clinical-history-coverage.js';
+import '~/eloisa-extension/contratos/clinical-read-error-contract.js';
+import '~/eloisa-extension/fichamedico/fichamedico-clinical-client.js';
+import '~/eloisa-extension/fichamedico/fichamedico-device-evidence-runtime.js';
+import '~/eloisa-extension/fichamedico/fichamedico-history-read-model.js';
 import {
   createDependencies,
   loadFactory,
@@ -11,7 +12,6 @@ import {
   sessionIdentity,
 } from './clinicalScoreRuntimeExtension.fixture';
 import {
-  backgroundSource,
   createDependencies as createWriteDependencies,
   cudyrAnswers,
   loadOwner,
@@ -178,23 +178,16 @@ describe('clinicalScoreAuthorityExtension', () => {
       const readScoresBatch = vi.fn(async () => ({ error: 'La sesión clínica cambió.' }));
       const dependencies = createWriteDependencies({ readScoresBatch });
       const runtime = loadOwner().create(dependencies);
-      const start = backgroundSource.indexOf(
-        '[RUNTIME_MESSAGES.SCORE_SAVE_REQUEST]: runtimeRoute('
-      );
-      const end = backgroundSource.indexOf('[RUNTIME_MESSAGES.CLINICAL_WRITE_ACK]', start);
-      const context = vm.createContext({
-        RUNTIME_MESSAGES: { SCORE_SAVE_REQUEST: 'save' },
-        runtimeRoute: (handle: unknown) => handle,
+      const save = workerRoute('SCORE_SAVE_REQUEST', {
         handleScoreSaveRequest: runtime.handleSaveRequest,
       });
-      const routes = vm.runInContext('({' + backgroundSource.slice(start, end) + '})', context);
       const request = {
         batchId: 'batch-1',
         encId: '901',
         instrument: 'CUDYR',
         answers: cudyrAnswers,
       };
-      expect(await routes.save(request, sender)).toEqual({ error: 'La sesión clínica cambió.' });
+      expect(await save(request, sender)).toEqual({ error: 'La sesión clínica cambió.' });
       expect(readScoresBatch).toHaveBeenCalledWith('batch-1', '901', sender);
       expect(dependencies.fetchWithTimeout).not.toHaveBeenCalled();
       expect(dependencies.verifyEncounterStillHospitalized).not.toHaveBeenCalled();
@@ -265,16 +258,19 @@ describe('clinicalSourceErrorCodesExtension', () => {
       });
     });
     it('keeps episode authorization distinct from session failures in the real handler', async () => {
-      const source = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-      const start = source.indexOf('const handleScalesReportRequest =');
-      const end = source.indexOf('\n};', start) + 3;
+      const source = readFileSync(
+        resolveExtensionPath('clinico/worker-clinical-handlers.js'),
+        'utf8'
+      );
       const authorized = vi.fn(() => false);
       const handler = vm.runInNewContext(
-        source.slice(start, end) + '\nhandleScalesReportRequest;',
+        source + '\nHhrWorkerClinicalHandlers.create(deps).handleScalesReportRequest',
         {
-          patientFlowRuntime: { canRequestClinicalEpisode: authorized },
-          resolveFichaClinicalSession: async () => ({ error: 'Inicia sesión.' }),
-          fetchScalesReportWithInfo: vi.fn(),
+          deps: {
+            patientFlowRuntime: { canRequestClinicalEpisode: authorized },
+            resolveFichaClinicalSession: async () => ({ error: 'Inicia sesión.' }),
+            fetchScalesReportWithInfo: vi.fn(),
+          },
         }
       );
       expect(await handler({ encId: '142040' })).toMatchObject({
@@ -295,14 +291,14 @@ describe('clinicalSourceErrorCodesExtension', () => {
       });
       const page = {
         location: { origin: 'http://localhost:3000' },
-        addEventListener: (_: string, listener: typeof receive) => {
-          receive = listener;
+        addEventListener: (type: string, listener: typeof receive) => {
+          if (type === 'message') receive = listener;
         },
         removeEventListener: vi.fn(),
         postMessage: done,
       };
       const error = 'Mensaje conservado para HHR anterior';
-      vm.runInNewContext(readHhrBridgeSource('content-hhr.js'), {
+      vm.runInNewContext(readHhrBridgeSource('contenido/content-hhr.js'), {
         window: page,
         console,
         chrome: {

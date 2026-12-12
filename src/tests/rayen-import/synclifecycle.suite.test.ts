@@ -248,9 +248,9 @@ describe('syncLifecycleReplay', () => {
 
 describe('syslabLocalNetworkProbe', () => {
   const source =
-    readFileSync(resolveExtensionPath('syslab-network-probe.js'), 'utf8') +
+    readFileSync(resolveExtensionPath('syslab/syslab-network-probe.js'), 'utf8') +
     '\n' +
-    readFileSync(resolveExtensionPath('syslab-bridge.js'), 'utf8');
+    readFileSync(resolveExtensionPath('syslab/syslab-bridge.js'), 'utf8');
   const searchUrl = 'http://10.4.69.90/syslab/parbusqueRut.php';
 
   const probe = (fetchMock: ReturnType<typeof vi.fn>) => {

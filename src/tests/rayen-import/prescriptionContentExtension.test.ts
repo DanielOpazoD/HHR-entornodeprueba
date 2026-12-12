@@ -9,6 +9,7 @@ import {
   contentObservers,
   setupContent,
   cleanupContent,
+  storage,
 } from './prescriptionContentHarness';
 
 describe('extension prescription print content flow', () => {
@@ -39,12 +40,12 @@ describe('extension prescription print content flow', () => {
 
     const helper = (
       globalThis as typeof globalThis & {
-        HhrPrescriptionPrint: Record<string, unknown>;
+        HhrClinicalFormatters: Record<string, unknown>;
       }
-    ).HhrPrescriptionPrint;
+    ).HhrClinicalFormatters;
     (
-      globalThis as typeof globalThis & { HhrPrescriptionPrint: Record<string, unknown> }
-    ).HhrPrescriptionPrint = {
+      globalThis as typeof globalThis & { HhrClinicalFormatters: Record<string, unknown> }
+    ).HhrClinicalFormatters = {
       ...helper,
       resolveEncounterId: () => '141121',
       isNursingRouteUrl: () => true,
@@ -143,6 +144,7 @@ describe('extension prescription print content flow', () => {
       }
     );
     (globalThis as typeof globalThis & { chrome: unknown }).chrome = {
+      storage,
       runtime: {
         getManifest: () => ({ version: '0.21.0' }),
         getURL: (path: string) => `chrome-extension://test/${path}`,
@@ -158,27 +160,27 @@ describe('extension prescription print content flow', () => {
       },
     };
 
-    vm.runInThisContext(contentSource, { filename: 'content-prescription-print.js' });
+    vm.runInThisContext(contentSource, { filename: 'contenido/content-prescription-print.js' });
     await vi.waitFor(() =>
       expect(document.querySelectorAll('#hhr-clinical-operations-bar')).toHaveLength(1)
     );
     const originalBar = document.getElementById('hhr-clinical-operations-bar');
-    vm.runInThisContext(contentSource, { filename: 'content-prescription-print.js' });
+    vm.runInThisContext(contentSource, { filename: 'contenido/content-prescription-print.js' });
     await vi.waitFor(() =>
       expect(document.querySelectorAll('#hhr-clinical-operations-bar')).toHaveLength(1)
     );
     const reloadedBar = document.getElementById('hhr-clinical-operations-bar');
     expect(reloadedBar).not.toBe(originalBar);
 
-    const unsavedModal = document.createElement('div');
-    unsavedModal.id = 'hhr-prescription-print-modal';
+    reloadedBar!.shadowRoot!.querySelector<HTMLButtonElement>('.brand')!.click();
+    const unsavedModal = document.getElementById('hhr-prescription-print-modal')!;
     (
       unsavedModal as typeof unsavedModal & {
         __hhrClinicalGuard?: { dirty: Set<string>; pending: Set<string> };
       }
     ).__hhrClinicalGuard = { dirty: new Set(['unsaved']), pending: new Set() };
-    document.body.append(unsavedModal);
-    vm.runInThisContext(contentSource, { filename: 'content-prescription-print.js' });
+
+    vm.runInThisContext(contentSource, { filename: 'contenido/content-prescription-print.js' });
     expect(document.getElementById('hhr-clinical-operations-bar')).toBe(reloadedBar);
     expect(document.getElementById('hhr-prescription-print-modal')).toBe(unsavedModal);
     unsavedModal.remove();
@@ -337,6 +339,7 @@ describe('extension prescription print content flow', () => {
     `;
     const messages: Array<{ type?: string; patientRun?: string }> = [];
     (globalThis as typeof globalThis & { chrome: unknown }).chrome = {
+      storage,
       runtime: {
         getManifest: () => ({ version: '0.30.0' }),
         getURL: (value: string) => `chrome-extension://test/${value}`,
@@ -369,7 +372,7 @@ describe('extension prescription print content flow', () => {
       );
     });
 
-    vm.runInThisContext(contentSource, { filename: 'content-prescription-print.js' });
+    vm.runInThisContext(contentSource, { filename: 'contenido/content-prescription-print.js' });
     (document.getElementById('open-actions') as HTMLButtonElement).focus();
     const corrected = await vi.waitFor(() => {
       const element = document.getElementById('hhr-corrected-discharge-print');
@@ -438,17 +441,18 @@ describe('extension prescription print content flow', () => {
       </div>
     `;
     const helper = (
-      globalThis as typeof globalThis & { HhrPrescriptionPrint: Record<string, unknown> }
-    ).HhrPrescriptionPrint;
+      globalThis as typeof globalThis & { HhrClinicalFormatters: Record<string, unknown> }
+    ).HhrClinicalFormatters;
     (
-      globalThis as typeof globalThis & { HhrPrescriptionPrint: Record<string, unknown> }
-    ).HhrPrescriptionPrint = {
+      globalThis as typeof globalThis & { HhrClinicalFormatters: Record<string, unknown> }
+    ).HhrClinicalFormatters = {
       ...helper,
       resolveEncounterId: (value: string) => String(value).match(/\/(\d+)(?:\?|$)/)?.[1] || '',
       isNursingRouteUrl: () => true,
     };
     const messages: Array<{ type?: string; encId?: string; patientRun?: string }> = [];
     (globalThis as typeof globalThis & { chrome: unknown }).chrome = {
+      storage,
       runtime: {
         getManifest: () => ({ version: '0.31.0' }),
         getURL: (value: string) => `chrome-extension://test/${value}`,
@@ -465,7 +469,7 @@ describe('extension prescription print content flow', () => {
       },
     };
 
-    vm.runInThisContext(contentSource, { filename: 'content-prescription-print.js' });
+    vm.runInThisContext(contentSource, { filename: 'contenido/content-prescription-print.js' });
     (document.getElementById('nursing-actions') as HTMLButtonElement).focus();
     const printItem = await vi.waitFor(() => {
       const item = document.querySelector<HTMLElement>(

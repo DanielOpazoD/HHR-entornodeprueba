@@ -1,3 +1,4 @@
+import { applyNetworkProfile, networkProfile } from './fixtures/censusNetworkProfile';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,31 +20,7 @@ const origin = 'http://127.0.0.1:4318';
 const date = '2026-02-20';
 const patient = 'SYNTHETIC CENSUS PERFORMANCE';
 const environment = process.env.CENSUS_PERF_ENV ?? 'production';
-const networkProfile = process.env.CENSUS_PERF_NETWORK_PROFILE ?? 'none';
 const smoke = process.env.CENSUS_PERF_SMOKE === '1';
-
-const NETWORK_PROFILES: Record<
-  string,
-  { latency: number; downloadThroughput: number; uploadThroughput: number }
-> = {
-  // Representative Rapa Nui link profile (150 ms RTT, 10 Mbps down / 2 Mbps up) for nightly diagnostics.
-  'rapa-nui': {
-    latency: 150,
-    downloadThroughput: Math.floor((10 * 1024 * 1024) / 8),
-    uploadThroughput: Math.floor((2 * 1024 * 1024) / 8),
-  },
-};
-
-async function applyNetworkProfile(page: Page) {
-  const profile = NETWORK_PROFILES[networkProfile];
-  if (!profile) return;
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Network.enable');
-  await cdp.send('Network.emulateNetworkConditions', {
-    offline: false,
-    ...profile,
-  });
-}
 const count = Number(process.env.CENSUS_PERF_SAMPLES ?? 30);
 if (!Number.isInteger(count) || count < 1 || (!smoke && count < 30)) {
   throw new Error('At least 30 samples/scenario required; fewer only with CENSUS_PERF_SMOKE=1');

@@ -12,7 +12,6 @@ const envValidatorLogger = createScopedLogger('EnvValidator');
 /* ── Public types ───────────────────────────────────────────────────── */
 
 export type AppCheckProviderEnv = 'recaptcha-v3' | 'recaptcha-enterprise';
-export type LocalAiProviderEnv = 'gemini' | 'openai' | 'anthropic';
 
 export interface ValidatedClientEnv {
   VITE_FIREBASE_API_KEY: string;
@@ -25,10 +24,6 @@ export interface ValidatedClientEnv {
   VITE_FIREBASE_APP_CHECK_SITE_KEY: string;
   VITE_FIREBASE_APP_CHECK_PROVIDER: AppCheckProviderEnv | undefined;
   VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: string;
-  VITE_LOCAL_GEMINI_API_KEY: string;
-  VITE_LOCAL_OPENAI_API_KEY: string;
-  VITE_LOCAL_ANTHROPIC_API_KEY: string;
-  VITE_LOCAL_AI_PROVIDER: LocalAiProviderEnv | undefined;
   VITE_ALLOW_DEV_EMAIL_SEND: string;
   VITE_CENSUS_EMAIL_ENDPOINT: string;
   VITE_FUNCTIONS_EMULATOR_HOST: string;
@@ -59,7 +54,6 @@ export type ClientEnvValidationResult = ClientEnvValidationOk | ClientEnvValidat
 /* ── Helpers ────────────────────────────────────────────────────────── */
 
 const APP_CHECK_PROVIDERS = new Set<string>(['recaptcha-v3', 'recaptcha-enterprise']);
-const LOCAL_AI_PROVIDERS = new Set<string>(['gemini', 'openai', 'anthropic']);
 
 const DEV_REQUIRED_FIREBASE_KEYS: ReadonlyArray<keyof ValidatedClientEnv> = [
   'VITE_FIREBASE_API_KEY',
@@ -125,16 +119,11 @@ export function validateClientEnv(): ClientEnvValidationResult {
     VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
     VITE_FIREBASE_APP_CHECK_SITE_KEY: import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY,
     VITE_FIREBASE_APP_CHECK_PROVIDER: import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER,
-    // The provider name is not a secret and stays validated in every build.
-    VITE_LOCAL_AI_PROVIDER: import.meta.env.VITE_LOCAL_AI_PROVIDER,
     // Developer-machine secrets: a production build drops these reads, so a value present in the
     // build environment never reaches the published bundle.
     ...(import.meta.env.DEV
       ? {
           VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: import.meta.env.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN,
-          VITE_LOCAL_GEMINI_API_KEY: import.meta.env.VITE_LOCAL_GEMINI_API_KEY,
-          VITE_LOCAL_OPENAI_API_KEY: import.meta.env.VITE_LOCAL_OPENAI_API_KEY,
-          VITE_LOCAL_ANTHROPIC_API_KEY: import.meta.env.VITE_LOCAL_ANTHROPIC_API_KEY,
           VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL: import.meta.env
             .VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_EMAIL,
           VITE_DOCUMENT_SCANNER_LOCAL_QUEUE_PASSWORD: import.meta.env
@@ -212,27 +201,6 @@ export function validateClientEnv(): ClientEnvValidationResult {
     VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN: readOptionalString(
       'VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN',
       raw.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN,
-      issues
-    ),
-    VITE_LOCAL_GEMINI_API_KEY: readOptionalString(
-      'VITE_LOCAL_GEMINI_API_KEY',
-      raw.VITE_LOCAL_GEMINI_API_KEY,
-      issues
-    ),
-    VITE_LOCAL_OPENAI_API_KEY: readOptionalString(
-      'VITE_LOCAL_OPENAI_API_KEY',
-      raw.VITE_LOCAL_OPENAI_API_KEY,
-      issues
-    ),
-    VITE_LOCAL_ANTHROPIC_API_KEY: readOptionalString(
-      'VITE_LOCAL_ANTHROPIC_API_KEY',
-      raw.VITE_LOCAL_ANTHROPIC_API_KEY,
-      issues
-    ),
-    VITE_LOCAL_AI_PROVIDER: readOptionalEnum<LocalAiProviderEnv>(
-      'VITE_LOCAL_AI_PROVIDER',
-      raw.VITE_LOCAL_AI_PROVIDER,
-      LOCAL_AI_PROVIDERS,
       issues
     ),
     VITE_ALLOW_DEV_EMAIL_SEND: readOptionalString(

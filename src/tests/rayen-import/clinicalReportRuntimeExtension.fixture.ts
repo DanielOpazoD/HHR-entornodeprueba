@@ -6,19 +6,19 @@ import vm from 'node:vm';
 import { vi } from 'vitest';
 
 export const runtimeSource = readFileSync(
-  resolveExtensionPath('clinical-report-runtime.js'),
+  resolveExtensionPath('clinico/clinical-report-runtime.js'),
   'utf8'
 );
 const hospitalizationReportSearchSource = readFileSync(
-  resolveExtensionPath('hospitalization-report-search-runtime.js'),
+  resolveExtensionPath('documentos/hospitalization-report-search-runtime.js'),
   'utf8'
 );
 const hospitalizationReportsSource = readFileSync(
-  resolveExtensionPath('hospitalization-reports-runtime.js'),
+  resolveExtensionPath('documentos/hospitalization-reports-runtime.js'),
   'utf8'
 );
 const epicrisisDownloadSource = readFileSync(
-  resolveExtensionPath('epicrisis-download-runtime.js'),
+  resolveExtensionPath('documentos/epicrisis-download-runtime.js'),
   'utf8'
 );
 export const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
@@ -34,18 +34,20 @@ export const loadFactory = () => {
     encodeURIComponent,
   });
   vm.runInContext(hospitalizationReportSearchSource, context, {
-    filename: 'hospitalization-report-search-runtime.js',
+    filename: 'documentos/hospitalization-report-search-runtime.js',
   });
   vm.runInContext(hospitalizationReportsSource, context, {
-    filename: 'hospitalization-reports-runtime.js',
+    filename: 'documentos/hospitalization-reports-runtime.js',
   });
   vm.runInContext(
-    readFileSync(resolveExtensionPath('epicrisis-pdf-download.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('documentos/epicrisis-pdf-download.js'), 'utf8'),
     context,
-    { filename: 'epicrisis-pdf-download.js' }
+    { filename: 'documentos/epicrisis-pdf-download.js' }
   );
-  vm.runInContext(epicrisisDownloadSource, context, { filename: 'epicrisis-download-runtime.js' });
-  vm.runInContext(runtimeSource, context, { filename: 'clinical-report-runtime.js' });
+  vm.runInContext(epicrisisDownloadSource, context, {
+    filename: 'documentos/epicrisis-download-runtime.js',
+  });
+  vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-report-runtime.js' });
   return (
     context as unknown as {
       HhrClinicalReportRuntime: { create: (dependencies: RuntimeDependencies) => RuntimeApi };

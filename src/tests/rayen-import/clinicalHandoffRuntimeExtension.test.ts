@@ -4,7 +4,10 @@ import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
 
-const runtimeSource = readFileSync(resolveExtensionPath('clinical-handoff-runtime.js'), 'utf8');
+const runtimeSource = readFileSync(
+  resolveExtensionPath('clinico/clinical-handoff-runtime.js'),
+  'utf8'
+);
 const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 const readmeSource = readFileSync(resolveExtensionPath('README.md'), 'utf8');
 
@@ -44,7 +47,7 @@ const loadFactory = () => {
     RegExp,
     encodeURIComponent,
   });
-  vm.runInContext(runtimeSource, context, { filename: 'clinical-handoff-runtime.js' });
+  vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-handoff-runtime.js' });
   return (
     context as unknown as {
       HhrClinicalHandoffRuntime: {
@@ -172,19 +175,19 @@ describe('clinical handoff runtime owner', () => {
   it('loads before routing, fails closed and removes the inline owner from background', () => {
     const startup = backgroundSource.slice(0, backgroundSource.indexOf('const REPORT_FILE'));
 
-    expect(startup).toContain("'clinical-handoff-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-handoff-runtime.js'");
     expect(startup).toContain('No se pudo cargar el runtime clínico de entrega de turno.');
     expect(backgroundSource).toContain('self.HhrClinicalHandoffRuntime.create({');
     expect(backgroundSource).not.toContain('const fetchShiftChangeEntries = async');
     expect(backgroundSource).not.toContain('const readHandoffBatch = async');
     expect(backgroundSource).not.toContain('const performHandoffSaveRequest = async');
-    expect(backgroundSource).toContain(
-      'return clinicalHandoffRuntime.readRecoveryReview({ encId, info });'
-    );
+    expect(
+      readFileSync(resolveExtensionPath('clinico/worker-clinical-handlers.js'), 'utf8')
+    ).toContain('return getClinicalHandoffRuntime().readRecoveryReview({ encId, info });');
   });
 
   it('documents the current UI owners and the extracted runtime without the removed owner', () => {
-    expect(readmeSource).toContain('`clinical-handoff-runtime.js`');
+    expect(readmeSource).toContain('`clinico/clinical-handoff-runtime.js`');
     expect(readmeSource).not.toContain('`hhr-handoff-scores-center.js`');
   });
 

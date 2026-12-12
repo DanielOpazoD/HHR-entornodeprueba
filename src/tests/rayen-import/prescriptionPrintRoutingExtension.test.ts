@@ -325,8 +325,8 @@ describe('extension prescription operations', () => {
     expect(prescriptionPrint.buildBatchPrescriptionFilename(8, 'compact', '2026-07-15')).toBe(
       'Recetas_hospitalizados_2026-07-15_8_pacientes_compactas.pdf'
     );
-    expect(prescriptionPrint.buildBatchIndicationsFilename(8, '2026-07-15')).toBe(
-      'Indicaciones_hospitalizados_2026-07-15_8_pacientes.pdf'
+    expect(prescriptionPrint.buildBatchIndicationsFilename(8, '2026-07-15')).toMatch(
+      /^Indicaciones médicas 15-07-2026 \d{2}-\d{2}\.pdf$/
     );
     expect(prescriptionPrint.buildRegimenFilename('2026-07-15')).toBe(
       'Regimenes_hospitalizados_BRADEN_2026-07-15.pdf'

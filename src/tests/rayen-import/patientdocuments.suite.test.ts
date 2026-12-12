@@ -22,7 +22,7 @@ import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('patientDocumentsContentBridgeExtension', () => {
-  const source = readHhrBridgeSource('content-hhr-patient-documents.js');
+  const source = readHhrBridgeSource('contenido/content-hhr-patient-documents.js');
 
   describe('HHR patient documents content bridge', () => {
     it('does not install on an untrusted origin', () => {
@@ -40,7 +40,7 @@ describe('patientDocumentsContentBridgeExtension', () => {
         },
         Set,
       });
-      vm.runInContext(source, context, { filename: 'content-hhr-patient-documents.js' });
+      vm.runInContext(source, context, { filename: 'contenido/content-hhr-patient-documents.js' });
       expect(addEventListener).not.toHaveBeenCalled();
     });
 
@@ -69,7 +69,9 @@ describe('patientDocumentsContentBridgeExtension', () => {
           },
           Set,
         });
-        vm.runInContext(source, context, { filename: 'content-hhr-patient-documents.js' });
+        vm.runInContext(source, context, {
+          filename: 'contenido/content-hhr-patient-documents.js',
+        });
         onMessage?.({
           source: windowObject,
           origin,

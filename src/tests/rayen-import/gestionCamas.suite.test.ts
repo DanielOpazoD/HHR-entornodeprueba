@@ -14,14 +14,26 @@ import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('gestionCamasBridgeGeneration', () => {
-  const contractSource = readFileSync(resolveExtensionPath('message-contract.js'), 'utf8');
-  const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
-  const bridgeHealthSource = readFileSync(
-    resolveExtensionPath('gestion-camas-bridge-health.js'),
+  const contractSource = readFileSync(
+    resolveExtensionPath('contratos/message-contract.js'),
     'utf8'
   );
-  const relaySource = readFileSync(resolveExtensionPath('content-gestioncamas.js'), 'utf8');
-  const injectSource = readFileSync(resolveExtensionPath('inject-gestioncamas.js'), 'utf8');
+  const bridgeGenerationSource = readFileSync(
+    resolveExtensionPath('salud/bridge-generation.js'),
+    'utf8'
+  );
+  const bridgeHealthSource = readFileSync(
+    resolveExtensionPath('gestion-camas/gestion-camas-bridge-health.js'),
+    'utf8'
+  );
+  const relaySource = readFileSync(
+    resolveExtensionPath('contenido/content-gestioncamas.js'),
+    'utf8'
+  );
+  const injectSource = readFileSync(
+    resolveExtensionPath('gestion-camas/inject-gestioncamas.js'),
+    'utf8'
+  );
   const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
     version: string;
   };
@@ -321,11 +333,15 @@ describe('gestionCamasClinicalCribsExtension', () => {
 
   const context = vm.createContext({});
   vm.runInContext(
-    readFileSync(resolveExtensionPath('gestion-camas-active-beds.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('contratos/shared-text-dom.js'), 'utf8'),
     context
   );
   vm.runInContext(
-    readFileSync(resolveExtensionPath('gestion-camas-clinical-cribs.js'), 'utf8'),
+    readFileSync(resolveExtensionPath('gestion-camas/gestion-camas-active-beds.js'), 'utf8'),
+    context
+  );
+  vm.runInContext(
+    readFileSync(resolveExtensionPath('gestion-camas/gestion-camas-clinical-cribs.js'), 'utf8'),
     context
   );
   const runtime = (context as unknown as { HhrGestionCamasClinicalCribs: ClinicalCribRuntime })
@@ -411,10 +427,10 @@ describe('gestionCamasClinicalCribsExtension', () => {
 
     it('wires the verified bed inventory into the snapshot route', () => {
       const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-      expect(background).toContain("'gestion-camas-active-beds.js'");
-      expect(background).toContain("'gestion-camas-clinical-cribs.js'");
+      expect(background).toContain("'gestion-camas/gestion-camas-active-beds.js'");
+      expect(background).toContain("'gestion-camas/gestion-camas-clinical-cribs.js'");
       const activeBedsSource = readFileSync(
-        resolveExtensionPath('gestion-camas-active-beds.js'),
+        resolveExtensionPath('gestion-camas/gestion-camas-active-beds.js'),
         'utf8'
       );
       expect(activeBedsSource).toContain('/facility/${encodeURIComponent(record.facId)}/beds');

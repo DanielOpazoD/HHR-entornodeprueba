@@ -35,7 +35,6 @@ export const PRECACHE_STATIC_IMPORT_EXCEPTIONS = [
     reason:
       'Ficha Médico reader shared by the clinical drawer, its antecedents and the clinical explorer; all of them need Eloisa online.',
   },
-  { name: 'terminologyService', reason: 'Online clinical terminology search.' },
 ];
 
 // Static non-bundle assets required for the offline PWA shell and fallback page.
@@ -68,6 +67,8 @@ export const OFFLINE_BOOT_CHUNKS = [
   'FunctionsRecoveryNotice',
   // Closing a session with a pending nursing handoff must work offline.
   'NursingHandoffOverlays',
+  'nursingHandoffSession',
+  'sessionSyncQueuePreservation',
   // UPC classification round opens on demand from the census and must stay available offline.
   'UpcClassificationWindow',
   // Staff catalog runtime loads asynchronously after first paint and must stay available offline.

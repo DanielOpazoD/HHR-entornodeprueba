@@ -243,10 +243,10 @@ export const checkRayenExtensionRelease = (root = process.cwd()) => {
   }
   // El inject de mundo principal no puede leer el manifest: publica una constante que el relay
   // compara con la versión instalada. Si divergen, TODA pestaña fresca quedaría «versión anterior».
-  const injectPath = path.join(extensionDir, 'inject-fichamedico.js');
+  const injectPath = path.join(extensionDir, 'fichamedico/inject-fichamedico.js');
   const injectVersion = isRegularFile(injectPath)
     ? readConstStringDeclaration(
-        parseSourceFile('inject-fichamedico.js', readFileSync(injectPath, 'utf8')),
+        parseSourceFile('fichamedico/inject-fichamedico.js', readFileSync(injectPath, 'utf8')),
         'INJECT_VERSION'
       )
     : undefined;
@@ -257,10 +257,13 @@ export const checkRayenExtensionRelease = (root = process.cwd()) => {
   }
   // Gestión de Camas has its own MAIN-world inject with the same lockstep requirement: a manifest
   // bump that forgets it marks every open GC tab as `outdated_tab`.
-  const gestionCamasInjectPath = path.join(extensionDir, 'inject-gestioncamas.js');
+  const gestionCamasInjectPath = path.join(extensionDir, 'gestion-camas/inject-gestioncamas.js');
   const gestionCamasInjectVersion = isRegularFile(gestionCamasInjectPath)
     ? readConstStringDeclaration(
-        parseSourceFile('inject-gestioncamas.js', readFileSync(gestionCamasInjectPath, 'utf8')),
+        parseSourceFile(
+          'gestion-camas/inject-gestioncamas.js',
+          readFileSync(gestionCamasInjectPath, 'utf8')
+        ),
         'INJECT_VERSION'
       )
     : undefined;
@@ -280,7 +283,9 @@ export const checkRayenExtensionRelease = (root = process.cwd()) => {
   }
   if (
     !(manifest.content_scripts || []).some(
-      script => script.js?.includes('content-hhr.js') && script.js.includes('content-hhr-exalab.js')
+      script =>
+        script.js?.includes('contenido/content-hhr.js') &&
+        script.js.includes('contenido/content-hhr-exalab.js')
     )
   )
     fail('El relé de HHR debe conservar la conexión personal Exalab.');
@@ -298,26 +303,31 @@ export const checkRayenExtensionRelease = (root = process.cwd()) => {
     'print-pdf.html',
     'syslab-offscreen.html',
     'exalab-connect.html',
-    'exalab-connect.css',
+    'exalab/exalab-connect.css',
   ];
   validateFileReferences('raíces obligatorias del paquete', mandatoryPackageRoots);
 
   // Preserve the pre-existing core-feature contract as required graph edges. File existence remains
   // derived by validateFileReferences(), while removing an edge and its target together still fails.
   const mandatoryStartupRuntimes = [
-    'exalab-background.js',
-    'runtime-loader.js',
-    'prescription-print.js',
-    'prescription-pdf.js',
-    'pdf-print.js',
-    'report-parser.js',
-    'jspdf.umd.min.js',
-    'pdf-lib.min.js',
-    'xlsx.full.min.js',
+    'exalab/exalab-background.js',
+    'salud/runtime-loader.js',
+    'centro/prescription-print.js',
   ];
   const mandatoryHtmlScripts = new Map([
-    ['print-pdf.html', ['print-pdf.js']],
-    ['exalab-connect.html', ['hhr-origin-policy.js', 'exalab-connect.js']],
+    [
+      'syslab-offscreen.html',
+      [
+        'centro/prescription-pdf.js',
+        'documentos/pdf-print.js',
+        'documentos/report-parser.js',
+        'vendor/jspdf.umd.min.js',
+        'vendor/pdf-lib.min.js',
+        'vendor/xlsx.full.min.js',
+      ],
+    ],
+    ['print-pdf.html', ['documentos/print-pdf.js']],
+    ['exalab-connect.html', ['contratos/hhr-origin-policy.js', 'exalab/exalab-connect.js']],
   ]);
 
   const vendorLockPath = path.join(extensionDir, 'vendor-lock.json');
@@ -340,8 +350,8 @@ export const checkRayenExtensionRelease = (root = process.cwd()) => {
         }
       }
       const expectedPdfJsSources = new Map([
-        ['pdf.min.mjs', 'pdfjs-dist/legacy/build/pdf.min.mjs'],
-        ['pdf.worker.min.mjs', 'pdfjs-dist/legacy/build/pdf.worker.min.mjs'],
+        ['vendor/pdf.min.mjs', 'pdfjs-dist/legacy/build/pdf.min.mjs'],
+        ['vendor/pdf.worker.min.mjs', 'pdfjs-dist/legacy/build/pdf.worker.min.mjs'],
       ]);
       for (const [file, source] of expectedPdfJsSources) {
         const vendor = vendorLock.vendors.find(candidate => candidate.file === file);
@@ -476,11 +486,11 @@ export const checkRayenExtensionRelease = (root = process.cwd()) => {
       fail(`${runtime} debe registrarse durante la evaluación inicial del service worker MV3.`);
     }
   }
-  const runtimeLoaderPath = path.join(extensionDir, 'runtime-loader.js');
+  const runtimeLoaderPath = path.join(extensionDir, 'salud/runtime-loader.js');
   const runtimeLoaderSource = isRegularFile(runtimeLoaderPath)
     ? readFileSync(runtimeLoaderPath, 'utf8')
     : '';
-  const runtimeLoaderSourceFile = parseSourceFile('runtime-loader.js', runtimeLoaderSource);
+  const runtimeLoaderSourceFile = parseSourceFile('salud/runtime-loader.js', runtimeLoaderSource);
   if (collectImportScriptsCalls(runtimeLoaderSourceFile).length > 0) {
     fail(
       'runtime-loader.js no puede ejecutar importScripts() después de instalar el service worker MV3.'

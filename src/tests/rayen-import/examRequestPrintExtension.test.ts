@@ -1,3 +1,4 @@
+import '~/eloisa-extension/ficha/hhr-dom-observer-hub.js';
 import { resolveExtensionPath } from './extensionSourcePath';
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
@@ -11,14 +12,23 @@ import { PDFDocument } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '~/eloisa-extension/message-contract.js';
+import '~/eloisa-extension/contratos/message-contract.js';
+import '~/eloisa-extension/contratos/shared-text-dom.js';
+import '~/eloisa-extension/contratos/eloisa-map.js';
 
-const helperSource = readFileSync(resolveExtensionPath('exam-request-print.js'), 'utf8');
-const contentSource = readFileSync(resolveExtensionPath('content-exam-request-print.js'), 'utf8');
-const pdfSource = readFileSync(resolveExtensionPath('exam-request-pdf.js'), 'utf8');
-const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-const manifest = JSON.parse(readFileSync(resolveExtensionPath('manifest.json'), 'utf8')) as {
-  content_scripts?: Array<{ js?: string[] }>;
+const helperSource = readFileSync(resolveExtensionPath('centro/exam-request-print.js'), 'utf8');
+const contentSource = readFileSync(
+  resolveExtensionPath('contenido/content-exam-request-print.js'),
+  'utf8'
+);
+const pdfSource = readFileSync(resolveExtensionPath('centro/exam-request-pdf.js'), 'utf8');
+const backgroundSource = readFileSync(
+  resolveExtensionPath('centro/exam-request-combine-print.js'),
+  'utf8'
+);
+const loading = {
+  worker: readFileSync(resolveExtensionPath('background.js'), 'utf8'),
+  center: readFileSync(resolveExtensionPath('contratos/center-bundle-contract.js'), 'utf8'),
 };
 
 afterEach(() => {
@@ -48,6 +58,7 @@ const loadHelpers = () => {
     DecompressionStream: NodeDecompressionStream,
     module: { exports: {} },
   });
+  vm.runInContext(readFileSync(resolveExtensionPath('contratos/eloisa-map.js'), 'utf8'), context);
   vm.runInContext(helperSource, context);
   return (
     context.module as {
@@ -416,10 +427,8 @@ describe('integrated laboratory-request extension', () => {
   });
 
   it('declares the UI, patient-bound message, extraction and integrated-PDF contracts', () => {
-    const scripts = (manifest.content_scripts || []).flatMap(entry => entry.js || []);
-
-    expect(scripts).toContain('exam-request-print.js');
-    expect(scripts).toContain('content-exam-request-print.js');
+    expect(loading.worker).toContain('centro/exam-request-print.js');
+    expect(loading.center).toContain('contenido/content-exam-request-print.js');
     expect(contentSource).toContain('Imprimir selección (2–3 órdenes)');
     expect(contentSource).toContain('runtimeMessages.EXAM_REQUEST_COMBINE_PRINT_REQUEST');
     expect(backgroundSource).toContain('/api/report/Orden_Examen_Hospitalario.pdf');

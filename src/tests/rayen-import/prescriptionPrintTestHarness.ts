@@ -1,6 +1,10 @@
 // @vitest-environment node
 
-import '~/eloisa-extension/prescription-print.js';
+import '~/eloisa-extension/contratos/eloisa-map.js';
+import '~/eloisa-extension/contratos/clinical-formatters.js';
+import '~/eloisa-extension/clinico/clinical-scales-derivation.js';
+import '~/eloisa-extension/centro/official-pdf-reading.js';
+import '~/eloisa-extension/centro/prescription-print.js';
 
 export const prescriptionPrint = (
   globalThis as typeof globalThis & {

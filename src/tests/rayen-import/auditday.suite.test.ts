@@ -1,4 +1,4 @@
-import '~/eloisa-extension/audit-day-annex.js';
+import '~/eloisa-extension/documentos/audit-day-annex.js';
 import { resolveExtensionPath } from './extensionSourcePath';
 import { BOTH, globals, makeRuntime, PATIENT_A } from './support/auditDocumentsRuntimeHarness';
 import type { AuditRuntime } from './support/auditDocumentsRuntimeHarness';
@@ -314,8 +314,8 @@ describe('auditDocumentsDeliveryExtension', () => {
     });
 
     it('is stopped by an HHR session change in the worker', () => {
-      const background = readFileSync(resolveExtensionPath('background.js'), 'utf8');
-      const route = background.slice(background.indexOf('[RUNTIME_MESSAGES.HHR_SESSION_CHANGED]'));
+      const background = readFileSync(resolveExtensionPath('salud/worker-routes.js'), 'utf8');
+      const route = background.slice(background.indexOf('[M.HHR_SESSION_CHANGED]'));
       expect(
         route.slice(0, route.indexOf('}, ')).includes('auditDocumentsRuntime.cancelAll();')
       ).toBe(true);

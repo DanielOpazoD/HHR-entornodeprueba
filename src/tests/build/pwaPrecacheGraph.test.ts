@@ -9,6 +9,7 @@ import {
   createPrecacheGraphGuard,
   filterPrecacheManifestByAllowlist,
   PRECACHE_STATIC_IMPORT_EXCEPTIONS,
+  OFFLINE_BOOT_CHUNKS,
 } from '../../../scripts/config/pwaPrecacheGraph';
 
 const sourceRoot = fs.realpathSync(process.env.PWA_PRECACHE_SOURCE_ROOT || process.cwd());
@@ -115,41 +116,27 @@ describe('precache static import guard', () => {
   );
 });
 
-// These are separate dynamic import boundaries, including lazyWithRetry mounts.
-it.each([
-  'App',
-  'app-authenticated-shell',
-  'CensusRouteView',
-  'census-view',
-  'CensusRegisterSections',
-  'CensusModals',
-  'EmptyDayPrompt',
-  'AppContentOverlays',
-  'clinical-library-quick-action',
-  'DateStripYearNavigator',
-  'DateStripMonthNavigator',
-  'FunctionsRecoveryNotice',
-  'NursingHandoffOverlays',
-  'UpcClassificationWindow',
-  'StaffProvider',
-])('protects %s and its static dependencies across dynamic boot boundaries', name => {
-  for (const dependency of ['terminologyService', 'replanRayenStructure']) {
-    const root = `assets/${name}-fixture.js`;
-    const shared = 'assets/shared-fixture.js';
-    const missing = `assets/${dependency}-fixture.js`;
-    const chunks = [
-      { fileName: root, imports: [shared], isEntry: false },
-      { fileName: shared, imports: [], isEntry: false },
-      { fileName: missing, imports: [], isEntry: false },
-    ];
-    expect(() => assertPrecacheStaticImports(chunks, [root, shared], [name])).not.toThrow();
-    chunks[0].imports.push(missing);
-    expect(() => assertPrecacheStaticImports(chunks, [root, shared], [name])).toThrow(missing);
-    chunks[0].imports.pop();
-    chunks[1].imports.push(missing);
-    expect(() => assertPrecacheStaticImports(chunks, [root, shared], [name])).toThrow(missing);
+it.each(OFFLINE_BOOT_CHUNKS)(
+  'protects %s and its static dependencies across dynamic boot boundaries',
+  name => {
+    for (const dependency of ['clinical-documents-workspace', 'replanRayenStructure']) {
+      const root = `assets/${name}-fixture.js`;
+      const shared = 'assets/shared-fixture.js';
+      const missing = `assets/${dependency}-fixture.js`;
+      const chunks = [
+        { fileName: root, imports: [shared], isEntry: false },
+        { fileName: shared, imports: [], isEntry: false },
+        { fileName: missing, imports: [], isEntry: false },
+      ];
+      expect(() => assertPrecacheStaticImports(chunks, [root, shared], [name])).not.toThrow();
+      chunks[0].imports.push(missing);
+      expect(() => assertPrecacheStaticImports(chunks, [root, shared], [name])).toThrow(missing);
+      chunks[0].imports.pop();
+      chunks[1].imports.push(missing);
+      expect(() => assertPrecacheStaticImports(chunks, [root, shared], [name])).toThrow(missing);
+    }
   }
-});
+);
 
 it.each(['CensusRouteView', 'census-view', 'CensusRegisterSections'])(
   'rejects an omitted %s dynamic boot chunk itself',
@@ -161,31 +148,14 @@ it.each(['CensusRouteView', 'census-view', 'CensusRegisterSections'])(
   }
 );
 
-const bootRoots = [
-  'App',
-  'app-authenticated-shell',
-  'clinical-library-quick-action',
-  'CensusRouteView',
-  'census-view',
-  'CensusRegisterSections',
-  'CensusModals',
-  'EmptyDayPrompt',
-  'AppContentOverlays',
-  'DateStripYearNavigator',
-  'DateStripMonthNavigator',
-  'FunctionsRecoveryNotice',
-  'NursingHandoffOverlays',
-  'UpcClassificationWindow',
-  'StaffProvider',
-];
 const bootFixture = (): Parameters<typeof assertPrecacheStaticImports>[0][number][] =>
-  bootRoots.map(name => ({
+  OFFLINE_BOOT_CHUNKS.map(name => ({
     fileName: `assets/${name}-fixture.js`,
     imports: [],
     isEntry: false,
   }));
 
-it.each(bootRoots)('rejects a configured root without a generated chunk: %s', name => {
+it.each(OFFLINE_BOOT_CHUNKS)('rejects a configured root without a generated chunk: %s', name => {
   const chunks = bootFixture().filter(chunk => chunk.fileName !== `assets/${name}-fixture.js`);
   expect(() =>
     assertPrecacheStaticImports(
@@ -196,7 +166,7 @@ it.each(bootRoots)('rejects a configured root without a generated chunk: %s', na
 });
 
 it.each([
-  'terminologyService-fixture',
+  'clinical-documents-workspace-fixture',
   'replanRayenStructure-first',
   'replanRayenStructure-second',
 ])('rejects clinical-library-quick-action mount importing excluded %s', dependency => {

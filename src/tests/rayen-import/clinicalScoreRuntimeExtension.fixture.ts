@@ -4,7 +4,10 @@ import vm from 'node:vm';
 
 import { vi } from 'vitest';
 
-const runtimeSource = readFileSync(resolveExtensionPath('clinical-score-runtime.js'), 'utf8');
+const runtimeSource = readFileSync(
+  resolveExtensionPath('clinico/clinical-score-runtime.js'),
+  'utf8'
+);
 const backgroundSource = readFileSync(resolveExtensionPath('background.js'), 'utf8');
 
 type RuntimeDependencies = Record<string, unknown>;
@@ -26,8 +29,11 @@ type RuntimeApi = {
 
 const loadFactory = () => {
   const context = vm.createContext({ URL, Date, Set, Map, Promise, encodeURIComponent });
-  vm.runInContext(readFileSync(resolveExtensionPath('cudyr-capture-support.js'), 'utf8'), context);
-  vm.runInContext(runtimeSource, context, { filename: 'clinical-score-runtime.js' });
+  vm.runInContext(
+    readFileSync(resolveExtensionPath('gestion-camas/cudyr-capture-support.js'), 'utf8'),
+    context
+  );
+  vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-score-runtime.js' });
   return (
     context as unknown as {
       HhrClinicalScoreRuntime: { create: (dependencies: RuntimeDependencies) => RuntimeApi };

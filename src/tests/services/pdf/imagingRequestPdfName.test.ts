@@ -11,8 +11,16 @@ import {
   fillConsentimientoForm,
   fillImagingEncuestaForm,
   fillImagingRequestForm,
+  printImagingDocument,
 } from '@/features/census/components/imaging-request/imagingRequestPdfService';
 import { DataFactory } from '@/tests/factories/DataFactory';
+
+import { injectPrintScriptAndOpen } from '@/features/census/components/imaging-request/pdfBrowserUtils';
+
+vi.mock(import('@/features/census/components/imaging-request/pdfBrowserUtils'), async original => ({
+  ...(await original()),
+  injectPrintScriptAndOpen: vi.fn(),
+}));
 
 const standardFontDataUrl = path.resolve('node_modules/pdfjs-dist/standard_fonts') + path.sep;
 
@@ -74,6 +82,17 @@ describe('imaging request PDFs · patient fields', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  it.each(['solicitud', 'encuesta', 'consentimiento'] as const)(
+    'keeps identifiers inside the %s PDF and out of its download name',
+    async doc => {
+      const { patient, printed } = syntheticPatients[0];
+      await printImagingDocument(doc, patient);
+      const [{ fileName, filledBytes }] = vi.mocked(injectPrintScriptAndOpen).mock.lastCall!;
+      expect(fileName).toBe(`IMPRIMIR_${doc[0].toUpperCase()}${doc.slice(1)}.pdf`);
+      expect((await readTextItems(filledBytes)).map(item => item.text)).toContain(printed);
+    }
+  );
 
   it.each([
     ['solicitud', fillImagingRequestForm, SOLICITUD_FIELD_COORDS.nombreCompleto],

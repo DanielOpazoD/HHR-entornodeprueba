@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import '~/eloisa-extension/hhr-ui.js';
+import '~/eloisa-extension/centro/hhr-ui-styles.js';
+import '~/eloisa-extension/centro/hhr-ui.js';
 import {
   isRayenExtensionHealthReport,
   RAYEN_EXTENSION_HEALTH_PUSH_TYPE,
@@ -424,7 +425,7 @@ describe('operationsBarUi', () => {
       expect(styles).toContain('@media(max-width:560px)');
       expect(styles).toContain('max-width:calc(100vw - 32px)');
       expect(styles).toContain('@media(max-width:340px)');
-      expect(styles).toContain('.module{width:28px;padding:0 5px}');
+      expect(styles).toContain('.module { width:28px; padding:0 5px; }');
     });
 
     it('skips responsive-hidden controls during roving keyboard focus', () => {

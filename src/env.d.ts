@@ -12,10 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_CHECK_PROVIDER?: 'recaptcha-v3' | 'recaptcha-enterprise';
   readonly VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN?: string;
   readonly VITE_FIREBASE_APP_CHECK_EAGER?: string;
-  readonly VITE_LOCAL_GEMINI_API_KEY?: string;
-  readonly VITE_LOCAL_OPENAI_API_KEY?: string;
-  readonly VITE_LOCAL_ANTHROPIC_API_KEY?: string;
-  readonly VITE_LOCAL_AI_PROVIDER?: 'gemini' | 'openai' | 'anthropic';
   readonly VITE_E2E_MODE?: string;
   readonly VITE_ALLOW_DEV_EMAIL_SEND?: string;
   readonly VITE_CENSUS_EMAIL_ENDPOINT?: string;

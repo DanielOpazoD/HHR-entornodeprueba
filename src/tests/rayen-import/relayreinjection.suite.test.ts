@@ -32,7 +32,11 @@ describe('relayReinjectionMainHealthExtension', () => {
       expect(executeScript).toHaveBeenCalledWith({
         target: { tabId: 5, allFrames: false },
         world: 'MAIN',
-        files: MANIFEST.content_scripts[0].js,
+        files: expect.arrayContaining([
+          'salud/bridge-generation-main.js',
+          'fichamedico/inject-fichamedico.js',
+          'ficha/hhr-ficha-signature-main.js',
+        ]),
       });
       expect(chromeApi.tabs.sendMessage).toHaveBeenCalledWith(5, {
         type: 'RAYEN_EXTENSION_MAIN_PING',
@@ -126,7 +130,9 @@ describe('relayReinjectionResilienceExtension', () => {
         }
       );
 
-      await expect(runtime.repairMissingRelay('content-gestioncamas.js')).resolves.toEqual({
+      await expect(
+        runtime.repairMissingRelay('contenido/content-gestioncamas.js')
+      ).resolves.toEqual({
         injectedTabs: 1,
         failedTabs: 0,
         complete: true,
@@ -150,7 +156,7 @@ describe('relayReinjectionResilienceExtension', () => {
         }
       );
       executeScript.mockImplementation(async injection => {
-        if (injection.files?.includes('content-prescription-print.js'))
+        if (injection.files?.includes('contenido/content-prescription-print.js'))
           uiBuildVersion = MANIFEST.version;
         return undefined;
       });

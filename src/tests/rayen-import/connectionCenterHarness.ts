@@ -1,7 +1,9 @@
-import '~/eloisa-extension/hhr-connection-repair-controls.js';
-import '~/eloisa-extension/hhr-connection-action-model.js';
-import '~/eloisa-extension/hhr-connection-presentation.js';
-import '~/eloisa-extension/hhr-connection-center-runtime.js';
+import '~/eloisa-extension/contratos/shared-text-dom.js';
+import '~/eloisa-extension/salud/hhr-connection-labels.js';
+import '~/eloisa-extension/salud/hhr-connection-repair-controls.js';
+import '~/eloisa-extension/salud/hhr-connection-action-model.js';
+import '~/eloisa-extension/salud/hhr-connection-presentation.js';
+import '~/eloisa-extension/salud/hhr-connection-center-runtime.js';
 
 export type Message = { type?: string; renew?: boolean };
 type Runtime = {

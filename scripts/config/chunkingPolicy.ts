@@ -74,7 +74,7 @@ const ONLINE_ONLY_IMPORTER_PATTERN =
 
 // Clinical documents entrypoints and independently lazy services stay outside the workspace chunk.
 const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
-  /\/src\/features\/clinical-documents\/(?:index\.ts|public\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:terminologyService|fonasaService|ieehPdfService|clinicalDocumentPdfService)\.ts|services\/(?:ai|cie10))|clinicalDocumentAi/;
+  /\/src\/features\/clinical-documents\/(?:index\.ts|public\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:ieehPdfService|clinicalDocumentPdfService)\.ts)|clinicalDocumentAi/;
 
 // Offline clinical library calculators & shared tool frame (excludes drawer/quick-action barrels and online PDF/form tools).
 const CLINICAL_LIBRARY_OFFLINE_PATTERN =
@@ -124,7 +124,7 @@ const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
 
 // Modules inside shared folders that belong strictly to online-only flows or dedicated runtime boundaries.
 const ONLINE_ONLY_SHARED_MODULE_PATTERN =
-  /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrRecovery|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|terminologyService|fonasaDatabase|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/(?:backup-export|cudyr\/|handoff\/)|hooks\/use(?:CensusEmail|Signature|Backup|Laboratory|WoundCare|Prescription|ClinicalDocument|Reminder|Bookmark|Admin))/i;
+  /\/(?:clinicalDerived|clinicalCarryoverVerification|clinicalEnrichmentBatch|invalidClinicalEpisodePolicy|invalidEpisodePreviousDayCleanup|cudyrReport|cudyrRecovery|cudyrEssentialWorkbook|cudyrSourceWorkbook|cudyrArchiveQueue|documentaryCudyr|parseVitalSigns|concurrencyGate|radiology|mmrad|dicom|healthService|perfAuditReport|sendCensusEmail|censusEmail|auditWorkbook|clinicalForm|sicForm|medif|nursingAccount|nursingPassword|userSignature|signatureImageUtils|signaturePlacementUtils|DraggableSignatureBox|DraggableInlineSignatureItem|excelValidation|domain\/clinical-documents\/(?:versionHistory|runtimeContracts|compatibility)|services\/(?:backup|email|exporters|integrations|user-profile|auth\/auth|firebase-runtime\/)|application\/(?:backup-export|cudyr\/|handoff\/)|hooks\/use(?:CensusEmail|Signature|Backup|Laboratory|WoundCare|Prescription|ClinicalDocument|Reminder|Bookmark|Admin))/i;
 
 const isOnlineOnlyImporter = (importerId: string): boolean =>
   ONLINE_ONLY_IMPORTER_PATTERN.test(importerId.replace(/\\/g, '/'));

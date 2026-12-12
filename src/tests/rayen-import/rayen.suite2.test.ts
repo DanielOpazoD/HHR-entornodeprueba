@@ -43,7 +43,7 @@ describe('rayenConnectionTimingContract', () => {
   };
 
   const backgroundSource = readExtensionSource('background.js');
-  const heartbeatSource = readExtensionSource('health-heartbeat-runtime.js');
+  const heartbeatSource = readExtensionSource('salud/health-worker-runtime.js');
 
   const healthProbeTimeoutMs = readNumericConstant(backgroundSource, 'HEALTH_PROBE_TIMEOUT_MS');
   const heartbeatPeriodMinutes = readNumericConstant(heartbeatSource, 'periodMinutes');

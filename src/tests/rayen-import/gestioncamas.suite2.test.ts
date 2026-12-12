@@ -1,8 +1,8 @@
-import '~/eloisa-extension/connection-relay-recovery.js';
-import '~/eloisa-extension/gestion-camas-egreso-report-runtime.js';
-import '~/eloisa-extension/gestion-camas-health.js';
-import '~/eloisa-extension/gestion-camas-session-health.js';
-import '~/eloisa-extension/health-check.js';
+import '~/eloisa-extension/salud/connection-relay-recovery.js';
+import '~/eloisa-extension/gestion-camas/gestion-camas-egreso-report-runtime.js';
+import '~/eloisa-extension/gestion-camas/gestion-camas-health.js';
+import '~/eloisa-extension/gestion-camas/gestion-camas-session-health.js';
+import '~/eloisa-extension/salud/health-check.js';
 import { resolveExtensionPath } from './extensionSourcePath';
 import fs, { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -27,15 +27,24 @@ describe('gestionCamasDischargeReportRuntime', () => {
 
   const context = vm.createContext({ URL });
   vm.runInContext(
-    readFileSync(resolveExtensionPath('gestion-camas-statistical-report-fetcher.js'), 'utf8'),
+    readFileSync(
+      resolveExtensionPath('gestion-camas/gestion-camas-statistical-report-fetcher.js'),
+      'utf8'
+    ),
     context
   );
   vm.runInContext(
-    readFileSync(resolveExtensionPath('gestion-camas-discharge-report-runtime.js'), 'utf8'),
+    readFileSync(
+      resolveExtensionPath('gestion-camas/gestion-camas-discharge-report-runtime.js'),
+      'utf8'
+    ),
     context
   );
   vm.runInContext(
-    readFileSync(resolveExtensionPath('gestion-camas-statistical-evidence-runtime.js'), 'utf8'),
+    readFileSync(
+      resolveExtensionPath('gestion-camas/gestion-camas-statistical-evidence-runtime.js'),
+      'utf8'
+    ),
     context
   );
   const fetcherRuntime = (
@@ -356,19 +365,21 @@ describe('hhrRelayReinjection', () => {
 
   describe('reinjecting the HHR page relays after the extension worker restarts', () => {
     it.each([
-      'content-hhr-sync-bundle.js',
-      'content-hhr-patient-flow.js',
-      'content-hhr-epicrisis.js',
-      'content-hhr-patient-documents.js',
-      'content-hhr-statistical-discharge.js',
-      'content-hhr-statistical-evidence.js',
-      'content-hhr-syslab.js',
+      'contenido/content-hhr-sync-bundle.js',
+      'contenido/content-hhr-patient-flow.js',
+      'contenido/content-hhr-epicrisis.js',
+      'contenido/content-hhr-patient-documents.js',
+      'contenido/content-hhr-statistical-discharge.js',
+      'contenido/content-hhr-statistical-evidence.js',
+      'contenido/content-hhr-syslab.js',
     ])('%s keeps a single page listener', file => {
       expect(installTwice(file).listeners.size).toBe(1);
     });
 
     it('starts one census capture per request after a reinjection', () => {
-      const { listeners, sendMessage, windowObject } = installTwice('content-hhr-sync-bundle.js');
+      const { listeners, sendMessage, windowObject } = installTwice(
+        'contenido/content-hhr-sync-bundle.js'
+      );
       listeners.forEach(listener =>
         listener({
           source: windowObject,

@@ -204,8 +204,11 @@ describe('connectionRepairChannel', () => {
 });
 
 describe('cudyrEvidenceContract', () => {
-  const contentBridgeSource = readHhrBridgeSource('content-hhr.js');
-  const bridgeGenerationSource = readFileSync(resolveExtensionPath('bridge-generation.js'), 'utf8');
+  const contentBridgeSource = readHhrBridgeSource('contenido/content-hhr.js');
+  const bridgeGenerationSource = readFileSync(
+    resolveExtensionPath('salud/bridge-generation.js'),
+    'utf8'
+  );
 
   describe('CUDYR evidence contract', () => {
     afterEach(() => {
@@ -338,8 +341,8 @@ describe('cudyrEvidenceContract', () => {
           },
         },
       });
-      vm.runInContext(bridgeGenerationSource, context, { filename: 'bridge-generation.js' });
-      vm.runInContext(contentBridgeSource, context, { filename: 'content-hhr.js' });
+      vm.runInContext(bridgeGenerationSource, context, { filename: 'salud/bridge-generation.js' });
+      vm.runInContext(contentBridgeSource, context, { filename: 'contenido/content-hhr.js' });
 
       onMessage?.({
         source: windowObject,

@@ -10,8 +10,8 @@ describe('clinical report runtime owner', () => {
   it('is registered before background orchestration and fails closed when absent', () => {
     const startup = backgroundSource.slice(0, backgroundSource.indexOf('const REPORT_FILE'));
 
-    expect(startup).toContain("'clinical-report-runtime.js'");
-    expect(startup).toContain("'hospitalization-reports-runtime.js'");
+    expect(startup).toContain("'clinico/clinical-report-runtime.js'");
+    expect(startup).toContain("'documentos/hospitalization-reports-runtime.js'");
     expect(startup).toContain('No se pudo cargar el runtime de informes clínicos.');
     expect(backgroundSource).toContain('self.HhrClinicalReportRuntime.create({');
     expect(backgroundSource).not.toContain('const fetchOfficialPdf = async');
@@ -242,7 +242,7 @@ describe('clinical report runtime owner', () => {
   it('fails closed when the requested episode does not belong to the RUN search results', async () => {
     const fetchWithTimeout = vi.fn(
       async () =>
-        new Response(JSON.stringify([{ encounterId: 999, patientIdentifier: '17.752.753-1' }]), {
+        new Response(JSON.stringify([{ encounterId: 999, patientIdentifier: '10.000.000-8' }]), {
           status: 200,
         })
     );
@@ -262,7 +262,7 @@ describe('clinical report runtime owner', () => {
     await expect(
       runtime.handleNursingMedicalEpicrisisPrintRequest({
         encId: '141336',
-        patientRun: '17.752.753-1',
+        patientRun: '10.000.000-8',
         delivery: 'download',
       })
     ).resolves.toEqual({

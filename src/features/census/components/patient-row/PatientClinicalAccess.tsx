@@ -90,7 +90,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
 
   return (
     <>
-      <span className="relative mx-auto block size-10">
+      <span className={episode ? 'relative mx-auto block h-10 w-[46px]' : 'mx-auto block size-10'}>
         <button
           ref={triggerRef}
           type="button"

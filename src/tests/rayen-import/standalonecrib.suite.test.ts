@@ -211,8 +211,8 @@ describe('standaloneCribMaternalReview', () => {
 });
 
 describe('statisticalDischargeContentBridgeExtension', () => {
-  const source = readHhrBridgeSource('content-hhr-statistical-discharge.js');
-  const evidenceSource = readHhrBridgeSource('content-hhr-statistical-evidence.js');
+  const source = readHhrBridgeSource('contenido/content-hhr-statistical-discharge.js');
+  const evidenceSource = readHhrBridgeSource('contenido/content-hhr-statistical-evidence.js');
 
   describe('HHR statistical-discharge content bridge', () => {
     it('only installs on trusted HHR origins', () => {
@@ -222,7 +222,9 @@ describe('statisticalDischargeContentBridgeExtension', () => {
         HhrRayenMessageContract: { types: { STATISTICAL_DISCHARGE_REPORT_REQUEST: 'REQUEST' } },
       });
 
-      vm.runInContext(evidenceSource, context, { filename: 'content-hhr-statistical-evidence.js' });
+      vm.runInContext(evidenceSource, context, {
+        filename: 'contenido/content-hhr-statistical-evidence.js',
+      });
       expect(addEventListener).not.toHaveBeenCalled();
     });
 
@@ -250,7 +252,9 @@ describe('statisticalDischargeContentBridgeExtension', () => {
           },
         },
       });
-      vm.runInContext(source, context, { filename: 'content-hhr-statistical-discharge.js' });
+      vm.runInContext(source, context, {
+        filename: 'contenido/content-hhr-statistical-discharge.js',
+      });
 
       onMessage?.({
         source: windowObject,
@@ -302,7 +306,9 @@ describe('statisticalDischargeContentBridgeExtension', () => {
           },
         },
       });
-      vm.runInContext(evidenceSource, context, { filename: 'content-hhr-statistical-evidence.js' });
+      vm.runInContext(evidenceSource, context, {
+        filename: 'contenido/content-hhr-statistical-evidence.js',
+      });
 
       onMessage?.({
         source: windowObject,
@@ -351,7 +357,9 @@ describe('statisticalDischargeContentBridgeExtension', () => {
           },
         },
       });
-      vm.runInContext(evidenceSource, context, { filename: 'content-hhr-statistical-evidence.js' });
+      vm.runInContext(evidenceSource, context, {
+        filename: 'contenido/content-hhr-statistical-evidence.js',
+      });
 
       onMessage?.({
         source: windowObject,
@@ -403,7 +411,9 @@ describe('statisticalDischargeContentBridgeExtension', () => {
           },
         },
       });
-      vm.runInContext(source, context, { filename: 'content-hhr-statistical-discharge.js' });
+      vm.runInContext(source, context, {
+        filename: 'contenido/content-hhr-statistical-discharge.js',
+      });
 
       onMessage?.({
         source: windowObject,

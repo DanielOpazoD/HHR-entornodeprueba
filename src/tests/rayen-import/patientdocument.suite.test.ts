@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import '~/eloisa-extension/hhr-prescription-ui-lifecycle.js';
+import '~/eloisa-extension/centro/hhr-prescription-ui-lifecycle.js';
 import { cleanupContent } from './prescriptionContentHarness';
 import {
   RAYEN_PATIENT_DOCUMENT_OPEN_REQUEST_TYPE,

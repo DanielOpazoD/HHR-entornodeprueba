@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '~/eloisa-extension/clinical-day-runtime.js';
-import '~/eloisa-extension/census-sync-horizon-runtime.js';
-import '~/eloisa-extension/capture-read-recovery.js';
-import '~/eloisa-extension/rayen-sync-bundle-runtime.js';
+import '~/eloisa-extension/clinico/clinical-day-runtime.js';
+import '~/eloisa-extension/censo/census-sync-horizon-runtime.js';
+import '~/eloisa-extension/contratos/clinical-read-error-contract.js';
+import '~/eloisa-extension/censo/capture-read-recovery.js';
+import '~/eloisa-extension/censo/rayen-sync-bundle-runtime.js';
 
 interface SyncBundleCaptureResult {
   ok?: boolean;
@@ -145,7 +146,7 @@ describe('Rayen synchronized source bundle', () => {
   it('does not start recovery after the fast-failure budget or when health has expired', async () => {
     let clock = 0;
     const readSnapshot = vi.fn().mockImplementation(async () => {
-      clock = 10_001;
+      clock = 20_001;
       return { error: 'Failed to fetch' };
     });
     await capture({ readSnapshot, monotonicNow: () => clock });
