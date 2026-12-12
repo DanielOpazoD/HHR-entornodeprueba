@@ -111,7 +111,11 @@ export const PatientActionMenu: React.FC<PatientActionMenuProps> = ({
   });
 
   return (
-    <div className="flex flex-col items-center gap-0.5 relative py-0.5" ref={menuRef}>
+    <div
+      className="flex flex-col items-center gap-0.5 relative py-0.5"
+      data-patient-actions={(!isBlocked && hasPatientIdentity) || undefined}
+      ref={menuRef}
+    >
       {binding.availability.showDemographicsAction && (
         <div className="flex items-center gap-0.5">
           <Button

@@ -30,7 +30,7 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
       aria-busy={isPendingClear}
     >
       <td className="p-0 text-right border-r border-slate-200 align-middle group/crib-config">
-        <div className="flex justify-center items-center h-full gap-1">
+        <div className="flex justify-center items-center h-full gap-1" data-patient-actions>
           {isPendingClear ? (
             <span
               className="inline-flex items-center justify-center text-amber-700"
