@@ -31,11 +31,9 @@ export const HandoffStaffDisplay: React.FC<HandoffStaffDisplayProps> = ({
       <div className="flex min-w-0 items-center gap-1.5">
         <div className={`flex shrink-0 items-center gap-1 ${iconColor}`}>
           <Icon size={13} className="shrink-0" aria-hidden="true" />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 whitespace-nowrap">
-            {label}
-          </span>
+          <span className="text-[11px] font-semibold text-slate-600">{label}</span>
         </div>
-        <span className="min-w-0 text-xs leading-tight text-slate-700 font-medium break-words">
+        <span className="min-w-0 text-[11.5px] leading-4 text-slate-700 font-medium [overflow-wrap:anywhere]">
           {nurse1}
           {nurse2 && `, ${nurse2}`}
         </span>

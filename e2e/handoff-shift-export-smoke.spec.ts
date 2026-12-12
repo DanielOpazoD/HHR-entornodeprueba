@@ -54,6 +54,35 @@ const openNursingHandoff = async (page: Page) => {
 };
 
 test.describe('Handoff shift export smoke', () => {
+  test('reflows long observations and preserves each shift after editing the night copy', async ({
+    page,
+  }) => {
+    await installPreviewFirebaseRuntime(page);
+    await page.route('https://**/*', route => route.abort());
+    await page.setViewportSize({ width: 1488, height: 833 });
+    await openNursingHandoff(page);
+
+    const day = page.getByTestId('handoff-shift-day-button');
+    const night = page.getByTestId('handoff-shift-night-button');
+    const notes = page.getByRole('textbox', { name: 'Observaciones del paciente' }).first();
+    const longNote = 'Nota de prueba para el cambio de turno. '.repeat(12).trim();
+    await day.click();
+    await notes.fill(longNote);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect
+      .poll(() => notes.evaluate(field => field.scrollHeight - field.clientHeight))
+      .toBeLessThanOrEqual(1);
+
+    await night.click();
+    await expect(night).toHaveAttribute('aria-pressed', 'true');
+    await expect(notes).toHaveValue(longNote);
+    await notes.fill('Observación del turno nocturno.');
+    await day.click();
+    await expect(notes).toHaveValue(longNote);
+    await night.click();
+    await expect(notes).toHaveValue('Observación del turno nocturno.');
+  });
+
   test('prints and backs up the active nursing handoff PDF in one click', async ({ page }) => {
     const { storageBucket } = await installPreviewFirebaseRuntime(page);
     await page.route('https://**/*', route => route.abort());

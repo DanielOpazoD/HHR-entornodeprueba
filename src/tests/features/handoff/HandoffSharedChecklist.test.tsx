@@ -49,13 +49,13 @@ describe('shared crash cart checklist UI', () => {
   it('shows the same date and leading-zero code after switching shifts', () => {
     vi.useFakeTimers();
     render(<SharedShiftHarness />);
-    fireEvent.change(screen.getByLabelText('Última fecha revisión carro de paro'), {
+    fireEvent.change(screen.getByLabelText('Última revisión del carro de paro'), {
       target: { value: '2026-10-28' },
     });
     fireEvent.change(screen.getByLabelText('Código'), { target: { value: '00123456' } });
     act(() => vi.advanceTimersByTime(500));
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar turno' }));
-    expect(screen.getByLabelText('Última fecha revisión carro de paro')).toHaveValue('2026-10-28');
+    expect(screen.getByLabelText('Última revisión del carro de paro')).toHaveValue('2026-10-28');
     expect(screen.getByLabelText('Código')).toHaveValue('00123456');
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar turno' }));
     expect(screen.getByLabelText('Código')).toHaveValue('00123456');
@@ -129,7 +129,7 @@ describe('shared crash cart checklist UI', () => {
       />
     );
     expect(screen.getByLabelText('Código')).toBeDisabled();
-    expect(screen.getByLabelText('Última fecha revisión carro de paro')).toBeDisabled();
+    expect(screen.getByLabelText('Última revisión del carro de paro')).toBeDisabled();
   });
 
   it('renames the nursing novedades heading', () => {

@@ -10,9 +10,9 @@ import { DischargeDataSchema } from '@/schemas/zod/movements';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-describe('RayenImportPreviewModal.admissionsAndKeys', () => {
+describe('RayenImportPreviewModal movements', () => {
   describe('RayenImportPreviewModal Cuna RN identity', () => {
-    it('renders principal and Cuna RN updates in one bed without duplicate React keys', () => {
+    it('shows only the newborn when a placement and a maternal update share one bed', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const mother = {
         ...EMPTY_PATIENT,
@@ -73,8 +73,9 @@ describe('RayenImportPreviewModal.admissionsAndKeys', () => {
           />
         );
 
-        expect(screen.getByText(/Serimi Vibe Muvapu Tode Acid:/)).toBeVisible();
-        expect(screen.getByText(/RN de Serimi Tode Acid:/)).toBeVisible();
+        expect(screen.getByText('1 actualización de datos')).toBeVisible();
+        expect(screen.queryByText(/Serimi Vibe Muvapu Tode Acid/)).not.toBeInTheDocument();
+        expect(screen.getByRole('listitem')).toHaveTextContent('RN de Serimi Tode Acid');
         expect(consoleError.mock.calls.some(call => String(call[0]).includes('same key'))).toBe(
           false
         );
@@ -83,7 +84,7 @@ describe('RayenImportPreviewModal.admissionsAndKeys', () => {
       }
     });
 
-    it('keeps composite keys distinct when subjects and fields contain delimiters', () => {
+    it('keeps the crib occupant distinct from the updated record when identifiers share delimiters', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const patient = { ...EMPTY_PATIENT, bedId: 'H4C1', patientName: 'Paciente A' };
       const diff: CensusImportDiff = {
@@ -136,8 +137,9 @@ describe('RayenImportPreviewModal.admissionsAndKeys', () => {
           />
         );
 
-        expect(screen.getByText(/Paciente A:/)).toBeVisible();
-        expect(screen.getByText(/Paciente B:/)).toBeVisible();
+        expect(screen.getByText('1 actualización de datos')).toBeVisible();
+        expect(screen.queryByText(/Paciente A|Paciente B/)).not.toBeInTheDocument();
+        expect(screen.getByRole('listitem')).toHaveTextContent('RN B');
         expect(consoleError.mock.calls.some(call => String(call[0]).includes('same key'))).toBe(
           false
         );

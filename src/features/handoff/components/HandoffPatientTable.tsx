@@ -253,27 +253,29 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
               <tr className={tableHeaderClass}>
                 <th
                   scope="col"
-                  className="p-2 border-r border-slate-200/60 w-16 print:w-[35px] print:text-[10px] print:p-1"
+                  className="w-[68px] text-center print:w-[35px] print:text-[10px] print:p-1"
                 >
                   Cama
                 </th>
                 <th
                   scope="col"
-                  className="p-2 border-r border-slate-200/60 w-44 print:w-[20%] print:text-[10px] print:p-1"
-                  title="Nombre, RUT, Edad, Fecha de Ingreso"
+                  className="w-[max(212px,21cqi)] print:w-[20%] print:text-[10px] print:p-1"
+                  title="Nombre, edad y RUT"
                 >
                   Paciente
                 </th>
                 <th
                   scope="col"
-                  className="p-2 border-r border-slate-200/60 w-[220px] print:w-[26%] print:text-[10px] print:p-1"
+                  className="w-[max(221px,22cqi)] print:w-[26%] print:text-[10px] print:p-1"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="relative flex items-center justify-center">
                     <span>Diagnóstico</span>
                     {clinicalEventActions && (
                       <button
+                        type="button"
+                        aria-expanded={allEventsExpanded}
                         onClick={() => setAllEventsExpanded(!allEventsExpanded)}
-                        className="p-1 hover:bg-black/5 rounded transition-colors print:hidden flex items-center justify-center"
+                        className="absolute right-0 p-1 hover:bg-black/5 rounded transition-colors print:hidden flex items-center justify-center"
                         title={
                           allEventsExpanded
                             ? 'Colapsar todos los eventos'
@@ -291,15 +293,12 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
                 </th>
                 <th
                   scope="col"
-                  className="p-2 border-r border-slate-200/60 w-28 print:w-[50px] print:text-[10px] print:p-1"
+                  className="w-[max(92px,9cqi)] text-center print:w-[50px] print:text-[10px] print:p-1"
                   title="Dispositivos médicos invasivos"
                 >
                   DMI
                 </th>
-                <th
-                  scope="col"
-                  className="p-2 print:w-[35%] print:min-w-0 print:text-[10px] print:p-1"
-                >
+                <th scope="col" className="print:w-[35%] print:min-w-0 print:text-[10px] print:p-1">
                   Observaciones
                 </th>
               </tr>

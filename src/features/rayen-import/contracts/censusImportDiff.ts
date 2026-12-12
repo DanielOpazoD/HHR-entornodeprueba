@@ -25,10 +25,17 @@ export interface ClinicalCribDischargeRepair {
 
 export type DischargeVerificationState = 'confirmed' | 'not-detected' | 'unknown';
 
-export interface DischargeVerification {
+// Gestión de Camas confirms both clinical closures for this episode. Neither implies the converse.
+export const CONFIRMED_HOSPITAL_DISCHARGE = Object.freeze({
+  hospitalDischarge: 'confirmed',
+  medicalEpicrisis: 'confirmed',
+  nursingEpicrisis: 'confirmed',
+} as const);
+
+export interface PendingDischargeVerification {
+  hospitalDischarge: 'not-detected' | 'unknown';
   medicalEpicrisis: DischargeVerificationState;
   nursingEpicrisis: DischargeVerificationState;
-  hospitalDischarge: DischargeVerificationState;
 }
 
 /** A single field that differs between the current census patient and the Rayen data. */
@@ -122,8 +129,8 @@ export interface DischargeEntry {
   correctedCalendarDay?: string;
   /** Authoritative prior-day movement already exists; only occupancy reconciliation remains. */
   historicalMovementRecorded?: boolean;
-  /** Independent evidence for the three documents that participate in the discharge workflow. */
-  verification?: DischargeVerification;
+  /** Discharge states for this episode. These do not assert that epicrisis files are available. */
+  verification?: typeof CONFIRMED_HOSPITAL_DISCHARGE;
   /**
    * Healthy newborn attached to the principal bed that leaves with the discharged mother.
    * It is persisted as a nested/associated movement for traceability, but never contributes to
@@ -183,7 +190,7 @@ export interface PendingAdministrativeDischargeEntry {
   signal: 'clinical-closure' | 'missing-from-ficha';
   /** Exact Rayen hospitalization. Required by the individual fallback to avoid cross-episode matches. */
   encounterId?: string;
-  verification: DischargeVerification;
+  verification: PendingDischargeVerification;
   source?: RayenEncounter;
 }
 

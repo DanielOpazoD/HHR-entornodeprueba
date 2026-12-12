@@ -1,8 +1,7 @@
 import { clinicalCribConflictBeds } from './clinicalCribConflictBeds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { CensusImportDiff } from '../contracts/censusImportDiff';
+import { CONFIRMED_HOSPITAL_DISCHARGE, type CensusImportDiff } from '../contracts/censusImportDiff';
 import type { EgresoReportRow, ReportEgreso } from '../contracts/egresoReport';
-import { confirmHospitalDischarge } from './dischargeVerification';
 import {
   correctedStamp,
   createReportEpisodeMatcher,
@@ -273,9 +272,6 @@ export const applyEgresoReport = (
         pushUniqueConflict(conflicts, cribBlock);
         continue;
       }
-      const pending = checkedDiff.pendingAdministrativeDischarges.find(entry =>
-        sameDocument(entry.rut)
-      );
       // Confirmed departures stop contributing to the unchanged aggregate.
       if (!hasPlannedPatientIdentity(checkedDiff, row.run, activeEpisode)) overriddenUnchanged += 1;
       const promotionBedId =
@@ -302,7 +298,7 @@ export const applyEgresoReport = (
           admissionDate: current.admissionDate,
           admissionTime: current.admissionTime,
         },
-        verification: confirmHospitalDischarge(pending?.verification),
+        verification: CONFIRMED_HOSPITAL_DISCHARGE,
         ...correctedStamp(
           row.fechaEgreso,
           row.correctedDay,
