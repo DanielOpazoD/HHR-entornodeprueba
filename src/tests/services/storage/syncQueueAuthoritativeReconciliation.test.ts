@@ -2,7 +2,7 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import {
@@ -80,7 +80,7 @@ describe('authoritative reconciliation of quarantined daily writes', () => {
       ).resolves.toMatchObject({ lastUpdated: REMOTE_REVISION });
 
       // Fresh storage reads model reloading the projection and its pending indicator.
-      expect(await createDexieSyncQueueStore().listAll(null)).toEqual([]);
+      expect(await readOwnedSyncTasks(null)).toEqual([]);
       expect(await getSyncQueueStats()).toEqual({ pending: 0, failed: 0, conflict: 0 });
       const persisted = await hospitalDB.dailyRecords.get(DATE);
       expect(persisted?.beds.R1).toEqual(local.beds.R1);

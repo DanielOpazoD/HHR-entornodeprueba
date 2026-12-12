@@ -234,6 +234,24 @@ describe('CensusEmailConfigModal', () => {
       expect(screen.queryByText(/sincronizada/i)).not.toBeInTheDocument();
     });
 
+    it('offers retry or local close only for an unconfirmed recipient change', () => {
+      const props = { ...buildProps(), onKeepLocal: vi.fn(), recipientsSyncError: 'Sin conexión' };
+      const { rerender } = render(<CensusEmailConfigModal {...props} />);
+      expect(screen.queryByRole('button', { name: 'Cerrar con copia local' })).toBeNull();
+
+      rerender(<CensusEmailConfigModal {...props} recipients={[]} isRecipientsSyncing />);
+      expect(screen.getByLabelText('Lista activa')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Guardando…' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Cerrar con copia local' })).toBeNull();
+
+      rerender(<CensusEmailConfigModal {...props} recipients={[]} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar con copia local' }));
+      expect(props.onKeepLocal).toHaveBeenCalledTimes(1);
+      expect(props.onClose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar y cerrar' }));
+      expect(props.onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('creates a new named recipient list', async () => {
       const props = buildProps();
       render(<CensusEmailConfigModal {...props} />);

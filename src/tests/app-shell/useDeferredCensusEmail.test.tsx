@@ -4,6 +4,7 @@ import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { UseCensusEmailParams } from '@/features/census/email/hooks/useCensusEmail';
+import { CensusTools, createCensusTools } from '@/app-shell/runtime/CensusTools';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const mockUseCensusEmail = vi.fn<(params: UseCensusEmailParams) => UseCensusEmailReturn>();
@@ -13,6 +14,13 @@ vi.mock('@/features/census/email/hooks/useCensusEmail', () => ({
 }));
 
 import { useDeferredCensusEmail } from '@/app-shell/runtime/useDeferredCensusEmail';
+
+const loadComponents = vi.fn(() => import('@/features/census/public-components'));
+const loadEmail = vi.fn(() => import('@/app-shell/runtime/CensusEmailRuntimeBridge'));
+const tools = createCensusTools(loadComponents, loadEmail);
+const wrapper = ({ children }: React.PropsWithChildren) => (
+  <CensusTools.Provider value={tools}>{children}</CensusTools.Provider>
+);
 
 const buildLiveCensusEmail = (
   overrides: Partial<UseCensusEmailReturn> = {}
@@ -65,12 +73,16 @@ describe('useDeferredCensusEmail', () => {
   });
 
   it('does not load the email runtime while disabled outside the census module', async () => {
-    const { result } = renderHook(() => useDeferredCensusEmail(baseParams({ enabled: false })));
+    const { result } = renderHook(() => useDeferredCensusEmail(baseParams({ enabled: false })), {
+      wrapper,
+    });
 
     expect(result.current.censusEmailBridge).toBeNull();
     expect(result.current.censusEmail.status).toBe('idle');
     expect(result.current.censusEmail.isAdminUser).toBe(true);
     expect(mockUseCensusEmail).not.toHaveBeenCalled();
+    expect(loadComponents).not.toHaveBeenCalled();
+    expect(loadEmail).not.toHaveBeenCalled();
   });
 
   it('loads the bridge asynchronously when enabled and replays early open/send actions', async () => {
@@ -91,7 +103,8 @@ describe('useDeferredCensusEmail', () => {
         onReady={api => {
           latestApi = api;
         }}
-      />
+      />,
+      { wrapper }
     );
 
     let sendPromise!: Promise<void>;
@@ -104,5 +117,7 @@ describe('useDeferredCensusEmail', () => {
     await waitFor(() => expect(live.sendEmail).toHaveBeenCalledTimes(1));
     await expect(sendPromise).resolves.toBeUndefined();
     expect(latestApi).toBe(live);
+    expect(loadEmail).toHaveBeenCalledTimes(1);
+    expect(loadComponents).not.toHaveBeenCalled();
   });
 });

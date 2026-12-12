@@ -229,3 +229,12 @@ it('counts FAILED and CONFLICT tasks by owner without reading payloads when no a
   enter(null);
   expect(await getSyncQueueAlertCounts()).toEqual({ failed: 0, conflict: 1 });
 });
+
+it('distinguishes a failed alert read from an empty queue', async () => {
+  await hospitalDB.syncQueue.add(task(1, 'CONFLICT', OWNER_A));
+  vi.spyOn(asDexieDatabase(hospitalDB).syncQueue, 'where').mockImplementationOnce(() => {
+    throw new Error('Synthetic index failure');
+  });
+  await expect(getSyncQueueAlertCounts()).rejects.toThrow('Synthetic index failure');
+  expect(await getSyncQueueAlertCounts()).toEqual({ failed: 0, conflict: 1 });
+});

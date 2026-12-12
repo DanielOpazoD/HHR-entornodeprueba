@@ -11,6 +11,7 @@ import {
   setSessionGeneration,
 } from '@/services/session/sessionStorageTransition';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import { requeueQuarantinedTask } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
@@ -150,9 +151,9 @@ it.each(['manual', 'automatic'] as const)(
       status: 'FAILED',
       projectionReleased: true,
     });
-    expect(await store.listAll('user:next-account')).toEqual([foreignKept]);
+    expect(await readOwnedSyncTasks('user:next-account')).toEqual([foreignKept]);
     await reconcileAuthorizedSessionOwner('user:next-account');
-    expect(await store.listAll('user:next-account')).toEqual([foreignKept]);
+    expect(await readOwnedSyncTasks('user:next-account')).toEqual([foreignKept]);
     const owned = original('pending');
     expect(await requeueQuarantinedTask(owned.id, 'user:next-account')).toBe(false);
     await reconcileAuthorizedSessionOwner(owner);
@@ -184,7 +185,7 @@ it('does not silently adopt or delete unattributed work when the previous owner 
     status: 'CONFLICT',
     error: 'synthetic original conflict',
   });
-  expect(await createDexieSyncQueueStore().listAll('user:next-account')).toEqual([]);
+  expect(await readOwnedSyncTasks('user:next-account')).toEqual([]);
 });
 
 it('keeps the queue and blocks admission if preservation fails, then retries without dropping work', async () => {
@@ -208,5 +209,5 @@ it('keeps the queue and blocks admission if preservation fails, then retries wit
     payload: pending.payload,
     status: 'FAILED',
   });
-  expect(await createDexieSyncQueueStore().listAll('user:next-account')).toEqual([]);
+  expect(await readOwnedSyncTasks('user:next-account')).toEqual([]);
 });

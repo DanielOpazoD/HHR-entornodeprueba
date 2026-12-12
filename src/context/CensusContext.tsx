@@ -7,7 +7,7 @@ import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientLi
 export interface UseCensusEmailReturn {
   // Config modal state
   showEmailConfig: boolean;
-  setShowEmailConfig: (show: boolean) => void;
+  setShowEmailConfig: (show: boolean, localOnly?: boolean) => void;
 
   // Recipients
   recipients: string[];

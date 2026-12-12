@@ -6,11 +6,15 @@ import { useCensusEmailRecipientsEditor } from '@/features/census/hooks/useCensu
 import { CensusEmailRecipientsSection } from '@/features/census/components/email-config/CensusEmailRecipientsSection';
 import { CensusEmailMessageSection } from '@/features/census/components/email-config/CensusEmailMessageSection';
 import { CensusEmailTestModeSection } from '@/features/census/components/email-config/CensusEmailTestModeSection';
-import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
+import {
+  areGlobalEmailRecipientsEqual,
+  type GlobalEmailRecipientList,
+} from '@/services/email/emailRecipientListSupport';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  onKeepLocal?: () => void;
   recipients: string[];
   onRecipientsChange: (recipients: string[]) => void;
   recipientLists: GlobalEmailRecipientList[];
@@ -37,6 +41,7 @@ interface Props {
 export const CensusEmailConfigModal: React.FC<Props> = ({
   isOpen,
   onClose,
+  onKeepLocal,
   recipients,
   onRecipientsChange,
   recipientLists,
@@ -103,6 +108,13 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
     onMessageChange(defaultMessage);
   };
 
+  const activeList = recipientLists.find(list => list.id === activeRecipientListId);
+  const retry =
+    isAdminUser &&
+    recipientsSyncError &&
+    onKeepLocal &&
+    activeList &&
+    !areGlobalEmailRecipientsEqual(recipients, activeList.recipients);
   return (
     <BaseModal
       isOpen={isOpen}
@@ -124,7 +136,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
     >
       <div className="space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-3">
-          <div className="space-y-3">
+          <fieldset disabled={isRecipientsSyncing} className="min-w-0 space-y-3">
             <CensusEmailRecipientsSection
               canManageGlobalRecipientLists={isAdminUser}
               safeRecipients={safeRecipients}
@@ -168,7 +180,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
               testRecipient={testRecipient}
               onTestRecipientChange={onTestRecipientChange}
             />
-          </div>
+          </fieldset>
 
           <div className="flex flex-col h-full">
             <CensusEmailMessageSection
@@ -180,11 +192,24 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
         </div>
 
         <div className="flex justify-end border-t border-slate-100 pt-2">
+          {retry && !isRecipientsSyncing && (
+            <button
+              type="button"
+              onClick={onKeepLocal}
+              className="mr-3 text-xs font-medium text-slate-600"
+            >
+              Cerrar con copia local
+            </button>
+          )}
           <button
             onClick={onClose}
             className="px-5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold hover:bg-black transition-all active:scale-95 shadow-md shadow-slate-200"
           >
-            Confirmar y Cerrar
+            {isRecipientsSyncing
+              ? 'Guardando…'
+              : retry
+                ? 'Reintentar y cerrar'
+                : 'Confirmar y Cerrar'}
           </button>
         </div>
       </div>

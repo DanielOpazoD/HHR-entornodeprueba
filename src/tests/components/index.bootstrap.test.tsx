@@ -326,12 +326,12 @@ describe('index bootstrap entrypoint', () => {
     await flushBootstrapWork();
 
     expect(mockBootLoggerInfo).toHaveBeenCalledWith('Rendering application');
+    const { default: App } = await import('@/App');
+    const { CensusTools } = await import('@/app-shell/runtime/CensusTools');
     await waitFor(() => {
-      expect(
-        mockRootRender.mock.calls.some(
-          ([renderElement]) => typeof renderElement.props.children.type === 'function'
-        )
-      ).toBe(true);
+      const provider = mockRootRender.mock.calls.at(-1)?.[0].props.children;
+      expect(provider.type).toBe(CensusTools.Provider);
+      expect(provider.props.children.type).toBe(App);
     });
     expect(mockMountFirebaseConfigWarning).not.toHaveBeenCalled();
     expect(mockDetachBootstrapRuntimeErrorListeners).not.toHaveBeenCalled();

@@ -26,6 +26,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import { setDailyRecordQueryData } from '@/hooks/controllers/dailyRecordQueryController';
 import { resetDailyRecordFreshnessGateForTests } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import {
@@ -185,17 +186,17 @@ it.each([0, 192])('full save retains A across the lock with %i B tasks', async c
       status: 'PENDING' as const,
     }))
   );
-  const before = await createDexieSyncQueueStore().listAll('user:C1-B');
+  const before = await readOwnedSyncTasks('user:C1-B');
   Object.values(notices).forEach(n => n.mockClear());
   releaseWrite?.();
   await lock;
   await inFlight;
-  expect(await createDexieSyncQueueStore().listAll('user:C1-B')).toEqual(before);
+  expect(await readOwnedSyncTasks('user:C1-B')).toEqual(before);
   expect(await hospitalDB.dailyRecords.get(date)).toEqual(bRecord);
   expect(
     h.client.getQueryData<{ record: typeof base }>(getDailyRecordQueryKey(date))?.record
   ).toEqual(bRecord);
-  const owned = await createDexieSyncQueueStore().listAll('user:C1-A');
+  const owned = await readOwnedSyncTasks('user:C1-A');
   expect(owned).toMatchObject([
     {
       ownerKey: 'user:C1-A',
@@ -208,7 +209,7 @@ it.each([0, 192])('full save retains A across the lock with %i B tasks', async c
   Object.values(notices).forEach(n => expect(n).not.toHaveBeenCalled());
   await clearSessionScopedClientState('manual');
   await reconcileAuthorizedSessionOwner('user:C1-A');
-  expect(await createDexieSyncQueueStore().listAll('user:C1-A')).toEqual(owned);
+  expect(await readOwnedSyncTasks('user:C1-A')).toEqual(owned);
   expect(setDoc).not.toHaveBeenCalled();
 });
 it('unchanged session queues the complete save offline', async () => {

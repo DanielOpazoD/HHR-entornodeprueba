@@ -7,6 +7,7 @@ import { useReminderCenter } from '@/context/reminderCenterContextContract';
 interface CensusEmailOverlayModalProps {
   isOpen: true;
   onClose: () => void;
+  onKeepLocal: () => void;
   recipients: AppContentRuntime['censusEmail']['recipients'];
   onRecipientsChange: AppContentRuntime['censusEmail']['setRecipients'];
   recipientLists: AppContentRuntime['censusEmail']['recipientLists'];
@@ -42,20 +43,6 @@ export interface AppContentOverlayViews {
   ReminderModal?: React.ComponentType;
 }
 
-const usePatientSearchShortcut = (togglePatientSearch: () => void): void => {
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
-        event.preventDefault();
-        togglePatientSearch();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [togglePatientSearch]);
-};
-
 export interface AppContentOverlaysProps {
   ui: UseUIStateReturn;
   runtime: AppContentRuntime;
@@ -69,7 +56,6 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
   onOpenCensusDate,
   overlayViews,
 }) => {
-  usePatientSearchShortcut(ui.patientSearchModal.toggle);
   const { isOpen: isReminderCenterOpen } = useReminderCenter();
   const {
     censusEmail,
@@ -93,6 +79,7 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
           <CensusEmailConfigModal
             isOpen
             onClose={() => censusEmail.setShowEmailConfig(false)}
+            onKeepLocal={() => censusEmail.setShowEmailConfig(false, true)}
             recipients={censusEmail.recipients}
             onRecipientsChange={censusEmail.setRecipients}
             recipientLists={censusEmail.recipientLists}

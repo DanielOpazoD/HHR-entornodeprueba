@@ -1,3 +1,4 @@
+import { useCensusTools } from './CensusTools';
 import React from 'react';
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { CensusEmailRuntimeBridgeProps } from '@/app-shell/runtime/CensusEmailRuntimeBridge';
@@ -13,12 +14,6 @@ export type DeferredCensusEmailParams = CensusEmailRuntimeBridgeProps['params'];
 export type CensusEmailRuntimeBridgeComponent = React.ComponentType<CensusEmailRuntimeBridgeProps>;
 
 const CENSUS_EMAIL_IDLE_TIMEOUT_MS = 800;
-
-export const loadCensusEmailRuntimeBridge =
-  async (): Promise<CensusEmailRuntimeBridgeComponent> => {
-    const module = await import('@/app-shell/runtime/CensusEmailRuntimeBridge');
-    return module.CensusEmailRuntimeBridge;
-  };
 
 const noop = () => undefined;
 const noopAsync = async () => undefined;
@@ -51,6 +46,7 @@ export const useDeferredCensusEmail = (
     enabled = true,
   } = params;
 
+  const { loadCensusEmailRuntimeBridge } = useCensusTools();
   const [Bridge, setBridge] = React.useState<CensusEmailRuntimeBridgeComponent | null>(null);
   const [loadedValue, setLoadedValue] = React.useState<UseCensusEmailReturn | null>(null);
   const pendingShowConfigRef = React.useRef<boolean | null>(null);
@@ -83,7 +79,7 @@ export const useDeferredCensusEmail = (
 
     loadPromiseRef.current = nextPromise;
     return nextPromise;
-  }, []);
+  }, [loadCensusEmailRuntimeBridge]);
 
   const hasRemoteConfirmed = React.useSyncExternalStore(
     subscribeDailyRecordFreshness,

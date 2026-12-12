@@ -42,6 +42,17 @@ describe('AppContentChrome', () => {
   const ui = createShellUiMock();
   const runtime = createShellRuntimeMock();
 
+  it('registers Ctrl/Cmd+K before the lazy dialogs load and removes it on unmount', () => {
+    const shell = createShellUiMock();
+    const { unmount } = render(<AppContentChrome ui={shell} runtime={runtime} />);
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(document, { key: 'k', metaKey: true });
+    expect(shell.patientSearchModal.toggle).toHaveBeenCalledTimes(2);
+    unmount();
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(shell.patientSearchModal.toggle).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the admin conflict entry inside the options menu only', () => {
     render(
       <AppContentChrome

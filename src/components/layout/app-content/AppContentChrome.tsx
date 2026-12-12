@@ -40,6 +40,21 @@ const CensusTrailingActionsSlot: React.FC<{
   return <>{renderCensusTrailingActions?.(patients)}</>;
 });
 
+// Listen with the visible toolbar, even while the optional dialogs are still loading.
+const usePatientSearchShortcut = (togglePatientSearch: () => void): void => {
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+        event.preventDefault();
+        togglePatientSearch();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [togglePatientSearch]);
+};
+
 export interface AppContentChromeProps {
   ui: UseUIStateReturn;
   runtime: AppContentRuntime;
@@ -65,6 +80,7 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   onPrefetchModule,
   onPrefetchDay,
 }) => {
+  usePatientSearchShortcut(ui.patientSearchModal.toggle);
   const { auth } = runtime;
   const [handoffTarget, setHandoffTarget] = React.useState<HTMLDivElement | null>(null);
 
