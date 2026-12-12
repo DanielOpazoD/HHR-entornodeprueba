@@ -236,7 +236,8 @@ describe('staffing patch rebase base checks (W22-SAVE-B)', () => {
 
     await reconnect();
 
-    expect(await queue()).toEqual([]);
+    // The direct write can start replay in the background before reconnect().
+    await vi.waitFor(async () => expect(await queue()).toEqual([]));
     expect(remote()).toMatchObject({
       nursesDayShift: expect.arrayContaining(['SINTETICA SIN RED']),
       tensDayShift: expect.arrayContaining(['SINTETICO DIRECTO']),
