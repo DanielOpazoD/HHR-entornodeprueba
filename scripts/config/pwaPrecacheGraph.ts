@@ -68,6 +68,8 @@ export const OFFLINE_BOOT_CHUNKS = [
   'FunctionsRecoveryNotice',
   // Closing a session with a pending nursing handoff must work offline.
   'NursingHandoffOverlays',
+  'nursingHandoffSession',
+  'sessionSyncQueuePreservation',
   // UPC classification round opens on demand from the census and must stay available offline.
   'UpcClassificationWindow',
   // Staff catalog runtime loads asynchronously after first paint and must stay available offline.
