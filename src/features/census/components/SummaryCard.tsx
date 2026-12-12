@@ -37,7 +37,7 @@ const Stat = ({
   value: number;
   tone?: string;
 }) => (
-  <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
+  <span className="inline-flex items-baseline gap-0.5 xl:gap-1 whitespace-nowrap">
     <span>{label}</span>
     <strong className={`text-[11px] xl:text-xs font-semibold ${tone}`}>{value}</strong>
   </span>
@@ -54,11 +54,11 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
   const section = 'flex min-w-0 flex-col justify-between gap-0.5';
   const heading =
     'flex items-center gap-1 pb-0.5 border-b border-slate-100 font-semibold text-xs text-slate-800';
-  const row = 'flex items-baseline gap-x-1.5 2xl:gap-x-3';
+  const row = 'flex flex-wrap items-baseline gap-x-1 xl:gap-x-1.5 2xl:gap-x-3';
 
   return (
     <div className="census-toolbar-card flex min-h-[76px] self-stretch tabular-nums text-[10px] 2xl:text-[11px] leading-4 text-slate-600 rounded-lg border border-slate-200 bg-white px-2.5 py-1">
-      <div className={`${section} flex-1 pr-2`}>
+      <div className={`${section} flex-[1.05] pr-1.5`}>
         <div className={heading}>
           <Bed size={13} aria-hidden="true" className="text-teal-700" />
           <span>Censo Camas</span>
@@ -73,12 +73,16 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
             value={stats.blockedBeds}
             tone={stats.blockedBeds ? 'text-amber-800' : undefined}
           />
-          <Stat label="Lib." value={stats.availableCapacity} tone="text-teal-800" />
+          {stats.availableCapacity < 0 ? (
+            <Stat label="Exceso" value={-stats.availableCapacity} tone="text-amber-800" />
+          ) : (
+            <Stat label="Lib." value={stats.availableCapacity} tone="text-teal-800" />
+          )}
           <Stat label="Cunas" value={stats.totalCribsUsed} />
         </div>
       </div>
-      <div className={`${section} flex-[1.1] pl-2.5 border-l border-slate-200`}>
-        <div className={heading}>
+      <div className={`${section} flex-1 pl-2 border-l border-slate-200`}>
+        <div className={`${heading} pr-5`}>
           <Activity size={13} aria-hidden="true" className="text-teal-700" />
           <span>Movimientos</span>
         </div>

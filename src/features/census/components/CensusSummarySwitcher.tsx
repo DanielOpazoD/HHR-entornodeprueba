@@ -39,7 +39,7 @@ export const CensusSummarySwitcher = ({
           <ChartNoAxesCombined size={14} aria-hidden="true" />
         )}
       </button>
-      <div hidden={monthly} className="h-full [&>div]:pr-9 [&>div]:h-full">
+      <div hidden={monthly} className="h-full [&>div]:h-full">
         <CombinedSummaryCard {...summary} />
       </div>
       {opened && (

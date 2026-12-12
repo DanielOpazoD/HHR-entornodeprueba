@@ -18,7 +18,7 @@ export const SpecialtyBadge = ({
   const badge = assigned ? (
     <span
       className={clsx(
-        'truncate rounded px-1 py-px text-[9px] font-medium ring-1',
+        'truncate rounded px-1 py-px text-[10px] font-medium ring-1',
         SPECIALTY_CHIP_STYLES[specialty] ?? SPECIALTY_CHIP_FALLBACK,
         !readOnly && 'cursor-pointer'
       )}

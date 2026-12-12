@@ -13,6 +13,19 @@ vi.mock('@/features/cudyr', () => ({
 }));
 
 describe('Census summary toggle', () => {
+  it.each([
+    [-1, 'Exceso', 1],
+    [0, 'Lib.', 0],
+    [3, 'Lib.', 3],
+  ] as const)(
+    'distinguishes available beds from excess occupancy at %s',
+    (availableCapacity, label, expected) => {
+      const stats = { ...DataFactory.createMockStatistics(), availableCapacity };
+      render(<CensusSummarySwitcher date="2026-08-31" stats={stats} />);
+      expect(screen.getByText(label).nextElementSibling).toHaveTextContent(String(expected));
+    }
+  );
+
   it('opens monthly CUDYR on demand, returns to beds, and follows the selected month', async () => {
     const view = render(
       <CensusSummarySwitcher date="2026-08-31" stats={DataFactory.createMockStatistics()} />

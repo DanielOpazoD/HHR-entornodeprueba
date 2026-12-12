@@ -11,8 +11,8 @@ export const STATUS_OPTIONS = Object.values(PatientStatus).filter(s => s !== '')
  * only the unspecified one ("Otro" / No especificado) stands out in a muted amber so it reads as
  * "still generic — consider assigning a real one". Tailwind utility classes.
  */
-const SPECIALTY_CHIP_CELESTE = 'bg-sky-50 text-sky-600 ring-sky-100';
-const SPECIALTY_CHIP_UNSPECIFIED = 'bg-amber-50 text-amber-600 ring-amber-200';
+const SPECIALTY_CHIP_CELESTE = 'bg-sky-50 text-sky-800 ring-sky-100';
+const SPECIALTY_CHIP_UNSPECIFIED = 'bg-amber-50 text-amber-800 ring-amber-200';
 
 export const SPECIALTY_CHIP_STYLES: Record<string, string> = {
   [Specialty.MEDICINA]: SPECIALTY_CHIP_CELESTE,

@@ -116,7 +116,6 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
   const { staffIdentities = [], staffUsage } = staff;
   const controls = config.catalogControls(staff);
   const [showAllNames, setShowAllNames] = React.useState<Record<string, boolean>>({});
-  const selectClassName = `block py-0 pl-1.5 pr-4 border border-slate-200 text-[10px] focus:ring-2 focus:ring-teal-700 focus:outline-none text-slate-700 h-6 ${config.selectWidthClass} appearance-none transition-all`;
   const reconciledCatalog = React.useMemo(
     () => config.reconcileCatalog(catalog),
     [config, catalog]
@@ -156,6 +155,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
     staffUsage?.[role],
     name => listedStaffPerson(name, staffIdentities, role)
   );
+  const selectClassName = `block py-0 pl-1.5 ${groups.hidden.length ? 'pr-6' : 'pr-4'} border border-slate-200 text-[10px] focus:ring-2 focus:ring-teal-700 focus:outline-none text-slate-700 h-6 ${config.selectWidthClass} appearance-none transition-all`;
   const raw: Record<Shift, string[]> = { day: dayShift, night: nightShift };
 
   const renderShiftRow = (shift: Shift) => {
