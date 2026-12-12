@@ -163,10 +163,6 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
     const [pending, processing] = await countVisibleByStatus(ownerKey, ['PENDING', 'PROCESSING']);
     return pending + processing;
   },
-  async listAll(ownerKey) {
-    const tasks = await hospitalDB.syncQueue.toArray();
-    return tasks.filter(task => matchesOwner(ownerKey, task.ownerKey));
-  },
   async listRecent(limit, ownerKey) {
     return hospitalDB.syncQueue
       .orderBy('timestamp')

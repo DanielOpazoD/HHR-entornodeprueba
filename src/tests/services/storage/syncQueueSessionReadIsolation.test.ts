@@ -6,7 +6,7 @@ import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
-  getSyncQueueDomainMetrics,
+  getSyncQueueAlertCounts,
   getSyncQueueStats,
   getSyncQueueTelemetry,
   listRecentSyncQueueOperations,
@@ -110,13 +110,12 @@ describe('sync queue reads across session changes', () => {
     expect(await getSyncQueueStats()).toEqual({ pending: 1, failed: 0, conflict: 0 });
   });
 
-  it('does not publish previous-owner domain metrics after a switch during the read', async () => {
-    const metrics = await duringRead(
-      () => enter(OWNER_B, 'synthetic-session-b'),
-      getSyncQueueDomainMetrics
-    );
-    expect(metrics.byContext.clinical.failed).toBe(0);
-    expect((await getSyncQueueDomainMetrics()).byContext.staffing.pending).toBe(1);
+  it('discards an indexed alert count when a new person takes over before it resolves', async () => {
+    expect(await getSyncQueueAlertCounts()).toEqual({ failed: 1, conflict: 0 });
+    const pending = getSyncQueueAlertCounts();
+    enter(OWNER_B, 'synthetic-session-b');
+    expect(await pending).toEqual({ failed: 0, conflict: 0 });
+    expect(await getSyncQueueAlertCounts()).toEqual({ failed: 0, conflict: 0 });
   });
 
   it('does not emit failed operational telemetry alerts when any sync queue read sees a session change', async () => {
@@ -133,7 +132,9 @@ describe('sync queue reads across session changes', () => {
       )
     ).rejects.toThrow('sesión');
     enter(OWNER_A, 'synthetic-session-a');
-    await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueDomainMetrics);
+    const pending = getSyncQueueAlertCounts();
+    enter(OWNER_B, 'synthetic-session-b');
+    await pending;
 
     expect(telemetrySpy).not.toHaveBeenCalled();
   });

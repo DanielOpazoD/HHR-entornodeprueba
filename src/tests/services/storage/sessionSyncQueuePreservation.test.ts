@@ -11,7 +11,7 @@ import { STORAGE_KEY } from '@/services/storage/localpersistence/localPersistenc
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { clearSessionDailyRecords } from '@/services/session/sessionSyncQueuePreservation';
 import { matchesTaskClaim } from '@/services/storage/sync/syncQueueTaskFactory';
-import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 const owner = 'user:hhrn_synthetic';
 const task = (opId: string, ownerKey?: string): SyncTask => ({
@@ -57,7 +57,7 @@ describe('individual session logout preserves pending edits', () => {
         leaseUntil: 20000,
       })
     ).toBe(false);
-    const visibleToNext = await createDexieSyncQueueStore().listAll('user:other');
+    const visibleToNext = await readOwnedSyncTasks('user:other');
     expect(visibleToNext).toHaveLength(1);
     expect(visibleToNext[0]).toMatchObject(other);
   });
@@ -76,7 +76,7 @@ describe('individual session logout preserves pending edits', () => {
     expect(all).toHaveLength(3);
     expect(all.find(t => t.opId === 'retired')).toMatchObject({ status: 'RETIRED', retirement });
     expect(all.find(t => t.opId === 'conflict')?.status).toBe('CONFLICT');
-    expect(await createDexieSyncQueueStore().listAll('user:next')).toEqual([]);
+    expect(await readOwnedSyncTasks('user:next')).toEqual([]);
   });
   it('removes fallback patient days at logout even when the queue step fails', async () => {
     storage.fallback = true;

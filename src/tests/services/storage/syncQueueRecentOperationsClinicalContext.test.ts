@@ -24,7 +24,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
 
 import { getDoc, setDoc } from 'firebase/firestore';
 import {
-  getSyncQueueDomainMetrics,
   listRecentSyncQueueOperations,
   processSyncQueue,
   queueSyncTask,
@@ -55,7 +54,7 @@ describe('syncQueueRecentOperationsClinicalContext', () => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
   });
 
-  it('uses domain metrics and recent operations to expose sync context', async () => {
+  it('keeps sync context and the retry origin in recent operations', async () => {
     await queueSyncTask(
       'UPDATE_DAILY_RECORD',
       { ...makeRecord('2025-01-09'), lastUpdated: 'v1' },
@@ -65,12 +64,10 @@ describe('syncQueueRecentOperationsClinicalContext', () => {
       }
     );
 
-    const metrics = await getSyncQueueDomainMetrics();
     const operations = await listRecentSyncQueueOperations(5);
 
-    expect(metrics.byContext.staffing.pending).toBe(1);
-    expect(metrics.byContext.handoff.pending).toBe(1);
-    expect(metrics.byOrigin.partial_update_retry).toBe(1);
+    expect(operations[0]?.origin).toBe('partial_update_retry');
+    expect(operations[0]?.status).toBe('PENDING');
     expect(operations[0]?.contexts).toEqual(['staffing', 'handoff']);
     expect(operations[0]?.recoveryPolicy).toBe('staffing_handoff_priority');
   });

@@ -12,7 +12,6 @@ export {
   retryQuarantinedSyncTask,
   ensureSyncQueueOnlineListener,
   getSyncQueueAlertCounts,
-  getSyncQueueDomainMetrics,
   getSyncQueueStats,
   getSyncQueueTelemetry,
   isConflictSyncError,
@@ -33,7 +32,6 @@ export type {
 } from '@/services/storage/sync/syncQueuePorts';
 
 export type {
-  SyncQueueDomainMetrics,
   SyncQueueOperationSnapshot,
   SyncQueueTelemetry,
 } from '@/services/storage/sync/publicSyncQueue';

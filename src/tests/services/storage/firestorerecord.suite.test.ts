@@ -14,10 +14,7 @@ import {
   foldWriteIntoOutbox,
 } from '@/services/storage/sync/dexieDailyRecordOutbox';
 import { plainDayFieldReplayPaths } from '@/services/storage/sync/plainDayFieldReplay';
-import {
-  buildSyncQueueDomainMetrics,
-  resolveSyncDomainRetryProfile,
-} from '@/services/storage/sync/syncDomainPolicy';
+import { resolveSyncDomainRetryProfile } from '@/services/storage/sync/syncDomainPolicy';
 import { UNKNOWN_SERVER_VERSION } from '@/services/storage/sync/syncTaskContractPolicy';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -526,61 +523,6 @@ describe('syncDomainPolicy', () => {
       expect(resolveSyncDomainRetryProfile(undefined)).toMatchObject({
         id: 'default_domain_retry',
       });
-    });
-
-    it('builds per-context metrics from queued tasks', () => {
-      const metrics = buildSyncQueueDomainMetrics([
-        {
-          opId: 'one',
-          type: 'UPDATE_DAILY_RECORD',
-          payload: {},
-          timestamp: 1,
-          retryCount: 0,
-          status: 'PENDING',
-          contexts: ['clinical'],
-          origin: 'full_save_retry',
-          recoveryPolicy: 'clinical_priority',
-        },
-        {
-          opId: 'two',
-          type: 'UPDATE_DAILY_RECORD',
-          payload: {},
-          timestamp: 2,
-          retryCount: 1,
-          status: 'CONFLICT',
-          contexts: ['handoff'],
-          origin: 'conflict_auto_merge',
-          recoveryPolicy: 'staffing_handoff_priority',
-        },
-        {
-          opId: 'three',
-          type: 'UPDATE_DAILY_RECORD',
-          payload: {},
-          timestamp: 3,
-          retryCount: 2,
-          status: 'PENDING',
-          contexts: ['movements'],
-        },
-        {
-          opId: 'four',
-          type: 'UPDATE_DAILY_RECORD',
-          payload: {},
-          timestamp: 4,
-          retryCount: 0,
-          status: 'FAILED',
-          contexts: ['metadata'],
-        },
-      ]);
-
-      expect(metrics.byContext.clinical.pending).toBe(1);
-      expect(metrics.byContext.handoff.conflict).toBe(1);
-      expect(metrics.byContext.movements.retrying).toBe(1);
-      expect(metrics.byContext.metadata.failed).toBe(1);
-      expect(metrics.byOrigin.full_save_retry).toBe(1);
-      expect(metrics.byOrigin.conflict_auto_merge).toBe(1);
-      expect(metrics.byRecoveryPolicy.clinical_priority).toBe(1);
-      expect(metrics.byRecoveryPolicy.movements_priority).toBe(1);
-      expect(metrics.byRecoveryPolicy.metadata_remote_priority).toBe(1);
     });
   });
 });

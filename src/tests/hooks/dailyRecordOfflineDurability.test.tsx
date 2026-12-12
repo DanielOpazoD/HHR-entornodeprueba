@@ -23,7 +23,7 @@ import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRep
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
-import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import { saveRecordStrict } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { resolveDailyRecordSyncStatus } from '@/hooks/controllers/dailyRecordSyncStatusController';
 import {
@@ -314,7 +314,7 @@ it('e: logout keeps the durable edit with its owner; the next person never sees 
     payload: { beds: { R1: { pathology: patch['beds.R1.pathology'] } } },
   });
   expect(await hospitalDB.dailyRecords.count()).toBe(0);
-  expect(await createDexieSyncQueueStore().listAll('user:C1-B')).toEqual([]);
+  expect(await readOwnedSyncTasks('user:C1-B')).toEqual([]);
   expect(nextPersonSees()).toBe('BASE');
   expect(pending.applyPendingExplicitCensusPatch(date, base, base).beds.R1.pathology).toBe('BASE');
   expect(local.getItem(key)).toBeNull();
@@ -367,7 +367,7 @@ it('e: an edit still on its way to the outbox at logout stays with its author, o
     tasks: tasks.map(({ ownerKey, status }) => ({ ownerKey, status })),
     row: (await hospitalDB.dailyRecords.get(date))?.beds.R1?.pathology ?? null,
   });
-  expect(await createDexieSyncQueueStore().listAll('user:C1-B')).toEqual([]);
+  expect(await readOwnedSyncTasks('user:C1-B')).toEqual([]);
   expect(tasks).toMatchObject([retainedForA]);
   expect((await hospitalDB.dailyRecords.get(date))?.beds.R1.pathology).toBe('BASE');
   expect(setDoc).not.toHaveBeenCalled();
@@ -410,7 +410,7 @@ it('e: an edit still waiting for its turn when its author signs out stays theirs
   releaseWrite?.();
   await inFlight;
   await waiting;
-  expect(await createDexieSyncQueueStore().listAll('user:C1-B')).toEqual([]);
+  expect(await readOwnedSyncTasks('user:C1-B')).toEqual([]);
   const tasks = await hospitalDB.syncQueue.toArray();
   expect(tasks.map(({ ownerKey, status }) => ({ ownerKey, status }))).toEqual([
     { ownerKey: 'user:C1-A', status: 'FAILED' },

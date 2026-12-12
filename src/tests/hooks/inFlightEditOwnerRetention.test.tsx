@@ -25,6 +25,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import {
   resolvePatchOutcomeFeedback,
   presentSyncOutcomeFeedback,
@@ -277,9 +278,7 @@ it.each(['user:C1-B', 'user:C1-A'])(
     );
     releaseWrite?.();
     await inFlight;
-    const owned = (await createDexieSyncQueueStore().listAll('user:C1-A')).filter(
-      task => task.status === 'FAILED'
-    );
+    const owned = (await readOwnedSyncTasks('user:C1-A')).filter(task => task.status === 'FAILED');
     log('review-budget', {
       originalOwnerTasks: owned.length,
       total: await hospitalDB.syncQueue.count(),

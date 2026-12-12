@@ -20,10 +20,6 @@ import type {
 import type { SyncQueueEnqueueOptions } from '@/services/storage/sync/syncQueueEnqueuePolicy';
 import { authoredOptions, type PublicWriteOptions } from '@/services/session/authoringSession';
 import type { SyncQueueOperationSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
-import {
-  buildSyncQueueDomainMetrics,
-  type SyncQueueDomainMetrics,
-} from '@/services/storage/sync/syncDomainPolicy';
 import { classifySyncError, ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { createDomainObservability } from '@/services/observability/domainObservability';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
@@ -260,40 +256,6 @@ export const listRecentSyncQueueOperations = async (
   }
 };
 
-export const getSyncQueueDomainMetrics = async (): Promise<SyncQueueDomainMetrics> => {
-  try {
-    const session = captureReadSession();
-    const tasks = await runWithIndexedDbConnectionRecovery(
-      async () => {
-        const all = await syncQueueStore.listAll(getSyncOwnerKey());
-        session.assertCurrent();
-        return all;
-      },
-      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
-    );
-    return buildSyncQueueDomainMetrics(tasks);
-  } catch (error) {
-    if (!(error instanceof SyncSessionChangedError)) {
-      syncObservability.logger.warn('Failed to read domain metrics', error);
-      recordSyncRuntimeReadFailure('sync_queue_domain_metrics_unavailable', error, {
-        source: 'public_sync_queue',
-      });
-    }
-    return {
-      byContext: {
-        clinical: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
-        staffing: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
-        movements: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
-        handoff: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
-        metadata: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
-        unknown: { pending: 0, failed: 0, conflict: 0, retrying: 0 },
-      },
-      byOrigin: {},
-      byRecoveryPolicy: {},
-    };
-  }
-};
-
 export const queueSyncTask = async (
   type: SyncTask['type'],
   payload: unknown,
@@ -507,9 +469,4 @@ export const ensureSyncQueueOnlineListener = (): void => {
 
 ensureSyncQueueOnlineListener();
 
-export type {
-  SyncQueueDomainMetrics,
-  SyncQueueEnqueueResult,
-  SyncQueueOperationSnapshot,
-  SyncQueueTelemetry,
-};
+export type { SyncQueueEnqueueResult, SyncQueueOperationSnapshot, SyncQueueTelemetry };

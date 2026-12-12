@@ -5,6 +5,7 @@ import type { Firestore } from 'firebase/firestore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
+import { readOwnedSyncTasks } from '@/tests/helpers/readOwnedSyncTasks';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import { toSyncQueueOperationSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
@@ -92,7 +93,7 @@ const processTask = async (input: ReturnType<typeof task>, maxRetries = 1) => {
   await hospitalDB.dailyRecords.put(input.payload);
   await hospitalDB.syncQueue.add(input);
   await engine(maxRetries).processQueue();
-  return store().listAll(owner);
+  return readOwnedSyncTasks(owner);
 };
 // A refusal read while the day is still inside the nurse editing window.
 const recovery = (row: SyncTask) =>
