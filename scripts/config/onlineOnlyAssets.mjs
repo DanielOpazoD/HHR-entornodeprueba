@@ -41,11 +41,6 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
     reason: 'Shared d3 scale/time helpers loaded on demand by charts and imaging.',
   },
   {
-    glob: '**/assets/terminologyService-*.js',
-    reason: 'CIE-10 terminology lookup requires network.',
-  },
-  { glob: '**/assets/fonasaDatabase-*.js', reason: 'FONASA catalog loaded on demand.' },
-  {
     glob: '**/assets/MoaCompanion-*.js',
     reason: 'Opt-in decorative companion has no clinical dependency.',
   },

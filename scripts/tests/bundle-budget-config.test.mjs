@@ -112,8 +112,6 @@ describe('bundle budget config', () => {
       '^assets/vendor-pdf-.*\\.js$',
       '^assets/LineChart-.*\\.js$',
       '^assets/vendor-excel-.*\\.js$',
-      '^assets/terminologyService-.*\\.js$',
-      '^assets/fonasaDatabase-.*\\.js$',
       '^assets/vendor-heic2any-.*\\.js$',
       '^assets/RayenImportButton-.*\\.js$',
       '^assets/PatientDocumentManagerDialog-.*\\.js$',

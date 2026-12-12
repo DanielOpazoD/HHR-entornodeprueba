@@ -101,15 +101,9 @@ describe('secretLeakChecks', () => {
     const ids = file =>
       findSecretLeakFailuresForFile({ file, content: read }).map(failure => failure.check.id);
 
+    assert.ok(ids('src/features/example.ts').includes('client-dev-only-env-outside-guarded-files'));
     assert.ok(
-      ids('src/features/clinical-documents/services/cie10AISearch.ts').includes(
-        'client-dev-only-env-outside-guarded-files'
-      )
-    );
-    assert.ok(
-      !ids('src/features/clinical-documents/services/aiProviderConfig.ts').includes(
-        'client-dev-only-env-outside-guarded-files'
-      )
+      !ids('src/config/envValidator.ts').includes('client-dev-only-env-outside-guarded-files')
     );
   });
 

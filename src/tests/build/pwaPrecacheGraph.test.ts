@@ -119,7 +119,7 @@ describe('precache static import guard', () => {
 it.each(OFFLINE_BOOT_CHUNKS)(
   'protects %s and its static dependencies across dynamic boot boundaries',
   name => {
-    for (const dependency of ['terminologyService', 'replanRayenStructure']) {
+    for (const dependency of ['clinical-documents-workspace', 'replanRayenStructure']) {
       const root = `assets/${name}-fixture.js`;
       const shared = 'assets/shared-fixture.js';
       const missing = `assets/${dependency}-fixture.js`;
@@ -166,7 +166,7 @@ it.each(OFFLINE_BOOT_CHUNKS)('rejects a configured root without a generated chun
 });
 
 it.each([
-  'terminologyService-fixture',
+  'clinical-documents-workspace-fixture',
   'replanRayenStructure-first',
   'replanRayenStructure-second',
 ])('rejects clinical-library-quick-action mount importing excluded %s', dependency => {
