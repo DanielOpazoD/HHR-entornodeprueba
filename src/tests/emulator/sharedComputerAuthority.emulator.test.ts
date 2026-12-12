@@ -8,12 +8,20 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
-import { FieldValue, getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import type { App } from 'firebase-admin/app';
+import type { Firestore } from 'firebase-admin/firestore';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 
 const require = createRequire(import.meta.url);
+// Firestore rejects FieldPath instances from a second copy of the Admin SDK.
+const requireFunctions = createRequire(new URL('../../../functions/package.json', import.meta.url));
+const { initializeApp, deleteApp } = requireFunctions(
+  'firebase-admin/app'
+) as typeof import('firebase-admin/app');
+const { getFirestore, FieldValue, Timestamp } = requireFunctions(
+  'firebase-admin/firestore'
+) as typeof import('firebase-admin/firestore');
 const { createAuthHelpers } = require('../../../functions/lib/auth/authHelpersFactory.js');
 const {
   createDailyRecordWriteAuthorityFunctions,
