@@ -161,6 +161,8 @@ export const getSyncQueueAlertCounts = async (): Promise<{
         source: 'public_sync_queue',
         scope: 'alert_counts',
       });
+      // An unavailable count must not clear a previously visible conflict.
+      throw error;
     }
     return { failed: 0, conflict: 0 };
   }
