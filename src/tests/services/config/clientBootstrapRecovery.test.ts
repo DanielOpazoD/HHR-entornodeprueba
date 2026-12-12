@@ -134,6 +134,27 @@ describe('prepareClientBootstrap', () => {
     expect(mockSetLocalStorageItem).toHaveBeenLastCalledWith('hhr_app_version', 'deploy-002');
   });
 
+  it('uses the cached HTML offline and still adopts the next confirmed server release', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'hhr-build-version';
+    meta.content = 'deploy-001';
+    document.head.append(meta);
+    try {
+      mockGetLocalStorageItem.mockReturnValue(null);
+      vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+      await expect(prepareClientBootstrap()).resolves.toMatchObject({ status: 'continue' });
+      expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-001');
+      mockGetLocalStorageItem.mockReturnValue('deploy-001');
+      await expect(prepareClientBootstrap()).resolves.toEqual({
+        status: 'reload',
+        reason: 'version-change',
+      });
+      expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
+    } finally {
+      meta.remove();
+    }
+  });
+
   it('stores the current version on first bootstrap visit', async () => {
     mockGetLocalStorageItem.mockReturnValue(null);
 

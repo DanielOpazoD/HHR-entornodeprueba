@@ -201,17 +201,10 @@ const fetchVersionInfo = async (): Promise<VersionInfo | null> => {
 };
 
 const getFallbackVersionInfo = (): VersionInfo | null => {
-  const buildVersion = String(
-    typeof __APP_BUILD_VERSION__ === 'string' ? __APP_BUILD_VERSION__ : ''
-  );
-  if (!buildVersion.trim()) {
-    return null;
-  }
-
-  return {
-    version: buildVersion,
-    buildDate: '',
-  };
+  const version = document
+    .querySelector<HTMLMetaElement>('meta[name="hhr-build-version"]')
+    ?.content.trim();
+  return version ? { version, buildDate: '' } : null;
 };
 
 const performRecoveryReload = async (
