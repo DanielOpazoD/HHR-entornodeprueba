@@ -16,7 +16,7 @@ test.describe('Moa decorative companion (nightly)', () => {
     await page.route('**/moa-library/**', route => route.fulfill({ status: 503, body: 'offline' }));
   });
 
-  for (const width of [375, 768, 1440]) {
+  for (const width of [375, 675, 768, 1024, 1440]) {
     test(`persists the census companion visibility at ${width}px`, async ({ page }) => {
       const runtimeCollector = createPreviewRuntimeFailureCollector(page);
       await page.setViewportSize({ width, height: 900 });
@@ -26,6 +26,8 @@ test.describe('Moa decorative companion (nightly)', () => {
       const toggle = page.locator('[data-moa-toggle]');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByRole('region', { name: 'Moa', exact: true })).toHaveCount(0);
+      const table = page.getByTestId('census-table');
+      const initialTable = await table.boundingBox();
       await toggle.click();
       const companion = page.getByRole('region', { name: 'Moa', exact: true });
       await expect(companion.getByRole('button', { name: 'Jugar con Moa' })).toHaveAttribute(
@@ -40,6 +42,9 @@ test.describe('Moa decorative companion (nightly)', () => {
       const summary = await page.getByTestId('census-summary-switcher').boundingBox();
       const area = await companion.boundingBox();
       if (width >= 640) {
+        expect((await table.boundingBox())!.y).toBeCloseTo(initialTable!.y, 0);
+        expect(summary!.width).toBeGreaterThanOrEqual(260);
+        expect(area!.height).toBeLessThanOrEqual(summary!.height);
         expect(area!.x).toBeGreaterThanOrEqual(summary!.x + summary!.width + 6);
         expect(Math.abs(area!.y - summary!.y)).toBeLessThanOrEqual(1);
       } else {

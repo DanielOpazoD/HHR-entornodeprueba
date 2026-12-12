@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, Settings, Sun, Moon, ChevronDown, type LucideIcon } from 'lucide-react';
+import { Users, Settings, Sun, Moon, ChevronDown, RefreshCw, type LucideIcon } from 'lucide-react';
 import { useStaffContext, type StaffContextType } from '@/context/StaffContext';
 import type { ShiftIndicatorState } from '@/features/census/controllers/censusStaffHeaderController';
 import { listedStaffPerson, type NursingRole } from '@/services/staff/eloisaStaffIdentity';
@@ -10,7 +10,6 @@ import {
   isVacancySelection,
   resolveStaffSelectionValue,
 } from '@/services/staff/staffSelectionPresentation';
-import { buildStaffSelectionSelectClassName } from './staffSelectionSelectStyles';
 import { formatStaffDisplayName } from '@/features/census/services/staffDisplayName';
 import { partitionStaffOptions } from '@/services/staff/staffUsage';
 import { StaffMoreOptionsButton } from './StaffMoreOptionsButton';
@@ -150,7 +149,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
     staffUsage?.[role],
     name => listedStaffPerson(name, staffIdentities, role)
   );
-  const selectClassName = `block py-0 pl-0.5 xl:pl-1.5 max-xl:tracking-tight ${groups.hidden.length ? 'pr-6' : 'pr-2.5 xl:pr-4'} border border-slate-200 text-[10px] focus:ring-2 focus:ring-teal-700 focus:outline-none text-slate-700 h-6 ${config.selectWidthClass} appearance-none transition-colors`;
+  const selectClassName = `block py-0 pl-0.5 xl:pl-1 max-xl:tracking-tight ${groups.hidden.length ? 'pr-6' : 'pr-2.5 xl:pr-4'} border border-slate-200 hover:border-slate-300 text-[10px] focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 focus:outline-none rounded-md h-6 pointer-fine:h-[21px] ${config.selectWidthClass} appearance-none transition-colors`;
   const raw: Record<Shift, string[]> = { day: dayShift, night: nightShift };
 
   const renderShiftRow = (shift: Shift) => {
@@ -178,18 +177,15 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
           const label = `${config.label} · ${row.title.toLowerCase()} · puesto ${idx + 1}`;
           const hintId = `${role}-${shift}-${idx}-name`;
           const selected = resolveSelected(reconciled[shift][idx]);
+          const vacant = isVacancySelection(raw[shift][idx]);
           return (
             <div key={key} className="group relative min-w-0 hover:z-50 focus-within:z-50">
               <select
                 id={`staff-${role}-${shift}-${idx}`}
                 name={`staff-${role}-${shift}-${idx}`}
-                className={buildStaffSelectionSelectClassName({
-                  baseClassName: selectClassName,
-                  selectionValue: raw[shift][idx],
-                  tone: shift,
-                })}
+                className={`${selectClassName} ${vacant ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-slate-700'}`}
                 value={selected}
-                aria-describedby={isVacancySelection(raw[shift][idx]) ? undefined : hintId}
+                aria-describedby={vacant ? undefined : hintId}
                 onChange={e => onUpdate(role, shift, idx, e.target.value)}
                 aria-label={label}
               >
@@ -202,8 +198,10 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
               <StaffSelectionNameHint id={hintId} name={selected} />
               {groups.hidden.length === 0 && (
                 <ChevronDown
-                  size={10}
-                  className="pointer-events-none absolute right-px xl:right-1 top-1/2 -translate-y-1/2 text-slate-500"
+                  size={9}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-px xl:right-1 top-1/2 -translate-y-1/2 text-slate-500/80"
                 />
               )}
               <StaffMoreOptionsButton
@@ -221,13 +219,13 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
 
   return (
     <div
-      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2 flex flex-col gap-0.5 pb-0.5 hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
+      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2 census-toolbar-rows hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
     >
-      <div className="flex h-5 justify-between items-center">
+      <div className="@container flex h-5 justify-between items-center">
         <button
           type="button"
           onClick={controls.openManager}
-          className="min-h-6 text-xs font-semibold text-slate-700 flex items-center gap-1 transition-colors hover:text-slate-900"
+          className="min-h-6 census-toolbar-title text-slate-700 flex items-center gap-1 transition-colors hover:text-slate-900"
           aria-label={`Abrir catálogo de ${config.label}`}
         >
           <Users size={13} className="text-teal-700" /> {config.label}
@@ -236,11 +234,12 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
           <button
             type="button"
             onClick={controls.retry}
-            className="min-h-6 text-[10px] text-slate-600"
-            title="No se pudo leer la lista."
+            className="inline-flex size-6 items-center justify-center text-[10px] text-slate-600 hover:text-teal-700 @min-[154px]:w-auto"
+            title="No se pudo leer la lista. Reintentar"
             aria-label="No se pudo leer la lista. Reintentar"
           >
-            Reintentar
+            <RefreshCw size={12} aria-hidden="true" className="@min-[154px]:hidden" />
+            <span className="@max-[154px]:hidden">Reintentar</span>
           </button>
         )}
         <button
@@ -250,7 +249,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
           aria-label={`Abrir configuración detallada de ${config.label}`}
           title={`Abrir configuración detallada de ${config.label}`}
         >
-          <Settings size={11} aria-hidden="true" />
+          <Settings size={12} aria-hidden="true" />
         </button>
       </div>
       {renderShiftRow('day')}

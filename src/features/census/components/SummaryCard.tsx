@@ -31,15 +31,19 @@ interface SummaryCardProps {
 const Stat = ({
   label,
   value,
-  tone = 'text-slate-800',
+  tone = 'text-slate-700',
+  className = '',
 }: {
   label: string;
   value: number;
   tone?: string;
+  className?: string;
 }) => (
-  <span className="inline-flex items-baseline gap-0.5 xl:gap-1 whitespace-nowrap">
+  <span
+    className={`inline-flex items-baseline justify-between gap-1 @max-[324px]:gap-0.5 whitespace-nowrap ${className}`}
+  >
     <span>{label}</span>
-    <strong className={`text-[11px] xl:text-xs font-semibold ${tone}`}>{value}</strong>
+    <strong className={`font-semibold ${tone}`}>{value}</strong>
   </span>
 );
 
@@ -51,23 +55,20 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
   newAdmissions,
 }) => {
   const movements = buildMovementSummaryModel(discharges, transfers, cmaCount, newAdmissions);
-  const section = 'flex min-w-0 flex-col justify-between gap-0.5';
-  const heading =
-    'flex items-center gap-1 pb-0.5 border-b border-slate-100 font-semibold text-xs text-slate-700';
-  const row = 'flex flex-wrap items-baseline gap-x-1 xl:gap-x-1.5 2xl:gap-x-2';
+  const heading = 'census-toolbar-title flex items-center gap-1 text-slate-700';
+  const metrics =
+    'row-span-2 grid h-full auto-rows-fr grid-cols-[max-content_max-content] auto-cols-max items-center justify-between gap-y-0.5 @max-[290px]:tracking-tight';
 
   return (
-    <div className="census-toolbar-card flex min-h-[76px] self-stretch tabular-nums text-[10px] 2xl:text-[11px] leading-4 text-slate-600 rounded-lg border border-slate-200 bg-white px-2.5 py-1">
-      <div className={`${section} flex-[1.05] pr-1.5`}>
+    <div className="census-toolbar-card @container grid grid-cols-2 min-h-[76px] self-stretch tabular-nums text-[10px] xl:text-[10.5px] leading-tight text-slate-600 rounded-lg border border-slate-200 bg-white">
+      <div className="census-toolbar-rows min-w-0 px-2 @max-[290px]:px-1.5">
         <div className={heading}>
           <Bed size={13} aria-hidden="true" className="text-teal-700" />
           <span>Censo Camas</span>
         </div>
-        <div className={row}>
+        <div className={metrics}>
           <Stat label="Ocu." value={stats.occupiedBeds} />
           <Stat label="Cap." value={stats.serviceCapacity - stats.blockedBeds} />
-        </div>
-        <div className={row}>
           <Stat
             label="Bloq."
             value={stats.blockedBeds}
@@ -78,23 +79,30 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
           ) : (
             <Stat label="Lib." value={stats.availableCapacity} tone="text-teal-800" />
           )}
-          <Stat label="Cunas" value={stats.totalCribsUsed} />
+          <Stat
+            label="Cunas"
+            value={stats.totalCribsUsed}
+            className="@min-[296px]:[grid-area:1/3]"
+          />
         </div>
       </div>
-      <div className={`${section} flex-1 pl-2 border-l border-slate-200`}>
+      <div className="census-toolbar-rows min-w-0 px-2 @max-[290px]:px-1.5 border-l border-slate-100">
         <div className={`${heading} pr-5`}>
           <Activity size={13} aria-hidden="true" className="text-teal-700" />
           <span>Movimientos</span>
         </div>
-        <div className={row}>
+        <div className={metrics}>
           <Stat label="Altas" value={movements.totalDischarges} />
           <Stat label="Traslados" value={movements.totalTransfers} />
-        </div>
-        <div className={row}>
-          <Stat label="H.Diurna" value={movements.cmaCount} />
+          <Stat label="H. Diurna" value={movements.cmaCount} />
           <Stat label="Ingresos" value={movements.newAdmissions} tone="text-teal-800" />
           {movements.totalDeaths > 0 && (
-            <Stat label="Fall." value={movements.totalDeaths} tone="text-red-700" />
+            <Stat
+              label="Fall."
+              value={movements.totalDeaths}
+              tone="text-red-700"
+              className="@min-[390px]:[grid-area:1/3]"
+            />
           )}
         </div>
       </div>

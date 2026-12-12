@@ -283,7 +283,7 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
           data-testid="rayen-connection-monitor-trigger"
           className="flex w-full min-w-0 items-center gap-1.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
         >
-          <p className="text-xs font-semibold leading-tight text-slate-700">Eloísa</p>
+          <p className="census-toolbar-title text-slate-700">Eloísa</p>
           <span
             className={`size-1.5 rounded-full ${
               checking
@@ -295,7 +295,7 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
             aria-hidden="true"
           />
           <span
-            className={`truncate text-[11px] font-medium ${
+            className={`truncate text-[10.5px] font-medium ${
               checking
                 ? SYNC_TONE_INFO_VARIANT.progress.text
                 : attention

@@ -9,7 +9,7 @@ export const RayenOperationsLoadingCard = () => (
     aria-label="Cargando panel de Eloísa"
     data-testid="rayen-operations-loading"
   >
-    <div className="flex h-full min-w-0 flex-col justify-between gap-1 px-2 py-1">
+    <div className="flex h-full min-w-0 flex-col justify-between gap-1.5 px-2 py-[3px]">
       <div className="flex min-h-8 min-w-[210px] items-center pl-10">
         <div className="min-w-0 flex-1">
           <button
@@ -18,7 +18,7 @@ export const RayenOperationsLoadingCard = () => (
             aria-label="Estado de conexión de Eloísa"
             className="flex w-full min-w-0 items-center gap-1.5 rounded"
           >
-            <span className="text-[13px] font-semibold leading-tight text-slate-800">Eloísa</span>
+            <span className="census-toolbar-title text-slate-700">Eloísa</span>
           </button>
           <p className="mt-0.5 text-[10px] font-medium tabular-nums text-slate-500">
             Cargando controles…

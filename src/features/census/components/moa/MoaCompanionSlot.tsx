@@ -12,12 +12,20 @@ export const MoaCompanionSlot = () => {
   return (
     <ErrorBoundary
       fallbackRender={() => (
-        <div id="census-moa" className="w-36 text-center text-xs text-slate-500 print:hidden">
+        <div
+          id="census-moa"
+          className="flex w-36 flex-col items-center justify-center text-center text-[10.5px] leading-tight text-slate-600 print:hidden"
+        >
           <p role="alert">No se pudo mostrar Moa.</p>
-          <button type="button" onClick={reloadMoaHelp} className="mt-2 underline">
-            Recargar aplicación
+          <button
+            type="button"
+            onClick={reloadMoaHelp}
+            aria-label="Recargar aplicación"
+            className="h-6 underline"
+          >
+            Recargar
           </button>
-          <button type="button" onClick={hideMoaAndRestoreFocus} className="mt-2 underline">
+          <button type="button" onClick={hideMoaAndRestoreFocus} className="h-6 underline">
             Ocultar Moa
           </button>
         </div>

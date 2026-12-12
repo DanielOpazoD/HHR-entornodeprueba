@@ -70,7 +70,7 @@ export const MoaSequence = ({
     >
       {!ready && (
         <span className="moa-sequence-placeholder">
-          <MoaMascot className="h-[84px] w-36" />
+          <MoaMascot className="size-full" />
         </span>
       )}
       <img
