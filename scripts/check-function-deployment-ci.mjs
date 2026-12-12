@@ -2,18 +2,17 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import {
-  affectsFunctionDeployment,
   alreadyDeployed,
-  deploymentChangedFiles,
+  deploymentSourceChanged,
   findDeploymentBaseline,
   resolveDeploymentScope,
   verifyFunctionDeploymentCi,
 } from './functionDeploymentSupport.mjs';
 
-const git = args => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const git = args =>
+  execFileSync('git', args, { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }).trim();
 const sha = process.env.GITHUB_SHA;
 const event = process.env.GITHUB_EVENT_NAME;
-const changedFiles = (from, to) => deploymentChangedFiles(git, from, to);
 const output = (name, value) => {
   if (!process.env.GITHUB_OUTPUT) throw new Error('GITHUB_OUTPUT is required.');
   fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
@@ -94,7 +93,7 @@ try {
     }
     // An older frontend-only revision can still carry identical Functions. Never
     // overwrite a newer Functions revision that arrived while CI was running.
-    const stale = changedFiles(sha, 'origin/main').some(affectsFunctionDeployment);
+    const stale = deploymentSourceChanged(git, sha, 'origin/main');
     // Automatic deploys queue behind earlier ones; skip a rollout that an earlier
     // push already completed. Manual retries always redeploy the validated head.
     let deployed = false;
