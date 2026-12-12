@@ -1,5 +1,8 @@
 export const CLINICAL_PANEL_WIDE_STORAGE_KEY = 'hhr_clinical_panel_wide';
 
+export const clinicalPanelWidthClass = (wide: boolean) =>
+  wide ? 'w-[680px]' : 'w-[460px] lg:w-[500px] xl:w-[532px]';
+
 export const readClinicalPanelWidePreference = (): boolean => {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;

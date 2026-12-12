@@ -10,13 +10,13 @@ interface PanelProps<T> {
 // Mount only while open. Resetting the boundary remounts the loader, so a
 // failed download can be retried without resetting the surrounding census.
 export function createRecoverablePanel<T>(resolve: () => Promise<T>) {
-  const { useLoaded } = createComponentLoader(resolve);
+  const { load, useLoaded } = createComponentLoader(resolve);
   const Content = ({ render, fallback }: PanelProps<T>) => {
     const component = useLoaded();
     if (component === null) throw new Error('No se pudo cargar el módulo del panel');
     return component === undefined ? fallback() : render(component);
   };
-  return function RecoverablePanel(props: PanelProps<T>) {
+  function RecoverablePanel(props: PanelProps<T>) {
     return (
       <ErrorBoundary
         fallbackRender={({ resetErrorBoundary }) => props.fallback(resetErrorBoundary)}
@@ -24,7 +24,9 @@ export function createRecoverablePanel<T>(resolve: () => Promise<T>) {
         <Content {...props} />
       </ErrorBoundary>
     );
-  };
+  }
+  RecoverablePanel.preload = load;
+  return RecoverablePanel;
 }
 
 export const PanelModuleRetry = ({ onRetry }: { onRetry: () => void }) => (

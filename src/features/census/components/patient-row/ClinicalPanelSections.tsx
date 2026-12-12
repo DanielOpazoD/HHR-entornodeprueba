@@ -19,9 +19,9 @@ import { formatDateDDMMYYYY, readClinicalTimestamp } from '@/utils/dateDisplayUt
 
 /** Soft role-chip color per profession bucket, so the author's discipline reads without shouting. */
 const PROFESSION_CHIP: Record<EvolutionProfession, string> = {
-  medical: 'bg-sky-50 text-sky-600 ring-sky-100',
-  nursing: 'bg-rose-50 text-rose-500 ring-rose-100',
-  other: 'bg-violet-50 text-violet-500 ring-violet-100',
+  medical: 'bg-sky-50 text-sky-800 ring-sky-100',
+  nursing: 'bg-rose-50 text-rose-800 ring-rose-100',
+  other: 'bg-violet-50 text-violet-800 ring-violet-100',
 };
 
 export const formatWhen = (raw: string): string => {
@@ -60,7 +60,7 @@ export const EvolutionCard: React.FC<{
         className={`flex justify-between gap-3 ${collapsible ? 'items-center' : 'items-start'}`}
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span className="text-[12px] font-semibold text-slate-800">
+          <span className="text-[13px] font-semibold text-slate-800">
             {entry.author || entry.role || 'Sin autor'}
           </span>
           {entry.author && entry.role && (
@@ -99,7 +99,7 @@ export const EvolutionCard: React.FC<{
             </button>
           )}
           <time
-            className="whitespace-nowrap text-xs tabular-nums text-slate-500"
+            className="whitespace-nowrap text-xs tabular-nums text-slate-600"
             dateTime={entry.publishedAt}
           >
             {formatWhen(entry.publishedAt)}
@@ -125,7 +125,7 @@ export const EvolutionCard: React.FC<{
         </div>
       </header>
       {(entry.crossedOut ? showAnnulledText : !collapsible || expanded) && (
-        <div className="mt-2 max-w-[68ch] space-y-2.5 text-[12px] leading-[1.65] text-slate-700">
+        <div className="mt-2 max-w-[68ch] space-y-2.5 text-[13px] leading-relaxed text-slate-800 xl:text-sm">
           {entry.text.split(/\r?\n\s*\r?\n/).map((paragraph, index) => (
             <p
               key={index}
@@ -149,7 +149,7 @@ const IndicationLine: React.FC<{ entry: ClinicalPanelEntry; muted?: boolean }> =
 }) => (
   <li
     className={clsx(
-      'grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-1.5 rounded px-1 py-0.5 text-[12px] leading-snug',
+      'grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-1.5 rounded px-1 py-0.5 text-[13px] leading-snug',
       muted ? 'bg-slate-50 text-slate-500' : 'text-slate-700'
     )}
     title={[entry.author, entry.role, formatTime(entry.publishedAt)].filter(Boolean).join(' · ')}
@@ -266,7 +266,7 @@ export const CareDayCard: React.FC<{ day: ClinicalPanelCareDay }> = ({ day }) =>
     <section className="rounded-md border border-slate-200 bg-white p-2">
       <h3 className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1 text-xs font-semibold text-slate-600">
         <span>{day.label}</span>
-        <span className="font-medium text-emerald-600">
+        <span className="font-medium text-emerald-800">
           {executed}/{day.actions.length} ejecutadas
         </span>
       </h3>
@@ -276,7 +276,7 @@ export const CareDayCard: React.FC<{ day: ClinicalPanelCareDay }> = ({ day }) =>
           return (
             <li key={action.id} className="rounded border border-slate-100 bg-slate-50/70 p-1.5">
               <div className="flex items-start gap-1.5">
-                <span className="min-w-0 flex-1 text-[12px] font-semibold leading-snug text-slate-700">
+                <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-slate-700">
                   {action.title}
                 </span>
                 <span
