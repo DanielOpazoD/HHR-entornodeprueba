@@ -117,7 +117,7 @@ export function MoaCatalogSequence({
     <span className="moa-sequence" data-moa-scene={scene.id} aria-hidden="true">
       {!ready && (
         <span className="moa-sequence-placeholder">
-          <MoaMascot className="h-[84px] w-36" />
+          <MoaMascot className="size-full" />
         </span>
       )}
       {source && (

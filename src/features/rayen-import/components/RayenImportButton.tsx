@@ -229,7 +229,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       // y del toolbar (cazado por e2e-critical).
       data-overlay-open={connectionMonitorOpen ? 'true' : undefined}
     >
-      <div className="flex h-full min-w-0 flex-col justify-between gap-1.5 px-2 pb-[3px] pt-1">
+      <div className="flex h-full min-w-0 flex-col justify-between gap-1.5 px-2 py-[3px]">
         <RayenConnectionMonitor
           extension={extension}
           working={working}

@@ -30,7 +30,11 @@
 }
 .moa-character {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  aspect-ratio: 12 / 7;
   border-radius: 10px;
 }
 /* Changing decorative frames must never replace the pointer's click target. */

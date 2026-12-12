@@ -14,10 +14,10 @@
   outline-offset: 2px;
 }
 
-@media screen and (min-width: 768px) and (max-width: 1023px) {
+@media screen and (min-width: 640px) and (max-width: 1023px) {
   .census-toolbar-with-sync {
     display: grid;
-    grid-template-columns: max-content max-content;
+    grid-template-columns: 15rem minmax(0, max-content);
   }
 
   .census-toolbar-with-sync > .census-toolbar-staff {
@@ -26,15 +26,57 @@
   }
 }
 
+/* Shared rhythm for the two shifts and the two rows of daily totals. */
+.census-toolbar-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.census-toolbar-rows {
+  display: grid;
+  grid-template-rows: 20px 24px 24px;
+  row-gap: 2px;
+  padding-block: 1px 2px;
+  align-items: center;
+}
+
+@media screen and (min-width: 640px) {
+  .census-toolbar {
+    --moa-width: clamp(66px, 9vw, 130px);
+  }
+
+  .census-toolbar-summary > #census-moa {
+    flex: none;
+    width: var(--moa-width);
+    height: 76px;
+  }
+}
+
 /* Keep the toolbar compact and centred above the wider patient register. */
 @media screen and (min-width: 1024px) {
   .census-toolbar-with-sync {
     display: grid;
     align-self: center;
-    width: clamp(920px, 86%, 1160px);
+    --toolbar-width: clamp(920px, 86%, 1160px);
+    width: var(--toolbar-width);
     max-width: 100%;
     grid-template-columns: minmax(0, 1.36fr) minmax(240px, 0.72fr) minmax(300px, 1fr);
     gap: 8px;
+  }
+
+  /* Moa uses the right gutter first. Reserve space only where it would leave the viewport. */
+  .census-toolbar-with-sync:has(#census-moa) {
+    --moa-space: calc(var(--moa-width) + 8px);
+    align-self: flex-end;
+    margin-right: max(var(--moa-space), (100% - var(--toolbar-width)) / 2);
+    max-width: calc(100% - var(--moa-space));
+  }
+
+  .census-toolbar-with-sync #census-moa {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 8px);
   }
 
   .census-toolbar-with-sync > .census-toolbar-staff {
@@ -62,12 +104,6 @@
   .census-toolbar-staff select {
     width: 100%;
     text-overflow: ellipsis;
-  }
-}
-
-@media screen and (min-width: 1280px) {
-  .census-toolbar-staff select {
-    font-size: 11px;
   }
 }
 

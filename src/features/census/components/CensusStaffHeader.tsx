@@ -170,7 +170,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
           )}
 
           {/* Combined Stats Summary Card */}
-          <div className="census-toolbar-summary flex min-w-0 max-w-full shrink-0 flex-wrap items-stretch justify-center gap-2 sm:flex-nowrap">
+          <div className="census-toolbar-summary relative flex min-w-0 max-w-full shrink-0 flex-wrap items-start justify-center gap-2 sm:flex-nowrap">
             {readModel.showSummary && stats && (
               <CensusSummarySwitcher
                 date={recordDate ?? selectedDate ?? ''}

@@ -90,7 +90,7 @@ const MoaCompanion = () => {
             onComplete={() => setGesture('idle')}
           />
         ) : (
-          <MoaMascot className="h-[84px] w-36" />
+          <MoaMascot className="size-full" />
         )}
       </button>
     </section>

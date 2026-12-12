@@ -336,7 +336,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
               title="Volver al día de hoy"
             >
               <CalendarClock size={13} aria-hidden="true" />
-              <span className="hidden sm:inline">Ir a hoy</span>
+              <span className="hidden text-[11px] sm:inline">Ir a hoy</span>
             </button>
           )}
 

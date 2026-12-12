@@ -31,12 +31,12 @@ export const CensusSummarySwitcher = ({
           setMonthly(value => !value);
           setOpened(true);
         }}
-        className="absolute right-1.5 top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 print:hidden"
+        className={`absolute right-1 ${monthly ? 'top-1' : 'top-0'} z-10 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 print:hidden`}
       >
         {monthly ? (
           <Bed size={14} aria-hidden="true" />
         ) : (
-          <ChartNoAxesCombined size={14} aria-hidden="true" />
+          <ChartNoAxesCombined size={13} aria-hidden="true" />
         )}
       </button>
       <div hidden={monthly} className="h-full [&>div]:h-full">

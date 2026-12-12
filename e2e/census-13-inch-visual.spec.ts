@@ -371,12 +371,34 @@ test('keeps toolbar cards at their own height when opening monthly CUDYR', async
           })
         );
       expect(bounds).toHaveLength(4);
+      const headings = await page
+        .locator('.census-toolbar .census-toolbar-title')
+        .evaluateAll(nodes =>
+          nodes.map(node => {
+            const { top, height } = node.getBoundingClientRect();
+            return { center: top + height / 2, size: getComputedStyle(node).fontSize };
+          })
+        );
+      expect(headings).toHaveLength(5);
+      for (const heading of headings) {
+        expect(heading.size).toBe(headings[0].size);
+        expect(Math.abs(heading.center - headings[0].center)).toBeLessThanOrEqual(1);
+      }
       for (const box of bounds) {
         expect(Math.abs(box.top - bounds[0].top)).toBeLessThanOrEqual(1);
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(width);
       }
     }
+    const totals = page.getByTestId('census-summary-switcher').locator('strong:visible');
+    await expect(totals.first()).toBeVisible();
+    expect(
+      await totals.evaluateAll(nodes =>
+        nodes.every(
+          node => getComputedStyle(node).fontSize === getComputedStyle(node.parentElement!).fontSize
+        )
+      )
+    ).toBe(true);
     const before = await cards.evaluateAll(elements =>
       elements.map(el => el.getBoundingClientRect().height)
     );
