@@ -22,6 +22,7 @@ export const createSyncQueueAttemptId = (): string =>
 export const clearSyncTaskRuntimeState = () => ({
   status: 'PENDING' as const,
   nextAttemptAt: 0,
+  retainedAt: undefined,
   error: undefined,
   lastErrorCode: undefined,
   lastErrorCategory: undefined,

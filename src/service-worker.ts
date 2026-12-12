@@ -117,6 +117,18 @@ const isClientsClaimRaceError = (error: unknown): boolean => {
 // shadow cache that could serve stale versioned files after a new deploy,
 // causing load-order crashes (e.g. vendor-react missing → createContext error).
 
+// Workbox uses the first matching route, including for API images and fonts.
+// Backend / serverless routes (/api/* and /.netlify/*) must NEVER enter Cache Storage
+// (covers GET, POST, PUT, PATCH, DELETE, HEAD and direct navigations, registered before
+// the catch-all navigation route below).
+const isBackendEndpoint = ({ url }: { url: URL }): boolean =>
+  url.origin === self.location.origin &&
+  (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/'));
+const backendNetworkOnly = new NetworkOnly();
+for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const) {
+  registerRoute(isBackendEndpoint, backendNetworkOnly, method);
+}
+
 // Images - Cache First
 registerRoute(
   ({ url, request }) => url.origin === self.location.origin && request.destination === 'image',
@@ -170,17 +182,6 @@ registerRoute(
     ],
   })
 );
-
-// Backend / serverless routes (/api/* and /.netlify/*) must NEVER enter Cache Storage
-// (covers GET, POST, PUT, PATCH, DELETE, HEAD and direct navigations, registered before
-// the catch-all navigation route below).
-const isBackendEndpoint = ({ url }: { url: URL }): boolean =>
-  url.origin === self.location.origin &&
-  (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/'));
-const backendNetworkOnly = new NetworkOnly();
-for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const) {
-  registerRoute(isBackendEndpoint, backendNetworkOnly, method);
-}
 
 const navigationNetworkFirst = new NetworkFirst({
   cacheName: `pages-${CACHE_VERSION}`,

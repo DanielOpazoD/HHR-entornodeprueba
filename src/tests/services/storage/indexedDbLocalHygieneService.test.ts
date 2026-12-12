@@ -1,65 +1,41 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  ensureDbReady: vi.fn(),
-  isDatabaseInFallbackMode: vi.fn(),
-  uniqueKeys: vi.fn(),
-  deleteRecord: vi.fn(),
-  syncQueueToArray: vi.fn(),
-}));
-
-vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
-  ensureDbReady: mocks.ensureDbReady,
-  isDatabaseInFallbackMode: mocks.isDatabaseInFallbackMode,
-  hospitalDB: {
-    dailyRecords: {
-      where: () => ({
-        between: () => ({
-          uniqueKeys: mocks.uniqueKeys,
-        }),
-      }),
-      delete: mocks.deleteRecord,
-    },
-    syncQueue: {
-      toArray: mocks.syncQueueToArray,
-    },
-  },
-}));
-
+import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
+import { hospitalDB as db } from '@/services/storage/indexeddb/indexedDbCore';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import {
   LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY,
   pruneOldSyncedLocalDailyRecords,
 } from '@/services/storage/indexeddb/indexedDbLocalHygieneService';
 
 describe('indexedDbLocalHygieneService', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    window.localStorage.clear();
-    mocks.ensureDbReady.mockResolvedValue(undefined);
-    mocks.isDatabaseInFallbackMode.mockReturnValue(false);
-    mocks.uniqueKeys.mockResolvedValue([]);
-    mocks.deleteRecord.mockResolvedValue(undefined);
-    mocks.syncQueueToArray.mockResolvedValue([]);
+  beforeEach(async () => {
+    localStorage.clear();
+    await db.dailyRecords.clear();
+    await db.syncQueue.clear();
   });
 
   afterEach(() => {
-    window.localStorage.clear();
+    localStorage.clear();
     vi.restoreAllMocks();
   });
 
   it('prunes old synced dailyRecords while preserving syncQueue, pending patches, and activeDate', async () => {
-    mocks.uniqueKeys.mockResolvedValue([
+    const dates = [
       '2025-01-10', // prunable
       '2025-02-15', // protected by syncQueue task.key
       '2025-03-01', // protected by syncQueue payload.date
       '2025-03-10', // protected by localStorage pending patch
       '2025-04-01', // protected as activeDate
-    ]);
-    mocks.syncQueueToArray.mockResolvedValue([
+    ];
+    await db.dailyRecords.bulkPut(dates.map(date => ({ date, beds: {} }) as DailyRecord));
+    await db.syncQueue.bulkPut([
       { id: 1, key: 'dailyRecord:2025-02-15', payload: {} },
       { id: 2, key: 'other', payload: { date: '2025-03-01' } },
-    ]);
+    ] as SyncTask[]);
     window.localStorage.setItem(
       'hhr_pending_daily_record_patches_v1',
       JSON.stringify({ '2025-03-10': { 'beds.R1.pathology': 'Pendiente' } })
@@ -72,20 +48,48 @@ describe('indexedDbLocalHygieneService', () => {
     });
 
     expect(prunedCount).toBe(1);
-    expect(mocks.deleteRecord).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteRecord).toHaveBeenCalledWith('2025-01-10');
+    expect((await db.dailyRecords.toArray()).map(record => record.date)).toEqual(dates.slice(1));
     expect(window.localStorage.getItem(LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY)).toBe(
       '1700000000000'
     );
 
     // Throttled within 24h unless forced.
-    mocks.deleteRecord.mockClear();
+    await db.dailyRecords.put({ date: dates[0], beds: {} } as DailyRecord);
     const skippedCount = await pruneOldSyncedLocalDailyRecords({
       activeDate: '2025-04-01',
       todayIso: '2026-12-03',
       nowMs: 1_700_000_000_000 + 60_000,
     });
     expect(skippedCount).toBe(0);
-    expect(mocks.deleteRecord).not.toHaveBeenCalled();
+    expect(await db.dailyRecords.count()).toBe(dates.length);
+  });
+
+  it('preserves both the day and its task when a concurrent save follows the queue read', async () => {
+    const date = '2025-01-01';
+    await db.dailyRecords.put({ date, beds: {} } as DailyRecord);
+    const read = db.syncQueue.toArray.bind(db.syncQueue);
+    let save: Promise<void> | undefined;
+    vi.spyOn(db.syncQueue, 'toArray').mockImplementationOnce(async () => {
+      const snapshot = await read();
+      save = Dexie.ignoreTransaction(() =>
+        db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
+          await db.dailyRecords.put({ date, beds: {}, lastUpdated: 'new' } as DailyRecord);
+          await db.syncQueue.add({ key: 'daily:' + date, payload: { date } } as SyncTask);
+        })
+      );
+      return snapshot;
+    });
+    expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(1);
+    await save;
+    expect(await db.syncQueue.count()).toBe(1);
+    expect(await db.dailyRecords.get(date)).toMatchObject({ lastUpdated: 'new' });
+  });
+
+  it('rolls back a failed cleanup and permits a retry', async () => {
+    await db.dailyRecords.put({ date: '2025-01-01', beds: {} } as DailyRecord);
+    vi.spyOn(db.dailyRecords, 'bulkDelete').mockRejectedValueOnce(new Error('interrupted'));
+    expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(0);
+    expect(localStorage.getItem(LOCAL_DAILY_RECORD_PRUNE_LAST_RUN_KEY)).toBeNull();
+    expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(1);
   });
 });

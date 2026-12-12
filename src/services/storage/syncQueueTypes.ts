@@ -62,9 +62,9 @@ export interface SyncTask {
    * The task keeps its payload, contract and diagnosis for its owner's review or retirement with a
    * backup. It never holds, absorbs or publishes the day again. Absent: it still holds the copy.
    */
-  /** Set when logout retains an unsent task; used to enforce the 72 h local retention TTL. */
-  retainedAt?: number;
   projectionReleased?: true;
+  /** Set at logout, cleared on reactivation. */
+  retainedAt?: number;
   /** Replays only declared nursing fields from a released copy, with its original version. */
   nursingHandoffRecovery?: true;
   /** Staff identity only, for the shared-computer notice; never handoff content. */
