@@ -115,9 +115,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
   });
 
   it('falls back to local recipients when firebase returns a failed outcome', async () => {
-    vi.mocked(getSetting)
-      .mockResolvedValueOnce(['local@test.com'])
-      .mockResolvedValueOnce('census-default');
+    vi.mocked(getSetting).mockResolvedValueOnce(['local@test.com']).mockResolvedValueOnce('night');
     vi.mocked(getGlobalEmailRecipientListsWithResult).mockResolvedValueOnce({
       status: 'failed',
       data: [],
@@ -136,6 +134,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
 
     expect(result.recipients).toEqual(['local@test.com']);
     expect(result.recipientsSource).toBe('local');
+    expect(result.storedActiveListId).toBe('night');
     expect(result.syncError).toContain('No se pudo cargar la lista global');
   });
 });

@@ -43,6 +43,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
         canManageGlobalRecipientLists: true,
+        setRecipientsSyncError: vi.fn(),
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
@@ -84,6 +85,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
         canManageGlobalRecipientLists: true,
+        setRecipientsSyncError: vi.fn(),
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
@@ -105,6 +107,35 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     });
   });
 
+  it('retries a failed read when the configuration is reopened', async () => {
+    const setRecipientsSyncError = vi.fn();
+    const applyRecipientRuntimeState = vi.fn();
+    const browserRuntime = { getLegacyRecipients: () => null, clearLegacyRecipients: vi.fn() };
+    vi.mocked(withRecipientListUseCases)
+      .mockResolvedValueOnce({ status: 'failed', userSafeMessage: 'Sin conexión' })
+      .mockResolvedValueOnce({ status: 'success', data: { recipients: ['test@example.test'] } });
+
+    const { rerender } = renderHook(
+      (enabled: boolean) =>
+        useCensusEmailRecipientBootstrapEffect({
+          canManageGlobalRecipientLists: false,
+          canReadGlobalRecipientLists: true,
+          browserRuntime,
+          bootstrapEnabled: true,
+          enabled,
+          user: null,
+          applyRecipientRuntimeState,
+          setRecipientsSyncError,
+        }),
+      { initialProps: false }
+    );
+
+    await waitFor(() => expect(setRecipientsSyncError).toHaveBeenCalledWith('Sin conexión'));
+    expect(applyRecipientRuntimeState).not.toHaveBeenCalled();
+    rerender(true);
+    await waitFor(() => expect(applyRecipientRuntimeState).toHaveBeenCalledTimes(1));
+  });
+
   it('ignores a late bootstrap response after unmount', async () => {
     let resolveLoad:
       ((value: { status: string; data: { recipients: string[] } }) => void) | undefined;
@@ -120,6 +151,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     const { unmount } = renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
         canManageGlobalRecipientLists: true,
+        setRecipientsSyncError: vi.fn(),
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),
@@ -149,6 +181,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
         canManageGlobalRecipientLists: true,
+        setRecipientsSyncError: vi.fn(),
         browserRuntime: {
           getLegacyRecipients: () => null,
           clearLegacyRecipients: vi.fn(),

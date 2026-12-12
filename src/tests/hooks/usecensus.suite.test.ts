@@ -46,7 +46,7 @@ describe('useCensusEmailRecipientRuntimeState', () => {
       expect(result.current.recipientLists).toEqual([remoteList]);
       expect(result.current.recipients).toEqual(['remote@example.com']);
       expect(result.current.recipientsSource).toBe('firebase');
-      expect(result.current.runtimeMetadata).toEqual({
+      expect(result.current).toMatchObject({
         recipientsReady: true,
         activeRecipientListId: 'census-default',
         lastRemoteRecipients: ['remote@example.com'],
@@ -67,9 +67,23 @@ describe('useCensusEmailRecipientRuntimeState', () => {
 
       expect(result.current.recipientsSource).toBe('firebase');
       expect(result.current.recipientsSyncError).toBeNull();
-      expect(result.current.runtimeMetadata).toMatchObject({
+      expect(result.current).toMatchObject({
         activeRecipientListId: 'custom',
         lastRemoteRecipients: ['synced@example.com'],
+      });
+
+      act(() => {
+        result.current.applyRecipientSyncState({
+          recipientsSource: null,
+          recipientsSyncError: 'sync failed',
+          lastRemoteRecipients: null,
+        });
+      });
+      expect(result.current).toMatchObject({
+        activeRecipientListId: 'custom',
+        recipientsSource: 'firebase',
+        lastRemoteRecipients: ['synced@example.com'],
+        recipientsSyncError: 'sync failed',
       });
     });
   });

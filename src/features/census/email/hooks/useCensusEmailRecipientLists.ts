@@ -1,25 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CENSUS_DEFAULT_RECIPIENTS } from '@/constants/email';
-import {
-  CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
-  type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListSupport';
+import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListSupport';
 import { resolveDeferredRecipientSyncInput } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
-  applyRecipientSyncRuntimeMetadata,
   buildCreateRecipientListMutationSpec,
   buildDeleteRecipientListMutationSpec,
   buildRenameRecipientListMutationSpec,
   resolveRecipientMutationFailureMessage,
-  resolveRecipientRuntimeMetadata,
   resolveRecipientSelectionRuntimeState,
   resolveRecipientSyncState,
+  resolveStoredRecipientRuntimeState,
   withRecipientListUseCases,
   type CensusEmailBrowserRuntime,
-  type RecipientRuntimeMetadata,
   type RecipientRuntimeMutationSpec,
   type RecipientRuntimeState,
-  type RecipientUseCaseResult,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import { saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
 
@@ -51,72 +44,58 @@ export interface UseCensusEmailRecipientListsReturn {
 }
 
 export const useCensusEmailRecipientRuntimeState = () => {
-  const [recipients, setRecipientsState] = useState<string[]>(CENSUS_DEFAULT_RECIPIENTS);
-  const [recipientLists, setRecipientLists] = useState<GlobalEmailRecipientList[]>([]);
-  const [recipientsSource, setRecipientsSource] = useState<'firebase' | 'local' | 'default'>(
-    'default'
-  );
-  const [isRecipientsSyncing, setIsRecipientsSyncing] = useState(false);
-  const [recipientsSyncError, setRecipientsSyncError] = useState<string | null>(null);
-  const [runtimeMetadata, setRuntimeMetadata] = useState<RecipientRuntimeMetadata>({
+  const [state, setState] = useState(() => ({
+    ...resolveStoredRecipientRuntimeState(null),
     recipientsReady: false,
-    activeRecipientListId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
-    lastRemoteRecipients: null,
-  });
+  }));
+  const [isRecipientsSyncing, setIsRecipientsSyncing] = useState(false);
 
-  const setActiveRecipientListId = useCallback((listId: string) => {
-    setRuntimeMetadata(current => ({
-      ...current,
-      activeRecipientListId: listId,
-    }));
+  const setActiveRecipientListId = useCallback((activeRecipientListId: string) => {
+    setState(current => ({ ...current, activeRecipientListId }));
   }, []);
 
-  const setRecipients = useCallback((nextRecipients: string[]) => {
-    setRecipientsState(nextRecipients);
+  const setRecipients = useCallback((recipients: string[]) => {
+    setState(current => ({ ...current, recipients }));
   }, []);
 
-  const applyRecipientRuntimeState = useCallback((nextState: RecipientRuntimeState) => {
-    setRecipientLists(nextState.recipientLists);
-    setRecipientsState(nextState.recipients);
-    setRecipientsSource(nextState.recipientsSource);
-    setRecipientsSyncError(nextState.recipientsSyncError);
-    setRuntimeMetadata(resolveRecipientRuntimeMetadata(nextState));
+  const setRecipientsSyncError = useCallback((recipientsSyncError: string | null) => {
+    setState(current =>
+      current.recipientsSyncError === recipientsSyncError
+        ? current
+        : { ...current, recipientsSyncError }
+    );
+  }, []);
+
+  const applyRecipientRuntimeState = useCallback((next: RecipientRuntimeState) => {
+    setState({ ...next, recipientsReady: true });
   }, []);
 
   const applyRecipientSyncState = useCallback(
-    (nextState: ReturnType<typeof resolveRecipientSyncState>) => {
-      if (nextState.recipientsSource) {
-        setRecipientsSource(nextState.recipientsSource);
-      }
-      setRecipientsSyncError(nextState.recipientsSyncError);
-      setRuntimeMetadata(current => applyRecipientSyncRuntimeMetadata(current, nextState));
+    (next: ReturnType<typeof resolveRecipientSyncState>) => {
+      setState(current => ({
+        ...current,
+        recipientsSource: next.recipientsSource ?? current.recipientsSource,
+        lastRemoteRecipients: next.lastRemoteRecipients ?? current.lastRemoteRecipients,
+        recipientsSyncError: next.recipientsSyncError,
+      }));
     },
     []
   );
 
   return {
-    recipients,
+    ...state,
     setRecipients,
-    recipientLists,
-    recipientsSource,
     isRecipientsSyncing,
     setIsRecipientsSyncing,
-    recipientsSyncError,
     setRecipientsSyncError,
-    runtimeMetadata,
     setActiveRecipientListId,
     applyRecipientRuntimeState,
     applyRecipientSyncState,
   };
 };
 
-interface UseCensusEmailRecipientBootstrapEffectParams {
-  canReadGlobalRecipientLists?: boolean;
-  canManageGlobalRecipientLists: boolean;
-  browserRuntime: CensusEmailBrowserRuntime;
-  bootstrapEnabled: boolean;
-  enabled: boolean;
-  user: { uid?: string; email?: string | null } | null;
+interface UseCensusEmailRecipientBootstrapEffectParams extends UseCensusEmailRecipientListsParams {
+  setRecipientsSyncError: (message: string) => void;
   applyRecipientRuntimeState: (nextState: RecipientRuntimeState) => void;
 }
 
@@ -128,6 +107,7 @@ export const useCensusEmailRecipientBootstrapEffect = ({
   enabled,
   user,
   applyRecipientRuntimeState,
+  setRecipientsSyncError,
 }: UseCensusEmailRecipientBootstrapEffectParams): void => {
   const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   useEffect(() => {
@@ -155,6 +135,11 @@ export const useCensusEmailRecipientBootstrapEffect = ({
 
       if (runtimeResult.status === 'success' && runtimeResult.data) {
         applyRecipientRuntimeState(runtimeResult.data);
+      } else {
+        setRecipientsSyncError(
+          runtimeResult.userSafeMessage ??
+            'No se pudieron cargar los destinatarios. Intente nuevamente.'
+        );
       }
     };
 
@@ -170,6 +155,7 @@ export const useCensusEmailRecipientBootstrapEffect = ({
     canManageGlobalRecipientLists,
     enabled,
     applyRecipientRuntimeState,
+    setRecipientsSyncError,
     user,
   ]);
 };
@@ -292,70 +278,32 @@ export const useCensusEmailRecipientMutationActions = ({
   user,
   runRecipientRuntimeMutation,
 }: UseCensusEmailRecipientMutationActionsParams) => {
-  const createRecipientList = useCallback(
-    async (name: string) => {
-      await runRecipientRuntimeMutation(
-        buildCreateRecipientListMutationSpec({
-          canManageGlobalRecipientLists,
-          name,
-          recipients,
-          recipientLists,
-          actor: user,
-        })
-      );
-    },
-    [canManageGlobalRecipientLists, recipients, recipientLists, runRecipientRuntimeMutation, user]
-  );
-
-  const renameActiveRecipientList = useCallback(
-    async (name: string) => {
-      await runRecipientRuntimeMutation(
-        buildRenameRecipientListMutationSpec({
-          canManageGlobalRecipientLists,
-          activeRecipientListId,
-          name,
-          recipients,
-          recipientLists,
-          actor: user,
-        })
-      );
-    },
-    [
-      activeRecipientListId,
-      canManageGlobalRecipientLists,
-      recipients,
-      recipientLists,
-      runRecipientRuntimeMutation,
-      user,
-    ]
-  );
-
-  const deleteRecipientList = useCallback(
-    async (listId: string) => {
-      await runRecipientRuntimeMutation(
-        buildDeleteRecipientListMutationSpec({
-          canManageGlobalRecipientLists,
-          recipientLists,
-          listId,
-        })
-      );
-    },
-    [canManageGlobalRecipientLists, recipientLists, runRecipientRuntimeMutation]
-  );
-
-  return {
-    createRecipientList,
-    renameActiveRecipientList,
-    deleteRecipientList,
-  };
+  return useMemo(() => {
+    const lists = { canManageGlobalRecipientLists, recipientLists };
+    const selection = { ...lists, recipients, actor: user };
+    return {
+      createRecipientList: (name: string) =>
+        runRecipientRuntimeMutation(buildCreateRecipientListMutationSpec({ ...selection, name })),
+      renameActiveRecipientList: (name: string) =>
+        runRecipientRuntimeMutation(
+          buildRenameRecipientListMutationSpec({
+            ...selection,
+            activeRecipientListId,
+            name,
+          })
+        ),
+      deleteRecipientList: (listId: string) =>
+        runRecipientRuntimeMutation(buildDeleteRecipientListMutationSpec({ ...lists, listId })),
+    };
+  }, [
+    activeRecipientListId,
+    canManageGlobalRecipientLists,
+    recipientLists,
+    recipients,
+    runRecipientRuntimeMutation,
+    user,
+  ]);
 };
-
-const isSuccessfulRecipientMutation = <TData>(
-  result: RecipientUseCaseResult<TData>
-): result is RecipientUseCaseResult<NonNullable<TData>> & {
-  status: 'success';
-  data: NonNullable<TData>;
-} => result.status === 'success' && result.data != null;
 
 export const useCensusEmailRecipientLists = ({
   canReadGlobalRecipientLists,
@@ -375,7 +323,9 @@ export const useCensusEmailRecipientLists = ({
     setIsRecipientsSyncing,
     recipientsSyncError,
     setRecipientsSyncError,
-    runtimeMetadata,
+    activeRecipientListId,
+    recipientsReady,
+    lastRemoteRecipients,
     setActiveRecipientListId,
     applyRecipientRuntimeState,
     applyRecipientSyncState,
@@ -412,8 +362,8 @@ export const useCensusEmailRecipientLists = ({
       setRecipientsSyncError(null);
 
       try {
-        const result = await withRecipientListUseCases(useCases => spec.execute(useCases));
-        if (isSuccessfulRecipientMutation(result)) {
+        const result = await withRecipientListUseCases(spec.execute);
+        if (result.status === 'success' && result.data != null) {
           const nextState = spec.resolveRuntimeState(result.data);
           if (nextState) {
             applyRecipientRuntimeState(nextState);
@@ -423,10 +373,6 @@ export const useCensusEmailRecipientLists = ({
 
         setRecipientsSyncError(
           resolveRecipientMutationFailureMessage(result, spec.fallbackMessage)
-        );
-      } catch {
-        setRecipientsSyncError(
-          'No se pudieron cargar las acciones de las listas de destinatarios. Intente nuevamente.'
         );
       } finally {
         setIsRecipientsSyncing(false);
@@ -457,22 +403,23 @@ export const useCensusEmailRecipientLists = ({
     enabled,
     user,
     applyRecipientRuntimeState,
+    setRecipientsSyncError,
   });
 
   useCensusEmailRecipientPersistenceEffect({
-    activeRecipientListId: runtimeMetadata.activeRecipientListId,
-    recipientsReady: runtimeMetadata.recipientsReady,
+    activeRecipientListId,
+    recipientsReady,
     recipients,
   });
 
   useCensusEmailRecipientDeferredSyncEffect({
     enabled,
     canManageGlobalRecipientLists,
-    recipientsReady: runtimeMetadata.recipientsReady,
+    recipientsReady,
     recipients,
-    lastRemoteRecipients: runtimeMetadata.lastRemoteRecipients,
+    lastRemoteRecipients,
     recipientLists,
-    activeRecipientListId: runtimeMetadata.activeRecipientListId,
+    activeRecipientListId,
     user,
     ...deferredSyncHandlers,
   });
@@ -482,7 +429,7 @@ export const useCensusEmailRecipientLists = ({
       canManageGlobalRecipientLists,
       recipients,
       recipientLists,
-      activeRecipientListId: runtimeMetadata.activeRecipientListId,
+      activeRecipientListId,
       user,
       runRecipientRuntimeMutation,
     });
@@ -491,7 +438,7 @@ export const useCensusEmailRecipientLists = ({
     recipients,
     setRecipients,
     recipientLists,
-    activeRecipientListId: runtimeMetadata.activeRecipientListId,
+    activeRecipientListId,
     setActiveRecipientListId: selectActiveRecipientList,
     createRecipientList,
     renameActiveRecipientList,
