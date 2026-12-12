@@ -116,7 +116,7 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'StaffShiftDetailsModal',
   'PatientHistoryModal',
   'UserMenuPanel',
-  // Offline Clinical Library tools & Handoff save path
+  // Offline Clinical Library tools
   'ClinicalLibraryDrawer',
   'LibraryExitConfirmation',
   'TransferCoverTool',
@@ -124,7 +124,6 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'InfusionCalculatorTool',
   'DosingCalculatorTool',
   'ScoresTool',
-  'HandoffSaveDropdown',
 ];
 
 // Source module suffixes whose owning emitted chunk (even if Rollup names it index-* or public-*)

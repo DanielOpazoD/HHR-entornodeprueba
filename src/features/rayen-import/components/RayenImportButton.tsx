@@ -32,16 +32,6 @@ const RayenSyncQueueDetails = lazyWithRetry(() =>
 
 const SYNC_QUEUE_PAGE_SIZE = 12;
 
-/**
- * "Sincronizar Eloísa" module for the census toolbar: the sync trigger plus its provenance line —
- * when the last sync of this day ran and who ran it (`record.rayenSync`, stamped on every apply).
- *
- * Clicking asks the extension for a fresh snapshot; when it arrives, the hook either opens the
- * preview for human review. While the whole flow runs
- * (snapshot → plan → background device/scale/CUDYR fill) the button shows a spinning
- * "Sincronizando…" state so it's clear the sync is actually in progress.
- */
-
 interface RayenImportButtonProps {
   selectedDate?: string;
   autoStartRequestId?: number;
@@ -239,7 +229,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       // y del toolbar (cazado por e2e-critical).
       data-overlay-open={connectionMonitorOpen ? 'true' : undefined}
     >
-      <div className="flex h-full min-w-0 flex-col justify-between gap-1 px-2 py-1">
+      <div className="flex h-full min-w-0 flex-col justify-between gap-1.5 px-2 pb-[3px] pt-1">
         <RayenConnectionMonitor
           extension={extension}
           working={working}
@@ -319,7 +309,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             }`}
           >
             {isStaffingProposalBusy ? (
-              <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+              <RefreshCw size={14} className="motion-safe:animate-spin" aria-hidden="true" />
             ) : (
               <UsersRound size={14} aria-hidden="true" />
             )}
@@ -351,17 +341,19 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             }
             data-module="rayen-import"
             data-testid="rayen-import-button"
-            className={`inline-flex h-7 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-70 ${
+            className={`inline-flex h-7 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
               mainWorking || extension.connection === 'checking'
                 ? 'disabled:cursor-progress'
-                : 'disabled:cursor-not-allowed'
+                : 'disabled:cursor-not-allowed disabled:opacity-70'
             }`}
           >
             <RefreshCw
               size={13}
               strokeWidth={1.5}
               className={
-                mainWorking || extension.connection === 'checking' ? 'animate-spin' : undefined
+                extension.connection === 'checking' && !mainWorking
+                  ? 'motion-safe:animate-spin'
+                  : undefined
               }
               aria-hidden="true"
             />

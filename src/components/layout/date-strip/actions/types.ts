@@ -1,13 +1,5 @@
 export type EmailStatus = 'idle' | 'loading' | 'success' | 'error';
 
-export interface HandoffSaveDropdownProps {
-  onExportPDF?: () => void;
-  onPrintWithBrowserOptions?: () => void;
-  onBackupPDF?: (skipConfirmation?: boolean) => Promise<void>;
-  isArchived?: boolean;
-  isBackingUp: boolean;
-}
-
 export interface EmailDropdownProps {
   onSendEmail?: () => void;
   onConfigureEmail?: () => void;

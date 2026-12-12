@@ -365,36 +365,14 @@ describe('appContentChromeController', () => {
     expect(props.onToggleBookmarks).toBeUndefined();
   });
 
-  it('exposes configurable browser printing only for nursing handoff', () => {
-    const handlePrintWithBrowserOptions = vi.fn().mockResolvedValue(undefined);
-    const baseRuntime = createDateStripRuntime({
-      auth: createAuth({ role: 'nurse_hospital' }),
-      dateNav: createDateNav({
-        selectedMonth: 6,
-        selectedDay: 3,
-        currentDateString: '2026-07-03',
-        daysInMonth: 31,
-        existingDaysInMonth: [3],
-      }),
-      exportManager: createExportManager({
-        handlePrintWithBrowserOptions,
-      }),
+  it('wires the active nursing PDF and backup without the browser options menu', () => {
+    const runtime = createDateStripRuntime({ auth: createAuth({ role: 'nurse_hospital' }) });
+    const props = buildDateStripProps({
+      ui: createChromeUi({ currentModule: 'NURSING_HANDOFF', showPrintButton: true }),
+      runtime,
     });
-    const baseUi = createChromeUi({
-      showPrintButton: true,
-      showBookmarksBar: false,
-    });
-
-    const nursingProps = buildDateStripProps({
-      ui: { ...baseUi, currentModule: 'NURSING_HANDOFF' },
-      runtime: baseRuntime,
-    });
-    const censusProps = buildDateStripProps({
-      ui: { ...baseUi, currentModule: 'CENSUS' },
-      runtime: baseRuntime,
-    });
-
-    expect(nursingProps.onPrintWithBrowserOptions).toBe(handlePrintWithBrowserOptions);
-    expect(censusProps.onPrintWithBrowserOptions).toBeUndefined();
+    expect(props.onExportPDF).toBe(runtime.exportManager.handleExportPDF);
+    expect(props.onBackupPDF).toBe(runtime.exportManager.handleBackupHandoff);
+    expect(props).not.toHaveProperty('onPrintWithBrowserOptions');
   });
 });

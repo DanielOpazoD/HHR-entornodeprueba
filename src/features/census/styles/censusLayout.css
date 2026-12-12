@@ -388,23 +388,39 @@
   }
 }
 
-/* One moving reading window; only measured patient counts determine completion. */
-.rayen-sync-scan {
-  animation: rayen-reading-window 1.8s ease-in-out infinite alternate;
+/* The light moves inside the measured fill. Only the patient count sets its width. */
+.rayen-sync-scan,
+.rayen-sync-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0 -100% 0 0;
+  background: linear-gradient(
+      90deg,
+      transparent 8%,
+      #5eead4 42%,
+      #0d9488 62%,
+      #0f766e 69%,
+      transparent 79%
+    )
+    0 0 / 50% 100%;
+}
+
+.rayen-sync-fill::after {
+  background-image: linear-gradient(90deg, transparent 15%, #5eead4 55%, transparent 85%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rayen-sync-scan,
+  .rayen-sync-fill::after {
+    animation: rayen-reading-window 1.8s linear 300ms infinite;
+  }
 }
 
 @keyframes rayen-reading-window {
   from {
-    transform: translateX(0);
+    transform: translateX(-50%);
   }
   to {
-    transform: translateX(200%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rayen-sync-scan {
-    animation: none;
-    left: 33%;
+    transform: translateX(0);
   }
 }
