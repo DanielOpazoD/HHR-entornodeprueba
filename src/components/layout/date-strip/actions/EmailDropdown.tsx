@@ -51,7 +51,7 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
             }}
             icon={Mail}
             title="Enviar Archivo Excel"
-            subtitle="Adjunto clásico con contraseña"
+            subtitle="La clave del Excel se incluye en el correo"
             colorClassName="bg-blue-50 text-blue-600"
             iconHoverColorClassName="group-hover:bg-blue-100"
           />

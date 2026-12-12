@@ -8,7 +8,6 @@ import {
 import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
 import { buildCensusEmailRequestBody } from '@/services/integrations/censusEmailRequestPayload';
 import { assertCensusEmailSendingAllowed } from '@/services/integrations/censusEmailSendPolicy';
-import { savePasswordToFirestore } from '@/services/security/exportPasswordService';
 import { CensusEmailResponseSchema, type CensusEmailResponse } from '@/shared/contracts/serverless';
 
 export const resolveCensusEmailRecipients = (recipients?: string[]): string[] => {
@@ -69,16 +68,5 @@ export const triggerCensusEmail = async (
     }),
   });
 
-  const result = CensusEmailResponseSchema.parse(await response.json());
-
-  if (result.exportPassword && result.censusDate) {
-    await savePasswordToFirestore(
-      result.censusDate,
-      result.exportPassword,
-      userEmail || undefined,
-      'email'
-    );
-  }
-
-  return result;
+  return CensusEmailResponseSchema.parse(await response.json());
 };

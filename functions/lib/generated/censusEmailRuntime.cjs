@@ -7160,8 +7160,7 @@ var CensusEmailResponseSchema = object({
   success: boolean2(),
   message: string2(),
   gmailId: string2(),
-  censusDate: optional(string2()),
-  exportPassword: optional(string2())
+  censusDate: optional(string2())
 });
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

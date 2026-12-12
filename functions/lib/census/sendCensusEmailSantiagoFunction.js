@@ -64,25 +64,15 @@ const defaultEncryptWorkbookBuffer = async (rawBuffer, password) => {
 };
 
 const ensurePinInEmailBody = (emailBody, password) => {
-  let finalBody = emailBody || '';
-  if (!password || finalBody.includes(password)) return finalBody;
+  // Editors can paste yesterday's message. Replace any old key lines with the current one.
+  const body = emailBody.replace(/^[ \t]*Clave Excel[ \t]*:.*(?:\r?\n|$)/gim, '').trim();
   const pinLine = `Clave Excel: ${password}`;
-  if (finalBody.includes('Saludos cordiales,')) {
-    return finalBody.replace('Saludos cordiales,', `${pinLine}\n\nSaludos cordiales,`);
-  }
-  if (finalBody.includes('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')) {
-    return finalBody.replace(
-      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-      `${pinLine}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
-    );
-  }
-  return finalBody ? `${finalBody}\n\n${pinLine}` : pinLine;
+  const signature = body.search(/^(?:Saludos cordiales,?|━{3,})/im);
+  if (signature < 0) return body ? `${body}\n\n${pinLine}` : pinLine;
+  return [body.slice(0, signature).trimEnd(), pinLine, body.slice(signature)]
+    .filter(Boolean)
+    .join('\n\n');
 };
-
-const shouldIncludePinInBody = (env = process.env) =>
-  String(env?.CENSUS_EMAIL_INCLUDE_PIN ?? 'false')
-    .trim()
-    .toLowerCase() === 'true';
 
 const createSendCensusEmailSantiagoHandler = ({
   verifyIdToken,
@@ -263,15 +253,10 @@ const createSendCensusEmailSantiagoHandler = ({
       }
 
       const password = runtime.generateCensusPassword(date);
-      const includePin = shouldIncludePinInBody(env);
-      const baseBody =
-        emailBody ||
-        runtime.buildCensusEmailBody(
-          date,
-          nursesSignature,
-          includePin ? password || undefined : undefined
-        );
-      const resolvedBody = includePin ? ensurePinInEmailBody(baseBody, password) : baseBody;
+      const resolvedBody = ensurePinInEmailBody(
+        emailBody?.trim() || runtime.buildCensusEmailBody(date, nursesSignature),
+        password
+      );
       const encryptedAttachmentBuffer = await encryptWorkbook(attachmentBufferRaw, password);
 
       if (encryptedAttachmentBuffer.length < runtime.MIN_EXCEL_SIZE) {
@@ -302,7 +287,6 @@ const createSendCensusEmailSantiagoHandler = ({
           message: 'Correo enviado correctamente.',
           gmailId: gmailResponse?.id || undefined,
           censusDate: date,
-          exportPassword: password,
         })
       );
     } catch {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getExportPasswordsPath } from '@/constants/firestorePaths';
 import {
-  createExportPasswordPersistenceService,
+  getStoredPasswords,
   type ExportPasswordRecord,
 } from '@/services/security/exportPasswordService';
 
@@ -12,8 +12,7 @@ const firestoreMocks = vi.hoisted(() => ({
   orderBy: vi.fn(),
   limit: vi.fn(),
   getDocs: vi.fn(),
-  doc: vi.fn(),
-  setDoc: vi.fn(),
+  getDb: vi.fn(() => 'db'),
 }));
 
 const loggerMocks = vi.hoisted(() => ({
@@ -26,8 +25,10 @@ vi.mock('firebase/firestore', () => ({
   orderBy: firestoreMocks.orderBy,
   limit: firestoreMocks.limit,
   getDocs: firestoreMocks.getDocs,
-  doc: firestoreMocks.doc,
-  setDoc: firestoreMocks.setDoc,
+}));
+
+vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
+  defaultFirestoreServiceRuntime: { getDb: firestoreMocks.getDb },
 }));
 
 vi.mock('@/services/security/securityLoggers', () => ({
@@ -35,9 +36,6 @@ vi.mock('@/services/security/securityLoggers', () => ({
 }));
 
 describe('exportPasswordService', () => {
-  const runtime = {
-    db: { name: 'db' } as never,
-  };
   const exportPasswordsPath = getExportPasswordsPath();
 
   beforeEach(() => {
@@ -46,11 +44,9 @@ describe('exportPasswordService', () => {
     firestoreMocks.orderBy.mockReturnValue('order-by');
     firestoreMocks.limit.mockReturnValue('limit');
     firestoreMocks.query.mockReturnValue('query-ref');
-    firestoreMocks.doc.mockReturnValue('doc-ref');
-    firestoreMocks.setDoc.mockResolvedValue(undefined);
   });
 
-  it('reads stored passwords through an injected firestore runtime', async () => {
+  it('reads stored passwords from the historical collection', async () => {
     const records: ExportPasswordRecord[] = [
       {
         date: '2026-04-04',
@@ -61,53 +57,27 @@ describe('exportPasswordService', () => {
     ];
 
     firestoreMocks.getDocs.mockResolvedValue({
-      forEach: (callback: (doc: { data: () => ExportPasswordRecord }) => void) => {
-        records.forEach(record => callback({ data: () => record }));
-      },
+      docs: records.map(record => ({ data: () => record })),
     });
 
-    const service = createExportPasswordPersistenceService(runtime);
-
-    await expect(service.getStoredPasswords(10)).resolves.toEqual(records);
-    expect(firestoreMocks.collection).toHaveBeenCalledWith(runtime.db, exportPasswordsPath);
+    await expect(getStoredPasswords(10)).resolves.toEqual(records);
+    expect(firestoreMocks.collection).toHaveBeenCalledWith('db', exportPasswordsPath);
+    expect(firestoreMocks.limit).toHaveBeenCalledWith(10);
     expect(firestoreMocks.query).toHaveBeenCalled();
     expect(loggerMocks.error).not.toHaveBeenCalled();
   });
 
-  it('saves passwords through an injected firestore runtime', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-04-04T12:30:00.000Z'));
-
-    const service = createExportPasswordPersistenceService(runtime);
-
-    await service.savePasswordToFirestore(
-      '2026-04-04',
-      'secret',
-      'user@hospital.cl',
-      'manual_download'
-    );
-
-    expect(firestoreMocks.doc).toHaveBeenCalledWith(runtime.db, exportPasswordsPath, '2026-04-04');
-    expect(firestoreMocks.setDoc).toHaveBeenCalledWith(
-      'doc-ref',
-      expect.objectContaining({
-        date: '2026-04-04',
-        password: 'secret',
-        createdAt: '2026-04-04T12:30:00.000Z',
-        createdBy: 'user@hospital.cl',
-        source: 'manual_download',
-      }),
-      { merge: true }
-    );
-
-    vi.useRealTimers();
+  it('defaults to the most recent 30 historical keys', async () => {
+    firestoreMocks.getDocs.mockResolvedValue({ docs: [] });
+    await expect(getStoredPasswords()).resolves.toEqual([]);
+    expect(firestoreMocks.orderBy).toHaveBeenCalledWith('date', 'desc');
+    expect(firestoreMocks.limit).toHaveBeenCalledWith(30);
   });
 
   it('logs and returns an empty list when firestore read fails', async () => {
     firestoreMocks.getDocs.mockRejectedValue(new Error('read failed'));
-    const service = createExportPasswordPersistenceService(runtime);
 
-    await expect(service.getStoredPasswords()).resolves.toEqual([]);
+    await expect(getStoredPasswords()).resolves.toEqual([]);
     expect(loggerMocks.error).toHaveBeenCalledWith(
       'Failed to get stored passwords',
       expect.any(Error)
