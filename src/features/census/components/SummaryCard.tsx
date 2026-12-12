@@ -53,8 +53,8 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
   const movements = buildMovementSummaryModel(discharges, transfers, cmaCount, newAdmissions);
   const section = 'flex min-w-0 flex-col justify-between gap-0.5';
   const heading =
-    'flex items-center gap-1 pb-0.5 border-b border-slate-100 font-semibold text-xs text-slate-800';
-  const row = 'flex flex-wrap items-baseline gap-x-1 xl:gap-x-1.5 2xl:gap-x-3';
+    'flex items-center gap-1 pb-0.5 border-b border-slate-100 font-semibold text-xs text-slate-700';
+  const row = 'flex flex-wrap items-baseline gap-x-1 xl:gap-x-1.5 2xl:gap-x-2';
 
   return (
     <div className="census-toolbar-card flex min-h-[76px] self-stretch tabular-nums text-[10px] 2xl:text-[11px] leading-4 text-slate-600 rounded-lg border border-slate-200 bg-white px-2.5 py-1">

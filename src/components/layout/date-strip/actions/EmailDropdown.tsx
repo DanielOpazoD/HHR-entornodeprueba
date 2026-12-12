@@ -42,6 +42,22 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
           onClose={close}
           title="Opciones de envío"
           widthClassName="w-60"
+          headerAction={
+            onConfigureEmail && (
+              <button
+                type="button"
+                aria-label="Configuración de destinatarios y mensaje"
+                title="Configurar destinatarios y mensaje"
+                className="-my-1.5 -mr-1 inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                onClick={() => {
+                  close();
+                  onConfigureEmail();
+                }}
+              >
+                <Settings size={15} aria-hidden="true" />
+              </button>
+            )
+          }
         >
           <DateStripActionItem
             disabled={Boolean(emailBlockedReason)}
@@ -51,7 +67,6 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
             }}
             icon={Mail}
             title="Enviar Archivo Excel"
-            subtitle="La clave del Excel se incluye en el correo"
             colorClassName="bg-blue-50 text-blue-600"
             iconHoverColorClassName="group-hover:bg-blue-100"
           />
@@ -67,20 +82,6 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
             >
               {emailErrorMessage}
             </p>
-          )}
-
-          {onConfigureEmail && (
-            <DateStripActionItem
-              onClick={() => {
-                close();
-                onConfigureEmail();
-              }}
-              icon={Settings}
-              title="Configuración"
-              subtitle="Destinatarios y mensaje"
-              colorClassName="bg-slate-100 text-slate-600"
-              iconHoverColorClassName="group-hover:bg-slate-200"
-            />
           )}
         </DateStripDropdownPanel>
       )}

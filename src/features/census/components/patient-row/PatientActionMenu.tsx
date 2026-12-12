@@ -127,13 +127,13 @@ export const PatientActionMenu: React.FC<PatientActionMenuProps> = ({
       {binding.availability.showMenuTrigger && (
         <Button
           onClick={toggle}
-          variant="secondary"
+          variant="ghost"
           size="xs"
-          className={`${COMPACT_ROW_BUTTON} !px-1 rounded-md text-slate-500`}
+          className={`${COMPACT_ROW_BUTTON} !px-1 rounded-md text-slate-500 hover:text-slate-800 aria-expanded:bg-slate-100 aria-expanded:text-slate-800`}
           title="Acciones"
           aria-expanded={isOpen}
           aria-haspopup="menu"
-          icon={<MoreHorizontal size={12} />}
+          icon={<MoreHorizontal size={10} />}
         />
       )}
 

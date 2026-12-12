@@ -4,7 +4,7 @@ import clsx from 'clsx';
 
 interface DateStripActionItemProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   icon: LucideIcon;
   colorClassName: string;
   iconHoverColorClassName: string;
@@ -45,7 +45,7 @@ export const DateStripActionItem: React.FC<DateStripActionItemProps> = ({
     </div>
     <div className="min-w-0 break-words">
       <p className="text-xs font-semibold leading-5 text-slate-700">{title}</p>
-      <p className="text-[11px] leading-4 text-slate-500">{subtitle}</p>
+      {subtitle && <p className="text-[11px] leading-4 text-slate-500">{subtitle}</p>}
     </div>
   </button>
 );

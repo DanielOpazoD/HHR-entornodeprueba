@@ -30,8 +30,8 @@ interface ClinicalInitialBlockEditorProps {
 }
 
 const clinicalBlockButtonClassName = clsx(
-  'census-inline-field min-h-7 w-full rounded border border-slate-200 bg-white px-2 text-left text-[13px] transition-colors',
-  'hover:border-medical-300 hover:bg-medical-50/40 focus:outline-none focus:ring-2 focus:ring-medical-500/20'
+  'census-inline-field min-h-7 w-full rounded border border-transparent bg-transparent px-2 text-left text-[13px] transition-colors',
+  'hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neutral-500'
 );
 
 interface ClinicalInitialBlockPopoverProps {

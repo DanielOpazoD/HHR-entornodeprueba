@@ -5,6 +5,7 @@ import {
 } from '@/features/census/controllers/censusTableBodyController';
 import {
   HIDDEN_CENSUS_COLUMNS,
+  hasCustomCensusWidths,
   resolveVisibleCensusColumnCount,
   resolveVisibleCensusColumnKeys,
   resolveVisibleCensusColumns,
@@ -227,9 +228,22 @@ describe('censusTableColumnProfileController', () => {
       expect(compact.upc).toBe(22);
     });
 
+    it('fits standard widths but preserves wider visible columns', () => {
+      const compact = { ...columns, actions: 22, bed: 28, status: 20, upc: 24 };
+      expect(hasCustomCensusWidths(resolveVisibleCensusColumns(compact))).toBe(false);
+      expect(
+        hasCustomCensusWidths(resolveVisibleCensusColumns({ ...compact, diagnosis: 345 }))
+      ).toBe(true);
+      expect(
+        hasCustomCensusWidths(
+          resolveVisibleCensusColumns({ ...compact, scores: 185 }, 'specialist')
+        )
+      ).toBe(false);
+    });
+
     it('keeps VVP within the DMI column for old compact preferences', () => {
       const compact = { ...columns, dmi: 60 };
-      expect(resolveVisibleCensusColumns(compact)).toMatchObject({ admission: 116, dmi: 96 });
+      expect(resolveVisibleCensusColumns(compact)).toMatchObject({ admission: 128, dmi: 96 });
       expect(resolveVisibleCensusColumns(compact, 'specialist').dmi).toBe(0);
       expect(compact.dmi).toBe(60);
     });
@@ -267,7 +281,7 @@ describe('censusTableColumnProfileController', () => {
         const projected = resolveVisibleCensusColumns(saved, profile);
         expect(projected).toMatchObject({
           actions: 40,
-          bed: 54,
+          bed: 70,
           name: 246,
           access: 64,
           diagnosis: 280,

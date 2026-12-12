@@ -64,6 +64,7 @@ describe('RayenImportButton policy readiness', () => {
 
     const loadingButton = screen.getByTestId('rayen-import-button');
     expect(loadingButton).toBeDisabled();
+    expect(screen.queryByText('Listo para sincronizar')).not.toBeInTheDocument();
     expect(loadingButton).toHaveAttribute('title', expect.stringContaining('aún se está cargando'));
     fireEvent.click(loadingButton);
     expect(mocks.refreshHealth).not.toHaveBeenCalled();
@@ -74,6 +75,7 @@ describe('RayenImportButton policy readiness', () => {
 
     const readyButton = screen.getByTestId('rayen-import-button');
     expect(readyButton).toBeEnabled();
+    expect(screen.getByText('Listo para sincronizar')).toBeVisible();
     fireEvent.click(readyButton);
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
   });

@@ -150,6 +150,10 @@ describe('CensusStaffHeader', () => {
 
     expect(screen.getByTestId('rayen-operations-loading')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Cargando controles…')).toBeVisible();
+    const logo = screen.getByRole('button', { name: 'Accesos a Eloísa' });
+    fireEvent.click(logo.querySelector('img')!);
+    const shortcuts = screen.getByRole('menu', { name: 'Accesos a Eloísa' });
+    expect(shortcuts).toBeVisible();
     for (const name of ['Sincronizar', 'Dotación', 'Abrir historial de sincronización del día']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
@@ -168,6 +172,9 @@ describe('CensusStaffHeader', () => {
     expect(staffAndSync).toContainElement(await screen.findByTestId('rayen-operations-bar'));
     expect(screen.getAllByTestId('rayen-operations-bar')).toHaveLength(1);
     expect(screen.queryByTestId('rayen-operations-loading')).not.toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: 'Accesos a Eloísa' })).toBe(shortcuts);
+    fireEvent.keyDown(shortcuts, { key: 'Escape' });
+    expect(logo).toHaveFocus();
   });
 
   it('loads detail only on request, allows pending cancellation and binds it to the census date', async () => {

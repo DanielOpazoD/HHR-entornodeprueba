@@ -10,10 +10,7 @@ export const RayenOperationsLoadingCard = () => (
     data-testid="rayen-operations-loading"
   >
     <div className="flex h-full min-w-0 flex-col justify-between gap-1 px-2 py-1">
-      <div className="relative flex min-w-[210px] items-center gap-2">
-        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
-          <img src="/images/logos/rayen-mark.png" alt="" className="size-7 object-contain" />
-        </span>
+      <div className="flex min-h-8 min-w-[210px] items-center pl-10">
         <div className="min-w-0 flex-1">
           <button
             disabled

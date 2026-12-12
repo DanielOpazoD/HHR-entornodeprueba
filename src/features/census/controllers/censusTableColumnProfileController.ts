@@ -29,21 +29,23 @@ export const SPECIALIST_HIDDEN_CENSUS_COLUMNS: readonly (keyof TableColumnConfig
   'upc',
 ] as const;
 
-const SPECIALIST_MINIMUM_COLUMN_WIDTHS: Readonly<Partial<TableColumnConfig>> = {
-  actions: 28,
-  bed: 40,
-  name: 170,
-  diagnosis: 200,
-  admission: 90,
-};
+// Presentation only. Keep saved widths intact, including wider custom columns.
+const MINIMUM_WIDTHS = {
+  actions: 40,
+  bed: 70,
+  status: 32,
+  name: 246,
+  access: 64,
+  diagnosis: 280,
+  admission: 128, // Keep three-digit pressure readings separate from the heart rate.
+  dmi: 96,
+  scores: 138,
+  upc: 48,
+} satisfies Partial<TableColumnConfig>;
+const sizedColumns = Object.keys(MINIMUM_WIDTHS) as (keyof typeof MINIMUM_WIDTHS)[];
 
-const zeroHiddenCensusColumns = (columns: TableColumnConfig): TableColumnConfig => {
-  const next = { ...columns };
-  for (const column of HIDDEN_CENSUS_COLUMNS) {
-    next[column] = 0;
-  }
-  return next;
-};
+export const hasCustomCensusWidths = (columns: TableColumnConfig): boolean =>
+  sizedColumns.some(key => columns[key] > MINIMUM_WIDTHS[key]);
 
 export const isVisibleCensusColumn = (
   column: keyof TableColumnConfig,
@@ -65,49 +67,13 @@ export const resolveVisibleCensusColumns = (
   columns: TableColumnConfig,
   accessProfile: CensusAccessProfile = 'default'
 ): TableColumnConfig => {
-  // Presentation minimums also protect older saved compact configurations.
-  // Do not persist these values: the user's column preferences remain intact.
-  const baseColumns = zeroHiddenCensusColumns({
-    ...columns,
-    actions: Math.max(columns.actions, 40),
-    bed: Math.max(columns.bed, 54),
-    // Keep patient identity compact while reserving enough space for a readable diagnosis.
-    // The clinical shortcuts left the name for «Accesos»; together they keep the old 310.
-    name: Math.max(columns.name, 246),
-    access: Math.max(columns.access, 64),
-    diagnosis: Math.max(columns.diagnosis, 280),
-    status: Math.max(columns.status, 32),
-    admission: Math.max(columns.admission, 116),
-    dmi: Math.max(columns.dmi, 96),
-    scores: Math.max(columns.scores, 150),
-    upc: Math.max(columns.upc, 48),
-  });
-
-  if (!isSpecialistCensusAccessProfile(accessProfile)) {
-    return baseColumns;
+  const projected = { ...columns };
+  for (const key of HIDDEN_CENSUS_COLUMNS) projected[key] = 0;
+  for (const key of sizedColumns) projected[key] = Math.max(columns[key], MINIMUM_WIDTHS[key]);
+  if (isSpecialistCensusAccessProfile(accessProfile)) {
+    for (const key of SPECIALIST_HIDDEN_CENSUS_COLUMNS) projected[key] = 0;
   }
-
-  return {
-    ...baseColumns,
-    actions: Math.max(
-      baseColumns.actions,
-      SPECIALIST_MINIMUM_COLUMN_WIDTHS.actions ?? baseColumns.actions
-    ),
-    bed: Math.max(baseColumns.bed, SPECIALIST_MINIMUM_COLUMN_WIDTHS.bed ?? baseColumns.bed),
-    name: Math.max(baseColumns.name, SPECIALIST_MINIMUM_COLUMN_WIDTHS.name ?? baseColumns.name),
-    diagnosis: Math.max(
-      baseColumns.diagnosis,
-      SPECIALIST_MINIMUM_COLUMN_WIDTHS.diagnosis ?? baseColumns.diagnosis
-    ),
-    admission: Math.max(
-      baseColumns.admission,
-      SPECIALIST_MINIMUM_COLUMN_WIDTHS.admission ?? baseColumns.admission
-    ),
-    status: 0,
-    dmi: 0,
-    scores: 0,
-    upc: 0,
-  };
+  return projected;
 };
 
 export const resolveVisibleCensusColumnCount = (

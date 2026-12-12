@@ -58,6 +58,19 @@ describe('NavbarMenu', () => {
     expect(screen.getByText('Configuración')).toBeInTheDocument();
   });
 
+  it('returns focus to the hospital button on Escape from a link', () => {
+    render(<NavbarMenu {...defaultProps} />);
+    openMenu();
+    const trigger = screen.getByRole('button', { name: /hospital hanga roa/i });
+    const menu = screen.getByRole('group', { name: 'Hospital Hanga Roa' });
+    expect(trigger).toHaveAttribute('aria-controls', menu.id);
+    const link = screen.getByRole('link', { name: 'Recetas — Visor' });
+    link.focus();
+    fireEvent.keyDown(link, { key: 'Escape' });
+    expect(menu).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it('shows admin-only items for admin users', () => {
     mockRole = 'admin';
     render(<NavbarMenu {...defaultProps} />);

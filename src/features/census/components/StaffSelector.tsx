@@ -72,21 +72,16 @@ const STAFF_SELECTOR_ROLES: Record<NursingRole, StaffSelectorRoleConfig> = {
   },
 };
 
-const SHIFT_ROWS: Record<
-  Shift,
-  { title: string; icon: LucideIcon; iconClass: string; rowClass: string }
-> = {
+const SHIFT_ROWS: Record<Shift, { title: string; icon: LucideIcon; iconClass: string }> = {
   day: {
     title: 'Turno largo',
     icon: Sun,
     iconClass: 'text-amber-600',
-    rowClass: 'flex items-center gap-1',
   },
   night: {
     title: 'Turno noche',
     icon: Moon,
     iconClass: 'text-slate-500',
-    rowClass: 'flex items-center gap-1',
   },
 };
 
@@ -155,7 +150,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
     staffUsage?.[role],
     name => listedStaffPerson(name, staffIdentities, role)
   );
-  const selectClassName = `block py-0 pl-1.5 ${groups.hidden.length ? 'pr-6' : 'pr-4'} border border-slate-200 text-[10px] focus:ring-2 focus:ring-teal-700 focus:outline-none text-slate-700 h-6 ${config.selectWidthClass} appearance-none transition-all`;
+  const selectClassName = `block py-0 pl-0.5 xl:pl-1.5 max-xl:tracking-tight ${groups.hidden.length ? 'pr-6' : 'pr-2.5 xl:pr-4'} border border-slate-200 text-[10px] focus:ring-2 focus:ring-teal-700 focus:outline-none text-slate-700 h-6 ${config.selectWidthClass} appearance-none transition-colors`;
   const raw: Record<Shift, string[]> = { day: dayShift, night: nightShift };
 
   const renderShiftRow = (shift: Shift) => {
@@ -166,9 +161,9 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
       indicator?.hasSpecialSchedule || (indicator?.extraCount ?? 0) > 0
     );
     return (
-      <div className={row.rowClass}>
+      <div className="flex items-center gap-0.5 xl:gap-1">
         <span
-          className="relative inline-flex w-4 shrink-0 justify-center"
+          className="relative inline-flex w-3 xl:w-4 shrink-0 justify-center"
           role="img"
           title={row.title}
           aria-label={row.title}
@@ -208,7 +203,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
               {groups.hidden.length === 0 && (
                 <ChevronDown
                   size={10}
-                  className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute right-px xl:right-1 top-1/2 -translate-y-1/2 text-slate-500"
                 />
               )}
               <StaffMoreOptionsButton
@@ -226,13 +221,13 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
 
   return (
     <div
-      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2.5 flex flex-col gap-px hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
+      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2 flex flex-col gap-0.5 pb-0.5 hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
     >
-      <div className="flex justify-between items-center">
+      <div className="flex h-5 justify-between items-center">
         <button
           type="button"
           onClick={controls.openManager}
-          className="min-h-6 text-xs font-semibold text-slate-800 flex items-center gap-1 transition-colors hover:text-slate-900"
+          className="min-h-6 text-xs font-semibold text-slate-700 flex items-center gap-1 transition-colors hover:text-slate-900"
           aria-label={`Abrir catálogo de ${config.label}`}
         >
           <Users size={13} className="text-teal-700" /> {config.label}
@@ -251,7 +246,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
         <button
           type="button"
           onClick={onOpenDetailedStaffing}
-          className="-mx-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="-mx-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           aria-label={`Abrir configuración detallada de ${config.label}`}
           title={`Abrir configuración detallada de ${config.label}`}
         >

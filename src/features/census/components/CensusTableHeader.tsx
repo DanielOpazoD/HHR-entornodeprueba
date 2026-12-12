@@ -91,7 +91,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
   onResizeColumn,
 }) => {
   const headerClassName =
-    'sticky top-0 z-20 bg-slate-50/95 py-1.5 px-1.5 border-r border-slate-200/80 text-center text-slate-700 text-[11px] xl:text-xs leading-none font-semibold';
+    'sticky top-0 z-20 bg-slate-50/95 py-1 px-1.5 border-r border-slate-200/80 text-center text-slate-700 text-[11px] xl:text-xs leading-none font-semibold';
   const headerCells = buildCensusHeaderCellModels(undefined, accessProfile);
   const visibleWidth =
     columns.actions + headerCells.reduce((sum, cell) => sum + columns[cell.key], 0);
@@ -126,7 +126,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
               <th
                 key="alerts"
                 colSpan={ALERTS_VIEW_COLUMNS.length}
-                className={clsx(headerClassName, 'border-r-0')}
+                className={clsx(headerClassName, 'census-column-alerts border-r-0')}
                 style={
                   {
                     width: `${alertsWidth}px`,
@@ -169,7 +169,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
                     event.currentTarget.focus();
                     openUpcWindow();
                   }}
-                  className="min-h-6 rounded px-1 font-semibold text-teal-800 underline decoration-teal-300 underline-offset-2 hover:bg-teal-50 focus-visible:outline-teal-600 print:no-underline"
+                  className="min-h-6 rounded px-1 font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-600"
                 >
                   {cell.label}
                 </button>
