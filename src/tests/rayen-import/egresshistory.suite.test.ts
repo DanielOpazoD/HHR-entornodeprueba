@@ -1,6 +1,6 @@
 import { harmonizeEpisodeDemographicsHistory } from '@/features/census/controllers/patientDemographicsEpisodeSyncController';
 import { formatPatientDisplayName } from '@/features/census/domain/patientNameDisplayUtils';
-import { presentPatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
+import { summarizePatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
 import type {
   ConflictEntry,
   DischargeEntry,
@@ -276,7 +276,7 @@ describe('eloisaNamePartsSource', () => {
       expect(diff.updates[0].changes).toEqual([
         { field: 'namePartsSource', from: undefined, to: 'eloisa' },
       ]);
-      expect(presentPatientUpdates(diff.updates)).toEqual([]);
+      expect(summarizePatientUpdates(diff.updates)).toEqual({ count: 1, cribPlacements: [] });
 
       let n = 0;
       const result = applyCensusImportDiff(current, diff, {

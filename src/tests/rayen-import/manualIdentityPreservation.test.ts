@@ -15,7 +15,7 @@ import {
   diffSyncablePatientFields,
   mergeSyncablePatient,
 } from '@/features/rayen-import/domain/patientSyncPolicy';
-import { presentPatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
+import { summarizePatientUpdates } from '@/features/rayen-import/components/rayenImportUpdatePresentation';
 import {
   executeBedManagementAction,
   type BedManagementAuditPort,
@@ -427,7 +427,7 @@ describe('manual identity edits preserve diagnosis, server authority and Eloísa
     ).toBeUndefined();
 
     expect(
-      presentPatientUpdates([
+      summarizePatientUpdates([
         {
           bedId: 'R1',
           rut: '556677884',
@@ -436,7 +436,7 @@ describe('manual identity edits preserve diagnosis, server authority and Eloísa
           patient: mapped.patient,
           source: explicitPassport,
         },
-      ])[0]?.visibleLabels
-    ).toEqual(['tipo de documento']);
+      ])
+    ).toEqual({ count: 1, cribPlacements: [] });
   });
 });

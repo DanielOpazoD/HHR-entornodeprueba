@@ -6,7 +6,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenEncounter } from '../contracts/rayenSnapshot';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import { rayenToPatientData } from '../mapping/rayenToPatientData';
-import { stateFromBoolean } from './dischargeVerification';
 import { reconcileClinicalCribs } from './reconcileClinicalCribs';
 import { diffSyncablePatientFields } from './patientSyncPolicy';
 import { newbornOwnRut } from './clinicalCribMaternalAssociation';
@@ -42,6 +41,10 @@ import {
   createDischargedEncounterMatcher,
 } from './censusDischargeHistory';
 export { requiresReview } from './censusReconciliationPredicates';
+
+const stateFromBoolean = (value?: boolean) =>
+  value === true ? 'confirmed' : value === false ? 'not-detected' : 'unknown';
+
 export interface ReconcileOptions {
   reference?: Date;
   /** Episodes marked «paciente no válido»; their HHR beds are left to the marking action. */

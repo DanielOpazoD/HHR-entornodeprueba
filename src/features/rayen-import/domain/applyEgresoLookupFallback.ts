@@ -6,7 +6,6 @@ import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import type { CorrectedEgresoFields } from '../mapping/reportEgresoDateTime';
 import { correctedEgresoFields } from '../mapping/reportEgresoDateTime';
 import { applyEgresoReport } from './applyEgresoReport';
-import { confirmHospitalDischarge } from './dischargeVerification';
 import {
   hasNonRutLetter,
   isSameForeignDocument,
@@ -142,14 +141,5 @@ export const applyEgresoLookupFallback = (
   return {
     ...enriched,
     reportEgresos: mergeReportEgresos(diff.reportEgresos ?? [], enriched.reportEgresos ?? []),
-    discharges: enriched.discharges.map(discharge => {
-      const match = eligible.get(lookupKey(discharge.rut, discharge.encounterId));
-      return match
-        ? {
-            ...discharge,
-            verification: confirmHospitalDischarge(match.pending.verification, match.result.egreso),
-          }
-        : discharge;
-    }),
   };
 };

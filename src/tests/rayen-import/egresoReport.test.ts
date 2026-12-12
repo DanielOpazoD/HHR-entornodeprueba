@@ -113,8 +113,8 @@ describe('applyEgresoReport', () => {
           signal: 'clinical-closure',
           encounterId: '141704',
           verification: {
-            medicalEpicrisis: 'confirmed',
-            nursingEpicrisis: 'confirmed',
+            medicalEpicrisis: 'not-detected',
+            nursingEpicrisis: 'unknown',
             hospitalDischarge: 'unknown',
           },
         },
@@ -130,6 +130,11 @@ describe('applyEgresoReport', () => {
       bedId: 'R2',
       kind: 'traslado',
       reason: 'administrative-discharge',
+      verification: {
+        hospitalDischarge: 'confirmed',
+        medicalEpicrisis: 'confirmed',
+        nursingEpicrisis: 'confirmed',
+      },
     });
     expect(enriched.updates).toHaveLength(0);
     expect(enriched.pendingAdministrativeDischarges).toHaveLength(0);
