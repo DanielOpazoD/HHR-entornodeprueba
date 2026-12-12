@@ -417,7 +417,9 @@ const runClientBootstrapRecovery = async ({
   }
 
   if (isLocalHost()) {
-    void unregisterServiceWorkers(() => true).catch(error => {
+    // Vite dev disables the PWA. A built preview can already be installing its offline worker.
+    const shouldRemove = import.meta.env.DEV ? () => true : isLegacyServiceWorkerRegistration;
+    void unregisterServiceWorkers(shouldRemove).catch(error => {
       bootstrapRecoveryLogger.warn('Local service worker cleanup failed during bootstrap', error);
     });
     clearRecoveryAttempt();

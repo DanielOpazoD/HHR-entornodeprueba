@@ -175,6 +175,33 @@ describe('prepareClientBootstrap', () => {
     await registrationsPromise;
   });
 
+  it.each([true, false])(
+    'removes the legacy worker locally but only clears the current worker in development (DEV=%s)',
+    async dev => {
+      vi.stubEnv('DEV', dev);
+      try {
+        Object.defineProperty(window, 'location', {
+          configurable: true,
+          value: { hostname: '127.0.0.1' },
+        });
+        const legacy = createRegistration('http://127.0.0.1/sw.js');
+        const current = createRegistration('http://127.0.0.1/service-worker.js');
+        current.installing = current.active;
+        current.active = null;
+        (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
+          legacy,
+          current,
+        ]);
+
+        await prepareClientBootstrap();
+        await vi.waitFor(() => expect(legacy.unregister).toHaveBeenCalledOnce());
+        expect(current.unregister).toHaveBeenCalledTimes(dev ? 1 : 0);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  );
+
   it('reloads once when a legacy /sw.js registration is detected', async () => {
     const legacyRegistration = createRegistration('https://app.example.com/sw.js');
     (navigator.serviceWorker.getRegistrations as ReturnType<typeof vi.fn>).mockResolvedValue([
